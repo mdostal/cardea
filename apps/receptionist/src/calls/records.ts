@@ -7,6 +7,8 @@ import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
+import type { CallScore } from './judge.js';
+import type { CallUsage } from './usage.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
 export interface StoredMessage {
@@ -106,6 +108,14 @@ export interface StoredCallReview {
   updatedAt: string;
 }
 
+/** The scorecard of a finished call (PANT-3286). Its quotes and reasons are untrusted text. */
+export interface StoredCallScore {
+  callId: string;
+  judgeModel: string;
+  judgedAt: string;
+  result: CallScore;
+}
+
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
@@ -121,6 +131,8 @@ export interface CallRecordsAccess {
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
+  /** The newest finished calls and meetings with their usage facts, newest first (PANT-2889). */
+  listUsage?(opts: { limit: number }): Promise<CallUsage[]>;
   /** Stores or updates the operator review for a finished call; undefined when no such call exists. */
   reviewCall(
     callId: string,
@@ -130,4 +142,10 @@ export interface CallRecordsAccess {
   getReview(callId: string): Promise<StoredCallReview | undefined>;
   /** Lists call reviews, newest first, optionally filtered by rating and/or tag. */
   listReviews(opts: { rating?: CallReviewRating; tag?: CallReviewTag; limit: number }): Promise<StoredCallReview[]>;
+  /** Titles the caller of this call must not hear: other meetings and other people's bookings (PANT-3286). */
+  privateTitles(callId: string): Promise<string[]>;
+  /** Stores or replaces a call's score; false when the call's text was erased meanwhile, and nothing is kept. */
+  saveScore(score: StoredCallScore): Promise<boolean>;
+  /** The score of one call, or undefined when it has not been judged. */
+  getScore(callId: string): Promise<StoredCallScore | undefined>;
 }

@@ -72,9 +72,43 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Twilio',
     about: 'A phone company account that holds your number. It also handles the speech on calls.',
   },
+  'numbers.signalwire': { label: 'SignalWire', about: 'Search for a number or connect one in your SignalWire Space.' },
+  'channel.phone-signalwire': {
+    label: 'Phone line through SignalWire',
+    about: 'Answers calls to your SignalWire number and asks you to press 1 to accept.',
+  },
+  'numbers.telnyx': { label: 'Telnyx', about: 'Search for a number or connect one in your Telnyx account.' },
+  'channel.phone-telnyx': {
+    label: 'Phone line through Telnyx',
+    about: 'Answers calls to your Telnyx number and asks you to press 1 to accept.',
+  },
+  'numbers.bandwidth': {
+    label: 'Bandwidth',
+    about: 'Search for a number or connect one in your Bandwidth account. Bandwidth quotes number prices on request.',
+  },
+  'channel.phone-bandwidth': {
+    label: 'Phone line through Bandwidth',
+    about: 'Answers calls to your Bandwidth number and asks you to press 1 to accept.',
+  },
+  'numbers.sinch': {
+    label: 'Sinch',
+    about: 'A phone company account that holds your number. US prices are on request from Sinch.',
+  },
+  'channel.phone-sinch': {
+    label: 'Phone line through Sinch',
+    about: 'Answers calls to your Sinch number and asks you to press 1 to accept. Its audio streams are a preview.',
+  },
   'numbers.plivo': {
     label: 'Plivo',
     about: 'A phone company account that holds your number; often a lower price per minute.',
+  },
+  'numbers.sip-trunk': {
+    label: 'A SIP trunk company',
+    about: 'Your number stays with the SIP trunk company; buy it in their portal.',
+  },
+  'channel.phone-sip': {
+    label: 'Phone line through a SIP trunk',
+    about: 'Answers calls that arrive over your SIP trunk on the LiveKit voice runtime, then puts them through.',
   },
   'channel.phone-twilio': {
     label: 'Phone line through Twilio',
@@ -95,6 +129,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'voice_runtime.livekit': {
     label: 'Voice in a browser on this machine',
     about: 'Talk to the receptionist in a browser to try it out. Runs a voice program on this machine.',
+  },
+  'room_sound.clips': {
+    label: 'Background sound clips',
+    about: 'Plays a short clip on repeat behind the receptionist’s voice on calls and in meetings.',
   },
   'translation.llm': {
     label: 'Translate with your conversation model',
@@ -121,9 +159,19 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about:
       'Offers the people it meets to no contact book. Each contact’s level, the basic lists and handovers stay here.',
   },
+  'contacts_sink.gigradar': {
+    label: 'Rolodex with GigRadar',
+    about: 'Offers people to Rolodex and records approved meeting opportunities in GigRadar.',
+  },
+  'contacts_sink.rolodex': {
+    label: 'Rolodex',
+    about:
+      'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
-    about: 'A private link to your calendar that most calendar apps can give you. Read only; no sign-up.',
+    about:
+      'A private link to your calendar that most calendar apps can give you, Google Calendar too (its secret address in iCal format). Read only; no sign-up.',
   },
   'calendar.calcom': { label: 'Cal.com', about: 'Reads your Cal.com bookings with a key from Cal.com. Read only.' },
   'calendar.caldav': {
@@ -131,8 +179,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'For calendars such as Fastmail or Nextcloud: your user name and an app password. Read only.',
   },
   'calendar.google': {
-    label: 'Google Calendar',
-    about: 'Reads one Google calendar. Needs a Google Cloud sign-in client you set up first. Read only.',
+    label: 'Google Calendar, advanced',
+    about:
+      'For people who already use Google Cloud: you create a client there first. Using Google Calendar without that? Choose Private calendar link. Read only.',
   },
   'calendar.calendly': {
     label: 'Calendly',
@@ -141,9 +190,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'booking.calcom': { label: 'Cal.com', about: 'Offers your free times on Cal.com and books them.' },
   'booking.calendly': { label: 'Calendly', about: 'Offers your free times on Calendly and books them.' },
   'booking.google': {
-    label: 'Google Calendar',
+    label: 'Google Calendar, advanced',
     about:
-      'Books meetings on a calendar of its own in your Google account, sends the invitations and adds a Meet link.',
+      'Books meetings on a calendar of its own in your Google account, sends the invitations and adds a Meet link. Needs a client you create in Google Cloud first; Cal.com and Calendly need none.',
   },
   'channel.meet-browser': {
     label: 'Meetings by link, from this machine',
@@ -154,6 +203,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Joins Zoom, Google Meet, Teams or Webex meetings by their link, through a paid service.',
   },
   'channel.slack': { label: 'Slack', about: 'Answers Slack direct messages.' },
+  'channel.imap': { label: 'IMAP', about: 'Reads mail and leaves replies in Drafts for you to send.' },
   'channel.gmail': { label: 'Gmail', about: 'Reads mail and prepares replies for you to check.' },
   'channel.telegram': { label: 'Telegram', about: 'Answers Telegram direct messages.' },
   'channel.discord': { label: 'Discord', about: 'Answers Discord direct messages.' },
@@ -161,6 +211,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Other AI agents',
     about: 'Lets another AI agent leave a message, with a token you give it.',
   },
+  'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
+  'host.hetzner': { label: 'Hetzner', about: 'Rent a cloud server after approval at the terminal.' },
+  'host.ionos': { label: 'IONOS', about: 'An IONOS Cloud server billed by the hour after your approval.' },
   'storage.local': {
     label: 'This machine',
     about: 'Backups, exports and recordings stay in the Cardea folder here.',
@@ -199,12 +252,12 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   type: {
     'incoming-calls': {
-      label: 'Take messages',
-      about: 'Answers calls and takes a message. Choose it to start simply.',
+      label: 'Take messages and put chosen callers through',
+      about: 'Puts callers who fit your rules through to you. Takes messages for everyone else.',
     },
     full: {
       label: 'Screen my calls',
-      about: 'Talks with each caller, then puts the ones who fit through to you or books a time.',
+      about: 'Can also answer callers’ questions from your public knowledge when you turn that on.',
     },
     'internal-call-centre': {
       label: 'Answer for a team',
@@ -216,10 +269,18 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'This machine',
       about: 'Runs here, as now. It can start by itself when the machine does.',
     },
+    'rent-server': {
+      label: 'Rent a server for me',
+      about: 'Compare a monthly price and approve a new server at the terminal.',
+    },
     'own-server': {
       label: 'A server of yours',
       about: 'A server you already log in to from here. You approve the move at the terminal first.',
     },
+  },
+  'where.region': {
+    'US-EAST-VA': { label: 'Virginia', about: 'Eastern United States.' },
+    'US-WEST-OR': { label: 'Oregon', about: 'Western United States.' },
   },
   'where.service': {
     systemd: {
@@ -230,6 +291,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'Start it in a container',
       about: 'Cardea runs sealed off in its own container. Only if you already use Podman.',
     },
+  },
+  'operator_address.provider': {
+    none: { label: 'This computer only', about: 'Keep access local.' },
+    tailscale: { label: 'Tailscale', about: 'Connect through your private network.' },
+    own_url: { label: 'My own private address', about: 'Use an HTTPS address on your network.' },
   },
   'where.models': {
     hosted: {
@@ -256,11 +322,49 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
   },
   'reach.carrier': {
+    // Deepgram named for what it is (PANT-2746, f22).
+    sinch: {
+      label: 'Sinch',
+      about:
+        'Uses Deepgram for speech. Prices are on request, and its call audio streams are in preview: if one drops, the call ends.',
+    },
+    signalwire: {
+      label: 'SignalWire',
+      about: 'Uses Deepgram for speech. Ask SignalWire for vetting before forwarding.',
+    },
+    telnyx: {
+      label: 'Telnyx',
+      about: 'Uses Deepgram for speech. Each forwarded call costs $0.10; pass its identity check first.',
+    },
+    bandwidth: {
+      label: 'Bandwidth',
+      about: 'Uses Deepgram for speech. Bandwidth quotes its number prices on request; streaming is $0.004 a minute.',
+    },
     plivo: {
       label: 'Plivo',
-      about: 'Often a lower price per minute and can share one number; speech needs a Deepgram key too.',
+      about:
+        'Often a lower price per minute and can share one number; also needs a key from Deepgram, a speech service.',
     },
-    twilio: { label: 'Twilio', about: 'Handles the speech itself; one account, nothing else to connect.' },
+    twilio: { label: 'Twilio', about: 'One account for the calls and the speech; nothing else to connect.' },
+    'sip-trunk': {
+      label: 'A SIP trunk (Commio, Flowroute, DIDWW, voip.ms, Plivo Zentrunk)',
+      about:
+        'Calls arrive over SIP on the LiveKit voice runtime; this machine must be reachable from the trunk company.',
+    },
+  },
+  'meetings.hearing': {
+    captions: {
+      label: 'Meet captions (recommended)',
+      about: 'Use the text from Meet without an extra transcription charge.',
+    },
+    'stt.google': {
+      label: 'Google listening',
+      about: 'Copy the Google model key and send participant audio to Google for paid transcription.',
+    },
+    voice_runtime: {
+      label: 'Configured voice runtime',
+      about: 'Use the voice provider and its rates for meeting audio.',
+    },
   },
   'meetings.select': {
     attendee: {
@@ -279,6 +383,16 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     verified: { label: 'The caller is verified', about: 'Only callers who proved who they are.' },
   },
+  'room_sound.choice': {
+    none: { label: 'No room sound', about: 'Keep the background silent.' },
+    home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
+    coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
+    traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
+    music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
+    office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
+    call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
+    random: { label: 'Pick at random', about: 'Choose one of the sounds you selected for each call or meeting.' },
+  },
   'character.mode': {
     none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },
     default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
@@ -292,6 +406,69 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     search_and_buy: {
       label: 'Buy a new number',
       about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'channel.phone-signalwire.codec': {
+    'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
+    'L16@16000h': { label: 'Linear audio (L16, 16 kHz)' },
+  },
+  'channel.phone-telnyx.codec': {
+    'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
+  },
+  'channel.phone-bandwidth.codec': {
+    'PCMU@8000h': { label: 'Standard phone audio (PCMU, 8 kHz)' },
+  },
+  'numbers.bandwidth.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search US numbers by area code and order the one you pick; Bandwidth quotes its price on request.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'numbers.telnyx.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'channel.phone-sip.carrier': {
+    commio: { label: 'Commio' },
+    flowroute: { label: 'Flowroute' },
+    didww: { label: 'DIDWW' },
+    voipms: { label: 'voip.ms' },
+    'plivo-zentrunk': { label: 'Plivo Zentrunk' },
+    other: { label: 'Another SIP trunk company' },
+  },
+  'channel.phone-sip.transport': {
+    udp: { label: 'UDP (most trunks)' },
+    tcp: { label: 'TCP' },
+    tls: { label: 'TLS' },
+  },
+  'channel.phone-sip.forward_mode': {
+    bridge: {
+      label: 'Call the person and join the two calls (recommended)',
+      about: 'Works with any trunk that makes calls out.',
+    },
+    refer: { label: 'Hand the call back to the trunk company', about: 'Only for trunks that accept a SIP REFER.' },
+  },
+  'numbers.signalwire.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about: 'Search numbers in your country and buy the one you pick; the phone company charges it monthly.',
+    },
+    use_existing: { label: 'Use a number the account already has' },
+    skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },
+  },
+  'numbers.sinch.number_choice': {
+    search_and_buy: {
+      label: 'Buy a new number',
+      about:
+        'Search numbers in your country and buy the one you pick; Sinch charges it monthly at the price it quotes.',
     },
     use_existing: { label: 'Use a number the account already has' },
     skip: { label: 'No number for now', about: 'The terminal and browser voice still work.' },

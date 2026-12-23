@@ -6,6 +6,7 @@ interface LocalParts {
   dayKey: string;
   weekday: string;
   hour: number;
+  minute: number;
 }
 
 function localParts(isoUtc: string, timeZone: string): LocalParts {
@@ -16,6 +17,7 @@ function localParts(isoUtc: string, timeZone: string): LocalParts {
     month: '2-digit',
     day: '2-digit',
     hour: 'numeric',
+    minute: '2-digit',
     hour12: false,
   }).formatToParts(new Date(isoUtc));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
@@ -23,6 +25,7 @@ function localParts(isoUtc: string, timeZone: string): LocalParts {
   return {
     dayKey: `${get('year')}-${get('month')}-${get('day')}`,
     weekday: get('weekday').toLowerCase(),
+    minute: Number(get('minute')),
     hour,
   };
 }
@@ -31,6 +34,21 @@ function nextCalendarDay(dayKey: string): string {
   const [y = 0, m = 1, d = 1] = dayKey.split('-').map(Number);
   const next = new Date(Date.UTC(y, m - 1, d + 1));
   return next.toISOString().slice(0, 10);
+}
+
+const WORK_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+
+/**
+ * Keeps the slots inside ordinary working hours, Monday to Friday 09:00-17:00 in `timeZone`: what the calendar
+ * policy defaults to, for an operator who has imported none and a calendar that knows no hours of its own.
+ */
+export function withinWorkingHours(slots: readonly BookingSlot[], timeZone: string): BookingSlot[] {
+  return slots.filter((slot) => {
+    const start = localParts(slot.start, timeZone);
+    if (!WORK_DAYS.includes(start.weekday) || start.hour < 9) return false;
+    const minutes = slot.end === undefined ? 0 : (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000;
+    return start.hour * 60 + start.minute + minutes <= 17 * 60 && start.hour < 17;
+  });
 }
 
 /** Keeps only slots at or after `nowMs + noticeHours * 3_600_000`, ordered earliest first. */
@@ -121,7 +139,11 @@ export function pickAskedSlots(
   maxCount: number,
 ): BookingSlot[] | undefined {
   const { relativeDay, weekday, part } = parseAsked(line);
-  if (!relativeDay && !weekday && !part) return undefined;
+  // A requested move can name a clock time outside the three initial offers.
+  const clock = /\b(?:move|reschedule|change)\b.*?\b(?:to|at|for)\s+([01]?\d|2[0-3])(?::([0-5]\d))?\s*(am|pm)?\b/i.exec(
+    line,
+  );
+  if (!relativeDay && !weekday && !part && !clock) return undefined;
 
   const todayKey = localParts(new Date(nowMs).toISOString(), timeZone).dayKey;
   const targetDayKey =
@@ -131,6 +153,12 @@ export function pickAskedSlots(
     const lp = localParts(slot.start, timeZone);
     if (targetDayKey !== undefined && lp.dayKey !== targetDayKey) return false;
     if (weekday !== undefined && lp.weekday !== weekday) return false;
+    if (clock) {
+      const hour = Number(clock[1]);
+      const suffix = clock[3]?.toLowerCase();
+      const target = suffix ? (hour % 12) + (suffix === 'pm' ? 12 : 0) : hour;
+      if (lp.hour !== target || lp.minute !== Number(clock[2] ?? 0)) return false;
+    }
     if (part !== undefined && !matchesPart(lp.hour, part)) return false;
     return true;
   });

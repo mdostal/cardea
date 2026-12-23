@@ -13,7 +13,9 @@ import {
   CHATTINESS_RULES_SUFFIX,
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
+  MEETING_HOST_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
+  MEETING_STANCE_RULES_SUFFIX,
   MENTION_FIRST_RULES_SUFFIX,
   operatorBlockText,
   RULES_VERSION,
@@ -32,11 +34,13 @@ export interface ScreeningRulesProvider extends RulesProvider {
  * setting, else its character's) and adds its suffix to the version, so it is part of the rules hash.
  */
 function provide(
-  config: ScreeningConfig,
+  given: ScreeningConfig,
   base: string,
   answering?: AnsweringRules,
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
+  // A host puts nobody through, so its rules name no target and offer no transfer (PANT-3281).
+  const config = place === 'meeting_host' ? { ...given, forwardTargets: [] } : given;
   const chattiness = chattinessOf(config);
   // What it offers when asked what it can do (PANT-3003): only what is on under these rules, whatever was written.
   const desk = deskFor(
@@ -83,11 +87,24 @@ export function createAnsweringRulesProvider(
   return provide(config, answeringVersion(answering), answering);
 }
 
-/** The rules in a meeting, with or without answering questions: a text and a version of their own. */
+/** How the receptionist is in a meeting: hosting it, taking part as a guest, or screening it as a call. */
+export type MeetingStance = 'host' | 'meeting' | 'screen';
+
+/**
+ * The rules in a meeting, with or without answering questions: a text and a version of their own. With the
+ * stance `host` (PANT-3281) it runs the meeting, with `meeting` (PANT-2716) it takes part in it, and with
+ * `screen` it screens it as a call.
+ */
 export function createMeetingRulesProvider(
   config: ScreeningConfig,
   answering?: AnsweringRules,
+  stance: MeetingStance = 'screen',
 ): ScreeningRulesProvider {
   const version = answering === undefined ? RULES_VERSION : answeringVersion(answering, 'meeting');
-  return provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
+  if (stance === 'host') {
+    return provide(config, `${version}${MEETING_HOST_RULES_SUFFIX}`, answering, 'meeting_host');
+  }
+  return stance === 'meeting'
+    ? provide(config, `${version}${MEETING_STANCE_RULES_SUFFIX}`, answering, 'meeting_stance')
+    : provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
 }

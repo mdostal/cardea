@@ -1,0 +1,37 @@
+id: s15-roster-ui
+epic: cardea-s15-calendar-assistants
+title: Receptionists screen in the operator UI
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s15-pause-resume
+- s15-templates
+wave: S15-W2
+action_id: S15-03
+description: |
+  WHAT. One operator UI screen, Receptionists: every receptionist of the install with persona name, brand, type or template, state (ready, paused, blocked, removing), channels with their state, phone number masked as elsewhere, and pending approvals. Actions: add from a template, pause, resume (shown as a pending approval when it is one), open settings.
+  WHY. PANT-2554 ask 5 (calendars come in s15-roster-calendars).
+
+  IN SCOPE.
+  - The add form extends the existing browser wizard (`apps/operator-ui/src/wizard/Wizard.tsx`, `StepForm.tsx`) with the template's questions; no second form engine (G14).
+  - `receptionist.list` gains the fields the screen needs; the screen calls operations only (D27).
+  - Caller and persona text renders as text, never HTML.
+
+  OUT OF SCOPE. Calendar chips and grants (s15-roster-calendars).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S15.11 — Given an install with a ready, a paused and a blocked receptionist, When the Receptionists screen loads, Then each shows its state, channels and masked number, from `receptionist.list` only. Test: `apps/operator-ui/test/roster.test.tsx`'
+- 'S15.12 — Given the screen, When the operator adds from a template, pauses one and resumes it, Then each action calls the matching operation and a resume that needs approval is shown as pending. Test: `apps/operator-ui/test/roster-actions.test.tsx`'
+context:
+  key_files:
+  - apps/operator-ui/src/wizard/Wizard.tsx
+  - apps/operator-ui/src/screens/
+  - apps/receptionist/src/operations/ops/receptionist.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)

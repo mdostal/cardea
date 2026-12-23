@@ -42,15 +42,17 @@ cardea settings wizard <slug> calendar
 The first setup (`cardea init`, `cardea receptionist add`) offers the same questions; `none` leaves the calendar out, and the command above adds one later. It asks, in order:
 
 1. Which calendar adapter to use, then that adapter's own questions. For `calendar.calcom` that is the API key and an optional self-hosted base address; for `calendar.calendly` a personal access token; for `calendar.ics-feed` the private feed address; for `calendar.caldav` the server address, the user name and an app password; for `calendar.google` the client id, the client secret and which calendar.
-2. Which events are invitations (`meetings.select`), whatever the adapter.
-3. For `attendee`, the address people invite (`meetings.invite_address`). Run again, Enter keeps the answers in use.
-4. For `calendar.caldav`, after the review: which of the account's calendars to read, from the list the server gives. For `calendar.google`, after the review: the permission to read events, given in a browser.
+2. Whether it also joins online meetings from this calendar (`meetings.join`). Enter says no when the receptionist answers a phone number and yes otherwise; a receptionist already set up keeps what it has. A no sets `meetings.auto_join` to `off` and skips the next three questions.
+3. Which events are invitations (`meetings.select`), whatever the adapter.
+4. For `attendee`, the address people invite (`meetings.invite_address`). Run again, Enter keeps the answers in use.
+5. The opening line it says in a meeting (`meetings.opening_line`), shown as it will sound with the receptionist's name filled in.
+6. For `calendar.caldav`, after the review: which of the account's calendars to read, from the list the server gives. For `calendar.google`, after the review: the permission to read events, given in a browser.
 
 Before anything is stored, the calendar is read once (the next seven days) with the values just typed. When that fails the reason is shown, without the address or anything the server sent, and nothing changes.
 
 - **An address on this machine or a private network**, of a feed or of a server, is used only when a person says yes at the prompt. `--yes` and an answers file do not say it.
 - **A change of either invitation answer** on an existing receptionist needs a person at the prompt too. The audit log names the setting, never the address.
-- **From the API or MCP** the same operation (`settings.wizard`) only creates a pending approval, and `receptionist.add` refuses to set up a calendar.
+- **From the API, MCP or the browser setup** the same operation (`settings.wizard`) only creates a pending approval. A calendar chosen while a new receptionist is set up in the browser (`receptionist.add`) does not stop the setup: the receptionist is created without it, and the calendar becomes one pending approval. The calendar's step in the browser has a password box for what it signs in with (the feed link, the Cal.com API key, the Calendly token, or the CalDAV user name and password), marked as kept secret until approved; it is sent once, with the setup, and waits apart from the approval's input, in the install's registry database (`instance.db`), for at most the approval's 15 minutes. Until `cardea approve <id>` is run at a terminal nothing of the calendar is used and no secret is written; approved, the adapter is set and the value goes to the receptionist's secret store. `cardea refuse <id>` deletes the held value; one whose approval expired is deleted by the next `cardea approvals` or approval request. A box left empty makes no approval: the receptionist is still created, without the calendar, and the setup's result names the command that sets it up at the terminal (`cardea settings wizard <slug> calendar`). A private or loopback address cannot be confirmed from the browser.
 
 ## Busy times
 
@@ -58,7 +60,7 @@ Before anything is stored, the calendar is read once (the next seven days) with 
 
 ## Calendar policy
 
-The rules about when you may be booked and which booking page goes to whom are a per-receptionist calendar policy, imported from your own file with `cardea policy import <slug> --file <your-policy.yaml>` and read back with `cardea policy show <slug>`. It is separate from the calendar adapter: the adapter reads events, the policy decides what may be offered. The setup wizard does not ask for it; its review page names the command when a calendar is set up. The format, the booking tiers and the leak guard are in [booking.md](booking.md#calendar-policy-and-booking-tiers).
+The rules about when you may be booked and which booking page goes to whom are a per-receptionist calendar policy, imported from your own file with `cardea policy import <slug> --file <your-policy.yaml>` and read back with `cardea policy show <slug>`. It is separate from the calendar adapter: the adapter reads events, the policy decides what may be offered. The setup wizard does not ask for it, and its review page lists only the choices made in it; import a policy with the command above once the calendar is set up. The format, the booking tiers and the leak guard are in [booking.md](booking.md#calendar-policy-and-booking-tiers).
 
 ## When it is read
 
@@ -85,7 +87,7 @@ The running service reads the calendar of each receptionist every `meetings.sync
 
 `calendar.ics-feed` reads a private iCalendar (`.ics`) feed address over HTTPS. No app registration or OAuth flow is required.
 
-- **Secret handling:** The feed address is treated as a credential (`FEED_URL` in the receptionist's secret store). It is entered only in the terminal wizard and never appears in logs, events, settings, approvals or error messages.
+- **Secret handling:** The feed address is treated as a credential (`FEED_URL` in the receptionist's secret store). It is entered in the terminal wizard, or once in the browser setup of a new receptionist (held until approved, see above), and never appears in logs, events, settings, approvals or error messages.
 - **Transport bounds:** Requires `https://`, refuses private and loopback hosts unless explicitly confirmed in the wizard (`allowPrivate: true`), refuses redirects to another host or non-HTTPS scheme, enforces a request timeout, and streams the body with a hard byte cap so no more than the cap is held in memory.
 - **Parsing:** Uses pinned `ical.js` behind `apps/receptionist/src/adapters/calendar/ics-feed/parse.ts`. Converts embedded `VTIMEZONE`s and IANA time zones to UTC instants, drops all-day events, expands recurring events inside the requested window, applies `RECURRENCE-ID` moves and cancellations, and skips malformed events (`complete: false`, `skipped` incremented) without failing the rest.
 - **Offline doctor:** `cardea doctor` checks offline (zero network calls) that the adapter is configured, `FEED_URL` is present and well formed, and `meetings.invite_address` is set whenever `meetings.select` is `attendee`.

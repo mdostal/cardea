@@ -36,9 +36,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
       openingLine: 'Good afternoon, {name} here for {answers_for}.',
     };
     const opening = meetingOpening(names, { notes: true, audio: false }, true);
-    expect(
-      opening.startsWith('Good afternoon, Robin here for Example Studio. I keep notes of this conversation.'),
-    ).toBe(true);
+    expect(opening.startsWith('Good afternoon, Robin here for Example Studio. I take notes.')).toBe(true);
 
     const withAudio = meetingAnnouncement(names, { notes: true, audio: true });
     expect(withAudio).toContain('Good afternoon, Robin here for Example Studio.');
@@ -111,7 +109,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
         clock: fakeClock(),
         store: { record: async () => {} },
         host,
-        events: { publishMeeting: (() => ({})) as never },
+        events: { subscribe: () => () => {}, publishMeeting: (() => ({})) as never },
       });
 
       const run = runner.start({
@@ -127,9 +125,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
       expect(seenTarget?.displayName).toBe('Robin Front Desk');
       expect(seenTarget?.displayName).not.toContain('(AI assistant)');
       expect(spokenOpening).toBeDefined();
-      expect(
-        spokenOpening?.startsWith('Welcome, this is Robin at Example Studio. I keep notes of this conversation.'),
-      ).toBe(true);
+      expect(spokenOpening?.startsWith('Welcome, this is Robin at Example Studio. I take notes.')).toBe(true);
     }
   });
 
@@ -148,7 +144,7 @@ describe('D4.24: fixed safety rule for truthful AI disclosure is untouched', () 
     };
     const opening = meetingOpening(names, { notes: true, audio: false }, true);
     expect(opening).toContain("Hi, I'm Robin from Example Studio.");
-    expect(opening).toContain('I keep notes of this conversation.');
+    expect(opening).toContain('I take notes.');
 
     const rules = fixedRulesText(false, '1', undefined, 'meeting');
     expect(rules).toContain(

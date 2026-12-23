@@ -35,7 +35,8 @@ const answering = (...lines: (string | (() => string))[]) => {
     confirm: true,
     ask: async (question: string) => {
       questions.push(question);
-      if (question.includes('"approve"')) return 'approve';
+      const code = /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1];
+      if (code !== undefined) return code;
       const next = lines.shift();
       if (next === undefined) throw new Error(`nobody answers: ${question}`);
       return typeof next === 'function' ? next() : next;
@@ -88,7 +89,17 @@ describe('setting up the browser bot (J3.94)', () => {
     expect(approved.err).toBe('');
     expect(between).toEqual([]);
     expect(await joiners()).toEqual([
-      { id: MEET_BROWSER_ID, settings: { loopback_url: served.url, google_meet_chrome: 'attach' } },
+      {
+        id: MEET_BROWSER_ID,
+        settings: {
+          loopback_url: served.url,
+          google_meet_chrome: 'attach',
+          meet_camera: 'stills',
+          display: 'auto',
+          display_existing_ok: false,
+          speech: 'captions',
+        },
+      },
     ]);
 
     // One command, pinned by digest and bound to this machine.

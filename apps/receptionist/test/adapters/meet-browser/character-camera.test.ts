@@ -9,8 +9,8 @@
 //
 // Two characters are imported: the bundled default (one picture, no voice) and an invented maker's
 // character (a picture per state, its own palette and voice).
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Secret, type TtsAdapter } from '@cardea/conversation';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
@@ -42,6 +42,7 @@ import { createMeetingRunner, type MeetingRunnerClock } from '../../../src/meeti
 import { createMemoryMeetingStore } from '../../../src/meetings/store-port.js';
 import { ANSWERS_FOR, fakeHost, NAME, SALT } from '../../meetings/rig.js';
 import { discPng } from '../../support/png.js';
+import { findChromium } from './chromium.js';
 
 const SLUG = 'front-desk';
 const MEET_LINK = 'https://meet.google.com/abc-defg-hij';
@@ -56,29 +57,6 @@ const MAKER = {
     instructions: 'Warm and unhurried.',
   },
 };
-
-/** A Chromium on this machine: named, Playwright's own, or the newest one in Playwright's cache. */
-function findChromium(): string | undefined {
-  const named = process.env.CARDEA_MEET_TEST_CHROMIUM || process.env.CARDEA_UI_E2E_CHROMIUM;
-  if (named) return named;
-  const own = chromium.executablePath();
-  if (existsSync(own)) return own;
-  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || join(homedir(), '.cache', 'ms-playwright');
-  if (!existsSync(cache)) return undefined;
-  const builds = readdirSync(cache)
-    .filter((name) => /^chromium(?:_headless_shell)?-\d+$/.test(name))
-    .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
-  for (const build of builds) {
-    for (const file of [
-      join(cache, build, 'chrome-linux64', 'chrome'),
-      join(cache, build, 'chrome-headless-shell-linux64', 'chrome-headless-shell'),
-      join(cache, build, 'chrome-linux', 'chrome'),
-    ]) {
-      if (existsSync(file)) return file;
-    }
-  }
-  return undefined;
-}
 
 const CHROMIUM = findChromium();
 
@@ -265,6 +243,11 @@ async function characterSpeech(home: HomePath, requests: Record<string, unknown>
     fetchImpl: async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       requests.push({ url, ...(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>) });
+      if (url.includes(':streamGenerateContent')) {
+        const data = Buffer.from(audio, 'base64').subarray(44).toString('base64');
+        const event = { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/l16', data } }] } }] };
+        return new Response(`data: ${JSON.stringify(event)}\n\n`, { status: 200 });
+      }
       const parts = [{ inlineData: { mimeType: 'audio/wav', data: audio } }];
       return new Response(JSON.stringify({ candidates: [{ content: { parts } }] }), {
         status: 200,
@@ -313,7 +296,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-2801 character on camera in a scri
     browser = await chromium.launch({
       executablePath: CHROMIUM,
       headless: true,
-      args: ['--autoplay-policy=no-user-gesture-required'],
+      args: ['--disable-gpu', '--autoplay-policy=no-user-gesture-required'],
     });
   });
   afterAll(async () => {
@@ -432,7 +415,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-2801 character on camera in a scri
         );
         await until(() => drawn.includes('speaking'), Boolean, 'speaking on camera');
         const opening = JSON.stringify(requests[0]);
-        expect(opening).toContain(`Hello, this is ${characterName}, an AI assistant answering for ${ANSWERS_FOR}.`);
+        expect(opening).toContain(`Hello, this is ${characterName}, the AI assistant for ${ANSWERS_FOR}.`);
 
         // Somebody speaks to it by the character's name; it listens, then answers.
         await until(

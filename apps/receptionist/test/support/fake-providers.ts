@@ -29,6 +29,7 @@ import { scriptedLlm } from '../../src/channels/scripted.js';
 import { createProgram } from '../../src/cli/program.js';
 import { type CliSeams, cliOpenTalk, cliStartService, cliWiring } from '../../src/cli/services.js';
 import type { StartedService } from '../../src/core/main.js';
+import type { MemoryProbe } from '../../src/core/seat-memory.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createLogger } from '../../src/log/logger.js';
 import type { JoinerKinds } from '../../src/meetings/joiners.js';
@@ -194,6 +195,8 @@ export interface FakeInstallOptions {
   joinerKinds?: JoinerKinds;
   /** The clock the service's meetings run on. */
   meetingsClock?: MeetingRunnerClock;
+  /** The memory of the machine the service's meetings are joined on. */
+  memory?: MemoryProbe;
   /** How often the service looks for a change of its text channels; two seconds when not given. */
   channelsPollMs?: number;
   /** How the calendar adapters reach their fake servers. */
@@ -249,6 +252,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     adapters,
     ...(opts.joinerKinds === undefined ? {} : { joinerKinds: opts.joinerKinds }),
     ...(opts.meetingsClock === undefined ? {} : { meetingsClock: opts.meetingsClock }),
+    ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     ...(opts.channelsPollMs === undefined ? {} : { channelsPollMs: opts.channelsPollMs }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {

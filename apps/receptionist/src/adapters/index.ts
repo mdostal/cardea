@@ -13,19 +13,30 @@ import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
 import { a2aChannelDescriptor } from './channel/a2a/descriptor.js';
 import { discordChannelDescriptor } from './channel/discord/descriptor.js';
 import { gmailDescriptor } from './channel/gmail/descriptor.js';
+import { imapDescriptor } from './channel/imap/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
+import { bandwidthDescriptor } from './channel/phone-bandwidth/descriptor.js';
 import { plivoDescriptor } from './channel/phone-plivo/descriptor.js';
+import { signalWireDescriptor } from './channel/phone-signalwire/descriptor.js';
+import { sinchDescriptor } from './channel/phone-sinch/descriptor.js';
+import { phoneSipDescriptor } from './channel/phone-sip/descriptor.js';
+import { telnyxDescriptor } from './channel/phone-telnyx/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
 import { characterFlayrDescriptor } from './character/flayr.js';
 import { characterLocalDescriptor } from './character/local.js';
+import { contactsSinkGigRadar } from './contacts-sink/gigradar.js';
 import { contactsSinkNone } from './contacts-sink/none.js';
+import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
+import { hetznerDescriptor } from './host/hetzner.js';
+import { ionosDescriptor } from './host/ionos.js';
+import { ovhDescriptor } from './host/ovh-us.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -34,9 +45,15 @@ import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
 import { circleback } from './notes-source/circleback.js';
+import { numbersBandwidth } from './numbers/bandwidth/descriptor.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
+import { numbersSignalWire } from './numbers/signalwire/descriptor.js';
+import { numbersSinch } from './numbers/sinch/descriptor.js';
+import { numbersSipTrunk } from './numbers/sip-trunk/descriptor.js';
+import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
+import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
@@ -66,12 +83,18 @@ export { storageRestic } from './storage/restic.js';
  * The phone channel as the list holds it: described, not wired. The composition root replaces it
  * with one wired to each receptionist's stored settings (core/main.ts).
  */
+export const signalWireUnwired = signalWireDescriptor();
+export const telnyxUnwired = telnyxDescriptor();
+export const bandwidthUnwired = bandwidthDescriptor();
 export const plivoUnwired = plivoDescriptor();
+export const sinchUnwired = sinchDescriptor();
+export const livekitUnwired = livekitRuntimeDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
-export { loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
+export { loadMeetCamera, loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
+export { openSignInView, type SignInView } from './channel/meet-browser/sign-in-view.js';
 export { MEET_BROWSER_ID, meetBrowserDescriptor };
 
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
@@ -97,22 +120,35 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   openaiSpeech,
   googleSpeech,
   numbersTwilioDescriptor(),
+  numbersSignalWire,
+  signalWireUnwired,
+  numbersTelnyx,
+  telnyxUnwired,
+  numbersBandwidth,
+  bandwidthUnwired,
   numbersPlivo,
   plivoUnwired,
+  numbersSinch,
+  sinchUnwired,
   phoneTwilioUnwired,
+  numbersSipTrunk,
+  phoneSipDescriptor(),
   carrierSpeechDescriptor,
-  livekitRuntimeDescriptor(),
+  livekitUnwired,
   geminiLiveDescriptor,
   translationLlmDescriptor,
+  roomSoundClipsDescriptor,
   circleback,
   instantly,
   heyreach,
   bothOutreach,
-  calendarIcsFeedDescriptor(),
+  // Offered in this order (PANT-2744): the core calendars first (D49), then the ones that need no
+  // sign-up, and Google last: it needs a Google Cloud client of the operator's own.
   calendarCalcomDescriptor(),
+  calendarCalendlyDescriptor(),
+  calendarIcsFeedDescriptor(),
   calendarCaldavDescriptor(),
   calendarGoogleDescriptor(),
-  calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
   bookingGoogleDescriptor(),
@@ -120,6 +156,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   meetHostedUnwired,
   slackChannelDescriptor(),
   gmailDescriptor,
+  imapDescriptor,
   telegramChannelDescriptor(),
   discordChannelDescriptor(),
   a2aChannelDescriptor(),
@@ -129,4 +166,15 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   characterLocalDescriptor,
   characterFlayrDescriptor,
   contactsSinkNone,
+  contactsSinkRolodex,
+  contactsSinkGigRadar,
+  ovhDescriptor,
+  hetznerDescriptor,
+  ionosDescriptor,
 ]);
+
+export { proveDisplay } from './channel/meet-browser/attach.js';
+export { stableChrome } from './channel/meet-browser/chrome.js';
+export { createDisplay, type DisplayChoice } from './channel/meet-browser/display.js';
+export { installChrome } from './channel/meet-browser/install.js';
+export { MeetBrowserSettingsSchema } from './channel/meet-browser/settings.js';

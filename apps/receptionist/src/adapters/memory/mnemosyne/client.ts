@@ -153,6 +153,8 @@ export async function probeMnemosyneSpaces(
  * Whether the setup wizard may offer `memory.mnemosyne` on this machine: a Mnemosyne server with
  * install spaces answers at `CARDEA_MNEMOSYNE_URL`, else the default address. Under `CARDEA_TEST=1`
  * nothing is probed unless a test names the server with `CARDEA_MNEMOSYNE_URL`.
+ * `CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS` overrides the probe's 500 ms deadline, for a slow host
+ * (PANT-3260); an explicit `opts.timeoutMs` wins over it.
  */
 export async function mnemosyneSpacesHere(
   env: NodeJS.ProcessEnv = process.env,
@@ -160,7 +162,12 @@ export async function mnemosyneSpacesHere(
 ): Promise<boolean> {
   const url = env.CARDEA_MNEMOSYNE_URL;
   if (env.CARDEA_TEST === '1' && (url === undefined || url === '')) return false;
-  return probeMnemosyneSpaces(url === undefined || url === '' ? MNEMOSYNE_DEFAULT_URL : url, opts);
+  const fromEnv = Number(env.CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS);
+  const timeoutMs = opts.timeoutMs ?? (Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : undefined);
+  return probeMnemosyneSpaces(url === undefined || url === '' ? MNEMOSYNE_DEFAULT_URL : url, {
+    ...opts,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+  });
 }
 
 /** Creates an HTTP client bound to one install's Mnemosyne space and one receptionist's key. */

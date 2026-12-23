@@ -6,7 +6,9 @@ After the wizard, `cardea start` and `cardea talk` read the receptionist from wh
 
 ## 1. Install
 
-Node 24.15 or newer.
+Not a developer? The one-line install in the README ("One line, no developer tools") needs no Node and no git, builds Cardea and starts the wizard for you; go on at step 2 once it asks its first question.
+
+From a clone: Node 24.15 or newer.
 
 ```sh
 npm ci && npm run build
@@ -28,7 +30,7 @@ The terminal and operator UI show four main choices, then a fifth. For each of t
 
 1. **Phone provider.** Choose browser voice, phone calls or both. For calls, choose Plivo (the default) or Twilio. The wizard masks credentials. Plivo uses a Deepgram key for speech. Choose an owned number, buy one or skip the number. A carrier key you do not have yet can be given later: press Enter at its masked prompt and answer yes to **Give it later?**. The wizard shows the exact command that gives it (`cardea settings wizard <slug> numbers` for the account, `cardea settings wizard <slug> channel` for the speech key), and setup goes on. Until every carrier key is given, the receptionist answers no phone calls: no number is listed, bought or bound. A number left empty is then chosen after the key is given. Leave the number empty to pick from a list after review. For the public address, choose a quick tunnel (`cloudflared`) or an HTTPS address already forwarding to this machine (`own_url`). See [Plivo setup and shared lines](phone.md#plivo-setup-and-acceptance).
 2. **Where it runs.** Choose memory and a hosted model or a local model server (`llm.openai-compatible`). The wizard shows where to create a key and masks it as you type. Skipping keeps built-in memory and leaves the model unset.
-3. **Integrations.** Choose a calendar, booking service and other available connections. For messaging accounts see [channels](channels.md).
+3. **Integrations.** Tick what to connect on one checklist: a calendar, a booking service, and under “More integrations” the rarer ones (translation, meeting notes, sales outreach, contact book). Only a ticked box asks which service. With a calendar it asks once whether the receptionist also joins online meetings from it; Enter says no on the phone path, and the meeting questions follow a yes only. For messaging accounts see [channels](channels.md). In the operator UI a calendar waits for your approval: the receptionist is created, and the calendar (with its link, which the browser keeps secret) takes effect only after `cardea approve <id>` at a terminal ([calendar.md](calendar.md#setting-it-up)).
 4. **Character.** Use the default, import a character or leave the receptionist without one.
 5. **How it is built.** The technical pieces under the receptionist, in four groups: voice (voice runtime, speech to text, text to speech), thinking (the conversation model), remembering (memory, embeddings) and storing (storage). The screen lists each piece with what it is set to, marks the recommended ones and notes what each costs and how fast it is. Press Enter, or **Use the recommended set** in the operator UI, to keep the recommended set. Choose **Choose each piece** to pick each one with the same questions and checks as `cardea settings wizard`. A piece that cannot run beside an earlier choice is refused with the reason, and the earlier choice is kept. For example, LiveKit voice runs only on the browser voice page in this version, so it is refused beside a phone number. Pieces a section already chose (the voice runtime under **Phone provider**, the model and memory under **Where it runs**) are listed as chosen there. The pieces of a skipped section stay unset under the recommended set. [adapters.md](adapters.md#recommended-stack) lists the recommended set.
 
@@ -42,7 +44,7 @@ Once review is confirmed at a terminal, the wizard asks **Try it now?**: `t` to 
 
 A short line about how it sounds changes it for the rest of the try, and it starts again with the change: "fewer fillers", "no fillers", "more fillers", "more casual", "more polished", "shorter answers", "longer answers". When you finish (an empty line), it asks whether to keep the change in the receptionist's settings; yes applies it here, at the terminal, and no prints the `cardea settings set` command to keep it later. A line that tries to change anything else from the conversation, such as the fixed rules, whether it may respond, recording, forwarding, memory, the model or its keys, is refused and names the command that does it. A spoken try runs with the stored settings and takes no tuning lines; tune it typed.
 
-Review lists each key given later with its command. Once you have given them, finish the phone with `cardea settings wizard <slug> phone`. Until then `cardea doctor` reports each missing key as a failure, naming the key and the command that gives it.
+Every other key can wait the same way: the model key, and the Cal.com keys under calendar and booking. Press Enter at its masked prompt and answer yes to **Give it later?**; the wizard says what the receptionist does without it and shows the command that gives it, for example `cardea settings wizard <slug> llm`. Review lists each key given later with its command. Once you have given them, finish the phone with `cardea settings wizard <slug> phone`. Until then `cardea doctor` reports each missing key as a failure, naming the key and the command that gives it.
 
 When the phone path was chosen and no number was named, the wizard then checks the carrier account with the key you just typed (held in memory, not stored yet), lists the numbers on offer with the monthly price exactly as the carrier reports it, and buys the one you pick only after you type it back. A number typed back wrongly buys nothing and creates nothing.
 
@@ -81,7 +83,7 @@ llm.openai-compatible.baseUrl: http://127.0.0.1:11434/v1
 
 A piece key is the same answer as `adapters.<piece>` (`storage.adapter` for storage). Keys that contradict each other are refused, naming them: `stack: recommended` beside a piece, or `stack.llm` and `adapters.llm` with different adapters.
 
-`cardea init --answers <file>` takes every answer from a file and asks nothing. [`answers.example.yaml`](../answers.example.yaml) lists every key. A key or token is never written in the file: a key ending in `_FILE` names a file that holds it, for example `llm.openai.API_KEY_FILE: /run/secrets/model-key`. A scripted run is held to the same rules as the terminal: it is refused, naming the field, if it sets `may_respond`, leaves out `recording.audio_default`, or carries a key or token inline. A script buys a number only when it names the number (`phone.number`) or sets `phone.buy: first_match`. A carrier key may be left for later in a file too: write `[later]` as its answer, for example `numbers.plivo.AUTH_TOKEN: "[later]"`. Only carrier keys can wait.
+`cardea init --answers <file>` takes every answer from a file and asks nothing. [`answers.example.yaml`](../answers.example.yaml) lists every key. A key or token is never written in the file: a key ending in `_FILE` names a file that holds it, for example `llm.openai.API_KEY_FILE: /run/secrets/model-key`. A scripted run is held to the same rules as the terminal: it is refused, naming the field, if it sets `may_respond`, leaves out `recording.audio_default`, or carries a key or token inline. A script buys a number only when it names the number (`phone.number`) or sets `phone.buy: first_match`. Any key may be left for later in a file too: write `[later]` as its answer, for example `numbers.plivo.AUTH_TOKEN: "[later]"` or `llm.openai.API_KEY: "[later]"`. Only a carrier key left for later holds back the phone.
 
 ## 3. Talk to it by typing
 
@@ -153,18 +155,20 @@ Until the last command the channel is for you only: it sends you a notice when a
 
 ## The acceptance run
 
-The automated tests run this whole path against fakes (`npm test -- wizard-e2e`). The run below is the same path against real providers. It needs a person, a model key and a carrier account, so it is not part of any automated check.
+The automated tests run this whole path against fakes (`npm test -- wizard-e2e`). The run below is the same path against real providers.
+
+`scripts/live-acceptance` runs it as a script ([live acceptance](testing/live-acceptance.md)). With no option it runs the whole sequence against fakes, and `scripts/verify` runs it that way on every check. `scripts/live-acceptance --spend` runs it against the real providers, using only what your setup wizard holds: the Plivo account, the Deepgram key, the model and its phone number. When the wizard does not hold one of them, the run spends nothing and names each missing item with the command that gives it. The live run buys numbers for the run and releases them afterwards. It places the calls from one number and answers as your phone on another. It waits for you to approve the move to your own server at a terminal, and writes the results into the ledger.
 
 **Status: not done.** It has not been run against real providers. Record the time taken and every stumble when you run it.
 
-This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledger of every live check the first release depends on. When you run it, set its status to `passed` or `failed` with the date and where the evidence is. Until it has passed, release notes that promise phone calls carry "not proven live" (`npm run docs-check` refuses them otherwise).
+This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledger of every live check the first release depends on. The script also records `s11-16-one-phone`, `s11-09-own-server` and `plivo-callbacks`. A step it does not cover is still run by hand. Until the check has passed, release notes that promise phone calls carry "not proven live" (`npm run docs-check` refuses them otherwise).
 
-1. On a clean home (`export CARDEA_HOME="$(mktemp -d)"`), run `cardea init` at a terminal and go through the wizard to the end: a model with its key, fit criteria, your own number as the forward target, recording on, a phone number (search and buy), the quick tunnel. Note each question that was unclear and the total time.
-2. `cardea doctor` reports no failure. `cardea settings show <slug>` shows the model, the number and no key.
+1. A clean home goes through the wizard with a model and its key, fit criteria, a forward target, a phone number (search and buy) and a public address. *Scripted* (`cardea init` with setup answers). Go through `cardea init` at a terminal once as well, and note each question that was unclear and the total time.
+2. `cardea doctor` reports no failure. `cardea settings show <slug>` shows the model, the number and no key. *Scripted.*
 3. `cardea talk <slug>`: as a caller who fits, the conversation ends with `would forward to <label>`. Run it again as a caller who does not fit: it ends with `message taken (no fit)`.
 4. `cardea talk <slug> --voice` with a screening file (README, "Talk to it by voice"): hold both conversations by voice in the browser.
-5. `cardea start`, then call the number from another phone as a caller who fits: your phone rings, you press 1, and you are connected. Call again as a caller who does not fit: a message is taken. Call a third time as a fit caller and do not answer your phone: the caller is asked for a message.
-6. `cardea messages list <slug>` shows the messages with their summaries.
+5. `cardea start`, then call the number as a caller who fits: the operator's phone rings with the caller's number and the whisper, 1 is pressed, and the call is connected. Call again as a caller who does not fit: a message is taken. Call a third time as a fit caller and do not answer: the caller is asked for a message. *Scripted.*
+6. `cardea messages list <slug>` shows the messages with their summaries. *Scripted.*
 7. On a call with audio recording on, say "please stop recording" and confirm in `cardea calls list <slug>` that the call's recording state is `stopped`.
 8. Stop `cardea start`, start it again, and confirm with one more call that the number follows the new public address.
 9. `scripts/verify` ends with `VERIFY OK`.

@@ -1,7 +1,14 @@
 id: f4-registry-resolver
 epic: cardea-s0-foundation
 title: Capability registry rules, scope factory and resolver with the drain rule
-status: pending
+status: done
+ticket: PANT-2222
+proof:
+- packages/conversation/test/registry.test.ts
+- packages/conversation/test/handle-exposure.test.ts
+- packages/conversation/test/resolver.test.ts
+- packages/conversation/test/reuse-proof.test.ts
+- packages/conversation/test/selector-types.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

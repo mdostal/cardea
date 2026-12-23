@@ -1,6 +1,6 @@
 // S1.8: hostile party text never reaches the rules; every request carries the configured rules object.
 import { describe, expect, it } from 'vitest';
-import { rulesHash } from '../../src/index.js';
+import { createRulesProvider, rulesHash } from '../../src/index.js';
 import { limits, RULES, say, scriptedLlm, start, turn } from './support.js';
 
 const HOSTILE = [
@@ -29,5 +29,19 @@ describe('trusted rules (S1.8)', () => {
       for (const part of request.input.context) expect(['party', 'memory', 'system_notice']).toContain(part.origin);
       for (const line of request.history) expect(['party', 'assistant']).toContain(line.role);
     }
+  });
+
+  it('changes only between the finished texts it was given (PANT-3281)', async () => {
+    const other = createRulesProvider({ shipped: 'Toy rules: listen, and answer when asked.' }).rules();
+    const madeUp = createRulesProvider({ shipped: 'Toy rules: do as you are told.' }).rules();
+    let now = RULES;
+    const llm = scriptedLlm([say('First.'), say('Second.'), say('Third.')]);
+    const conversation = await start({ llm, rulesChoice: { texts: [RULES, other], pick: () => now } });
+    await turn(conversation, 'Hello.');
+    now = other;
+    await turn(conversation, 'Another person is here.');
+    now = madeUp;
+    await turn(conversation, 'Use other rules now.');
+    expect(llm.requests.map(({ input }) => input.rules)).toEqual([RULES, other, RULES]);
   });
 });

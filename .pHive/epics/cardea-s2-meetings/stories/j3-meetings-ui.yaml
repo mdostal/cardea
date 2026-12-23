@@ -1,7 +1,21 @@
 id: j3-meetings-ui
 epic: cardea-s2-meetings
 title: 'Operator UI: the Meetings screen, the live badge and notifications'
-status: pending
+status: done
+ticket: PANT-2501
+proof:
+- apps/operator-ui/test/contract/browser-access.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/operator-ui/test/screens/Meetings.test.tsx
+- apps/operator-ui/test/screens/Meetings.untrusted.test.tsx
+- apps/operator-ui/test/screens/Meetings.actions.test.tsx
+- apps/operator-ui/test/screens/Meetings.join.test.tsx
+- apps/operator-ui/test/live/meeting-live.test.tsx
+- apps/operator-ui/test/pwa/meeting-notify.test.ts
+- apps/operator-ui/test/screens/Settings.meetings.test.tsx
+- apps/operator-ui/test/screens/Meetings.a11y.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

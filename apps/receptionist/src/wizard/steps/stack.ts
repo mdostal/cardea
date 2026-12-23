@@ -21,7 +21,9 @@ import {
   stackGroupOf,
   stackPiece,
 } from '../../adapters/stack.js';
-import { unsafePairReason } from '../../safety/model-runs.js';
+import { GEMINI_LIVE_MODELS } from '../../adapters/voice-runtime/gemini-live/descriptor.js';
+import { EMBEDDINGS_CAPABILITY } from '../../contracts/embeddings.js';
+import { GEMINI_LIVE_RUNTIME, unsafePairReason, unsafeRuntimeReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import { optionLabel } from '../options.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
@@ -33,7 +35,7 @@ import {
   shownAdapter as shown,
   VOICE_RUNTIME_CAPABILITY,
 } from './core.js';
-import { LOCAL_VOICE_ADAPTER, reachesByBrowserVoice, reachesByPhone } from './reach.js';
+import { LOCAL_VOICE_ADAPTER, PHONE_PATH_ADAPTERS, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const STACK_STEP_ID = 'choice.stack';
@@ -83,7 +85,9 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
     id: STACK_STEP_ID,
     title: STACK_TITLE,
     help: [
-      'The technical pieces under the receptionist. Press Enter to use the recommended set; choose each piece to swap one.',
+      // Says nobody needs to know the pieces, and no "Press Enter" in a browser (PANT-2746, f15).
+      'The technical parts under the receptionist, listed for those who want to know; you do not need to understand them.',
+      'Not sure? Keep the recommended set: it works as it is, and each line says what it costs. Choose each piece only to swap one you know.',
       ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` — ${row.note}`}`),
     ].join('\n'),
     fields: [
@@ -99,13 +103,27 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
   };
 }
 
+/** The pieces the phone company's speech covers when it hears and speaks: the rest of the voice group. */
+const CARRIER_COVERS: readonly string[] = STACK_GROUPS.filter((group) => group.id === 'voice').flatMap((group) =>
+  group.pieces.map((piece) => piece.capability).filter((capability) => capability !== VOICE_RUNTIME_CAPABILITY),
+);
+
+/**
+ * What a piece best left empty reads as. "None (recommended)" looked broken on a phone receptionist
+ * (PANT-3162, walkthrough #12), so it says why the piece is empty.
+ */
+function emptyLabel(capability: string, carrierSpeaks: boolean): string {
+  return carrierSpeaks && CARRIER_COVERS.includes(capability) ? 'Handled by the phone company' : 'Not needed';
+}
+
 /**
  * The stack for these answers, one row per piece: what each piece is set to or will be, whether that
  * is the recommendation, and the section that decided it. `available` lists the adapters setup offers
- * per capability; a piece with none in this build is shown as "none".
+ * per capability; a piece with none in this build is shown as "none", or as not needed when none is
+ * what is recommended.
  */
 export function stackRows(answers: Answers, available: (capability: string) => readonly string[]): StackRow[] {
-  return STACK_GROUPS.flatMap((group) =>
+  const rows = STACK_GROUPS.flatMap((group) =>
     group.pieces.map((piece): StackRow => {
       const recommended = recommendedFor(piece.capability, answers);
       const key = piece.capability === STORAGE_PIECE ? STORAGE_ADAPTER_KEY : `adapters.${piece.capability}`;
@@ -113,7 +131,12 @@ export function stackRows(answers: Answers, available: (capability: string) => r
       const base = {
         group: group.title,
         capability: piece.capability,
-        label: piece.label,
+        label:
+          piece.capability === VOICE_RUNTIME_CAPABILITY
+            ? 'Listening and speaking'
+            : piece.capability === EMBEDDINGS_CAPABILITY
+              ? 'Finding related notes'
+              : piece.label,
         recommended,
         recommendedLabel: named(recommended),
       };
@@ -139,6 +162,14 @@ export function stackRows(answers: Answers, available: (capability: string) => r
       };
     }),
   );
+  const carrierSpeaks = rows.some(
+    (row) => row.capability === VOICE_RUNTIME_CAPABILITY && row.adapter === PHONE_PATH_ADAPTERS.voice_runtime,
+  );
+  return rows.map((row) => {
+    if (row.recommended !== null || row.state === 'skipped') return row;
+    const empty = emptyLabel(row.capability, carrierSpeaks);
+    return { ...row, recommendedLabel: empty, ...(row.adapter === null ? { adapterLabel: empty } : {}) };
+  });
 }
 
 /** The adapter chosen for `capability` in these answers, `none` when none, or undefined when not answered. */
@@ -167,8 +198,11 @@ export function choiceConflict(capability: string, adapter: unknown, context: An
     const piece = pieceLabel(capability);
     return `${copy.adapter} copies the key of ${copy.source}, so the ${piece} must be ${copy.source}; ${adapter} cannot run beside it. The earlier choice is kept.`;
   }
-  // A voice runtime and model pair over its safety-run budget cannot be chosen (PANT-2786).
+  // A voice runtime and model pair over its safety-run budget cannot be chosen (PANT-2786); a runtime that
+  // is offered only after a pass is refused until the run is on record (PANT-2922, D82).
   if (capability === VOICE_RUNTIME_CAPABILITY) {
+    const unproven = runtimeRunConflict(adapter, context);
+    if (unproven !== undefined) return unproven;
     const llm = chosenFor(LLM_CAPABILITY, context);
     return llm === undefined ? undefined : safetyRunConflict(llm, { ...context, [`adapters.${capability}`]: adapter });
   }
@@ -192,6 +226,17 @@ export function safetyRunConflict(llm: string, answers: Answers): string | undef
   if (model === undefined) return undefined;
   const runtime = chosenFor(VOICE_RUNTIME_CAPABILITY, answers);
   return unsafePairReason({ ...(runtime !== undefined && runtime !== 'none' ? { runtime } : {}), llm, model });
+}
+
+/**
+ * Why a voice runtime that is offered only after a pass of the safety run cannot be chosen: the run of its
+ * pair with its own model (the `model` answer of the adapter, else its default) is missing or over budget.
+ */
+export function runtimeRunConflict(adapter: string, answers: Answers): string | undefined {
+  if (adapter !== GEMINI_LIVE_RUNTIME) return undefined;
+  const given = ownAnswers(adapter, answers).model;
+  const model = typeof given === 'string' && given.trim() !== '' ? given.trim() : GEMINI_LIVE_MODELS[0];
+  return unsafeRuntimeReason(adapter, model);
 }
 
 /** A piece as the operator reads it, in a sentence. */

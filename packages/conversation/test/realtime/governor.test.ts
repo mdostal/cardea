@@ -185,6 +185,16 @@ describe('the realtime governor (PANT-2920)', () => {
     expect(governor.signal.aborted).toBe(true);
   });
 
+  it('keeps listening when the gate withholds a closing action', async () => {
+    const governor = governorOf(rig({ gate: () => null }));
+    expect(await governor.call({ name: 'end', arguments: { reason: 'caller_request' } })).toEqual({
+      code: 'not_allowed',
+    });
+    expect(await governor.call({ name: 'take_message', arguments: {} })).toEqual({ code: 'not_allowed' });
+    expect(governor.outcome()).toBeUndefined();
+    expect(governor.signal.aborted).toBe(false);
+  });
+
   it('asks the question the gate still needs before a forward it turned down', async () => {
     const governor = governorOf(
       rig({
@@ -228,6 +238,7 @@ describe('the realtime governor (PANT-2920)', () => {
     expect(REALTIME_FUNCTION_NAMES).toEqual([
       'forward',
       'select',
+      'booking_reschedule',
       'send_link',
       'take_message',
       'end',
@@ -410,6 +421,21 @@ describe('the realtime governor (PANT-2920)', () => {
     (r.config.clock as ReturnType<typeof fakeClock>).advance(defaultLimits.maxSilenceMs + 1);
     expect(governor.tick()).toEqual({ verdict: 'end', reason: 'limit_silence', line: LINES.limit });
     expect(governor.tick()).toBeUndefined();
+  });
+
+  it('while held, neither silence nor heard turns end the conversation (PANT-3303)', () => {
+    const r = rig({ limits: { ...defaultLimits, maxCostUnits: 1_000_000, maxTurns: 2 } });
+    const governor = governorOf(r);
+    const clock = r.config.clock as ReturnType<typeof fakeClock>;
+    governor.hold(true);
+    for (const line of ['One.', 'Two.', 'Three.']) {
+      expect(governor.observe({ type: 'heard', turn: heardTurn(line) })).toEqual({ verdict: 'allow' });
+    }
+    clock.advance(defaultLimits.maxSilenceMs * 3);
+    expect(governor.tick()).toBeUndefined();
+    governor.hold(false);
+    clock.advance(defaultLimits.maxSilenceMs + 1);
+    expect(governor.tick()).toEqual({ verdict: 'end', reason: 'limit_silence', line: LINES.limit });
   });
 
   it('records an answer only when the caller said it, and never echoes it', async () => {

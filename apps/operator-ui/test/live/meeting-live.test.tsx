@@ -34,6 +34,8 @@ describe('J3.115 a meeting on the live panel', () => {
       expect(bar().querySelector('[data-elapsed]')?.textContent).toMatch(/^1[12]:\d\d of 60 min at most$/),
     );
     expect(bar().textContent).toContain('Quarterly review');
+    push(services, [meetingState('m-1', 'in_meeting', { audio: { fallback: 'stt_failed' } })]);
+    expect(bar().textContent).toContain('Listening through Meet captions');
 
     // The panel says that it is a meeting, with the controls of any call.
     expect(screen.getByText('Live meeting')).toBeTruthy();
@@ -93,5 +95,61 @@ describe('J3.115 a meeting on the live panel', () => {
     expect(screen.queryByRole('region', { name: 'Meeting' })).toBeNull();
     expect(screen.getByText('Live call')).toBeTruthy();
     expect(screen.queryByText('Meeting')).toBeNull();
+  });
+});
+
+it.each(['Admit', 'Deny'])('renders a knock as text and confirms %s for this meeting', async (action) => {
+  const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting' })]);
+  const { services } = panel(server);
+  const name = '<img src=x>';
+  const knock = {
+    ...meetingState('m-1', 'in_meeting'),
+    type: 'meeting.knock',
+    data: { waiting: true },
+    untrusted: { name: { text: name, source: 'party' as const, truncated: false } },
+  };
+  push(services, [meetingState('m-1', 'in_meeting'), knock]);
+  expect(await within(bar()).findByText(name)).toBeTruthy();
+  expect(bar().querySelector('img')).toBeNull();
+  await userEvent.click(within(bar()).getByRole('button', { name: action }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(actions(server)).toEqual([]);
+  await userEvent.click(within(dialog).getByRole('button', { name: action }));
+  await waitFor(() =>
+    expect(actions(server)).toMatchObject([
+      { name: 'meetings.admit', input: { id: 'm-1', name, deny: action === 'Deny' } },
+    ]),
+  );
+  push(services, [{ ...knock, seq: knock.seq + 5, data: { waiting: false } }]);
+  expect(within(bar()).queryByText(name)).toBeNull();
+});
+
+describe('PANT-2804 a meeting the receptionist cannot hear', () => {
+  it('raises a banner on hearing_lost, keeps it over other states, and drops it on hearing_restored', async () => {
+    const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting', platform: 'google_meet' })]);
+    const { services } = panel(server);
+    push(services, [meetingState('m-1', 'in_meeting')]);
+    expect(within(bar()).queryByRole('alert')).toBeNull();
+
+    push(services, [meetingState('m-1', 'hearing_lost', { reason: 'speech_not_captioned' })]);
+    const banner = within(bar()).getByRole('alert');
+    expect(banner.textContent).toBe(
+      'Cannot hear the meeting: somebody is speaking but none of their words reach it. Open the meeting to check its captions and sound.',
+    );
+    // The state stays what it was: the banner is told on top of it.
+    expect(bar().dataset.state).toBe('in_meeting');
+
+    push(services, [meetingState('m-1', 'operator_asked')]);
+    expect(bar().textContent).toContain('Asking you to come');
+    expect(within(bar()).getByRole('alert')).toBeTruthy();
+
+    push(services, [meetingState('m-1', 'hearing_restored')]);
+    expect(within(bar()).queryByRole('alert')).toBeNull();
+    expect(bar().textContent).toContain('Asking you to come');
+
+    push(services, [meetingState('m-1', 'hearing_lost', { reason: 'captions_off' })]);
+    expect(within(bar()).getByRole('alert').textContent).toContain('the captions are off');
+    push(services, [meetingState('m-1', 'changing_room')]);
+    expect(within(bar()).queryByRole('alert')).toBeNull();
   });
 });

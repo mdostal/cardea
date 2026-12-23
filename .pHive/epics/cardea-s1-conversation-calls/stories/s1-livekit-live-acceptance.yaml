@@ -2,6 +2,7 @@ id: s1-livekit-live-acceptance
 epic: cardea-s1-conversation-calls
 title: 'Live check: a Plivo call and a Meet meeting through LiveKit, room sound none vs home (PANT-2729)'
 status: pending
+ticket: PANT-3075
 complexity: small
 methodology: bdd
 depends_on:

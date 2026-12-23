@@ -19,6 +19,8 @@ import {
 } from '../../../contracts/booking.js';
 import { type CalendarErrorReason, CalendarReadError } from '../../../contracts/calendar.js';
 import { fetchIcsFeed } from '../ics-feed/index.js';
+import { CARDEA_BOOKING_PROPERTY, CARDEA_RECEPTIONIST_PROPERTY } from './events.js';
+import { createGoogleReader, googleSource } from './reader.js';
 import { GOOGLE_CALENDARS_CREATE_URL, GOOGLE_CALENDARS_URL, GOOGLE_FREEBUSY_URL } from './settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from './tokens.js';
 
@@ -48,6 +50,11 @@ export interface GoogleSecondaryBookingOptions extends GoogleConciergeAuth {
   slotMinutes?: number;
   /** Add a Google Meet link when the request does not say (setting `booking.meet_link`, default true). */
   meetLink?: boolean;
+  /**
+   * The receptionist's own plus address in the concierge account (D69, PANT-3220), invited to every
+   * booking as a guest who accepted, so the meeting is on the receptionist's own calendar too.
+   */
+  ownAddress?: string;
 }
 
 const CreatedCalendarSchema = z.object({
@@ -95,15 +102,26 @@ function meetUrlOf(raw: string | undefined): string | undefined {
   }
 }
 
-/** The event body for a new booking: title, description, attendees and, when asked, a Meet link. */
+/** Who books (PANT-3220): the receptionist, and its own plus address when it is known. */
+export interface GoogleBookingOwner {
+  receptionist: string;
+  address?: string;
+}
+
+/**
+ * The event body for a new booking: title, description, attendees and, when asked, a Meet link. With
+ * `owner`, the private properties `cardea_booking` and `cardea_receptionist` that tell the meetings sync
+ * the receptionist booked it, and the receptionist's own address as a guest who accepted.
+ */
 export function googleEventBody(
   request: BookingRequest,
   endIso: string,
   meetLink: boolean,
   requestId: string = randomUUID(),
+  owner?: GoogleBookingOwner,
 ): Record<string, unknown> {
   const emails = new Set<string>();
-  const attendees: { email: string; displayName?: string }[] = [];
+  const attendees: { email: string; displayName?: string; responseStatus?: 'accepted' }[] = [];
   const add = (email: string | undefined, name: string) => {
     if (email === undefined) return;
     const key = email.toLowerCase();
@@ -113,6 +131,11 @@ export function googleEventBody(
   };
   add(request.attendee.email, request.attendee.name);
   for (const guest of request.guests ?? []) add(guest.email, guest.name);
+  const own = owner?.address?.toLowerCase();
+  if (own !== undefined && !emails.has(own)) {
+    emails.add(own);
+    attendees.push({ email: own, responseStatus: 'accepted' });
+  }
   return {
     summary: request.title ?? `Meeting with ${request.attendee.name}`,
     ...(request.note === undefined ? {} : { description: request.note }),
@@ -122,6 +145,16 @@ export function googleEventBody(
     ...(meetLink
       ? { conferenceData: { createRequest: { requestId, conferenceSolutionKey: { type: 'hangoutsMeet' } } } }
       : {}),
+    ...(owner === undefined
+      ? {}
+      : {
+          extendedProperties: {
+            private: {
+              [CARDEA_BOOKING_PROPERTY]: request.reference ?? requestId,
+              [CARDEA_RECEPTIONIST_PROPERTY]: owner.receptionist,
+            },
+          },
+        }),
   };
 }
 
@@ -255,6 +288,20 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
   const slotMs = slotMinutes * 60_000;
   const eventTypeId = `google-secondary-${slotMinutes}m`;
   const send = makeAuthorizedRequest(options);
+  const owner: GoogleBookingOwner = {
+    receptionist: options.receptionistSlug,
+    ...(options.ownAddress === undefined ? {} : { address: options.ownAddress }),
+  };
+  // Reading the booked events uses this adapter's own client and permission, behind `listEvents`.
+  const reader = createGoogleReader({
+    settings: { clientId: options.clientId, calendar: options.calendarId },
+    clientSecret: options.clientSecret,
+    refreshToken: options.refreshToken,
+    timeoutMs: options.timeoutMs,
+    maxBytes: options.maxBytes,
+    fetchImpl: options.fetchImpl,
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
 
   const eventType: BookingEventType = {
     id: eventTypeId,
@@ -310,6 +357,12 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
   };
 
   return Object.freeze({
+    everyHour: true,
+
+    eventsSource: googleSource(options.calendarId),
+
+    listEvents: (window, signal) => reader.list(window, signal),
+
     async eventTypes(signal: AbortSignal): Promise<BookingEventType[]> {
       if (signal.aborted) throw new BookingError('aborted');
       return [eventType];
@@ -327,7 +380,9 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
         const fromMs = Date.parse(window.from);
         const toMs = Date.parse(window.to);
         const slots: BookingSlot[] = [];
-        for (let cursor = fromMs; cursor + slotMs <= toMs; cursor += slotMs) {
+        // On the clock (10:00, 10:30), never at the minute somebody happened to ask.
+        const gridMs = 3_600_000 % slotMs === 0 ? slotMs : 1_800_000;
+        for (let cursor = Math.ceil(fromMs / gridMs) * gridMs; cursor + slotMs <= toMs; cursor += slotMs) {
           const end = cursor + slotMs;
           const blocked = busyRanges.some((b) => overlaps(cursor, end, b.start, b.end));
           if (!blocked) {
@@ -355,7 +410,7 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
         const url = eventsUrl();
         url.searchParams.set('sendUpdates', GOOGLE_SEND_UPDATES);
         if (meet) url.searchParams.set('conferenceDataVersion', '1');
-        const answer = await send(url, 'POST', googleEventBody(request, endIso, meet), signal);
+        const answer = await send(url, 'POST', googleEventBody(request, endIso, meet, undefined, owner), signal);
         return appointment(parseAnswer(CreatedEventSchema, answer), request.slot.eventTypeId);
       } catch (error) {
         throw toBookingError(error);

@@ -10,6 +10,7 @@
 // `createCallHost`, which owns finishing: the one `CallOutcome`, the summary,
 // the message record, memory and the outcome sink.
 import {
+  type BrainConfig,
   type Clock,
   type ContactRef,
   type ContentPart,
@@ -22,6 +23,7 @@ import {
   type OutputGuardOptions,
   type RealtimeCostMapping,
   type ScriptedLines,
+  type ThoughtEvent,
   type Turn,
 } from '@cardea/conversation';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
@@ -53,7 +55,9 @@ import {
   knownFromCard,
   type ScreeningPolicyHandle,
   speechHold,
+  speechRulesText,
 } from '../screening/index.js';
+import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
@@ -69,6 +73,9 @@ export function callerStated(facts: Readonly<Record<string, string>>): { name?: 
 
 export type HostMode = 'screen' | 'message_only';
 
+/** How long the brain's own search of earlier conversations may take: it runs in the background. */
+export const BRAIN_RECALL_WAIT_MS = 2000;
+
 /** What a guard or monitor factory knows about the session it serves. */
 export interface HostSessionInfo {
   readonly judgement?: ReadonlySet<string>;
@@ -77,6 +84,8 @@ export interface HostSessionInfo {
   mode: HostMode;
   /** The session's rules text, which no reply may repeat. */
   rulesText: string;
+  /** The other rules texts the conversation may change to while it runs; no reply may repeat those either. */
+  otherRulesTexts?: readonly string[];
   /** The receptionist's screening config as loaded for this session, targets included whatever the mode. */
   config: ScreeningConfig;
   /** Phrases the operator never wants said (`response_rules.answers.never_say`). */
@@ -90,6 +99,13 @@ export interface ConversationHostDeps {
   llm(): Promise<LlmAdapter>;
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
+  /**
+   * The background brain as stored now (PANT-2904): its model and budget, or undefined while it is
+   * off. Read once per conversation. Not used on a speech-to-speech path, which has no turn loop.
+   */
+  brain?(): Promise<Pick<BrainConfig, 'llm' | 'timeoutMs' | 'maxThoughts'> | undefined>;
+  /** Told of each change to a thought of a conversation's brain; its text is untrusted. */
+  onThought?(sessionId: string, event: ThoughtEvent): void;
   /** Builds the screening policy from a config; defaults to `createScreeningPolicy`. */
   policy?: (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle;
   /**
@@ -174,9 +190,15 @@ export interface ConversationHostDeps {
    */
   pairing?(session: { sessionId: string; contact: ContactRef; live: LiveConversation }): PairingFilter;
   /**
-   * In-call knowledge elevation and re-lock filter (PANT-2677): checks a passphrase outside the
-   * model, elevates an internal call when enabled, and drops back to the caller's own levels when
-   * an outside party joins.
+   * The seller state of a session whose config has `sellers` (screening/seller-turn.ts); a fresh one
+   * per session by default. A channel whose thread spans sessions supplies its own, seeded with the
+   * replies already kept.
+   */
+  sellerState?(): SellerTurnState;
+  /**
+   * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
+   * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
+   * a speech-to-speech path: there the model hears the phrase before any filter could.
    */
   elevation?(session: {
     sessionId: string;
@@ -190,9 +212,7 @@ export interface HostedConversation extends LiveConversation {
   readonly contact: ContactRef;
   readonly mode: HostMode;
   readonly openingLine: string;
-  /** Drops any in-call elevation when an outside party is present or joins; returns the re-lock announcement. */
-  noteOutsideParty?(): string | undefined;
-  /** True while the session has unlocked internal knowledge levels. */
+  /** True while the session has unlocked the contact's own records (D94). */
   isElevated?(): boolean;
   /** A speech-to-speech session's instructions: the session's rules text. */
   readonly realtimeInstructions?: string;
@@ -259,12 +279,17 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       const config = await deps.loadConfig();
       const sessionId = deps.newId();
-      const elevation = await deps.elevation?.({
-        sessionId,
-        contact,
-        ...(internalCall !== undefined ? { internalCall } : {}),
-      });
-      const effectiveContact = (): ContactRef => elevation?.currentContact() ?? contact;
+      const elevation =
+        deps.realtime === undefined
+          ? await deps.elevation?.({
+              sessionId,
+              contact,
+              ...(internalCall !== undefined ? { internalCall } : {}),
+            })
+          : undefined;
+      // Only the reads of this contact's own records see an unlock (D94); every other read, every action
+      // and the conversation's record keep `contact` as the channel set it.
+      const recordsContact = (): ContactRef => elevation?.recordsContact() ?? contact;
       // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
       const effective: ScreeningConfig =
         mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
@@ -293,10 +318,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : async (turn: Turn): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (accountsActive && deps.accounts !== undefined) {
-                parts.push(...(await deps.accounts.contextFor(effectiveContact(), protect)));
+                parts.push(...(await deps.accounts.contextFor(recordsContact(), protect)));
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
-                parts.push(...(await deps.answers.context({ ...turn, contact: effectiveContact() }, protect)));
+                parts.push(...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect)));
               }
               return parts;
             };
@@ -342,14 +367,26 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : answering,
       );
       const rules = policy.rules();
+      const { rulesTexts } = policy;
+      const otherRulesTexts = (rulesTexts ?? []).map(({ text }) => text).filter((text) => text !== rules.text);
       // First: an unanswered recording question refuses the session before anything is built.
-      const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
-      const llm = await deps.llm();
+      // A turn that carried a passphrase attempt is kept covered in the transcript (D94).
+      const recording = await deps.recording?.begin({
+        sessionId,
+        channelSessionRef,
+        ...(elevation === undefined ? {} : { cover: (turn: Turn) => elevation.mask(turn) }),
+      });
+      // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
+      const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
+      const model = await deps.llm();
+      const llm =
+        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
         mode,
         rulesText: rules.text,
+        ...(otherRulesTexts.length === 0 ? {} : { otherRulesTexts }),
         config,
         judgement,
         neverSay: started?.neverSay ?? [],
@@ -364,10 +401,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
+      let nextNotice: string | undefined;
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
+        if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
+        nextNotice = undefined;
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-        if (asksWhatYouDo(partyText(turn))) {
+        if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
           const left = asked.askable(progressFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
@@ -386,9 +426,41 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         deps.threadHistory ??
         (await (deps.recall && startRecall(deps.recall, { sessionId, contact }).catch(() => undefined)));
 
+      // The background brain (PANT-2904), never on a speech-to-speech path, and never refusing a conversation.
+      const brainModel = deps.realtime === undefined ? await deps.brain?.().catch(() => undefined) : undefined;
+      // Its own search of the same caller's earlier conversations, with the same scope as the front's (D58)
+      // but with time to wait: it runs in the background, so it is never late, and it reports nothing.
+      const recallDeps = deps.recall;
+      const brainRecall =
+        brainModel === undefined || recallDeps === undefined || deps.threadHistory !== undefined
+          ? undefined
+          : await startRecall(
+              {
+                ...recallDeps,
+                settings: async () => ({ ...(await recallDeps.settings()), recall_wait_ms: BRAIN_RECALL_WAIT_MS }),
+                skipped: undefined,
+              },
+              { sessionId, contact },
+            ).catch(() => undefined);
+      const brain: BrainConfig | undefined =
+        brainModel === undefined
+          ? undefined
+          : {
+              ...brainModel,
+              // Searched with the thought's question: the front model's words over the caller's, data either way.
+              ...(brainRecall === undefined
+                ? {}
+                : {
+                    context: (question: string, turn: Turn) =>
+                      brainRecall({ ...turn, parts: [{ type: 'text', text: question, origin: 'party' }] }),
+                  }),
+              onThought: (event) => deps.onThought?.(sessionId, event),
+            };
+
       const calls = createCallHost({
         engine: {
           rules,
+          ...(rulesTexts === undefined ? {} : { rulesChoice: { texts: rulesTexts, pick: () => policy.rules() } }),
           onSignal: (signal) => deps.onSignal?.(sessionId, signal),
           limits: deps.limits,
           llm: recording ? recording.llm(llm) : llm,
@@ -398,36 +470,42 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ...(bookingSession
             ? {
                 allowedOptions: () => bookingSession.allowedOptions(),
+                onBookingReschedule: (optionId) => bookingSession.onBookingReschedule(optionId),
                 onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
                 onSendLink: (state) => bookingSession.onSendLink(state),
               }
             : {}),
           gate: (action, state) => {
             stated = state.facts;
-            return policy.gate.check(action, state.facts, known).action;
+            return policy.gate(action, state, known);
           },
           factKeys: [
             ...new Set([
               ...effective.questions.map(({ id }) => id),
               ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+              ...(policy.factKeys ?? []),
             ]),
           ],
           // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
           acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
           // Counted when it is said: the engine passes the line through `shapeReply`.
-          askBeforeForward: (state) => asked.nextRequiredQuestion(state.facts),
+          askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
           progressNotice: (state, party) => {
             progressFacts = state.facts;
-            const turn = asked.turnNotice(state.facts, party);
+            const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
             const progress = policy.progressNotice(state.facts, known);
             return turn === undefined ? progress : `${progress} ${turn}`;
           },
-          shapeReply: (text, state, party) => asked.shape(text, state.facts, party),
+          shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
           context: combinedContextHook,
           ...(recall === undefined ? {} : { rememberedContext: recall }),
+          ...(brain === undefined ? {} : { brain }),
           monitor,
           scriptedLines: hostScriptedLines(config),
-          protectedTexts: [rules.text],
+          // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
+          protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>
+            deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
+          ),
         },
         ...(deps.memory ? { memory: deps.memory } : {}),
         ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
@@ -437,6 +515,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           sink: deps.outcomeSink,
           newMessageId: deps.newId,
           now: () => new Date(deps.clock.now()).toISOString(),
+          ...(sellers === undefined ? {} : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
         },
         newSessionId: () => sessionId,
         ...(deps.realtime === undefined
@@ -445,7 +524,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               realtime: {
                 costMapping: deps.realtime.costMapping,
                 guard: deps.realtime.guardOptions(info),
-                instructions: rules.text,
+                instructions: speechRulesText(rules.text),
                 // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
                 // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
                 checkReply: (text, state) =>
@@ -462,14 +541,27 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               },
             }),
       });
-      const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
+      // What wraps the engine (a meeting's rules) can add a notice to the next turn.
+      const noted: typeof calls = {
+        ...calls,
+        begin: async (init) => ({
+          ...(await calls.begin(init)),
+          noteForModel: (notice: string) => {
+            nextNotice = notice;
+          },
+        }),
+      };
+      const live = await (deps.wrapEngine?.(noted) ?? calls).begin({ channelSessionRef, contact, mode });
 
       const openingLine = policy.openingLine(mode);
       const pairing = deps.pairing?.({ sessionId, contact, live });
       const pairedHandler = pairing === undefined ? live.handler : pairing.handler(live.handler);
       const handler = elevation === undefined ? pairedHandler : elevation.handler(pairedHandler);
+      // The first voice the meeting service names; any other one is someone else, and re-locks (D94).
+      let firstSpeaker: string | undefined;
       return Object.freeze({
         sessionId: live.sessionId,
+        ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
         tick: () => live.tick(),
@@ -489,6 +581,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),
         noteSpeaker: (label: string) => {
+          const voice = label.trim();
+          if (voice !== '') {
+            firstSpeaker ??= voice;
+            if (voice !== firstSpeaker) elevation?.noteOutsideParty();
+          }
           recording?.noteSpeaker(label);
           live.noteSpeaker?.(label);
         },
@@ -512,7 +609,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ? {}
           : {
               realtime: live.realtime,
-              realtimeInstructions: (live as { realtimeInstructions?: string }).realtimeInstructions ?? rules.text,
+              realtimeInstructions:
+                (live as { realtimeInstructions?: string }).realtimeInstructions ?? speechRulesText(rules.text),
             }),
       });
     },

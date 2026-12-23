@@ -1,6 +1,7 @@
 // The signed-in browsers (ui-auth-session): `ui.sessions.list` with a "Sign out" button on each,
 // which calls `ui.sessions.revoke` after the operator confirms the exact text. A revoked browser is
-// refused on its next request. Revoking this browser's own session signs it out here too.
+// refused on its next request, and its push subscription is deleted with it. Revoking this browser's
+// own session signs it out here too. A phone is one more browser (s12-phone-pairing, D92).
 import { useCallback, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { UiSessionSummary } from '../api/operations';
@@ -53,8 +54,8 @@ export function Devices() {
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Devices</h1>
       <p className="muted">
-        The browsers signed in to this Cardea. Sign one out and it is refused on its next request. Add one with{' '}
-        <code>cardea ui pair</code> at the terminal.
+        The browsers and phones signed in to this Cardea. Sign one out and it is refused on its next request. Add one
+        with <code>cardea ui pair</code> at the terminal.
       </p>
       {failure ? <StatusLine tone="bad">{failure}</StatusLine> : null}
       {sessions === null ? null : sessions.length === 0 ? (
@@ -69,6 +70,9 @@ export function Devices() {
               </h2>
               <p className="small muted">
                 {s.id} · signed in {day(s.created_at)} · until {day(s.expires_at)}
+              </p>
+              <p className="small">
+                {s.installed ? 'Installed app' : 'Browser tab'} · {s.push ? 'Notifications on' : 'No notifications'}
               </p>
               <p className="small">Receptionists: {s.receptionists.join(', ') || 'none'}</p>
               <ConfirmButton label="Sign out" variant="danger" run={revoke(s.id)} />

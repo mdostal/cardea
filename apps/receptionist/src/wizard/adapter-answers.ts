@@ -8,6 +8,7 @@
 // This is application data about this build's adapters. The engine's descriptor is unchanged.
 import type { Answers } from '@cardea/conversation';
 import {
+  BOOKING_GOOGLE_ACCOUNT_FIELD,
   BOOKING_GOOGLE_CALENDAR_FIELD,
   BOOKING_GOOGLE_CLIENT_FIELD,
   BOOKING_GOOGLE_ID,
@@ -15,6 +16,7 @@ import {
   slotMinutesProblem,
 } from '../adapters/booking/google/index.js';
 import { routing } from '../adapters/channel/phone-plivo/descriptor.js';
+import { PHONE_SIP_ID, SipSettingsSchema, splitList } from '../adapters/channel/phone-sip/descriptor.js';
 import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
 import {
   EMBEDDINGS_REUSE_FIELD,
@@ -144,14 +146,35 @@ const bookingGoogle: AdapterAnswers = (own) => {
   const slotProblem = slotMinutesProblem(own[BOOKING_GOOGLE_SLOT_FIELD]);
   if (slotProblem !== undefined) return { ok: false, reason: `${BOOKING_GOOGLE_SLOT_FIELD} ${slotProblem}` };
   const slot = String(own[BOOKING_GOOGLE_SLOT_FIELD] ?? '').trim();
+  // Stored in lower case, as every address Cardea compares (D69's plus address is made from it).
+  const account = String(own[BOOKING_GOOGLE_ACCOUNT_FIELD] ?? '')
+    .trim()
+    .toLowerCase();
   return {
     ok: true,
     settings: {
       clientId: own[BOOKING_GOOGLE_CLIENT_FIELD],
       calendar,
       ...(slot === '' ? {} : { slotMinutes: Number(slot) }),
+      ...(account === '' ? {} : { account }),
     },
   };
+};
+
+/** An adapter that asks nothing and stores no settings. */
+const noSettings: AdapterAnswers = () => ({ ok: true, settings: {} });
+
+/** The SIP trunk step asks the numbers as one line of text; the stored settings hold them as a list. */
+const phoneSip: AdapterAnswers = (own) => {
+  const parsed = SipSettingsSchema.safeParse({
+    carrier: own.carrier,
+    trunkHost: own.trunk_host,
+    numbers: splitList(typeof own.numbers === 'string' ? own.numbers : undefined),
+    transport: own.transport,
+    ...(own.forward_mode === undefined ? {} : { forwardMode: own.forward_mode }),
+  });
+  if (!parsed.success) return { ok: false, reason: 'Check the SIP trunk host and numbers (+E.164, comma separated).' };
+  return { ok: true, settings: parsed.data };
 };
 
 export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.freeze({
@@ -162,6 +185,19 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   'embeddings.google': embeddings('google'),
   'embeddings.openai': embeddings('openai'),
   'embeddings.openai-compatible': embeddings('openai-compatible'),
+  'numbers.signalwire': numbersTwilio,
+  'channel.phone-signalwire': (own) => ({ ok: true, settings: { codec: own.codec } }),
+  'numbers.telnyx': numbersTwilio,
+  'channel.phone-telnyx': (own) => ({ ok: true, settings: { codec: own.codec } }),
+  'numbers.bandwidth': numbersTwilio,
+  // The callback password is derived from the numbers step's client secret.
+  'channel.phone-bandwidth': (own) => ({
+    ok: true,
+    settings: { codec: own.codec },
+    copies: [{ name: 'CLIENT_SECRET', from: 'numbers.bandwidth.CLIENT_SECRET' }],
+  }),
+  'numbers.sinch': numbersTwilio,
+  'channel.phone-sinch': (_own) => ({ ok: true, settings: {} }),
   'numbers.plivo': numbersTwilio,
   'channel.phone-plivo': (own) => {
     const parsed = routing(own);
@@ -170,6 +206,8 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
     return { ok: true, settings: parsed.data, copies: [{ name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' }] };
   },
   'channel.phone-twilio': phoneTwilio,
+  'numbers.sip-trunk': noSettings,
+  [PHONE_SIP_ID]: phoneSip,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
   [GEMINI_LIVE_RUNTIME_ID]: geminiLive,

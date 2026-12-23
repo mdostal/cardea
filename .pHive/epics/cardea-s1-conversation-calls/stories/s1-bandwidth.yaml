@@ -1,0 +1,16 @@
+ticket: PANT-3026
+status: done
+proof:
+- apps/receptionist/test/wizard-e2e/bandwidth.test.ts
+title: Answer and forward a Bandwidth call
+plan:
+  - Reuse the number contract and confirmation, and run the Plivo call flow through a Bandwidth (BXML) dialect.
+  - Pair the adapters in setup. The number step says Bandwidth quotes number prices on request, and no offer shows a price.
+  - Flip the planned Bandwidth entry to built.
+review:
+  - Send the client credentials only to api.bandwidth.com, and reject redirects.
+  - Check every callback and the media handshake for HTTP Basic credentials derived from the client secret, and tie the media to a one-use call ticket.
+  - Only the operator leg that was dialled can accept. No shared lines and no outbound campaigns.
+acceptance:
+  - A fake Bandwidth server covers setup, a confirmed order, binding one voice application and PCMU at 8 kHz.
+  - The numbers conformance suite passes against it. Test forwarding and accepting the whisper. Record the live check as not run.

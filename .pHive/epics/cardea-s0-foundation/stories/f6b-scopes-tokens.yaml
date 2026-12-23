@@ -1,7 +1,12 @@
 id: f6b-scopes-tokens
 epic: cardea-s0-foundation
 title: Enforce read_sensitive and per-receptionist tokens; add the read-only and mcp token commands
-status: pending
+status: done
+ticket: PANT-2245
+proof:
+- apps/receptionist/test/control/scopes-sensitive.test.ts
+- apps/receptionist/test/control/token-receptionists.test.ts
+- apps/receptionist/test/control/mcp-token.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

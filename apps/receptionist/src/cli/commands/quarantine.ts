@@ -1,7 +1,9 @@
-// `cardea quarantine ...` and `cardea inbound list`: thin wrappers over the quarantine operations
-// (PANT-2942, S13.7) and the Inbox operation (PANT-2943, S13.12), D27.
+// `cardea quarantine ...`, `cardea inbound list` and `cardea inbound cheatsheet`: thin wrappers over the
+// quarantine operations (PANT-2942, S13.7), the Inbox operation (PANT-2943, S13.12) and the pre-call
+// cheatsheet (PANT-2946, S13.8), D27.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { inboundCheatsheetOperation } from '../../operations/ops/cheatsheet.js';
 import { inboundListOperation } from '../../operations/ops/inbound.js';
 import {
   quarantineAddOperation,
@@ -65,6 +67,17 @@ export function registerCommands(program: Command): void {
         flags: '--lane <lane>',
         field: 'lane',
         description: 'only threads in this lane: open, waiting, sent or quarantined',
+      },
+    ],
+  });
+  registerOperationCommand(inbound, inboundCheatsheetOperation, {
+    name: 'cheatsheet',
+    arguments: [slug, { name: 'thread', field: 'thread', description: 'the thread id, from cardea inbound list' }],
+    options: [
+      {
+        flags: '--connection <connection>',
+        field: 'connection',
+        description: 'the connection: channel.gmail (default), or channel.gmail:<account>',
       },
     ],
   });

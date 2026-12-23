@@ -28,13 +28,41 @@ const SPEAKER_MAX = 120;
 
 const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+/**
+ * How many word edits a caption may be from a stretch of a line and still be that line's echo: a
+ * pronunciation hint respells a name for the voice, and the captions write down what they heard, never
+ * what was written (PANT-2804). One edit in four words, of a caption of six words or more; shorter ones
+ * must match word for word.
+ */
+export function echoMisses(captionWords: number): number {
+  return captionWords >= 6 ? Math.floor(captionWords / 4) : 0;
+}
+
+/**
+ * The fewest word edits (a word changed, added or dropped) that turn `said` into some stretch of `line`,
+ * in order: an approximate substring match, so a long line's common words never match a short reply.
+ */
+export function wordEdits(said: readonly string[], line: readonly string[]): number {
+  // row[j]: the edits for the caption so far, ending at line word j; a stretch may start anywhere.
+  let row: number[] = new Array(line.length + 1).fill(0);
+  for (let i = 1; i <= said.length; i++) {
+    const next: number[] = [i];
+    for (let j = 1; j <= line.length; j++) {
+      const same = said[i - 1] === line[j - 1] ? 0 : 1;
+      next.push(Math.min((row[j - 1] as number) + same, (row[j] as number) + 1, (next[j - 1] as number) + 1));
+    }
+    row = next;
+  }
+  return Math.min(...row);
+}
+
 /** What the receptionist is saying or has just said. */
 export function createEchoGuard(now: () => number) {
-  let lines: { words: string; endedAt?: number }[] = [];
+  let lines: { words: string[]; endedAt?: number }[] = [];
   return {
     /** The receptionist begins a line; the returned function says it stopped. */
     begin(text: string): () => void {
-      const line: { words: string; endedAt?: number } = { words: ` ${words(text).join(' ')} ` };
+      const line: { words: string[]; endedAt?: number } = { words: words(text) };
       lines.push(line);
       return () => {
         line.endedAt = now();
@@ -44,7 +72,8 @@ export function createEchoGuard(now: () => number) {
       lines = lines.filter(({ endedAt }) => endedAt === undefined || now() - endedAt <= ECHO_MS);
       const said = words(text);
       if (said.length < ECHO_WORDS) return false;
-      return lines.some((line) => line.words.includes(` ${said.join(' ')} `));
+      const allowed = echoMisses(said.length);
+      return lines.some((line) => wordEdits(said, line.words) <= allowed);
     },
   };
 }

@@ -7,8 +7,11 @@
 // is validated and stored in international form; it lives in the settings and nowhere else, and the
 // model only ever sees the target's label.
 import type { Answers } from '@cardea/conversation';
+import type { CountryCode } from 'libphonenumber-js';
 import { parseScreeningConfig, ScreeningConfigError } from '../../screening/index.js';
+import { BRAIN_MODEL_MAX, BRAIN_MODEL_PATTERN } from '../../settings/schema.js';
 import { SCREENING_SETTINGS_VERSION } from '../../settings/screening-source.js';
+import { homeCountry, internationalNumber, numberFormatHint } from '../number-format.js';
 import type { CoreWizardStep } from '../plan.js';
 
 export const SCREENING_STEP_ID = 'screening';
@@ -35,7 +38,9 @@ function lines(value: Answers[string]): string[] {
 
 /** The screening rule block these answers describe, as the settings store it. Throws `ScreeningConfigError`. */
 export function screeningBlock(answers: Answers, receptionistName: string): Record<string, unknown> {
-  const number = text(answers[FORWARD_NUMBER_KEY]);
+  // A number written as at home is read in the operator's country (PANT-2746, f16).
+  const typed = text(answers[FORWARD_NUMBER_KEY]);
+  const number = typed === '' ? '' : (internationalNumber(typed, homeCountry(answers)) ?? typed);
   const greeting = text(answers[GREETING_KEY]);
   const setup = parseScreeningConfig({
     receptionistName,
@@ -51,6 +56,13 @@ export function screeningBlock(answers: Answers, receptionistName: string): Reco
 }
 
 /** Why the two steps' answers are not usable, in the operator's words, or `undefined`. */
+/** A refusal leads with the field's label; the answers key follows for answers files (PANT-3163). */
+function worded(field: string): string {
+  if (field.startsWith('forwardTargets')) return `What to call it (${FORWARD_LABEL_KEY})`;
+  if (field.startsWith('greeting')) return `Greeting (${GREETING_KEY})`;
+  return `Who should be put through (${FIT_CRITERIA_KEY})`;
+}
+
 function problem(answers: Answers, fields: readonly string[]): string | undefined {
   try {
     screeningBlock(answers, 'Example');
@@ -62,48 +74,80 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
     return mine
       .map((issue) =>
         issue.field.endsWith('e164')
-          ? `${FORWARD_NUMBER_KEY} is ${issue.message}, like +15555550123.`
-          : `${issue.field.startsWith('forwardTargets') ? FORWARD_LABEL_KEY : issue.field.startsWith('greeting') ? GREETING_KEY : FIT_CRITERIA_KEY}: ${issue.message}.`,
+          ? `Number to forward to is ${issue.message} (${FORWARD_NUMBER_KEY}). ${numberFormatHint(homeCountry(answers))}`
+          : `${worded(issue.field)}: ${issue.message}.`,
       )
       .join(' ');
   }
 }
 
+// Without "Press Enter", which submits a page in a browser (PANT-2746, f18), and saying what an empty
+// list means as a choice, with urgent callers as an example, not as a warning (f36).
 export const SCREENING_STEP: CoreWizardStep = {
   id: SCREENING_STEP_ID,
   title: 'Screening',
   help: [
     'The receptionist asks every caller for their name, their company and what the call is about.',
-    'Fit criteria say which callers should be put through to you, for example "a client with an',
-    'active project; someone asking for a quote". Separate several with ";". With none, nobody is',
-    'put through and every caller leaves a message. Callers never hear the criteria.',
-    'Press Enter for the standard greeting, or type your own.',
+    'Then say who should be put through to you, for example "a client with an active project;',
+    'someone with an urgent problem". Separate several with ";". Callers never hear this list.',
+    'Leave it empty if you would rather every caller leaves a message; you can add to it later.',
+    'Leave the greeting empty for the standard one, or write your own.',
   ].join('\n'),
   fields: [
     { name: FIT_CRITERIA_KEY, label: 'Who should be put through (separate with ";")', kind: 'text', required: false },
-    { name: GREETING_KEY, label: 'Greeting (Enter for the standard one)', kind: 'text', required: false },
+    { name: GREETING_KEY, label: 'Greeting (empty: the standard one)', kind: 'text', required: false },
   ],
   check: (answers) => problem(answers, ['fitCriteria', 'greeting']),
 };
 
-export const FORWARD_TARGET_STEP: CoreWizardStep = {
-  id: FORWARD_TARGET_STEP_ID,
-  title: 'Where a fit caller is put through',
-  help: [
-    'The phone number a caller who fits is forwarded to, in international form like +15555550123,',
-    'and what the receptionist calls it ("the owner"). Leave the number empty to take a message from',
-    'every caller. If the forwarded call is not answered, the caller is asked for a message instead.',
-    'The number is stored in this receptionist’s settings; callers and the model never see it.',
-  ].join('\n'),
-  fields: [
-    { name: FORWARD_NUMBER_KEY, label: 'Number to forward to (empty: messages only)', kind: 'text', required: false },
-    {
-      name: FORWARD_LABEL_KEY,
-      label: 'What to call it',
-      kind: 'text',
-      required: false,
-      default: DEFAULT_FORWARD_LABEL,
+export const BRAIN_MODEL_KEY = 'brain.model';
+
+export function screeningWithBrain(): CoreWizardStep {
+  return {
+    ...SCREENING_STEP,
+    help:
+      SCREENING_STEP.help +
+      '\nA second model at the same provider can check notes while the receptionist talks. It receives the conversation and may cost extra. Leave blank to keep it off.',
+    fields: [
+      ...SCREENING_STEP.fields,
+      { name: BRAIN_MODEL_KEY, label: 'Background model name', kind: 'text', required: false },
+    ],
+    check: (answers) => {
+      const model = text(answers[BRAIN_MODEL_KEY]);
+      if (model && (model.length > BRAIN_MODEL_MAX || !BRAIN_MODEL_PATTERN.test(model)))
+        return 'Enter a model name without spaces.';
+      return problem(answers, ['fitCriteria', 'greeting']);
     },
-  ],
-  check: (answers) => problem(answers, ['forwardTargets']),
-};
+  };
+}
+
+// The number format with an example in the operator's own country, and a number written as at home is
+// taken (PANT-2746, f16: ten of thirty simulated personas stopped at "international form").
+/** `cost` is the carrier's own price for putting a caller through, when it has one. */
+export function forwardTargetStep(country?: CountryCode, cost?: string): CoreWizardStep {
+  return {
+    id: FORWARD_TARGET_STEP_ID,
+    title: 'Where a fit caller is put through',
+    help: [
+      'The phone number a caller who fits is put through to, usually your own mobile, and what the',
+      `receptionist calls it ("the owner"). ${numberFormatHint(country)}`,
+      'Leave the number empty to take a message from every caller. If you do not answer, the caller is',
+      'asked for a message instead. Callers and the model never see the number.',
+      ...(cost ? [cost] : []),
+    ].join('\n'),
+    fields: [
+      { name: FORWARD_NUMBER_KEY, label: 'Number to forward to (empty: messages only)', kind: 'text', required: false },
+      {
+        name: FORWARD_LABEL_KEY,
+        label: 'What to call it',
+        kind: 'text',
+        required: false,
+        default: DEFAULT_FORWARD_LABEL,
+      },
+    ],
+    check: (answers) => problem(answers, ['forwardTargets']),
+  };
+}
+
+/** The step with an example that names no country, for an answers document. */
+export const FORWARD_TARGET_STEP: CoreWizardStep = forwardTargetStep();

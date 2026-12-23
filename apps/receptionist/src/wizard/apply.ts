@@ -38,10 +38,12 @@ import {
   type SecretKey,
   secretKey,
 } from '@cardea/conversation';
+import { BOOKING_GOOGLE_ACCOUNT_FIELD, BOOKING_GOOGLE_ID } from '../adapters/booking/google/index.js';
 import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../adapters/character/flayr.js';
 import { CHARACTER_LOCAL_ID } from '../adapters/character/local.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
 import { importCharacterFromFolder } from '../character/store.js';
 import {
@@ -64,6 +66,7 @@ import {
   type AdapterChoice,
   type InvitationsChoice,
   meetingsOf,
+  type ScriptedChoices,
   type SettingsDocument,
   TYPE_IDS,
   type TypeId,
@@ -84,6 +87,7 @@ import {
   setupAdapters,
 } from './plan.js';
 import type { WizardApplyInput, WizardScope } from './runner.js';
+import { sharedCalendar, withSharedAccount } from './shared-account.js';
 import {
   ANSWERS_ENABLED_KEY,
   ANSWERS_SECTION,
@@ -91,13 +95,14 @@ import {
   answeringEnabled,
   answersChange,
 } from './steps/answers.js';
-import { invitationsFrom } from './steps/calendar.js';
+import { invitationsFrom, joinsMeetings } from './steps/calendar.js';
 import {
   CHARACTER_DEFAULT_MODE,
   CHARACTER_FOLDER_KEY,
   CHARACTER_MODE_KEY,
   characterModeOf,
 } from './steps/character.js';
+import { contextAskAnswerKey, contextAsksOfAnswers } from './steps/context-asks.js';
 import {
   BLURB_KEY,
   BRAND_KEY,
@@ -122,7 +127,8 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
-import { screeningBlock } from './steps/screening.js';
+import { roomSoundFromAnswers } from './steps/room-sound.js';
+import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
@@ -136,6 +142,7 @@ export interface ApplyFaults {
 }
 
 export interface ApplyContext {
+  scripted?: ScriptedChoices;
   home: HomePath;
   /** The adapter registry of this build, from the composition root. */
   registry: Registry;
@@ -160,8 +167,20 @@ export type ApplyResult =
       /** What is left to do about the phone path, when this run created a receptionist that answers a number. */
       phone?: PhoneIntent;
       characterWarning?: string;
+      /** The calendar a browser run chose: none of it was stored; it waits for a person's approval (D41). */
+      calendar?: HeldCalendar;
     }
   | { ok: false; reason: string };
+
+/**
+ * A calendar chosen away from the terminal (D41): what the run answered about it and the protected values
+ * it was given, by answers key. Nothing of it is stored by apply; it becomes one pending approval.
+ */
+export interface HeldCalendar {
+  adapter: string | null;
+  answers: Answers;
+  secrets: ReadonlyMap<string, Secret>;
+}
 
 /** One protected value this run stores: where it goes and the answers key it was asked under. */
 export interface PlannedSecret {
@@ -184,6 +203,8 @@ interface PlannedSetup {
   storage: StorageWizardChoice;
   /** The character imported once the receptionist exists: the bundled default or a local folder (PANT-2801). */
   characterImport?: CharacterImport;
+  /** Set when the calendar waits for a person's approval instead of being set up by this run. */
+  calendar?: HeldCalendar;
 }
 
 /** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
@@ -204,6 +225,15 @@ function privateCalendarProblem(answers: Answers, by: Pick<SetupBy, 'via' | 'con
   if (!allowsPrivateCalendar(answers)) return undefined;
   if (by?.via === 'cli' && by.confirmedVia === 'prompt') return undefined;
   return 'a calendar address on this machine or a private network needs a person to confirm it in an interactive terminal.';
+}
+
+/** Whether an answers key is a calendar question: the choice, the chosen adapter's own fields, or invitations. */
+export function isCalendarKey(key: string, adapterId: string | undefined): boolean {
+  return (
+    key === adapterChoiceKey(CALENDAR_CAPABILITY) ||
+    key.startsWith('meetings.') ||
+    (adapterId !== undefined && key.startsWith(adapterFieldKey(adapterId, '')))
+  );
 }
 
 /** The protected values planned for one adapter, by the name it gave them. */
@@ -311,8 +341,11 @@ function adapterSetup(
 }
 
 /** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
-function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean } {
-  return input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces };
+function spacesOption(input: WizardApplyInput): { mnemosyneSpaces?: boolean; scripted?: boolean } {
+  return {
+    ...(input.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: input.mnemosyneSpaces }),
+    ...(input.scripted === true ? { scripted: true } : {}),
+  };
 }
 
 /**
@@ -350,6 +383,17 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  const roomSound = roomSoundFromAnswers(answers);
+  if (!roomSound.ok) return refused(roomSound.reason);
+
+  const modelAnswer = answers[BRAIN_MODEL_KEY];
+  const brainModel = typeof modelAnswer === 'string' ? modelAnswer.trim() : '';
+  const enableBrain = brainModel !== '' && brainModel !== 'off';
+  if (enableBrain && !(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
+    return refused(
+      'A person must confirm brain.model at the terminal. Leave it blank and use cardea settings set afterwards.',
+    );
+  }
   let screening: Record<string, unknown>;
   try {
     screening = screeningBlock(answers, brand.data);
@@ -367,10 +411,29 @@ export function planSetup(
     );
   }
 
+  // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
+  // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
+  const contextAsks = contextAsksOfAnswers(answers);
+  if (!contextAsks.ok) return refused(contextAsks.reason);
+  if (Object.keys(contextAsks.asks).length > 0 && by?.via !== 'cli') {
+    return refused(
+      `the context-first ask lines are confirmed at the terminal: leave them out here and run cardea settings set ${slug.slug} ${contextAskAnswerKey('opening')} "<your line>" (and the other context_asks lines) afterwards.`,
+    );
+  }
+
   const adapters: Record<string, AdapterChoice | null> = {};
   const secrets: PlannedSecret[] = [];
   let needsPublicAddress = false;
   let numberAnswers: Answers | undefined;
+  // A calendar, and what counts as an invitation, are protected (D41): chosen away from the terminal they
+  // are checked here but not stored; they wait, link included, as one approval for a person at the terminal.
+  const calendarChoice = asked.has(adapterChoiceKey(CALENDAR_CAPABILITY))
+    ? answers[adapterChoiceKey(CALENDAR_CAPABILITY)]
+    : undefined;
+  const holdsCalendar =
+    by?.via !== 'cli' &&
+    ((calendarChoice !== undefined && calendarChoice !== NO_ADAPTER) || invitationsFrom(answers) !== undefined);
+  let calendar: HeldCalendar | undefined;
   for (const ask of preset.asks) {
     const registered = setupAdapters(registry, ask.capability);
     // A capability with no adapter in this build was not asked about; its preset value stands.
@@ -384,9 +447,25 @@ export function planSetup(
     }
     const adapter = registered.find((candidate) => candidate.id === chosen);
     if (adapter === undefined) return refused(`${adapterChoiceKey(ask.capability)} names no adapter of this version.`);
-    const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
-    const setup = adapterSetup(adapter, slug.slug, own, input);
+    // Cal.com booking on this run's Cal.com calendar takes the calendar's account (PANT-3165): a held key waits (D41).
+    const shares = sharedCalendar(adapter.id, answers) !== undefined;
+    const own = shares
+      ? adapter.wizardSteps.flatMap((step) =>
+          step.fields.map((field) => ({ ...field, name: adapterFieldKey(adapter.id, field.name) })),
+        )
+      : fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
+    const setup = adapterSetup(
+      adapter,
+      slug.slug,
+      own,
+      shares ? { ...input, ...withSharedAccount(answers, input.secrets, holdsCalendar) } : input,
+    );
     if (!setup.ok) return setup;
+    if (ask.capability === CALENDAR_CAPABILITY && holdsCalendar) {
+      adapters[ask.capability] = null;
+      calendar = { adapter: adapter.id, answers: {}, secrets: new Map() };
+      continue;
+    }
     adapters[ask.capability] = setup.choice;
     secrets.push(...setup.secrets);
     if ((adapter.routes?.length ?? 0) > 0) needsPublicAddress = true;
@@ -406,8 +485,24 @@ export function planSetup(
     }
   }
 
+  if (
+    (answers['adapters.channel'] === 'channel.phone-signalwire') !==
+    (answers['adapters.numbers'] === 'numbers.signalwire')
+  )
+    return refused('Choose SignalWire for both calls and numbers.');
+  if ((answers['adapters.channel'] === 'channel.phone-telnyx') !== (answers['adapters.numbers'] === 'numbers.telnyx'))
+    return refused('Choose Telnyx for both calls and numbers.');
+  if (
+    (answers['adapters.channel'] === 'channel.phone-bandwidth') !==
+    (answers['adapters.numbers'] === 'numbers.bandwidth')
+  )
+    return refused('Choose Bandwidth for both calls and numbers.');
+  if ((answers['adapters.channel'] === 'channel.phone-sinch') !== (answers['adapters.numbers'] === 'numbers.sinch'))
+    return refused('Choose Sinch for both calls and numbers.');
   if ((answers['adapters.channel'] === 'channel.phone-plivo') !== (answers['adapters.numbers'] === 'numbers.plivo'))
     return refused('Choose Plivo for both calls and numbers.');
+  if ((answers['adapters.channel'] === 'channel.phone-sip') !== (answers['adapters.numbers'] === 'numbers.sip-trunk'))
+    return refused('Choose a SIP trunk for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {
     if (by?.via !== 'cli' || by.confirmedVia !== 'prompt')
       return refused('Choose your Flayr character in the interactive terminal.');
@@ -426,7 +521,7 @@ export function planSetup(
   // A receptionist that joins meetings gets the default character unless the operator chose none
   // (PANT-2801). A character is imported at the terminal only (D41), like the Flayr one above.
   let characterImport: CharacterImport | undefined;
-  const characterMode = characterModeOf(answers, invitationsFrom(answers) !== undefined);
+  const characterMode = characterModeOf(answers, !holdsCalendar && joinsMeetings(answers));
   if (characterMode === CHARACTER_DEFAULT_MODE || characterMode === 'folder') {
     if (by?.via !== 'cli') {
       return refused(
@@ -475,12 +570,30 @@ export function planSetup(
     phone = intent.intent;
   }
 
-  const invitations = invitationsFrom(answers);
-  // What counts as an invitation is a protected setting, so it is never a remote client's to choose.
-  if (invitations !== undefined && by?.via !== 'cli') {
-    return refused(
-      `a calendar is set up at the terminal: leave it out here and run cardea settings wizard ${slug.slug} ${CALENDAR_CAPABILITY} afterwards.`,
-    );
+  const invitations = holdsCalendar ? undefined : invitationsFrom(answers);
+  if (invitations?.hearing === 'stt.google') {
+    const copy = meetingKey(slug.slug, input);
+    if (!copy) return refused('Google listening needs your Google model key. Set it first or choose captions.');
+    secrets.push(copy);
+  }
+  if (holdsCalendar) {
+    const adapterId = calendar?.adapter ?? undefined;
+    const own = fields.filter((field) => isCalendarKey(field.name, adapterId));
+    calendar = {
+      adapter: calendar?.adapter ?? null,
+      // Only the marker of a protected value is an answer; the value itself waits apart, never in the request.
+      answers: Object.fromEntries(
+        own
+          .filter((field) => field.kind !== 'secret' && answers[field.name] !== undefined)
+          .map((field) => [field.name, answers[field.name] as Answers[string]]),
+      ),
+      secrets: new Map(
+        own.flatMap((field) => {
+          const value = field.kind === 'secret' ? input.secrets.get(field.name) : undefined;
+          return value !== undefined && answers[field.name] === SECRET_PROVIDED ? [[field.name, value] as const] : [];
+        }),
+      ),
+    };
   }
   const storage = storageFromAnswers(answers);
   return {
@@ -491,11 +604,13 @@ export function planSetup(
       blurb: blurb.data,
       type: type as TypeId,
       choices: {
+        ...(enableBrain ? { brainModel } : {}),
         booking: bookingChoice(answers),
         ...(recording ? { recording } : {}),
         adapters,
         ...(invitations ? { invitations } : {}),
         rules,
+        room_sound: roomSound.choice,
         ...(sound.choice.fillers === undefined && sound.choice.offers.length === 0
           ? {}
           : {
@@ -505,12 +620,14 @@ export function planSetup(
               },
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
+        ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
       },
     },
     secrets,
     storage,
     ...(phone === undefined ? {} : { phone }),
     ...(characterImport === undefined ? {} : { characterImport }),
+    ...(calendar === undefined ? {} : { calendar }),
   };
 }
 
@@ -538,8 +655,17 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
 
   if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
     return refused('Set up booking at the terminal.');
-  const event = await checkBookingEvent(ctx.registry, input.answers, input.secrets, slug);
+  // A calendar key held for approval is not used to list the booking events (D41).
+  const event = await checkBookingEvent(
+    ctx.registry,
+    input.answers,
+    input.secrets,
+    slug,
+    undefined,
+    ctx.by.via !== 'cli',
+  );
   if (!event.ok) return refused(event.reason);
+  // A held calendar is read when it is approved, never before: nothing of it is used until then.
   const tried = await tryCalendar(
     ctx.registry,
     planned.receptionist,
@@ -569,6 +695,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       ...planned.receptionist,
       choices: {
         ...planned.receptionist.choices,
+        ...(ctx.scripted ? { scripted: ctx.scripted } : {}),
         by: {
           actor: ctx.by.actor,
           surface: ctx.by.via,
@@ -577,7 +704,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
         },
       },
       // Only the values that are new are named: one that was there before is put back, never deleted.
-      ...(planned.secrets.length > 0
+      ...(planned.secrets.length > 0 || ctx.scripted !== undefined
         ? { pendingSecrets: planned.secrets.filter((s) => before.get(s) === undefined).map((s) => s.entry) }
         : {}),
     };
@@ -597,7 +724,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       if (made.recovered) return { ok: true, slug, created: [], existed, recovered: ['receptionist'] };
     }
 
-    if (planned.secrets.length > 0) {
+    if (planned.secrets.length > 0 || ctx.scripted !== undefined) {
       committed = true;
       await faults?.hit('after-commit');
       for (const secret of planned.secrets) {
@@ -620,13 +747,15 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
             adapter: FLAYR,
             source: prepared.source,
           });
-          if (!result.ok) throw new Error('Invalid Flayr character.');
+          if (!result.ok) {
+            throw new Error(
+              `Invalid Flayr character: ${result.errors.map((e) => `${e.file}: ${e.message}`).join('; ')}`,
+            );
+          }
         } finally {
           await prepared.cleanup?.();
         }
       }
-      stage = 'marking the receptionist ready';
-      await finishSetup(home, slug);
     }
 
     if (planned.characterImport !== undefined) {
@@ -649,6 +778,10 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       osUser: (ctx.osUser ?? osUserName)(),
     });
 
+    if (committed) {
+      stage = 'marking the receptionist ready';
+      await finishSetup(home, slug);
+    }
     return {
       ok: true,
       slug,
@@ -656,6 +789,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       existed,
       ...(characterWarning ? { characterWarning } : {}),
       ...(planned.phone === undefined ? {} : { phone: planned.phone }),
+      ...(planned.calendar === undefined ? {} : { calendar: planned.calendar }),
     };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.
@@ -707,6 +841,14 @@ export function reconfigurable(registry: Registry, document: SettingsDocument): 
   return document.level === 'responding' ? [...capabilities, ANSWERS_SECTION] : capabilities;
 }
 
+/** The concierge account the receptionist's `booking.google` books in, when it is stored (PANT-3220). */
+function conciergeAccountOf(document: SettingsDocument): string | undefined {
+  const booking = document.adapters[BOOKING_CAPABILITY];
+  if (booking?.id !== BOOKING_GOOGLE_ID) return undefined;
+  const account = booking.settings?.[BOOKING_GOOGLE_ACCOUNT_FIELD];
+  return typeof account === 'string' && account !== '' ? account : undefined;
+}
+
 /**
  * The scope of a run on `capability` of a receptionist with these settings: its type's question for
  * that capability, with the adapter in use as what Enter keeps. Refused for a capability its type
@@ -717,6 +859,8 @@ export function capabilityScope(
   document: SettingsDocument,
   capability: string,
   sayable: AnswersAsk['sayable'] = [],
+  /** The receptionist's short name: the calendar step proposes its plus address (PANT-3220). */
+  slug?: string,
 ): { ok: true; scope: WizardScope } | { ok: false; reason: string } {
   const choices = reconfigurable(registry, document);
   if (!choices.includes(capability)) {
@@ -736,7 +880,18 @@ export function capabilityScope(
   const canRecord = joinerChoices(document, buildJoinerKinds).some((choice) =>
     AUDIO_CAPABLE_CHANNELS.includes(choice.id),
   );
-  const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
+  const account = conciergeAccountOf(document);
+  const invitations =
+    capability === CALENDAR_CAPABILITY
+      ? {
+          invitations: {
+            ...meetingsOf(document),
+            canRecord,
+            ...(slug === undefined ? {} : { slug }),
+            ...(account === undefined ? {} : { account }),
+          },
+        }
+      : {};
   // The other adapters in use, so a choice that cannot run beside one of them is refused.
   const llm = document.adapters[LLM_CAPABILITY];
   const model = llm?.settings?.model;
@@ -771,6 +926,10 @@ export async function heldForCopies(
   read: (key: SecretKey) => Promise<string | undefined>,
 ): Promise<ReadonlyMap<string, Secret>> {
   const held = new Map<string, Secret>();
+  if (capability === CALENDAR_CAPABILITY && answers['meetings.hearing'] === 'stt.google') {
+    const key = await read(secretKey(slug, 'llm.google', 'API_KEY'));
+    if (key) held.set('llm.google.API_KEY', Secret.of(key));
+  }
   const chosen = String(answers[adapterChoiceKey(capability)] ?? '');
   const prefix = adapterFieldKey(chosen, '');
   const own = Object.fromEntries(
@@ -785,6 +944,18 @@ export async function heldForCopies(
     if (value !== undefined) held.set(from, Secret.of(value));
   }
   return held;
+}
+
+function meetingKey(slug: Slug, input: WizardApplyInput): PlannedSecret | undefined {
+  const field = 'llm.google.API_KEY';
+  const value = input.secrets.get(field) ?? input.held?.get(field);
+  if (value)
+    return {
+      field: 'meetings.hearing',
+      key: secretKey(slug, 'stt.google', 'API_KEY'),
+      entry: 'stt.google/API_KEY',
+      value,
+    };
 }
 
 /** Works out, from complete answers of one capability's steps, the adapter choice and the values to store. Pure. */
@@ -818,5 +989,10 @@ export function planCapability(
   const unconfirmed = privateCalendarProblem(answers, by);
   if (unconfirmed !== undefined) return refused(unconfirmed);
   const invitations = invitationsFrom(answers);
+  if (invitations?.hearing === 'stt.google') {
+    const copy = meetingKey(slug, input);
+    if (!copy) return refused('Google listening needs your Google model key. Set it first or choose captions.');
+    setup.secrets.push(copy);
+  }
   return invitations === undefined ? setup : { ...setup, invitations };
 }

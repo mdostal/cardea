@@ -19,7 +19,12 @@
 // - The conversation is finished once, however many ways it is ended at the same time.
 import type { ContactRef, Turn } from '@cardea/conversation';
 import type { CallOutcome, EndHow, LiveConversation } from '../contracts/index.js';
-import type { MeetingStateSignal, TextMeetingMedia } from '../contracts/meeting.js';
+import type {
+  MeetingAudioMetric,
+  MeetingStateSignal,
+  MeetingUtterance,
+  TextMeetingMedia,
+} from '../contracts/meeting.js';
 import { MeetingEndSchema } from '../contracts/meeting.js';
 import { applyPronunciations, type PronunciationMap } from '../speech/pronunciation.js';
 import type { OperatorOutput } from '../takeover/service.js';
@@ -47,8 +52,28 @@ export interface TextSessionForward {
   message(): Promise<LiveConversation | undefined>;
 }
 
-export interface TextSessionDeps {
+export type MeetingDuplex = (input: {
+  pcm: import('../contracts/meeting.js').MeetingPcm;
   media: TextMeetingMedia;
+  conversation: LiveConversation;
+  contact: ContactRef;
+  signal: AbortSignal;
+  mayInterrupt(text?: string, speaker?: string): boolean;
+  report(metric: MeetingAudioMetric): void;
+  onEvent(event: import('../contracts/index.js').RuntimeEvent): void;
+  heard(): void;
+  held(): boolean;
+  failed(): void;
+}) => Promise<void>;
+
+export interface TextSessionDeps {
+  duplex?: MeetingDuplex;
+  heard?(): void;
+  held?(): boolean;
+  onEvent?(event: import('../contracts/index.js').RuntimeEvent): void;
+  media: TextMeetingMedia;
+  mayInterrupt?(text?: string, speaker?: string): boolean;
+  onAudio?(metric: MeetingAudioMetric): void;
   conversation: LiveConversation;
   contact: ContactRef;
   timers: TextSessionTimers;
@@ -72,6 +97,8 @@ export interface TextSession {
   readonly announced: Promise<void>;
   /** Says a line outside a turn. With `whole`, somebody who speaks meanwhile does not cut it off. */
   say(line: string, opts?: { whole?: boolean }): Promise<void>;
+  /** True while a line is being said, or waits to be. */
+  speaking(): boolean;
   /** Settles with the conversation's one outcome. */
   readonly done: Promise<CallOutcome>;
   /**
@@ -86,13 +113,13 @@ const isMeetingEnd = (signal: MeetingStateSignal) => MeetingEndSchema.safeParse(
 export function startTextSession(deps: TextSessionDeps): TextSession {
   const { media, conversation, contact, timers } = deps;
   const stopper = new AbortController();
-  const queue: { text: string; speaker?: string }[] = [];
+  const queue: MeetingUtterance[] = [];
   /** The conversation that is held now: the first, or the one that takes a message after it. */
   let current = conversation;
   let wake: () => void = () => {};
   /** Nothing heard is a turn: the opening line has not been spoken, or the session is over. */
   let deaf = true;
-  let speaking: 'line' | 'whole' | undefined;
+  let speaking: 'reply' | 'line' | 'whole' | undefined;
   let mouth: Promise<void> = Promise.resolve();
   let gone = false;
   let endEvent = false;
@@ -108,13 +135,15 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   const resolvePronunciations = (): PronunciationMap | undefined =>
     typeof deps.pronunciations === 'function' ? deps.pronunciations() : deps.pronunciations;
 
-  function say(text: string, opts: { whole?: boolean } = {}): Promise<void> {
+  function say(text: string, opts: { whole?: boolean; reply?: boolean; speechEnd?: number } = {}): Promise<void> {
     const said = mouth.then(async () => {
       if (gone) return;
-      speaking = opts.whole === true ? 'whole' : 'line';
+      speaking = opts.whole ? 'whole' : opts.reply ? 'reply' : 'line';
       try {
         deps.onSpeech?.(current.sessionId, 'agent');
-        await media.speak(applyPronunciations(text, resolvePronunciations()));
+        const line = applyPronunciations(text, resolvePronunciations());
+        if (opts.speechEnd === undefined) await media.speak(line);
+        else await media.speak(line, opts.speechEnd);
       } finally {
         speaking = undefined;
         if (!queue.length) deps.onSpeech?.(current.sessionId, 'none');
@@ -124,14 +153,31 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     return said;
   }
 
+  // Browser TTS supplies no word offsets. Drop the interrupted reply from model
+  // history instead of assuming the caller heard a complete answer.
+  function interruptible(text?: string, speaker?: string) {
+    if (deps.mayInterrupt?.(text, speaker) === false) return false;
+    if (deaf || stopper.signal.aborted || !speaking || speaking === 'whole') return false;
+    if (media.listen && speaking === 'reply') {
+      speaking = 'line';
+      current.noteInterrupted?.('');
+    }
+    return true;
+  }
+
   media.onUtterance((utterance) => {
     if (deaf || stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
     if (text.length === 0) return;
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
-    if (speaking === 'line') media.interrupt();
-    queue.push({ text, ...(utterance.speaker === undefined ? {} : { speaker: utterance.speaker }) });
+    if (interruptible(text, utterance.speaker)) media.interrupt();
+    if (current.realtime) return;
+    queue.push({
+      text,
+      speechEnd: utterance.speechEnd,
+      ...(utterance.speaker === undefined ? {} : { speaker: utterance.speaker }),
+    });
     kick();
   });
   media.onState((signal) => {
@@ -154,6 +200,23 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     } finally {
       deaf = false;
       markAnnounced();
+    }
+    if (!stopper.signal.aborted && held === conversation) {
+      if (held.realtime && deps.duplex && media.pcm) {
+        await deps.duplex({
+          pcm: media.pcm(),
+          media,
+          conversation: held,
+          contact,
+          signal: stopper.signal,
+          mayInterrupt: deps.mayInterrupt ?? (() => true),
+          report: (metric) => deps.onAudio?.(metric),
+          heard: () => deps.heard?.(),
+          held: () => deps.held?.() ?? false,
+          onEvent: (event) => deps.onEvent?.(event),
+          failed: () => stopper.abort(),
+        });
+      } else media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
     }
     const timer = timers.setInterval(() => {
       held.tick();
@@ -186,9 +249,14 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         parts: [{ type: 'text', text: heard.text, origin: 'party' }],
       };
       if (heard.speaker !== undefined) current.noteSpeaker?.(heard.speaker);
+      let speechEnd = heard.speechEnd;
       for await (const event of current.handler(turn, stop)) {
         if (event.type === 'reply') {
-          await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''));
+          await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''), {
+            reply: true,
+            speechEnd,
+          });
+          speechEnd = undefined;
         } else if (event.type === 'end') {
           endEvent = true;
         }
@@ -198,6 +266,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
 
   async function loop(): Promise<void> {
     await converse();
+    if (conversation.realtime) stopper.abort();
     const action = conversation.outcome()?.action;
     if (deps.forward === undefined || action?.type !== 'forward' || stopper.signal.aborted) return;
     endEvent = false;
@@ -253,6 +322,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     announced,
     done,
     say,
+    speaking: () => speaking !== undefined,
     output: {
       operatorSpeech: true,
       speak: (_sessionId, text) => say(text),

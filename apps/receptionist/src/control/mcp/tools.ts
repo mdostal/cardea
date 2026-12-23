@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { createDeniedAuditLimiter, type DeniedAuditLimiter, sanitizeClientName } from '../../log/audit.js';
 import { createOperationContext } from '../../operations/context.js';
-import { ConfirmationRequiredError, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
+import {
+  assertReceptionistAllowed,
+  ConfirmationRequiredError,
+  ForbiddenOperationError,
+  OperationError,
+  RefusedOperationError,
+  type TokenBinding,
+} from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
 import { isStoreFailure } from '../../store/sqlite.js';
 import { gateApprovalRequired } from '../approvals/gate.js';
@@ -46,7 +53,13 @@ export function operationToMcpTool(
   deps: McpDeps,
   grantedScopes: ReadonlySet<OperationScope>,
   onInvoke?: (opName: string) => void,
-  meta?: { getClientName?: () => string | undefined; tokenId?: string; deniedLimiter?: DeniedAuditLimiter },
+  meta?: {
+    getClientName?: () => string | undefined;
+    tokenId?: string;
+    /** The limited token's binding: a pending approval is stored only for what it may reach. */
+    token?: Omit<TokenBinding, 'id' | 'scopes'>;
+    deniedLimiter?: DeniedAuditLimiter;
+  },
 ): McpToolDefinition {
   const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
   const deniedLimiter = meta?.deniedLimiter ?? deps.deniedAuditLimiter ?? createDeniedAuditLimiter();
@@ -81,6 +94,11 @@ export function operationToMcpTool(
               })()
             : rawInput;
         const parsedForGate = op.input.parse(cleanForGate);
+        // Before anything is stored, also as a pending approval: a limited token reaches only its own.
+        if (meta?.token !== undefined) assertReceptionistAllowed(op, parsedForGate, meta.token);
+        // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
+        const refused = op.refuse?.(parsedForGate as never);
+        if (refused !== undefined) throw new RefusedOperationError(refused);
         const gated = await gateApprovalRequired({
           op,
           input: parsedForGate,

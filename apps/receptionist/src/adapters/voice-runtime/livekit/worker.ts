@@ -20,19 +20,28 @@
 //   CARDEA_VOICE_LINK_PORT, CARDEA_VOICE_LINK_KEY      the loopback link back to Cardea
 //   OPENAI_API_KEY                                     the speech provider's key
 //   CARDEA_STT_MODEL, CARDEA_TTS_MODEL, CARDEA_TTS_VOICE, CARDEA_ENDPOINTING_MS
+
+import { ReadableStream, type ReadableStreamDefaultController } from 'node:stream/web';
 import { fileURLToPath } from 'node:url';
+import type { Secret } from '@cardea/conversation';
 import {
   cli,
   defineAgent,
+  initializeLogger,
   type JobContext,
   type JobProcess,
   llm,
+  loggerOptions,
   ServerOptions,
+  stt,
   type VAD,
   voice,
 } from '@livekit/agents';
 import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
+import { AudioFrame } from '@livekit/rtc-node';
+import type { StreamingStt } from '../../../contracts/meeting.js';
+import type { LiveKitSettings } from './descriptor.js';
 import { type CardeaMessage, connectLink, speechChange, type WorkerLink } from './link.js';
 
 /** The worker's settings, read once from its environment. */
@@ -241,4 +250,46 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       numIdleProcesses: 1,
     }),
   );
+}
+
+// Browser meetings already supply isolated audio, so no room or agent job is needed.
+export function meetingStt(key: Secret, settings: LiveKitSettings): StreamingStt {
+  if (!loggerOptions()) initializeLogger({ pretty: false, level: 'silent' });
+  return (final, failed) => {
+    const provider = new openai.STT({
+      apiKey: key.reveal(),
+      model: settings.stt.model,
+      useRealtime: true,
+      detectLanguage: true,
+      turnDetection: { type: 'server_vad', silence_duration_ms: settings.endpointingDelayMs },
+    });
+    let closed = false;
+    provider.on('error', () => {
+      if (!closed) failed();
+    });
+    const stream = provider.stream({ connOptions: { maxRetry: 0, retryIntervalMs: 0, timeoutMs: 3000 } });
+    async function read() {
+      for await (const event of stream) {
+        if (closed) return;
+        if (event.type === stt.SpeechEventType.FINAL_TRANSCRIPT) {
+          const text = event.alternatives?.[0]?.text.trim();
+          if (text) final(text);
+        }
+      }
+    }
+    const ended = () => {
+      if (!closed) failed();
+    };
+    void read().then(ended, ended);
+    return {
+      push(samples) {
+        stream.pushFrame(new AudioFrame(samples, 24000, 1, samples.length));
+      },
+      close() {
+        closed = true;
+        stream.close();
+        void provider.close().catch(() => {});
+      },
+    };
+  };
 }

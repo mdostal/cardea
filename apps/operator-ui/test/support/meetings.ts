@@ -2,7 +2,10 @@
 // server does: every input is checked with the operation's own schema, a confirmed operation asks for
 // its exact text, and what an action changed is what the next `meetings.list` says. Placeholder titles,
 // example domains, invented links and the fictional number range only.
+
+import { followUpShow } from '../../../receptionist/src/operations/ops/meeting-contacts.ts';
 import {
+  meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinOperation,
@@ -12,9 +15,19 @@ import {
   meetingsShowOperation,
 } from '../../../receptionist/src/operations/ops/meetings.ts';
 import {
+  meetingsCaptureStartOperation,
+  meetingsCaptureStatusOperation,
+  meetingsCaptureStopOperation,
+} from '../../../receptionist/src/operations/ops/meetings-capture.ts';
+import {
   meetingsChatImportOperation,
   meetingsChatListOperation,
 } from '../../../receptionist/src/operations/ops/meetings-chat.ts';
+import {
+  meetingsFallbackDismissOperation,
+  meetingsFallbackReportOperation,
+  meetingsFallbackStatusOperation,
+} from '../../../receptionist/src/operations/ops/meetings-fallback.ts';
 import { meetingsSyncOperation } from '../../../receptionist/src/operations/ops/meetings-sync.ts';
 import { createOperationsClient } from '../../src/api/client';
 import type { StreamEvent } from '../../src/api/events';
@@ -28,11 +41,19 @@ export const MEETING_OPERATIONS = {
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinOperation,
+  meetingsAdmitOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsSyncOperation,
   meetingsChatImportOperation,
   meetingsChatListOperation,
+  followUpShow,
+  meetingsCaptureStartOperation,
+  meetingsCaptureStopOperation,
+  meetingsCaptureStatusOperation,
+  meetingsFallbackReportOperation,
+  meetingsFallbackDismissOperation,
+  meetingsFallbackStatusOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -66,7 +87,40 @@ export interface FakeChatLine {
   text: string;
 }
 
+/** Local capture of one meeting as the fake listener keeps it (PANT-2762). */
+export interface FakeCapture {
+  tracks: 'room_and_mic' | 'mic';
+  capturing: boolean;
+  objected: 'objection' | 'removed' | null;
+  /** What was heard: the speaker code, a name for `named`, and the words. */
+  heard: { speaker: 'operator' | 'unknown' | 'named'; name?: string; text: string }[];
+}
+
+/** The notetaker fallback of one meeting as the fake listener keeps it (PANT-2763). */
+export interface FakeFallback {
+  signal: string;
+  objection: boolean;
+  answer: 'voice_notes' | 'capture' | 'dismissed' | null;
+}
+
+/** The offer the fake listener makes while it stands. */
+export const OFFER_LINE = 'An offer of local capture for the test.';
+
+/** The line the operator posts or says before room audio is opened. */
+export const NOTICE_LINE = 'A notice line for the test.';
+
 /** What the invitation of a meeting says, by the meeting's id. */
+/** One person of a fake follow-up packet, best fit first; names, quotes and lines are outside text. */
+export interface FakeFollowUp {
+  name: string;
+  state?: 'draft' | 'approved' | 'rejected';
+  fit: number;
+  segments?: string[];
+  offer?: { text: string; source: 'chat' | 'transcript' };
+  need?: { text: string; source: 'chat' | 'transcript' };
+  draft?: string;
+}
+
 export type Says = Record<string, { title?: string; organiser?: string }>;
 
 export interface MeetingsServer {
@@ -87,6 +141,12 @@ export interface MeetingsServer {
   settings: { setting: string; value: string | number | boolean }[];
   /** The chat of each meeting; an import of a new meeting adds `m-chat`. */
   chats: Record<string, FakeChatLine[]>;
+  /** The follow-up packet of each meeting (PANT-2767). */
+  followups: Record<string, FakeFollowUp[]>;
+  /** Local capture, by meeting id. */
+  captures: Record<string, FakeCapture>;
+  /** The notetaker fallback, by meeting id. */
+  fallbacks: Record<string, FakeFallback>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -98,6 +158,19 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
 
   const textOf = (id: string, at: string): Untrusted =>
     Object.fromEntries(Object.entries(says[id] ?? {}).map(([field, text]) => [`${at}.${field}`, outside(text)]));
+  const fallbackOf = (id: string, offered: boolean) => {
+    const held = server.fallbacks[id];
+    return {
+      id,
+      signal: held?.signal ?? null,
+      objection: held?.objection ?? false,
+      offered_at: held === undefined ? null : minutes(0),
+      answer: held?.answer ?? null,
+      answered_at: held?.answer ? minutes(0) : null,
+      offer: held !== undefined && held.answer === null ? OFFER_LINE : null,
+      offered,
+    };
+  };
   const moved = (id: unknown, state: MeetingRow['state'], reason: string | null = 'operator') => {
     server.meetings = server.meetings.map((row) => (row.id === id ? { ...row, state, reason } : row));
     return { data: { id, state, changed: true }, untrusted: {} };
@@ -119,6 +192,8 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         return moved(input.id, 'scheduled');
       case 'meetings.decline':
         return moved(input.id, 'declined');
+      case 'meetings.admit':
+        return { data: { id: input.id, state: 'in_meeting', changed: true }, untrusted: {} };
       case 'meetings.leave':
         return { data: { id: input.id, state: 'ended', changed: true }, untrusted: {} };
       case 'meetings.join':
@@ -189,6 +264,121 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const next = last !== undefined && last < all.length ? last : null;
         return { data: { meeting: input.id, total: all.length, messages, next }, untrusted };
       }
+      case 'meetings.followup.show': {
+        const all = server.followups[String(input.id)] ?? [];
+        const quote = (q: FakeFollowUp['offer'], i: number) =>
+          q ? { source: q.source, message: `chat-${i + 1}` } : null;
+        const people = all.map((p, i) => ({
+          rank: i + 1,
+          contact: `person-${i + 1}`,
+          state: p.state ?? 'draft',
+          fit: p.fit,
+          segments: (p.segments ?? []).map((_, j) => ({ number: j + 1 })),
+          offer: quote(p.offer, i),
+          need: quote(p.need, i),
+          ...(p.draft === undefined ? { draft: null } : {}),
+        }));
+        const untrusted: Untrusted = {};
+        all.forEach((p, i) => {
+          untrusted[`people[${i}].name`] = outside(p.name);
+          (p.segments ?? []).forEach((text, j) => {
+            untrusted[`people[${i}].segments[${j}].text`] = { text, source: 'operator', truncated: false };
+          });
+          if (p.offer) untrusted[`people[${i}].offer.text`] = outside(p.offer.text);
+          if (p.need) untrusted[`people[${i}].need.text`] = outside(p.need.text);
+          if (p.draft !== undefined)
+            untrusted[`people[${i}].draft`] = { text: p.draft, source: 'summary', truncated: false };
+        });
+        return { data: { built_at: all.length ? minutes(-30) : null, people }, untrusted };
+      }
+      case 'meetings.capture.start': {
+        const tracks = input.tracks === 'mic' ? 'mic' : 'room_and_mic';
+        const was = server.captures[String(input.id)];
+        server.captures[String(input.id)] = { tracks, capturing: true, objected: was?.objected ?? null, heard: [] };
+        const fallback = server.fallbacks[String(input.id)];
+        if (fallback !== undefined && fallback.answer === null) {
+          fallback.answer = tracks === 'mic' ? 'voice_notes' : 'capture';
+        }
+        const notice = input.notice ?? null;
+        const data = {
+          id: input.id,
+          capture: 'cap-1',
+          tracks,
+          source: 'pipewire',
+          notice,
+          notice_at: notice === null ? null : minutes(0),
+          transcribing: true,
+          audio_kept: false,
+        };
+        return { data, untrusted: {} };
+      }
+      case 'meetings.capture.stop': {
+        const held = server.captures[String(input.id)];
+        const reason = input.reason ?? 'done';
+        if (held !== undefined) {
+          held.capturing = false;
+          if (reason !== 'done') held.objected = reason as 'objection' | 'removed';
+        }
+        return { data: { id: input.id, capture: 'cap-1', stopped: true, reason }, untrusted: {} };
+      }
+      case 'meetings.capture.status': {
+        const held = server.captures[String(input.id)];
+        const heard = held?.heard ?? [];
+        const recent = heard.map(({ speaker }, i) => ({
+          seq: i + 1,
+          track: speaker === 'operator' ? 'mic' : 'room',
+          speaker,
+          at: minutes(0),
+        }));
+        const untrusted = Object.assign(
+          {},
+          ...heard.map(({ name, text }, i) => ({
+            [`recent[${i}].text`]: outside(text),
+            ...(name === undefined ? {} : { [`recent[${i}].name`]: outside(name) }),
+          })),
+        );
+        const data = {
+          id: input.id,
+          capturing: held?.capturing ?? false,
+          capture: held === undefined ? null : 'cap-1',
+          tracks: held?.tracks ?? null,
+          source: held === undefined ? null : 'pipewire',
+          notice: null,
+          notice_at: null,
+          started_at: null,
+          stopped_at: null,
+          stop_reason: null,
+          objected: held?.objected ?? (server.fallbacks[String(input.id)]?.objection ? 'removed' : null),
+          open: null,
+          samples: null,
+          transcribing: null,
+          audio_kept: false,
+          segments: heard.length,
+          notice_line: NOTICE_LINE,
+          recent,
+        };
+        return { data, untrusted };
+      }
+      case 'meetings.fallback.report': {
+        const at = String(input.id);
+        const removed = input.what !== 'not_invited';
+        const was = server.fallbacks[at];
+        if (was === undefined) {
+          server.fallbacks[at] = {
+            signal: removed ? 'reported_removed' : 'reported_not_invited',
+            objection: removed,
+            answer: null,
+          };
+        } else if (removed) was.objection = true;
+        return { data: fallbackOf(at, was === undefined), untrusted: {} };
+      }
+      case 'meetings.fallback.dismiss': {
+        const held = server.fallbacks[String(input.id)];
+        if (held !== undefined && held.answer === null) held.answer = 'dismissed';
+        return { data: fallbackOf(String(input.id), false), untrusted: {} };
+      }
+      case 'meetings.fallback.status':
+        return { data: fallbackOf(String(input.id), false), untrusted: {} };
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -209,6 +399,9 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     broken: false,
     settings: [{ setting: 'meetings.max_minutes', value: 60 }],
     chats: {},
+    followups: {},
+    captures: {},
+    fallbacks: {},
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -257,7 +450,17 @@ export const clientOf = (server: MeetingsServer) =>
 
 /** The operations that did something, in order, without the reads. */
 export const actions = (server: MeetingsServer): Ran[] =>
-  server.ran.filter(({ name }) => !['meetings.list', 'meetings.show', 'meetings.chat.list'].includes(name));
+  server.ran.filter(
+    ({ name }) =>
+      ![
+        'meetings.list',
+        'meetings.show',
+        'meetings.chat.list',
+        'meetings.followup.show',
+        'meetings.capture.status',
+        'meetings.fallback.status',
+      ].includes(name),
+  );
 
 let seq = 5_000;
 /** A `meeting.state` as it comes off the stream: no session, ids and codes only. */

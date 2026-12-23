@@ -1,0 +1,22 @@
+id: s10-meeting-stance
+epic: cardea-s10-live-meetings
+title: "Meetings take part instead of screening the room"
+status: done
+ticket: PANT-2716
+proof:
+- apps/receptionist/test/meetings/behaviour.stance.test.ts
+- apps/receptionist/test/meetings/behaviour.turns.test.ts
+- apps/receptionist/test/screening/meeting-stance.test.ts
+- packages/conversation/test/loop/gate-withhold.test.ts
+depends_on:
+- s10-meet-browser-join
+description: |
+  Shipped as PANT-2716 (pull request #242) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Meetings no longer run
+  the phone-screening script on the room: no repeated questions, no early goodbye, the name read
+  back, and a notice when the receptionist cannot hear. New per-receptionist settings
+  `meetings.stance` (`meeting` by default, or `screen`; protected, D41) and
+  `meetings.deaf_notice_seconds` (default 90, 0 turns it off), through `settings.set` so CLI, API
+  and MCP keep parity (D27). Docs: docs/meetings.md, docs/first-meeting.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2716, pass in scripts/verify."

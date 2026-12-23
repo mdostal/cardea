@@ -1,6 +1,8 @@
 // `cardea where …`: thin wrappers over the where operations (s11-where-it-runs); no logic here.
+
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { HOST_CAPABILITY, hostInspect, hostQuote, hostRelease, hostRent } from '../../operations/ops/host.js';
 import {
   whereModelCheckOperation,
   whereMoveOperation,
@@ -13,6 +15,44 @@ import {
 const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
 
 export function registerCommands(program: Command): void {
+  const host = program.command(HOST_CAPABILITY).description('Rent, inspect or release a server.');
+  const provider = {
+    flags: '--provider <provider>',
+    field: 'provider',
+    description: 'host.ovh-us (default), host.hetzner or host.ionos',
+  };
+  const region = {
+    flags: '--region <region>',
+    field: 'region',
+    description: 'US-EAST-VA (default) or US-WEST-OR; a Hetzner location such as ash; an IONOS location such as us/las',
+  };
+  const serviceName = {
+    name: 'service',
+    field: 'service',
+    description: 'OVH US service name, Hetzner server ID or IONOS data center ID',
+  };
+  registerOperationCommand(host, hostQuote, { name: 'quote', options: [provider, region] });
+  registerOperationCommand(host, hostRent, {
+    name: 'rent',
+    arguments: [SLUG],
+    options: [
+      provider,
+      region,
+      {
+        flags: '--plan <plan>',
+        field: 'plan',
+        description: 'Plan from host quote (Hetzner server type or IONOS Cube template)',
+      },
+      { flags: '--ssh-id <id>', field: 'sshKey', description: 'Hetzner project SSH key ID' },
+      {
+        flags: '--monthly-usd <amount>',
+        field: 'monthlyUsd',
+        description: 'Monthly price from host quote, including cents',
+      },
+    ],
+  });
+  registerOperationCommand(host, hostInspect, { name: 'inspect', arguments: [serviceName], options: [provider] });
+  registerOperationCommand(host, hostRelease, { name: 'release', arguments: [serviceName], options: [provider] });
   const where = program
     .command('where')
     .description("Where Cardea runs: this machine (with a user service at boot) or the operator's own server.");

@@ -12,6 +12,9 @@
 import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
+import { guestConfirmation, guestKey } from '../../meetings/admission.js';
+import { joinFixOf } from '../../meetings/join-fixes.js';
+import { type MissingPiece, READY_PIECES } from '../../meetings/readiness.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
 import { HAND_JOIN_MAX, type HandWay, handJoinConfirmation, maskedWay, readHandJoin } from '../../meetings/ways.js';
 import { RefusedOperationError } from '../registry.js';
@@ -23,6 +26,7 @@ import type {
   OperationContext,
   SettingsChangeResult,
 } from '../types.js';
+import { surfaceOf } from '../types.js';
 import { adapterSettingsField, channelAdapterField } from './channels.js';
 import { slugField } from './fields.js';
 import { limitField, recordIdField } from './records.js';
@@ -54,24 +58,54 @@ const meetingFields = {
   state: z.enum(MEETING_STORE_STATES),
   /** Why it is in that state; docs/meetings.md lists the reasons. */
   reason: z.string().nullable(),
+  /** The one-line fix for a reason Cardea knows the cause of (no Chrome, no display, ...); else null. */
+  fix: z.string().nullable(),
   platform: MeetingPlatformSchema,
   way_in: z.enum(['link', 'dial_in', 'both', 'none']),
   /** The joiner that was tried last. */
   joiner: z.string().nullable(),
+  /** What the receptionist still lacks for this meeting, before it is over; empty when it is ready. */
+  missing: z.array(z.strictObject({ piece: z.enum(READY_PIECES), says: z.string(), fix: z.string() })),
   title: outside(),
   organiser: outside(),
 };
 
-const row = (meeting: StoredMeeting) => ({
+const AHEAD: readonly StoredMeeting['state'][] = ['held', 'scheduled', 'joining'];
+
+/** What `slug` still lacks, when one of `meetings` is still to come; a check that fails hides no meeting. */
+async function missingFor(
+  ctx: OperationContext,
+  slug: Parameters<MeetingsServices['list']>[1],
+  meetings: readonly StoredMeeting[],
+): Promise<MissingPiece[]> {
+  if (!meetings.some(({ state }) => AHEAD.includes(state))) return [];
+  const found = await meetingsOf(ctx)
+    .readiness?.(ctx.home, slug)
+    .catch(() => undefined);
+  return found?.missing ?? [];
+}
+
+/** The same for the person about to send it in; nothing when it is ready. */
+async function readyPreview(ctx: OperationContext, slug: Parameters<MeetingsServices['list']>[1]): Promise<string> {
+  const found = await ctx.services.meetings?.readiness?.(ctx.home, slug).catch(() => undefined);
+  if (found === undefined || found.missing.length === 0) return '';
+  return [`${slug} is not ready for a meeting:`, ...found.missing.map(({ says, fix }) => `- ${says} ${fix}`)].join(
+    '\n',
+  );
+}
+
+const row = (slug: string, missing: readonly MissingPiece[]) => (meeting: StoredMeeting) => ({
   id: meeting.id,
   origin: meeting.origin,
   starts_at: meeting.startsAt,
   ends_at: meeting.endsAt,
   state: meeting.state,
   reason: meeting.reason,
+  fix: joinFixOf(meeting.reason, slug),
   platform: meeting.platform,
   way_in: meeting.wayIn,
   joiner: meeting.joinerId,
+  missing: AHEAD.includes(meeting.state) ? missing.map((piece) => ({ ...piece })) : [],
   title: meeting.title ?? null,
   organiser: meeting.organiser ?? null,
 });
@@ -91,7 +125,8 @@ export const meetingsListOperation: Operation<typeof listInput, typeof listOutpu
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, limit }) {
-    return { meetings: (await meetingsOf(ctx).list(ctx.home, slug, limit)).map(row) };
+    const meetings = await meetingsOf(ctx).list(ctx.home, slug, limit);
+    return { meetings: meetings.map(row(slug, await missingFor(ctx, slug, meetings))) };
   },
 };
 
@@ -126,7 +161,8 @@ export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput
     const found = await meetingsOf(ctx).show(ctx.home, slug, id);
     if (found === undefined) throw noSuchMeeting(slug);
     const { meeting, history, target } = found;
-    return { meeting: { ...row(meeting), ...maskedWay(meeting.platform, target), history } };
+    const missing = await missingFor(ctx, slug, [meeting]);
+    return { meeting: { ...row(slug, missing)(meeting), ...maskedWay(meeting.platform, target), history } };
   },
 };
 
@@ -193,6 +229,7 @@ export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionO
   confirm: {
     required: () => true,
     describe: ({ slug, id }) => `Have ${slug} join meeting ${id} at its start.`,
+    preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
   async handler(ctx, { slug, id }) {
@@ -245,6 +282,7 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
   confirm: {
     required: () => true,
     describe: ({ slug, way_in }) => handJoinConfirmation(slug, readHandJoin(way_in)),
+    preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
   async handler(ctx, { slug, way_in }) {
@@ -252,6 +290,39 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
     // The field's own check found one.
     const wanted = { text: way_in, way: readHandJoin(way_in) as HandWay };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
+  },
+};
+
+const guestInput = z
+  .strictObject({
+    slug: oneInput.shape.slug,
+    id: oneInput.shape.id.optional(),
+    name: z
+      .string()
+      .max(200)
+      .refine((name) => !!guestKey(name)),
+    deny: z.boolean().default(false),
+    expect: z.boolean().default(false),
+  })
+  .refine(({ deny, expect }) => !(deny && expect));
+
+export const meetingsAdmitOperation: Operation<typeof guestInput, typeof actionOutput> = {
+  name: 'meetings.admit',
+  description:
+    'Admit or deny one waiting guest by display name, or allow one future knock in a running hosted meeting.',
+  input: guestInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, ...decision }) => guestConfirmation(slug, decision),
+    scriptable: true,
+  },
+  async handler(ctx, { slug, ...decision }) {
+    return acted(await meetingsOf(ctx).admit(ctx.home, slug, decision, changedBy(ctx)));
   },
 };
 
@@ -308,18 +379,63 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter }) =>
-      `Let ${slug} join meetings through ${adapter}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
+    describe: ({ slug, adapter, settings }) =>
+      `Let ${slug} join meetings through ${adapter}${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
     scriptable: false,
   },
-  terminalSecrets: ({ adapter }, services) => services.meetings?.secretFields(adapter) ?? [],
+  terminalSecrets: ({ adapter, settings }, services) =>
+    (services.meetings?.secretFields(adapter) ?? []).filter(
+      (field) => field.name !== 'GOOGLE_PASSWORD' || !!settings?.google_account,
+    ),
   terminalSetup: async (home, { slug, adapter, settings }, services) =>
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
+    // A joiner that draws on the operator's own screen (a visible window) is only ever chosen at the
+    // terminal, whichever surface asked (PANT-3218).
+    if (settings?.display === 'desktop' && surfaceOf(ctx) !== 'cli') {
+      throw new RefusedOperationError(
+        'display desktop opens Chrome on your own screen, so it is chosen at the terminal only: run cardea meetings joiners add there. Nothing changed.',
+      );
+    }
     const { typedConfirmation: _none, ...by } = changedBy(ctx);
     const wanted = { slug, adapter, settings: settings ?? {}, secrets: ctx.secrets ?? new Map() };
     return joinerChanged(adapter, await meetingsOf(ctx).addJoiner(ctx.home, wanted, by));
   },
+};
+
+const accountInput = z.strictObject({ slug: slugField });
+const accountOutput = z.strictObject({
+  status: z.enum(['signed_in', 'signed_out', 'challenge', 'unknown']),
+  checked_at: z.string(),
+  challenge: z.enum(['challenge:code', 'challenge:phone', 'challenge:captcha', 'challenge:verify']).optional(),
+});
+export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> = {
+  name: 'meetings.joiners.status',
+  description: 'Check the dedicated Google profile. Status is cached for six hours.',
+  input: accountInput,
+  output: accountOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, false),
+};
+export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> = {
+  name: 'meetings.joiners.sign_in',
+  description: 'Sign in the dedicated Google profile once with its bound secret. Stop at any challenge.',
+  input: accountInput,
+  output: accountOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  class: 'approval_required',
+  confirm: {
+    required: () => true,
+    describe: ({ slug }) => `Use the bound Google credential to sign in the hidden profile for ${slug}.`,
+    scriptable: false,
+  },
+  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),
 };
 
 const removeInput = z.strictObject({ slug: slugField, adapter: channelAdapterField });
@@ -350,8 +466,11 @@ export const MEETINGS_OPERATIONS = [
   meetingsApproveOperation,
   meetingsDeclineOperation,
   meetingsJoinOperation,
+  meetingsAdmitOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsJoinersAddOperation,
   meetingsJoinersRemoveOperation,
+  joinerStatus,
+  joinerSignIn,
 ] as const;

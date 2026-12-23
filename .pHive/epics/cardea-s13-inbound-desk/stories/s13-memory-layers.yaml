@@ -1,0 +1,14 @@
+id: s13-memory-layers
+epic: cardea-s13-inbound-desk
+title: "S13.14 Mnemosyne memory layers: personal calendar, persona, conversations and screening bound per receptionist in one install space"
+status: done
+ticket: PANT-2949
+proof:
+- apps/receptionist/test/adapters/memory/layers.test.ts
+- apps/receptionist/test/adapters/channel/gmail/accounts.test.ts
+description: |
+  Shipped as PANT-2949 (pull request #344) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. Implementation checks:
+  docs/plan.md, "S13.14 implementation checks"; design notes in docs/memory.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-2949, pass in scripts/verify."

@@ -5,8 +5,10 @@ import type { Answers } from '@cardea/conversation';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
+import { isCarrierKey } from '../../phone/carrier-keys.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
+import { monthlyCostLine } from '../costs.js';
 import { optionWords } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
@@ -27,9 +29,20 @@ export const SLUG_KEY = 'slug';
  */
 export const SECRET_LATER = '[later]';
 
-/** True when the answers leave a carrier key for later: the phone path then waits for it. */
+/**
+ * What an answers document holds for a `secret` field once its value is held elsewhere: typed at the
+ * prompt, or read by the answers loader from a file. The value itself is never an answer.
+ */
+export const SECRET_PROVIDED = '[provided]';
+
+/**
+ * True when the answers leave a carrier key for later: the phone path then waits for it. Another key
+ * left for later (PANT-3163) does not hold up the phone.
+ */
 export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
-  return Object.entries(answers).some(([key, value]) => value === SECRET_LATER && key.startsWith(prefix));
+  return Object.entries(answers).some(
+    ([key, value]) => value === SECRET_LATER && key.startsWith(prefix) && isCarrierKey(key),
+  );
 }
 
 /** The command that gives a key left for later, at a terminal. */
@@ -66,7 +79,12 @@ export const SETUP_CHOICES = [
     id: 'where',
     title: 'Where it runs',
     capability: LLM_CAPABILITY,
-    help: 'Choose a hosted or local model and memory. Skip to use built-in memory without a model.',
+    // What a model is and what skipping costs (PANT-2746, f25, f32).
+    help: [
+      'Where Cardea runs, and the model: the AI the receptionist thinks and talks with, online or on',
+      'your own computer. Skip, and Cardea runs on this computer with its built-in memory but has no',
+      'model, so it cannot talk with callers until you choose one later.',
+    ].join('\n'),
   },
   {
     id: 'integrations',
@@ -85,7 +103,20 @@ export const SETUP_CHOICES = [
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
 
-export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizardStep {
+/**
+ * The sections a person skips by pressing Enter (PANT-3162, walkthrough #3). Setting one up preselects what it
+ * recommends: a phone number, a model that needs a key. Suggested skipped, Enter through setup still gives a
+ * receptionist reached at the terminal that needs no key (B6.6). A script that leaves the header out still
+ * takes the default, "set up now", so the answers it gives for the section stand.
+ */
+export const SKIPPED_BY_DEFAULT: readonly SetupChoice[] = ['phone', 'where'];
+
+/**
+ * The header of a section. `phoneSetUp`: the answers set up a phone number, so "Where it runs" is suggested
+ * set up, not skipped: skipped, it leaves the receptionist no model to talk with callers (PANT-3162).
+ */
+export function choiceHeader(choice: (typeof SETUP_CHOICES)[number], phoneSetUp = false): CoreWizardStep {
+  const skipSuggested = SKIPPED_BY_DEFAULT.includes(choice.id) && !(choice.id === 'where' && phoneSetUp);
   return {
     id: `choice.${choice.id}`,
     title: choice.title,
@@ -97,6 +128,7 @@ export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizard
         kind: 'boolean',
         required: true,
         default: false,
+        ...(skipSuggested ? { suggested: true } : {}),
         labels: { yes: 'skip for now', no: 'set up now' },
       },
     ],
@@ -122,6 +154,12 @@ export function setupGroup(capability: string): SetupChoice {
 }
 
 /**
+ * The integrations the checklist lists first (PANT-3161): a calendar, booking and email. Every other one
+ * (translation, meeting notes, sales outreach, contact book) is under "More integrations", closed by default.
+ */
+export const MAIN_INTEGRATIONS: readonly string[] = Object.freeze([CALENDAR_CAPABILITY, 'booking', 'email']);
+
+/**
  * The stack pieces (D75) a main choice asks while it is set up: the voice runtime with the phone, the
  * model and memory with where it runs. Every other piece is asked by "How it is built".
  */
@@ -131,9 +169,9 @@ export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.free
   [MEMORY_CAPABILITY]: 'where',
 });
 
-/** Whether setup asks about `capability` per receptionist: `secrets` is always local, and `storage` is install-level. */
+/** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
-  return capability !== 'secrets' && capability !== 'storage';
+  return capability !== 'secrets' && capability !== 'host' && capability !== 'storage' && capability !== 'room_sound';
 }
 
 /**
@@ -197,7 +235,8 @@ export const IDENTITY_STEP: CoreWizardStep = {
   help: [
     'First the name callers hear, usually your business name.',
     'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
-    'Last, if you like, one line on what the receptionist is for.',
+    'Last, if you like, one line on what the receptionist is for: a note kept with it so you can tell your',
+    'receptionists apart. Callers do not hear it.',
   ].join('\n'),
   fields: [
     { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
@@ -320,6 +359,11 @@ const KEY_PURPOSE: Readonly<Record<string, { for: string; without: string }>> = 
   embeddings: { for: 'lets it search what it remembers', without: 'cannot search what it remembers' },
 });
 
+/** What a receptionist does without the key of `capability` until it is given, as the review says it. */
+export function keyWithout(capability: string): string | undefined {
+  return KEY_PURPOSE[capability]?.without;
+}
+
 /** The capability of an adapter field: an adapter id starts with its capability (`llm.google`). */
 function capabilityOf(fieldName: string): string {
   return fieldName.split('.')[0] ?? fieldName;
@@ -374,7 +418,7 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
         : '';
     return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
   });
-  const later = missing.some((field) => answers[field.name] === SECRET_LATER);
+  const later = keysLeftForLater(answers);
   return [
     `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`,
     'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
@@ -384,46 +428,81 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
   ];
 }
 
+/** One card of the review: a section's title and its decisions, one line each (PANT-3165). */
+export interface ReviewSection {
+  title: string;
+  lines: string[];
+}
+
+/** The review card of the keys still to be typed at a terminal; its lines carry their own heading. */
+export const KEYS_SECTION_TITLE = 'Keys still needed';
+/** The review card of the stack; its first line names it ("How it is built: the recommended set"). */
+export const STACK_SECTION_TITLE = 'How it is built';
+/** The review's last card, in a full setup: what it costs a month (PANT-3164). Its line says what it is. */
+export const COST_SECTION_TITLE = 'What it costs';
+/** Cards whose first line already names them: the terminal does not print their titles as well. */
+const SELF_NAMED: ReadonlySet<string> = new Set([KEYS_SECTION_TITLE, STACK_SECTION_TITLE, COST_SECTION_TITLE]);
+
+/** The character's adapter: the review reads the character from the mode the operator chose instead. */
+const CHARACTER_CHOICE_KEY = `adapters.${CHARACTER_CAPABILITY}`;
+const CHARACTER_MODE_KEY = `${CHARACTER_CAPABILITY}.mode`;
+
 /**
- * The review page, in plain words (PANT-2742): the keys still to be typed first, then every answered
- * field of the plan under the choice that asked it, by its label, with an adapter or type shown by its
- * name. A protected value is shown as set or listed with the keys; its value is not in the answers and
- * cannot be printed from here. One that is never asked is left out: it is settled after the review.
+ * Whether an answer is a decision the review shows (PANT-3165, walkthrough #7): an answer left empty is
+ * not, nor is an adapter left at none, nor a field the plan fills in without asking while it holds its default.
+ */
+function decided(field: PlanField, value: AnswerValue | undefined): boolean {
+  if (value === undefined || value === '') return false;
+  // An integration not taken ("Translation: None") is no decision to read back.
+  if (field.name.startsWith('adapters.') && value === 'none') return false;
+  // Meet's own captions are what a receptionist starts with; Google listening costs money and sends audio, so it is read back.
+  if (field.name === 'meetings.hearing' && value === 'captions') return false;
+  return field.silent !== true || field.default === undefined || String(value) !== String(field.default);
+}
+
+/**
+ * The review page, in plain words (PANT-2742), one card per section with only its decisions (PANT-3165):
+ * the keys still to be typed first, then every answered field of the plan under the choice that asked it,
+ * by its label, with an adapter or type shown by its name. A protected value is shown as set or listed
+ * with the keys; its value is not in the answers and cannot be printed from here. One that is never asked
+ * is left out: it is settled after the review. An answer left empty, a default the plan filled in
+ * without asking, and the character's adapter (the character mode says it) are left out too.
  * `titles` names adapters by id; an id it does not know is shown as it is.
  */
-export function reviewLines(
+export function reviewSections(
   steps: readonly PlanStep[],
   answers: Answers,
   titles: ReadonlyMap<string, string> = new Map(),
-): string[] {
+): ReviewSection[] {
   const named = (value: string) =>
     value === 'none'
       ? 'none'
       : (titles.get(value) ?? TYPE_PRESETS.find((preset) => preset.id === value)?.title ?? value);
-  const shown = (field: PlanField, value: AnswerValue | undefined): string => {
-    if (value === undefined || value === '') return 'none given';
+  const shown = (field: PlanField, value: AnswerValue): string => {
     if (typeof value === 'boolean') return (value ? field.labels?.yes : field.labels?.no) ?? (value ? 'yes' : 'no');
     if (field.kind !== 'choice') return String(value);
     return optionWords(field.name, String(value))?.label ?? named(String(value));
   };
   const stackIndex = SETUP_CHOICES.length;
-  const lines: string[] = [];
-  let heading: string | undefined;
-  const under = (title: string) => {
-    if (title !== heading) lines.push(title);
-    heading = title;
+  const asksMode = steps.some((step) => step.fields.some((field) => field.name === CHARACTER_MODE_KEY));
+  const keys = keyLines(steps, answers, named);
+  const sections: ReviewSection[] = keys.length === 0 ? [] : [{ title: KEYS_SECTION_TITLE, lines: keys }];
+  const under = (title: string): string[] => {
+    const last = sections.at(-1);
+    if (last !== undefined && last.title === title) return last.lines;
+    const section: ReviewSection = { title, lines: [] };
+    sections.push(section);
+    return section.lines;
   };
   for (const step of steps) {
     if (step.stack !== undefined) {
-      lines.push(...stackReview(steps, answers));
-      heading = 'How it is built';
+      under(STACK_SECTION_TITLE).push(...stackReview(steps, answers));
       continue;
     }
     const choice = step.choiceIndex === undefined ? undefined : SETUP_CHOICES[step.choiceIndex];
     if (step.skipField) {
       if (choice !== undefined && answers[step.skipField] === true) {
-        under(choice.title);
-        lines.push(
+        under(choice.title).push(
           `Skipped for now. To set it up later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} ${choice.capability}`,
         );
       }
@@ -437,15 +516,39 @@ export function reviewLines(
       ) {
         return false;
       }
-      if (field.kind !== 'secret') return true;
+      if (asksMode && field.name === CHARACTER_CHOICE_KEY) return false;
       const value = answers[field.name];
+      if (field.kind !== 'secret') return decided(field, value);
       return value !== undefined && value !== '' && value !== SECRET_LATER;
     });
     if (fields.length === 0) continue;
-    under(step.choiceIndex === stackIndex ? 'How it is built' : (choice?.title ?? step.title));
+    const lines = under(step.choiceIndex === stackIndex ? STACK_SECTION_TITLE : (choice?.title ?? step.title));
     for (const field of fields) {
-      lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, answers[field.name])}`);
+      const value = answers[field.name] as AnswerValue;
+      lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, value)}`);
     }
   }
-  return [...keyLines(steps, answers, named), ...lines];
+  // What it costs a month, after what it is (PANT-3164).
+  const cost = monthlyCostLine(steps, answers);
+  if (cost !== undefined) sections.push({ title: COST_SECTION_TITLE, lines: [cost] });
+  return sections.filter((section) => section.lines.length > 0);
+}
+
+/**
+ * The review cards as the terminal prints them: each card's title on a line of its own, then its lines.
+ * The keys, the stack and the cost cards open with a line that names them, so their titles are not repeated.
+ */
+export function reviewText(sections: readonly ReviewSection[]): string[] {
+  return sections.flatMap((section) =>
+    SELF_NAMED.has(section.title) ? section.lines : [section.title, ...section.lines],
+  );
+}
+
+/** The review page as the terminal prints it. */
+export function reviewLines(
+  steps: readonly PlanStep[],
+  answers: Answers,
+  titles: ReadonlyMap<string, string> = new Map(),
+): string[] {
+  return reviewText(reviewSections(steps, answers, titles));
 }

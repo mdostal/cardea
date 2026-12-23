@@ -67,10 +67,22 @@ npm run typecheck
 step build
 npm run build
 
+step acceptance-personas
+npm run acceptance:personas
+
 # Reruns, once, only test files whose worker crashed on a signal (SIGSEGV and the like);
 # never a file that failed a test. See scripts/test-rerun-crashed.mjs.
 step test
 npm run test:verify
+
+# The PANT-2789 call latency budgets, alone with one worker: a parallel suite stalls workers
+# past them (PANT-3262), so the test step checks that call without the budgets.
+step test-latency
+npm run test:latency
+
+# The real-Chrome Meet test on Cardea's hidden display (PANT-3218): after the desktop boundary test passes,
+# with one worker. Skipped (77) with the reason where there is no browser or no display program.
+check hidden-chrome optional npm run test:hidden-chrome
 
 step scan
 npm run scan
@@ -92,6 +104,12 @@ npm run acceptance:new-operator
 
 step acceptance-callers
 npm run acceptance:callers
+
+step acceptance-inbound
+npm run acceptance:inbound
+
+step live-acceptance
+npm run acceptance:live
 
 check ui:e2e required npm run ui:e2e -w @cardea/operator-ui
 if (( missing )); then

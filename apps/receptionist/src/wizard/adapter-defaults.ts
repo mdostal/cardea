@@ -4,6 +4,8 @@
 // number, whether to buy) has none: it must be answered.
 //
 // Plain data: the only imports are the adapters' own names and lists.
+
+import { DEFAULT_MAX_CONCURRENT_CALLS } from '../adapters/channel/phone-twilio/settings.js';
 import { EMBEDDINGS_MODEL_SUGGESTIONS, EMBEDDINGS_REUSE_FIELD } from '../adapters/embeddings/index.js';
 import { MODEL_SUGGESTIONS } from '../adapters/llm/models.js';
 import { REUSE_FIELD, SPEECH_MODELS, SPEECH_VOICES, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
@@ -22,6 +24,8 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'channel.phone-twilio': Object.freeze({
       // The operator presses a key before a caller is connected, so a voicemail never takes the call.
       whisperAccept: true,
+      // Shown in the box, so nobody types the default to be safe (PANT-2746, f42).
+      maxConcurrentCalls: String(DEFAULT_MAX_CONCURRENT_CALLS),
       // Incoming calls are checked with the token of the account the number is on.
       same_account_as_number: true,
     }),
@@ -42,9 +46,17 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       model: EMBEDDINGS_MODEL_SUGGESTIONS['openai-compatible'].default,
       [EMBEDDINGS_REUSE_FIELD]: false,
     }),
+    'numbers.signalwire': Object.freeze({ country: 'US' }),
+    'channel.phone-signalwire': Object.freeze({ codec: 'PCMU@8000h' }),
+    'numbers.telnyx': Object.freeze({ country: 'US' }),
+    'channel.phone-telnyx': Object.freeze({ codec: 'PCMU@8000h' }),
+    'numbers.bandwidth': Object.freeze({ country: 'US' }),
+    'channel.phone-bandwidth': Object.freeze({ codec: 'PCMU@8000h' }),
+    'numbers.sinch': Object.freeze({ country: 'US' }),
     'numbers.plivo': Object.freeze({ country: 'US' }),
-    'channel.phone-plivo': Object.freeze({ same_account_as_number: true }),
+    'channel.phone-plivo': Object.freeze({ same_account_as_number: true, shared: false }),
     'numbers.twilio': Object.freeze({ country: 'US' }),
+    'channel.phone-sip': Object.freeze({ carrier: 'commio', transport: 'udp', forward_mode: 'bridge' }),
     // Copying a key is an explicit yes.
     [TTS_OPENAI_ID]: Object.freeze({
       model: SPEECH_MODELS[0],
@@ -73,6 +85,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
 
 /** Fields never asked as a question of their own: the default stands unless something else sets them. */
 export const ADAPTER_SILENT_FIELDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'channel.phone-plivo': Object.freeze(['same_account_as_number']),
   'calendar.ics-feed': Object.freeze(['allowPrivate']),
   'calendar.calcom': Object.freeze(['allowPrivate']),
   'booking.calcom': Object.freeze(['allowPrivate']),

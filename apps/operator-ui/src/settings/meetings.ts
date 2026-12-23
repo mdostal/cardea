@@ -4,6 +4,9 @@
 
 export const JOINERS = 'meetings.joiners';
 const TRUSTED = 'meetings.trusted_organisers';
+const INTRO_LINKS = 'meetings.networking.intro_links';
+/** A list `settings show` prints under one name; its commands add to it or remove from it. */
+const LISTS = new Set([TRUSTED, INTRO_LINKS]);
 
 /** The protected keys, as `settings.show` names them, with what stands for the new value. */
 const PROTECTED: Readonly<Record<string, string>> = {
@@ -17,10 +20,19 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.max_minutes': '<minutes>',
   'meetings.max_joins_per_day': '<number>',
   'meetings.max_concurrent_meetings': '<number>',
+  'meetings.hearing': '<listening method>',
   'meetings.opening_line': '<line>',
   'meetings.display_name': '<name>',
   'meetings.ai_clients_may_join': 'true|false',
+  'meetings.stance': 'auto|host|meeting|screen',
   'meetings.say_title': 'true|false',
+  'meetings.when_not_ready': 'join|hold',
+  'meetings.few_entries_ok': 'true|false',
+  'meetings.greet_arrivals': 'true|false',
+  'meetings.networking.intro_text': '<intro>',
+  [INTRO_LINKS]: '<https link>',
+  'meetings.networking.intro_post': 'ask|auto',
+  'meetings.networking.chat_invites': 'true|false',
 };
 
 /** True for a meeting setting that only a person at the terminal changes; a list of joiners is one too. */
@@ -29,6 +41,6 @@ export const isTerminalOnly = (setting: string): boolean => Object.hasOwn(PROTEC
 /** The commands that change `setting` of `slug`, to be typed at the terminal. */
 export function terminalCommands(slug: string, setting: string): string[] {
   if (setting === JOINERS) return [`cardea meetings joiners add ${slug} <adapter>`];
-  const keys = setting === TRUSTED ? [`${TRUSTED}.add`, `${TRUSTED}.remove`] : [setting];
+  const keys = LISTS.has(setting) ? [`${setting}.add`, `${setting}.remove`] : [setting];
   return keys.map((key) => `cardea settings set ${slug} ${key} "${PROTECTED[setting]}"`);
 }

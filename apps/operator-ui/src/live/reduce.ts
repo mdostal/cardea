@@ -23,10 +23,12 @@ export const HANDLED_TYPES = [
   'message.taken',
   'recording.state',
   'takeover.state',
+  'takeover.time_left',
   'session.ended',
   'translation.ready',
   'memory.skipped',
   'elevation.state',
+  'thought.changed',
 ] as const;
 
 export type HandledType = (typeof HANDLED_TYPES)[number];
@@ -55,7 +57,7 @@ const MEETING_RUNTIME = 'meeting';
 const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 
 export type EventLineKind =
-  'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover' | 'memory' | 'elevation';
+  'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover' | 'memory' | 'elevation' | 'thought';
 
 /** An inline event line. `code` and `detail` are trusted enums; `text.ts` turns them into words. */
 export interface EventLine {
@@ -71,6 +73,9 @@ export interface EventLine {
   targetId?: string;
   /** Forward mode, takeover mode, or `operator` when the operator did it. */
   by?: string;
+  /** A background thought's question and answer (PANT-2904): untrusted, shown only through `UntrustedText`. */
+  question?: UntrustedText;
+  answer?: UntrustedText;
 }
 
 export type Line = SpokenLine | EventLine;
@@ -144,6 +149,8 @@ export interface SessionView {
   holder: string | null;
   /** The operator ended the call or put it through; nothing steers it any more and its end is on the way. */
   leaving: 'end' | 'forward' | null;
+  /** When the call-length limit ends the call, on the stream's clock, once the operator holding it was warned (PANT-3304). */
+  lengthEndsAt: number | null;
   /** True while the call has unlocked internal knowledge levels (PANT-2677). */
   elevated: boolean;
   outcome: Outcome | null;
@@ -197,6 +204,7 @@ function emptyView(event: StreamEvent): SessionView {
     takeover: 'model',
     holder: null,
     leaving: null,
+    lengthEndsAt: null,
     elevated: false,
     outcome: null,
   };
@@ -323,14 +331,23 @@ function apply(view: SessionView, event: StreamEvent) {
       const actor = str(data.operatorSessionId);
       view.takeover = mode;
       // A line from a second device changes nobody's hold; only a take does.
-      if (mode === 'model') view.holder = null;
-      else if (action === 'take' || view.holder === null) view.holder = actor ?? null;
+      if (mode === 'model') {
+        view.holder = null;
+        view.lengthEndsAt = null;
+      } else if (action === 'take' || view.holder === null) view.holder = actor ?? null;
       if (action === 'end') view.leaving = 'end';
       if (action === 'forward_now') view.leaving = 'forward';
       if (action === 'take' || action === 'release') {
         const reason = action === 'release' && actor === 'system' ? 'idle' : undefined;
         view.lines.push({ ...base, kind: 'event', event: 'takeover', code: action, by: mode, reason });
       }
+      return;
+    }
+    case 'takeover.time_left': {
+      // Only the operator holding the call is warned; a warning that arrives after the hand-back says nothing.
+      const left = num(data.msLeft);
+      const at = time(event.at);
+      if (view.takeover === 'operator' && left !== undefined && at !== null) view.lengthEndsAt = at + Math.max(0, left);
       return;
     }
     case 'session.ended': {
@@ -349,6 +366,26 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'memory.skipped': {
       const reason = str(data.reason);
       if (reason) view.lines.push({ ...base, kind: 'event', event: 'memory', code: 'skipped', reason });
+      return;
+    }
+    case 'thought.changed': {
+      // The background brain (PANT-2904): "thinking…" when asked, then what it found or why it did not.
+      const change = str(data.change);
+      const thoughtId = str(data.thoughtId);
+      if (!change || !thoughtId) return;
+      const question = textOf(event, 'question');
+      const answer = textOf(event, 'answer');
+      const reason = change === 'answered' ? (data.found === true ? 'found' : 'not_found') : str(data.failure);
+      view.lines.push({
+        ...base,
+        kind: 'event',
+        event: 'thought',
+        code: change,
+        targetId: thoughtId,
+        ...(reason ? { reason } : {}),
+        ...(change === 'asked' && question ? { question } : {}),
+        ...(change === 'answered' && answer ? { answer } : {}),
+      });
       return;
     }
     case 'elevation.state': {

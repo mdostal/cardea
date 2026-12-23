@@ -9,7 +9,9 @@
 // answers document holds only the marker that the value is held.
 import type { Answers, Registry, Secret } from '@cardea/conversation';
 import { FLAYR, FLAYR_KEY, FLAYR_PICK, listFlayr } from '../adapters/character/flayr.js';
+import { plannedRefusal } from '../adapters/planned.js';
 import { NOT_AVAILABLE } from '../capabilities.js';
+import { isCarrierKey } from '../phone/carrier-keys.js';
 import {
   type AnswerValue,
   adapterTitles,
@@ -18,6 +20,7 @@ import {
   laterCommand,
   type PlanField,
   type PlanStep,
+  progressTitle,
   SECRET_LATER,
   SECRET_PROVIDED,
   stepProblems,
@@ -25,7 +28,15 @@ import {
   type WizardPlan,
   type WizardPlanOptions,
 } from './plan.js';
-import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
+import {
+  APPLY_STEP_ID,
+  keyWithout,
+  NUMBERS_CAPABILITY,
+  presetOf,
+  REVIEW_STEP_ID,
+  reviewLines,
+  SLUG_KEY,
+} from './steps/core.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -36,6 +47,8 @@ export interface WizardApplyInput {
   held?: ReadonlyMap<string, Secret>;
   /** The run's Mnemosyne probe, so apply plans with the choices the run offered (PANT-2794). */
   mnemosyneSpaces?: boolean;
+  /** The run was scripted, so apply plans what the run planned (PANT-3220). */
+  scripted?: boolean;
 }
 
 /** The result of `apply`. A failure names the step that failed; nothing may remain after one. */
@@ -111,10 +124,26 @@ function mayRespondProblem(answers: Answers): string | undefined {
     : `${key} cannot be set during setup, by a flag, --yes or an answers file. A new receptionist never responds on its own; turn responding on yourself after setup.`;
 }
 
+/**
+ * The answer that names a planned adapter, as a refusal (PANT-3021): an adapter choice (`adapters.*`),
+ * the carrier or where Cardea runs, named by the id the planned list shows. Nothing is created.
+ */
+function plannedProblem(answers: Answers): string | undefined {
+  for (const [key, value] of Object.entries(answers)) {
+    if (!(key.startsWith('adapters.') || key === 'reach.carrier' || key === 'where.place' || key === 'where.provider'))
+      continue;
+    const refused = plannedRefusal(value, key === 'reach.carrier' ? NUMBERS_CAPABILITY : undefined);
+    if (refused !== undefined) return `${key}: ${refused}`;
+  }
+  return undefined;
+}
+
 function planOptions(opts: WizardRunOptions): WizardPlanOptions {
   return {
+    scripted: opts.scripted,
     ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
     ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+    ...(opts.scripted === true ? { scripted: true } : {}),
   };
 }
 
@@ -165,6 +194,7 @@ async function finish(
     answers,
     secrets: held,
     ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+    ...(opts.scripted === true ? { scripted: true } : {}),
   });
   if (!applied.ok) return { ok: false, reason: `Setup failed at ${APPLY_STEP_ID}: ${applied.reason}` };
   lines.push(...(applied.lines ?? []));
@@ -193,7 +223,7 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
       for (const field of step.fields) {
         if (field.kind !== 'secret') continue;
         const inline = given[field.name];
-        // "Given later" is no value: a carrier key may be left for later here as at the prompt.
+        // "Given later" is no value: a key may be left for later here as at the prompt.
         const later = inline === SECRET_LATER && field.later !== undefined;
         if (inline !== undefined && inline !== '' && !later)
           return failure(step.id, [fieldProblem(field, 'inline') ?? '']);
@@ -219,8 +249,9 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
 }
 
 /**
- * Asks whether a carrier key left empty is given later (PANT-2743), with the command that gives it.
- * Only a setup run asks: a `settings wizard` run is where the key is given.
+ * Asks whether a key left empty is given later, with the command that gives it: a carrier key
+ * (PANT-2743) or any other (PANT-3163). Only a setup run asks: a `settings wizard` run is where the
+ * key is given.
  */
 async function givenLater(
   opts: WizardRunOptions,
@@ -231,8 +262,11 @@ async function givenLater(
   if (opts.scope !== undefined || field.later === undefined) return false;
   const named = answers[SLUG_KEY];
   const slug = typeof named === 'string' && named !== '' ? named : 'this receptionist';
+  const without = isCarrierKey(field.name)
+    ? 'answers no phone calls: no number is bought or bound for it'
+    : (keyWithout(field.later) ?? `does not use ${field.later}`);
   prompter.say([
-    `Until ${field.label} is given, ${slug} answers no phone calls: no number is bought or bound for it.`,
+    `Until ${field.label} is given, ${slug} ${without}.`,
     `To give it later, run at this terminal: ${laterCommand(named, field.later)}`,
   ]);
   const question: PlanField = {
@@ -260,7 +294,7 @@ async function askStep(
   // A step whose every question is answered silently (an adapter the earlier answers already chose)
   // is not shown either: there is nothing for the person to read or decide.
   const silentOnly = step.fields.length > 0 && step.fields.every((f) => f.silent === true && f.default !== undefined);
-  if (!silentOnly) prompter.step(step.title, step.help);
+  if (!silentOnly) prompter.step(progressTitle(step), step.help);
   for (;;) {
     // One account's keys go together: once one is left for later, the others of the step wait with it.
     let later = false;
@@ -326,8 +360,8 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
       prompter.step(step.title, step.help);
       prompter.say([
         ...reviewLines(plan.steps, answers, adapterTitles(opts.registry)),
+        // A capability no adapter serves is not a decision, so the review leaves it out (PANT-3165).
         ...(plan.notes ?? []),
-        ...unavailableLines(plan.unavailable),
       ]);
       const question =
         opts.scope === undefined ? 'Create this receptionist?' : `Change ${opts.scope.capability} like this?`;
@@ -351,6 +385,8 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
 export async function runWizard(given: WizardRunOptions): Promise<WizardRunResult> {
   const refused = mayRespondProblem(given.answers ?? {});
   if (refused !== undefined) return { ok: false, reason: `${refused} Nothing was created.` };
+  const planned = plannedProblem(given.answers ?? {});
+  if (planned !== undefined) return { ok: false, reason: `${planned} Nothing was created.` };
   // `stack: recommended` and per-piece `stack.<piece>` answers, from any caller, become the plan's own keys.
   const stack = normalizeStackAnswers(given.answers ?? {});
   if (!stack.ok) return { ok: false, reason: `${stack.reason} Nothing was created.` };

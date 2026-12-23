@@ -1,4 +1,5 @@
 import type { AdapterDescriptor, Answers, Scope } from '@cardea/conversation';
+import { deepgramPriceLine } from '../../prices.js';
 import { PLIVO, type PlivoWiring, plivoChannel, settingsSchema } from './adapter.js';
 import { deepgram } from './media.js';
 
@@ -30,7 +31,7 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
     settingsVersion: 1,
     settingsSchema,
     routes: [
-      ...['voice', 'menu', 'action', 'result', 'confirm'].map((pathSuffix) => ({
+      ...['voice', 'menu', 'action', 'result', 'confirm', 'outbound', 'screen'].map((pathSuffix) => ({
         kind: 'http' as const,
         method: 'POST' as const,
         pathSuffix,
@@ -51,28 +52,51 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
       {
         id: 'calls',
         title: 'Plivo calls',
-        help: 'Create a key at https://console.deepgram.com/ for English speech. Caller audio goes to Deepgram for transcription. Replies are spoken by this receptionist’s text-to-speech voice when one is set (Google or OpenAI, with its character’s voice), otherwise by Deepgram. Cardea keeps only transcripts on this path. Leave routing blank for a dedicated line. On a shared line use comma-separated number=slug and digit=slug pairs. Known callers take priority, then the menu, then this receptionist. On other receptionists choose skip for the number and enter the line owner below.',
+        // In plain words (PANT-2746, f37, f45).
+        help: [
+          'Plivo carries the call; Deepgram, a speech service, turns what callers say into text. Create a Deepgram key at https://console.deepgram.com/ (English speech). Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
+          // What the key costs, before it is asked for (PANT-3164).
+          deepgramPriceLine(),
+        ].join('\n'),
         fields: [
           {
             name: 'same_account_as_number',
             kind: 'boolean',
             required: true,
-            label: 'Use the number account’s Plivo Auth Token to verify calls',
+            label: 'Verify incoming calls with the Plivo account token',
           },
           { name: 'DEEPGRAM_API_KEY', kind: 'secret', required: true, label: 'Deepgram API key' },
-          { name: 'callers', kind: 'text', required: false, label: 'Known callers (e.g. +14155550123=sales)' },
-          { name: 'menu', kind: 'text', required: false, label: 'Menu (e.g. 1=sales,2=support)' },
+          { name: 'shared', kind: 'boolean', required: true, label: 'This number is shared with another receptionist' },
+        ],
+      },
+      {
+        id: 'routing',
+        title: 'Shared Plivo number',
+        when: (own) => own.shared === true,
+        fields: [
+          {
+            name: 'callers',
+            kind: 'text',
+            required: false,
+            label: 'Callers sent to another receptionist by short name (e.g. +14155550123=sales)',
+          },
+          {
+            name: 'menu',
+            kind: 'text',
+            required: false,
+            label: 'Keypad menu to other receptionists by short name (e.g. 1=sales,2=support)',
+          },
           {
             name: 'acceptFrom',
             kind: 'text',
             required: false,
-            label: 'Accept shared calls from this line owner (slug)',
+            label: 'Short name of the receptionist that owns the number',
           },
         ],
         check(answers) {
           return routing(answers).success
             ? undefined
-            : 'Use E.164 numbers or single digits mapped to receptionist slugs.';
+            : 'Use numbers starting with + or single digits, each followed by = and a receptionist’s short name.';
         },
       },
     ],

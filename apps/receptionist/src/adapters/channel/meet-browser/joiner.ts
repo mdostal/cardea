@@ -101,6 +101,7 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
     const reader = createTranscriptReader({ ownName, isEcho: echo.isEcho });
     const utter: ((utterance: MeetingUtterance) => void)[] = [];
     const states: ((signal: MeetingStateSignal) => void)[] = [];
+    const counters: ((others: number) => void)[] = [];
     let count = people;
     let over = false;
     let misses = 0;
@@ -161,6 +162,7 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
       count = now;
       if (before !== undefined && now > before) signal('participant_joined');
       if (now === 1 && before !== 1) signal('alone');
+      if (now !== before && !over) for (const cb of [...counters]) cb(Math.max(0, now - 1));
     };
 
     /** One look at the bot. Two in a row without an answer and the meeting is lost. */
@@ -189,6 +191,10 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
         states.push(cb);
         // Nobody else was there when it came in: said once somebody listens.
         if (count === 1) queueMicrotask(() => !over && count === 1 && cb('alone'));
+      },
+      onPeople(cb) {
+        counters.push(cb);
+        if (count !== undefined) cb(Math.max(0, count - 1));
       },
       async speak(text) {
         if (over) return;
@@ -247,12 +253,13 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
 
   const canJoin = (target: MeetingJoinTarget) => target.link !== undefined && PLATFORMS.includes(target.platform);
 
-  async function join({ meetingId, target, signal, onWaiting }: JoinRequest): Promise<JoinResult> {
+  async function join(request: JoinRequest): Promise<JoinResult> {
+    const { meetingId, target, signal, onWaiting } = request;
     if (!canJoin(target)) return { state: 'failed', reason: 'bad_target' };
     if (signal.aborted) return STOPPED;
     if (target.platform === 'google_meet') {
       if (!deps.meet) return { state: 'failed', reason: 'unreachable' };
-      return deps.meet.enter({ meetingId, target, signal, onWaiting });
+      return deps.meet.enter(request);
     }
     let bot: BotConnection;
     try {
@@ -297,8 +304,8 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
     abilities: Object.freeze({ can_wait: true, labels_speakers: true, reports_participants: true }),
     canJoin,
     join,
-    async leave(meetingId) {
-      await Promise.all([open.get(meetingId)?.(), deps.meet?.leave(meetingId)]);
+    async leave(meetingId, reason) {
+      await Promise.all([open.get(meetingId)?.(), deps.meet?.leave(meetingId, reason)]);
     },
     async dispose() {
       await Promise.all([deps.meet?.dispose(), ...[...open.values()].map((leave) => leave())]);

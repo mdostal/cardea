@@ -2,7 +2,7 @@
 
 A receptionist answers the phone on its live channel and can hold up to eight text channels beside it, each one a chat service or another message channel. Every channel talks to the same receptionist, with the same memory and the same rules; a channel is only a way in. The first half of this page is for the operator; the second, from [The message contract](#the-message-contract) on, is for whoever writes an adapter. The phone channel is still chosen as before, in `adapters.channel`; text channels are listed separately, in the receptionist's `channels` settings key, and only the four `channels` operations write that key.
 
-This release has five text channels including [Gmail](#gmail), [Slack](#slack-channelslack), [Telegram](#telegram-channeltelegram), [Discord](#discord-channeldiscord) and [other agents](a2a.md).
+This release has six text channels including [IMAP](#imap), [Gmail](#gmail), [Slack](#slack-channelslack), [Telegram](#telegram-channeltelegram), [Discord](#discord-channeldiscord) and [other agents](a2a.md).
 
 ## Connecting a channel
 
@@ -46,7 +46,7 @@ cardea channels audience studio channel.example operator_only   # narrow it agai
 
 Run `cardea settings wizard <slug> outreach_check` to choose Instantly, HeyReach or both. The wizard explains where to create the keys and saves them in the receptionist’s secret store. These adapters only look up campaign membership. They send the sender’s email or LinkedIn profile to the selected tool. They never share message text.
 
-Cardea checks before starting a turn and again before saving a Gmail or pasted LinkedIn draft. A campaign match, an error or a four-second timeout stops the reply. Instantly requires an email, so selecting it also stops profile-only LinkedIn drafts even if HeyReach reports no campaign. Choose HeyReach alone if it handles all your outreach and you need profile lookups. Provider answers are cached for three minutes per running adapter. The **Waiting replies** screen and `replies.list` show up to 50 recently skipped threads and the reason for each.
+Cardea checks before starting a turn and again before saving an IMAP, Gmail or pasted LinkedIn draft. A campaign match, an error or a four-second timeout stops the reply. Instantly requires an email, so selecting it also stops profile-only LinkedIn drafts even if HeyReach reports no campaign. Choose HeyReach alone if it handles all your outreach and you need profile lookups. Provider answers are cached for three minutes per running adapter. The **Waiting replies** screen and `replies.list` show up to 50 recently skipped threads and the reason for each.
 
 Other tools can mark an email or LinkedIn profile locally, even without a provider key. Local marks take effect immediately and remain until removed.
 
@@ -56,6 +56,30 @@ cardea outreach unmark studio guest@example.com
 ```
 
 The API and MCP operations `outreach.mark` and `outreach.unmark` take `slug` and `person`. Removal requires terminal approval. Compare the SHA-256 in the approval with the exact trimmed address from the request, without a trailing newline. Removing a mark leaves provider checks in place. It does not replay old mail.
+
+## IMAP
+
+Use a mailbox with implicit TLS, an app password and separate inbox, sent and drafts folders. Your model provider reads the mail Cardea handles. Save the following example as `imap.json` and replace the values with your server, login address, name and organisation.
+
+```json
+{
+  "host": "imap.example.org",
+  "address": "desk@example.org",
+  "operator": "Alex",
+  "organisation": "Example Studio",
+  "port": 993,
+  "label": "INBOX",
+  "sent": "Sent",
+  "drafts": "Drafts",
+  "poll_seconds": 90
+}
+```
+
+Run `cardea channels connect studio channel.imap --settings imap.json` and enter the app password at the terminal. For a second mailbox use its own file and add `--account work`. Use your server's exact folder names. Only set `auth_server` if the receiving server strips forged authentication results and writes its own trusted header.
+
+Cardea starts by observing. To prepare replies, allow responding on the receptionist, run `cardea channels audience studio channel.imap guests`, then `cardea settings set studio autonomy.channel.imap draft_only`. Use `channel.imap:work` for the named connection's autonomy. Even in approve-before-send and auto-screen, Cardea only appends drafts. Review, edit, send or delete them in your mail client. Cardea has no SMTP operation. Connection, autonomy, thread ownership and inbox management use the existing channels, settings, threads and inbound operations. IDLE, polling, reconciliation and APPEND are internal listener actions.
+
+The first read covers seven days by default (`rescan_days`). Cardea then follows new UIDs, using IDLE when available and checking every 60–180 seconds otherwise. A UID validity change records a gap and resumes at the new high water mark. The listener skips messages over 2 MiB. Threads use the first References ID, falling back to In-Reply-To or Message-ID.
 
 ## Gmail
 
@@ -222,7 +246,7 @@ The code never reaches the model, and it is not in the transcript, an event or t
 - Nothing written before is moved. What the account wrote earlier is not read through the link, and comes back if you unlink.
 - What is written during a link stays with the phone's contact after an unlink.
 - It never raises how far a contact is trusted. That is always what the channel of the conversation says.
-- It holds for one receptionist only. Cardea stores two derived ids, not the number or the account id.
+- It is a fact about the person, for the whole install (D58). With `callers.shared_memory` on (the default), a link made at one receptionist holds at every receptionist of the install: the account is the same person there too, with the same memory. If two receptionists link one account to different people, it is linked to nobody at the others until you unlink one. With `callers.shared_memory` off, a link holds only at the receptionist that made it. Cardea stores two derived ids, not the number or the account id.
 - Erasing a person (`cardea contacts forget`) erases their linked accounts too, with what they wrote before the link.
 
 ## Text limits
@@ -453,3 +477,24 @@ cardea inbound report studio --day 2026-12-17
 The CLI, API and MCP share `trust.list`, `trust.promote`, `trust.demote` and `inbound.report`. Promotion requires terminal confirmation even when requested remotely. Demotion takes effect immediately on every account for that receptionist. A changed Gmail draft or failed policy check leaves the draft waiting for review.
 
 Running operator-only channels with notifications receive escalations, known contacts in quarantine, policy refusals and handoff mismatches. The daily notice covers the previous UTC day and includes the current waiting and quarantine counts. With no notification channel, run the report directly. Its links are relative to the operator server.
+
+## Local direct messages
+
+The one-turn `channel.dm-bridge` adapter accepts text from a trusted local reader. Cardea never signs into a social network. Like `linkedin paste`, it runs on demand and has no background poller. A reader signature authenticates the tool only. Senders remain unverified.
+
+Run `cardea dm configure studio connect` at a terminal, confirm, and enter a fresh 32-byte random key as 64 lowercase hex digits at the masked prompt. Give the same key to the reader for this receptionist only. Repeat to rotate or run `cardea dm configure studio disconnect` to revoke it. Remote setup requests only queue an approval.
+
+POST JSON to `/api/v1/operations/dm.intake` on the loopback operator listener with a bearer token scoped to the receptionist and write access. Never proxy this route. Sign the exact fields before adding the signature. For example, with Node's `createHmac` and the key from the reader's secret store, use
+
+```js
+const slug = 'studio', source = 'linkedin', sender = 'linkedin.com/in/example-person';
+const name = 'Riley Example', text = 'Can we discuss a project?', id = 'message-7';
+const timestamp = Math.floor(Date.now() / 1000);
+const data = JSON.stringify(['channel.dm-bridge', slug, source, sender, name, text, id, timestamp]);
+const signature = createHmac('sha256', Buffer.from(key, 'hex')).update(data).digest('hex');
+const body = JSON.stringify({slug, source, sender, name, text, id, timestamp, signature});
+```
+
+Use a lowercase source label (up to 40 characters), a stable sender handle without spaces and an id unique per source (1–128 letters, digits, underscores or hyphens). Text is limited to 4,000 characters. LinkedIn uses a profile URL and shares its thread with manual paste. Other handles are scoped to their source. Timestamps must be within five minutes. Cardea reserves each authenticated id for a day before drafting, even if drafting fails. Check Inbox before resubmitting with a new id.
+
+Read the held draft as untrusted text in the response or in Waiting replies. Edit and save there, copy, send in the original app, then choose Mark sent or run `cardea linkedin mark-sent studio <reply-id>` for either kind of DM. Approval cannot transmit a DM.

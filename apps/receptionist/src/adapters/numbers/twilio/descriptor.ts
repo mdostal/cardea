@@ -6,6 +6,7 @@
 import type { AdapterDescriptor, DoctorFinding, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';
 import type { NumbersAdapter } from '../../../contracts/numbers.js';
+import { CARRIER_PRICES, PRICES_AS_OF, usd } from '../../prices.js';
 import { createTwilioNumbers } from './adapter.js';
 import { createTwilioClient, type TwilioHttpClient } from './client.js';
 
@@ -61,7 +62,7 @@ export const NUMBER_STEP: WizardStep = {
   fields: [
     { name: 'number_choice', label: 'Number', kind: 'choice', required: true, choices: NUMBER_CHOICES },
     { name: 'country', label: 'Country (two letters, like US)', kind: 'text', required: false },
-    { name: 'area_code', label: 'Area code (optional)', kind: 'text', required: false },
+    { name: 'area_code', label: 'Area code', kind: 'text', required: false },
   ],
   check(answers) {
     const choice = answers.number_choice;
@@ -81,6 +82,22 @@ export const NUMBER_STEP: WizardStep = {
     return undefined;
   },
 };
+
+/**
+ * The number step of one carrier, with that carrier's typical price before anything is bought (PANT-3164):
+ * buying a number is the one spend in setup that cannot be taken back.
+ */
+export function numberStep(carrier: string): WizardStep {
+  const price = CARRIER_PRICES[carrier];
+  if (price === undefined) return NUMBER_STEP;
+  return {
+    ...NUMBER_STEP,
+    help: [
+      NUMBER_STEP.help,
+      `Typical prices as of ${PRICES_AS_OF}: a US number on ${price.name} is about ${usd(price.numberMonthly)} a month and calls about ${usd(price.callMinute)} a minute, billed by ${price.name}, not Cardea.`,
+    ].join('\n'),
+  };
+}
 
 export interface NumbersTwilioOptions {
   /** Test seam: the SDK's HTTP client. Production leaves it unset. */
@@ -125,7 +142,7 @@ export function numbersTwilioDescriptor(opts: NumbersTwilioOptions = {}): Adapte
         receptionistOnly: true,
       },
     ],
-    wizardSteps: [ACCOUNT_STEP, NUMBER_STEP],
+    wizardSteps: [ACCOUNT_STEP, numberStep('twilio')],
     async doctor(ctx) {
       const findings: DoctorFinding[] = [];
       const missing: string[] = [];

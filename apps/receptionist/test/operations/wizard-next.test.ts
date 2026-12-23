@@ -80,6 +80,8 @@ function wizardServices(opts: { receptionists?: string[]; held?: string[] } = {}
 }
 
 const REPLIES = {
+  // A person who chooses a carrier sets the phone up first; Enter would skip it (PANT-3162).
+  'phone.skip': false,
   'adapters.numbers': 'numbers.alpha',
   'numbers.alpha.ACCOUNT_KEY': 'placeholder-account-key',
   'numbers.alpha.plan': 'local',
@@ -118,6 +120,12 @@ describe('wizard.next (UI.74, UI.75)', () => {
       expect(reply.next).toMatchObject({ choiceIndex, skipField });
       answers[skipField] = true;
     }
+    const sound = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+    expect(sound.next?.id).toBe('room_sound');
+    expect(sound.next?.fields[0]).toMatchObject({ name: 'room_sound.choice', default: 'none' });
+    for (const field of sound.next?.fields ?? []) {
+      if (field.default !== undefined) answers[field.name] = field.default;
+    }
     const review = (await operations.invoke(ctx, 'wizard.next', {
       answers: {
         ...answers,
@@ -129,6 +137,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'forward.label': 'the owner',
         'persona.sound': 'casual',
         'persona.offers': '',
+        'context_asks.now': false,
         'recording.audio_default': false,
         'recording.announce': true,
       },
@@ -169,7 +178,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
         // The secret is typed at a terminal; the browser sends nothing for it.
         if (field.kind === 'secret') continue;
         const typed = (REPLIES as Record<string, string | boolean>)[field.name];
-        answers[field.name] = typed ?? field.default ?? field.suggested ?? '';
+        answers[field.name] = typed ?? field.suggested ?? field.default ?? '';
       }
     }
     expect(reply?.next).toBeNull();
@@ -297,5 +306,16 @@ describe('wizard.next (UI.74, UI.75)', () => {
       answers: { brand: 'Example Tax Desk' },
     })) as NextReply;
     expect(slugOf(reply)?.suggested).toBe('example-tax-desk-2');
+  });
+
+  it('a refusal leads with the label and sits beside its field, without the answers key (PANT-3163)', async () => {
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
+    const reply = (await operations.invoke(ctx, 'wizard.next', {
+      answers: { brand: 'Example Studio', slug: '' },
+    })) as NextReply;
+    expect(reply.next?.id).toBe('identity');
+    const slug = reply.problems.find((problem) => problem.field === 'slug');
+    expect(slug?.message).toMatch(/^Short name for commands is required/);
+    expect(reply.problems.map((problem) => problem.message).join(' ')).not.toContain('(slug)');
   });
 });

@@ -10,8 +10,10 @@ import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
+import { guestConfirmation } from '../meetings/admission.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
+import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
 import {
   createMeetingStore,
   MEETING_STORE_STATES,
@@ -37,6 +39,7 @@ import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
+import type { ReadReadiness } from './meeting-readiness.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import type { LiveMeetings } from './meetings-live.js';
 
@@ -46,6 +49,8 @@ export interface MeetingsServicesDeps {
   kinds: JoinerKinds;
   /** Opens a home for its secrets; the caller's mechanism. */
   open(home: HomePath): HomeRuntime;
+  /** Whether a receptionist is ready for a meeting (PANT-3284). */
+  readiness?: ReadReadiness;
   /** The meetings of this process, when it is the running service. */
   live?: LiveMeetings;
   now?: () => number;
@@ -95,7 +100,7 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
  * Runs `use` on the check of one joiner, created for this and let go of afterwards; undefined when the
  * joiner has no check or does not take these settings, which the settings service refuses by itself.
  */
-async function withJoinerCheck<T>(
+export async function withJoinerCheck<T>(
   runtime: HomeRuntime,
   { slug, adapter, settings }: { slug: string; adapter: AdapterDescriptor<string>; settings: unknown },
   use: (joiner: CheckedJoiner) => Promise<T>,
@@ -153,9 +158,22 @@ export async function joinerDoctorFindings(
           findings.push({ level: 'warn', message: `${slug}: the meeting joiner ${id} is not in this version`, fix });
           continue;
         }
-        const checked = await withJoinerCheck(runtime, { slug, adapter, settings }, (joiner) =>
-          joiner.check('reachable'),
-        );
+        const checked = await withJoinerCheck(runtime, { slug, adapter, settings }, async (joiner) => {
+          if (joiner.accountStatus) {
+            const state = await joiner.accountStatus(false);
+            const message = `${slug} Google Meet sign-in: ${state.challenge ?? state.status}`;
+            findings.push(
+              state.status === 'signed_in'
+                ? { level: 'ok', message }
+                : {
+                    level: 'warn',
+                    message,
+                    fix: `Check google_account and run cardea meetings joiners sign_in ${slug}.`,
+                  },
+            );
+          }
+          return joiner.check('reachable');
+        });
         if (checked === undefined) continue;
         findings.push(
           checked.ok
@@ -171,6 +189,9 @@ export async function joinerDoctorFindings(
 }
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
+
+/** The states in which a meeting's mode can be set: before it, and while it runs. */
+const MODE_STATES: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
 
 export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServices {
   const { registry, kinds } = deps;
@@ -261,6 +282,8 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
   const liveOf = (home: HomePath): LiveMeetings | undefined => (deps.live?.home === home ? deps.live : undefined);
 
   return {
+    ...(deps.readiness === undefined ? {} : { readiness: deps.readiness }),
+
     list: (home, slug, limit) => reading(home, slug, (meetings) => meetings.list(limit)),
 
     show: (home, slug, id) =>
@@ -323,10 +346,47 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return forwarded(home, 'meetings.join', { slug, way_in: wanted.text, confirm });
     },
 
+    async admit(home, slug, decision, by) {
+      const live = liveOf(home);
+      if (live) return live.admit(slug, decision, by);
+      return forwarded(home, 'meetings.admit', { slug, ...decision, confirm: guestConfirmation(slug, decision) });
+    },
     async leave(home, slug, meeting, by) {
       const live = liveOf(home);
       if (live !== undefined) return live.leave(slug, meeting, by);
       return forwarded(home, 'meetings.leave', { slug, id: meeting.id, handed_over: meeting.handedOver });
+    },
+
+    async mode(home, slug, { id, mode }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(`Only a coming or running meeting has a mode; this one is ${meeting.state}.`);
+          }
+          return store.transaction(async (tx) => {
+            const networking = createMeetingNetworkingStore(tx, now);
+            const was: MeetingMode = await networking.mode(id);
+            if (was === mode) return { ok: true as const, id, mode, changed: false };
+            await networking.setMode(id, mode);
+            await auditMeeting(tx, store.receptionistId, `mode_${mode}`, id, by);
+            return { ok: true as const, id, mode, changed: true };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async intro(home, slug, meeting, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.intro(slug, meeting, by);
+      const answer = await asked(home, `meetings.intro.${meeting.answer}`, { slug, id: meeting.id });
+      if (!answer.ok) return answer;
+      const { id, posted } = answer.data;
+      if (typeof id !== 'string' || typeof posted !== 'boolean') return UNKNOWN_ANSWER;
+      return { ok: true, id, posted };
     },
 
     async sync(home, slug) {
@@ -340,6 +400,20 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return { ok: true, readAt, complete, counts: meetings, changed };
     },
 
+    async account(home, slug, signIn) {
+      const { document } = await withReceptionistFile(home, slug, readSettings);
+      const entry = meetingsOf(document).joiners.find((item) => item.id === MEET_BROWSER_ID);
+      const adapter = linkJoiner(registry, kinds, MEET_BROWSER_ID);
+      if (entry && adapter) {
+        const result = await withRuntime(home, (runtime) =>
+          withJoinerCheck(runtime, { slug, adapter, settings: entry.settings }, async (joiner) =>
+            joiner.accountStatus?.(signIn),
+          ),
+        );
+        if (result) return result;
+      }
+      return { status: 'unknown', checked_at: new Date().toISOString() };
+    },
     secretFields: (adapter) => terminalSecretFields(linkJoiner(registry, kinds, adapter)),
 
     async joinerSetup(home, { slug, adapter, settings }) {

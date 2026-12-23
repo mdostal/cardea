@@ -10,15 +10,14 @@ import { listHeldReplies } from '../../../../src/replies/store.js';
 import type { Store } from '../../../../src/store/sqlite.js';
 import { listThreadOwners, threadOwners } from '../../../../src/threads/owners.js';
 import type { MailTriage } from '../../../../src/triage/mail.js';
-import { TEXT_SALT, textRig } from '../../../channels/text/rig.js';
+import { TEXT_SALT, type TextRigOptions, textRig } from '../../../channels/text/rig.js';
 import { fakeGmail, intervals, settings } from '../../../support/fake-gmail.js';
 
 export async function mailRig(
   configure?: (fake: ReturnType<typeof fakeGmail>['fake']) => void,
   overrides = {},
   tool?: OutreachCheck,
-  opts: {
-    audience?: 'guests' | 'operator_only';
+  opts: Pick<TextRigOptions, 'config' | 'answer' | 'audience'> & {
     /** The connection's mode now (PANT-2940); by default it follows the audience. */
     autonomy?: () => Autonomy;
     /** The leak guard on a mail about to be sent; none by default, so nothing is sent. */
@@ -26,10 +25,12 @@ export async function mailRig(
     before?: (rig: Awaited<ReturnType<typeof textRig>>) => Promise<void>;
     /** Inbound triage over the rig's store, under the connection's key (PANT-2985); none by default. */
     triage?: (store: Store, connection: string) => MailTriage;
+    /** Told of each message that arrives in a thread (PANT-2939). */
+    dispatch?: ChannelContext['dispatch'];
   } = {},
 ) {
   const channelId = 'channel.gmail';
-  const rig = await textRig({ channelId, audience: opts.audience ?? 'guests' });
+  const rig = await textRig({ ...opts, channelId });
   await opts.before?.(rig);
   const { fake, scope, kv } = fakeGmail();
   configure?.(fake);
@@ -51,6 +52,7 @@ export async function mailRig(
       onError: (e) => void rig.errors.push(e),
       ...(opts.autonomy === undefined ? {} : { autonomy: opts.autonomy }),
       ...(opts.outbound === undefined ? {} : { outbound: opts.outbound }),
+      ...(opts.dispatch === undefined ? {} : { dispatch: opts.dispatch }),
     },
     { fetchImpl: fake.fetchImpl },
     time.wait,

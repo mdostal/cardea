@@ -9,6 +9,7 @@ import { receptionistSettings } from '../../src/settings/service.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { MINUTE } from '../meetings/store-rig.js';
 import { slug } from '../store/fixtures.js';
+import { freePorts } from '../support/fake-livekit.js';
 import {
   CARRIER_SID,
   CARRIER_TOKEN,
@@ -39,16 +40,20 @@ const TYPED = {
   slug: SLUG,
   brand: 'Example Studio',
   blurb: 'Design consulting.',
+  'where.skip': false,
   'adapters.llm': 'llm.openai',
   'llm.openai.API_KEY': MODEL_KEY,
   'screening.fit_criteria': FIT_CRITERIA,
   'forward.number': FORWARD_NUMBER,
+  // Enter skips the phone section (B6.6); the walk sets it up (PANT-3162).
+  'phone.skip': false,
   'reach.phone': true,
   'reach.carrier': 'twilio',
   'numbers.twilio.ACCOUNT_SID': CARRIER_SID,
   'numbers.twilio.AUTH_TOKEN': CARRIER_TOKEN,
   'numbers.twilio.number_choice': 'search_and_buy',
-  'phone.number': ['', PICKED],
+  // "Buy a new number" asks for no number before the review (PANT-3162); it is picked from the list.
+  'phone.number': PICKED,
   'phone.confirm': PICKED,
 };
 
@@ -60,7 +65,7 @@ afterEach(async () => {
 
 describe('docs/first-meeting.md (J3.125)', () => {
   it('the first-meeting walk works as written', async () => {
-    h = await acceptanceHome({ setUp: false });
+    h = await acceptanceHome({ setUp: false, env: { CARDEA_PORT: String(await freePorts(1)) } });
     const home = h;
     // Nothing to export, no file to prepare: every line is a command of Cardea.
     for (const line of COMMANDS) expect(line).toMatch(/^cardea [a-z]/);
@@ -113,6 +118,7 @@ describe('docs/first-meeting.md (J3.125)', () => {
       joiners: [],
       trusted_organisers: [],
     });
+    await next('meetings.stance screen');
     await next('cardea start');
     await home.follow();
 

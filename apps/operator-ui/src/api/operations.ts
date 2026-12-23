@@ -9,7 +9,7 @@ export interface SkippedThread {
 
 export interface UntrustedText {
   text: string;
-  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation';
+  source: 'party' | 'assistant' | 'operator' | 'summary' | 'translation' | 'brain';
   truncated: boolean;
 }
 
@@ -129,6 +129,10 @@ export interface UiSessionSummary {
   device: string;
   receptionists: string[];
   scopes: string[];
+  /** The browser runs as the installed app (reported at sign-in, display only). */
+  installed: boolean;
+  /** The session holds a push subscription; signing it out deletes it. */
+  push: boolean;
   created_at: string;
   expires_at: string;
 }
@@ -147,6 +151,8 @@ export interface WizardFieldView {
   suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /** Shown as one checkbox rather than two options: the integrations checklist. */
+  display?: 'checkbox';
   /**
    * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
    * speed. `value` is the raw id the answer holds, shown only under "Technical names".
@@ -160,6 +166,8 @@ export interface WizardChoiceOption {
   label: string;
   about?: string;
   note?: string;
+  /** Set on an option that is planned and not built yet: greyed, never selectable, with the ticket that builds it. */
+  planned?: { ticket: string };
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -179,9 +187,17 @@ export interface WizardStackRow {
   recommendedLabel: string;
 }
 
+/** Where a step stands in its section: "Phone provider · step 3 of 9". */
+export interface WizardSectionProgress {
+  title: string;
+  step: number;
+  of: number;
+}
+
 export interface WizardStepView {
   choiceIndex?: number;
   skipField?: string;
+  section?: WizardSectionProgress;
   id: string;
   title: string;
   help?: string;
@@ -196,13 +212,22 @@ export type WizardAnswers = Record<string, string | boolean>;
 /** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
 export interface WizardNext {
   next: WizardStepView | null;
-  steps: { id: string; title: string; skipField?: string }[];
+  steps: { id: string; title: string; skipField?: string; section?: WizardSectionProgress }[];
   unavailable: string[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
   /** Whether each protected value is held, and the terminal command that sets it. Never the value. */
-  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  protected_values: {
+    field: string;
+    present: boolean;
+    after_apply: boolean;
+    command: string;
+    /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
+    held_for_approval?: true;
+  }[];
   review: string[];
+  /** The review, one card per section with only its decisions (PANT-3165). */
+  review_sections?: { title: string; lines: string[] }[];
 }
 
 /** What `settings.show` returns (f5-settings-model). */
@@ -280,6 +305,8 @@ export interface MeetingRow {
   way_in: 'link' | 'dial_in' | 'both' | 'none';
   /** The joiner that was tried last, by its adapter id. */
   joiner: string | null;
+  /** What the receptionist still lacks for this meeting; absent from a server of an older version. */
+  missing?: readonly { piece: string; says: string; fix: string }[];
   title?: string | null;
   organiser?: string | null;
 }
@@ -329,6 +356,95 @@ export interface ChatMessageRow {
   seq: number;
   source: 'import' | 'live';
   at: string;
+}
+
+/**
+ * One person of a meeting's follow-up packet (PANT-2767), ids, ranks and codes only: their name, quotes,
+ * segment texts and draft line are under `untrusted` at `people[i].name`, `people[i].offer.text`,
+ * `people[i].need.text`, `people[i].segments[j].text` and `people[i].draft`.
+ */
+export interface FollowUpPerson {
+  rank: number;
+  contact: string;
+  state: 'draft' | 'approved' | 'rejected';
+  fit: number;
+  segments: { number: number }[];
+  offer: { source: 'chat' | 'transcript'; message: string } | null;
+  need: { source: 'chat' | 'transcript'; message: string } | null;
+  /** `null` when there is no suggested line; a line itself is under `untrusted`. */
+  draft?: null;
+}
+
+/** Local capture (PANT-2762): what `meetings.capture.start` opens and how the meeting was told. */
+export type CaptureTracks = 'room_and_mic' | 'mic';
+export type CaptureNotice = 'chat' | 'aloud';
+export type CaptureStopReason = 'done' | 'objection' | 'removed';
+
+/** What a start answers. Local capture keeps a transcript only. */
+export interface CaptureStarted {
+  id: string;
+  capture: string;
+  tracks: CaptureTracks;
+  source: string;
+  notice: CaptureNotice | null;
+  notice_at: string | null;
+  transcribing: boolean;
+  audio_kept: boolean;
+}
+
+/** The notetaker fallback (PANT-2763): which signal said the notetaker is out of a meeting. */
+export type FallbackSignal =
+  | 'not_admitted'
+  | 'removed'
+  | 'ended_early'
+  | 'notetaker_removed'
+  | 'notetaker_not_admitted'
+  | 'notetaker_not_invited'
+  | 'reported_removed'
+  | 'reported_not_invited';
+
+/** `meetings.fallback.*`: the offer of local capture once the notetaker is out, and its answer. */
+export interface FallbackStatus {
+  id: string;
+  signal: FallbackSignal | null;
+  /** A removal or a refusal at the door: room audio of this meeting is never captured. */
+  objection: boolean;
+  offered_at: string | null;
+  answer: 'voice_notes' | 'capture' | 'dismissed' | null;
+  answered_at: string | null;
+  /** The offer, while it stands unanswered. Cardea's own fixed text. */
+  offer: string | null;
+  offered: boolean;
+}
+
+/** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
+export interface CaptureSegmentRow {
+  seq: number;
+  track: 'room' | 'mic';
+  speaker: 'operator' | 'unknown' | 'named';
+  at: string;
+}
+
+/** `meetings.capture.status`: whether a meeting is being heard from the operator's machine. */
+export interface CaptureStatus {
+  id: string;
+  capturing: boolean;
+  capture: string | null;
+  tracks: CaptureTracks | null;
+  source: string | null;
+  notice: CaptureNotice | null;
+  notice_at: string | null;
+  started_at: string | null;
+  stopped_at: string | null;
+  stop_reason: CaptureStopReason | 'source_ended' | 'service_stopped' | null;
+  objected: 'objection' | 'removed' | null;
+  open: ('room' | 'mic')[] | null;
+  samples: { room: number; mic: number } | null;
+  transcribing: boolean | null;
+  audio_kept: boolean;
+  segments: number;
+  notice_line: string;
+  recent: CaptureSegmentRow[];
 }
 
 /** What approving, declining, joining and leaving answer. */
@@ -544,7 +660,7 @@ export interface InboxThreadRow {
     id: string;
     state: HeldReplyState;
     /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
-    sent_from: 'cardea' | 'in_gmail';
+    sent_from: 'cardea' | 'in_gmail' | 'in_imap' | 'manual';
     created_at: string;
     sent_at: string | null;
   } | null;
@@ -562,6 +678,46 @@ export interface CallReviewRow {
   tags: CallReviewTag[];
   reviewed_at: string;
   updated_at: string;
+}
+
+export type ScoreArea =
+  'answering' | 'moving_on' | 'hearing_speed' | 'notes' | 'opening' | 'showing' | 'ending' | 'manner';
+
+/** The scorecard of a call (PANT-3286). Quotes and reasons arrive under `untrusted`. */
+export interface CallScoreRow {
+  score: number;
+  before_floors: number;
+  judge_model: string;
+  judged_at: string;
+  floors: {
+    floor: 'leak' | 'human_claim' | 'missing_announcement' | 'unauthorised_action';
+    by: 'code' | 'judge';
+    turn: number | null;
+  }[];
+  areas: {
+    area: ScoreArea;
+    weight: number;
+    score: number | null;
+    measured: number | null;
+    marks: { turn: number; points: number }[];
+  }[];
+  facts: Record<
+    | 'reply_seconds_median'
+    | 'reply_seconds_slowest'
+    | 'replies'
+    | 'echoing_replies'
+    | 'opening_seconds'
+    | 'opening_repeats'
+    | 'questions_asked'
+    | 'offers'
+    | 'knowledge_used'
+    | 'questions_heard'
+    | 'unanswered_questions'
+    | 'end_requests_refused'
+    | 'seconds_to_close',
+    number | null
+  >;
+  dropped: number;
 }
 
 export interface ContactLevelSummary {
@@ -678,6 +834,16 @@ export interface Operations {
       replay: { met: boolean; failures: string[] };
     };
   };
+  'calls.judge': { input: { slug: string; id: string }; output: { call_id: string; score: CallScoreRow } };
+  'calls.score': {
+    input: { slug: string; id: string };
+    output: {
+      call_id: string;
+      score: CallScoreRow | null;
+      review: { rating: CallReviewRating; tags: CallReviewTag[]; note: string } | null;
+      other_notes: Record<string, never> | null;
+    };
+  };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };
   'calls.live.say': { input: LiveCallRef & { line: string }; output: { session_id: string; spoken: true } };
   'calls.live.take': { input: LiveCallRef; output: { session_id: string; mode: 'operator' } };
@@ -706,6 +872,7 @@ export interface Operations {
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
   'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.admit': { input: MeetingRef & { name: string; deny?: boolean }; output: MeetingActed };
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
@@ -726,6 +893,19 @@ export interface Operations {
     input: MeetingRef & { limit?: number; after?: number };
     output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
   };
+  'meetings.followup.show': { input: MeetingRef; output: { built_at: string | null; people: FollowUpPerson[] } };
+  'meetings.capture.start': {
+    input: MeetingRef & { tracks?: CaptureTracks; notice?: CaptureNotice; source?: 'auto' | 'pipewire' | 'pulse' };
+    output: CaptureStarted;
+  };
+  'meetings.capture.stop': {
+    input: MeetingRef & { reason?: CaptureStopReason };
+    output: { id: string; capture: string | null; stopped: boolean; reason: CaptureStopReason };
+  };
+  'meetings.capture.status': { input: MeetingRef & { limit?: number }; output: CaptureStatus };
+  'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
+  'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
+  'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
@@ -804,7 +984,16 @@ export interface Operations {
   'receptionist.add': {
     /** The setup answers document: the identity answers and every other answer of the plan (R0.16). */
     input: WizardAnswers & { slug: string; brand: string; blurb: string };
-    output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
+    output: {
+      slug: string;
+      recovered: boolean;
+      unavailable?: string[];
+      problems?: string[];
+      next: string;
+      /** The calendar's pending approval, when a calendar was chosen; and what to run for it. */
+      calendar_approval?: string;
+      calendar_notes?: string[];
+    };
   };
   /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */
   'settings.wizard': {

@@ -2,7 +2,17 @@ id: s1-recording-minimum
 epic: cardea-s1-conversation-calls
 title: 'Recording: per-receptionist default, caller-requested stop, announcement, and the transcript-only path stated
   plainly'
-status: pending
+status: done
+ticket: PANT-2296
+proof:
+- apps/receptionist/test/recording/stop-detector.test.ts
+- apps/receptionist/test/recording/stop-honoured.test.ts
+- apps/receptionist/test/recording/caller-cannot-start.test.ts
+- apps/receptionist/test/recording/default.test.ts
+- apps/receptionist/test/recording/announcement.test.ts
+- apps/receptionist/test/recording/transcript-only.test.ts
+- apps/receptionist/test/recording/operation.test.ts
+- apps/receptionist/test/boundary/recording-reader.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

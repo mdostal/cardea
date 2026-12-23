@@ -35,14 +35,17 @@ The bus validates every event against its schema before it numbers it; an event 
 | `message.taken` | `messageId`, `why` | `callerName`, `callbackNumber`, `reason`, `note`, `summary` |
 | `recording.state` | `from`, `to` (`recording`, `transcript_only` or `stopped`), `reason` (`caller_request`, `operator`, `carrier_failed`, or after a stop `carrier_unconfirmed`, `carrier_confirmed` and `carrier_never_confirmed`) | none |
 | `takeover.state` | `mode`, `action`, `operatorSessionId` | none |
+| `takeover.time_left` | `msLeft` (the time left before the call-length limit, once per take, a minute ahead) | none |
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `channel.note` | `note` (`reply_cut`, `inbound_cut`, `edit_replaced`, `edited_after_answer`, `deleted_after_answer`), optional `parts` | none: a text channel cut a reply or a message, or an edit or deletion arrived ([channels](channels.md)) |
+| `thought.changed` | `thoughtId` (`t1`, …), `change` (`asked`, `added`, `answered`, `failed`, `told`, `dropped`, `given_up`), `status` (`thinking`, `answered`, `failed`), optional `found`, `failure` (`timeout`, `model`), `ms` from the ask | `question`: what the receptionist asked the [brain](screening.md#thinking-in-the-background) (source `assistant`); `answer`: what it found (source `brain`) |
 | `memory.skipped` | `reason` (`late`, `failed`) | none: a turn was answered without a search of the caller's [earlier conversations](memory.md#earlier-conversations) |
+| `usage.recorded` | `items`: `{ capability, adapterId, unit, amount }` for each adapter's work (`carrier` and `stt` in `ms`, `tts` in `chars`, `model` in `input_tokens` and `output_tokens`). Only when the conversation finishes, ahead of `session.ended`; facts only, no prices ([usage](usage.md)) | none |
 | `session.ended` | `outcome`, optional `why`, `targetId`, `reached`, `messageId`, then `endedBy`, `durationMs`, `turns`, optional `callId` | none |
 
 While an operator holds a conversation ([takeover.md](takeover.md)), `turn.heard` goes on and the operator's lines are `reply.spoken` with `by: operator`. A forward or an end the operator asked for has `by: operator` on `forward.attempted` and `operator_ended` as the `why` and `endedBy` of `session.ended`.
 
-A conversation that ends with a message gives, in order: `session.started`, then `turn.heard` and `reply.spoken` for each turn, then `action.decided`, `message.taken` and `session.ended`. `test/fixtures/events/` holds two recorded conversations, one forwarded and one with a message taken.
+A conversation that ends with a message gives, in order: `session.started`, then `turn.heard` and `reply.spoken` for each turn, then `action.decided`, `message.taken`, `usage.recorded` and `session.ended`. `test/fixtures/events/` holds two recorded conversations, one forwarded and one with a message taken.
 
 Events name a forward target by its id only. No phone number, rules text, prompt or key is ever put in an event; `test/events/no-leak.test.ts` checks the recorded fixtures for all of these.
 
@@ -54,7 +57,7 @@ Text from outside the receptionist (what the caller said, the caller's label, th
 { "text": "…", "source": "party", "truncated": false }
 ```
 
-- `source` says where the text came from: `party` (the other side of the call), `assistant` (a reply), `operator` (a reply the operator typed), `summary` or `translation`.
+- `source` says where the text came from: `party` (the other side of the call), `assistant` (a reply), `operator` (a reply the operator typed), `summary`, `translation` or `brain` (what the background brain found).
 - Control characters (except tab and newline) and bidirectional-override characters are removed, and the text is cut to 2000 characters, with `truncated` set when it was.
 - A reader shows untrusted text as plain text, never as markup, and never acts on it. It is data, however much it looks like an instruction.
 
@@ -101,7 +104,7 @@ const wired = composeEvents({
 
 | Decorator | Emits |
 | --- | --- |
-| `withEvents(host, bus, meta)` | `session.started`, `turn.heard`, `reply.spoken`, `guard.verdict`, `action.decided`, `session.ended` |
+| `withEvents(host, bus, meta)` | `session.started`, `turn.heard`, `reply.spoken`, `guard.verdict`, `action.decided`, `usage.recorded`, `session.ended` |
 | `withForwardEvents(channel, bus)` | `forward.attempted`, `forward.result` |
 | `runtimeEventSink(bus, session)` | `runtime.signal` |
 | `withRecordingEvents(control, bus)` | `recording.state` |

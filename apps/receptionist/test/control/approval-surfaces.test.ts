@@ -86,8 +86,40 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "desk.rules.set",
+          "when": "always",
+        },
+        {
+          "operation": "dispatch.submit",
+          "when": "always",
+        },
+        {
+          "operation": "dispatch.webhook.set",
+          "when": "always",
+        },
+        {
+          "operation": "dm.configure",
+          "when": "always",
+        },
+        {
+          "operation": "host.inspect",
+          "when": "always",
+        },
+        {
+          "operation": "host.release",
+          "when": "always",
+        },
+        {
+          "operation": "host.rent",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
+        },
+        {
+          "operation": "knowledge.approve",
+          "when": "always: it makes entries public",
         },
         {
           "operation": "knowledge.import",
@@ -99,6 +131,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "meetings.joiners.add",
+          "when": "always",
+        },
+        {
+          "operation": "meetings.joiners.sign_in",
           "when": "always",
         },
         {
@@ -122,6 +158,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "copies caller cards and conversations to another memory adapter",
         },
         {
+          "operation": "operator_address.set",
+          "when": "always",
+        },
+        {
           "operation": "outreach.unmark",
           "when": "always",
         },
@@ -135,7 +175,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "receptionist.add",
-          "when": "persona.sound other than casual, or persona.offers given",
+          "when": "persona.sound other than casual, persona.offers given, or any context_asks line given",
         },
         {
           "operation": "receptionist.backup",
@@ -147,6 +187,10 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "receptionist.restore",
+          "when": "always",
+        },
+        {
+          "operation": "room_sound.add",
           "when": "always",
         },
         {
@@ -167,10 +211,18 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,say_title} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>",
+          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | sellers.* | speech.* | chattiness | persona.* | autonomy.<connection>=<a more autonomous mode>",
         },
         {
           "operation": "settings.wizard",
+          "when": "always",
+        },
+        {
+          "operation": "setup.apply",
+          "when": "always",
+        },
+        {
+          "operation": "setup.chrome",
           "when": "always",
         },
         {

@@ -63,6 +63,15 @@ export const APPROVAL_REFUSED = 'approval_refused';
 export const APPROVAL_AUDIT_KINDS = [APPROVAL_REQUESTED, APPROVAL_APPLIED, APPROVAL_REFUSED] as const;
 export type ApprovalAuditKind = (typeof APPROVAL_AUDIT_KINDS)[number];
 
+/**
+ * A terminal approval that did not apply, and why (S13.16, D103): the code typed back was wrong, the
+ * approval was already decided (a replay), or what it proposed no longer fits what is stored (a stale
+ * base revision, a destination that is gone). A fixed reason code only, never a value.
+ */
+export const APPROVAL_REJECTED = 'approval_rejected';
+export const APPROVAL_REJECTED_REASONS = ['wrong_code', 'replayed', 'stale', 'invalid'] as const;
+export type ApprovalRejectedReason = (typeof APPROVAL_REJECTED_REASONS)[number];
+
 /** A control-surface call was denied (B6b.28): 401, 403, confirm_required, or unsupported_surface. */
 export const DENIED_AUDIT = 'denied';
 
@@ -86,6 +95,7 @@ export const SYSTEM_AUDIT_KINDS = [
   ...INSTALL_AUDIT_KINDS,
   INSTALL_SETTING_CHANGED,
   ...APPROVAL_AUDIT_KINDS,
+  APPROVAL_REJECTED,
   DENIED_AUDIT,
   OPERATION_EXECUTED,
 ] as const;
@@ -139,6 +149,9 @@ export const MEETING_ACTIONS = [
   'approve',
   'decline',
   'join',
+  'admit',
+  'deny',
+  'expect',
   'leave',
   'chat_import',
   'chat_live',
@@ -146,6 +159,19 @@ export const MEETING_ACTIONS = [
   'contacts_approve',
   'contacts_reject',
   'contacts_edit',
+  // Networking mode (PANT-2766): the mode set, and the operator's answer to an intro waiting in a meeting.
+  'mode_networking',
+  'mode_standard',
+  'intro_approve',
+  'intro_decline',
+  // The follow-up packet (PANT-2767) was built.
+  'followup_build',
+  // Local capture (PANT-2762): the operator started or stopped hearing a meeting from their own machine.
+  'capture_start',
+  'capture_stop',
+  // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
+  'fallback_report',
+  'fallback_dismiss',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
@@ -324,10 +350,17 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
   [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
+  [/^meetings\.hearing$/, z.enum(['captions', 'stt.google', 'voice_runtime'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
+  [/^meetings\.stance$/, z.enum(['auto', 'host', 'meeting', 'screen'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.when_not_ready$/, z.enum(['join', 'hold'])],
+  [/^meetings\.few_entries_ok$/, z.enum(BOOLEAN_VALUES)],
+  // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
+  [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
+  [/^meetings\.networking\.chat_invites$/, z.enum(BOOLEAN_VALUES)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
@@ -525,6 +558,16 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     ...surfaceMeta,
   }),
   z.strictObject({
+    kind: z.literal(APPROVAL_REJECTED),
+    operation: operationName,
+    approvalId,
+    reason: z.enum(APPROVAL_REJECTED_REASONS),
+    approver: osUser.optional(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+    ...surfaceMeta,
+  }),
+  z.strictObject({
     kind: z.enum(INSTALL_AUDIT_KINDS),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
@@ -716,6 +759,15 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     await store.run(
       'insert into system_audit (id, kind, at, operation, approval_id, requesting_surface, approver, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [id, r.kind, at, r.operation, r.approvalId, r.requestingSurface, r.approver ?? null, via, client, tokenId],
+    );
+    return;
+  }
+  if (r.kind === APPROVAL_REJECTED) {
+    // Only the terminal decides an approval, so a rejection is always seen there.
+    const via: AuditSurface = r.via ?? 'cli';
+    await store.run(
+      'insert into system_audit (id, kind, at, operation, approval_id, rejected_reason, approver, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, r.kind, at, r.operation, r.approvalId, r.reason, r.approver ?? null, via, client, tokenId],
     );
     return;
   }

@@ -1,7 +1,12 @@
 id: f3-start-status
 epic: cardea-s0-foundation
 title: start command, composition root wiring and the status operation
-status: pending
+status: done
+ticket: PANT-2216
+proof:
+- apps/receptionist/test/http/status.test.ts
+- apps/receptionist/test/http/listeners.test.ts
+- apps/receptionist/test/cli/start.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

@@ -14,6 +14,7 @@ import { DECISION_CAPS } from '../loop/actions.js';
 export const REALTIME_FUNCTION_NAMES = Object.freeze([
   'forward',
   'select',
+  'booking_reschedule',
   'send_link',
   'take_message',
   'end',
@@ -65,6 +66,15 @@ export const REALTIME_FUNCTIONS: readonly RealtimeFunctionDeclaration[] = deepFr
     ),
   },
   {
+    name: 'booking_reschedule',
+    description:
+      'Move the caller’s own booking to one of the option ids offered on this turn, for example a free time.',
+    parameters: params(
+      { optionId: { type: 'string', description: 'An offered option id.', pattern: '^[a-z0-9-]{1,32}$' } },
+      ['optionId'],
+    ),
+  },
+  {
     name: 'send_link',
     description: 'Send the caller a link to book a time themselves.',
     parameters: params({}),
@@ -109,6 +119,7 @@ export const REALTIME_FUNCTIONS: readonly RealtimeFunctionDeclaration[] = deepFr
 /** The strict argument schema of each function. `forward` is checked against the targets separately. */
 export const REALTIME_ARGUMENTS = Object.freeze({
   select: z.strictObject({ optionId: z.string().regex(/^[a-z0-9-]{1,32}$/) }),
+  booking_reschedule: z.strictObject({ optionId: z.string().regex(/^[a-z0-9-]{1,32}$/) }),
   send_link: z.strictObject({}),
   take_message: z.strictObject({
     callerName: z.string().max(DECISION_CAPS.messageField).optional(),

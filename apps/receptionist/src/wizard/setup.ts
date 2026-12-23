@@ -7,7 +7,12 @@
 // answers and the protected values they typed. The CLI then calls the operation with them, so what
 // a person typed is checked and applied by exactly the code a script reaches.
 import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
+import { CALENDAR_CALCOM_ID } from '../adapters/calendar/calcom/index.js';
+import { CALENDAR_CALDAV_ID } from '../adapters/calendar/caldav/index.js';
+import { CALENDAR_CALENDLY_ID } from '../adapters/calendar/calendly/settings.js';
+import { CALENDAR_ICS_FEED_ID } from '../adapters/calendar/ics-feed/index.js';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
+import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import { inspectAdapter } from '../core/doctor.js';
 import {
@@ -20,7 +25,14 @@ import {
 } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
+import type {
+  CalendarSetupNote,
+  CreateResult,
+  InitResult,
+  OperationServices,
+  SetupRequest,
+} from '../operations/types.js';
+import type { OperatorAddressService } from '../operator-address/service.js';
 import type { PhoneSetup } from '../phone/setup.js';
 import { phoneSetupCommand } from '../phone/start-hook.js';
 import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
@@ -34,17 +46,28 @@ import {
   type ApplyResult,
   applyWizard,
   capabilityScope,
+  type HeldCalendar,
+  isCalendarKey,
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
 import { settleBooking } from './booking-google.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { choiceWords } from './choice-words.js';
-import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
+import { adapterChoiceKey, adapterFieldKey, buildWizardPlan, NO_ADAPTER } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
-import { BLURB_KEY, BRAND_KEY, keysLeftForLater, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
+import {
+  BLURB_KEY,
+  BRAND_KEY,
+  CALENDAR_CAPABILITY,
+  keysLeftForLater,
+  NUMBERS_CAPABILITY,
+  presetOf,
+  SLUG_KEY,
+} from './steps/core.js';
+import { settleAddress } from './steps/operator-address.js';
 import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
 import { settleWhere } from './where-setup.js';
 
@@ -57,6 +80,7 @@ export interface SetupCore {
   phone?: PhoneSetup;
   /** Installs the user service and checks a local model after apply (s11-where-it-runs). */
   where?: WhereServices;
+  operatorAddress?: OperatorAddressService;
   /** Test seam: faults and kills injected into apply. */
   faults?: ApplyFaults;
   /** Test seam: the OS account recorded with the choices. */
@@ -75,6 +99,8 @@ interface SetupNotes {
   phone?: { state: 'ready' | 'pending'; lines: string[] };
   /** What "Where it runs" did or left for the terminal, when it asked anything. */
   where?: string[];
+  /** The calendar chosen away from the terminal, waiting for a person's approval (D41). */
+  calendar?: CalendarSetupNote;
 }
 
 function text(error: unknown): string {
@@ -114,6 +140,87 @@ async function checkReceptionist(core: SetupCore, home: HomePath, slug: Slug): P
   }
 }
 
+/**
+ * Turns a calendar chosen away from the terminal into one pending `settings.wizard` approval (D41). The
+ * request carries the answers of the calendar's own steps only, as that wizard asks them of the new
+ * receptionist; the link waits apart and reaches the calendar only when a person approves it.
+ */
+async function requestCalendar(
+  core: SetupCore,
+  home: HomePath,
+  slug: Slug,
+  held: HeldCalendar,
+  by: SetupRequest['by'],
+): Promise<CalendarSetupNote> {
+  const read = await receptionistSettings(home, slug);
+  if (!read.ok) throw new Error(read.reason);
+  const scoped = capabilityScope(core.registry, read.settings.document, CALENDAR_CAPABILITY, [], slug);
+  if (!scoped.ok) throw new Error(scoped.reason);
+  const plan = buildWizardPlan(core.registry, scoped.scope.preset, held.answers, CALENDAR_CAPABILITY);
+  const fields = plan.steps.flatMap((step) => step.fields);
+  const asked = new Set(fields.map((field) => field.name));
+  const answers = Object.fromEntries(Object.entries(held.answers).filter(([key]) => asked.has(key)));
+  const secrets = new Map([...held.secrets].filter(([key]) => asked.has(key)));
+  const adapter = held.adapter ?? 'no calendar';
+  const pending = await withApprovalsStore(home, (store) =>
+    store.request({
+      operation: 'settings.wizard',
+      receptionistSlug: slug,
+      input: { slug, capability: CALENDAR_CAPABILITY, ...answers },
+      summary: `Set up the calendar of ${slug} as chosen in the browser: ${adapter}${secrets.size > 0 ? ', with its protected values kept secret until approved' : ''}.`,
+      surface: by.via,
+      held: secrets,
+    }),
+  );
+  const minutes = Math.max(1, Math.round((pending.expiresAt - Date.now()) / 60_000));
+  return {
+    approval: pending.id,
+    lines: [
+      `calendar: ${adapter} waits for your approval at the terminal: cardea approve ${pending.id} (or cardea refuse ${pending.id}) within ${minutes} minutes. Until then nothing of it is used${secrets.size > 0 ? ' and its protected values are kept secret' : ''}.`,
+    ],
+  };
+}
+
+/**
+ * The calendars whose sign-in a browser may type and leave waiting (PANT-3072). Google is not one:
+ * its permission is granted only in a browser opened from the terminal, so it is refused as before.
+ */
+const BROWSER_CALENDARS: ReadonlySet<string> = new Set([
+  CALENDAR_ICS_FEED_ID,
+  CALENDAR_CALCOM_ID,
+  CALENDAR_CALENDLY_ID,
+  CALENDAR_CALDAV_ID,
+]);
+
+/**
+ * A calendar chosen away from the terminal with a protected value left empty (PANT-3072): a pending
+ * approval could not set it up, since approving asks for nothing. The run goes on without the calendar,
+ * its answers dropped, and the calendar is set up at the terminal instead. `undefined` when no calendar
+ * is chosen, the run is at the terminal, or every protected value it asks for was given.
+ */
+function calendarLeftEmpty(
+  registry: Registry,
+  request: SetupRequest,
+  mnemosyneSpaces: boolean,
+): { adapter: string; answers: Answers } | undefined {
+  const choiceKey = adapterChoiceKey(CALENDAR_CAPABILITY);
+  const adapter = request.answers[choiceKey];
+  if (request.by.via === 'cli' || typeof adapter !== 'string' || !BROWSER_CALENDARS.has(adapter)) return undefined;
+  const plan = buildWizardPlan(registry, presetOf(request.answers), request.answers, undefined, { mnemosyneSpaces });
+  const missing = plan.steps
+    .flatMap((step) => step.fields)
+    .some(
+      (field) =>
+        field.kind === 'secret' &&
+        field.required &&
+        field.name.startsWith(adapterFieldKey(adapter, '')) &&
+        request.secrets?.has(field.name) !== true,
+    );
+  if (!missing) return undefined;
+  const kept = Object.entries(request.answers).filter(([key]) => !isCalendarKey(key, adapter));
+  return { adapter, answers: { ...Object.fromEntries(kept), [choiceKey]: NO_ADAPTER } };
+}
+
 /** Runs the plan on the answers with no terminal, then apply, then the check. */
 async function runSetup(
   core: SetupCore,
@@ -126,11 +233,20 @@ async function runSetup(
   let problems: string[] = [];
   let phone: SetupNotes['phone'];
   let where: string[] = [];
+  let calendar: CalendarSetupNote | undefined;
   const mnemosyneSpaces = (await core.mnemosyneSpaces?.()) === true;
+  const leftEmpty = calendarLeftEmpty(core.registry, request, mnemosyneSpaces);
+  if (leftEmpty !== undefined) {
+    calendar = {
+      lines: [
+        `calendar: ${leftEmpty.adapter} not set up: what it needs to sign in was left empty. Set it up at the terminal: cardea settings wizard ${slug} ${CALENDAR_CAPABILITY}`,
+      ],
+    };
+  }
   const result = await runWizard({
     registry: core.registry,
     scripted: true,
-    answers: request.answers,
+    answers: leftEmpty?.answers ?? request.answers,
     mnemosyneSpaces,
     ...(request.secrets ? { secrets: request.secrets } : {}),
     apply: async (input) => {
@@ -178,6 +294,18 @@ async function runSetup(
         }
       }
       where = await settleWhere(core.where, home, slug, input.answers, request.by);
+      where.push(...(await settleAddress(core.operatorAddress, home, input.answers, request.by)));
+      if (applied.calendar !== undefined) {
+        // The receptionist stays either way: a calendar that could not be put up for approval is set up at the terminal.
+        try {
+          calendar = await requestCalendar(core, home, slug, applied.calendar, request.by);
+        } catch (error) {
+          where = [
+            ...where,
+            `calendar: not set up (${text(error)}); run cardea settings wizard ${slug} ${CALENDAR_CAPABILITY} at the terminal.`,
+          ];
+        }
+      }
       return { ok: true };
     },
     verify: async () => {
@@ -198,6 +326,7 @@ async function runSetup(
       problems: applied.characterWarning ? [...problems, `warn: ${applied.characterWarning}`] : problems,
       ...(phone === undefined ? {} : { phone }),
       ...(where.length === 0 ? {} : { where }),
+      ...(calendar === undefined ? {} : { calendar }),
     },
   };
 }
@@ -440,7 +569,7 @@ async function collectCapability(
     }
   }
   const sayable = capability === ANSWERS_SECTION ? await sayableEntries(scope.home, slug.slug) : [];
-  const scoped = capabilityScope(opts.registry, read.settings.document, capability, sayable);
+  const scoped = capabilityScope(opts.registry, read.settings.document, capability, sayable, slug.slug);
   if (!scoped.ok) return scoped;
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({

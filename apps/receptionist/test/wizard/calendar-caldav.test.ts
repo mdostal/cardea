@@ -47,8 +47,10 @@ it('one chosen calendar, one window', async () => {
     caldavField('server'),
     caldavField('USERNAME'),
     caldavField('PASSWORD'),
+    'meetings.join',
     'meetings.select',
     'meetings.invite_address',
+    'meetings.hearing',
     'meetings.opening_line',
     CALENDAR_CHOICE_FIELD,
   ]);

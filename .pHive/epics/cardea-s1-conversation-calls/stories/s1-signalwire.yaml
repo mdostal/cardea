@@ -1,0 +1,17 @@
+id: s1-signalwire
+epic: cardea-s1-conversation-calls
+status: done   # PANT-3023 merged as pull request #381 (reconciled 2026-12-22, PANT-3257)
+ticket: PANT-3023
+proof:
+- apps/receptionist/test/wizard-e2e/signalwire.test.ts
+title: Answer and forward a SignalWire call
+plan:
+  - Reuse the Twilio number contract and confirmation, and the Plivo streaming call lifecycle.
+  - Pair the adapters in setup and warn about C attestation in setup and doctor.
+review:
+  - Restrict credential destinations to SignalWire Spaces. Reject redirects.
+  - Verify signed callbacks with a separate signing key and bind media to a one-use call ticket.
+  - Only the dialled operator leg can accept. No shared lines or outbound campaigns.
+acceptance:
+  - Fake carrier covers setup, confirmed purchase, binding, PCMU 8 kHz and L16 16 kHz.
+  - Exercise forwarding and whisper acceptance. Record the pending live check.

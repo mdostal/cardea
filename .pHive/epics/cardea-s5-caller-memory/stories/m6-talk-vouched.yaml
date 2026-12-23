@@ -1,0 +1,19 @@
+id: m6-talk-vouched
+epic: cardea-s5-caller-memory
+title: "cardea talk --vouched: test returning-caller memory by typing"
+status: done
+ticket: PANT-3005
+proof:
+- apps/operator-ui/test/contract/calls-messages.test.ts
+- apps/operator-ui/test/live/vouched.test.tsx
+- apps/receptionist/test/channels/console-vouched.test.ts
+- apps/receptionist/test/cli/talk-command.test.ts
+- apps/receptionist/test/control/api-generated.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/talk-ops.test.ts
+- apps/receptionist/test/wizard-e2e/talk-vouched.test.ts
+description: |
+  Shipped as PANT-3005 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3005, pass in scripts/verify."

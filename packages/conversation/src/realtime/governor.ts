@@ -127,6 +127,8 @@ export function createRealtimeGovernor(
 
   const startedAt = cfg.clock.now();
   let lastActivity = startedAt;
+  /** A person answers in place of the model (`hold`). */
+  let held = false;
   let turns = 0;
   let guardRefusals = 0;
   let latestWords = '';
@@ -253,11 +255,14 @@ export function createRealtimeGovernor(
     const line = partyLine(turn);
     if (line.length > 0) history.push({ role: 'party', text: line });
 
+    // A line a person answers is not the model's turn: only the duration and the DTMF digits count.
     const limitVerdicts: (GuardVerdict | undefined)[] = [
-      counter.note({ type: 'turn' }),
+      held ? undefined : counter.note({ type: 'turn' }),
       counter.note({ type: 'elapsed', ms: now - startedAt }),
     ];
-    const monitorVerdicts: (GuardVerdict | undefined)[] = [observeMonitor({ type: 'turn', sessionId, turn })];
+    const monitorVerdicts: (GuardVerdict | undefined)[] = held
+      ? []
+      : [observeMonitor({ type: 'turn', sessionId, turn })];
     for (const part of turn.parts) {
       if (part.type !== 'dtmf') continue;
       monitorVerdicts.push(observeMonitor({ type: 'dtmf', sessionId, digits: part.digits }));
@@ -455,21 +460,23 @@ export function createRealtimeGovernor(
       : result(code, { ended: true, verdict, ...('line' in verdict ? { line: verdict.line } : {}) });
 
   /** A decision the model made that closes the conversation: recorded as the outcome. */
-  const decided = (action: DecisionAction, line?: string): RealtimeFunctionResult => {
+  const decided = (action: DecisionAction | null, line?: string): RealtimeFunctionResult => {
+    if (action === null) return result('not_allowed');
     finish(action, 'decision');
     if (line !== undefined) history.push({ role: 'assistant', text: line });
     return result('ok', { ended: true, ...(line !== undefined ? { line } : {}) });
   };
 
   /** The gate, then the same check again; a gate that throws turns the action into a message. */
-  const gated = (action: DecisionAction): DecisionAction => {
+  const gated = (action: DecisionAction): DecisionAction | null => {
     if (!cfg.gate) return action;
-    let gatedAction: DecisionAction;
+    let gatedAction: DecisionAction | null;
     try {
       gatedAction = cfg.gate(action, state());
     } catch {
       return TAKE_MESSAGE;
     }
+    if (gatedAction === null) return null;
     if (!ActionSchema.safeParse(gatedAction).success) return TAKE_MESSAGE;
     if (gatedAction.type === 'forward' && !allowed.has(gatedAction.targetId)) return TAKE_MESSAGE;
     return gatedAction;
@@ -503,21 +510,26 @@ export function createRealtimeGovernor(
           return result('not_allowed', lines.notForwarded === undefined ? {} : { line: lines.notForwarded });
         }
         const passed = gated(action);
+        if (passed === null) return result('not_allowed');
         if (passed.type !== 'forward') return turnedDown();
         return decided(passed);
       }
+      case 'booking_reschedule':
       case 'select': {
-        const parsed = REALTIME_ARGUMENTS.select.safeParse(args);
+        const parsed = REALTIME_ARGUMENTS[name].safeParse(args);
         if (!parsed.success) return result('invalid_arguments');
         const offered = new Set(cfg.allowedOptions?.(state()) ?? []);
         if (!offered.has(parsed.data.optionId)) {
           return result('not_offered', lines.invalidSelection === undefined ? {} : { line: lines.invalidSelection });
         }
-        const passed = gated({ type: 'select', optionId: parsed.data.optionId });
-        if (passed.type !== 'select') return turnedDown();
-        if (!cfg.onSelect) return decided(passed);
+        const handler = name === 'select' ? cfg.onSelect : cfg.onBookingReschedule;
+        if (name === 'booking_reschedule' && !handler) return result('not_allowed');
+        const passed = gated({ type: name, optionId: parsed.data.optionId });
+        if (passed === null) return result('not_allowed');
+        if (passed.type !== name) return turnedDown();
+        if (!handler) return decided(passed);
         try {
-          const selected = await cfg.onSelect(passed.optionId, state());
+          const selected = await handler(passed.optionId, state());
           if (current) return result('closed');
           if (selected.end === false) {
             history.push({ role: 'assistant', text: selected.say });
@@ -533,7 +545,9 @@ export function createRealtimeGovernor(
         if (!cfg.onSendLink) {
           return result('not_offered', lines.invalidSelection === undefined ? {} : { line: lines.invalidSelection });
         }
-        if (gated({ type: 'send_link' }).type !== 'send_link') {
+        const passed = gated({ type: 'send_link' });
+        if (passed === null) return result('not_allowed');
+        if (passed.type !== 'send_link') {
           return result('not_allowed', { line: lines.invalidSelection ?? lines.refusal });
         }
         try {
@@ -642,13 +656,20 @@ export function createRealtimeGovernor(
     if (current) return undefined;
     const now = cfg.clock.now();
     const silentMs = now - lastActivity;
+    // Silence is not counted while a person holds the conversation.
     const breach =
-      counter.note({ type: 'elapsed', ms: now - startedAt }) ?? counter.note({ type: 'silence', ms: silentMs });
+      counter.note({ type: 'elapsed', ms: now - startedAt }) ??
+      (held ? undefined : counter.note({ type: 'silence', ms: silentMs }));
     if (breach) return limitClose(breach);
-    const seen = observeMonitor({ type: 'silence', sessionId, silentMs });
+    const seen = held ? undefined : observeMonitor({ type: 'silence', sessionId, silentMs });
     const closes = seen && closesWith(seen);
     if (!seen || !closes) return undefined;
     return close(closes.line, closes.action, 'guard', seen);
+  };
+
+  const hold = (next: boolean): void => {
+    held = next;
+    lastActivity = cfg.clock.now();
   };
 
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome =>
@@ -672,6 +693,7 @@ export function createRealtimeGovernor(
     observe,
     call,
     tick,
+    hold,
     outcome: () => current,
     state,
     end,

@@ -2,7 +2,15 @@ id: ui-sse-stream
 epic: cardea-s1-conversation-calls
 title: Server-Sent Events endpoint for conversation events on the operator listener only, with bearer, scope, replay
   and limits
-status: pending
+status: done
+ticket: PANT-2314
+proof:
+- apps/receptionist/test/events-stream/frames.test.ts
+- apps/receptionist/test/events-stream/auth.test.ts
+- apps/receptionist/test/events-stream/replay.test.ts
+- apps/receptionist/test/events-stream/lifecycle.test.ts
+- apps/receptionist/test/events-stream/limits.test.ts
+- apps/receptionist/test/events-stream/public-isolation.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

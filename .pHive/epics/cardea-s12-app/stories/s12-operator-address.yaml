@@ -1,0 +1,48 @@
+id: s12-operator-address
+epic: cardea-s12-app
+title: "The operator address: a wizard step gives the phone a trusted https address that is never public"
+status: done
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S12-W1
+action_id: S12-04
+ticket: PANT-3088
+proof:
+- apps/receptionist/test/wizard/operator-address.test.ts
+- apps/receptionist/test/wizard/operator-address-refusals.test.ts
+- apps/receptionist/test/operations/operator-address-approval.test.ts
+description: |
+  WHAT. Add the wizard step "Your phone" and an `operator_address` capability behind the adapter pattern (D16 to D19), with adapters `none` (default, loopback only), `tailscale` (first: `tailscale serve` publishes the operator listener to the operator's own tailnet at its `ts.net` name with a certificate browsers already trust; Funnel is refused) and `own_url` (an https address the operator runs in front of the listener on their own network; refused when it resolves to a public IP). Planned adapters are greyed (D90). The wizard checks the address by fetching a one-time nonce from this operator listener through it, then stores it; the setting feeds the host list that `CARDEA_UI_HOSTS` holds today (the variable stays as an override). Changing the adapter is approval-required (D41). `cardea doctor` reports the address and whether the nonce check still passes.
+  WHY. D92, D45, D27. Replanned by PANT-2809 from grill round 1 (s12 H1, U1): nothing gave a phone a trusted secure origin, and the hand step contradicted D45.
+
+  IN SCOPE.
+  - Wizard step and answers-file key `operator_address` (`provider`: `none` | `tailscale` | `own_url`, `url` for `own_url`); settings and operations `operator_address.get` and `operator_address.set` on every surface, the set approval-required.
+  - Tailscale adapter: find or install the pinned client the way the cloudflared adapter does, sign in through the wizard, run `tailscale serve` for the operator listener only, check that HTTPS certificates are on for the tailnet and that Funnel is off.
+  - The nonce check, and refusing a public IP for `own_url`.
+  - A fake tailscale (`apps/receptionist/test/support/fake-tailscale.mjs`) and a test address the scripted test can trust (s12-phone-path-e2e).
+
+  OUT OF SCOPE. A certificate or CA made by Cardea; any phone-side profile. The public address (unchanged). Pairing, push.
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-3088-s12-operator-address` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S12.08 — Given the wizard with the fake tailscale, When the operator picks tailscale, Then serve runs for the operator listener only, the nonce check passes through the address, the setting is stored and the host guard accepts that host without `CARDEA_UI_HOSTS`. Test: `apps/receptionist/test/wizard/operator-address.test.ts`"
+- "S12.09 — Given a Funnel-enabled tailnet or an `own_url` that resolves to a public IP, When the wizard checks it, Then it is refused with the reason and nothing is stored; the public listener never answers the nonce. Test: `apps/receptionist/test/wizard/operator-address-refusals.test.ts`"
+- "S12.10 — Given an API or MCP client, When it calls `operator_address.set`, Then only a pending approval is created. Test: `apps/receptionist/test/operations/operator-address-approval.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/wizard/steps/
+  - apps/receptionist/src/tunnel/
+  - apps/receptionist/src/control/guards.ts
+design_decisions:
+- "The operator address is separate from the public address and never shares its provider (D92)."
+- "Trust comes from a chain the phone already trusts; no Cardea CA (D92)."
+risks:
+- "A ts.net name appears in public certificate transparency logs; the name is visible, the listener is not reachable from outside the tailnet. Say so in the wizard."
+- "Tailscale is one vendor; the adapter seam keeps it replaceable (D16, D71)."
+references:
+- docs/operator-ui.md (A phone on the network)
+- docs/where-it-runs.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D45, D90, D92)

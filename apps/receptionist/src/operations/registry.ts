@@ -30,11 +30,34 @@ export class OperationError extends Error {
 }
 
 /**
+ * The operation needs what only the running service holds (its live calls), and this process could not
+ * ask it. The parity test fails an operation that throws this on a surface it is exposed on (PANT-2787).
+ */
+export class ServiceOnlyError extends OperationError {
+  override name = 'ServiceOnlyError';
+}
+
+/**
  * A refusal whose message is fixed text: no input, no outside text and no secret in it. The operator
  * API returns the message of these and of no other failure.
  */
 export class RefusedOperationError extends OperationError {
   override name = 'RefusedOperationError';
+}
+
+/**
+ * An approved call that can no longer apply as approved (D93): its base revision moved on (`stale`),
+ * or a check against what is stored now failed (`invalid`). The approval is closed as rejected and
+ * never applies; the message is fixed text with no outside text in it.
+ */
+export class RejectedApprovalError extends OperationError {
+  override name = 'RejectedApprovalError';
+  constructor(
+    readonly reason: 'stale' | 'invalid',
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 /** The token lacks a required scope or is not permitted to act on the addressed receptionist (B6b.26). */
@@ -136,7 +159,9 @@ export function assertReceptionistAllowed(
   raw: unknown,
   token: Omit<TokenBinding, 'id' | 'scopes'>,
 ): void {
-  if (op.slugArg === undefined || token.receptionists === 'all') return;
+  if (token.receptionists === 'all') return;
+  if (op.installWide === true) throw new ForbiddenOperationError(op.name);
+  if (op.slugArg === undefined) return;
   const slug = (op.input.parse(raw) as Record<string, unknown>)[op.slugArg];
   if (typeof slug !== 'string' || !token.receptionists.includes(slug)) {
     throw new ForbiddenOperationError(op.name, typeof slug === 'string' ? slug : undefined);
@@ -214,6 +239,8 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
       const op = byName.get(name);
       if (op === undefined) throw new OperationError(`There is no operation ${JSON.stringify(name)}.`);
       const input = op.input.parse(raw);
+      const refused = op.refuse?.(input);
+      if (refused !== undefined) throw new RefusedOperationError(refused);
       if (op.confirm?.required(input) && opts.confirmed !== true) {
         throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }

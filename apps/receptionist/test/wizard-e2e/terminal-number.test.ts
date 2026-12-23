@@ -4,6 +4,7 @@
 // apply, once, for exactly the number typed. A mistyped number buys nothing and creates nothing.
 import { afterEach, describe, expect, it } from 'vitest';
 import { collectAnswers } from '../../src/wizard/setup.js';
+import { freePorts } from '../support/fake-livekit.js';
 import {
   CARRIER_SID,
   CARRIER_TOKEN,
@@ -29,23 +30,26 @@ const typed = (confirm: string) => ({
   slug: SLUG,
   brand: 'Example Studio',
   blurb: 'Design consulting.',
+  'where.skip': false,
   'adapters.llm': 'llm.openai',
   'llm.openai.API_KEY': MODEL_KEY,
   'screening.fit_criteria': FIT_CRITERIA,
   'forward.number': FORWARD_NUMBER,
+  // Enter skips the phone section (B6.6); this person sets it up (PANT-3162).
+  'phone.skip': false,
   'reach.phone': true,
   'reach.carrier': 'twilio',
   'numbers.twilio.ACCOUNT_SID': CARRIER_SID,
   'numbers.twilio.AUTH_TOKEN': CARRIER_TOKEN,
   'numbers.twilio.number_choice': 'search_and_buy',
-  // Left empty at the number step, then picked from the list.
-  'phone.number': ['', PICKED],
+  // "Buy a new number" asks for no number before the review (PANT-3162); it is picked from the list.
+  'phone.number': PICKED,
   'phone.confirm': confirm,
 });
 
 describe('choosing the number at the terminal', () => {
   it('the person picks from the carrier’s list and buys by typing the number back', async () => {
-    install = fakeInstall({ twilio: { accountType: 'Trial' } });
+    install = fakeInstall({ env: { CARDEA_PORT: String(await freePorts(1)) }, twilio: { accountType: 'Trial' } });
     const h = install;
     const prompter = scriptedPrompter(typed(PICKED));
     const init = await h.run(['init'], {
@@ -58,7 +62,7 @@ describe('choosing the number at the terminal', () => {
     // The phone path's three adapters were not asked for by id; the model's default was Enter.
     expect(prompter.asked).not.toContain('adapters.channel');
     expect(prompter.asked).not.toContain('adapters.numbers');
-    expect(prompter.asked.filter((field) => field === 'phone.number')).toHaveLength(2);
+    expect(prompter.asked.filter((field) => field === 'phone.number')).toHaveLength(1);
     expect(prompter.asked.at(-1)).toBe('phone.confirm');
 
     // What the person saw before buying: the account, the trial limits, the offers with the price

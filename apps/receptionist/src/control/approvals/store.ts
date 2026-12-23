@@ -1,13 +1,17 @@
 // SQLite persistence for pending approvals in the registry database (`instance.db`).
 // Every pending approval has a 128-bit random base64url id, a SHA-256 input_hash over canonical
-// JSON, a 15-minute expiry, and redacted input_json (secrets never enter this table).
+// JSON, a 15-minute expiry, and redacted input_json (secrets never enter this table). A protected value
+// given with a request waits in `approval_secrets` until the approval is decided or expires.
 import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { Secret } from '@cardea/conversation';
 import type { HomePath } from '../../home/resolve.js';
 import {
   APPROVAL_APPLIED,
   APPROVAL_REFUSED,
+  APPROVAL_REJECTED,
   APPROVAL_REQUESTED,
+  type ApprovalRejectedReason,
   type AuditSurface,
   writeSystemAudit,
 } from '../../log/audit.js';
@@ -84,6 +88,19 @@ export interface ApprovalStore {
   markApplied(id: string, approver: string): Promise<PendingApproval>;
   markRefused(id: string, approver?: string): Promise<PendingApproval>;
   markExpired(id: string, approver?: string): Promise<PendingApproval>;
+  /**
+   * Records a rejected attempt to apply `id` (D93) as `approval_rejected` with its reason. With
+   * `close`, the approval is also decided as refused and can never apply; without it (a wrong code,
+   * a replay) it stays as it is.
+   */
+  markRejected(
+    id: string,
+    reason: ApprovalRejectedReason,
+    approver: string,
+    opts?: { close?: boolean },
+  ): Promise<PendingApproval>;
+  /** The protected values held with a pending approval; empty once it is decided or expired. */
+  held(id: string): Promise<Map<string, Secret>>;
 }
 
 /** Sanitizes an OS username to fit the typed audit column grammar. */
@@ -93,12 +110,35 @@ export function sanitizeApprover(raw: string): string {
 }
 
 export function createApprovalStore(store: Store, now: () => number = () => Date.now()): ApprovalStore {
-  async function expireStale(tx: Store, current: number): Promise<void> {
+  /** True when a held value went with an expired approval: the caller then clears the write-ahead log. */
+  async function expireStale(tx: Store, current: number): Promise<boolean> {
     await tx.run(
       `update approvals set status = 'expired', input_json = '{}', summary = 'expired'
        where status = 'pending' and expires_at <= ?`,
       [current],
     );
+    const held = await tx.get<{ n: number }>(
+      `select count(*) as n from approval_secrets
+       where approval_id in (select id from approvals where status != 'pending')`,
+    );
+    if (Number(held?.n ?? 0) === 0) return false;
+    await tx.run(
+      "delete from approval_secrets where approval_id in (select id from approvals where status != 'pending')",
+    );
+    return true;
+  }
+
+  /** Keeps `held` with the pending approval `id`, in place of what it held before. */
+  async function hold(tx: Store, id: string, held: ReadonlyMap<string, Secret> | undefined): Promise<void> {
+    if (held === undefined || held.size === 0) return;
+    await tx.run('delete from approval_secrets where approval_id = ?', [id]);
+    for (const [field, value] of held) {
+      await tx.run('insert into approval_secrets (approval_id, field, value) values (?, ?, ?)', [
+        id,
+        field,
+        value.reveal(),
+      ]);
+    }
   }
 
   /**
@@ -108,19 +148,23 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
    */
   async function decide(tx: Store, id: string, status: Exclude<ApprovalStatus, 'pending'>): Promise<void> {
     await tx.run("update approvals set status = ?, input_json = '{}', summary = ? where id = ?", [status, status, id]);
+    await tx.run('delete from approval_secrets where approval_id = ?', [id]);
   }
 
   return {
     async request(req: ApprovalRequest): Promise<PendingApproval> {
       const current = now();
       const { inputJson, inputHash } = hashInput(req.input);
-      return store.transaction(async (tx) => {
-        await expireStale(tx, current);
+      let expired = false;
+      const pending = await store.transaction(async (tx) => {
+        expired = await expireStale(tx, current);
         const existing = await tx.get<ApprovalRow>(
           "select * from approvals where operation = ? and input_hash = ? and status = 'pending'",
           [req.operation, inputHash],
         );
         if (existing !== undefined) {
+          // The same request again: what it holds now is what a person would approve.
+          await hold(tx, existing.id, req.held);
           return toPendingApproval(existing);
         }
         const id = newApprovalId();
@@ -132,6 +176,7 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
            values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
           [id, req.operation, slug, inputJson, inputHash, req.summary, req.surface, current, expiresAt],
         );
+        await hold(tx, id, req.held);
         await writeSystemAudit(tx, {
           kind: APPROVAL_REQUESTED,
           operation: req.operation,
@@ -150,19 +195,30 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
           createdAt: current,
           expiresAt,
           status: 'pending',
-        };
+        } satisfies PendingApproval;
       });
+      if (expired) await clearWriteAheadLog(store);
+      return pending;
     },
 
     async listPending(): Promise<PendingApproval[]> {
       const current = now();
-      return store.transaction(async (tx) => {
-        await expireStale(tx, current);
-        const rows = await tx.all<ApprovalRow>(
-          "select * from approvals where status = 'pending' order by created_at asc",
-        );
-        return rows.map(toPendingApproval);
+      let expired = false;
+      const rows = await store.transaction(async (tx) => {
+        expired = await expireStale(tx, current);
+        return tx.all<ApprovalRow>("select * from approvals where status = 'pending' order by created_at asc");
       });
+      if (expired) await clearWriteAheadLog(store);
+      return rows.map(toPendingApproval);
+    },
+
+    async held(id: string): Promise<Map<string, Secret>> {
+      const rows = await store.all<{ field: string; value: string }>(
+        `select s.field, s.value from approval_secrets s join approvals a on a.id = s.approval_id
+         where s.approval_id = ? and a.status = 'pending' order by s.field`,
+        [id],
+      );
+      return new Map(rows.map((row) => [row.field, Secret.of(row.value)]));
     },
 
     async get(id: string): Promise<PendingApproval | undefined> {
@@ -209,6 +265,28 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
         return toPendingApproval({ ...row, status: 'refused' });
       });
       await clearWriteAheadLog(store);
+      return decided;
+    },
+
+    async markRejected(id, reason, approver, opts = {}): Promise<PendingApproval> {
+      const current = now();
+      const safeApprover = sanitizeApprover(approver);
+      const close = opts.close === true;
+      const decided = await store.transaction(async (tx) => {
+        const row = await tx.get<ApprovalRow>('select * from approvals where id = ?', [id]);
+        if (row === undefined) throw new Error(`Approval ${id} not found`);
+        if (close && row.status === 'pending') await decide(tx, id, 'refused');
+        await writeSystemAudit(tx, {
+          kind: APPROVAL_REJECTED,
+          operation: row.operation,
+          approvalId: id,
+          reason,
+          approver: safeApprover,
+          at: new Date(current).toISOString(),
+        });
+        return toPendingApproval(close && row.status === 'pending' ? { ...row, status: 'refused' } : row);
+      });
+      if (close) await clearWriteAheadLog(store);
       return decided;
     },
 

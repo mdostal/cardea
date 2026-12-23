@@ -8,9 +8,11 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
+import { MeetingCapture } from './MeetingCapture';
 import { MeetingChat } from './MeetingChat';
+import { MeetingFollowUp } from './MeetingFollowUp';
 import { MeetingText } from './MeetingText';
-import { platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
+import { fixText, platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
 
 /** What can be pressed on a meeting; the screen does it. */
 export type MeetingAct = 'release' | 'refuse' | 'leave' | 'hand_over' | 'open' | 'join_by_hand';
@@ -77,7 +79,9 @@ function Details({ slug, id }: { slug: string; id: string }) {
               Way in:{' '}
               {[shown.meeting.link, shown.meeting.number].filter((part) => part !== null).join(', ') || 'deleted'}
             </p>
+            <MeetingCapture slug={slug} id={id} />
             <MeetingChat slug={slug} id={id} />
+            <MeetingFollowUp slug={slug} id={id} />
             <ol className="small" aria-label="History">
               {shown.meeting.history.map((entry) => (
                 <li key={`${entry.at} ${entry.state} ${entry.reason}`}>
@@ -108,6 +112,7 @@ export interface MeetingCardProps {
 export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }: MeetingCardProps) {
   const title = useId();
   const reason = reasonText(meeting.state, meeting.reason);
+  const fix = fixText(meeting.reason, slug);
   const missedButOn = stillRunning(meeting, now);
   const acts = missedButOn ? (['join_by_hand'] as const) : (ACTS[meeting.state] ?? []);
   return (
@@ -123,6 +128,23 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           {reason ? `: ${reason}` : null}
         </StatusLine>
       </div>
+      {fix ? (
+        <p className="small" data-fix>
+          {fix}
+        </p>
+      ) : null}
+      {meeting.missing !== undefined && meeting.missing.length > 0 ? (
+        <div className="small" data-missing>
+          <p>The receptionist is not ready for it:</p>
+          <ul>
+            {meeting.missing.map(({ piece, says, fix: command }) => (
+              <li key={piece}>
+                {says} {command}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {meeting.reason === 'imported' ? (
         <p className="small muted">You made it for a chat you imported; Cardea was not in it.</p>
       ) : meeting.origin === 'operator' ? (

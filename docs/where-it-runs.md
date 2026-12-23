@@ -47,6 +47,8 @@ ssh -t <host> .local/share/cardea/bin/cardea doctor
 
 The copy on this machine is not changed or removed; remove it with `cardea receptionist remove <slug>` once the server copy is ready. A request to move over the API or MCP only creates the pending approval (D41).
 
+How much memory a server needs for the meetings it joins, and what happens when one more would not fit: [install-server.md](install-server.md).
+
 ## What runs the model
 
 At "Where the model runs", `hosted` (the default) uses a model provider's API with your key. `local` points the model at an OpenAI-compatible endpoint, by default `http://localhost:11434/v1`, and needs no key. Setup then makes one short check call and times it:
@@ -56,3 +58,38 @@ cardea where model check <slug>                 # ok, slow, failed, or hosted (n
 ```
 
 A live call needs the model's first words quickly. When the timed call takes longer than 1500 ms, setup, this check and `cardea start` (for each receptionist that answers calls) warn that callers would hear long pauses, and suggest a smaller model, a faster machine or a hosted model for calls. A local model runs on this machine; Cardea never signs you up for a hosted one.
+
+## Rent a server for me (PANT-3022)
+
+Choose **Rent a server for me**, then OVH US and a US region. Setup shows the VPS-2 monthly catalog quote and leaves a pending request. Run `cardea approve <id>` at the terminal. Check the amount, region and destination receptionist before approving. Enter the OVH US OAuth access token at the hidden prompt only. Use an account allowed to order and manage VPS services. The token is used for that operation only.
+
+The order uses the preferred payment method. A changed monthly rate or mismatched checkout total stops the purchase. If checkout is interrupted, check orders at OVH before trying again. Keep the order number. A delayed deployment or failed SSH connection does not cancel a paid server. Inspect it with `cardea host inspect <service>`. Once SSH works, retry just `cardea where move <slug> --host debian@<service>`.
+
+Run `cardea host release <service>` and approve at the terminal to request termination. Leave the email token blank on the first request. Repeat with the confirmation token OVH emails the administrator to confirm termination. Check the effective date with OVH.
+
+Acceptance uses a fake catalog, checkout, order details and termination API with the own-server SSH test host. Check refusal, price drift, terminal approval, and pending-only API and MCP requests. Live ordering waits for home call and meeting checks. PANT-2886 owns Caddy on 443 and WireGuard access. Keep the operator listener on loopback until then.
+
+For the first login Cardea runs `ssh-copy-id` with the public key `id_ed25519.pub` in your SSH directory. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
+
+To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once. If it fails, check the OVH order list before creating a fresh request.
+
+### Hetzner Cloud (PANT-3031)
+
+Choose Hetzner during setup and continue at the terminal. Run `cardea host quote --provider host.hetzner --json` with a project token at the hidden prompt. The [pricing API](https://docs.hetzner.cloud/reference/cloud) supplies plans and locations. The USD host contract accepts only USD projects. Quotes include the gross monthly server and primary IPv4 charges. Usage charges such as extra traffic can add to the bill.
+
+Register your SSH public key in the project. Run `cardea host rent <slug> --provider host.hetzner --plan <plan> --region <region> --monthly-usd <amount> --ssh-id <key-id>`. Check the key ID, location and price before approving. Enter a read-write project token only at the terminal. Cardea rechecks pricing before creating one Debian server. If the request is interrupted, check the project before retrying.
+
+Keep the numeric server ID. Run `cardea host inspect <id> --provider host.hetzner`. After verifying the fingerprint in the console and preparing a non-root account with Podman, use the own-server move above. Run `cardea host release <id> --provider host.hetzner` to approve permanent deletion. Check completion in the console.
+
+Fake API acceptance covers quote, approval, price changes, inspection and deletion. Live rental remains unverified.
+### IONOS (PANT-3029)
+
+IONOS sells its monthly VPS without an ordering API, so `host.ionos` rents an IONOS Cloud Cube instead, billed by the hour. Choose IONOS under **Rent a server for me**: setup rents nothing and points you to the terminal, because IONOS prices are only shown to an account and the token is entered there only.
+
+Run `cardea host quote --provider host.ionos` and enter an IONOS Cloud API token at the hidden prompt. Cardea reads the locations, the Cube templates with at least 2 cores and 4 GB, and their hourly USD price from the contract's Billing API, and lists every Cube in every location with a monthly price (hourly price × 730). Nothing is hard-coded; every quote and every rental reads them again. `--json` gives the offers to copy.
+
+Request the rental with `cardea host rent <slug> --provider host.ionos --region us/las --plan "<plan>" --monthly-usd <amount>` and approve it at the terminal with `cardea approve <id>`, entering the token again. A changed price stops the rental before anything is created. Cardea creates a data center named `cardea-<location>` with a public LAN and one Cube running the latest public Debian image, with the public key `id_ed25519.pub` from your SSH directory installed for root. It returns the contract number and the data center ID; keep both. Cardea does not install itself on a Cube: find the address in the IONOS console, log in as root, prepare a non-root account with Podman, then run `cardea where move <slug> --host <user>@<address>`.
+
+`cardea host inspect <data center ID> --provider host.ionos` shows the server state. `cardea host release <data center ID> --provider host.ionos` deletes the whole data center (server, disk and LAN) after terminal approval; check in the IONOS console that it is gone, since billing stops only then.
+
+Not proven live yet (live check `host-rent-ionos`): that the Billing API meter for a Cube names its template and is priced per hour, and that the public Debian image carries the `debian:latest` alias in each location. Acceptance runs the host conformance suite against a fake IONOS API.

@@ -1,0 +1,37 @@
+id: s15-pass-rules
+epic: cardea-s15-calendar-assistants
+title: Pass a contact between receptionists only by operator rule
+status: pending
+complexity: large
+methodology: bdd
+depends_on: []
+wave: S15-W1
+action_id: S15-04
+description: |
+  WHAT. A receptionist may pass a contact to another receptionist of the same install only when an operator rule says so. Named "pass" so it does not clash with `handover.*` (an outside product) or `outcomes.*` (G13). Rules live in install settings: `{ from, to, when, how }`, `when` a closed set of conditions the code evaluates (verdict, intent category, booking tier, channel, contact level), never free text a model matches.
+  WHY. PANT-2554 ask 6 and D10 as amended by D58.
+
+  IN SCOPE.
+  - `how` is `next_contact` in v1 (the next time this contact reaches the install, `to` takes them). `call_transfer` (live call) waits for operator question Q4 and would be its own story.
+  - What passes is a pass record: call or thread id, verdict, intent category with confidence, booking reference if any, contact id. Never the first receptionist's memory, transcript text or a model-written summary. The second reads install memory only through its own knowledge levels (D58).
+  - Operations `pass.rules.list`, `pass.rules.set` (adding or widening is approval-required, D41), `pass.show`; a pass with no matching rule is refused in code and audited `receptionist_pass_refused`; the pass shows in both receptionists' call records.
+
+  OUT OF SCOPE. Live call transfer between receptionists (Q4).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S15.13 — Given no rule from A to B, When A''s verdict would pass a contact to B, Then nothing passes and `receptionist_pass_refused` is audited. Test: `apps/receptionist/test/pass/pass-refused.test.ts`'
+- 'S15.14 — Given a rule from A to B, When the contact next reaches the install, Then B takes them and B''s context holds the pass record fields and nothing of A''s memory or transcript (checked against a canary string in A''s memory). Test: `apps/receptionist/test/pass/pass-record.test.ts`'
+- 'S15.15 — Given an API or MCP client, When it adds or widens a pass rule, Then only a pending approval is created; narrowing or removing runs. Test: `apps/receptionist/test/operations/pass-rules-approval.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/handover.ts
+  - apps/receptionist/src/handover/store.ts
+  - apps/receptionist/src/settings/install.ts
+  - apps/receptionist/src/settings/protected.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)

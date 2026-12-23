@@ -17,6 +17,8 @@ import {
   probeMnemosyne,
 } from './client.js';
 
+import type { ScamReader } from './layers.js';
+
 export const MEMORY_MNEMOSYNE_ID = 'memory.mnemosyne';
 
 export const MnemosyneMemorySettingsSchema = z.strictObject({
@@ -29,6 +31,7 @@ export const MnemosyneMemorySettingsSchema = z.strictObject({
 export type MnemosyneMemorySettings = z.infer<typeof MnemosyneMemorySettingsSchema>;
 
 export interface MemoryMnemosyneDescriptorOptions {
+  readonly scamReader?: (spaceId: string, scopeId: string) => ScamReader | undefined;
   /** Overrides how the Mnemosyne client connects (used by in-memory tests). */
   readonly createClient?: (opts: {
     baseUrl: string;
@@ -139,6 +142,8 @@ export function createMemoryMnemosyneDescriptor(
       const instance = createMnemosyneMemoryAdapter({
         scopeId: scope.id,
         client,
+        spaceId,
+        scamReader: opts.scamReader?.(spaceId, scope.id),
         defaultLevel: `receptionist:${scope.id}`,
         storage: scope.storage,
         onAudit: opts.onAudit,

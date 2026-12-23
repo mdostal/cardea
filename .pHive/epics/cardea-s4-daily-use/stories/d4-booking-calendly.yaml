@@ -1,7 +1,12 @@
 id: d4-booking-calendly
 epic: cardea-s4-daily-use
 title: 'Book through Calendly'
-status: pending
+status: done
+ticket: PANT-2589
+proof:
+- apps/receptionist/test/conformance/booking.test.ts
+- apps/receptionist/test/adapters/booking/calendly.email.test.ts
+- apps/receptionist/test/adapters/booking/calendly.setup.test.ts
 complexity: medium
 methodology: bdd
 depends_on: ['d4-booking-contract', 'd4-calendar-calendly']

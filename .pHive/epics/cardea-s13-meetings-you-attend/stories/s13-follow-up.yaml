@@ -1,0 +1,23 @@
+id: s13-follow-up
+epic: cardea-s13-meetings-you-attend
+title: Prepare a ranked follow-up packet
+status: done
+proof:
+- apps/receptionist/test/meetings/follow-up.test.ts
+- apps/receptionist/test/operations/meeting-followup.test.ts
+- apps/operator-ui/test/screens/Meetings.followup.test.tsx
+methodology: bdd
+depends_on:
+- s13-contacts-sink
+- s13-networking
+action_id: S13-M10
+ticket: PANT-2767
+description: Rank offers and needs against operator segments and explicit requests. Show evidence and one draft
+  per person in the UI. Send one operator notification.
+acceptance_criteria:
+- Offline fixture — fixed segments and fake model output with hostile source text. Show the evidenced fit ahead
+  of an unrelated offer. Keep drafts for outreach under D55. No recipient gets a message and no proposal bypasses
+  review.
+- Live check — Inspect the packet and one push after a mixer. Check that outbound delivery history is empty.
+references:
+- ../docs/plan.md

@@ -24,6 +24,20 @@ const addresses = (n: number) => Array.from({ length: n }, (_, i) => `host-${i}@
 const joiners = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `channel.joiner-${i}`, settings: {} }));
 
 describe('J3.129 settings: the meetings block', () => {
+  it('switches Meet listening with terminal confirmation on the same install', async () => {
+    const h = await settingsHome();
+    const command = ['settings', 'set', 'studio', 'meetings.hearing'];
+    expect((await h.run([...command, 'stt.google', '--yes'])).code).toBe(1);
+    for (const mode of ['stt.google', 'voice_runtime', 'captions']) {
+      const changed = await h.run([...command, mode], { confirm: async () => true });
+      expect(changed.err).toBe('');
+      expect(changed.code).toBe(0);
+      expect((await h.run(['settings', 'show', 'studio'])).out).toContain(
+        `meetings.hearing                    ${mode}`,
+      );
+    }
+  });
+
   it('old documents and limits', async () => {
     const stored = JSON.parse(JSON.stringify(defaultSettings())) as SettingsDocument;
     expect(stored).not.toHaveProperty('meetings');
@@ -75,6 +89,10 @@ describe('J3.129 settings: the meetings block', () => {
     expect(refused({ auto_join: 'always' })).toMatch(/meetings\.auto_join must be trusted_organisers, anyone, off/);
     expect(refused({ select: 'all' })).toMatch(/meetings\.select must be attendee, every_event/);
     expect(refused({ listen: 'never' })).toMatch(/meetings\.listen must be conversation, addressed/);
+    expect(refused({ stance: 'phone' })).toMatch(/meetings\.stance must be auto, host, meeting, screen/);
+    expect(refused({ deaf_notice_seconds: 601 })).toMatch(
+      /meetings\.deaf_notice_seconds must be a whole number from 0 to 600/,
+    );
     expect(refused({ order: [] })).toMatch(/meetings\.order must be one or more of dial_in, browser, hosted/);
     expect(refused({ record_audio: 'yes' })).toMatch(/meetings\.record_audio must be true or false/);
     expect(refused({ dial_in: { allowed_countries: ['ZZ'] } })).toMatch(/meetings\.dial_in\.allowed_countries must be/);
@@ -173,7 +191,12 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,
       'meetings.say_title': true,
+      'meetings.when_not_ready': 'join',
+      'meetings.few_entries_ok': false,
+      'meetings.greet_arrivals': true,
+      'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
+      'meetings.stance': 'auto',
       'meetings.dial_in.allowed_countries': 'own',
       'meetings.dial_in.settle_seconds': 8,
       'meetings.sync_minutes': 5,
@@ -185,9 +208,15 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.max_joins_per_day': 8,
       'meetings.max_concurrent_meetings': 1,
       'meetings.keep_days': 30,
+      'meetings.deaf_notice_seconds': 90,
+      'meetings.rejoin_seconds': 30,
       'meetings.opening_line': 'default',
       'meetings.display_name': 'default',
       'meetings.ai_clients_may_join': true,
+      'meetings.networking.intro_text': 'none',
+      'meetings.networking.intro_links': 'none',
+      'meetings.networking.intro_post': 'ask',
+      'meetings.networking.chat_invites': false,
     });
   });
 });

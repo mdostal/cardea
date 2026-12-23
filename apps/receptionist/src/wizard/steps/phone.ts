@@ -11,9 +11,10 @@
 // Cardea starts with the service (its address changes on every start, and the number is re-bound);
 // `own_url` is an https address of the operator's that already forwards here.
 import type { Answers } from '@cardea/conversation';
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import type { CountryCode } from 'libphonenumber-js';
 import { validateOwnUrl } from '../../tunnel/own-url.js';
 import { TUNNEL_PROVIDER_IDS, type TunnelProviderId } from '../../tunnel/port.js';
+import { homeCountry, internationalNumber, numberFormatHint } from '../number-format.js';
 import type { CoreWizardStep } from '../plan.js';
 
 export const PHONE_NUMBER_STEP_ID = 'phone_number';
@@ -37,23 +38,26 @@ export type NumberChoice = (typeof NUMBER_CHOICES)[number];
 
 const text = (value: Answers[string]): string => (typeof value === 'string' ? value.trim() : '');
 
-/** A number in international form, or `undefined` when `value` is not one. */
-export function normalisedNumber(value: string): string | undefined {
-  const parsed = parsePhoneNumberFromString(value.trim());
-  return parsed?.isValid() ? (parsed.number as string) : undefined;
+/**
+ * A number in international form, or `undefined` when `value` is not one. With `country`, a number
+ * written as at home (without "+" and the country code) is read in that country (PANT-2746).
+ */
+export function normalisedNumber(value: string, country?: CountryCode): string | undefined {
+  return internationalNumber(value, country);
 }
 
+// Short (PANT-2746, f19: nine of thirty simulated personas read the buying paragraph twice to learn
+// that empty means "pick from a list"), and saying that nothing is bought or charged here (f14).
 export const PHONE_NUMBER_STEP: CoreWizardStep = {
   id: PHONE_NUMBER_STEP_ID,
   title: 'Which number',
   help: [
-    'The number this receptionist answers, in international form like +15555550100.',
-    'To use a number the account already owns, type it. To buy one, leave this empty: after the',
-    'review Cardea shows the numbers it found with the monthly price the carrier reports, and buys',
-    'the one you pick only after you type it back.',
+    'Leave this empty to pick a new number from a list after the review. The list shows each',
+    'number’s monthly price, and nothing is bought until you pick one and type it back.',
+    'Already have a number with this phone company? Type it here.',
   ].join('\n'),
   fields: [
-    { name: PHONE_NUMBER_KEY, label: 'Number (empty: choose from a list)', kind: 'text', required: false },
+    { name: PHONE_NUMBER_KEY, label: 'Number (empty: pick one from a list later)', kind: 'text', required: false },
     {
       name: PHONE_BUY_KEY,
       label: 'How a script buys',
@@ -66,11 +70,26 @@ export const PHONE_NUMBER_STEP: CoreWizardStep = {
   ],
   check(answers) {
     const number = text(answers[PHONE_NUMBER_KEY]);
-    return number !== '' && normalisedNumber(number) === undefined
-      ? `${PHONE_NUMBER_KEY} is not a phone number in international form, like +15555550100.`
+    const home = homeCountry(answers);
+    return number !== '' && normalisedNumber(number, home) === undefined
+      ? `${PHONE_NUMBER_KEY} is not a phone number. ${numberFormatHint(home)}`
       : undefined;
   },
 };
+
+/**
+ * The number step for the carrier's number choice. After "Buy a new number" it asks nothing: the number is
+ * picked from a list after the review (PANT-3162, walkthrough #9). A script may still name one.
+ */
+export function phoneNumberStep(choice: Answers[string] | undefined): CoreWizardStep {
+  if (choice !== 'search_and_buy') return PHONE_NUMBER_STEP;
+  return {
+    ...PHONE_NUMBER_STEP,
+    fields: PHONE_NUMBER_STEP.fields.map((field) =>
+      field.name === PHONE_NUMBER_KEY ? { ...field, silent: true, default: '' } : field,
+    ),
+  };
+}
 
 /**
  * The numbers in `value` (separated by commas, semicolons or spaces between numbers), in international
@@ -78,43 +97,56 @@ export const PHONE_NUMBER_STEP: CoreWizardStep = {
  */
 export function existingNumbersFrom(
   value: Answers[string],
+  country?: CountryCode,
 ): { ok: true; numbers: string[] } | { ok: false; bad: string } {
   const numbers: string[] = [];
   for (const entry of text(value).split(/[,;\n]+/)) {
     const trimmed = entry.trim();
     if (trimmed === '') continue;
-    const e164 = normalisedNumber(trimmed);
+    const e164 = normalisedNumber(trimmed, country);
     if (e164 === undefined) return { ok: false, bad: trimmed };
     if (!numbers.includes(e164)) numbers.push(e164);
   }
   return { ok: true, numbers };
 }
 
-// Your existing numbers (s11-one-phone). Old lines the operator keeps giving out: after setup each is
-// listed with its forwarding steps, and `cardea numbers existing verify` proves it rings through. The
-// numbers are the operator's own and stay in the receptionist's file on this machine.
-export const EXISTING_NUMBERS_STEP: CoreWizardStep = {
-  id: EXISTING_NUMBERS_STEP_ID,
-  title: 'Your existing numbers',
-  help: [
-    'Numbers people already call you on (an old mobile, office or VoIP line), in international form,',
-    'separated by commas. Leave empty if there are none; add them later with cardea numbers existing add.',
-    'After setup, each one is listed with the steps to forward it to the receptionist’s number. To prove',
-    'it rings through, run cardea numbers existing verify with --from <your phone> and call the old number',
-    'from that phone. A line can be retired only after its test passes. To move a number to the',
-    'receptionist’s carrier instead, add it with --how port.',
-  ].join('\n'),
-  fields: [{ name: EXISTING_NUMBERS_KEY, label: 'Existing numbers (empty: none)', kind: 'text', required: false }],
-  check(answers) {
-    const parsed = existingNumbersFrom(answers[EXISTING_NUMBERS_KEY]);
-    if (!parsed.ok)
-      return `${EXISTING_NUMBERS_KEY}: one entry is not a phone number in international form, like +15555550100.`;
-    const own = normalisedNumber(text(answers[PHONE_NUMBER_KEY]));
-    return own !== undefined && parsed.numbers.includes(own)
-      ? `${EXISTING_NUMBERS_KEY} lists the receptionist's own number; list only the old lines that forward to it.`
-      : undefined;
-  },
-};
+// Keep your current number? (s11-one-phone; titled "Your existing numbers" before PANT-3162). Old
+// lines the operator keeps giving out: after setup each is listed with its forwarding steps, and
+// `cardea numbers existing verify` proves it rings through. The numbers are the operator's own and stay
+// in the receptionist's file on this machine.
+//
+// In plain words (PANT-2746, f24 and f43: eleven of thirty simulated personas stopped at the commands,
+// "port" and "VoIP"; seven were refused for a number typed as at home). The commands are listed after
+// setup, where they are run; the example is in the operator's own country.
+export function existingNumbersStep(country?: CountryCode): CoreWizardStep {
+  return {
+    id: EXISTING_NUMBERS_STEP_ID,
+    // Not "Your existing numbers": right after "Use a number the account already has" it read as the same
+    // question (PANT-3162, walkthrough #9).
+    title: 'Keep your current number? (optional)',
+    help: [
+      "For example, send your office line's calls on to the receptionist.",
+      'Numbers people already call you on, like an old mobile or your office line. Separate several with',
+      `commas, or leave this empty if there are none; you can add them later. ${numberFormatHint(country)}`,
+      'After setup, Cardea shows for each one how to send its calls on to the receptionist, and a test',
+      'call that proves it works. The numbers stay with your current phone company.',
+    ].join('\n'),
+    fields: [{ name: EXISTING_NUMBERS_KEY, label: 'Existing numbers (empty: none)', kind: 'text', required: false }],
+    check(answers) {
+      const home = homeCountry(answers);
+      const parsed = existingNumbersFrom(answers[EXISTING_NUMBERS_KEY], home);
+      if (!parsed.ok)
+        return `${EXISTING_NUMBERS_KEY}: "${parsed.bad}" is not a phone number. ${numberFormatHint(home)}`;
+      const own = normalisedNumber(text(answers[PHONE_NUMBER_KEY]), home);
+      return own !== undefined && parsed.numbers.includes(own)
+        ? `${EXISTING_NUMBERS_KEY} lists the receptionist's own number; list only the old lines that forward to it.`
+        : undefined;
+    },
+  };
+}
+
+/** The step with an example that names no country, for an answers document. */
+export const EXISTING_NUMBERS_STEP: CoreWizardStep = existingNumbersStep();
 
 export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   id: PUBLIC_ADDRESS_STEP_ID,
@@ -125,6 +157,8 @@ export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
     'Your phone company has to reach Cardea over the internet, and this machine has no public internet',
     'address of its own. With the free link, Cardea points your number at the new link each time it',
     'starts; Cloudflare does not promise it is always up. Not sure? Keep the free link.',
+    'If calls must never be missed, move later to your own web address; whoever runs your network can',
+    'set one up.',
   ].join('\n'),
   fields: [
     {
@@ -172,8 +206,9 @@ export function phoneIntentFrom(
   numberAnswers: Answers,
 ): { ok: true; intent: PhoneIntent } | { ok: false; reason: string } {
   const choice = NUMBER_CHOICES.find((candidate) => candidate === numberAnswers[NUMBER_CHOICE_FIELD]) ?? 'skip';
+  const home = homeCountry(answers);
   const typed = text(answers[PHONE_NUMBER_KEY]);
-  const e164 = typed === '' ? undefined : normalisedNumber(typed);
+  const e164 = typed === '' ? undefined : normalisedNumber(typed, home);
   const buy: PhoneBuy = answers[PHONE_BUY_KEY] === 'first_match' ? 'first_match' : 'named';
   if (choice === 'use_existing' && e164 === undefined) {
     return { ok: false, reason: `${PHONE_NUMBER_KEY} must name the number to use, in international form.` };
@@ -184,7 +219,7 @@ export function phoneIntentFrom(
       reason: `${PHONE_NUMBER_KEY} must name the number to buy, or ${PHONE_BUY_KEY} must be first_match; nothing is bought without one of them.`,
     };
   }
-  const existing = existingNumbersFrom(answers[EXISTING_NUMBERS_KEY]);
+  const existing = existingNumbersFrom(answers[EXISTING_NUMBERS_KEY], home);
   if (!existing.ok) {
     return { ok: false, reason: `${EXISTING_NUMBERS_KEY}: one entry is not a phone number in international form.` };
   }

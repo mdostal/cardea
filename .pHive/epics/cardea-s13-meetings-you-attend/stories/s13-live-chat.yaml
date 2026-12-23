@@ -1,0 +1,29 @@
+id: s13-live-chat
+epic: cardea-s13-meetings-you-attend
+title: Read Meet chat without speaking it
+status: done
+methodology: bdd
+depends_on:
+- s13-chat-import
+action_id: S13-M02
+# PANT-2761 shipped as .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-chat-live.yaml, which keeps the ticket (one story per ticket);
+# this S13 story restates it for the S13 plan (reconciled 2026-12-21, PANT-2783).
+shipped_as: .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-chat-live.yaml
+proof:
+- apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts
+- apps/receptionist/test/adapters/meet-browser/chat.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/live/takeover-phone.test.ts
+- apps/receptionist/test/operations/meetings-surfaces.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+description: Use the same storage key from an admitted browser and an operator-started observer bound to one
+  existing tab. The observer cannot join or control Chrome.
+acceptance_criteria:
+- Offline fixture — a remounted chat panel and a failed write. Retry visible lines and emit meeting.chat once
+  per committed insert. Missing panels leave caption polling intact. No message triggers speech or a model
+  request.
+- Live check — Compare joined and observer capture with an overlapping import and confirm isolation from a
+  second receptionist.
+references:
+- ../docs/plan.md

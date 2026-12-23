@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# One-command install for an operator who is not a developer (PANT-2745, persona finding f04).
+#
+#   curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
+#
+# It needs no Node, no git and no npm on the machine: it downloads Node 24 from nodejs.org (checked
+# against the release's SHASUMS256.txt) unless a Node 24.15 or newer is already there, downloads the
+# Cardea source as an archive, builds it in its own folder, puts a `cardea` command in $HOME/.local/bin and
+# starts the setup wizard. Run it again to update; your receptionists and keys are kept, because they
+# live in the instance home, never in the program folder. Nothing is installed system-wide and no
+# administrator password is asked for. macOS and Linux; on Windows, run it inside WSL.
+#
+# Options: --ref <branch or tag> (default main), --dir <program folder>, --no-setup, --no-path, --help.
+# Environment: CARDEA_INSTALL_DIR, CARDEA_INSTALL_REF, CARDEA_INSTALL_BIN (where the `cardea` command
+# goes), CARDEA_INSTALL_SOURCE (a local folder or archive URL instead of the GitHub archive).
+#
+# Everything runs inside main, called on the last line, so a download cut short runs nothing.
+set -euo pipefail
+
+NODE_MIN_MAJOR=24
+NODE_MIN_MINOR=15
+REPO_ARCHIVE=https://github.com/mdostal/cardea/archive
+NODE_DIST=https://nodejs.org/dist/latest-v24.x
+LAUNCHER_MARK='# cardea launcher written by scripts/install'
+
+say() { printf 'cardea install: %s\n' "$*"; }
+fail() {
+  printf 'cardea install: %s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  sed -n '2,16p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//' ||
+    true
+  printf 'usage: install [--ref <branch or tag>] [--dir <folder>] [--no-setup] [--no-path]\n'
+}
+
+node_is_new_enough() {
+  "$1" -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>${NODE_MIN_MAJOR}||(a===${NODE_MIN_MAJOR}&&b>=${NODE_MIN_MINOR})?0:1)" \
+    >/dev/null 2>&1
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d' ' -f1
+  else
+    fail 'needs sha256sum or shasum to check the Node download, and found neither'
+  fi
+}
+
+platform() {
+  local os arch
+  case "${CARDEA_INSTALL_UNAME_S:-$(uname -s)}" in
+  Darwin) os=darwin ;;
+  Linux) os=linux ;;
+  MINGW* | MSYS* | CYGWIN*) fail 'on Windows, install WSL (Microsoft Store, "Ubuntu") and run this command in its window' ;;
+  *) fail "this computer's system ($(uname -s)) is not supported; Cardea installs on macOS and Linux" ;;
+  esac
+  case "${CARDEA_INSTALL_UNAME_M:-$(uname -m)}" in
+  x86_64 | amd64) arch=x64 ;;
+  arm64 | aarch64) arch=arm64 ;;
+  *) fail "this processor ($(uname -m)) is not supported; Cardea installs on x64 and arm64" ;;
+  esac
+  printf '%s-%s\n' "$os" "$arch"
+}
+
+# Prints the bin directory of a Node 24.15+: the one on PATH, one installed here before, or a new
+# download into "$dir/node".
+ensure_node() {
+  local dir=$1 work=$2 plat name want got
+  if command -v node >/dev/null 2>&1 && node_is_new_enough node; then
+    dirname "$(command -v node)"
+    return
+  fi
+  if [ -x "$dir/node/bin/node" ] && node_is_new_enough "$dir/node/bin/node"; then
+    printf '%s\n' "$dir/node/bin"
+    return
+  fi
+  plat=$(platform)
+  say "downloading Node ${NODE_MIN_MAJOR} for $plat from nodejs.org" >&2
+  curl -fsSL "$NODE_DIST/SHASUMS256.txt" -o "$work/SHASUMS256.txt" ||
+    fail "could not reach nodejs.org; check the internet connection and run the command again"
+  name=$(awk -v suffix="-$plat.tar.gz" '{ n = $2; if (substr(n, length(n) - length(suffix) + 1) == suffix && n ~ /^node-v[0-9.]+-/) print n }' \
+    "$work/SHASUMS256.txt" | head -n 1)
+  [ -n "$name" ] || fail "nodejs.org lists no Node ${NODE_MIN_MAJOR} for $plat"
+  want=$(awk -v n="$name" '$2 == n { print $1 }' "$work/SHASUMS256.txt")
+  curl -fsSL "$NODE_DIST/$name" -o "$work/$name" || fail "could not download $name from nodejs.org"
+  got=$(sha256_of "$work/$name")
+  [ "$got" = "$want" ] || fail "the Node download does not match its checksum; nothing was installed, run the command again"
+  rm -rf "$work/node"
+  mkdir -p "$work/node"
+  tar -xzf "$work/$name" -C "$work/node" --strip-components=1
+  node_is_new_enough "$work/node/bin/node" || fail "the downloaded Node is older than ${NODE_MIN_MAJOR}.${NODE_MIN_MINOR}"
+  rm -rf "$dir/node"
+  mv "$work/node" "$dir/node"
+  printf '%s\n' "$dir/node/bin"
+}
+
+# Unpacks the Cardea source into "$1": a local folder, an archive URL, or the GitHub archive of the ref.
+fetch_source() {
+  local into=$1 ref=$2 work=$3 source=${CARDEA_INSTALL_SOURCE:-}
+  mkdir -p "$into"
+  if [ -n "$source" ] && [ -d "$source" ]; then
+    tar -C "$source" --exclude=.git --exclude=node_modules -cf - . | tar -C "$into" -xf -
+    return
+  fi
+  if [ -z "$source" ]; then
+    case "$ref" in
+    v[0-9]*) source="$REPO_ARCHIVE/refs/tags/$ref.tar.gz" ;;
+    *) source="$REPO_ARCHIVE/refs/heads/$ref.tar.gz" ;;
+    esac
+  fi
+  say "downloading Cardea ($ref)"
+  curl -fsSL "$source" -o "$work/cardea.tar.gz" ||
+    fail "could not download Cardea from $source; check the internet connection and run the command again"
+  tar -xzf "$work/cardea.tar.gz" -C "$into" --strip-components=1
+}
+
+write_launcher() {
+  local bin=$1 node=$2 app=$3 target="$1/cardea"
+  mkdir -p "$bin"
+  if [ -e "$target" ] && ! grep -qF "$LAUNCHER_MARK" "$target" 2>/dev/null; then
+    fail "$target exists and was not written by this installer; move it aside and run the command again"
+  fi
+  {
+    printf '#!/usr/bin/env bash\n%s\n' "$LAUNCHER_MARK"
+    printf 'exec %q %q "$@"\n' "$node/node" "$app/apps/receptionist/dist/cli/main.js"
+  } >"$target.tmp"
+  chmod 0755 "$target.tmp"
+  mv "$target.tmp" "$target"
+}
+
+# Adds the bin folder to PATH in the shell's startup file, once.
+add_to_path() {
+  local bin=$1 file line
+  case ":$PATH:" in *":$bin:"*) return 0 ;; esac
+  case "${SHELL:-}" in
+  */zsh) file="$HOME/.zshrc" ;;
+  */bash) file="$HOME/.bashrc" ;;
+  *) file="$HOME/.profile" ;;
+  esac
+  line="export PATH=\"$bin:\$PATH\"  # cardea"
+  if ! grep -qF "$line" "$file" 2>/dev/null; then
+    printf '\n%s\n' "$line" >>"$file"
+    say "added $bin to PATH in $file (new terminal windows pick it up)"
+  fi
+}
+
+main() {
+  local ref=${CARDEA_INSTALL_REF:-main}
+  local dir=${CARDEA_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/cardea-app}
+  local bin=${CARDEA_INSTALL_BIN:-$HOME/.local/bin}
+  local setup=1 path=1
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --ref) [ $# -ge 2 ] || fail '--ref needs a branch or tag'; ref=$2; shift 2 ;;
+    --dir) [ $# -ge 2 ] || fail '--dir needs a folder'; dir=$2; shift 2 ;;
+    --no-setup) setup=0; shift ;;
+    --no-path) path=0; shift ;;
+    -h | --help) usage; return 0 ;;
+    *) usage >&2; exit 2 ;;
+    esac
+  done
+  [ -n "${HOME:-}" ] || fail 'HOME is not set'
+  [ "$(id -u)" != 0 ] || fail 'run this as yourself, not as root or with sudo'
+  command -v curl >/dev/null 2>&1 || fail 'needs curl, which is missing on this computer'
+  command -v tar >/dev/null 2>&1 || fail 'needs tar, which is missing on this computer'
+  platform >/dev/null
+  if [ -e "$bin/cardea" ] && ! grep -qF "$LAUNCHER_MARK" "$bin/cardea" 2>/dev/null; then
+    fail "$bin/cardea exists and was not written by this installer; move it aside and run the command again"
+  fi
+
+  umask 022
+  mkdir -p "$dir"
+  dir=$(cd "$dir" && pwd -P)
+  # Global, so the exit trap still sees it after main returns.
+  work=$(mktemp -d "$dir/.install.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+
+  local node_bin
+  node_bin=$(ensure_node "$dir" "$work")
+  export PATH="$node_bin:$PATH"
+  say "using Node $(node --version)"
+
+  # Build into a new folder; the working install is replaced only once the build has passed.
+  fetch_source "$work/app" "$ref" "$work"
+  say 'building Cardea (a few minutes the first time)'
+  (cd "$work/app" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build) ||
+    fail 'the build failed; the previous install, if any, is unchanged'
+  rm -rf "$dir/app.old"
+  if [ -d "$dir/app" ]; then mv "$dir/app" "$dir/app.old"; fi
+  mv "$work/app" "$dir/app"
+  rm -rf "$dir/app.old"
+
+  write_launcher "$bin" "$node_bin" "$dir/app"
+  if [ "$path" = 1 ]; then add_to_path "$bin"; fi
+  say "installed: $("$bin/cardea" --version)"
+  say "the cardea command is $bin/cardea"
+
+  if [ "$setup" = 1 ] && (: </dev/tty) 2>/dev/null; then
+    say 'starting the setup wizard'
+    "$bin/cardea" setup </dev/tty || fail "setup stopped; run \"$bin/cardea setup\" to go on"
+    say "done. Start Cardea with: $bin/cardea start"
+  else
+    say "next: run \"$bin/cardea setup\" to set up your receptionist"
+  fi
+}
+
+main "$@"

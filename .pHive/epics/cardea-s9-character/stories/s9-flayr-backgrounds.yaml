@@ -1,0 +1,17 @@
+id: s9-flayr-backgrounds
+epic: cardea-s9-character
+title: "Import approved Flayr meeting backgrounds and use the selected one on the meeting camera"
+status: done
+ticket: PANT-3019
+proof:
+- apps/receptionist/test/adapters/character-flayr-backgrounds.test.ts
+description: |
+  Shipped as PANT-3019 (pull request #324) without a story file of its own; written after the
+  fact by PANT-3257 (the PANT-2783 retry) so the record names the ticket and the test that
+  proves it. Scope is .pHive/pant-3019.md: the Flayr adapter imports only approved, unblocked
+  background scenes, keeps them apart from hero and layer tags, checks declared dimensions
+  against the downloaded image, caps download attempts, writes to generated paths, and hands
+  the selected background to the meeting camera, falling back when it is revoked. The live
+  check on a controlled Meet track after Flayr deploys is not part of this proof.
+acceptance_criteria:
+- "The tests under proof, added by PANT-3019, pass in scripts/verify."

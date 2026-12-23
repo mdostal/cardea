@@ -1,0 +1,14 @@
+id: s11-live-checks-ledger
+epic: cardea-s11-install-and-launch
+title: "Ledger of live checks and an honest release gate"
+status: done
+ticket: PANT-2782
+proof:
+- test/scripts/docs-check.test.ts
+- test/scripts/pack.test.ts
+- test/scripts/release-gate.test.ts
+description: |
+  Shipped as PANT-2782 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2782, pass in scripts/verify."

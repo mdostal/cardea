@@ -88,7 +88,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | --- | --- |
 | Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
-| Calls and messages | `calls.list`, `calls.show`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
+| Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
 | Character | `character.gallery`, `character.voices`, `character.sample`; `character.place` as a request only |
 | Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
@@ -100,6 +100,8 @@ What a browser session can never do:
 - **Take or return a secret.** `receptionist.add` and `settings.wizard` refuse a protected answer from a browser, inline or as a `_FILE` path, before it is used or stored. No operation returns one.
 - **Handle tokens.** `token.rotate` and every other `admin` operation answers `403` `approval_required`; the rest of the operations not listed above answer `403` `forbidden`.
 - **Leave the operator listener.** The public listener has none of these routes, and `/mcp` refuses a browser session.
+
+A phone is a browser session too: there is no `devices.*` operation and no pairing over the API or MCP (`ui pair` stays terminal only, by its exclusion in `apps/receptionist/src/operations/exclusions.ts`). `ui.sessions.list` shows for each session `installed` (reported by the app when it signed in, display only) and `push` (whether a push subscription exists; the subscription itself is never returned). `ui.sessions.revoke`, and a session's expiry, delete its push subscription in the same write.
 
 The guards above apply to each of these calls and to the stream: Host, `Origin` and `Sec-Fetch-Site`, JSON only, the rate limit, and a fresh look at the session record on every request. A session that reaches every receptionist of the install may add one with the wizard and then reaches it too; a session limited to some may not add any.
 
@@ -113,7 +115,10 @@ Each operation reads only the named receptionist's own file (D10).
 | `messages.show` | `cardea messages show <slug> <id>` | `read_sensitive` | One message |
 | `messages.mark_read` | `cardea messages read <slug> <id>` | `write` | `read_at` and whether this call changed it; the first change writes a `message_read` audit row |
 | `calls.list` | `cardea calls list <slug>` | `read` | Calls, newest first: ids, times, channel, runtime and model ids, outcome, the message id, recording state, `recording_mode` (`audio` or `transcript_only`) and `vouched_by` (`channel` when the channel vouched for the caller, `terminal` when the operator did with `cardea talk --vouched`, null for a claim) |
+| `usage.list` | `cardea usage list <slug> [--limit <n>]` | `read` | Finished calls and meetings, newest first, each with its usage facts per adapter: carrier and STT time in `ms`, TTS `chars`, model `input_tokens` and `output_tokens`. Amounts only, no prices ([usage](usage.md)) |
 | `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters and `recording_mode`; with `read_sensitive`, also its summary, transcript and the carrier's audio recording ids |
+| `calls.judge` | `cardea calls judge <id> [--slug <slug>]` | `read_sensitive`, `write` | Scores a finished call from 0 to 100 with the model set as `judge.model`, and keeps the score ([scorecard](scorecard.md)). It sends the transcript and notes to that model. Quotes and reasons are under `untrusted` |
+| `calls.score` | `cardea calls score <id> [--slug <slug>]` | `read_sensitive` | The kept score (or null), beside your own review and another note-taker's notes when there are any |
 | `calls.recording.stop` | `cardea calls recording-stop <slug> <session-id>` | `write`, with a confirmation (`--yes` on the CLI) | Stops the recording of a live call (`docs/recording.md`): `recording: "stopped"` and whether this call changed it. A call that is not live fails with `call_not_live` |
 | `calls.recording.start` | `cardea calls recording-start <slug> <session-id>` | `write`, with a confirmation; not on MCP | Speaks the recording announcement to the caller, then starts the audio recording of a live call: `recording: "recording"`. Refused once the caller asked to stop, and where the channel cannot record audio |
 
@@ -142,6 +147,9 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 | `knowledge.search` | `cardea knowledge search <slug> <words> [--limit n]` | `read_sensitive` | Entries whose title or text holds the words, matched as plain words (default 10, at most 20) |
 | `knowledge.remove` | `cardea knowledge remove <slug> <id>` | `write`, with a confirmation | `removed`; a public entry stops being heard |
 | `knowledge.import` | `cardea knowledge import <slug> <file> [--dry-run] [--prune]` | `write`; approval-required when the file holds a public entry, confirmed with `--prune` | The plan or the result: ids `added`, `updated`, `unchanged`, `removed` and `made_public`. The whole file is checked first ([knowledge.md](knowledge.md#the-import-file)) |
+| `knowledge.draft` | `cardea knowledge draft <slug> --from <url or file>` | `write` | A private list of proposed public entries, each with its source line. `from` is an `https` address, or `{ name, text }` of a file. The page's text is outside data and comes back in `untrusted` ([knowledge.md](knowledge.md#drafting-entries-from-your-own-page)) |
+| `knowledge.drafts` | `cardea knowledge drafts <slug>` | read; `read_sensitive` | The list that waits for approval, or none |
+| `knowledge.approve` | `cardea knowledge approve <slug> <draft> [--except <numbers>] [--answering]` | `write`; always approval-required | The ids published. `draft` names the exact list; `answering` also switches on answering |
 | `contacts.add` | `cardea contacts add <slug> [--kind] --name <name> [--email] [--phone] [--domain]` | `write` | The contact and whether it was `created`; an existing contact with one of the keys is returned unchanged |
 | `contacts.show` | `cardea contacts show <slug> (--email \| --phone \| --domain)` | `read_sensitive` | One contact with its keys and relations, each with `status` `current`, `ended` or `future` |
 | `contacts.find` | `cardea contacts find <slug> [--email] [--phone] [--domain] [--name <words>]` | `read_sensitive` | The contacts found |
@@ -269,7 +277,7 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 | `channels.audience` | `cardea channels audience <slug> <adapter> operator_only\|guests` | approval-required to `guests`; confirmed to `operator_only`; `admin` | Widening to `guests` only creates a pending approval, whatever `confirm` says. Narrowing runs with `confirm` equal to its description |
 | `channels.disconnect` | `cardea channels disconnect <slug> <adapter>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description: open sessions finish, then the entry, its secrets and its route binding are removed |
 
-`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing`, `memory.mention_first` and `chattiness` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval. `chattiness` is protected because it changes the fixed rules text (D41). The `persona.*` keys (`persona.offers.add`, `persona.offers.remove`, `persona.fillers`, `persona.examples.add`, `persona.examples.remove`, `persona.department`, `persona.purpose`, PANT-3003) are protected too, because callers hear their text ([screening.md](screening.md#what-can-you-do)).
+`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing`, `memory.mention_first`, `brain.model`, `judge.model` and `chattiness` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval. `chattiness` is protected because it changes the fixed rules text (D41). The `persona.*` keys (`persona.offers.add`, `persona.offers.remove`, `persona.fillers`, `persona.examples.add`, `persona.examples.remove`, `persona.department`, `persona.purpose`, PANT-3003) are protected too, because callers hear their text ([screening.md](screening.md#what-can-you-do)).
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 
@@ -298,30 +306,46 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All eighteen are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) needs full MCP scope. On MCP, `meetings.list`, `meetings.show` and `meetings.chat.list` are on every scope, `meetings.chat.live` needs write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.decline`, `meetings.leave` and `meetings.open` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-two are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report` and `meetings.fallback.dismiss` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
-| `meetings.list` | `cardea meetings list <slug>` | read; `read` | Each meeting: times, state, reason, platform and way in. Title and organiser are outside data and come back in `untrusted` |
+| `meetings.list` | `cardea meetings list <slug>` | read; `read` | Each meeting: times, state, reason, platform and way in, and in `missing` what the receptionist still lacks for one that is to come. Title and organiser are outside data and come back in `untrusted` |
 | `meetings.show` | `cardea meetings show <slug> <id>` | read; `read` | The same with the history of its states. The link and the number are masked |
 | `meetings.sync` | `cardea meetings sync <slug>` | plain; `write` | Reads the calendar now, in the service that serves the API, and returns when it was read, whether it was complete and how many meetings are in each state. No word of an invitation is in the answer. Asked again within ten seconds, it returns the same answer without reading |
 | `meetings.open` | `cardea meetings open <slug> <id>` | read; `read_sensitive`; not on MCP | The link, or the number and digits, in `untrusted`; null once they are deleted |
 | `meetings.approve` | `cardea meetings approve <slug> <id>` | confirmed (`--yes` on the CLI); `write` | Runs with `confirm` equal to its description. On MCP, allowed when `meetings.ai_clients_may_join` is true |
 | `meetings.decline` | `cardea meetings decline <slug> <id>` | confirmed; `write`; not on MCP | Runs with `confirm` equal to its description; the link is deleted |
 | `meetings.join` | `cardea meetings join <slug> [--from <file>]` | confirmed; `write` | Joins now, in the service that serves the API. `way_in` is the link, or the number and digits; the description to confirm names only the platform or the number. On MCP, allowed when `meetings.ai_clients_may_join` is true |
+| `meetings.admit` | `cardea meetings admit <slug> <name> [--id <id>] [--deny or --expect]` | confirmed, `write`, excluded from MCP | Admit, deny or allow one future knock |
 | `meetings.leave` | `cardea meetings leave <slug> <id> [--handed-over]` | plain; `write`; not on MCP | Leaves now; asking again changes nothing |
 | `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed, and what it needs is started, at the terminal by the person who runs `cardea approve <id>` |
 | `meetings.joiners.remove` | `cardea meetings joiners remove <slug> <adapter>` | confirmed; `admin` | Runs with `confirm` equal to its description; its secrets are deleted |
 | `meetings.chat.import` | `cardea meetings chat import <slug> <file> [--meeting <id> \| --title <title> --date <day>] [--format <format>] [--time-zone <zone>] [--dry-run]` | confirmed (not for a dry run); `write` | `chat` is `{ name, text }` (on the CLI a file, or `-` for what is piped in), at most 1 MB; the API takes a request of up to 3 MB for it. Answers with counts and the first five messages, whose authors and words are under `untrusted`. The description to confirm names the file and the meeting, never a word of the chat |
 | `meetings.chat.list` | `cardea meetings chat list <slug> <id> [--limit <n>] [--after <seq>]` | read; `read` | A meeting's chat in order: id, number, source (`import` or `live`) and time; every author and message under `untrusted`. `next` is the `after` of the next page |
 | `meetings.chat.live` | `cardea meetings chat live <slug> <id> --panel <file>` | write; `write` | Store a [Meet panel batch](live-meet-chat.md). The JSON object in the file (API and MCP field `panel`) holds `room` (Meet code) and `messages` (1–20 objects with `author`, `text` and UTC ISO `at`). Returns `added` |
+| `meetings.capture.start` | `cardea meetings capture start <slug> <id> [--notice <chat\|aloud>] [--tracks <room_and_mic\|mic>] [--source <auto\|pipewire\|pulse>]` | confirmed (`--yes` on the CLI); `write`; not on MCP | [Local capture](meetings.md#local-capture-on-your-own-machine), in the service that serves the API. Room audio is refused without `notice` (how you told everyone) and after an objection or a removal; `mic` is your own voice notes. Returns when the notice was recorded, always before the first sample, and `audio_kept: false` |
+| `meetings.capture.stop` | `cardea meetings capture stop <slug> <id> [--reason <done\|objection\|removed>]` | plain; `write` | Closes both tracks. After `objection` or `removed`, room audio of that meeting is never captured again. Asking again changes nothing |
+| `meetings.capture.status` | `cardea meetings capture status <slug> <id> [--limit <n>]` | read; `read` | Whether it is capturing, the notice, how it stopped, whether room audio is off for good, the line to give, and the latest segments: track, speaker (`operator`, `unknown` or `named`), with the name and words under `untrusted` |
+| `meetings.fallback.report` | `cardea meetings fallback report <slug> <id> [--what <removed\|not_invited>]` | plain; `write` | [The notetaker fallback](meetings.md#when-the-notetaker-is-out): the notetaker is out of this meeting. `removed` (the default) counts as an objection, so room audio of that meeting is refused from then on. The first signal of a meeting sends the offer to your channels once; the output carries it in `offer` and `offered`. Opens nothing |
+| `meetings.fallback.dismiss` | `cardea meetings fallback dismiss <slug> <id>` | plain; `write` | No local capture of this meeting. An objection stays. Refused when there is no offer |
+| `meetings.fallback.status` | `cardea meetings fallback status <slug> <id>` | read; `read` | The first signal, whether it was an objection, when the offer was made, its answer (`voice_notes`, `capture` or `dismissed`) and the offer while it stands |
+| `meetings.mode` | `cardea meetings mode <slug> <id> <networking\|standard>` | confirmed for `networking` (`--yes` on the CLI); `write` | Sets the mode of a held, scheduled, joining or running meeting ([networking-mode.md](networking-mode.md)). Returns `changed` |
+| `meetings.intro.approve` | `cardea meetings intro approve <slug> <id>` | plain; `write`; not on MCP | Posts the intro waiting for you in that meeting, in the service that is in it. Returns `posted` |
+| `meetings.intro.decline` | `cardea meetings intro decline <slug> <id>` | plain; `write`; not on MCP | The waiting intro is not posted, and that room is not asked again |
 | `meetings.contacts.extract` | `cardea meetings contacts extract <slug> <id>` | confirmed; `write` | Extract drafts with the configured model |
 | `meetings.contacts.list` | `cardea meetings contacts list <slug> <id> [--offset <n>]` | read; `read_sensitive` | Review sources and possible updates under `untrusted` |
 | `meetings.contacts.approve` | `cardea meetings contacts approve <slug> <id> <contact>` | confirmed; `write` | Mark approved without sending |
 | `meetings.contacts.reject` | `cardea meetings contacts reject <slug> <id> <contact>` | confirmed; `write` | Mark rejected |
 | `meetings.contacts.edit` | `cardea meetings contacts edit <slug> <id> <contact> <field> --from <file>` | confirmed; `write` | Correct a field and hold again |
+| `meetings.followup.build` | `cardea meetings followup build <slug> <id>` | confirmed; `write` | Builds the [follow-up packet](meeting-contacts.md#the-follow-up-packet-pant-2767) with the configured model; returns counts only. Writes nothing to the contacts outbox and sends nothing |
+| `meetings.followup.show` | `cardea meetings followup show <slug> <id>` | read; `read_sensitive` | The packet best fit first; names, quotes, segment texts and suggested lines under `untrusted` |
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
+
+## Room sound
+
+`room_sound.show`, `room_sound.set` and `room_sound.add` are on all three surfaces. `room_sound.add` reads a file on the operator's machine and is approval-required. See [room-sound.md](room-sound.md).
 
 ## Character voices
 
@@ -382,10 +406,11 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
 
 ## Approval-required operations and `cardea approve`
 
-Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, letting callers hear more in answers (`settings.rules.set`), putting the caller's words in notices (`notices.include_summary`), linking a chat account to a phone contact (`contacts.identities.link`), letting another agent in or giving it a new token (`a2a.peers.add`, `a2a.peers.rotate`), letting people do that themselves (`identity.self_pairing`), letting the receptionist bring up an earlier conversation by itself (`memory.mention_first`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
+Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, letting callers hear more in answers (`settings.rules.set`), putting the caller's words in notices (`notices.include_summary`), linking a chat account to a phone contact (`contacts.identities.link`), letting another agent in or giving it a new token (`a2a.peers.add`, `a2a.peers.rotate`), letting people do that themselves (`identity.self_pairing`), letting the receptionist bring up an earlier conversation by itself (`memory.mention_first`), choosing or changing the background brain's model (`brain.model`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
-- List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).
+- List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY, displays a fresh short code with the pending request, and requires the operator to type that code back before the change takes effect — D93). Wrong or missing input and non-terminal use leave the change unapplied. A script controlling the terminal (such as through a pseudo-terminal) can read and return the code too, so this check cannot prove a human is present. `cardea refuse <id>` refuses one at the terminal: nothing it asked for happens.
+- A pending approval may hold protected values given with the request (today only a new receptionist's calendar link from the browser setup). They are kept apart from the approval's input and summary, handed to the operation when it is approved, and deleted when it is approved, refused or expires; no answer, log or event shows them.
 - Approval storage and decision handling sit behind `ApprovalsPort` (`apps/receptionist/src/control/approvals/port.ts`): standalone mode uses the terminal implementation, and Pantheon mode can plug in Consus later.
 
 ## Exclusion list
@@ -400,13 +425,18 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `token show` | Prints or writes the operator credential; terminal-only so credentials never cross HTTP. | Prints a credential; a token must never pass through a model or MCP client context. |
 | `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
 | `approve` | Safety-critical approvals must be confirmed by a human at an interactive TTY (D41). | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
+| `refuse` | Turning a pending approval down is the same human decision, made at the same interactive TTY (D41). | An LLM or MCP client must never decide its own pending safety-critical change (D41). |
 | `talk --vouched` (a flag of `cardea talk`, not an operation) | Vouching for a typed caller opens that caller's memory card; only the operator at the terminal may, as for an approval (D41). No operation input takes a vouched identity, so `talk.start` refuses one. | A model client must never claim a verified identity for a caller: caller text could mislead it into reading or writing someone's memory (D38). |
 | `receptionist.release` (no CLI command, no MCP tool) | Not excluded there. It is the step `cardea receptionist remove` asks of the running service, which holds the live calls; it does nothing for a receptionist that is not already being removed. | It ends live calls; only an approved removal calls it, never an AI client. |
 | `calls.live.say`, `calls.live.take`, `calls.live.forward` (MCP only) | Not excluded there. | A live call is steered by a person; an AI client can be misled by caller text. |
 | `calls.recording.start` (MCP only) | Not excluded there. | Whether a person is recorded is decided by a person. An AI client can stop a recording. |
 | `meetings.decline` (MCP only) | Not excluded there. | Declining or dismissing a meeting is a person decision; an AI client stays out of it. |
+| `meetings.intro.approve` (MCP only) | Not excluded there. | It posts into a meeting in the operator's name; that is the operator's word, never an AI client's. |
+| `meetings.intro.decline` (MCP only) | Not excluded there. | It answers an ask made of the operator; an AI client stays out of it. |
+| `meetings.admit` (MCP only) | Available on the CLI and API. | Only the operator decides who comes in. |
 | `meetings.leave` (MCP only) | Not excluded there. | A live meeting is steered by a person; an AI client can be misled by what is said in it. |
 | `meetings.open` (MCP only) | Not excluded there. | It returns the way into a private meeting, which a misled client could pass on. |
+| `meetings.capture.start` (MCP only) | Not excluded there: the operator starts local capture on the CLI, the operator API and the app. | Local capture opens the room audio of a meeting only after the operator confirms and says they told everyone (D97); an AI client could claim a notice nobody gave. |
 
 ## Environment variables
 

@@ -3,7 +3,11 @@
   "DIAL_DIGITS_PATTERN": "/^[0-9*#,w]{1,64}$/",
   "FALLBACK_FAILURES": [
     "unreachable",
-    "provider_error"
+    "provider_error",
+    "chrome_missing",
+    "no_display",
+    "profile_in_use",
+    "no_voice"
   ],
   "JoinFailureSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11,7 +15,11 @@
     "enum": [
       "unreachable",
       "bad_target",
-      "provider_error"
+      "provider_error",
+      "chrome_missing",
+      "no_display",
+      "profile_in_use",
+      "no_voice"
     ]
   },
   "JoinRefusalSchema": {
@@ -40,14 +48,22 @@
                 "type": "object",
                 "properties": {
                   "onState": {},
+                  "onPeople": {},
                   "close": {},
+                  "pauseRoomSound": {},
                   "kind": {
                     "type": "string",
                     "const": "text"
                   },
                   "onUtterance": {},
+                  "pcm": {},
+                  "listen": {},
                   "speak": {},
-                  "interrupt": {}
+                  "interrupt": {},
+                  "onRoom": {},
+                  "sendChat": {},
+                  "canEndForAll": {},
+                  "onHearing": {}
                 },
                 "required": [
                   "onState",
@@ -62,7 +78,9 @@
                 "type": "object",
                 "properties": {
                   "onState": {},
+                  "onPeople": {},
                   "close": {},
+                  "pauseRoomSound": {},
                   "kind": {
                     "type": "string",
                     "const": "runtime"
@@ -122,7 +140,11 @@
             "enum": [
               "unreachable",
               "bad_target",
-              "provider_error"
+              "provider_error",
+              "chrome_missing",
+              "no_display",
+              "profile_in_use",
+              "no_voice"
             ]
           }
         },
@@ -164,15 +186,42 @@
       "max_minutes",
       "silent",
       "asked_to_leave",
+      "asked_to_end",
       "operator",
       "handed_over",
       "not_admitted",
       "cancelled",
       "drain",
+      "room_failed",
       "removed",
       "ended",
       "lost"
     ]
+  },
+  "MeetingAudioMetricSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "fallback": {
+        "type": "string",
+        "enum": [
+          "capture_failed",
+          "no_audio",
+          "stt_failed",
+          "stt_unavailable",
+          "no_utterance"
+        ]
+      },
+      "replyMs": {
+        "type": "number",
+        "minimum": 0
+      },
+      "bargeMs": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
   },
   "MeetingEndSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -275,14 +324,22 @@
         "type": "object",
         "properties": {
           "onState": {},
+          "onPeople": {},
           "close": {},
+          "pauseRoomSound": {},
           "kind": {
             "type": "string",
             "const": "text"
           },
           "onUtterance": {},
+          "pcm": {},
+          "listen": {},
           "speak": {},
-          "interrupt": {}
+          "interrupt": {},
+          "onRoom": {},
+          "sendChat": {},
+          "canEndForAll": {},
+          "onHearing": {}
         },
         "required": [
           "onState",
@@ -297,7 +354,9 @@
         "type": "object",
         "properties": {
           "onState": {},
+          "onPeople": {},
           "close": {},
+          "pauseRoomSound": {},
           "kind": {
             "type": "string",
             "const": "runtime"
@@ -353,7 +412,9 @@
     "type": "object",
     "properties": {
       "onState": {},
+      "onPeople": {},
       "close": {},
+      "pauseRoomSound": {},
       "kind": {
         "type": "string",
         "const": "runtime"
@@ -374,14 +435,22 @@
     "type": "object",
     "properties": {
       "onState": {},
+      "onPeople": {},
       "close": {},
+      "pauseRoomSound": {},
       "kind": {
         "type": "string",
         "const": "text"
       },
       "onUtterance": {},
+      "pcm": {},
+      "listen": {},
       "speak": {},
-      "interrupt": {}
+      "interrupt": {},
+      "onRoom": {},
+      "sendChat": {},
+      "canEndForAll": {},
+      "onHearing": {}
     },
     "required": [
       "onState",
@@ -391,5 +460,6 @@
       "speak",
       "interrupt"
     ]
-  }
+  },
+  "UNNAMED_SPEAKER": "Participant"
 }

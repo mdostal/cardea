@@ -1,0 +1,29 @@
+id: s13-networking
+epic: cardea-s13-meetings-you-attend
+title: Introduce the operator once per invited room
+status: done
+methodology: bdd
+depends_on:
+- s13-live-chat
+- s13-breakouts
+- s13-review-contacts
+action_id: S13-M09
+# PANT-2766 shipped as .pHive/epics/cardea-s10-live-meetings/stories/s10-networking-mode.yaml, which keeps the ticket (one story per ticket);
+# this S13 story restates it for the S13 plan (reconciled 2026-12-21, PANT-2783).
+shipped_as: .pHive/epics/cardea-s10-live-meetings/stories/s10-networking-mode.yaml
+proof:
+- apps/receptionist/test/meetings/networking/intro.test.ts
+- apps/receptionist/test/meetings/networking/live.test.ts
+- apps/receptionist/test/meetings/networking/store.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
+- apps/receptionist/test/adapters/meet-browser/chat-write.test.ts
+description: Choose networking per meeting. Protect intro text, links, intro_post and chat_invites under D41.
+  Harvest contacts as drafts afterwards.
+acceptance_criteria:
+- Offline fixture — repeated invitations, hostile links, a room change and rejoin. Standard mode stays silent.
+  Default networking asks on a qualifying caption only. A pending ask expires after ten minutes, a move or
+  departure. Claim before asking. Post only approved install content once even after rejoining.
+- Live check — Approve in the main room, decline in a breakout and return. Count one post total and inspect
+  held contacts.
+references:
+- ../docs/plan.md

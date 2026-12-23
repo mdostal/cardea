@@ -1,0 +1,232 @@
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
+import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
+import { OVH, regions, serviceName } from '../../adapters/host/ovh-us.js';
+import { rentSummary } from '../../where/rental.js';
+import { OperationError } from '../registry.js';
+import type { Operation, OperationContext } from '../types.js';
+import { slugField } from './fields.js';
+
+export { HOST_CAPABILITY } from '../../adapters/planned.js';
+
+const surfaces = { cli: true, api: true, mcp: true };
+const location = {
+  provider: z.enum([OVH, HETZNER, IONOS]).default(OVH),
+  region: z.union([z.enum(regions), code, ionosLocation]).default(regions[0]),
+};
+const quoteInput = z.strictObject(location);
+const offer = z.strictObject({
+  ...location,
+  plan: z.union([z.literal('VPS-2'), code, cubePlan]).default('VPS-2'),
+  monthlyUsd: z.string().regex(/^\d{1,5}\.\d{2}$/),
+});
+const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
+const rentInput = offer
+  .extend({ slug: slugField, sshKey: resourceId.optional() })
+  .refine(
+    (v) =>
+      v.provider === HETZNER
+        ? v.sshKey !== undefined && code.safeParse(v.plan).success && code.safeParse(v.region).success
+        : v.provider === IONOS
+          ? v.sshKey === undefined && ionosLocation.safeParse(v.region).success && v.plan !== 'VPS-2'
+          : v.sshKey === undefined && v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
+    'Check provider, region, plan and SSH key ID.',
+  );
+const serviceId = z.union([serviceName, resourceId, datacenterId]);
+const rentOutput = z.strictObject({
+  order: z.number(),
+  service: serviceId.optional(),
+  installed: z.boolean(),
+  lines: z.array(z.string()),
+});
+const target = z
+  .strictObject({ provider: location.provider, service: serviceId })
+  .refine((v) =>
+    v.provider === HETZNER
+      ? resourceId.safeParse(v.service).success
+      : v.provider === IONOS
+        ? datacenterId.safeParse(v.service).success
+        : serviceName.safeParse(v.service).success,
+  );
+const inspection = z.strictObject({ service: serviceId, state: z.string() });
+const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
+const tokenField = { name: 'ovhAccessToken', label: 'OVH US OAuth access token', required: true };
+const projectToken = { name: 'hetznerToken', label: 'Hetzner Cloud project token', required: true };
+const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
+function field(provider: string) {
+  return provider === HETZNER ? projectToken : provider === IONOS ? ionosToken : tokenField;
+}
+const protectedCall = {
+  surfaces,
+  scopes: ['admin'],
+  class: 'approval_required',
+  mutates: true,
+  terminalSecrets: ({ provider }: { provider: string }) => [field(provider)],
+  terminalHelp: ({ provider }: { provider: string }) =>
+    provider === HETZNER
+      ? 'Use a Hetzner project token. Cardea does not save it.'
+      : provider === IONOS
+        ? 'Use an IONOS Cloud API token with access to the contract. Cardea does not save it.'
+        : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
+} as const;
+
+function adapterFor(ctx: OperationContext, provider: string) {
+  const adapter =
+    provider === HETZNER
+      ? ctx.services.where?.hetzner
+      : provider === IONOS
+        ? ctx.services.where?.ionos
+        : ctx.services.where?.host;
+  if (!adapter) throw new OperationError('No host provider available.');
+  return adapter;
+}
+function credential(ctx: OperationContext, provider: string, approve = true) {
+  const token = ctx.secrets?.get(field(provider).name);
+  if (ctx.via !== 'cli' || (approve && ctx.confirmedVia !== 'prompt') || !token?.reveal().trim())
+    throw new OperationError('Approve and enter the provider token at the terminal.');
+  return token;
+}
+// Never return a provider response body or transport exception to a caller.
+async function call<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof OperationError) throw error;
+    throw new OperationError(
+      'The provider could not complete the request. Check the offer, permissions and order status before retrying.',
+    );
+  }
+}
+export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
+  name: 'host.quote',
+  description: 'Show current monthly server prices in USD.',
+  input: quoteInput,
+  output: quoteOutput,
+  surfaces,
+  scopes: ['read'],
+  mutates: false,
+  terminalSecrets: ({ provider }) => (provider === OVH ? [] : [field(provider)]),
+  handler: (ctx, { provider, region }) =>
+    call(async () => {
+      const adapter = adapterFor(ctx, provider);
+      if (provider === OVH) return offer.parse(await adapter.quote(region));
+      if (!adapter.list) throw new OperationError('No provider catalog available.');
+      return quoteOutput.parse({ offers: await adapter.list(credential(ctx, provider, false)) });
+    }),
+};
+export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
+  ...protectedCall,
+  name: 'host.rent',
+  description: 'Rent a server at the quoted monthly price for your receptionist.',
+  slugArg: 'slug',
+  input: rentInput,
+  output: rentOutput,
+  confirm: { required: () => true, scriptable: false, describe: rentSummary },
+  async handler(ctx, input) {
+    const token = credential(ctx, input.provider);
+    const adapter = adapterFor(ctx, input.provider);
+    const where = ctx.services.where;
+    if (!where) throw new OperationError('The SSH installer is unavailable.');
+    const rows = await ctx.services.listReceptionists(ctx.home);
+    if (!rows.some((row) => row.slug === input.slug && row.state !== 'removing'))
+      throw new OperationError('Choose an existing receptionist before renting.');
+    // Claim before spending. A concurrent approval or lost checkout response must never buy twice.
+    if (ctx.approvalId) {
+      const marker = join(ctx.home, `host-order-${encodeURIComponent(ctx.approvalId)}`);
+      try {
+        await writeFile(marker, 'attempted', { flag: 'wx', mode: 0o600 });
+      } catch {
+        throw new OperationError('Cannot claim this order. Check provider orders before requesting another rental.');
+      }
+    }
+    const order = await call(() => adapter.rent(input, token));
+    if (input.provider === HETZNER)
+      return {
+        ...order,
+        installed: false,
+        lines: [
+          `Hetzner server ${order.order}. Do not order again. Verify SSH access and prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
+        ],
+      };
+    if (input.provider === IONOS)
+      return {
+        ...order,
+        installed: false,
+        lines: [
+          `IONOS data center ${order.service} on contract ${order.order}. Do not order again. Find the server address in the IONOS console, prepare a non-root account with Podman, then run cardea where move ${input.slug} --host user@address.`,
+        ],
+      };
+    const lines = [`OVH US order ${order.order}. Do not order again.`];
+    let installed = false;
+    if (order.service) {
+      const host = `debian@${order.service}`;
+      try {
+        where.prepareServer?.(host);
+        const moved = await where.move(ctx.home, { slug: input.slug, host });
+        installed = moved.answering;
+        lines.push(...moved.lines);
+      } catch {
+        lines.push(
+          `Verify the server host key, install your SSH public key and prepare the runtime. Retry with cardea where move ${input.slug} --host ${host}`,
+        );
+      }
+    } else lines.push('Delivery pending. Check the order at OVH for the assigned service name.');
+    return { ...order, installed, lines };
+  },
+};
+export const hostInspect: Operation<typeof target, typeof inspection> = {
+  ...protectedCall,
+  name: 'host.inspect',
+  description: 'Read the server state with a terminal token.',
+  input: target,
+  output: inspection,
+  mutates: false,
+  confirm: {
+    required: () => true,
+    scriptable: false,
+    describe: ({ service, provider }) => `Inspect ${provider} server ${service}.`,
+  },
+  handler: (ctx, { service, provider }) =>
+    call(() => adapterFor(ctx, provider).inspect(service, credential(ctx, provider))),
+};
+export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
+  ...protectedCall,
+  name: 'host.release',
+  description: 'Request or confirm termination of a server.',
+  input: target,
+  output: releaseOutput,
+  terminalSecrets: ({ provider }) =>
+    provider !== OVH
+      ? [field(provider)]
+      : [
+          tokenField,
+          {
+            name: 'terminationToken',
+            label: 'Email confirmation token (leave blank to request termination)',
+            required: false,
+          },
+        ],
+  confirm: {
+    required: () => true,
+    scriptable: false,
+    describe: ({ service, provider }) => `Terminate ${provider} server ${service}. Data on this server will be lost.`,
+  },
+  async handler(ctx, { service, provider }) {
+    const termination = await call(() =>
+      adapterFor(ctx, provider).release(service, credential(ctx, provider), ctx.secrets?.get('terminationToken')),
+    );
+    return {
+      termination,
+      next:
+        provider === HETZNER
+          ? 'Check deletion in the Hetzner console.'
+          : provider === IONOS
+            ? 'Check in the IONOS console that the data center is gone.'
+            : termination === 'confirmed'
+              ? 'Check the termination date at OVH.'
+              : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
+    };
+  },
+};

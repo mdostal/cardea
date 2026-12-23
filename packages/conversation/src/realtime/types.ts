@@ -122,6 +122,7 @@ export interface RealtimeGovernorConfig
     | 'allowedTargets'
     | 'allowedOptions'
     | 'onSelect'
+    | 'onBookingReschedule'
     | 'onSendLink'
     | 'gate'
     | 'factKeys'
@@ -170,6 +171,13 @@ export interface RealtimeGovernor {
   call(call: RealtimeFunctionCall): Promise<RealtimeFunctionResult>;
   /** Checks silence and duration; the runtime polls it. Returns the closing verdict, once. */
   tick(): RealtimeVerdict | undefined;
+  /**
+   * A person answers in place of the model (`true`), or the model again (`false`). While a person
+   * holds the conversation, silence is not counted and a heard turn counts toward neither the turn
+   * limit nor the monitor's turn checks; the duration and DTMF limits still apply. Back with the
+   * model, silence counts from then.
+   */
+  hold(held: boolean): void;
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;
   /** Ends the conversation from outside; returns the outcome, or the existing one. */

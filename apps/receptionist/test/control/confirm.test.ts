@@ -34,14 +34,20 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
   'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
+  'meetings.admit': { slug: 'studio', id: 'meeting-1', name: 'Example Guest' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
+  'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
   'meetings.contacts.extract': { slug: 'studio', id: 'meeting-1' },
   'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.reject': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.edit': { slug: 'studio', id: 'meeting-1', contact: 'draft-1', field: 'role', value: 'Designer' },
+  'meetings.followup.build': { slug: 'studio', id: 'meeting-1' },
   'quarantine.add': { slug: 'studio', thread: 'thread1' },
+  'dispatch.cancel': { slug: 'studio', id: 'dsp_0123456789abcdef' },
+  'dispatch.webhook.clear': { slug: 'studio' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
+  'meetings.mode': { slug: 'studio', id: 'meeting-1', mode: 'networking' },
   'meetings.joiners.remove': { slug: 'studio', adapter: 'channel.test-meet' },
   'meetings.chat.import': {
     slug: 'studio',
@@ -51,6 +57,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
+  'knowledge.approve': { slug: 'studio', draft: '0123456789abcdef', except: [], answering: false },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
   'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
   'memory.account.set': { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
@@ -201,10 +208,33 @@ function makeRecordingRegistry(op: AnyOperation) {
         };
       }
       if (op.name === 'meetings.contacts.extract') return { added: 1, incomplete: false };
+      if (op.name === 'meetings.followup.build') return { people: 1, fits: 0, incomplete: false };
       if (op.name.startsWith('meetings.contacts.')) return { id: 'draft-1', state: 'draft' };
+      if (op.name === 'meetings.capture.start') {
+        return {
+          id: 'meeting-1',
+          capture: 'capture-1',
+          tracks: 'room_and_mic',
+          source: 'pipewire',
+          notice: 'chat',
+          notice_at: '2026-01-01T00:00:00.000Z',
+          transcribing: true,
+          audio_kept: false,
+        };
+      }
+      if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
+      if (op.name === 'knowledge.approve') {
+        return {
+          receptionist: 'studio',
+          published: ['opening-hours'],
+          unchanged: [],
+          answering: false,
+          next: 'cardea settings rules show studio',
+        };
+      }
       if (op.name === 'knowledge.import') {
         return {
           file: 'faq.yaml',
@@ -241,6 +271,8 @@ function makeRecordingRegistry(op: AnyOperation) {
           counts_match: true,
         };
       }
+      if (op.name === 'dispatch.cancel') return { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 };
+      if (op.name === 'dispatch.webhook.clear') return { cleared: true };
       if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };

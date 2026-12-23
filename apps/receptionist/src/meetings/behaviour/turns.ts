@@ -1,0 +1,190 @@
+// What code reads in a meeting's turns and replies before anything is said (PANT-2716): fixed matchers, no
+// model. A meeting is not a phone call: people speak in fragments, the captions mishear, and the
+// receptionist must not run a phone script at the room. These decide what is not answered (a fragment),
+// what code answers itself (a question about recording), and what is not said again (a question it
+// asked in its last two turns, a request for a name it already has, a goodbye when it is not leaving).
+// English, like the other fixed phrases. What is said is outside text: it is only ever compared here.
+import { isDirectQuestion, namesReceptionist } from './addressed.js';
+import { clauses, plain } from './text.js';
+
+/** Sounds that carry no words. */
+const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'er', 'erm', 'hmm', 'hm', 'mm', 'mhm', 'ah', 'eh', 'oh']);
+/** Words an unfinished utterance trails off on. */
+const TRAILING = new Set(['but', 'and', 'so', 'or', 'because', 'cause', 'if', 'then', 'the', 'a', 'an', 'to', 'of']);
+/** Words a piece of a sentence starts with, cut from the rest of it ("About your name."). */
+const PIECE_START = new Set([
+  'about',
+  'of',
+  'for',
+  'with',
+  'to',
+  'and',
+  'but',
+  'so',
+  'or',
+  'because',
+  'like',
+  'if',
+  'from',
+  'at',
+  'on',
+  'in',
+]);
+/** Fewer words than this, besides fillers, is a fragment unless it answers the receptionist's question. */
+const SHORT_WORDS = 3;
+/** A piece of a sentence this short, starting as one, is a fragment even as an answer. */
+const PIECE_WORDS = 4;
+
+export interface FragmentContext {
+  receptionistName: string;
+  /** What the receptionist asked and is still waiting for an answer to; undefined when it waits for nothing. */
+  asked: string | undefined;
+}
+
+/**
+ * True when what was heard is a fragment that gets no reply of its own: only fillers, an utterance that
+ * trails off ("..., but uh."), a piece cut from a sentence that adds nothing to what the receptionist asked
+ * ("About your name." after "May I have your name?"), or a few words that answer nothing. A question, and
+ * anything that calls the receptionist by name, is never one.
+ */
+export function isFragment(text: string, { receptionistName, asked }: FragmentContext): boolean {
+  const words = plain(text).split(' ').filter(Boolean);
+  const content = words.filter((word) => !FILLERS.has(word));
+  if (content.length === 0) return true;
+  const last = words.at(-1) ?? '';
+  if (FILLERS.has(last) || TRAILING.has(last)) return true;
+  if (namesReceptionist(text, receptionistName)) return false;
+  if (PIECE_START.has(content[0] ?? '') && content.length <= PIECE_WORDS && !/[?？]\s*$/.test(text.trim())) {
+    // "From Riley Sample." answers "Who is it from?"; "About your name." only echoes the question.
+    const question = new Set(plain(asked ?? '').split(' '));
+    return asked === undefined || content.slice(1).every((word) => question.has(word));
+  }
+  if (isDirectQuestion(text)) return false;
+  return content.length < SHORT_WORDS && asked === undefined;
+}
+
+/** "Stop.", "wait a second", "sorry": said to somebody who is talking, so that they stop. */
+const HALT = /\b(?:stop|wait|hold|pause|enough|quiet|no|nope|sorry|excuse)\b/;
+
+/** True when a few words ask whoever is talking to stop, although they get no reply of their own. */
+export const asksToHalt = (text: string): boolean => HALT.test(plain(text));
+
+const RECORD = /\b(?:record|records|recorded|recording|recordings|tape|taping)\b/;
+/** A request to record: "record our voices", "please start recording", "I want you to record this". */
+const RECORD_REQUEST =
+  /^(?:(?:please|so|and|ok|okay|hey|now|then|also|just|can you|could you|would you|will you|(?:i|we) (?:want|need|would like|d like) you to|(?:id|wed) like you to) )*(?:please )?(?:record|start recording|keep recording|begin recording|turn on (?:the )?recording|switch on (?:the )?recording|tape)\b/;
+/** "stop recording", "don't record": the recording's own detector handles these. */
+const STOP_OR_NOT =
+  /\b(?:stop|end|cease|quit|halt|disable|turn off|switch off|shut off)\b.*\brecord|\b(?:do not|dont|never|not) record/;
+
+/** A question about recording: "are you recording", "is this being recorded", "will you record us". */
+const RECORD_QUESTION =
+  /^(?:(?:and|so|but|ok|okay|well|sorry|then|hey) )*(?:are|is|will|would|can|could|do|does|did|have|has|were|was)\b.*\b(?:you|this|meeting|call|us|our|conversation|being)\b/;
+
+/**
+ * True when somebody asks the receptionist to record, or whether it records. Code answers it from the
+ * setting. The asking part must be about recording: "I think the recording has started, can you hear me?"
+ * is not.
+ */
+export function asksAboutRecording(text: string): boolean {
+  const said = plain(text);
+  if (!RECORD.test(said) || STOP_OR_NOT.test(said)) return false;
+  const parts = clauses(text).filter((part) => RECORD.test(part));
+  if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
+  // "Recording?" alone, or a last part about recording that ends with a question mark.
+  return /[?？]\s*$/.test(text.trim()) && RECORD.test(clauses(text).at(-1) ?? '');
+}
+
+/** The sentences of a reply, each with its own punctuation. */
+export function sentencesOf(text: string): string[] {
+  return (text.match(/[^.!?？]+[.!?？]*/g) ?? []).map((part) => part.trim()).filter((part) => part !== '');
+}
+
+export const isQuestion = (sentence: string): boolean => /[?？]\s*$/.test(sentence);
+
+const NAME_ASK =
+  /\b(?:your name|your names|names of|whos? (?:is )?(?:this|speaking|here|there|calling|on the call|in the meeting)|who (?:am i|i am) (?:speaking|talking) (?:with|to)|whom am i|who are you|introduce yourself|introduce yourselves|catch your name|name please|may i ask who|could i ask who|can i ask who|spell (?:your|that|the) name)\b/;
+
+/** True when a sentence the receptionist would say asks for somebody's name. */
+export const asksForName = (sentence: string): boolean => NAME_ASK.test(plain(sentence));
+
+/** A sentence that only gives back what was heard: "I hear you want...", "So you need...", "You asked about...". */
+const ECHO =
+  /^(?:[\p{L}'’-]+(?: it| you)?, )*(?:i (?:hear|understand|gather)(?: that)? (?:you|your)\b|(?:it )?sounds like you\b|so,? you (?:want|need|have|said|mentioned|are looking|would like)\b|you (?:asked|are asking|were asking|want to know|would like to know)\b)/iu;
+/** What such a sentence goes on to say for itself: "..., but we can help with that." */
+const ECHO_THEN = /^.*?,? (?:but|and|so) ((?:i|we|our)\b.*)$/i;
+
+/**
+ * What a sentence says besides giving back what was heard (PANT-3281): the sentence itself, the part after the
+ * echo, or nothing. A question is never an echo: "So you need it by Friday?" checks something.
+ */
+export function withoutEcho(sentence: string): string {
+  if (asks(sentence) || !ECHO.test(sentence)) return sentence;
+  const rest = ECHO_THEN.exec(sentence)?.[1] ?? '';
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** "What did I say?", "Can you read that back?": then giving back what was heard is the answer. */
+export const asksForRecall = (text: string): boolean =>
+  /\b(?:repeat|recap|back to me|remind me|remember|noted|note down|written down|what did (?:i|we)|did (?:i|we) (?:say|tell)|(?:have|got) (?:all )?my)\b/.test(
+    plain(text),
+  );
+
+const CANNOT =
+  /\b(?:i|we) (?:do not|dont|cannot|cant|can not|am unable|am not able|am not sure|have no)\b.*\b(?:know|information|help|do that|do this|share|provide|tell|answer|details|end|sure)\b/;
+const STILL_HERE = /\b(?:still here|right here|here listening|here to help)\b/;
+const SORRY = /^(?:(?:i am|im) )?(?:very |so )?sorry$/;
+
+/** True when a sentence leads nowhere: it cannot, it does not know, or it is still there. */
+export function isDeadEnd(sentence: string): boolean {
+  const said = plain(sentence);
+  if (SORRY.test(said) || STILL_HERE.test(said)) return true;
+  // "..., but I can take a message" goes somewhere.
+  return CANNOT.test(said) && !/\b(?:i|we) can\b(?! not)/.test(said);
+}
+
+const FAREWELL =
+  /\b(?:goodbye|good bye|bye|bye bye|farewell|thank you for calling|thanks for calling|have a (?:good|great|nice|lovely) (?:day|meeting|one|rest of your day|afternoon|evening))\b/;
+
+/** True when a sentence takes leave: said where the receptionist is not leaving, it would be untrue. */
+export const isFarewell = (sentence: string): boolean => FAREWELL.test(plain(sentence));
+
+/** True when two questions ask the same: the same words, or both asking for a name. */
+export function sameQuestion(a: string, b: string): boolean {
+  const left = plain(a);
+  const right = plain(b);
+  if (left === right) return true;
+  if (asksForName(a) && asksForName(b)) return true;
+  const words = (text: string) => new Set(text.split(' ').filter((word) => word.length > 2));
+  const one = words(left);
+  const two = words(right);
+  if (one.size === 0 || two.size === 0) return false;
+  const shared = [...one].filter((word) => two.has(word)).length;
+  return shared / new Set([...one, ...two]).size >= 0.8;
+}
+
+/** The longest name the receptionist reads back, in characters and in words. */
+const NAME_MAX_CHARS = 60;
+const NAME_MAX_WORDS = 4;
+
+/**
+ * The name as it may be read back: letters, spaces, hyphens, apostrophes and dots only, at most four
+ * words. Anything else is not read back, so a "name" cannot make the receptionist say something else.
+ */
+export function readableName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const name = value.replace(/\s+/g, ' ').trim();
+  if (name === '' || name.length > NAME_MAX_CHARS || name.split(' ').length > NAME_MAX_WORDS) return undefined;
+  return /^\p{L}[\p{L}\p{M}' .-]*$/u.test(name) ? name : undefined;
+}
+
+/** "No, ...": the answer to the read-back says it was wrong. */
+const DENIES =
+  /^(?:no|nope|nah|not quite|not really|wrong|thats wrong|that s wrong|thats not right|that is not right)\b/;
+
+/** True when the answer to "Did I get that right?" says no; the correction may come with it or next. */
+export const deniesName = (text: string): boolean => DENIES.test(plain(text));
+
+/** A sentence that asks for something, with a question mark or without one ("Please tell me your name."). */
+export const asks = (sentence: string): boolean =>
+  isQuestion(sentence) || /\b(?:tell me|may i|could you|can you|please|let me know)\b/.test(plain(sentence));

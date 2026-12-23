@@ -21,7 +21,12 @@ const DEFAULTS = {
   order: ['dial_in', 'browser', 'hosted'],
   record_audio: false,
   say_title: true,
+  when_not_ready: 'join',
+  few_entries_ok: false,
+  greet_arrivals: true,
+  hearing: 'captions',
   listen: 'conversation',
+  stance: 'auto',
   dial_in: { allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
@@ -32,7 +37,10 @@ const DEFAULTS = {
   max_joins_per_day: 8,
   max_concurrent_meetings: 1,
   keep_days: 30,
+  deaf_notice_seconds: 90,
+  rejoin_seconds: 30,
   ai_clients_may_join: true,
+  networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
 };
 
 /** Each protected key with a widening value, then a narrowing one, and what is stored after each. */
@@ -45,10 +53,18 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.select', 'attendee', { select: 'attendee' }],
   ['meetings.invite_address', 'desk@example.com', { invite_address: 'desk@example.com' }],
   ['meetings.invite_address', 'none', {}],
+  ['meetings.hearing', 'stt.google', { hearing: 'stt.google' }],
+  ['meetings.hearing', 'captions', { hearing: 'captions' }],
   ['meetings.record_audio', 'true', { record_audio: true }],
   ['meetings.record_audio', 'false', { record_audio: false }],
   ['meetings.say_title', 'false', { say_title: false }],
+  ['meetings.greet_arrivals', 'false', { greet_arrivals: false }],
   ['meetings.say_title', 'true', { say_title: true }],
+  ['meetings.when_not_ready', 'hold', { when_not_ready: 'hold' }],
+  ['meetings.when_not_ready', 'join', { when_not_ready: 'join' }],
+  ['meetings.few_entries_ok', 'true', { few_entries_ok: true }],
+  ['meetings.few_entries_ok', 'false', { few_entries_ok: false }],
+  ['meetings.greet_arrivals', 'true', { greet_arrivals: true }],
   ['meetings.dial_in.allowed_countries', 'us, GB', { dial_in: { allowed_countries: ['US', 'GB'], settle_seconds: 8 } }],
   ['meetings.dial_in.allowed_countries', 'own', { dial_in: { allowed_countries: [], settle_seconds: 8 } }],
   ['meetings.order', 'hosted,dial_in,browser', { order: ['hosted', 'dial_in', 'browser'] }],
@@ -57,6 +73,87 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.max_minutes', '5', { max_minutes: 5 }],
   ['meetings.max_joins_per_day', '50', { max_joins_per_day: 50 }],
   ['meetings.max_joins_per_day', '1', { max_joins_per_day: 1 }],
+  // Which fixed rules a meeting runs under (D41, PANT-2716).
+  ['meetings.stance', 'screen', { stance: 'screen' }],
+  ['meetings.stance', 'host', { stance: 'host' }],
+  ['meetings.stance', 'meeting', { stance: 'meeting' }],
+  ['meetings.stance', 'auto', { stance: 'auto' }],
+  // Networking mode's intro (PANT-2766): operator text posted to a meeting chat.
+  [
+    'meetings.networking.intro_text',
+    'Hi all, I run a small example studio.',
+    {
+      networking: {
+        intro_text: 'Hi all, I run a small example studio.',
+        intro_links: [],
+        intro_post: 'ask',
+        chat_invites: false,
+      },
+    },
+  ],
+  [
+    'meetings.networking.intro_links.add',
+    'https://example.com/studio',
+    {
+      networking: {
+        intro_text: 'Hi all, I run a small example studio.',
+        intro_links: ['https://example.com/studio'],
+        intro_post: 'ask',
+        chat_invites: false,
+      },
+    },
+  ],
+  [
+    'meetings.networking.intro_post',
+    'auto',
+    {
+      networking: {
+        intro_text: 'Hi all, I run a small example studio.',
+        intro_links: ['https://example.com/studio'],
+        intro_post: 'auto',
+        chat_invites: false,
+      },
+    },
+  ],
+  [
+    'meetings.networking.intro_links.remove',
+    'https://example.com/studio',
+    {
+      networking: {
+        intro_text: 'Hi all, I run a small example studio.',
+        intro_links: [],
+        intro_post: 'auto',
+        chat_invites: false,
+      },
+    },
+  ],
+  [
+    'meetings.networking.intro_post',
+    'ask',
+    {
+      networking: {
+        intro_text: 'Hi all, I run a small example studio.',
+        intro_links: [],
+        intro_post: 'ask',
+        chat_invites: false,
+      },
+    },
+  ],
+  [
+    'meetings.networking.intro_text',
+    'none',
+    { networking: { intro_links: [], intro_post: 'ask', chat_invites: false } },
+  ],
+  [
+    'meetings.networking.chat_invites',
+    'true',
+    { networking: { intro_links: [], intro_post: 'ask', chat_invites: true } },
+  ],
+  [
+    'meetings.networking.chat_invites',
+    'false',
+    { networking: { intro_links: [], intro_post: 'ask', chat_invites: false } },
+  ],
 ];
 
 describe('J3.33 settings: the protected meeting keys', () => {
@@ -139,6 +236,7 @@ describe('J3.33 settings: the protected meeting keys', () => {
     expect(rows.map((row) => row.setting_key)).toEqual(CHANGES.map(([key]) => key));
     expect(rows.every((row) => row.confirmed_via === 'prompt')).toBe(true);
     expect(JSON.stringify(rows)).not.toMatch(/example\.com/i);
+    expect(JSON.stringify(rows)).not.toMatch(/example studio/i);
     expect(rows.find((row) => row.setting_key === 'meetings.dial_in.allowed_countries')).toMatchObject({
       from_value: 'own',
       to_value: 'US,GB',

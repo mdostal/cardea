@@ -16,7 +16,12 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { keepAtTerminal, runTryIt, type TryTerminal } from '../../src/operations/interactive/try-it.js';
-import { DEFAULT_OFFERS, FILLERS_RULES_SUFFIX, RULES_VERSION } from '../../src/screening/index.js';
+import {
+  DEFAULT_OFFERS,
+  FILLERS_RULES_SUFFIX,
+  RULES_VERSION,
+  SELLERS_RULES_SUFFIX,
+} from '../../src/screening/index.js';
 import { personaOf } from '../../src/settings/persona.js';
 import { readReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { Slug } from '../../src/store/slug.js';
@@ -114,7 +119,7 @@ describe('PANT-3007 try it now', () => {
     // On the turn the caller asks, code names the questions the one bridge asks for, by id only.
     expect(noticesOf(llm, 0).join(' ')).toContain(ASKING);
     // Fillers are previewed as on a call, though this try is typed.
-    expect(rules?.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${FILLERS_RULES_SUFFIX}`);
+    expect(rules?.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`);
     // Nothing of the caller is remembered and nothing of the conversation is stored, in any table.
     expect(await rowCounts(h.home, STUDIO)).toEqual(before);
     expect(await snapshot(h)).toEqual(settings);
@@ -128,11 +133,11 @@ describe('PANT-3007 try it now', () => {
     const { result, out, asked } = await tryAtTerminal(h, llm, ['hello', 'fewer fillers', 'hello again', ''], true);
 
     const [first, second] = rulesOf(llm);
-    expect(first).toContain(`Rules version: ${RULES_VERSION}${FILLERS_RULES_SUFFIX}\n`);
+    expect(first).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}\n`);
     expect(first).toContain('"uhh"');
     // The tuning line is read by code, never by the model, and the conversation starts again with it.
     expect(llm.requests).toHaveLength(2);
-    expect(second).toContain(`Rules version: ${RULES_VERSION}\n`);
+    expect(second).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}\n`);
     expect(second).not.toContain('"uhh"');
     expect(out).toContain('(for this try) No more fillers: it does not say "uh" or "so".');
     expect(asked).toEqual(["Keep this in studio's settings: persona.fillers false?"]);
@@ -150,7 +155,9 @@ describe('PANT-3007 try it now', () => {
     const settings = await snapshot(h);
     const llm = recordingModel([say('Hello.')]);
     const { result, out } = await tryAtTerminal(h, llm, ['shorter answers', 'hi', '']);
-    expect(rulesOf(llm)[0]?.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}+brief/1${FILLERS_RULES_SUFFIX}`);
+    expect(rulesOf(llm)[0]?.split('\n')[0]).toBe(
+      `Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}+brief/1${FILLERS_RULES_SUFFIX}`,
+    );
     expect(result).toEqual({ tried: [{ key: 'chattiness', value: 'brief' }], kept: false });
     expect(out).toContain('  cardea settings set studio chattiness brief');
     expect(await snapshot(h)).toEqual(settings);

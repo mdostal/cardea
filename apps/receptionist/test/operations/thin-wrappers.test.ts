@@ -19,6 +19,7 @@ import { registerCommands as registerDoctor } from '../../src/cli/commands/docto
 import { registerCommands as registerKnowledge } from '../../src/cli/commands/knowledge.js';
 import { registerCommands as registerMeetings } from '../../src/cli/commands/meetings.js';
 import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
+import { registerCommands as registerUsage } from '../../src/cli/commands/usage.js';
 import { QUOTED_HEADER } from '../../src/cli/output.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
@@ -73,7 +74,8 @@ function commandImportFindings(src: string): string[] {
 
 function leaves(command: Command, path: string[] = []): { path: string; command: Command }[] {
   if (command.commands.length === 0) return path.length === 0 ? [] : [{ path: path.join(' '), command }];
-  return command.commands.flatMap((sub) => leaves(sub, [...path, sub.name()]));
+  const children = command.commands.flatMap((sub) => leaves(sub, [...path, sub.name()]));
+  return operationOf(command) ? [{ path: path.join(' '), command }, ...children] : children;
 }
 
 /** Commands of `program` that wrap no registered operation and are not excluded; stale exclusions too. */
@@ -164,6 +166,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'calls review': 'calls.review',
       'calls reviews': 'calls.reviews',
       'calls review-export': 'calls.review.export',
+      'calls judge': 'calls.judge',
+      'calls score': 'calls.score',
       'calls live': 'calls.live.list',
       'calls events': 'calls.events',
       'calls recording-stop': 'calls.recording.stop',
@@ -174,6 +178,14 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'calls forward': 'calls.live.forward',
       'calls end': 'calls.live.end',
     });
+    expect(programFindings(program, [])).toEqual([]);
+  });
+
+  it('usage wraps its operation', () => {
+    const program = new Command('cardea');
+    registerUsage(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({ 'usage list': 'usage.list' });
     expect(programFindings(program, [])).toEqual([]);
   });
 
@@ -201,18 +213,32 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings approve': 'meetings.approve',
       'meetings decline': 'meetings.decline',
       'meetings join': 'meetings.join',
+      'meetings admit': 'meetings.admit',
       'meetings leave': 'meetings.leave',
       'meetings open': 'meetings.open',
+      'meetings mode': 'meetings.mode',
+      'meetings intro approve': 'meetings.intro.approve',
+      'meetings intro decline': 'meetings.intro.decline',
+      'meetings joiners status': 'meetings.joiners.status',
+      'meetings joiners sign_in': 'meetings.joiners.sign_in',
       'meetings joiners add': 'meetings.joiners.add',
       'meetings joiners remove': 'meetings.joiners.remove',
       'meetings chat import': 'meetings.chat.import',
       'meetings chat list': 'meetings.chat.list',
       'meetings chat live': 'meetings.chat.live',
+      'meetings capture start': 'meetings.capture.start',
+      'meetings capture stop': 'meetings.capture.stop',
+      'meetings capture status': 'meetings.capture.status',
+      'meetings fallback report': 'meetings.fallback.report',
+      'meetings fallback dismiss': 'meetings.fallback.dismiss',
+      'meetings fallback status': 'meetings.fallback.status',
       'meetings contacts extract': 'meetings.contacts.extract',
       'meetings contacts list': 'meetings.contacts.list',
       'meetings contacts approve': 'meetings.contacts.approve',
       'meetings contacts reject': 'meetings.contacts.reject',
       'meetings contacts edit': 'meetings.contacts.edit',
+      'meetings followup build': 'meetings.followup.build',
+      'meetings followup show': 'meetings.followup.show',
     });
     expect(programFindings(program, [])).toEqual([]);
   });
@@ -247,6 +273,9 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'knowledge search': 'knowledge.search',
       'knowledge remove': 'knowledge.remove',
       'knowledge import': 'knowledge.import',
+      'knowledge draft': 'knowledge.draft',
+      'knowledge drafts': 'knowledge.drafts',
+      'knowledge approve': 'knowledge.approve',
       'contacts add': 'contacts.add',
       'contacts card show': 'contacts.card.show',
       'contacts card set': 'contacts.card.set',

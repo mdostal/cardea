@@ -53,7 +53,7 @@ export function accountHolder(given: { key?: string; signing?: string; agrees?: 
     confirm: true,
     async ask(question: string) {
       questions.push(question);
-      return question.includes('"approve"') ? 'approve' : (given.agrees ?? 'yes');
+      return /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? given.agrees ?? 'yes';
     },
     async askSecret({ name }: { name: string }) {
       questions.push(`secret:${name}`);

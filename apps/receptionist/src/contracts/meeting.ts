@@ -20,8 +20,20 @@ export type MeetingPlatform = z.infer<typeof MeetingPlatformSchema>;
 export const JoinRefusalSchema = z.enum(['not_admitted', 'locked', 'sign_in_required', 'number_not_allowed']);
 export type JoinRefusal = z.infer<typeof JoinRefusalSchema>;
 
-/** The way in is broken. Only `unreachable` and `provider_error` let the next joiner try. */
-export const JoinFailureSchema = z.enum(['unreachable', 'bad_target', 'provider_error']);
+/**
+ * The way in is broken. Every failure but `bad_target` lets the next joiner try. The four after
+ * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
+ * no Chrome found, no hidden display, the profile open in another Chrome, no voice set.
+ */
+export const JoinFailureSchema = z.enum([
+  'unreachable',
+  'bad_target',
+  'provider_error',
+  'chrome_missing',
+  'no_display',
+  'profile_in_use',
+  'no_voice',
+]);
 export type JoinFailure = z.infer<typeof JoinFailureSchema>;
 
 /** The joiner reports that the meeting is over for the receptionist. */
@@ -35,17 +47,28 @@ export const LeaveReasonSchema = z.enum([
   'max_minutes',
   'silent',
   'asked_to_leave',
+  /** It hosts the meeting, somebody asked to end it, and nobody objected: it ended for everybody. */
+  'asked_to_end',
   'operator',
   'handed_over',
   'not_admitted',
   'cancelled',
   'drain',
+  /** It was sent to a breakout room, or back to the main room, and did not get there. */
+  'room_failed',
   ...MeetingEndSchema.options,
 ]);
 export type LeaveReason = z.infer<typeof LeaveReasonSchema>;
 
 /** The failures after which the runner tries the next joiner, once. */
-export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze(['unreachable', 'provider_error']);
+export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze([
+  'unreachable',
+  'provider_error',
+  'chrome_missing',
+  'no_display',
+  'profile_in_use',
+  'no_voice',
+]);
 
 /** The suffix every display name ends with; the runner builds the name, a caller never passes one. */
 export const AI_ASSISTANT_SUFFIX = '(AI assistant)';
@@ -82,14 +105,51 @@ export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
  * also delivers the meeting's chat marks such a line `chat`; it is dropped before anything reads it.
  */
 export interface MeetingUtterance {
+  /** Local page clock only. Never part of a model turn. */
+  speechEnd?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';
 }
 
+export const MeetingAudioMetricSchema = z.strictObject({
+  fallback: z.enum(['capture_failed', 'no_audio', 'stt_failed', 'stt_unavailable', 'no_utterance']).optional(),
+  replyMs: z.number().nonnegative().optional(),
+  bargeMs: z.number().nonnegative().optional(),
+});
+export type MeetingAudioMetric = z.infer<typeof MeetingAudioMetricSchema>;
+/**
+ * Where the receptionist is in a meeting with breakout rooms. `room` is 0 for the main room and the
+ * order in which a breakout room was first entered otherwise: the platform's name of a room is
+ * untrusted text and never leaves the joiner.
+ * - `moving`: it was asked into another room and is on its way; nothing heard now belongs to a room.
+ * - `moved`: it is in `room`, and what it hears from now on is said there.
+ * - `failed`: it did not get where it was sent, and is not where it was before.
+ */
+export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
+
+/**
+ * What the way in can see of its own hearing, at one look (PANT-2804): whether captions are on, and
+ * whether somebody other than the receptionist is shown speaking. Never a name or a word.
+ */
+export interface MeetingHearingSample {
+  captionsOn: boolean;
+  othersSpeaking: boolean;
+  /** Somebody else's words moved on the captions in this look (a long speech is heard before it ends). */
+  othersCaptioned?: boolean;
+}
+
 const mediaBase = {
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
+  /**
+   * How many people are in the meeting besides the receptionist, told on listening when it is known and at every
+   * change, after the state signal of the same change (PANT-3281). A count and nothing else. Absent where the way
+   * in cannot count them.
+   */
+  onPeople: fn<(cb: (others: number) => void) => void>().optional(),
   close: fn<() => Promise<void>>(),
+  /** Pauses the room sound (D79) while an operator has taken this conversation over; absent without one. */
+  pauseRoomSound: fn<(paused: boolean) => void>().optional(),
 };
 
 /** The service transcribes and speaks (browser join, hosted bot). */
@@ -97,8 +157,28 @@ export const TextMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('text'),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
-  speak: fn<(text: string) => Promise<void>>(),
+  /** Duplex PCM is available only for a speech-to-speech selection. */
+  pcm: fn<() => MeetingPcm>().optional(),
+  listen: fn<(mayInterrupt: () => boolean, report: (metric: MeetingAudioMetric) => void) => void>().optional(),
+  speak: fn<(text: string, speechEnd?: number) => Promise<void>>(),
   interrupt: fn<() => void>(),
+  /** Absent where the way in has no breakout rooms. Each room is one conversation of the meeting. */
+  onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
+  /**
+   * Posts one line of the operator's own text to the meeting chat of the room it is in (networking mode's
+   * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
+   */
+  sendChat: fn<(text: string) => Promise<void>>().optional(),
+  /**
+   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
+   * ended. Absent where the way in cannot end a meeting.
+   */
+  canEndForAll: fn<() => Promise<boolean>>().optional(),
+  /**
+   * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
+   * cannot notice that it is deaf.
+   */
+  onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
 });
 
 /**
@@ -150,6 +230,10 @@ export const JoinerAbilitiesSchema = z.strictObject({
 export type JoinerAbilities = z.infer<typeof JoinerAbilitiesSchema>;
 
 export interface JoinRequest {
+  onKnocks?: (door: {
+    read(): Promise<string[] | null>;
+    act(name: string, deny: boolean): Promise<boolean>;
+  }) => Promise<void>;
   meetingId: string;
   target: MeetingJoinTarget;
   signal: AbortSignal;
@@ -192,3 +276,28 @@ export const POLICY_REASONS = [
   'cancelled',
 ] as const;
 export type PolicyReason = (typeof POLICY_REASONS)[number];
+
+/** The label of a voice whose name is not known. It is nobody in particular, so never a second person. */
+export const UNNAMED_SPEAKER = 'Participant';
+
+/** One isolated 24 kHz mono PCM16 input. Only final transcripts become turns. */
+export type StreamingStt = (
+  final: (text: string) => void,
+  failed: () => void,
+) => {
+  push(samples: Int16Array, frame?: { voiced: boolean; name?: string }): void;
+  close(): void;
+};
+
+/** Per-receiver 24 kHz mono input, plus the same rate into the outgoing microphone. */
+export interface MeetingPcm {
+  listen(
+    stream: StreamingStt,
+    caption: (line: MeetingUtterance) => void,
+    interrupt: () => void,
+    report: (metric: MeetingAudioMetric) => void,
+  ): void;
+  play(bytes: Buffer): Promise<void>;
+  synthesize(text: string, signal: AbortSignal): Promise<Uint8Array>;
+  stop(): void;
+}

@@ -1,10 +1,11 @@
 // One receptionist's calendar sync and scheduler over a real store, a calendar in memory, and a clock a
 // test sets by hand (J3-08 tests). A join is only written down here; the whole way into a meeting is in
 // test/e2e/meeting-headline.test.ts.
+import type { CalendarReader } from '../../src/contracts/calendar.js';
 import { createEventBus } from '../../src/events/bus.js';
 import type { MeetingStateEvent } from '../../src/events/types.js';
 import { joinRulesOf } from '../../src/meetings/rules.js';
-import { createMeetingScheduler } from '../../src/meetings/scheduler.js';
+import { createMeetingScheduler, type MeetingSchedulerDeps } from '../../src/meetings/scheduler.js';
 import { meetingPublisher } from '../../src/meetings/state-events.js';
 import { createMeetingStore, type StoredMeeting } from '../../src/meetings/store.js';
 import { createCalendarSync, SYNC_MIN_INTERVAL_MS } from '../../src/meetings/sync.js';
@@ -23,6 +24,13 @@ export interface InviteRigOptions {
   db?: ReceptionistStore;
   calendar?: ReturnType<typeof calendarDouble>;
   start?: number;
+  /** Read in place of the calendar double (PANT-3220: the calendar and the booking calendar together). */
+  reader?: CalendarReader;
+  /** The receptionist the sync runs for, and the events its own booking store holds as booked. */
+  receptionist?: string;
+  booked?: () => Promise<ReadonlySet<string>>;
+  /** The readiness check before a join (PANT-3284). */
+  ready?: MeetingSchedulerDeps['ready'];
 }
 
 export async function inviteRig(opts: InviteRigOptions = {}) {
@@ -47,14 +55,23 @@ export async function inviteRig(opts: InviteRigOptions = {}) {
   const publish = meetingPublisher('studio', bus);
   const joins: StoredMeeting[] = [];
   const sync = createCalendarSync({
-    reader: async () => calendar.reader,
+    reader: async () => opts.reader ?? calendar.reader,
+    ...(opts.receptionist === undefined ? {} : { receptionist: opts.receptionist }),
+    ...(opts.booked === undefined ? {} : { booked: opts.booked }),
     store,
     rules,
     publish,
     report: (state) => writeSyncState(db, state),
     now,
   });
-  const scheduler = createMeetingScheduler({ store, rules, publish, join: (meeting) => void joins.push(meeting), now });
+  const scheduler = createMeetingScheduler({
+    store,
+    rules,
+    publish,
+    ...(opts.ready === undefined ? {} : { ready: opts.ready }),
+    join: (meeting) => void joins.push(meeting),
+    now,
+  });
 
   return {
     db,

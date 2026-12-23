@@ -2,7 +2,15 @@ id: ui-translation
 epic: cardea-s1-conversation-calls
 title: 'Optional: live translation of the transcript for the operator, and of replies to the caller on request, as
   an adapter capability on the configured model'
-status: pending
+status: done
+ticket: PANT-2316
+proof:
+- apps/receptionist/test/translation/subscriber.test.ts
+- apps/receptionist/test/translation/trust.test.ts
+- apps/receptionist/test/translation/failure.test.ts
+- apps/receptionist/test/translation/reply.test.ts
+- apps/receptionist/test/translation/descriptor.test.ts
+- apps/operator-ui/test/live/translation-line.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

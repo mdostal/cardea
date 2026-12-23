@@ -10,7 +10,7 @@ import {
   type TypePreset,
 } from '../../src/wizard/plan.js';
 import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
-import { IDENTITY, testRegistry, WHERE_DEFAULTS } from './support.js';
+import { IDENTITY, testAdapter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 const ids = (steps: readonly PlanStep[]) => steps.map((step) => step.id);
 const preset = (id: string): TypePreset => presetOf({ type: id });
@@ -41,15 +41,18 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'choice.integrations',
       'choice.character',
       'character',
+      'room_sound',
       'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
       'sound',
+      'context_asks_now',
       'recording',
       'review',
       'apply',
@@ -71,16 +74,19 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'where.place',
       'where.start_at_boot',
       'where.models',
+      'operator_address.provider',
       'adapters.memory',
       'memory.builtin.info',
       'choice.integrations',
       'choice.character',
       'character',
+      'room_sound',
       'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
       'sound',
+      'context_asks_now',
       'recording',
       'review',
       'apply',
@@ -114,15 +120,22 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const boot = { ...place, 'where.start_at_boot': false };
     expect(walk(boot)).toBe('where.models');
     const models = { ...boot, 'where.models': 'hosted' };
-    expect(walk(models)).toBe('adapters.memory');
-    const memory = { ...models, 'adapters.memory': 'memory.builtin' };
+    expect(walk(models)).toBe('operator_address.provider');
+    const memory = { ...models, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');
     const character = { ...integrations, 'character.skip': false, 'character.mode': 'none' };
-    expect(walk(character)).toBe('choice.stack');
+    expect(walk(character)).toBe('room_sound');
+    const sound = {
+      ...character,
+      'room_sound.choice': 'none',
+      'room_sound.kinds': 'home',
+      'room_sound.level_dbfs': '-30',
+    };
+    expect(walk(sound)).toBe('choice.stack');
     // How it is built: Enter takes the recommended set, and the storage it recommends is filled in silently.
-    const stack = { ...character, 'stack.recommended': true };
+    const stack = { ...sound, 'stack.recommended': true };
     expect(walk(stack)).toBe('storage_destination');
     const storage = { ...stack, 'storage.adapter': 'storage.local' };
     expect(walk(storage)).toBe('screening');
@@ -132,8 +145,36 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(forwarded)).toBe('sound');
     // How it sounds (PANT-3007): Enter takes casual and human, and no offers of its own.
     const sounded = { ...forwarded, 'persona.sound': 'casual', 'persona.offers': '' };
-    expect(walk(sounded)).toBe('recording');
-    const done = { ...sounded, 'recording.audio_default': true, 'recording.announce': true };
+    expect(walk(sounded)).toBe('context_asks_now');
+    // Asking for context first (PANT-2946): yes asks the lines, each optional; Enter (no) asks nothing more.
+    const writes = { ...sounded, 'context_asks.now': true };
+    expect(walk(writes)).toBe('context_asks');
+    expect(buildWizardPlan(registry, incoming, writes).next?.fields.map((f) => f.name)).toEqual([
+      'context_asks.opening',
+      'context_asks.compensation',
+      'context_asks.scope',
+      'context_asks.role',
+      'context_asks.general',
+      'context_asks.async_video',
+      'context_asks.screener_call',
+      'context_asks.closing',
+    ]);
+    const blank = Object.fromEntries(
+      ['opening', 'compensation', 'scope', 'role', 'general', 'async_video', 'screener_call', 'closing'].map((k) => [
+        `context_asks.${k}`,
+        '',
+      ]),
+    );
+    expect(walk({ ...writes, ...blank })).toBe('recording');
+    // A line on two lines is refused by the step itself, naming the setting.
+    const twoLines = { ...writes, ...blank, 'context_asks.opening': 'Thanks for writing.\nOne question first.' };
+    expect(walk(twoLines)).toBe('context_asks');
+    expect(stepProblems(registry, incoming, 'context_asks', twoLines)).toEqual([
+      'context_asks: context_asks.opening must be 1 to 400 characters on one line.',
+    ]);
+    const later = { ...sounded, 'context_asks.now': false };
+    expect(walk(later)).toBe('recording');
+    const done = { ...later, 'recording.audio_default': true, 'recording.announce': true };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.
@@ -250,5 +291,34 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
         'memory.builtin',
       );
     }
+  });
+});
+
+describe('PANT-3163 every key may wait; refusals lead with the label', () => {
+  const keyed = testAdapter('memory.keyed', [
+    {
+      id: 'space',
+      title: 'Keyed memory',
+      fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
+    },
+  ]);
+
+  it('during setup every required key names the command that gives it later; a settings run only the carrier', () => {
+    const registry = testRegistry([keyed]);
+    const answers = { ...CHOSEN, 'adapters.memory': 'memory.keyed' };
+    const setup = buildWizardPlan(registry, preset('incoming-calls'), answers);
+    expect(field(setup.steps, 'memory.keyed.SPACE_KEY')?.later).toBe('memory');
+    expect(field(setup.steps, 'numbers.alpha.ACCOUNT_KEY')?.later).toBe('numbers');
+
+    const settings = buildWizardPlan(registry, preset('incoming-calls'), answers, 'memory');
+    expect(field(settings.steps, 'memory.keyed.SPACE_KEY')).toMatchObject({ kind: 'secret' });
+    expect(field(settings.steps, 'memory.keyed.SPACE_KEY')?.later).toBeUndefined();
+  });
+
+  it('an empty required answer is refused by the words the person read, the key after', () => {
+    const slug = { name: 'slug', label: 'Short name for commands', kind: 'text', required: true } as const;
+    expect(fieldProblem(slug, '')).toBe('Short name for commands is required (slug).');
+    const asked = { name: 'meetings.invite_address', label: 'Invite address?', kind: 'text', required: true } as const;
+    expect(fieldProblem(asked, ' ')).toBe('Invite address is required (meetings.invite_address).');
   });
 });

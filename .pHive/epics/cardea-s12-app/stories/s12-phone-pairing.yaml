@@ -1,39 +1,48 @@
 id: s12-phone-pairing
 epic: cardea-s12-app
-title: "Pair a phone with the install, approved in the terminal"
-status: pending
-complexity: medium
+title: "Pair a phone the way any browser signs in: `cardea ui pair` at the terminal"
+status: done
+proof:
+- apps/receptionist/test/cli/ui-pair-address.test.ts
+complexity: small
 methodology: bdd
 depends_on:
 - s12-pwa-shell
+- s12-operator-address
 wave: S12-W2
 action_id: S12-02
 ticket: PANT-2707
 description: |
-  WHAT. Let a phone on the operator's own network reach the operator listener and pair with it: the app shows a pairing code, the operator approves it in the terminal (`cardea devices approve <code>`), and the phone gets a revocable device token. Devices are listed and revoked through operations on all surfaces.
-  WHY. D77, D41: a phone becomes an operator device only by a human's approval in the terminal.
+  WHAT. A phone is a browser session (D92 point 4). Extend the pairing that already ships instead of adding a second one: `cardea ui pair` prints the code at the terminal and, when an operator address is set, that address (and a QR code of the address only, never of the code); the phone opens the address and types the code on the sign-in screen. `ui.sessions.list` shows each session's device label and whether it runs as the installed app; `ui.sessions.revoke` signs it out and deletes its push subscription. The Devices screen (`/devices`) stays the one place to see and revoke them.
+  WHY. D92, D41, D27. Replanned by PANT-2809 from grill round 1 (s12 V1, P1): the draft planned `devices.list`, `devices.approve` and `devices.revoke` with the code flowing the other way and an approval reachable over the API and MCP, which would have been two operations for one action.
 
   IN SCOPE.
-  - Pairing flow and device tokens with expiry and revoke; operations `devices.list`, `devices.approve` (terminal only), `devices.revoke` (D27, D41).
-  - Reaching the listener on the local network: bind options and a certificate the install manages, documented; remote access through a private network the operator already runs, documented, not built.
+  - `cardea ui pair` prints the operator address and its QR code when set; unchanged otherwise.
+  - `ui.sessions.list` gains `installed` (reported by the app on sign-in, display only) and `push` (whether a subscription exists).
+  - Revoking a session or its expiry deletes its push subscription in the same transaction.
+  - docs/operator-ui.md (Signing in, A phone on the network) and docs/control-surfaces.md updated.
 
-  OUT OF SCOPE. Push (s12-push). Exposing the operator listener to the internet.
+  OUT OF SCOPE. Any `devices.*` operation. Any pairing over the API or MCP; `ui pair` stays terminal only by its exclusion in `operations/exclusions.ts`. Push itself (s12-push).
 
   SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
 
   PROCESS (D43, D44). Branch `pant-2707-s12-phone-pairing` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- "S12.03 \u2014 Given a pairing code shown on a phone, When an API or MCP client tries to approve it, Then only a pending approval is created; the terminal approval issues the device token. Test: `apps/receptionist/test/operations/devices-pairing.test.ts`"
-- "S12.04 \u2014 Given a revoked device, When it calls the operator API, Then it is refused. Test: `apps/receptionist/test/http/device-revoke.test.ts`"
+- "S12.03 — Given the operation registry, When the parity test runs, Then no `devices.*` operation exists, `ui pair` is terminal only with its written exclusion, and no API or MCP call returns or accepts a pairing code. Test: `apps/receptionist/test/operations/one-pairing-model.test.ts`"
+- "S12.04 — Given a phone session with a push subscription, When it is revoked through `ui.sessions.revoke` (CLI, API or MCP), Then its next API call is refused and its subscription is gone. Test: `apps/receptionist/test/http/session-revoke-push.test.ts`"
+- "S12.11 — Given an operator address, When `cardea ui pair` runs at a terminal, Then it prints the address and a QR code of the address only; the code is not in the QR payload. Test: `apps/receptionist/test/cli/ui-pair-address.test.ts`"
 context:
   key_files:
-  - apps/receptionist/src/http/
-  - apps/receptionist/src/operations/
-  - apps/operator-ui/src/
+  - apps/receptionist/src/operations/ops/ui.ts
+  - apps/receptionist/src/operations/interactive/ui-pair.ts
+  - apps/receptionist/src/home/token.ts
+  - apps/operator-ui/src/screens/Devices.tsx
 design_decisions:
-- "Device approval is a D41 operation."
+- "One pairing model: a phone is a browser session (D92)."
+- "Pairing is terminal only by exclusion, not an approval-required operation (D27, D41)."
 risks:
-- "Binding the operator listener beyond localhost widens exposure; keep it opt-in with a clear warning."
+- "A code typed on a phone could be shoulder-surfed; it is single use, lasts five minutes and is rate limited, as today."
 references:
-- docs/control-surfaces.md
-- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D77)
+- docs/operator-ui.md (Signing in)
+- docs/control-surfaces.md (browser sessions)
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D92)

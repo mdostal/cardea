@@ -1,6 +1,7 @@
 // Shared approval gate for the operator API and MCP tool call paths (F6b, D41).
 // Any operation in the `approval_required` class (or matching `approvalRequiredWhen`) never runs
 // directly over API or MCP: it stores or reuses a pending approval and returns the 202 payload.
+import type { Secret } from '@cardea/conversation';
 import type { AnyOperation, ApprovalCheck, OperationVia } from '../../operations/types.js';
 import type { ApprovalsPort } from './port.js';
 
@@ -67,15 +68,22 @@ export async function gateApprovalRequired(opts: {
   approvals: ApprovalsPort;
   /** The stored state a conditional operation may look at. */
   check?: ApprovalCheck;
+  /** Protected values that wait with the approval, apart from its input (a browser's calendar link). */
+  held?: ReadonlyMap<string, Secret>;
 }): Promise<ApprovalGateResult> {
   if (!(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
-  const summary = buildApprovalSummary(opts.op, opts.input);
+  let summary = buildApprovalSummary(opts.op, opts.input);
+  if (opts.op.confirm?.batch) {
+    if (!opts.check) throw new Error('Setup needs the wizard services.');
+    summary = (await opts.op.confirm.batch(opts.check, opts.op.input.parse(opts.input))).summary;
+  }
   const pending = await opts.approvals.request({
     operation: opts.op.name,
     receptionistSlug: receptionistSlugOf(opts.input),
     input: opts.input,
     summary,
     surface: opts.surface,
+    ...(opts.held !== undefined && opts.held.size > 0 ? { held: opts.held } : {}),
   });
   return {
     gated: true,

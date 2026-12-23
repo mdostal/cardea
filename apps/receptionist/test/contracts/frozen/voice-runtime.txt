@@ -86,10 +86,11 @@ export interface RealtimeGovernor {
   observe(input: RealtimeInput): RealtimeVerdict;
   call(call: RealtimeFunctionCall): Promise<RealtimeFunctionResult>;
   tick(): RealtimeVerdict | undefined;
+  hold(held: boolean): void;
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;
   end(cause: ConversationOutcome['cause']): ConversationOutcome;
   notice(): string | undefined;
 }
 
-REALTIME_FUNCTION_NAMES = ["forward","select","send_link","take_message","end","note_answer","look_up"]
+REALTIME_FUNCTION_NAMES = ["forward","select","booking_reschedule","send_link","take_message","end","note_answer","look_up"]

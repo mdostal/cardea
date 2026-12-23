@@ -1,0 +1,16 @@
+id: s11-planned-adapters
+epic: cardea-s11-install-and-launch
+title: "Planned adapters are listed with their ticket, greyed and unselectable, in the CLI, API, MCP and wizard until built"
+status: done
+ticket: PANT-3021
+proof:
+- apps/receptionist/test/adapters/planned.test.ts
+- apps/operator-ui/test/wizard/planned.test.tsx
+description: |
+  Shipped as PANT-3021 (pull request #318) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. A planned adapter is a
+  plain entry (id, capability, label, about, ticket) of its own type, so the registry cannot hold
+  it; adapters list shows it with state planned and no choose command, and the wizard greys it out
+  (D90). Design notes in docs/adapters.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-3021, pass in scripts/verify."

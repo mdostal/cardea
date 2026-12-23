@@ -1,0 +1,34 @@
+id: s15-calendar-grants
+epic: cardea-s15-calendar-assistants
+title: Calendar grant operations
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s15-calendar-scope
+wave: S15-W3
+action_id: S15-06
+description: |
+  WHAT. Operations `calendar.grants.list`, `calendar.grants.set`, `calendar.grants.revoke` on CLI, API and MCP over the grants of s15-calendar-scope.
+  WHY. PANT-2554 ask 1.
+
+  IN SCOPE.
+  - Adding a grant or widening its permissions over API or MCP is approval-required (D41); narrowing and revoking run.
+  - A connection with no grant to a receptionist does not exist for it in API output scoped to it.
+
+  OUT OF SCOPE. Routing (s15-calendar-routing).
+
+  SHARED RULES. Text from outside (callers, transcripts, calendar event text, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S15.20 — Given an API or MCP client, When it adds a grant or widens one, Then only a pending approval is created; When it narrows or revokes, Then it runs and the reader changes at once. Test: `apps/receptionist/test/operations/calendar-grants.test.ts`'
+- 'S15.21 — Given a receptionist with no grant on a connection, When any operation scoped to it runs, Then the connection''s name and id appear nowhere in the output. Test: `apps/receptionist/test/operations/calendar-grants-hidden.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/ops/
+  - apps/receptionist/src/settings/protected.ts
+references:
+- .pHive/epics/cardea-s15-calendar-assistants/docs/plan.md
+- .pHive/epics/cardea-s15-calendar-assistants/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D49, D57, D58, D61, D88)

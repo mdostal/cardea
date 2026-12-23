@@ -1,0 +1,9 @@
+id: s13-joiner-sign-in
+epic: cardea-s13-meetings-you-attend
+title: "Verify the Google Meet profile and sign in on the hidden display"
+status: done   # PANT-3219 merged as pull request #386 (reconciled 2026-12-22, PANT-3257)
+ticket: PANT-3219
+proof:
+- apps/receptionist/test/adapters/meet-browser-account.test.ts
+- apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts
+description: Recorded after merge by PANT-3257 so the story record matches what shipped; the pull request #386 body carries the plan and verify output.

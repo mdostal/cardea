@@ -7,7 +7,7 @@
 // alone serves it; the Host, Origin and JSON guards run first (control/guards.ts); the token's record
 // is read again on every request; the operation's scopes must be in the session's `read`,
 // `read_sensitive` and `write`; and only the paired receptionists are reached.
-import type { Registry } from '@cardea/conversation';
+import { type Registry, Secret } from '@cardea/conversation';
 import type { AnyOperation } from '../../operations/types.js';
 import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 
@@ -46,6 +46,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.review': 'run',
   'calls.reviews': 'run',
   'calls.review.export': 'run',
+  'calls.judge': 'run',
+  'calls.score': 'run',
   'calls.events': 'run',
   'messages.list': 'run',
   'messages.show': 'run',
@@ -57,12 +59,24 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.approve': 'run',
   'meetings.decline': 'run',
   'meetings.join': 'run',
+  'meetings.admit': 'run',
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
   // A saved meeting chat, imported as data and read back as text (PANT-2758).
   'meetings.chat.import': 'run',
   'meetings.chat.list': 'run',
+  // The follow-up packet, read as text on the meeting card (PANT-2767).
+  'meetings.followup.show': 'run',
+  // Local capture on the operator's own machine (PANT-2762, D97): the "Local capture" panel under a
+  // meeting's Details. Starting still needs the confirmation and, for room audio, the notice given.
+  'meetings.capture.start': 'run',
+  'meetings.capture.status': 'run',
+  'meetings.capture.stop': 'run',
+  // The notetaker fallback (PANT-2763): "My notetaker was removed" and the offer, in the same panel.
+  'meetings.fallback.dismiss': 'run',
+  'meetings.fallback.report': 'run',
+  'meetings.fallback.status': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',
@@ -141,4 +155,34 @@ export function holdsProtectedValue(op: AnyOperation, input: unknown, registry: 
   if (registry === undefined) return true;
   const fields = secretFields(registry);
   return Object.keys(input).some((key) => secretFieldOf(fields, key) !== undefined);
+}
+
+/**
+ * A new receptionist's calendar link, typed in the browser (D41): the one protected value a browser
+ * may send. It is taken out of the answers and waits with the calendar's pending approval; nothing
+ * of it is used, stored in the clear or shown until a person approves that at the terminal.
+ * `undefined` when the call holds any other protected value, a file reference, or is no new
+ * receptionist: those are refused as before.
+ */
+export function heldCalendarLink(
+  op: AnyOperation,
+  input: unknown,
+  registry: Registry | undefined,
+): { input: Record<string, unknown>; held: ReadonlyMap<string, Secret> } | undefined {
+  if (op.setup?.wizard !== 'add' || registry === undefined) return undefined;
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) return undefined;
+  const fields = secretFields(registry);
+  const rest: Record<string, unknown> = {};
+  const held = new Map<string, Secret>();
+  for (const [key, value] of Object.entries(input)) {
+    const field = secretFieldOf(fields, key);
+    if (field === undefined) {
+      rest[key] = value;
+      continue;
+    }
+    if (field.capability !== 'calendar' || fields.get(key) === undefined) return undefined;
+    if (typeof value !== 'string') return undefined;
+    if (value.trim() !== '') held.set(key, Secret.of(value.trim()));
+  }
+  return { input: rest, held };
 }

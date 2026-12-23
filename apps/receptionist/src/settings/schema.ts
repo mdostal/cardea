@@ -6,6 +6,7 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
 
@@ -29,12 +30,21 @@ import {
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
+import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
+import {
+  ROOM_SOUND_CHOICES,
+  ROOM_SOUND_DEFAULTS,
+  ROOM_SOUND_KINDS,
+  ROOM_SOUND_LEVEL,
+  type RoomSoundSettings,
+} from '../room-sound/kinds.js';
 import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
 } from '../speech/pronunciation.js';
+import { contextAsksBlock } from './context-asks.js';
 import { personaBlock } from './persona.js';
 
 export {
@@ -196,7 +206,7 @@ const channelEntry = z.strictObject({
 });
 
 /** Mail and LinkedIn channels start with `replies.hold` on; existing chat channels keep it off (D61). */
-const HOLD_BY_DEFAULT = /^channel\.(gmail|mail|email|linkedin)([._-]|$)/;
+const HOLD_BY_DEFAULT = /^channel\.(gmail|imap|mail|email|linkedin)([._-]|$)/;
 export const defaultRepliesHold = (adapterIdValue: string): boolean => HOLD_BY_DEFAULT.test(adapterIdValue);
 
 export const REPLIES_EXPIRE_DAYS = { default: 7, min: 1, max: 365 } as const;
@@ -304,6 +314,67 @@ const memory = z.strictObject({
   recall_wait_ms: recallNumber('recall_wait_ms'),
 });
 
+/**
+ * The background brain (PANT-2904): a second, slower model on the same llm adapter that thinks while
+ * the conversation goes on. Off until `model` is set; the numbers are the brain's own budget.
+ */
+export const BRAIN_LIMITS = {
+  timeout_ms: { default: 20_000, min: 2_000, max: 60_000 },
+  max_thoughts: { default: 4, min: 1, max: 8 },
+} as const;
+export type BrainKey = keyof typeof BRAIN_LIMITS;
+/** The longest model name `brain.model` takes. */
+export const BRAIN_MODEL_MAX = 100;
+/** What a model name may look like: provider model ids, with no spaces or control characters. */
+export const BRAIN_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@-]*$/;
+
+const brainNumber = (key: BrainKey) => {
+  const { min, max } = BRAIN_LIMITS[key];
+  const error = `brain.${key} must be a whole number from ${min} to ${max}`;
+  return z.number({ error }).int(error).min(min, error).max(max, error).optional();
+};
+
+const brain = z.strictObject({
+  model: z
+    .string()
+    .max(BRAIN_MODEL_MAX, `brain.model must be at most ${BRAIN_MODEL_MAX} characters`)
+    .regex(BRAIN_MODEL_PATTERN, "brain.model must be a model name of the receptionist's llm provider")
+    .optional(),
+  timeout_ms: brainNumber('timeout_ms'),
+  max_thoughts: brainNumber('max_thoughts'),
+});
+
+/** The brain as a document has it: the model, or undefined while it is off, and each number or its default. */
+export interface BrainSettings {
+  model: string | undefined;
+  timeout_ms: number;
+  max_thoughts: number;
+}
+
+export function brainOf(document: object): BrainSettings {
+  const stored = (document as { brain?: Partial<BrainSettings> }).brain;
+  return {
+    model: typeof stored?.model === 'string' && stored.model !== '' ? stored.model : undefined,
+    timeout_ms: stored?.timeout_ms ?? BRAIN_LIMITS.timeout_ms.default,
+    max_thoughts: stored?.max_thoughts ?? BRAIN_LIMITS.max_thoughts.default,
+  };
+}
+
+/** The model that scores finished calls (PANT-3286): `<model>` of the receptionist's own llm adapter, or `llm.<adapter>/<model>`. */
+const judge = z.strictObject({
+  model: z
+    .string()
+    .max(BRAIN_MODEL_MAX, `judge.model must be at most ${BRAIN_MODEL_MAX} characters`)
+    .regex(BRAIN_MODEL_PATTERN, 'judge.model must be a model name, or llm.<adapter>/<model>')
+    .optional(),
+});
+
+/** The judge's model as a document has it; undefined while none is chosen. */
+export function judgeModelOf(document: object): string | undefined {
+  const model = (document as { judge?: { model?: unknown } }).judge?.model;
+  return typeof model === 'string' && model !== '' ? model : undefined;
+}
+
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
 /** Which calendar events are invitations: those that list `invite_address`, or every event. */
@@ -311,14 +382,30 @@ export const MEETING_SELECT = ['attendee', 'every_event'] as const;
 /** The ways into a meeting, in the order they are tried by default (D33). */
 export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
+export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] as const;
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
+/**
+ * How the receptionist is in a meeting (PANT-2716, PANT-3281): `host` runs the conversation, `meeting` takes part
+ * as a guest that answers and keeps notes, `screen` runs the screening of a call, and `auto` hosts a meeting its
+ * own account organises or one with a single other person, and is a guest in any other. Calls always screen.
+ */
+export const MEETING_STANCE = STANCE_SETTINGS;
+
+/** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
+export const WHEN_NOT_READY = ['join', 'hold'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
 export const DIAL_IN_COUNTRIES_MAX = 20;
 export const MEETING_OPENING_LINE_MAX = 300;
 export const MEETING_DISPLAY_NAME_MAX = 120;
+/** Networking mode's intro (PANT-2766): the blurb and its links, posted to a meeting chat. */
+export const INTRO_TEXT_MAX = 500;
+export const INTRO_LINKS_MAX = 5;
+export const INTRO_LINK_MAX = 300;
+/** Whether the intro is approved by the operator first (the default, draft / hold) or posted by itself. */
+export const INTRO_POST = ['ask', 'auto'] as const;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -334,6 +421,10 @@ export const MEETING_NUMBERS = {
   max_joins_per_day: { default: 8, min: 1, max: 50 },
   max_concurrent_meetings: { default: 1, min: 1, max: 10 },
   keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
+  /** How long nothing may be heard while people are there before it says it cannot hear anyone; 0 never. */
+  deaf_notice_seconds: { default: 90, min: 0, max: 600 },
+  /** How long the one rejoin after a dropped connection may take before it gives up (PANT-2764); 0 never rejoins. */
+  rejoin_seconds: { default: 30, min: 0, max: 300 },
 } as const;
 export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
 
@@ -392,7 +483,9 @@ const meetings = z.strictObject({
     .refine(noRepeats, joinOrder)
     .optional(),
   record_audio: flag('meetings.record_audio').optional(),
+  hearing: meetingChoice('hearing', MEETING_STT),
   listen: meetingChoice('listen', MEETING_LISTEN),
+  stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
     .strictObject({
       allowed_countries: z
@@ -412,6 +505,8 @@ const meetings = z.strictObject({
   max_joins_per_day: meetingNumber('max_joins_per_day'),
   max_concurrent_meetings: meetingNumber('max_concurrent_meetings'),
   keep_days: meetingNumber('keep_days'),
+  deaf_notice_seconds: meetingNumber('deaf_notice_seconds'),
+  rejoin_seconds: meetingNumber('rejoin_seconds'),
   opening_line: z
     .string()
     .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
@@ -432,6 +527,28 @@ const meetings = z.strictObject({
     .optional(),
   ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
   say_title: flag('meetings.say_title').optional(),
+  when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
+  few_entries_ok: flag('meetings.few_entries_ok').optional(),
+  greet_arrivals: flag('meetings.greet_arrivals').optional(),
+  networking: z
+    .strictObject({
+      intro_text: z
+        .string()
+        .min(1, `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`)
+        .max(INTRO_TEXT_MAX, `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`)
+        .regex(SINGLE_LINE, `meetings.networking.intro_text must be 1 to ${INTRO_TEXT_MAX} characters on one line`)
+        .optional(),
+      intro_links: z
+        .array(
+          z.string().max(INTRO_LINK_MAX).refine(isIntroLink, 'meetings.networking.intro_links must be https links'),
+        )
+        .max(INTRO_LINKS_MAX, `meetings.networking.intro_links must be at most ${INTRO_LINKS_MAX} links`)
+        .refine(noRepeats, 'meetings.networking.intro_links must hold each link once')
+        .optional(),
+      intro_post: z.enum(INTRO_POST).optional(),
+      chat_invites: flag('meetings.networking.chat_invites').optional(),
+    })
+    .optional(),
 });
 
 /** Booking mode (D41, d4-booking-contract): off, hold (default) or book. */
@@ -474,6 +591,9 @@ const booking = z.strictObject({
   hold_in_meetings: flag('booking.hold_in_meetings').optional(),
   meet_link: flag('booking.meet_link').optional(),
   create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
+  reschedule_mode: z
+    .enum(BOOKING_CREATE_MODES, { error: () => 'booking.reschedule_mode must be hold or book' })
+    .optional(),
 });
 
 const sellers = z.strictObject({
@@ -542,6 +662,24 @@ const speech = z.strictObject({
     .optional(),
 });
 
+/** The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). */
+const roomSound = z.strictObject({
+  choice: z.enum(ROOM_SOUND_CHOICES).optional(),
+  /** The kinds `random` picks from, one per call. */
+  kinds: z
+    .array(z.enum(ROOM_SOUND_KINDS))
+    .min(1, 'room_sound.kinds must name at least one kind')
+    .max(ROOM_SOUND_KINDS.length)
+    .refine((kinds) => new Set(kinds).size === kinds.length, 'room_sound.kinds must not repeat a kind')
+    .optional(),
+  level_dbfs: z
+    .number()
+    .int()
+    .min(ROOM_SOUND_LEVEL.min, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .max(ROOM_SOUND_LEVEL.max, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .optional(),
+});
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -570,11 +708,16 @@ export const settingsDocument = z.strictObject({
     })
     .optional(),
   memory: memory.optional(),
+  /** The background brain (PANT-2904). Absent or without a model: off. `brain.model` is a protected key (D41). */
+  brain: brain.optional(),
+  /** What scores finished calls (PANT-3286). Absent: calls are not scored. `judge.model` is a protected key (D41). */
+  judge: judge.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
   replies: replies.optional(),
   sellers: sellers.optional(),
   speech: speech.optional(),
+  room_sound: roomSound.optional(),
   /**
    * How much the receptionist chats (PANT-2720): `brief`, `normal` or `chatty`. Absent: the character's, else
    * `normal`. A protected key, since it changes the fixed rules text (D41).
@@ -585,9 +728,18 @@ export const settingsDocument = z.strictObject({
    * purpose. Operator text below the fixed rules; protected keys (D41), since they change what callers hear.
    */
   persona: personaBlock.optional(),
+  /** The operator's lines a context-first ask is built from (PANT-2946, S13.8, G29). Protected (D41). */
+  context_asks: contextAsksBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
+export interface ScriptedChoices {
+  meetings?: SettingsDocument['meetings'];
+  booking?: z.infer<typeof booking>;
+  level?: SettingsDocument['level'];
+  may_respond?: boolean;
+}
+
 export type AdapterChoice = z.infer<typeof adapterChoice>;
 export type ChannelEntry = z.infer<typeof channelEntry>;
 
@@ -655,7 +807,11 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
 /** The meeting settings of a receptionist with every default filled in. */
 /** What setup was told about which events are invitations. Without an address the one in use, if any, stands. */
 export interface InvitationsChoice {
-  select: MeetingSettings['select'];
+  hearing?: (typeof MEETING_STT)[number];
+  /** Whether it joins meetings at all (PANT-3161): no turns auto_join off, yes turns an 'off' back on. */
+  join?: boolean;
+  /** Left out with a no to joining: which events are invitations was not asked. */
+  select?: MeetingSettings['select'];
   invite_address?: string;
   opening_line?: string;
   record_audio?: boolean;
@@ -673,7 +829,10 @@ export interface MeetingSettings {
   joiners: readonly AdapterChoice[];
   order: readonly JoinKind[];
   record_audio: boolean;
+  hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
+  /** `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call. */
+  stance: (typeof MEETING_STANCE)[number];
   dial_in: {
     /** Empty means the country of the receptionist's own number and no other, never any country. */
     allowed_countries: readonly string[];
@@ -688,6 +847,10 @@ export interface MeetingSettings {
   max_joins_per_day: number;
   max_concurrent_meetings: number;
   keep_days: number;
+  /** Seconds of hearing nothing while people are there before it says so; 0 never says it. */
+  deaf_notice_seconds: number;
+  /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins (PANT-2764). */
+  rejoin_seconds: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
   /** Name the receptionist joins meetings under; undefined uses `<receptionist name> (AI assistant)`. */
@@ -696,6 +859,30 @@ export interface MeetingSettings {
   ai_clients_may_join: boolean;
   /** Whether the opening names the title of this meeting's invitation, when it reads as a plain title (PANT-3003). */
   say_title: boolean;
+  /** What happens to a meeting the receptionist is not ready for (PANT-3284): joined all the same, or held. */
+  when_not_ready: (typeof WHEN_NOT_READY)[number];
+  /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
+  few_entries_ok: boolean;
+  greet_arrivals: boolean;
+  /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
+  networking: {
+    intro_text?: string;
+    intro_links: readonly string[];
+    intro_post: (typeof INTRO_POST)[number];
+    /** Whether a chat line can invite the intro too; captions always can. Off: chat text never triggers a post. */
+    chat_invites: boolean;
+  };
+}
+
+/** An intro link: https, a host, no credentials, one line. */
+export function isIntroLink(value: string): boolean {
+  if (value.length > INTRO_LINK_MAX || !SINGLE_LINE.test(value) || /\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname.includes('.') && url.username === '' && url.password === '';
+  } catch {
+    return false;
+  }
 }
 
 /** The meeting settings of a document, each stored value or its default. */
@@ -712,7 +899,9 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     joiners: stored.joiners ?? [],
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
+    hearing: stored.hearing ?? 'captions',
     listen: stored.listen ?? 'conversation',
+    stance: stored.stance ?? 'auto',
     dial_in: {
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
       settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,
@@ -726,10 +915,21 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     max_joins_per_day: number('max_joins_per_day'),
     max_concurrent_meetings: number('max_concurrent_meetings'),
     keep_days: number('keep_days'),
+    deaf_notice_seconds: number('deaf_notice_seconds'),
+    rejoin_seconds: number('rejoin_seconds'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
     say_title: stored.say_title ?? true,
+    when_not_ready: stored.when_not_ready ?? 'join',
+    few_entries_ok: stored.few_entries_ok ?? false,
+    greet_arrivals: stored.greet_arrivals ?? true,
+    networking: {
+      ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
+      intro_links: stored.networking?.intro_links ?? [],
+      intro_post: stored.networking?.intro_post ?? 'ask',
+      chat_invites: stored.networking?.chat_invites ?? false,
+    },
   };
 }
 
@@ -752,6 +952,7 @@ export interface BookingSettings {
   meet_link: boolean;
   /** `booking.create`: hold the meeting for approval, or book it straight away. */
   create_mode: BookingCreateMode;
+  reschedule_mode: BookingCreateMode;
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
@@ -764,9 +965,10 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
-    hold_in_meetings: stored.hold_in_meetings ?? false,
+    hold_in_meetings: stored.hold_in_meetings ?? true,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',
+    reschedule_mode: stored.reschedule_mode ?? 'hold',
   };
 }
 
@@ -791,6 +993,16 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
 /** The operator-configured pronunciation hints of a document, or an empty map when none are set. */
 export function pronunciationsOf(document: { speech?: z.infer<typeof speech> }): PronunciationMap {
   return document.speech?.pronunciations ?? {};
+}
+
+/** The room sound of a document with the defaults filled in: none, every kind ticked, the low level. */
+export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }): RoomSoundSettings {
+  const stored = document.room_sound ?? {};
+  return {
+    choice: stored.choice ?? ROOM_SOUND_DEFAULTS.choice,
+    kinds: [...(stored.kinds ?? ROOM_SOUND_DEFAULTS.kinds)],
+    level_dbfs: stored.level_dbfs ?? ROOM_SOUND_DEFAULTS.level_dbfs,
+  };
 }
 
 /** The problems of a rejected document: the key each one is at and the rule, never a value. */

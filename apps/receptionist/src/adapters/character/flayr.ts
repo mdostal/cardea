@@ -1,11 +1,16 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { stringify } from 'yaml';
 import { z } from 'zod';
+import { saysAutomated } from '../../character/automated-line.js';
 import {
+  CHARACTER_IMAGE_MAX_DIMENSION,
+  CHARACTER_MODEL_MAX_BYTES,
   CHARACTER_MODEL_MAX_COUNT,
+  CHARACTER_STATES,
   CHARACTER_WIKI_MAX_BYTES,
   CHARACTER_WIKI_MAX_PAGES,
   type CharacterLayers,
@@ -21,6 +26,7 @@ import {
   validateCharacterFolder,
 } from '../../character/format.js';
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
+import { CHATTINESS, type Chattiness } from '../../contracts/screening.js';
 import { stripControl } from '../../screening/config.js';
 import { GOOGLE_SPEECH_MODELS } from '../tts/google.js';
 import { SPEECH_MODELS } from '../tts/openai.js';
@@ -42,20 +48,32 @@ const bibleSchema = z.object({
   identity: z.object({
     name: z.string(),
     toneWords: words,
+    kind: z.string().optional(),
+    oneLiner: z.string().optional(),
     tagline: z.string().optional(),
     pronouns: z.string().optional(),
   }),
   personality: z
-    .object({ traits: words, toneWords: words, humor: z.string().optional(), sampleLines: words, boundaries: words })
+    .object({
+      traits: words,
+      toneWords: words,
+      humor: z.string().optional(),
+      treatsAudience: z.string().optional(),
+      sampleLines: words,
+      catchphrases: words,
+      boundaries: words,
+      bannedPhrases: words,
+    })
     .optional(),
   voice: z
     .object({
+      source: z.string().optional(),
       gatewayModelId: z.string().optional(),
       gatewayVoice: z.string().optional(),
       instructions: z.string().optional(),
     })
     .optional(),
-  look: z.object({ palette: words, description: z.string().optional() }).optional(),
+  look: z.object({ palette: words, styleNotes: z.string().optional(), description: z.string().optional() }).optional(),
   sheet: z
     .object({
       look: z.string().optional(),
@@ -64,14 +82,34 @@ const bibleSchema = z.object({
     })
     .optional(),
   wiki: z.array(wikiInputSchema).optional(),
+  // Flayr's live-agent pack (PANT-2871). Read leniently: an unknown chattiness is dropped, not a failed import.
+  liveAgent: z
+    .object({
+      greeting: z.string().optional(),
+      decline: z.string().optional(),
+      handoff: z.string().optional(),
+      chattiness: z.string().optional(),
+      automatedLine: z.string().optional(),
+    })
+    .optional(),
 });
 const asset = z.object({
   role: z.string(),
+  state: z.string().nullish(),
+  id: z.unknown().optional(),
+  name: z.unknown().optional(),
+  width: z.unknown().optional(),
+  height: z.unknown().optional(),
   canonical: z.string().nullish(),
   approved: z.boolean(),
   url: z.string().nullable(),
   ipCheck: z.object({ status: z.string() }).nullish(),
+  // 3D models (role 'model') carry their format and file facts.
+  format: z.string().nullish(),
+  bytes: z.number().int().nonnegative().nullish(),
+  sha256: z.string().nullish(),
 });
+const MODEL_FORMATS = new Set<string>(['vrm', 'glb']);
 
 function clean(value: string | undefined, max: number) {
   return stripControl(value ?? '')
@@ -86,8 +124,13 @@ export async function listFlayr(key: Secret) {
   return result.data.characters.map(({ id, name }) => ({ id, name: clean(name, caps.name) }));
 }
 
+export const FLAYR_CLONE_NOTE =
+  "This character speaks with a Flayr voice clone, which works only inside Flayr. Cardea imported the rest of the character and kept the receptionist's own voice.";
+
 function gatewayVoice(voice: z.infer<typeof bibleSchema>['voice']) {
   if (!voice) return {};
+  // A clone is synthesized only by Flayr; any stock fields left in the bible are not the voice that speaks.
+  if (voice.source === 'clone') return { warning: FLAYR_CLONE_NOTE };
   const raw = voice.gatewayModelId?.trim() ?? '';
   const fields = {
     voice: clean(voice.gatewayVoice, caps.voiceField) || undefined,
@@ -111,12 +154,32 @@ function gatewayVoice(voice: z.infer<typeof bibleSchema>['voice']) {
   return { voice: { ...fields, provider, model } };
 }
 
+/**
+ * The live-agent pack as persona fields: one-line, capped manner notes, a known chattiness, and the "are you a
+ * person" line only when it says it is automated (otherwise the fixed rule's own answer is used).
+ */
+function liveAgentPersona(pack: z.infer<typeof bibleSchema>['liveAgent']) {
+  if (!pack) return {};
+  const note = (value: string | undefined) => clean(value?.replace(/\s+/g, ' '), caps.mannerNote) || undefined;
+  const line = clean(pack.automatedLine?.replace(/\s+/g, ' '), caps.automatedLine);
+  const chattiness = CHATTINESS.find((c): c is Chattiness => c === pack.chattiness);
+  const fields = {
+    greeting: note(pack.greeting),
+    decline: note(pack.decline),
+    handoff: note(pack.handoff),
+    chattiness,
+    automated_line: saysAutomated(line) ? line : undefined,
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+}
+
 function settings(bible: z.infer<typeof bibleSchema>) {
   const { identity, personality: p, look, sheet } = bible;
   const tone = identity.toneWords.length ? identity.toneWords : p?.toneWords;
   const colors = look?.palette.filter(isHexColor) ?? [];
-  const sheetLook = clean(sheet?.look ?? look?.description, caps.look) || undefined;
-  const sheetTagline = clean(sheet?.tagline ?? identity.tagline, caps.tagline) || undefined;
+  const appearance = [identity.kind, look?.styleNotes].filter(Boolean).join('. ');
+  const sheetLook = clean(sheet?.look ?? look?.description ?? appearance, caps.look) || undefined;
+  const sheetTagline = clean(sheet?.tagline ?? identity.tagline ?? identity.oneLiner, caps.tagline) || undefined;
   const sheetPronouns = clean(sheet?.pronouns ?? identity.pronouns, caps.pronouns) || undefined;
   const hasSheet = Boolean(sheet || sheetLook || sheetTagline || sheetPronouns);
   return {
@@ -134,22 +197,25 @@ function settings(bible: z.infer<typeof bibleSchema>) {
         }
       : {}),
     persona: {
-      tone: clean(tone?.join(', '), caps.tone) || undefined,
+      tone: clean([tone?.join(', '), p?.treatsAudience].filter(Boolean).join('. '), caps.tone) || undefined,
       bio: clean([p?.traits.join(', '), p?.humor].filter(Boolean).join('. '), caps.bio) || undefined,
       boundaries: p?.boundaries
+        .concat(p.bannedPhrases)
         .map((line) => clean(line, caps.boundary))
         .filter(Boolean)
         .slice(0, caps.boundaries),
       sample_lines: p?.sampleLines
+        .concat(p.catchphrases)
         .map((line) => clean(line, caps.sampleLine))
         .filter(Boolean)
         .slice(0, caps.sampleLines),
+      ...liveAgentPersona(bible.liveAgent),
     },
     palette: { primary: colors[0], accent: colors[1], background: colors[2], foreground: colors[3] },
   };
 }
 
-async function copyImage(folder: string, label: string, url: string) {
+async function copyImage(folder: string, label: string, url: string, expected?: { width: number; height: number }) {
   let bytes: Buffer;
   try {
     bytes = await readAsset(url);
@@ -157,7 +223,7 @@ async function copyImage(folder: string, label: string, url: string) {
     return undefined;
   }
   const image = inspectImageBytes(bytes, label);
-  if (!image.ok) return undefined;
+  if (!image.ok || (expected && (image.width !== expected.width || image.height !== expected.height))) return undefined;
   const file = `${label}.${image.format}`;
   const full = join(folder, file);
   mkdirSync(dirname(full), { recursive: true, mode: 0o700 });
@@ -165,20 +231,58 @@ async function copyImage(folder: string, label: string, url: string) {
   return file;
 }
 
-async function copyModel(folder: string, index: number, format: SupportedModelFormat, url: string) {
+const background = z.object({
+  id,
+  name: z.string().trim().min(1),
+  width: z.int().min(1280).max(CHARACTER_IMAGE_MAX_DIMENSION),
+  height: z.int().min(720).max(CHARACTER_IMAGE_MAX_DIMENSION),
+  url: z.string(),
+});
+
+async function copyBackgrounds(folder: string, rows: z.infer<typeof asset>[]) {
+  const entries = new Map<string, string>();
+  const attempted = new Set<string>();
+  for (const row of rows) {
+    if (attempted.size >= caps.backgrounds) break;
+    const parsed = background.safeParse(row);
+    if (!parsed.success) continue;
+    const scene = parsed.data;
+    // Derive stable filenames without trusting remote IDs or display names as paths.
+    const token = createHash('sha256').update(scene.id).digest('hex').slice(0, 16);
+    const slug = scene.name
+      .slice(0, 128)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^[-_]+|[-_]+$/g, '')
+      .slice(0, 32);
+    const key = slug && !entries.has(slug) ? slug : `scene-${token}`;
+    if (entries.has(key) || attempted.has(token)) continue;
+    attempted.add(token);
+    const path = await copyImage(folder, `backgrounds/bg-${token}`, scene.url, scene);
+    if (path) entries.set(key, path);
+  }
+  return entries.size ? Object.fromEntries(entries) : undefined;
+}
+
+// The download must match the size and SHA-256 Flayr lists, so a swapped or truncated file is skipped.
+async function copyModel(folder: string, index: number, model: z.infer<typeof asset>) {
+  const { format, bytes: size, sha256, url } = model;
+  if (!url || !format || !MODEL_FORMATS.has(format) || !size || !sha256) return undefined;
+  if (size > CHARACTER_MODEL_MAX_BYTES) return undefined;
   let bytes: Buffer;
   try {
-    bytes = await readAsset(url);
+    bytes = await readAsset(url, CHARACTER_MODEL_MAX_BYTES);
   } catch {
     return undefined;
   }
+  if (bytes.length !== size || createHash('sha256').update(bytes).digest('hex') !== sha256.toLowerCase())
+    return undefined;
   const file = `models/model-${index}.${format}`;
-  const model = inspectModelBytes(bytes, format, file);
-  if (!model.ok) return undefined;
+  if (!inspectModelBytes(bytes, format as SupportedModelFormat, file).ok) return undefined;
   const full = join(folder, file);
   mkdirSync(dirname(full), { recursive: true, mode: 0o700 });
   writeFileSync(full, bytes, { mode: 0o600 });
-  return { format, path: file } satisfies CharacterModelEntry;
+  return { format: format as SupportedModelFormat, path: file } satisfies CharacterModelEntry;
 }
 
 function writeWikiPages(
@@ -260,17 +364,16 @@ async function copyModels(
   approved: z.infer<typeof asset>[],
 ): Promise<CharacterModelEntry[] | undefined> {
   const models: CharacterModelEntry[] = [];
+  const seen = new Set<string>();
   for (const a of approved) {
     if (models.length >= CHARACTER_MODEL_MAX_COUNT) break;
-    const tag = a.canonical ?? a.role;
-    if (!a.url) continue;
-    let format: SupportedModelFormat | undefined;
-    if (tag === 'model:vrm') format = 'vrm';
-    else if (tag === 'model:glb') format = 'glb';
-    else if (tag === 'model:gltf') format = 'gltf';
-    if (!format) continue;
-    const copied = await copyModel(folder, models.length + 1, format, a.url);
-    if (copied) models.push(copied);
+    // The same file listed twice is copied once.
+    const sha = a.sha256?.toLowerCase();
+    if (a.role !== 'model' || !sha || seen.has(sha)) continue;
+    const copied = await copyModel(folder, models.length + 1, a);
+    if (!copied) continue;
+    seen.add(sha);
+    models.push(copied);
   }
   return models.length > 0 ? models : undefined;
 }
@@ -294,7 +397,8 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
         images.data.characterId !== source
       )
         throw new Error('Invalid Flayr character data.');
-      const approved = images.data.assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block');
+      const eligible = images.data.assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block');
+      const approved = eligible.filter((a) => a.role !== 'background');
       const hero =
         approved.find((a) => a.canonical === 'hero') ?? approved.find((a) => a.role === 'hero' && !a.canonical);
       const folder = mkdtempSync(join(tmpdir(), 'cardea-flayr-'));
@@ -303,21 +407,31 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
         const idle = hero?.url && (await copyImage(folder, 'idle', hero.url));
         if (!idle) throw new Error('Flayr character needs a valid approved hero.');
         const expressions: string[] = [];
+        const faces = new Map<string, string>();
         for (const a of approved.filter((a) => (a.canonical ?? a.role) === 'expression').slice(0, 32)) {
           const path = a.url && (await copyImage(folder, `expression-${expressions.length + 1}`, a.url));
-          if (path) expressions.push(path);
+          if (!path) continue;
+          expressions.push(path);
+          // The first valid face in response order wins. Keep custom states in the expression gallery.
+          const state = CHARACTER_STATES.find((name) => name === a.state);
+          if (state && !faces.has(state)) faces.set(state, path);
         }
         const { voice, warning } = gatewayVoice(bible.data.bible.voice);
         const wiki = writeWikiPages(folder, bible.data.bible.wiki);
         const layers = await copyLayers(folder, approved);
+        const backgrounds = await copyBackgrounds(
+          folder,
+          eligible.filter((a) => a.role === 'background'),
+        );
         const models = await copyModels(folder, approved);
         writeFileSync(
           join(folder, 'character.yaml'),
           stringify({
             ...settings(bible.data.bible),
             voice,
-            states: { idle },
+            states: { idle, ...Object.fromEntries(faces) },
             expressions,
+            backgrounds,
             ...(wiki ? { wiki } : {}),
             ...(layers ? { layers } : {}),
             ...(models ? { models } : {}),

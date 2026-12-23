@@ -1,7 +1,10 @@
 id: s1-livekit-meetings
 epic: cardea-s1-conversation-calls
 title: 'The Meet browser bot can speak and listen through voice_runtime.livekit, with room sound (PANT-2729)'
-status: pending
+status: done
+ticket: PANT-3074
+proof:
+- apps/receptionist/test/adapters/meet-browser-livekit.test.ts
 complexity: large
 methodology: bdd
 depends_on:

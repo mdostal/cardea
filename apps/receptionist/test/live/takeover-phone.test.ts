@@ -202,19 +202,27 @@ describe('takeover of a call in the running service', () => {
     }
   });
 
-  it('the CLI holds no calls and says so, and the public listener has none of it', async () => {
+  it('the CLI, another process, steers the call through the running service; the public listener has none of it', async () => {
     const { phone: p, relay, id } = await talking();
-    for (const argv of [
-      ['say', SLUG, id, 'Hello.'],
-      ['take', SLUG, id, '--yes'],
-      ['release', SLUG, id],
-      ['forward', SLUG, id, '--yes'],
-      ['end', SLUG, id, '--yes'],
-    ]) {
-      const run = await p.h.run(['calls', ...argv]);
-      expect(run.exitCode, argv[0]).toBe(1);
-      expect(run.err, argv[0]).toContain('can only be steered from the running Cardea service');
-    }
+    const cli = async (argv: string[]) => {
+      const run = await p.h.run(['calls', ...argv, '--json']);
+      expect(run.err, argv[0]).toBe('');
+      expect(run.exitCode, argv[0]).toBe(0);
+      return JSON.parse(run.out);
+    };
+    expect((await cli(['live', SLUG])).sessions.map((row: { session_id: string }) => row.session_id)).toEqual([id]);
+    expect(await cli(['take', SLUG, id, '--yes'])).toEqual({ session_id: id, mode: 'operator' });
+    expect((await p.live())[0]?.takeover_mode).toBe('operator');
+    const before = relay.texts().length;
+    await cli(['say', SLUG, id, 'Hello from the terminal.']);
+    await waitFor(() => relay.texts().length > before);
+    expect(relay.texts().at(-1)?.token).toBe('Hello from the terminal.');
+    expect(await cli(['release', SLUG, id])).toEqual({ session_id: id, mode: 'model' });
+    // A refusal of the service reaches the terminal in its own words.
+    const elsewhere = await p.h.run(['calls', 'end', OTHER_SLUG, id, '--yes']);
+    expect(elsewhere.exitCode).toBe(1);
+    expect(elsewhere.err).toMatch(/not_live: /);
+    expect(relay.isOpen()).toBe(true);
     for (const name of ['say', 'take', 'release', 'forward', 'end']) {
       const answer = await fetch(`${p.publicUrl}/api/v1/operations/calls.live.${name}`, {
         method: 'POST',
@@ -224,6 +232,8 @@ describe('takeover of a call in the running service', () => {
       expect(answer.status, name).toBe(404);
     }
     expect(relay.isOpen()).toBe(true);
+    expect(await cli(['end', SLUG, id, '--yes'])).toEqual({ session_id: id, ended: true, changed: true });
+    await waitFor(() => !relay.isOpen());
     expect(p.h.printed()).not.toContain(FAKE_CALLER);
   });
 });

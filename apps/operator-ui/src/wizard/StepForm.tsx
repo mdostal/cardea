@@ -1,5 +1,5 @@
 // One wizard step on one screen: its title and help, one Field per field it asks, a SecretHandOff
-// for each `secret` field, the problems `wizard.next` reported beside their fields, and Back and
+// for each `secret` field (a HeldSecret for a new receptionist's calendar link), the problems `wizard.next` reported beside their fields, and Back and
 // Next. A `silent` field is not shown; it keeps its default, as at the terminal. Nothing here checks
 // an answer: the plan's own rules, through `wizard.next`, are the only validation. A choice's two
 // buttons read its skip field's own labels; "How it is built" lists its pieces, each marked when it
@@ -9,6 +9,7 @@ import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operation
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { Field } from './Field';
+import { HeldSecret } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { SecretHandOff } from './SecretHandOff';
 import { StackList } from './StackList';
@@ -20,6 +21,9 @@ export interface StepFormProps {
   /** The problems to show: those `wizard.next` reported for this step after its Next. */
   problems: WizardNext['problems'];
   protectedValues: WizardNext['protected_values'];
+  /** The values typed for protected fields held for approval; never part of `answers`. */
+  heldValues?: Readonly<Record<string, string>>;
+  onHeldChange?(name: string, value: string, label: string): void;
   refresh(): void;
   onNext(skip?: boolean): void;
   /** Answers this step and the rest as Next would, with their starting answers, up to the review. */
@@ -28,12 +32,25 @@ export interface StepFormProps {
   busy?: boolean;
 }
 
+/** Unwrap terminal prose while retaining paragraph and list boundaries. */
+function browserHelp(text: string, slug: string | boolean | undefined) {
+  return text
+    .replaceAll('`', '')
+    .replaceAll('<slug>', typeof slug === 'string' ? slug : 'your-short-name')
+    .replace(/Press Enter for /gi, 'Choose ')
+    .replace(/Press Enter to leave a line out/gi, 'Leave a line blank to omit it')
+    .replace(/Press Enter to/gi, 'Choose No to')
+    .replace(/([^\n])\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
+}
+
 export function StepForm({
   step,
   answers,
   onChange,
   problems,
   protectedValues,
+  heldValues = {},
+  onHeldChange,
   refresh,
   onNext,
   onReview,
@@ -56,33 +73,40 @@ export function StepForm({
   const goText = step.skipField ? (capitalized(skipLabels?.no) ?? 'Set up now') : 'Next';
   // With a stack list, the help's first line introduces it; the rest is the same list as text.
   const help = step.stack ? step.help?.split('\n')[0] : step.help;
+  // On "How it is built" the recommended set is the primary button and what Enter takes; choosing each
+  // piece is the expert path (PANT-3162, walkthrough #12).
+  const recommendedFirst = step.stack !== undefined && step.skipField !== undefined;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onNext();
+    onNext(recommendedFirst ? true : undefined);
   };
 
   return (
     <form className="step-form" onSubmit={submit} aria-labelledby="step-title" noValidate>
       <h2 id="step-title">{step.title}</h2>
-      {help ? <p className="step-help">{help}</p> : null}
+      {help ? <p className="step-help">{browserHelp(help, answers.slug)}</p> : null}
       {step.stack ? <StackList rows={step.stack} /> : null}
       {step.fields.map((field) => {
         if (field.silent || field.name === step.skipField) return null;
         if (field.kind === 'secret') {
-          return (
-            <SecretHandOff
-              key={field.name}
-              field={field}
-              held={protectedValues.find((value) => value.field === field.name)}
-              refresh={refresh}
-            />
-          );
+          const held = protectedValues.find((value) => value.field === field.name);
+          if (held?.held_for_approval && onHeldChange) {
+            return (
+              <HeldSecret
+                key={field.name}
+                field={field}
+                value={heldValues[field.name] ?? ''}
+                onChange={(value) => onHeldChange(field.name, value, field.label)}
+              />
+            );
+          }
+          return <SecretHandOff key={field.name} field={field} held={held} refresh={refresh} />;
         }
         return (
           <Field
             key={field.name}
-            field={field}
+            field={field.help ? { ...field, help: browserHelp(field.help, answers.slug) } : field}
             value={answers[field.name]}
             onChange={(value) => onChange(field.name, value)}
             problem={problemOf(field.name)}
@@ -103,8 +127,12 @@ export function StepForm({
           <span />
         )}
         {step.skipField ? (
-          <Button variant="secondary" disabled={busy} onClick={() => onNext(true)}>
-            {skipText}
+          <Button
+            variant="secondary"
+            disabled={busy || (recommendedFirst && secretMissing)}
+            onClick={() => onNext(recommendedFirst ? undefined : true)}
+          >
+            {recommendedFirst ? goText : skipText}
           </Button>
         ) : null}
         {onReview ? (
@@ -112,8 +140,8 @@ export function StepForm({
             Skip to review
           </Button>
         ) : null}
-        <Button type="submit" disabled={busy || secretMissing}>
-          {goText}
+        <Button type="submit" disabled={busy || (!recommendedFirst && secretMissing)}>
+          {recommendedFirst ? skipText : goText}
         </Button>
       </div>
     </form>

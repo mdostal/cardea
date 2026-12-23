@@ -10,7 +10,8 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { MeetingText } from '../meetings/MeetingText';
 import { OPENED, openMeeting } from '../meetings/open';
-import { platformText, reasonText, refusal, stateText } from '../meetings/text';
+import { fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
+import { useAsk } from '../meetings/useAsk';
 import { MAX_PAGE } from '../records/text';
 import type { Clock } from './LiveHeader';
 import { currentMeeting } from './meeting';
@@ -67,6 +68,12 @@ function useMaxMinutes(slug: string, wanted: boolean): number | null {
   return minutes;
 }
 
+/** The banner while it cannot hear the meeting: what is wrong, and what the operator can do. */
+function deafText(cause: string): string {
+  const why = reasonText('hearing_lost', cause);
+  return `${stateText('hearing_lost')}${why ? `: ${why}` : ''}. Open the meeting to check its captions and sound.`;
+}
+
 export interface MeetingBarProps {
   slug: string;
   events: readonly StreamEvent[];
@@ -75,10 +82,21 @@ export interface MeetingBarProps {
 
 export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   const { client } = useServices();
+  const { ask, sheet } = useAsk();
   const told = useMemo(() => events.filter(({ type }) => type === 'meeting.state'), [events]);
   const known = useListed(slug, told.length);
   const current = currentMeeting(told, known?.rows ?? []);
   const id = current?.meeting.id;
+  const usingCaptions = told.some(({ meetingId, data }) => {
+    const audio = data.audio;
+    return (
+      meetingId === id &&
+      typeof audio === 'object' &&
+      audio !== null &&
+      'fallback' in audio &&
+      ['stt_failed', 'stt_unavailable', 'capture_failed', 'no_audio'].includes(String(audio.fallback))
+    );
+  });
   const max = useMaxMinutes(slug, id !== undefined);
 
   const since = useMemo(() => {
@@ -114,6 +132,34 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   const ref = { slug, id: meeting.id };
   const leaving = pressed === meeting.id;
 
+  const waiting = new Set<string>();
+  for (const event of events) {
+    if (event.type !== 'meeting.knock' || event.meetingId !== meeting.id) continue;
+    const guest = event.untrusted.name;
+    if (!guest || guest.truncated) continue;
+    if (event.data.waiting === true) waiting.add(guest.text);
+    else waiting.delete(guest.text);
+  }
+  const decide = async (name: string, deny: boolean) => {
+    const action = deny ? 'Deny' : 'Admit';
+    setSaid(null);
+    try {
+      await client.call(
+        'meetings.admit',
+        { ...ref, name, deny },
+        {
+          confirm: ask({
+            title: `${action} this guest?`,
+            detail: 'Display names are supplied by guests and do not prove identity.',
+            action,
+          }),
+        },
+      );
+    } catch (error) {
+      setSaid(refusal(error));
+    }
+  };
+
   const leave = async (handedOver: boolean) => {
     if (sent.current === meeting.id) return;
     sent.current = meeting.id;
@@ -136,7 +182,8 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   };
 
   const reason = reasonText(meeting.state, meeting.reason);
-  const inside = meeting.state === 'in_meeting' || meeting.state === 'operator_asked';
+  const fix = fixText(meeting.reason, slug);
+  const inside = ['in_meeting', 'operator_asked', 'changing_room', 'in_room'].includes(meeting.state);
   const elapsed = inside && since !== null ? clock(time - since) : null;
   return (
     <section className="meeting-bar" aria-label="Meeting" data-meeting={meeting.id} data-state={meeting.state}>
@@ -150,10 +197,25 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           </span>
         ) : null}
       </p>
+      {inside && usingCaptions && (
+        <StatusLine tone="warn">Audio transcription unavailable. Listening through Meet captions.</StatusLine>
+      )}
       <StatusLine tone={meeting.state === 'failed' ? 'bad' : meeting.state === 'operator_asked' ? 'warn' : 'info'}>
         {leaving && !meeting.over ? 'Leaving the meeting' : stateText(meeting.state)}
         {reason ? `: ${reason}` : null}
       </StatusLine>
+      {fix ? (
+        <p className="small" data-fix>
+          {fix}
+        </p>
+      ) : null}
+      {meeting.deaf !== undefined && !meeting.over ? (
+        <div className="meeting-deaf" role="alert" data-hearing="lost">
+          <StatusLine tone="warn" still>
+            {deafText(meeting.deaf)}
+          </StatusLine>
+        </div>
+      ) : null}
       {row && known ? <MeetingText untrusted={known.untrusted} at={`meetings[${index}]`} /> : null}
       {meeting.over ? null : (
         <div className="meeting-actions">
@@ -168,6 +230,19 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           </Button>
         </div>
       )}
+      {inside &&
+        [...waiting].map((name) => (
+          <div key={name} className="meeting-actions">
+            <span>
+              Guest waiting · <bdi>{name}</bdi>
+            </span>
+            <Button onClick={() => decide(name, false)}>Admit</Button>
+            <Button variant="danger" onClick={() => decide(name, true)}>
+              Deny
+            </Button>
+          </div>
+        ))}
+      {sheet}
       {said ? <StatusLine tone="warn">{said}</StatusLine> : null}
     </section>
   );

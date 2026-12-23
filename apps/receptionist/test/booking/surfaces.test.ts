@@ -31,6 +31,12 @@ function fakeApprovals(): { port: ApprovalsPort; requests: PendingApproval[] } {
     async approve() {
       throw new Error('not used');
     },
+    async refuse() {
+      throw new Error('not used');
+    },
+    async rejectCode() {
+      throw new Error('not used');
+    },
   };
   return { port, requests };
 }

@@ -1,0 +1,15 @@
+id: s11-real-browser-ui-checks
+epic: cardea-s11-install-and-launch
+title: "Real-browser operator UI checks in the gate"
+status: done
+ticket: PANT-2781
+proof:
+- apps/operator-ui/e2e/smoke.spec.ts
+- apps/operator-ui/test/build/e2e-skip.test.ts
+- test/scripts/gate-summary.test.ts
+- test/scripts/verify.test.ts
+description: |
+  Shipped as PANT-2781 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2781, pass in scripts/verify."

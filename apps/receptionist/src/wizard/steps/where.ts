@@ -1,13 +1,18 @@
 // The wizard's "Where it runs" choice (D75, s11-where-it-runs). It opens with where Cardea runs:
-// this machine (the default, with an optional user service that starts it at boot) or the operator's
+// this machine (the default), a newly rented server, or the operator’s
 // own server, reached over an SSH host they already use. Then whether the model is hosted or runs on
 // the machine through an OpenAI-compatible server such as Ollama; the model and memory choices follow.
 //
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
-// `where.move`, which a person approves at the terminal (D41).
+// `host.rent` or `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
+import { HETZNER } from '../../adapters/host/hetzner.js';
+import { IONOS } from '../../adapters/host/ionos.js';
+import { OVH, regions } from '../../adapters/host/ovh-us.js';
+import { HOST_CAPABILITY } from '../../adapters/planned.js';
 import { sshHostProblem } from '../../where/host.js';
 import { SERVICE_KINDS } from '../../where/service.js';
+import { choiceOptions, plannedOptions } from '../options.js';
 import type { CoreWizardStep, PlanStep } from '../plan.js';
 
 export const WHERE_PLACE_KEY = 'where.place';
@@ -18,7 +23,7 @@ export const WHERE_MODELS_KEY = 'where.models';
 
 export const THIS_MACHINE = 'this-machine';
 export const OWN_SERVER = 'own-server';
-export const PLACES = [THIS_MACHINE, OWN_SERVER] as const;
+export const PLACES = [THIS_MACHINE, OWN_SERVER, 'rent-server'] as const;
 export const MODEL_PLACES = ['hosted', 'local'] as const;
 
 /** The adapter a local model server is reached through. */
@@ -26,10 +31,17 @@ export const LOCAL_MODEL_ADAPTER = 'llm.openai-compatible';
 /** Where Ollama, the usual local server, answers on the machine Cardea runs on. */
 export const LOCAL_MODEL_ADDRESS = 'http://localhost:11434/v1';
 
+// What each place is, in words (PANT-2746, f20: nine of thirty simulated personas stopped to work out
+// whether their front-desk PC or office server was "this machine" or "a server of yours").
 export const PLACE_STEP: CoreWizardStep = {
   id: WHERE_PLACE_KEY,
   title: 'Where Cardea runs',
-  help: 'On a server of yours, Cardea is installed there and this receptionist is copied over without its keys.',
+  help: [
+    'This machine is the computer you are setting Cardea up on now, whether a laptop, a desk PC or',
+    'an office server. A server of yours is another computer you already log in to from here, such',
+    'as a rented server; Cardea is installed there and this receptionist is copied over without its',
+    'keys. Not sure? Keep this machine.',
+  ].join('\n'),
   fields: [
     {
       name: WHERE_PLACE_KEY,
@@ -38,18 +50,54 @@ export const PLACE_STEP: CoreWizardStep = {
       required: true,
       choices: [...PLACES],
       default: THIS_MACHINE,
+      options: choiceOptions({ name: WHERE_PLACE_KEY, choices: PLACES }),
     },
   ],
 };
 
+const RENT_STEP: CoreWizardStep = {
+  id: 'where.provider',
+  title: 'Rent a server for me',
+  help: 'Setup shows a monthly quote. No server is ordered until you approve it and enter your provider token at the terminal.',
+  fields: [
+    {
+      name: 'where.provider',
+      kind: 'choice',
+      label: 'Server provider',
+      choices: [OVH, HETZNER, IONOS],
+      default: OVH,
+      required: true,
+      options: [
+        ...choiceOptions({ name: 'where.provider', choices: [OVH, HETZNER, IONOS] }),
+        ...plannedOptions(HOST_CAPABILITY),
+      ],
+    },
+    {
+      name: 'where.region',
+      kind: 'choice',
+      label: 'Server location',
+      choices: [...regions],
+      default: regions[0],
+      required: true,
+    },
+  ],
+};
+export function wantsRental(answers: Answers): boolean {
+  return answers[WHERE_PLACE_KEY] === 'rent-server';
+}
+// "Boot" in words, and what it means for calls (PANT-2746, f40, f12).
 export const BOOT_STEP: CoreWizardStep = {
   id: WHERE_BOOT_KEY,
-  title: 'Start at boot',
-  help: 'Install a user service so Cardea starts when this machine does. Nothing needs root.',
+  title: 'Start when the computer turns on',
+  help: [
+    'Cardea can start by itself each time this computer is turned on, so you never start it by hand.',
+    'It costs nothing and needs no administrator password. Either way, calls are answered only while',
+    'this computer is on and awake.',
+  ].join('\n'),
   fields: [
     {
       name: WHERE_BOOT_KEY,
-      label: 'Start Cardea at boot?',
+      label: 'Start Cardea when this computer turns on?',
       kind: 'boolean',
       required: true,
       default: false,
@@ -61,7 +109,7 @@ export const BOOT_STEP: CoreWizardStep = {
 export const SERVICE_STEP: CoreWizardStep = {
   id: WHERE_SERVICE_KEY,
   title: 'How it starts',
-  help: 'Either way Cardea starts by itself when this machine does. Not sure? Keep the first.',
+  help: 'Either way Cardea starts by itself when this computer does. Not sure? Keep the first; the second is only for people who already use containers.',
   fields: [
     {
       name: WHERE_SERVICE_KEY,
@@ -111,17 +159,51 @@ export function wantsOwnServer(answers: Answers): boolean {
 }
 
 export function wantsServiceAtBoot(answers: Answers): boolean {
-  return !wantsOwnServer(answers) && answers[WHERE_BOOT_KEY] === true;
+  return !wantsRental(answers) && !wantsOwnServer(answers) && answers[WHERE_BOOT_KEY] === true;
 }
 
 export function wantsLocalModel(answers: Answers): boolean {
   return answers[WHERE_MODELS_KEY] === 'local';
 }
 
+/**
+ * True once "Where it runs" is set up with a model from a provider: the model choice then suggests the
+ * recommended model, since without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
+ * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
+ */
+export function setsUpHostedModel(answers: Answers): boolean {
+  return answers['where.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
+}
+
+/** True when the answers set up a phone number (the phone section is not skipped and the phone is chosen). */
+function setsUpPhone(answers: Answers): boolean {
+  return answers['phone.skip'] !== true && answers['reach.phone'] === true;
+}
+
+// A phone line that stays silent after a restart until someone runs `cardea start` looks broken, so with a
+// phone number "start at boot" is suggested (PANT-3162, walkthrough #19). A script still takes its default.
+function bootStep(answers: Answers): CoreWizardStep {
+  if (!setsUpPhone(answers)) return BOOT_STEP;
+  return { ...BOOT_STEP, fields: BOOT_STEP.fields.map((field) => ({ ...field, suggested: true })) };
+}
+
 /** The "where it runs" questions that apply to these answers, before the model and memory choices. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
+  // Hetzner and IONOS prices need the account token, which only the terminal takes (D41), so setup stops at the choice.
+  const provider = answers['where.provider'];
+  if (wantsRental(answers) && (provider === HETZNER || provider === IONOS))
+    return [
+      PLACE_STEP,
+      {
+        ...RENT_STEP,
+        help: `Continue with cardea host quote --provider ${provider} at the terminal.`,
+        fields: RENT_STEP.fields.slice(0, 1),
+      },
+      MODELS_STEP,
+    ];
+  if (wantsRental(answers)) return [PLACE_STEP, RENT_STEP, MODELS_STEP];
   if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP, MODELS_STEP];
-  return [PLACE_STEP, BOOT_STEP, ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
+  return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
 }
 
 /**

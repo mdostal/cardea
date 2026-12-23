@@ -19,7 +19,13 @@ export const STATES: Record<string, string> = {
   // Told by events only, never stored.
   waiting: 'Waiting to be let in',
   operator_asked: 'Asking you to come',
+  changing_room: 'Moving to another room',
+  in_room: 'In a room of the meeting',
+  rejoining: 'Connection dropped: joining again',
   left: 'Left the meeting',
+  // Told by events only, and shown as a banner over the state, never in its place (PANT-2804).
+  hearing_lost: 'Cannot hear the meeting',
+  hearing_restored: 'Can hear the meeting again',
 };
 
 export const REASONS: Record<string, string> = {
@@ -40,18 +46,29 @@ export const REASONS: Record<string, string> = {
   unreachable: 'the meeting could not be reached',
   bad_target: 'the link or the number does not work',
   provider_error: 'the joining service failed',
+  chrome_missing: 'no Google Chrome was found',
+  no_display: 'Chrome has no hidden display to draw on',
+  profile_in_use: "the receptionist's Chrome profile is open in another window",
+  no_voice: 'the receptionist has no voice set',
   // why it left
   outcome: 'the conversation was finished',
   scheduled_end: 'its time was over',
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',
   asked_to_leave: 'somebody asked it to leave',
+  asked_to_end: 'it was asked to end the meeting for everybody',
   operator: 'you had it leave',
   handed_over: 'you took over in the meeting',
   drain: 'Cardea was stopping',
   removed: 'somebody removed it',
   ended: 'the meeting ended',
   lost: 'the connection was lost',
+  room_failed: 'it was sent to another room and did not get there',
+  // why it cannot hear the meeting
+  captions_off: 'the captions are off, so nothing anybody says reaches it',
+  speech_not_captioned: 'somebody is speaking but none of their words reach it',
+  // why it waits although it would be joined
+  not_ready: 'the receptionist is not ready for it, and you chose that it waits',
   // a meeting made to hold a chat the operator imported
   imported: 'its chat was imported',
 };
@@ -63,6 +80,22 @@ const IN_STATE: Record<string, string> = {
   'ended cancelled': 'stopped before it was in',
   'left cancelled': 'stopped before it was in',
 };
+
+/**
+ * The one-line fix for a join failure whose cause Cardea knows; `<slug>` stands for the receptionist.
+ * The same words as the server's JOIN_FIXES (src/meetings/join-fixes.ts), held together by a contract test.
+ */
+export const FIXES: Record<string, string> = {
+  chrome_missing:
+    'Run cardea setup chrome, or put google-chrome-stable on the PATH of the shell that starts Cardea, then restart it.',
+  no_display: 'Set display to auto and install Xvfb or gamescope, then run cardea doctor.',
+  profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
+  no_voice: 'Choose a voice for the receptionist: run cardea settings wizard <slug> tts.',
+};
+
+/** How to fix why a meeting failed, or empty when Cardea does not know. */
+export const fixText = (reason: string | null | undefined, slug: string): string =>
+  reason && Object.hasOwn(FIXES, reason) ? (FIXES[reason] ?? '').replace('<slug>', slug) : '';
 
 export const stateText = (state: string): string => words(state, STATES);
 
@@ -87,10 +120,13 @@ export const WAYS: Record<string, string> = {
   none: 'no way in',
 };
 
+const BROWSER_JOINER = 'channel.meet-browser';
+export const hasBrowserJoiner = (value: string) => value.split(', ').includes(BROWSER_JOINER);
+
 /** The kinds of joiner, by the adapter that is one. An adapter that is not listed is shown by its id. */
 const JOINERS: Record<string, string> = {
   'channel.phone-twilio': 'dial-in',
-  'channel.meet-browser': 'browser',
+  [BROWSER_JOINER]: 'browser',
   'channel.meet-hosted': 'hosted bot',
 };
 

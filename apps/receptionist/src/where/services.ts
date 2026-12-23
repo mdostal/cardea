@@ -4,10 +4,15 @@
 
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
+import { hetzner } from '../adapters/host/hetzner.js';
+import { ionos } from '../adapters/host/ionos.js';
+import { ovhUs } from '../adapters/host/ovh-us.js';
 import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
+import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Slug } from '../store/slug.js';
+import { prepareServer } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
 import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
 import {
@@ -30,6 +35,10 @@ export interface ModelCheckResult {
 }
 
 export interface WhereServices {
+  host?: HostAdapter;
+  hetzner?: HostAdapter;
+  ionos?: HostAdapter;
+  prepareServer?(host: string): void;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
   /** Writes and starts the user service that runs this home at boot. */
@@ -43,6 +52,10 @@ export interface WhereServices {
 }
 
 export interface WhereDeps {
+  host?: HostAdapter;
+  hetzner?: HostAdapter;
+  ionos?: HostAdapter;
+  prepareServer?(host: string): void;
   /** This machine; default `localShell()`. */
   local?: HostShell;
   /** A shell on an SSH host; default `sshShell` over `local`. */
@@ -98,6 +111,10 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   }
 
   return {
+    ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
+    ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
+    ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
+    ...(deps.prepareServer ? { prepareServer: deps.prepareServer } : testing ? {} : { prepareServer }),
     async serviceState() {
       const kind = await installedKind(local);
       return kind === undefined ? null : serviceState(local, kind);
