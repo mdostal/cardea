@@ -10,6 +10,7 @@ import {
   intakeRemoveOperation,
   intakeReviewOperation,
   intakeShowOperation,
+  intakeWaysOperation,
 } from '../../operations/ops/intake.js';
 import { OperationError } from '../../operations/registry.js';
 
@@ -56,4 +57,5 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(intake, intakeApplyOperation, { name: 'apply', arguments: [slug, name], options: [edits] });
   registerOperationCommand(intake, intakeRemoveOperation, { name: 'remove', arguments: [slug, name] });
+  registerOperationCommand(intake, intakeWaysOperation, { name: 'ways', arguments: [slug] });
 }

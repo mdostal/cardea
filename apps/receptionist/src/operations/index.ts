@@ -69,6 +69,7 @@ import {
   intakeRemoveOperation,
   intakeReviewOperation,
   intakeShowOperation,
+  intakeWaysOperation,
 } from './ops/intake.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
@@ -178,6 +179,7 @@ export const ALL_OPERATIONS = [
   intakeReviewOperation,
   intakeApplyOperation,
   intakeRemoveOperation,
+  intakeWaysOperation,
   callsJudgeOperation,
   callsScoreOperation,
   callsImproveOperation,

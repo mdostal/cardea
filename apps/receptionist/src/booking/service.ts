@@ -5,6 +5,7 @@
 // `booking.create_mode` is `book` and the call did not come over MCP. `reschedule` moves a booking at
 // the provider; one that cannot move bookings (Calendly) is cancelled and a new one-use link is minted.
 import type { BookingAdapter, BookingError, BookingLink } from '../contracts/booking.js';
+import { intakeInvitation } from '../intake/channels.js';
 import type { BookingStore, StoredBooking, StoredGuest } from './store.js';
 import { mayBeBooked } from './uncertain.js';
 
@@ -24,6 +25,11 @@ export interface NewMeeting {
   attendees: readonly StoredGuest[];
   note?: string;
   meetingLink?: boolean;
+  /**
+   * Booked on a setup link (S16-11): the main attendee's first such booking is the intake call, and its
+   * title and invitation say so and what to have ready. A later one by the same address is ordinary.
+   */
+  setupLink?: boolean;
 }
 
 /** What `create` may do: `book` books straight away; MCP callers always get `hold`. */
@@ -185,6 +191,10 @@ export function createBookingService(
       if (meeting.end !== undefined && Date.parse(meeting.end) <= Date.parse(meeting.start)) {
         return { ok: false, reason: 'The meeting must end after it starts.' };
       }
+      const intakeCall = meeting.setupLink === true && !(await store.hasIntakeCall(first.email));
+      const { title, note } = intakeCall
+        ? intakeInvitation(meeting.title, meeting.note)
+        : { title: meeting.title, note: meeting.note };
       const held = await store.create({
         eventTypeId,
         slotStart: meeting.start,
@@ -193,11 +203,12 @@ export function createBookingService(
         attendeeName: first.name,
         attendeeEmail: first.email,
         attendeeTimeZone: settings.time_zone,
-        ...(meeting.note ? { note: meeting.note } : {}),
-        title: meeting.title,
+        ...(note ? { note } : {}),
+        title,
         guests,
         ...(meeting.meetingLink === undefined ? {} : { meetingLink: meeting.meetingLink }),
         origin: 'operator',
+        ...(intakeCall ? { intakeCall } : {}),
       });
       if (options.mode !== 'book') return { ok: true, booking: held };
       return service.approve(held.id, undefined, signal);

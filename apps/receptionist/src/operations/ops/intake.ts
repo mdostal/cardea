@@ -1,7 +1,8 @@
 // The setup interviews of a receptionist (S16-09, D105): what somebody said they want, as a draft. Everything in it came out
 // of a conversation, so it needs `read_sensitive` and is returned as marked untrusted data. Only `intake.apply`
 // (S16-10) turns drafts into receptionists, after a person confirms the whole batch at the terminal (D41);
-// starting an interview is `cardea talk --intake` or `meetings.join` with `intake`.
+// starting an interview is `cardea talk --intake` or `meetings.join` with `intake`, and
+// `intake.ways` says which ways in work here (S16-11).
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -20,9 +21,11 @@ import {
   planText,
   settingsOf,
 } from '../../intake/apply.js';
+import { BROWSER_VOICE_RUNTIME, INTAKE_WAYS, waysIn } from '../../intake/channels.js';
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
 import { INTAKE_NAME, INTAKE_NAME_RULE, type Interview } from '../../intake/store.js';
 import type { Slug } from '../../store/slug.js';
+import { LOCAL_VOICE_RULE } from '../../wizard/steps/reach.js';
 import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
@@ -80,6 +83,34 @@ export const intakeListOperation: Operation<typeof listInput, typeof listOutput>
   mutates: false,
   async handler(ctx, { slug }) {
     return { interviews: (await (await interviews(ctx, slug)).list()).map(headOf) };
+  },
+};
+
+const waysOutput = z.strictObject({
+  ways: z.array(z.strictObject({ way: z.enum(INTAKE_WAYS), label: z.string(), works: z.boolean(), how: z.string() })),
+});
+
+export const intakeWaysOperation: Operation<typeof listInput, typeof waysOutput> = {
+  name: 'intake.ways',
+  description:
+    'The ways a setup interview can be held here (talk now, call me, book a time, type instead): whether each works, and how to start it or what it needs.',
+  input: listInput,
+  output: waysOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug }) {
+    const shown = await ctx.services.showSettings(ctx.home, slug);
+    if (!shown.ok) throw new OperationError(shown.reason);
+    const facts: Record<string, string | null> = Object.fromEntries(
+      shown.adapters.map(({ capability, adapter }) => [capability, adapter]),
+    );
+    // Browser voice chosen beside a phone runtime is held in its own rule block, written only when chosen.
+    if (shown.settings.some((row) => row.setting === `response_rules.${LOCAL_VOICE_RULE}`)) {
+      facts.browser_voice = BROWSER_VOICE_RUNTIME;
+    }
+    return { ways: waysIn(slug, facts) };
   },
 };
 
