@@ -349,7 +349,7 @@ Hearing a voice before choosing it ([character-format.md](character-format.md#he
 | `character.voices` | `cardea character voices <slug> [--provider <name>]` | `read` | The speech adapter's documented voices (name, short note, whether the character uses it) and the providers that have a list |
 | `character.sample` | `cardea character sample <slug> <voice> [--provider] [--model] [--text]` | `write` | The spoken line (quoted operator text), whether it came from the cache, the format, size and cached file; with `audio: true` (the operator UI) also the audio as a `data:audio/...` URL |
 
-`character.sample` spends the operator's own provider credits on one line of at most 300 characters and changes no setting, so it is not approval-required (D41). It needs `write`: the default read-only MCP server and `read` tokens do not list it, and each call writes an `operation_executed` audit row. The key comes from the receptionist's own secrets and is never an input or an output. A browser session may call both from the Character screen; the UI plays the sample from a `data:` URL, which the UI's `media-src 'self' data:` allows.
+`character.sample` spends the operator's own provider credits on one line of at most 300 characters and changes no setting, so it is not approval-required (D41). It needs `write`: the default read-only MCP server and `read` tokens do not list it, and each call writes an `operation_executed` audit row. The key comes from the receptionist's own secrets and is never an input or an output. A browser session may call both from the Character screen; the UI plays the sample from a `data:` URL, which the UI's `media-src 'self' data: blob:` allows.
 
 ## Confirmation field
 

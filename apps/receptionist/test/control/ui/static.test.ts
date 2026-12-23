@@ -14,7 +14,7 @@ import { CHANNEL, fakeInstance, routedDescriptor } from '../../public/support.js
 import { initialised, SAME_ORIGIN, uiServer } from './support.js';
 
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data:; " +
+  "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' data: blob:; " +
   "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 function fakeDist(): string {
