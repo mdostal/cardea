@@ -110,6 +110,17 @@ export function meetingRecordingAnswer({ notes, audio }: Kept, answersFor: strin
 /** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
 export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
 
+/**
+ * The answer to a goodbye (PANT-3314): a short thanks and goodbye, by name where one was given. It promises
+ * nothing and says nothing of what happens next.
+ */
+export function meetingGoodbyeLine(name?: string): string {
+  return name === undefined ? 'Thank you for your time. Goodbye.' : `Thank you for your time, ${name}. Goodbye.`;
+}
+
+/** Said once when what was heard twice in a row could not have been words (PANT-3314). */
+export const MEETING_UNCLEAR_LINE = 'Sorry, I could not make that out.';
+
 /** The one read-back of a name the captions may have misheard (PANT-2716). */
 export function meetingNameReadBack(name: string): string {
   return `Did I get that right: ${name}?`;

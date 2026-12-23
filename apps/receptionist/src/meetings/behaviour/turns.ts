@@ -202,6 +202,11 @@ const NOTED =
 /** True when a sentence of a reply says that something was noted: worth saying once per new fact (PANT-3314). */
 export const saysNoted = (sentence: string): boolean => NOTED.test(plain(sentence));
 
+const LEAVING_NOW = /\b(?:i am|im|i will be|ill be|i will|ill) (?:be )?(?:leaving|leave|going to leave|dropping off|hanging up)\b/;
+
+/** True when a sentence of a reply says it is leaving; where it is not, that is untrue and cold (PANT-3314). */
+export const saysLeaving = (sentence: string): boolean => LEAVING_NOW.test(plain(sentence));
+
 /** The parts of a goodbye: thanks, a farewell and the small words around them. */
 const GOODBYE_PART =
   /^(?:(?:ok|okay|alright|all right|right|well|great|cool|so|perfect|lovely|wonderful|good|yes|yeah|sure|anyway|then|bye now) )*(?:thank you(?: (?:so|very) much)?(?: for (?:your|the) (?:time|help))?|thanks(?: (?:a lot|so much|very much))?(?: for (?:your|the) (?:time|help))?|cheers|bye(?: bye| now)?|goodbye|good bye|farewell|see you(?: later| soon)?|see ya|talk (?:to you )?(?:soon|later)|take care|have a (?:good|great|nice|lovely) (?:day|one|evening|weekend|afternoon)|thats (?:all|it)(?: for now)?|that is (?:all|it)(?: for now)?|nice (?:talking|speaking|meeting|chatting)(?: (?:to|with))?(?: you)?|(?:ok|okay|alright|great|cool|perfect|lovely|wonderful|good|yes|yeah|sure)|(?:i|we) (?:have to|need to|must|gotta|will|ll) (?:go|run|drop off|head off|leave)(?: now)?)(?: \w+)?$/;
@@ -224,8 +229,8 @@ const SCRIPTS = [
   /\p{Script=Latin}/u,
   /\p{Script=Cyrillic}/u,
   /\p{Script=Greek}/u,
-  /\p{Script=Han}/u,
-  /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  // Japanese writes in Han and kana together; they count as one.
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
   /\p{Script=Hangul}/u,
   /\p{Script=Arabic}/u,
   /\p{Script=Hebrew}/u,

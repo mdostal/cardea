@@ -20,7 +20,9 @@ import {
   MEETING_DEAF_LINE,
   type MeetingNames,
   meetingAnnouncement,
+  MEETING_UNCLEAR_LINE,
   meetingForwardFailedLine,
+  meetingGoodbyeLine,
   meetingLeavingLine,
   meetingNameReadBack,
   meetingOpening,
@@ -35,9 +37,16 @@ import {
   deniesName,
   isFarewell,
   isFragment,
+  probesWant,
   readableName,
+  reintroduces,
   sameQuestion,
+  saysGoodbye,
+  saysLeaving,
+  saysNoted,
   sentencesOf,
+  statesWant,
+  unintelligible,
 } from './turns.js';
 
 /** The reason of the `end` event a request to leave gives; the runner leaves with it. */
@@ -134,6 +143,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let name: NameState = 'none';
   /** The opening line last given, which waits for the first answer. */
   let opening: string | undefined;
+  /** Somebody said what they are there for: a question that offers them a reason is not asked any more. */
+  let wantStated = false;
+  /** The facts as they were when it last said it noted something; it says so again only for a new one. */
+  let notedFacts: string | undefined;
+  /** How many turns in a row could not have been words; the second gets one question, then nothing. */
+  let unclear = 0;
 
   const again = (): string => {
     announcedAt = clock.now();
@@ -155,15 +170,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     name === 'correcting' || (name === 'none' && (stance === 'screen' || nameAsks === 0));
 
   /**
-   * What of a reply is said (PANT-2716): not a question it asked in its last two turns, not a request for
-   * a name it may no longer ask for, and no goodbye unless the conversation ends with it.
+   * What of a reply is said (PANT-2716, PANT-3314): not a question it asked in its last two turns, not a request
+   * for a name it may no longer ask for, and no goodbye or "I am leaving" unless the conversation ends with it.
+   * Its opening line introduced it, so no greeting, introduction or "How can I help you today?" again; no
+   * question that offers a reason once somebody said theirs; and "I have noted ..." once per new fact.
    */
-  const shape = (text: string, ending: boolean): string => {
+  const shape = (text: string, ending: boolean, facts = ''): string => {
     const kept: string[] = [];
     let askedName = false;
     for (const sentence of sentencesOf(text)) {
-      if (!ending && isFarewell(sentence)) continue;
+      if (!ending && (isFarewell(sentence) || saysLeaving(sentence))) continue;
+      if (reintroduces(sentence, names.receptionistName)) continue;
+      if (saysNoted(sentence)) {
+        if (facts === notedFacts) continue;
+        notedFacts = facts;
+      }
       if (asks(sentence)) {
+        if (wantStated && probesWant(sentence)) continue;
         if (recent.some((turn) => turn.some((question) => sameQuestion(question, sentence)))) continue;
         if (kept.some((question) => asks(question) && sameQuestion(question, sentence))) continue;
         if (asksForName(sentence) && (!mayAskName() || askedName)) continue;
@@ -173,6 +196,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     }
     return kept.join(' ');
   };
+
+  /** True when what was heard could not have been words said to it: another script than its own lines. */
+  const noise = (text: string): boolean => unintelligible(text, opening ?? meetingAnnouncement(names, keptNow()));
 
   /** True for words that get no reply of their own. Before its first answer it waits for one to its opening line. */
   const fragment = (text: string): boolean => {
@@ -210,6 +236,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
     /** The name the engine recorded, as it may be read back. */
     const nameNow = (): string | undefined => readableName(inner.facts?.()[NAME_FACT]);
+    /** The facts recorded so far, as one string that changes when a fact is added or changed. */
+    const factsNow = (): string => JSON.stringify(inner.facts?.() ?? {});
 
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const text = textOf(turn.parts);
@@ -230,6 +258,15 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
       if (inner.outcome() !== undefined) return;
+      // Noise the captions wrote as another script (PANT-3314): never answered as words. The second in a row
+      // gets one question, and nothing after that until somebody is heard clearly.
+      if (noise(text)) {
+        inner.noteActivity?.();
+        unclear += 1;
+        if (unclear === 2 && !onlyAddressed) yield* answer(MEETING_UNCLEAR_LINE);
+        return;
+      }
+      unclear = 0;
       if (onlyAddressed && !isAddressed(text, names.receptionistName, last, clock.now())) {
         inner.noteActivity?.();
         return;
@@ -250,6 +287,15 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       const whole: Turn =
         held === '' ? turn : { ...turn, parts: [{ type: 'text', text: held, origin: 'party' }, ...turn.parts] };
+      wantStated ||= statesWant(`${held} ${text}`);
+      // Only a goodbye (PANT-3314): a short thanks and goodbye, not the model and not a cold "I am leaving".
+      if (held === '' && saysGoodbye(text)) {
+        const reply = meetingGoodbyeLine(nameNow());
+        inner.noteExchange?.({ party: turn });
+        inner.noteExchange?.({ said: reply });
+        yield* answer(reply);
+        return;
+      }
       held = '';
       if (name === 'asked') name = deniesName(text) ? 'correcting' : 'confirmed';
       else if (name === 'correcting') name = 'confirmed';
@@ -259,7 +305,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       let ended = false;
       for await (const event of inner.handler(whole, signal)) {
         if (event.type === 'reply') {
-          const earlier = reply === undefined ? '' : shape(reply, false);
+          const earlier = reply === undefined ? '' : shape(reply, false, factsNow());
           if (earlier !== '') yield* answer(earlier);
           reply = textOf(event.reply.parts);
           continue;
@@ -268,7 +314,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           ended = true;
           // The last words of a conversation that ends here are said as they are.
           if (reply !== undefined) {
-            const closing = shape(reply, true);
+            const closing = shape(reply, true, factsNow());
             if (closing !== '') yield* answer(closing);
             reply = undefined;
           }
@@ -283,7 +329,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // A name given now is read back once: the captions mishear names. A correction is taken as it is.
       const given = nameNow();
       if (name === 'correcting' && given !== undefined && given !== nameBefore) name = 'confirmed';
-      let out = reply === undefined ? '' : shape(reply, false);
+      let out = reply === undefined ? '' : shape(reply, false, factsNow());
       if (name === 'none' && given !== undefined) {
         name = 'asked';
         // One question at a time: the read-back is it.
@@ -326,6 +372,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     mayInterrupt(text, speaker) {
       const label = speaker?.trim();
       const group = onlyAddressed || (label && label !== UNNAMED_SPEAKER && voices.size > 0 && !voices.has(label));
+      // Noise is never answered, so it does not cut its words off either.
+      if (text !== undefined && noise(text)) return false;
       // Words that are not answered would leave silence where the reply was: "..., to be honest."
       if (!group) return text === undefined || !fragment(text) || asksToHalt(text);
       return (

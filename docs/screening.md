@@ -130,7 +130,7 @@ The meeting screener's opening is fixed text in code (`meetings/behaviour/lines.
 - "from the invitation it sounds like you work for X" only when the organiser's own email domain names a company: not a free-mail provider, and not the domain of the receptionist's invite address or the operator's address. Otherwise it asks which company they are with;
 - the operator's `persona.purpose`, or `persona.department`, in place of the default purpose sentence.
 
-Nothing from any other calendar entry, the caller card, Rolodex, vetting or a dossier is an input of the opening. The title is said, never shown to the model: the meeting rules (`+meeting/2`) tell the model to say it is here for this meeting, to say that the caller works for a company only when somebody in the meeting said so and otherwise to ask, then to give the department and purpose, and never to name another meeting or anything from a calendar.
+Nothing from any other calendar entry, the caller card, Rolodex, vetting or a dossier is an input of the opening. The title is said, never shown to the model: the meeting rules (`+meeting/3`) tell the model to say it is here for this meeting, to say that the caller works for a company only when somebody in the meeting said so and otherwise to ask, then to give the department and purpose, and never to name another meeting or anything from a calendar.
 
 ## Forwarding is decided in code
 
