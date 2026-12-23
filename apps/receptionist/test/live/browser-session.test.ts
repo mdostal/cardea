@@ -252,10 +252,14 @@ describe('a browser signed in with a pairing code', () => {
       'host.rent',
       // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
       'inbound.cheatsheet',
-      // The setup interview (PANT-3289) is on the CLI, API and MCP; the review screen comes with S16-10.
+      // The setup interview (PANT-3289) and its review and apply (PANT-3290) are on the CLI, API and MCP. The
+      // Interviews screen calls review and apply with the operator token; a pairing-code browser gets none of
+      // the interview, which holds what a person said, and apply waits for the terminal anyway (D41).
+      'intake.apply',
       'intake.draft',
       'intake.list',
       'intake.remove',
+      'intake.review',
       'intake.show',
       'knowledge.add',
       'knowledge.approve',

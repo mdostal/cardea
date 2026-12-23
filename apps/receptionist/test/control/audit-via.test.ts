@@ -183,6 +183,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', name: 'first-interview' },
     output: { name: 'first-interview', removed: true },
   },
+  'intake.apply': {
+    input: { slug: 'studio', name: 'first-interview' },
+    output: {
+      created: [{ id: 'r1', slug: 'front-desk' }],
+      skipped: [],
+      connections: [
+        {
+          connection: 'calendar',
+          title: 'Calendar',
+          why: 'front-desk books meetings.',
+          connected: false,
+          next: 'cardea wizard front-desk --step calendar',
+        },
+      ],
+      next: 'cardea wizard front-desk --step calendar',
+    },
+  },
   'calls.review.export': {
     input: { slug: 'studio', id: 'call-1' },
     output: {

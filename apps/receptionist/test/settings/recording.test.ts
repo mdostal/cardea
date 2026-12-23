@@ -222,6 +222,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'storage-services.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
+      // The interview's apply (PANT-3290) reads the type presets and the default memory adapter to draft each card, never `recording`.
+      join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
       join('meetings', 'hosted.ts'),
