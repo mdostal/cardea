@@ -6,7 +6,21 @@ methodology: bdd
 depends_on:
 - s13-chat-import
 action_id: S13-M03
-ticket: PANT-2759
+# PANT-2759 shipped as .pHive/epics/cardea-s2-meetings/stories/j3-meeting-contacts-review.yaml, which keeps the ticket (one story per ticket);
+# this S13 story restates it for the S13 plan (reconciled 2026-12-21, PANT-2783).
+shipped_as: .pHive/epics/cardea-s2-meetings/stories/j3-meeting-contacts-review.yaml
+proof:
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/meetings/contact-extraction.test.ts
+- apps/receptionist/test/operations/meeting-contacts.test.ts
+- apps/receptionist/test/operations/meetings-surfaces.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/settings/recording.test.ts
+- apps/receptionist/test/store/meetings-migration.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
 description: Extract addresses, phones, profiles and sites locally. Require confirmation for model enrichment
   and same-message evidence for each claim.
 acceptance_criteria:

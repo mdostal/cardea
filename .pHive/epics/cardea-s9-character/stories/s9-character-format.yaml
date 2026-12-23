@@ -1,7 +1,16 @@
 id: s9-character-format
 epic: cardea-s9-character
 title: The character format, the local folder adapter and the default character
-status: pending
+status: done
+ticket: PANT-2669
+proof:
+- apps/receptionist/test/character/format.test.ts
+- apps/receptionist/test/character/format-hostile.test.ts
+- apps/receptionist/test/character/persona-bounds.test.ts
+- apps/receptionist/test/character/persona-precedence.test.ts
+- apps/receptionist/test/character/approval.test.ts
+- apps/receptionist/test/character/default.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

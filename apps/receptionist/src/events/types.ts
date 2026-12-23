@@ -536,6 +536,8 @@ export const MEETING_STATES = [
   'in_room',
   'hearing_lost',
   'hearing_restored',
+  /** The connection dropped (`lost`) and it is joining once more (PANT-2764). */
+  'rejoining',
   'left',
   'failed',
 ] as const;

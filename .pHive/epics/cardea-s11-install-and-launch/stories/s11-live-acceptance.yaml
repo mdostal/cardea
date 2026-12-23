@@ -1,0 +1,23 @@
+id: s11-live-acceptance
+epic: cardea-s11-install-and-launch
+title: "Scripted acceptance run: forward, whisper, message and own server, fake in scripts/verify and live with --spend"
+status: done
+ticket: PANT-2788
+proof:
+- apps/receptionist/test/live-acceptance/live-acceptance.test.ts
+- apps/receptionist/test/testing/pack.test.ts
+- apps/receptionist/test/settings/where-own-server.test.ts
+- test/scripts/verify.test.ts
+depends_on:
+- s11-where-it-runs
+description: |
+  Shipped as PANT-2788 (pull request #357) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and what proves it. `scripts/live-acceptance` runs the
+  first-receptionist acceptance run as a script: setup from wizard answers, doctor, a fit caller
+  forwarded with a whisper, a non-fit caller and an unanswered forward each leaving a message, and
+  a move to the operator's own server over SSH (S11.09) with no secret crossing. The fake mode
+  (fake Plivo network, fake Deepgram, stub model) runs in `scripts/verify` on every check;
+  `--spend` runs the same sequence against the real providers with only the wizard's keys and
+  writes the results to `docs/live-checks.yaml`. See `docs/testing/live-acceptance.md`.
+acceptance_criteria:
+- "scripts/live-acceptance passes in fake mode inside scripts/verify, and the tests under proof pass."

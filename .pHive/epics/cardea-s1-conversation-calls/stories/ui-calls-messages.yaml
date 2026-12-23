@@ -2,7 +2,14 @@ id: ui-calls-messages
 epic: cardea-s1-conversation-calls
 title: 'Calls and messages screens: the call list, call detail with transcript, events and outcome, and the messages
   inbox with unread state'
-status: pending
+status: done
+ticket: PANT-2306
+proof:
+- apps/operator-ui/test/screens/calls.test.tsx
+- apps/operator-ui/test/screens/call-detail.test.tsx
+- apps/operator-ui/test/screens/messages.test.tsx
+- apps/operator-ui/test/screens/scopes.test.tsx
+- apps/operator-ui/test/contract/calls-messages.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

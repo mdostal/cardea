@@ -1,0 +1,13 @@
+id: s9-open-character-package
+epic: cardea-s9-character
+title: "Full open-character package for a receptionist: sheet, wiki, layered 2D and 3D"
+status: done
+ticket: PANT-2691
+proof:
+- apps/operator-ui/test/open-character-ui.test.tsx
+- apps/receptionist/test/character/open-character-package.test.ts
+description: |
+  Shipped as PANT-2691 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2691, pass in scripts/verify."

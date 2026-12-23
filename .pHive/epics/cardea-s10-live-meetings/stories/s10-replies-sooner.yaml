@@ -1,0 +1,18 @@
+id: s10-replies-sooner
+epic: cardea-s10-live-meetings
+title: "Meeting replies start sooner"
+status: done
+ticket: PANT-3265
+proof:
+- apps/receptionist/test/adapters/meet-browser/streamed-speech.test.ts
+- apps/receptionist/test/adapters/meet-browser/caption-reader.test.ts
+- apps/receptionist/test/adapters/meet-browser/late-frames.test.ts
+- apps/receptionist/test/adapters/tts/google-stream.test.ts
+- apps/receptionist/test/adapters/tts/second-try.test.ts
+- apps/receptionist/test/meetings/behaviour.scraps.test.ts
+description: |
+  Shipped as PANT-3265 (#429) without a story file; written after the fact by PANT-3257 (retry
+  of PANT-2783) so the record names the ticket and the tests that prove it. The ticket holds the
+  full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3265, pass in scripts/verify."

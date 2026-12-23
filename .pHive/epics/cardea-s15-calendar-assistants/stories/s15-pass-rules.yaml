@@ -7,7 +7,6 @@ methodology: bdd
 depends_on: []
 wave: S15-W1
 action_id: S15-04
-ticket: TBD
 description: |
   WHAT. A receptionist may pass a contact to another receptionist of the same install only when an operator rule says so. Named "pass" so it does not clash with `handover.*` (an outside product) or `outcomes.*` (G13). Rules live in install settings: `{ from, to, when, how }`, `when` a closed set of conditions the code evaluates (verdict, intent category, booking tier, channel, contact level), never free text a model matches.
   WHY. PANT-2554 ask 6 and D10 as amended by D58.

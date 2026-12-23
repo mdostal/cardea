@@ -1,0 +1,21 @@
+id: d4-caller-reschedule
+epic: cardea-s4-daily-use
+title: "Callers move their own appointments on a call"
+status: done
+ticket: PANT-3213
+proof:
+- apps/receptionist/test/booking/on-a-call.test.ts
+- packages/conversation/test/realtime/governor.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+depends_on:
+- d4-booking-create
+description: |
+  Shipped as PANT-3213 (pull request #378) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and what proves it. On a call, a verified or
+  carrier-attested contact can move one upcoming booking of theirs to an offered free time with the
+  `booking_reschedule` action. By default the move is held for approval (`booking.reschedule_mode`
+  `hold`); `book` moves it straight away. Moves are stored (migration 0042). Other contacts, forged
+  identifiers and unoffered slots change nothing. See `docs/caller-reschedule.md`.
+acceptance_criteria:
+- "A caller on a call moves their own booking to an offered time, held or booked per booking.reschedule_mode; the tests under proof pass."

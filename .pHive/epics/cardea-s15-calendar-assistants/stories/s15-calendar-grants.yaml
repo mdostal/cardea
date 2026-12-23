@@ -8,7 +8,6 @@ depends_on:
 - s15-calendar-scope
 wave: S15-W3
 action_id: S15-06
-ticket: TBD
 description: |
   WHAT. Operations `calendar.grants.list`, `calendar.grants.set`, `calendar.grants.revoke` on CLI, API and MCP over the grants of s15-calendar-scope.
   WHY. PANT-2554 ask 1.

@@ -8,7 +8,15 @@ depends_on:
 - s13-breakouts
 - s13-review-contacts
 action_id: S13-M09
-ticket: PANT-2766
+# PANT-2766 shipped as .pHive/epics/cardea-s10-live-meetings/stories/s10-networking-mode.yaml, which keeps the ticket (one story per ticket);
+# this S13 story restates it for the S13 plan (reconciled 2026-12-21, PANT-2783).
+shipped_as: .pHive/epics/cardea-s10-live-meetings/stories/s10-networking-mode.yaml
+proof:
+- apps/receptionist/test/meetings/networking/intro.test.ts
+- apps/receptionist/test/meetings/networking/live.test.ts
+- apps/receptionist/test/meetings/networking/store.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
+- apps/receptionist/test/adapters/meet-browser/chat-write.test.ts
 description: Choose networking per meeting. Protect intro text, links, intro_post and chat_invites under D41.
   Harvest contacts as drafts afterwards.
 acceptance_criteria:

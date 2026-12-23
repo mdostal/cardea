@@ -1,0 +1,14 @@
+id: s9-character-on-camera
+epic: cardea-s9-character
+title: "Character on camera, by name and voice, in a scripted meeting"
+status: done
+ticket: PANT-2801
+proof:
+- apps/operator-ui/test/live-character.test.tsx
+- apps/receptionist/test/adapters/meet-browser/character-camera.test.ts
+- apps/receptionist/test/wizard/character-default.test.ts
+description: |
+  Shipped as PANT-2801 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2801, pass in scripts/verify."

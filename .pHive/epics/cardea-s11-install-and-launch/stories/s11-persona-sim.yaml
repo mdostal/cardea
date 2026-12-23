@@ -1,7 +1,7 @@
 id: s11-persona-sim
 epic: cardea-s11-install-and-launch
 title: "30 simulated personas run the install and wizard"
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on:
@@ -12,6 +12,8 @@ depends_on:
 wave: S11-W3
 action_id: S11-06
 ticket: PANT-2702
+proof:
+- apps/receptionist/test/research/persona-sim.test.ts
 description: |
   WHAT. Run thirty simulated operator personas (varied: solo consultant, small clinic, agency owner, non-technical, privacy-minded, local-models-only, phone-only, meetings-only, and so on) through the install and the wizard, by driving the answers-file and CLI paths and the operator UI wizard with a model playing each persona. Each persona reports where it hesitated, what it misread, what it skipped and why, and the order it expected. Rank findings by how many personas hit them; fix the top ones in this story and file the rest as tickets.
   WHY. D76: the operator wants the order, wording and screens checked by many simulated people before launch.

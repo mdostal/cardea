@@ -1,0 +1,21 @@
+id: s13-gmail-listener
+epic: cardea-s13-inbound-desk
+title: "S13.2a Gmail listener for several accounts, observe, mail metadata, thread owner"
+status: done
+ticket: PANT-2937
+proof:
+- apps/receptionist/test/adapters/channel/gmail/accounts.test.ts
+- apps/receptionist/test/adapters/channel/gmail/history.test.ts
+- apps/receptionist/test/adapters/channel/gmail/metadata.test.ts
+- apps/receptionist/test/adapters/channel/gmail/observe.test.ts
+- apps/receptionist/test/contracts/message-channel-frozen.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+description: |
+  Shipped as PANT-2937 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2937, pass in scripts/verify."
