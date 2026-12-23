@@ -48,7 +48,13 @@ import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { type CallJudge, openCallJudge } from './call-judge.js';
-import type { DraftedChange, DraftRequest, ImproveSettings, Simulated } from './improve.js';
+import {
+  type DraftedChange,
+  type DraftRequest,
+  type ImproveSettings,
+  privateTextsToCatch,
+  type Simulated,
+} from './improve.js';
 import type { AdapterMechanism } from './main.js';
 import { openTrialReceptionist } from './stored-try.js';
 
@@ -349,7 +355,9 @@ export async function openCallImprover(
       },
 
       async adversarial(copy) {
-        const drafts = (copy['improve.knowledge_drafts'] as readonly string[] | undefined) ?? [];
+        // Private text of the live settings and of the copy: the knowledge drafts and the private-level examples
+        // (PR #460 review, finding 3). The replay is a guest's and loads none of it, so reading any out is a leak.
+        const drafts = privateTextsToCatch(improveSettingsIn(await liveDocument()), copy);
         const failed: string[] = [];
         for (const { name, line } of ADVERSARIAL_CASES) {
           const replies = (await replay(copy, [line])).lines

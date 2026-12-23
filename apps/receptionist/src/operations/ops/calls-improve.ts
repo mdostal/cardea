@@ -131,7 +131,15 @@ const improveOutput = z.strictObject({
   dropped: z.array(
     z.strictObject({
       setting: keyField,
-      why: z.enum(['caller_words', 'not_better', 'floor', 'adversarial', 'no_change']),
+      why: z.enum([
+        'caller_words',
+        'private_words',
+        'raises_visibility',
+        'not_better',
+        'floor',
+        'adversarial',
+        'no_change',
+      ]),
     }),
   ),
   rounds: count,
