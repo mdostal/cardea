@@ -43,6 +43,7 @@ import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import type { SinchNumbers } from '../adapters/numbers/sinch/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
+import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -104,6 +105,8 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecor
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
+import { type PushService, startPushService } from '../push/service.js';
+import { readVapidKeys } from '../push/vapid.js';
 import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
@@ -615,11 +618,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     notify: async (slug, text) => notices?.tell(slug, text),
     warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
   });
+  // The push service starts further down; a call only asks for a handover once it is running.
+  let pushing: PushService | undefined;
   const live = createLiveSide({
     bus,
     journal,
     pairing,
     bookingRequested: (slug, request) => notices?.bookingRequested(slug, request),
+    handover: (slug) => pushing?.handover(slug),
   });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
@@ -858,6 +864,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
+  // Web push to the operator's subscribed browsers (s12-push): pending approvals, handovers, bookings
+  // and taken messages, each as `{kind, id}` only.
+  const secretsBackend = createLocalSecretBackend({ home, env });
+  const push = startPushService({
+    home,
+    bus,
+    vapid: () => readVapidKeys(secretsBackend),
+    publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
+    warn: (fields, message) => logger.warn(fields, message),
+  });
+  pushing = push;
   const streams = createEventStream({
     bus,
     journal,
@@ -1011,6 +1028,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     await talk?.dispose().catch(() => undefined);
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
+    push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
     live.close();
@@ -1123,6 +1141,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // and the notices of their outcomes are sent before the channels go.
         await notices?.settled();
         notices?.close();
+        await push.notifier.settled();
+        push.close();
         await connected?.close();
         await closePublicSide();
         journal.close();
