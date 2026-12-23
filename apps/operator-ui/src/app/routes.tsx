@@ -32,20 +32,27 @@ export interface ScreenRoute {
 }
 
 export const routes: readonly ScreenRoute[] = [
-  { path: '/live', label: 'Live', screen: <LivePanel />, bar: true },
+  { path: '/live', pattern: '/live/:id?', label: 'Live', screen: <LivePanel />, bar: true },
   { path: '/inbox', label: 'Inbox', screen: <Inbox /> },
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
   { path: '/outbox', label: 'Contacts outbox', screen: <ContactsOutbox /> },
   { path: '/levels', label: 'Levels', screen: <Levels /> },
-  { path: '/messages', label: 'Messages', screen: <Messages />, bar: true },
+  { path: '/messages', pattern: '/messages/:id?', label: 'Messages', screen: <Messages />, bar: true },
   { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
   { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },
   { path: '/meetings', label: 'Meetings', screen: <Meetings />, bar: true },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/character', label: 'Character', screen: <Character /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
-  { path: '/approvals', label: 'Approvals', screen: <Approvals />, badge: ApprovalsBadge, bar: true },
+  {
+    path: '/approvals',
+    pattern: '/approvals/:id?',
+    label: 'Approvals',
+    screen: <Approvals />,
+    badge: ApprovalsBadge,
+    bar: true,
+  },
 ];
 
 export const HOME = '/live';

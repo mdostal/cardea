@@ -1,7 +1,10 @@
 // The approvals queue (D41): what waits for approval, when it expires and the exact terminal command
 // that approves it. This screen is read-only. It has no approve or reject control and makes no call
 // that approves: approval happens only at a terminal on the machine that runs Cardea.
-import { useState } from 'react';
+//
+// `/approvals/:id` marks that approval and scrolls to it: an approval push lands here (s12-push).
+import { useEffect, useRef, useState } from 'react';
+import { useParams } from 'wouter';
 import { type ApprovalItem, useApprovals } from '../app/approvals';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -62,10 +65,19 @@ function CopyCommand({ command }: { command: string }) {
   );
 }
 
-function ApprovalRow({ item, now }: { item: ApprovalItem; now: number }) {
+function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number; selected: boolean }) {
   const left = countdown(item.expiresAt, now);
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (selected) row.current?.scrollIntoView?.({ block: 'center' });
+  }, [selected]);
   return (
-    <li className="card approval" data-approval-id={item.id}>
+    <li
+      ref={row}
+      className={selected ? 'card approval selected' : 'card approval'}
+      data-approval-id={item.id}
+      aria-current={selected ? 'true' : undefined}
+    >
       <p>
         <code className="approval-id">{item.id}</code>
         {item.operation ? <span className="small muted"> {item.operation}</span> : null}
@@ -94,6 +106,7 @@ function ApprovalRow({ item, now }: { item: ApprovalItem; now: number }) {
 
 export function Approvals() {
   const { items, now, loaded, failed } = useApprovals();
+  const { id } = useParams<{ id?: string }>();
   return (
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Approvals</h1>
@@ -113,7 +126,7 @@ export function Approvals() {
       ) : (
         <ul className="approvals">
           {items.map((item) => (
-            <ApprovalRow key={item.id} item={item} now={now} />
+            <ApprovalRow key={item.id} item={item} now={now} selected={item.id === id} />
           ))}
         </ul>
       )}

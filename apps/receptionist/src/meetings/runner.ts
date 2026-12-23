@@ -24,6 +24,7 @@
 // Trust rules: a join result is validated, so platform text never gets in; events, store rows and
 // log entries hold ids and enums only, never the link, the dial-in digits or a speaker label. The
 // display name is built here, `<receptionist name> (AI assistant)`; a caller cannot pass another.
+
 import type { ConversationHost, EndHow, LiveConversation, MessageAfterForward } from '../contracts/channel.js';
 import {
   AI_ASSISTANT_SUFFIX,
@@ -50,6 +51,7 @@ import type { OperatorOutput } from '../takeover/service.js';
 import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
 import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
 import { meetingCannotHearLine, meetingLeavingLine, meetingOperatorAskedLine } from './behaviour/lines.js';
+import { moderator, type RoomResult, type Tool, type ToolRequest, type ToolResult, tools } from './call-tools.js';
 import { type MeetingSource, meetingContact } from './contact.js';
 import { createHearingMonitor, type HearingChange } from './hearing.js';
 import type { MeetingStorePort, StoredMeetingRunState } from './store-port.js';
@@ -90,6 +92,8 @@ export interface MeetingLogEntry {
 }
 
 export interface MeetingRunnerDeps {
+  offers?: (tool: Tool) => boolean;
+  allowed?: (tool: Tool) => boolean;
   duplex?(): Promise<NonNullable<TextSessionDeps['duplex']>>;
   onRuntimeEvent?(sessionId: string, event: import('../contracts/index.js').RuntimeEvent): void;
   /** The receptionist (the bus scope). */
@@ -174,6 +178,7 @@ export type MeetingRunResult =
 type StayResult = MeetingRunResult | { state: 'dropped'; joinerId: string };
 
 export interface MeetingRun {
+  tool?: (input: ToolRequest) => Promise<ToolResult>;
   readonly meetingId: string;
   /**
    * Leaves the meeting. Idempotent; resolves when it is done. An operator's stop of a join still under
@@ -239,11 +244,13 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let unsubscribeRoom: (() => void) | undefined;
       let session: TextSession | undefined;
       let leaving: Promise<MeetingRunResult> | undefined;
+      let tool: MeetingRun['tool'];
       let leaveNow: ((reason: LeaveReason) => Promise<StayResult>) | undefined;
       let inside: MeetingMedia | undefined;
       /** The one rejoin after a dropped connection was used (PANT-2764). */
       let rejoined = false;
 
+      let roomResult: RoomResult | undefined;
       let currentState: MeetingState = 'joining';
       const publish = (
         state: MeetingState,
@@ -252,6 +259,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         if (state !== 'hearing_lost' && state !== 'hearing_restored') currentState = state;
         const data = {
           state,
+          ...(state === 'left' && roomResult ? { roomResult } : {}),
           ...(extra.audio ? { audio: extra.audio } : {}),
           ...(extra.joinerId === undefined ? {} : { joinerId: extra.joinerId }),
           ...(extra.reason === undefined ? {} : { reason: extra.reason }),
@@ -434,6 +442,40 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
       async function inMeeting(entry: OrderedJoiner, media: MeetingMedia): Promise<StayResult> {
         inside = media;
+        const allowed = (name: Tool) => deps.allowed?.(name) ?? true;
+        const hosting = async () => (await media.canEndForAll?.().catch(() => false)) ?? false;
+        const canEndForAll = async () => allowed('end_for_all') && (await hosting());
+        let operatorEnd = false;
+        const available = async () => {
+          const host = await hosting();
+          return tools.filter((name) => {
+            if (!allowed(name)) return false;
+            switch (name) {
+              case 'leave':
+                return true;
+              case 'end_for_all':
+                return host;
+              case 'remove_person':
+                return host && !!media.removePerson;
+              case 'remove_recorders':
+                return host && !!media.removeRecorders;
+              case 'send_chat':
+                return media.kind === 'text' && !!media.sendChat;
+              case 'take_message':
+                return behaviour.stance() !== 'meeting';
+              case 'forward':
+                return (
+                  behaviour.stance() === 'screen' && !!deps.offers?.(name) && (media.kind === 'text' || !!media.forward)
+                );
+              case 'book':
+                return !!deps.offers?.(name);
+              case 'take_note':
+                return !!duplex;
+              default:
+                return false;
+            }
+          });
+        };
         const { answersFor, receptionistName } = behaviour.names;
         const contact = meetingContact(deps.salt, request.source);
         const joinedAt = deps.clock.now();
@@ -669,7 +711,25 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (media.kind === 'text') session = openText(media, first);
           behaviour.joined({
             reportsParticipants: entry.joiner.abilities.reports_participants,
-            ...(media.kind === 'text' && media.canEndForAll !== undefined ? { canEndForAll: media.canEndForAll } : {}),
+            canEndForAll,
+            realtimeAllowed: (name) => {
+              switch (name) {
+                case 'forward':
+                  return allowed('forward') && behaviour.stance() === 'screen' && !!deps.offers?.('forward');
+                case 'take_message':
+                  return allowed('take_message') && behaviour.stance() !== 'meeting';
+                case 'note_answer':
+                  return allowed('take_note');
+                case 'select':
+                  return allowed('book') && !!deps.offers?.('book');
+                case 'send_link':
+                case 'booking_reschedule':
+                  return false;
+                default:
+                  return true;
+              }
+            },
+            available,
           });
         } catch {
           // `begin` refused (or a leave came first): leave without a word.
@@ -699,6 +759,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         });
         const leave = (wanted: LeaveReason): Promise<StayResult> => {
           if (result !== undefined) return result;
+          tool = undefined;
           noteLeaving(wanted);
           const reason = leavingFor ?? wanted;
           // The joiner reported the connection dropped, nothing else was ending it, and the one rejoin is
@@ -728,6 +789,18 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               }
               await finish(first).catch(() => undefined);
             }
+            if (reason === 'asked_to_end' && media.endRoom) {
+              roomResult = await media
+                .endRoom(operatorEnd || allowed('remove_recorders'))
+                .catch(() => 'not_confirmed' as const);
+            } else if (
+              reason !== 'asked_to_end' &&
+              media.removeRecorders &&
+              allowed('remove_recorders') &&
+              (await hosting())
+            ) {
+              await media.removeRecorders(true).catch(() => {});
+            }
             await entry.joiner.leave(meetingId, reason).catch(() => {});
             await media.close().catch(() => {});
             if (drop) {
@@ -742,6 +815,37 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           })();
           settle(result);
           return result;
+        };
+        const report = moderator(
+          async () => allowed('remove_person') && (await hosting()),
+          async (line) => {
+            if (!media.speak) throw new Error('No speech');
+            await media.speak(line);
+            said(line);
+          },
+          async (person) => {
+            if (!media.removePerson) throw new Error('Unavailable');
+            await media.removePerson(person);
+          },
+          () => {},
+        ); // The live service audits the reason and result together.
+        tool = async ({ action, person }) => {
+          if (!(await hosting()) || result || changing) return 'unavailable';
+          if (action === 'end_for_all') {
+            operatorEnd = true;
+            await leave('asked_to_end');
+            return 'ended';
+          }
+          if (action === 'remove_recorders' && media.removeRecorders) {
+            await media.removeRecorders();
+            return 'cleared';
+          }
+          if (!person || !media.removePerson) return 'unavailable';
+          if (action === 'remove_person') {
+            await media.removePerson(person);
+            return 'removed';
+          }
+          return action === 'disruption' || action === 'overstay' ? report(person, action) : 'unavailable';
         };
         leaveNow = leave;
         leaveWith = (reason) => void leave(reason);
@@ -968,6 +1072,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           },
         },
         done,
+        tool: (input) => tool?.(input) ?? Promise.resolve('unavailable'),
         leave: leaveFor,
       };
     },

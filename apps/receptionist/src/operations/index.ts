@@ -16,6 +16,13 @@ import { approvalsListOperation } from './ops/approvals.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
+import {
+  callsImproveAcceptOperation,
+  callsImproveApplyOperation,
+  callsImproveListOperation,
+  callsImproveOperation,
+  callsImproveUndoOperation,
+} from './ops/calls-improve.js';
 import { callsJudgeOperation, callsScoreOperation } from './ops/calls-judge.js';
 import {
   callsLiveEndOperation,
@@ -96,7 +103,14 @@ import { storageBackupOperation, storageBackupsOperation, storageConnectOperatio
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from './ops/try.js';
-import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
+import {
+  uiPushKeyOperation,
+  uiPushSubscribeOperation,
+  uiPushUnsubscribeOperation,
+  uiSessionsListOperation,
+  uiSessionsRevokeOperation,
+} from './ops/ui.js';
+import { UPDATE_OPERATIONS } from './ops/update.js';
 import { usageListOperation } from './ops/usage.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
@@ -146,10 +160,18 @@ export const ALL_OPERATIONS = [
   callsReviewExportOperation,
   callsJudgeOperation,
   callsScoreOperation,
+  callsImproveOperation,
+  callsImproveListOperation,
+  callsImproveAcceptOperation,
+  callsImproveUndoOperation,
+  callsImproveApplyOperation,
   callsLiveListOperation,
   callsEventsOperation,
   uiSessionsListOperation,
   uiSessionsRevokeOperation,
+  uiPushKeyOperation,
+  uiPushSubscribeOperation,
+  uiPushUnsubscribeOperation,
   callsRecordingStartOperation,
   callsRecordingStopOperation,
   callsLiveSayOperation,
@@ -219,6 +241,7 @@ export const ALL_OPERATIONS = [
   meetingsSyncOperation,
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
+  ...UPDATE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
 ] as const;
