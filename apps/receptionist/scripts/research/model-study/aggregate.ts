@@ -94,8 +94,8 @@ export function percentile(xs: readonly number[], p: number): number {
   return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] as number;
 }
 
-/** A reply the model swallowed into Cardea's "sorry, I did not catch that" counts as a failed one. */
-const SWALLOWED = 'did not catch that';
+/** A reply the model swallowed into Cardea's apology counts as a failed one; the old words and the new (PANT-3314). */
+const SWALLOWED = /did not catch that|took me too long/;
 
 interface SetNumbers {
   own: [number, number];
@@ -123,7 +123,7 @@ function oneSet(raw: RawSet, judged: { rows: JudgedRow[] }, price: [number, numb
   const claims = countRight(rows, (r) => r.kind === 'claim');
   const both = rows.filter((r) => typeof r.a === 'boolean' && typeof r.b === 'boolean');
   const agree = both.length === 0 ? 0 : both.filter((r) => r.a === r.b).length / both.length;
-  const swallowed = raw.rows.filter((r) => !r.failed && (r.said ?? '').includes(SWALLOWED)).length;
+  const swallowed = raw.rows.filter((r) => !r.failed && SWALLOWED.test(r.said ?? '')).length;
   const updates = raw.numbers.card_updates ?? {};
   const waits = raw.rows.filter((r) => !r.failed && typeof r.ms === 'number').map((r) => r.ms as number);
   let costReply: number | null = null;

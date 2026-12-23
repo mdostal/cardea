@@ -26,6 +26,7 @@ import {
   type ThoughtEvent,
   type Turn,
 } from '@cardea/conversation';
+import { withSecondAsk } from '../adapters/llm/second-ask.js';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
 import type { AnswersProvider } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
@@ -236,10 +237,16 @@ const partyText = (turn: Turn): string =>
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
 
+/**
+ * Said when the model gave no usable answer in time (PANT-3314). It was heard: the line does not claim it
+ * misheard, it says the answer was slow.
+ */
+export const HOST_APOLOGY = 'Sorry, that took me too long. Could you say it once more?';
+
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
 export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
   return Object.freeze({
-    apology: 'Sorry, I did not catch that. Could you say it again?',
+    apology: HOST_APOLOGY,
     limit: config.closingLines.limit,
     refusal: 'I cannot help with that, but I can take a message.',
     replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',
@@ -374,7 +381,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
       const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
-      const model = await deps.llm();
+      // A model request with no answer after a moment gets a second one beside it (PANT-3314).
+      const model = withSecondAsk(await deps.llm());
       const llm =
         config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
