@@ -2,7 +2,11 @@ id: s14-07-live-check
 epic: cardea-s14-proven-live
 title: 'Live check against real Google Meet: book, receptionist joins, tester asks, receptionist answers; ledger
   + release gate'
-status: pending
+status: done
+proof:
+- test/scripts/meet-e2e.test.ts
+- test/scripts/release-gate.test.ts
+- apps/receptionist/test/operations/live-meeting-check.test.ts
 ticket: PANT-3224
 methodology: bdd
 complexity: high
