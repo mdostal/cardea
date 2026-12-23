@@ -1,11 +1,12 @@
 // Plivo carries raw 8 kHz mu-law in both directions. Keep the runtime's turn contract
 // and translate only at this edge. No caller audio or provider errors go to logs.
-import WebSocket from 'ws';
+import { Secret } from '@cardea/conversation';
 import type { PublicSocket } from '../../../contracts/public-routes.js';
 import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import { muLawDecode, muLawEncode } from '../../../room-sound/pcm.js';
-import { socketUrl } from '../../../testing/socket-url.js';
+import { createDeepgramListener } from '../../stt/deepgram-listener.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
+import { adapterListening } from './listening.js';
 
 export interface Speech {
   listen(
@@ -21,59 +22,8 @@ export interface Speech {
 }
 export function deepgram(key: string): Speech {
   const headers = { Authorization: `Token ${key}` };
-  return {
-    listen(receive, fail) {
-      const ws = new WebSocket(
-        socketUrl(
-          'wss://api.deepgram.com/v1/listen?model=nova-3&encoding=mulaw&sample_rate=8000&channels=1&interim_results=true&endpointing=400',
-        ),
-        { headers, handshakeTimeout: 8000, maxPayload: 262144 },
-      );
-      let pending: Buffer[] = [];
-      let size = 0;
-      let stopped = false;
-      let phrase = '';
-      ws.on('open', () => {
-        for (const bytes of pending) ws.send(bytes);
-        pending = [];
-      });
-      ws.on('message', (data) => {
-        try {
-          const result = JSON.parse(data.toString());
-          if (result.type !== 'Results') return;
-          const text = result.channel.alternatives[0].transcript;
-          if (typeof text !== 'string') return fail();
-          if (result.is_final) phrase = `${phrase} ${text}`.trim();
-          if (phrase.length > 3000) return fail();
-          if (result.speech_final && phrase) {
-            receive(phrase, true);
-            phrase = '';
-          } else if (text) receive(text, false);
-        } catch {
-          fail();
-        }
-      });
-      ws.on('error', () => {
-        if (!stopped) fail();
-      });
-      ws.on('close', () => {
-        if (!stopped) fail();
-      });
-      return {
-        audio(bytes) {
-          if (ws.readyState === WebSocket.CONNECTING) {
-            size += bytes.length;
-            if (size > 64000) return fail();
-            pending.push(bytes);
-          } else if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 64000) ws.send(bytes);
-          else fail();
-        },
-        close() {
-          stopped = true;
-          ws.close();
-        },
-      };
-    },
+  // Existing installations keep the key on the line. Use the same listener as an explicit stt.deepgram.
+  return adapterListening(createDeepgramListener({ apiKey: Secret.of(key) }), {
     async speak(text, signal) {
       const response = await fetch(
         'https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mulaw&sample_rate=8000&container=none',
@@ -88,7 +38,7 @@ export function deepgram(key: string): Speech {
       if (!response.ok) throw new Error('Speech synthesis failed');
       return Buffer.from(await response.arrayBuffer());
     },
-  };
+  });
 }
 
 /** Room sound between utterances goes out in pieces this long, and at most `BED_LEAD_MS` ahead of the clock. */

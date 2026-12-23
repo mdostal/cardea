@@ -90,7 +90,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
         row.adapter === null || row.state === PLANNED,
       );
     }
-    expect(adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(['stt', 'email']);
+    expect(adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(['email']);
     expect(Object.fromEntries(adapters.map((r) => [r.adapter, r.choose]))).toMatchObject({
       'llm.openai': 'cardea settings wizard <slug> llm',
       'calendar.google': 'cardea settings wizard <slug> calendar',
@@ -102,8 +102,18 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     });
     expect(NOT_AVAILABLE).toBe('not available in this version');
     // A capability with no adapter in this build still has its row.
+    expect(rowsOf(adapters, 'email')).toEqual([
+      { capability: 'email', adapter: null, title: null, state: NOT_AVAILABLE, choose: null },
+    ]);
+    // PANT-2932: speech to text has its first adapter.
     expect(rowsOf(adapters, 'stt')).toEqual([
-      { capability: 'stt', adapter: null, title: null, state: NOT_AVAILABLE, choose: null },
+      {
+        capability: 'stt',
+        adapter: 'stt.deepgram',
+        title: 'Deepgram speech to text',
+        state: CAN_BE_CHOSEN,
+        choose: 'cardea settings wizard <slug> stt',
+      },
     ]);
     expect(rowsOf(adapters, 'memory')).toEqual([
       { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: 'active', choose: null },
@@ -140,7 +150,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, host$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active(\s+-)+$/m);
-    expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version(\s+-)+$/m);
+    expect(plain.out).toMatch(/^email\s+-\s+-\s+not available in this version(\s+-)+$/m);
+    expect(plain.out).toMatch(/^stt\s+stt\.deepgram\s+.+\s+can be chosen\s+cardea settings wizard <slug> stt(\s+-)+$/m);
     expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active(\s+-)+$/m);
     expect(plain.out).toMatch(/^llm\s+llm\.openai\s+.+\s+can be chosen\s+cardea settings wizard <slug> llm(\s+-)+$/m);
 
@@ -308,10 +319,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(none.out).toMatch(/^adapter: -\nstatus: not set for this receptionist\nprobe: skipped$/m);
     expect(none.out).toMatch(/^note\s+studio has no llm adapter\s+Run cardea settings wizard studio llm$/m);
     // One this build has no adapter for is "not available". Neither is an error.
-    const absent = await cli.run('adapters', 'check', 'studio', 'stt');
+    const absent = await cli.run('adapters', 'check', 'studio', 'email');
     expect(absent.code).toBe(0);
     expect(absent.out).toBe(
-      'receptionist: studio\ncapability: stt\nadapter: -\nstatus: not available in this version\nprobe: skipped\nfindings: none\n',
+      'receptionist: studio\ncapability: email\nadapter: -\nstatus: not available in this version\nprobe: skipped\nfindings: none\n',
     );
     expect(existsSync(join(home, 'receptionists', 'studio', 'adapters', 'llm.openai'))).toBe(false);
 

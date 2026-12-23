@@ -206,13 +206,12 @@ describe('PANT-3166 first setup', () => {
   });
 
   it('checks Plivo silently and only asks for routing on a shared line', () => {
-    const answers = phonePath('plivo');
+    const answers = { ...phonePath('plivo'), 'adapters.stt': 'stt.deepgram' };
     const calls = stepOf(answers, 'channel.phone-plivo.calls');
     expect(calls?.fields[0]).toMatchObject({ silent: true, default: true });
-    expect(calls?.fields.map((f) => f.name.split('.').at(-1))).toEqual([
-      'same_account_as_number',
-      'DEEPGRAM_API_KEY',
-      'shared',
+    expect(calls?.fields.map((f) => f.name.split('.').at(-1))).toEqual(['same_account_as_number', 'shared']);
+    expect(stepOf(answers, 'stt.deepgram.api_key')?.fields.map((f) => f.name)).toEqual([
+      'stt.deepgram.DEEPGRAM_API_KEY',
     ]);
     const routing = 'channel.phone-plivo.routing';
     expect(stepOf(answers, routing)).toBeUndefined();
