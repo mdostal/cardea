@@ -44,6 +44,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.followup.build': { slug: 'studio', id: 'meeting-1' },
   'quarantine.add': { slug: 'studio', thread: 'thread1' },
   'dispatch.cancel': { slug: 'studio', id: 'dsp_0123456789abcdef' },
+  'dispatch.one_pager': { slug: 'studio', to: 'quinn@northbridge-partners.example' },
   'dispatch.webhook.clear': { slug: 'studio' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
@@ -273,6 +274,17 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'dispatch.cancel') return { id: 'dsp_0123456789abcdef', cancelled: 1, dropped_drafts: 0 };
       if (op.name === 'dispatch.webhook.clear') return { cleared: true };
+      if (op.name === 'dispatch.one_pager')
+        return {
+          receptionist: 'studio',
+          dispatch: 'dsp_0123456789abcdef',
+          person: 'dit_0123456789abcdef',
+          state: 'drafted',
+          skip_reason: null,
+          reply: 'rpl_0123456789abcdef',
+          send: 'on_approval',
+          next: 'cardea replies show studio rpl_0123456789abcdef',
+        };
       if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };

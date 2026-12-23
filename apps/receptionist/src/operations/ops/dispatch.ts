@@ -10,6 +10,9 @@
 //   (`replies.approve`, PANT-2940) or by the operator in the mailbox or on LinkedIn.
 // - Names, addresses, the reason, the wording, the context packet and every note came from outside:
 //   the output marks them untrusted, so the API and MCP return them in the `untrusted` envelope.
+// - `dispatch.one_pager` (PANT-3326) is the operator's own dispatch of one: an email asking someone
+//   who wants to partner for a one-pager. It is not approval-required because it only holds a draft;
+//   the draft is sent by its own approval, as every dispatch draft is.
 // - No pipeline text reaches a model. A draft is the operator-approved wording with a name in it.
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -33,9 +36,9 @@ import {
   dispatchList,
   ITEM_ID,
   ITEM_STATES,
+  normaliseAddress,
   OUTCOME_KINDS,
   RECORDED_OUTCOMES,
-  normaliseAddress,
   SKIP_REASONS,
 } from '../../dispatch/types.js';
 import { webhookUrl } from '../../dispatch/webhook.js';

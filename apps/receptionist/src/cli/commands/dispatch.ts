@@ -45,7 +45,12 @@ export function registerCommands(program: Command): void {
       { flags: '--name <name>', field: 'name', description: 'their name, for the greeting' },
       { flags: '--connection <connection>', field: 'connection', description: 'the mail connection to draft on' },
       { flags: '--subject <subject>', field: 'subject', description: 'your own subject line' },
-      { flags: '--wording-file <file>', field: 'wording', description: 'your own wording; {name} becomes their name', read: 'text' },
+      {
+        flags: '--wording-file <file>',
+        field: 'wording',
+        description: 'your own wording; {name} becomes their name',
+        read: 'text',
+      },
     ],
   });
   registerOperationCommand(dispatch, dispatchListOperation, {
