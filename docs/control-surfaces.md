@@ -299,7 +299,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All thirty are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) needs full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report` and `meetings.fallback.dismiss` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-two are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report` and `meetings.fallback.dismiss` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -331,6 +331,8 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All thirty are on t
 | `meetings.contacts.approve` | `cardea meetings contacts approve <slug> <id> <contact>` | confirmed; `write` | Mark approved without sending |
 | `meetings.contacts.reject` | `cardea meetings contacts reject <slug> <id> <contact>` | confirmed; `write` | Mark rejected |
 | `meetings.contacts.edit` | `cardea meetings contacts edit <slug> <id> <contact> <field> --from <file>` | confirmed; `write` | Correct a field and hold again |
+| `meetings.followup.build` | `cardea meetings followup build <slug> <id>` | confirmed; `write` | Builds the [follow-up packet](meeting-contacts.md#the-follow-up-packet-pant-2767) with the configured model; returns counts only. Writes nothing to the contacts outbox and sends nothing |
+| `meetings.followup.show` | `cardea meetings followup show <slug> <id>` | read; `read_sensitive` | The packet best fit first; names, quotes, segment texts and suggested lines under `untrusted` |
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
 

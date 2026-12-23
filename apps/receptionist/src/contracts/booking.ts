@@ -153,6 +153,11 @@ export class BookingError extends Error {
 export interface BookingAdapter {
   /** Optional provider-imposed daily booking cap (e.g. Calendly free plan: 5/day). */
   readonly dailyLimit?: number;
+  /**
+   * The provider knows no working hours: `slots` returns every free moment, nights and weekends too, and
+   * Cardea applies hours itself (Google Calendar). Absent for a provider that keeps its own (Cal.com, Calendly).
+   */
+  readonly everyHour?: true;
   /** Lists bookable event types for the configured account. */
   eventTypes(signal: AbortSignal): Promise<BookingEventType[]>;
   checkEventType?(id: string, signal: AbortSignal): Promise<{ ok: true } | { ok: false; reason: string }>;
