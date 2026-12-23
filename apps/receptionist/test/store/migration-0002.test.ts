@@ -120,6 +120,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0041',
       '0042',
       '0043',
+      '0044',
       '0045',
     ]);
     expect(await tables(store)).toEqual([
@@ -168,6 +169,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'meeting_chat',
       'meeting_contacts',
       'meeting_fallbacks',
+      'meeting_followups',
       'meeting_intro',
       'meeting_networking',
       'meeting_states',
@@ -275,6 +277,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0006_removing_state.sql',
       '0007_install_knowledge.sql',
       '0008_approval_secrets.sql',
+      '0009_desk_rules.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -297,6 +300,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(Object.keys(upgraded).sort()).toEqual([
       'approval_secrets',
       'approvals',
+      'desk_rule_revisions',
       'install_knowledge',
       'install_settings',
       'meta',
