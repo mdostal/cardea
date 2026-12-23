@@ -82,7 +82,7 @@ export function briefText(brief: Brief) {
 }
 
 /** SQL for the stored brief as one value, so a notice is claimed only when either part changed. */
-export const BRIEF_VERSION = "(brief_public || char(10) || brief_private)";
+export const BRIEF_VERSION = '(brief_public || char(10) || brief_private)';
 
 interface BriefRow {
   brief_public: string | null;
