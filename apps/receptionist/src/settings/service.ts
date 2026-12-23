@@ -457,8 +457,11 @@ export function withChoices(
     if ((persona.offers?.length ?? 0) > 0) rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.offers' });
   }
   if (choices.role !== undefined) {
-    document = withPersona(document, { audience: choices.role.audience });
-    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.audience', to: choices.role.audience });
+    // Nothing stored reads as outside, so only an inside role is written.
+    if (choices.role.audience !== 'outside') {
+      document = withPersona(document, { audience: choices.role.audience });
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.audience', to: choices.role.audience });
+    }
     if (choices.role.knowledge !== undefined) {
       document = { ...document, knowledge: { ...document.knowledge, levels: [...choices.role.knowledge] } };
       // Level ids may be the operator's own, so the key is recorded alone.

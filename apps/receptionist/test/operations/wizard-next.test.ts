@@ -14,7 +14,7 @@ import { buildWizardPlan } from '../../src/wizard/plan.js';
 import { runWizard } from '../../src/wizard/runner.js';
 import { presetOf } from '../../src/wizard/steps/core.js';
 import { apiClient, mcpClient } from '../support/control-clients.js';
-import { applySpy, IDENTITY, scriptedPrompter, testRegistry } from '../wizard/support.js';
+import { applySpy, IDENTITY, ROLE_DEFAULTS, scriptedPrompter, testRegistry } from '../wizard/support.js';
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -114,6 +114,10 @@ describe('wizard.next (UI.74, UI.75)', () => {
   it('reports four choices and returns the settings commands on the browser review', async () => {
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
     const answers: Record<string, string | boolean> = { ...IDENTITY, type: 'incoming-calls' };
+    // The assistants and roles steps come first, before the numbered choices (PANT-3336).
+    const first = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+    expect(first.next?.id).toBe('assistant');
+    Object.assign(answers, ROLE_DEFAULTS);
     for (const [choiceIndex, name] of ['phone', 'where', 'integrations', 'character'].entries()) {
       const reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
       const skipField = `${name}.skip`;
