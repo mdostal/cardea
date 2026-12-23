@@ -496,10 +496,7 @@ export function googleMeet(
       // A guest present at admission need not send a join event. An exit or overlay
       // gives no count; the caption loop reports the exit on its next read.
       const initial = await page.read().catch(() => undefined);
-      const initialCount = await humanCount(
-        page,
-        typeof initial === 'object' ? initial.count : undefined,
-      );
+      const initialCount = await humanCount(page, typeof initial === 'object' ? initial.count : undefined);
       if (left.signal.aborted) return stopped;
       const text = mediaFor(
         page,
