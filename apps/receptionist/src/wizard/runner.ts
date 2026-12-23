@@ -7,13 +7,15 @@
 // A protected value is never an answer. At the prompt it arrives as a `Secret` and is kept beside the
 // answers; a scripted run takes it from the `secrets` map its caller read from files. Either way the
 // answers document holds only the marker that the value is held.
-import type { Answers, Registry, Secret } from '@cardea/conversation';
+import type { AdapterDescriptor, Answers, Registry, Secret } from '@cardea/conversation';
 import { FLAYR, FLAYR_KEY, FLAYR_PICK, listFlayr } from '../adapters/character/flayr.js';
 import { plannedRefusal } from '../adapters/planned.js';
 import { NOT_AVAILABLE } from '../capabilities.js';
 import { isCarrierKey } from '../phone/carrier-keys.js';
+import { checkFailureLines, checkGuide, guideStepId } from './guide.js';
 import {
   type AnswerValue,
+  adapterFieldKey,
   adapterTitles,
   buildWizardPlan,
   fieldProblem,
@@ -117,6 +119,23 @@ export interface WizardRunOptions {
   say?(line: string): void;
   apply: ApplyWizard;
   verify?: VerifyWizard;
+  /**
+   * Set at a real terminal: typed keys are checked live against their provider with the adapter's
+   * guide (PANT-3360). Left out (tests, scripts), nothing is checked.
+   */
+  checkKeys?: typeof globalThis.fetch;
+  /** Where an interactive run keeps its answers after every step, so a run left part way picks up there (PANT-3360). */
+  progress?: SetupProgress;
+}
+
+/**
+ * The answers of a setup left part way, kept between runs (PANT-3360). Protected values are never
+ * kept: a key step is asked again, and its guide shown again.
+ */
+export interface SetupProgress {
+  read(): { answers: Answers; step: string } | undefined;
+  write(answers: Answers, step: string): void;
+  clear(): void;
 }
 
 export type WizardRunResult =
@@ -301,6 +320,44 @@ async function givenLater(
   );
 }
 
+/** The adapter whose guide this step shows, or `undefined`. */
+function guidedAdapter(registry: Registry, stepId: string): AdapterDescriptor<string> | undefined {
+  for (const capability of registry.capabilities)
+    for (const adapter of registry.byCapability(capability)) {
+      const keyStep = guideStepId(adapter);
+      if (keyStep !== undefined && stepId === adapterFieldKey(adapter.id, keyStep)) return adapter;
+    }
+  return undefined;
+}
+
+/**
+ * Checks the keys a step just took against their provider (PANT-3360). True when they may stand: the
+ * provider took them, there is nothing to check, or the person keeps them after reading why not.
+ */
+async function keysAccepted(
+  opts: WizardRunOptions,
+  prompter: WizardPrompter,
+  step: PlanStep,
+  secrets: ReadonlyMap<string, Secret>,
+): Promise<boolean> {
+  if (opts.checkKeys === undefined) return true;
+  const adapter = guidedAdapter(opts.registry, step.id);
+  if (adapter?.guide === undefined) return true;
+  const values: Record<string, string> = {};
+  for (const field of step.fields) {
+    const typed = secrets.get(field.name)?.reveal();
+    if (typed) values[field.name.slice(adapter.id.length + 1)] = typed;
+  }
+  const result = await checkGuide(adapter.guide, values, opts.checkKeys);
+  if (result === undefined) return true;
+  if (result.ok) {
+    prompter.say([result.detail ?? `${adapter.guide.provider} accepted the key.`]);
+    return true;
+  }
+  prompter.problem(checkFailureLines(adapter.guide, result));
+  return !(await prompter.confirm('Type the keys again?'));
+}
+
 async function askStep(
   opts: WizardRunOptions,
   prompter: WizardPrompter,
@@ -353,7 +410,16 @@ async function askStep(
       }
     }
     const problems = problemsFor(opts, step.id, answers);
-    if (problems.length === 0) return;
+    if (problems.length === 0) {
+      if (await keysAccepted(opts, prompter, step, secrets)) return;
+      // Only the keys are asked again; the step's other answers stand.
+      for (const field of step.fields) {
+        if (field.kind !== 'secret') continue;
+        delete answers[field.name];
+        secrets.delete(field.name);
+      }
+      continue;
+    }
     prompter.problem(problems);
     // Ask the step again from nothing, so no unusable answer is carried forward.
     for (const field of step.fields) {
@@ -363,8 +429,25 @@ async function askStep(
   }
 }
 
+/** The answers worth keeping between runs: everything but the marker of a key typed in this run. */
+function keptAnswers(answers: Answers): Answers {
+  return Object.fromEntries(Object.entries(answers).filter(([, value]) => value !== SECRET_PROVIDED));
+}
+
+/** Offers the answers of a setup left part way; the flags of this run win over them. */
+async function pickUp(opts: WizardRunOptions, prompter: WizardPrompter): Promise<Answers> {
+  const saved = opts.progress?.read();
+  if (saved === undefined) return {};
+  if (await prompter.confirm(`Setup stopped at "${saved.step}" last time. Pick up at that step?`)) {
+    prompter.say(['Keys are not kept between runs: a key step is asked again.']);
+    return saved.answers;
+  }
+  opts.progress?.clear();
+  return {};
+}
+
 async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter): Promise<WizardRunResult> {
-  const answers: Record<string, AnswerValue> = { ...opts.answers };
+  const answers: Record<string, AnswerValue> = { ...(await pickUp(opts, prompter)), ...opts.answers };
   const secrets = new Map<string, Secret>();
   const visited = new Set<string>();
   for (;;) {
@@ -372,9 +455,12 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
     const plan = planFor(opts, answers);
     const step = plan.steps.find((candidate) => !visited.has(candidate.id));
     if (step === undefined || step.id === APPLY_STEP_ID) {
-      return finish(opts, answers, secrets, plan.steps, (lines) => prompter.say(lines));
+      const finished = await finish(opts, answers, secrets, plan.steps, (lines) => prompter.say(lines));
+      if (finished.ok) opts.progress?.clear();
+      return finished;
     }
     visited.add(step.id);
+    opts.progress?.write(keptAnswers(answers), progressTitle(step));
     if (step.id === REVIEW_STEP_ID) {
       prompter.step(step.title, step.help);
       prompter.say([
