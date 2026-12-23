@@ -1,7 +1,7 @@
 import type { AdapterDescriptor, Answers, Scope } from '@cardea/conversation';
 import { deepgramPriceLine } from '../../prices.js';
 import { PLIVO, type PlivoWiring, plivoChannel, settingsSchema } from './adapter.js';
-import { deepgram } from './media.js';
+import { deepgram, type Speech } from './media.js';
 
 export function routing(own: Answers) {
   function map(value: unknown) {
@@ -20,6 +20,20 @@ export function routing(own: Answers) {
     acceptFrom: own.acceptFrom || undefined,
   });
 }
+/**
+ * The channel's own speech on a line with no Deepgram key (PANT-2932): calls are heard by the stt adapter
+ * and spoken by the tts adapter, and anything left to it fails, which the caller hears as the failure line.
+ */
+const keyless: Speech = {
+  listen(_receive, fail) {
+    queueMicrotask(fail);
+    return { audio() {}, close() {} };
+  },
+  async speak() {
+    throw new Error('No Deepgram key');
+  },
+};
+
 export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): AdapterDescriptor<'channel'> {
   return {
     descriptorVersion: 1,
@@ -42,9 +56,11 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
     secrets: [
       { name: 'AUTH_TOKEN', purpose: 'Verify Plivo call signatures.', required: true, receptionistOnly: true },
       {
+        // Asked by the stt.deepgram step and copied here (PANT-2932); an install from before keeps its own.
         name: 'DEEPGRAM_API_KEY',
-        purpose: 'Transcribe live calls, and speak them when no text-to-speech adapter is set.',
-        required: true,
+        purpose:
+          'Transcribe live calls when no speech-to-text adapter is set, and speak them when no text-to-speech adapter is set.',
+        required: false,
         receptionistOnly: true,
       },
     ],
@@ -54,8 +70,8 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
         title: 'Plivo calls',
         // In plain words (PANT-2746, f37, f45).
         help: [
-          'Plivo carries the call; Deepgram, a speech service, turns what callers say into text. Create a Deepgram key at https://console.deepgram.com/ (English speech). Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
-          // What the key costs, before it is asked for (PANT-3164).
+          'Plivo carries the call; this receptionist’s speech-to-text adapter turns what callers say into text. That is Deepgram, a speech service, unless you choose another; its key is asked in its own step. Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
+          // What Deepgram costs when it listens and speaks, as it does unless other adapters are set (PANT-3164).
           deepgramPriceLine(),
         ].join('\n'),
         fields: [
@@ -65,7 +81,6 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
             required: true,
             label: 'Verify incoming calls with the Plivo account token',
           },
-          { name: 'DEEPGRAM_API_KEY', kind: 'secret', required: true, label: 'Deepgram API key' },
           { name: 'shared', kind: 'boolean', required: true, label: 'This number is shared with another receptionist' },
         ],
       },
@@ -101,22 +116,29 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
       },
     ],
     async doctor(ctx) {
-      for (const name of ['AUTH_TOKEN', 'DEEPGRAM_API_KEY'])
-        if (!(await ctx.hasSecret(name)))
-          return [{ level: 'fail', message: `Missing ${name}`, fix: 'Run Plivo setup.' }];
+      if (!(await ctx.hasSecret('AUTH_TOKEN')))
+        return [{ level: 'fail', message: 'Missing AUTH_TOKEN', fix: 'Run Plivo setup.' }];
+      if (!(await ctx.hasSecret('DEEPGRAM_API_KEY')))
+        return [
+          {
+            level: 'note',
+            message:
+              'Plivo call credentials are set (offline check). Calls are heard by the speech-to-text adapter and spoken by the text-to-speech adapter; this line has no Deepgram key of its own for either.',
+          },
+        ];
       return [
         {
           level: 'ok',
           message:
-            'Plivo call credentials are set (offline check). Deepgram transcribes; replies use the text-to-speech adapter when one is set, otherwise Deepgram.',
+            'Plivo call credentials are set (offline check). The speech-to-text adapter hears calls when one is set, otherwise Deepgram; replies use the text-to-speech adapter when one is set, otherwise Deepgram.',
         },
       ];
     },
     async create(scope, settings) {
       const parsed = settingsSchema.parse(settings ?? {});
+      if (!wire) throw new Error('Plivo calls require the running service.');
       const key = (await scope.secrets.get('DEEPGRAM_API_KEY'))?.reveal();
-      if (!wire || !key) throw new Error('Plivo calls require the running service and a Deepgram key.');
-      return plivoChannel(scope.id, parsed, await wire(scope), deepgram(key), async () =>
+      return plivoChannel(scope.id, parsed, await wire(scope), key ? deepgram(key) : keyless, async () =>
         (await scope.secrets.get('AUTH_TOKEN'))?.reveal(),
       );
     },

@@ -326,6 +326,7 @@ function adapterSetup(
       // A value typed once for another adapter and stored again under this one's own name.
       const typed = input.answers[copy.from] === SECRET_PROVIDED ? input.secrets.get(copy.from) : undefined;
       const value = typed ?? input.held?.get(copy.from);
+      if (value === undefined && copy.optional === true) continue;
       if (value === undefined) return refused(`${adapter.id} uses ${copy.from}, which was not given.`);
       const stored = store(copy.name, adapterFieldKey(adapter.id, copy.name), value);
       if (!stored.ok) return stored;
