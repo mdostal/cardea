@@ -59,6 +59,8 @@ export interface SettingsHome {
   audit(name: string): Promise<Record<string, unknown>[]>;
   /** Puts a rule block in the stored document as a later feature, or setup, would have: past the operations. */
   storeRuleBlock(name: string, block: string, value: unknown): Promise<void>;
+  /** Puts a top-level block in the stored document past the operations, as the improvement loop writes one. */
+  storeBlock(name: string, block: string, value: unknown): Promise<void>;
 }
 
 export interface SettingsHomeOptions {
@@ -153,6 +155,13 @@ export async function settingsHome(options: SettingsHomeOptions = {}): Promise<S
       withStore(name, async (store) => {
         await store.run('update settings set document = json_set(document, ?, json(?)) where singleton = 1', [
           `$.response_rules.${block}`,
+          JSON.stringify(value),
+        ]);
+      }),
+    storeBlock: (name, block, value) =>
+      withStore(name, async (store) => {
+        await store.run('update settings set document = json_set(document, ?, json(?)) where singleton = 1', [
+          `$.${block}`,
           JSON.stringify(value),
         ]);
       }),

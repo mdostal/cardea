@@ -67,7 +67,7 @@ function formatScore({ judgeModel, judgedAt, result }: StoredCallScore) {
 const input = z.strictObject({ id: recordIdField, slug: slugField.optional() });
 
 /** The receptionist named, or the only one of this install when the CLI leaves it out. */
-async function receptionistOf(ctx: OperationContext, slug: Slug | undefined): Promise<Slug> {
+export async function receptionistOf(ctx: OperationContext, slug: Slug | undefined): Promise<Slug> {
   if (slug !== undefined) return slug;
   if (ctx.via !== 'cli') throw new OperationError('Specify the receptionist slug.');
   const rows = await ctx.services.listReceptionists(ctx.home);
