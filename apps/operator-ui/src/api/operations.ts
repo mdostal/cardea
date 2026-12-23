@@ -84,6 +84,7 @@ export interface IntakeEdit {
   slug?: string;
   brand?: string;
   blurb?: string;
+  sound?: string;
   booking?: 'off' | 'hold' | 'book';
   levels?: string[];
   audience?: 'outside' | 'inside';
@@ -875,7 +876,12 @@ export interface Operations {
   };
   'intake.apply': {
     input: { slug: string; name: string; edits?: IntakeEdit[] };
-    output: { created: { id: string; slug: string }[]; skipped: string[]; connections: IntakeConnection[]; next: string };
+    output: {
+      created: { id: string; slug: string }[];
+      skipped: string[];
+      connections: IntakeConnection[];
+      next: string;
+    };
   };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };

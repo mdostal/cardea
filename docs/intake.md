@@ -103,4 +103,6 @@ Then it lists the connections the receptionists need, in this order, and the com
 
 A connection this install already has, such as a calendar connected before the interview, is kept and shown as already connected; it is not asked again.
 
+The operator app has the same review on its Interviews page: one card per receptionist, assumed answers marked, every field editable (an empty brand or blurb keeps the draft). Its Create button sends `intake.apply`, so it shows the `cardea approve` command to run at the terminal; nothing is created before that.
+
 Typing instead of talking is covered by `cardea talk <slug> --intake <name>`: the typed interview writes the same drafts.

@@ -25,6 +25,7 @@ const MORE = [
   'Talk',
   'Character',
   'Settings',
+  'Interviews',
 ];
 
 /** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
