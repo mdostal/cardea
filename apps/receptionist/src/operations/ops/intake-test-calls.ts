@@ -30,7 +30,6 @@ import {
   testCallOfferOf,
 } from '../../intake/test-calls.js';
 import { listTestCalls } from '../../meetings/test-call-store.js';
-import { SettingsError } from '../../settings/schema.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
@@ -78,7 +77,12 @@ export const formatRehearsal = (outcome: RehearsalOutcome): z.infer<typeof rehea
 
 /** Why a rehearsal could not run, in fixed text with the next step. */
 export function whyNotRehearsed(slug: string, error: unknown): string {
-  if (error instanceof CallJudgeError || error instanceof CallImproveError || error instanceof SettingsError) {
+  if (
+    error instanceof CallJudgeError ||
+    error instanceof CallImproveError ||
+    // A settings error (its name, so this module stays out of the settings block's importers).
+    (error instanceof Error && error.name === 'SettingsError')
+  ) {
     return error.message;
   }
   if (error instanceof LlmError)
@@ -231,20 +235,20 @@ export const intakeRehearseOperation: Operation<typeof rehearseInput, typeof reh
 
 const pageInput = z.strictObject({ slug: slugField.optional() });
 
+const pageRow = z.strictObject({
+  receptionist: z.string(),
+  rehearsed: z.boolean(),
+  score: count.nullable(),
+  real_call_done: z.boolean(),
+  live: z.boolean(),
+  advice: z.enum(SETUP_ADVICE),
+  weak: z.array(weakOutput),
+  offer: offerOutput,
+  next: z.string(),
+});
+
 const pageOutput = z.strictObject({
-  receptionists: z.array(
-    z.strictObject({
-      receptionist: z.string(),
-      rehearsed: z.boolean(),
-      score: count.nullable(),
-      real_call_done: z.boolean(),
-      live: z.boolean(),
-      advice: z.enum(SETUP_ADVICE),
-      weak: z.array(weakOutput),
-      offer: offerOutput,
-      next: z.string(),
-    }),
-  ),
+  receptionists: z.array(pageRow),
   /** The page as plain text: fixed words, slugs and scores only. */
   page: z.string(),
 });
@@ -281,6 +285,8 @@ export async function testCallsAfterApply(
   return out;
 }
 
+type PageRow = z.infer<typeof pageRow>;
+
 /** The setup page line of one receptionist, from what is stored. */
 export async function setupLineFor(ctx: OperationContext, slug: Slug): Promise<SetupLine> {
   const shown = await ctx.services.showSettings(ctx.home, slug);
@@ -311,13 +317,13 @@ export const intakeTestCallsOperation: Operation<typeof pageInput, typeof pageOu
         ? [slug]
         : (await ctx.services.listReceptionists(ctx.home)).map((row) => slugField.parse(row.slug));
     const lines: SetupLine[] = [];
-    const receptionists: z.infer<typeof pageOutput>['receptionists'] = [];
+    const rows: PageRow[] = [];
     for (const one of slugs) {
       const line = await setupLineFor(ctx, one);
       const facts = await factsOf(ctx, one);
       const offer = testCallOfferOf(facts, facts.entries);
       lines.push(line);
-      receptionists.push({
+      rows.push({
         receptionist: one,
         rehearsed: line.rehearsed,
         score: line.score,
@@ -329,6 +335,6 @@ export const intakeTestCallsOperation: Operation<typeof pageInput, typeof pageOu
         next: line.next,
       });
     }
-    return { receptionists, page: setupPageText(lines) };
+    return { receptionists: rows, page: setupPageText(lines) };
   },
 };
