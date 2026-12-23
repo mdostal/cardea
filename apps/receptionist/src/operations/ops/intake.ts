@@ -30,6 +30,7 @@ import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { blurbField, brandField, slugField } from './fields.js';
+import { afterApplyOutput, testCallsAfterApply } from './intake-test-calls.js';
 import { setupRequest } from './setup.js';
 
 export const intakeNameField = z.string().regex(INTAKE_NAME, INTAKE_NAME_RULE);
@@ -392,6 +393,8 @@ const applyOutput = z.strictObject({
   skipped: z.array(z.string()),
   /** The connections to make now, in order; `next` is null for one the install already has. */
   connections: z.array(z.strictObject({ ...connectionOutput, next: z.string().nullable() })),
+  /** Each new receptionist rehearsed with simulated callers, with its own real test call offer (S16-12). */
+  test_calls: z.array(afterApplyOutput),
   next: z.string(),
 });
 
@@ -441,10 +444,15 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
       ...one,
       next: one.connected ? null : nextOf(one.connection, first),
     }));
+    const test_calls = await testCallsAfterApply(
+      ctx,
+      created.map(({ slug }) => slug as Slug),
+    );
     return {
       created,
       skipped: plan.skipped,
       connections,
+      test_calls,
       next: connections.find(({ next }) => next !== null)?.next ?? 'cardea receptionist list',
     };
   },

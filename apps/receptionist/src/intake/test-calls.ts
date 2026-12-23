@@ -269,8 +269,10 @@ export function testCallOfferOf(one: RehearsalFacts, entries: number): TestCallO
 }
 
 /** What a receptionist does once a person said so: true only when it may respond to real callers. */
-export const answersRealCallers = (settings: Readonly<Record<string, string | undefined>>): boolean =>
-  settings['response_rules.may_respond'] === 'true';
+export const answersRealCallers = (settings: Readonly<Record<string, unknown>>): boolean => {
+  const value = settings['response_rules.may_respond'];
+  return value === true || value === 'true';
+};
 
 export const SETUP_ADVICE = ['go_live', 'not_yet', 'rehearse_first'] as const;
 export type SetupAdvice = (typeof SETUP_ADVICE)[number];
