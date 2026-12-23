@@ -9,7 +9,7 @@ import type { Answers } from '@cardea/conversation';
 import { DIGITALOCEAN } from '../../adapters/host/digitalocean.js';
 import { HETZNER } from '../../adapters/host/hetzner.js';
 import { IONOS } from '../../adapters/host/ionos.js';
-import { OVH, regions } from '../../adapters/host/ovh-us.js';
+import { OVH, OVH_WALKTHROUGH, regions } from '../../adapters/host/ovh-us.js';
 import { VULTR } from '../../adapters/host/vultr.js';
 import { HOST_CAPABILITY } from '../../adapters/planned.js';
 import { sshHostProblem } from '../../where/host.js';
@@ -208,7 +208,8 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
       },
       MODELS_STEP,
     ];
-  if (wantsRental(answers)) return [PLACE_STEP, RENT_STEP, MODELS_STEP];
+  if (wantsRental(answers))
+    return [PLACE_STEP, { ...RENT_STEP, help: `${RENT_STEP.help}\n${OVH_WALKTHROUGH}` }, MODELS_STEP];
   if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP, MODELS_STEP];
   return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
 }

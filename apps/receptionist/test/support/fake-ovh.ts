@@ -1,12 +1,20 @@
-import { ovhUs } from '../../src/adapters/host/ovh-us.js';
+import { ovhKeys, ovhSignature, ovhUs } from '../../src/adapters/host/ovh-us.js';
 
 export const service = 'vps-test.vps.ovh.us';
+/** The three values OVH's key page would show. */
+export const KEYS = ['app-key', 'app-secret', 'consumer-key'] as const;
+export const SIGNED = ovhKeys(...KEYS);
+/** OVH's clock, an hour ahead of the machine's. */
+const clock = () => Math.floor(Date.now() / 1000) + 3600;
+
 export function fakeOvh(total = 10) {
+  let methods: number[] = [7];
   const calls: string[] = [];
   let released = false;
   let price = 1000000000;
   let failing = false;
   const host = ovhUs(async (url, init) => {
+    if (String(url).endsWith('/auth/time')) return Response.json(clock());
     const path = String(url).split('/1.0')[1] ?? '';
     const key = `${init?.method} ${path}`;
     calls.push(key);
@@ -32,8 +40,17 @@ export function fakeOvh(total = 10) {
           },
         ],
       });
-    if (new Headers(init?.headers).get('authorization') !== 'Bearer sample-access') throw new Error('Missing token');
+    const headers = new Headers(init?.headers);
+    if (headers.has('x-ovh-application')) {
+      // OVH refuses a wrong signature, or one made more than a moment away from its own clock.
+      const time = Number(headers.get('x-ovh-timestamp'));
+      const right = ovhSignature(KEYS[1], KEYS[2], init?.method ?? '', String(url), String(init?.body ?? ''), time);
+      if (Math.abs(time - clock()) > 5 || headers.get('x-ovh-signature') !== right || headers.has('authorization'))
+        return new Response('{"message":"Invalid signature"}', { status: 403 });
+    } else if (headers.get('authorization') !== 'Bearer sample-access') throw new Error('Missing token');
     switch (key) {
+      case 'GET /me/payment/method?status=VALID':
+        return json(methods);
       case 'POST /order/cart':
         return json({ cartId: 'cart' });
       case 'POST /order/cart/cart/assign':
@@ -67,6 +84,10 @@ export function fakeOvh(total = 10) {
     /** The catalog price moves by one dollar. */
     drift: () => {
       price += 100000000;
+    },
+    /** The account has nothing to pay with. */
+    noPayment: () => {
+      methods = [];
     },
     /** Every later call answers HTTP 500 with the token echoed in the body. */
     fail: () => {
