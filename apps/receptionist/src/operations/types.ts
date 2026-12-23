@@ -678,7 +678,8 @@ export interface RepliesServices {
 }
 
 export interface BookingServices {
-  list(home: HomePath, slug: string, limit?: number): Promise<readonly import('../booking/store.js').StoredBooking[]>;
+  brief?(home: HomePath, slug:string, id:string, refresh:boolean):Promise<string|null>;
+  list(home: HomePath, slug: string, limit?: number): Promise<readonly (import('../booking/store.js').StoredBooking & {brief?:string|null})[]>;
   approve(
     home: HomePath,
     slug: string,

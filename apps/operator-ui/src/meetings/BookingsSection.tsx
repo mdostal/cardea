@@ -38,6 +38,7 @@ const CALLER_FIELDS = [
   ['attendee_name', 'Caller name, untrusted data'],
   ['attendee_email', 'Caller email, untrusted data'],
   ['note', 'Booking note, untrusted data'],
+  ['brief', 'Operator brief, untrusted data'],
 ] as const;
 
 /** Says whether booking this sends invitations, to how many people, and whether a video link is added. */
@@ -229,7 +230,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                 return value ? (
                   <UntrustedText
                     key={field}
-                    inline
+                    inline={field !== "brief"}
                     text={value.text}
                     source="party"
                     truncated={value.truncated}
