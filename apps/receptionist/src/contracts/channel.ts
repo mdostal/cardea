@@ -111,10 +111,16 @@ export interface LiveConversation {
   noteSpeaker?(label: string): void;
   /**
    * Keeps a line exchanged while a person answers instead of the model (ui-takeover-ops). The
-   * limits and the monitor still count the caller's; a verdict that ended the conversation is
-   * returned. Optional for hosts without an engine behind them.
+   * duration and DTMF limits still count the caller's, and outside `hold` the turn limits and the
+   * monitor do too; a verdict that ended the conversation is returned. Optional for hosts without an engine behind them.
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
+  /**
+   * A person holds the conversation (`true`) or the model answers again (`false`): the engine's
+   * silence and turn limits do not apply while a person answers; the duration limit does. Optional
+   * for hosts without an engine behind them.
+   */
+  hold?(held: boolean): void;
   /**
    * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
    * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts
