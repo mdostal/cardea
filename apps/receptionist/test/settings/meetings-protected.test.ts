@@ -74,6 +74,7 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.max_joins_per_day', '50', { max_joins_per_day: 50 }],
   ['meetings.max_joins_per_day', '1', { max_joins_per_day: 1 }],
   // Which fixed rules a meeting runs under (D41, PANT-2716).
+  ['meetings.tools', 'remove_person=off', { tools: 'remove_person=off' }],
   ['meetings.stance', 'screen', { stance: 'screen' }],
   ['meetings.stance', 'host', { stance: 'host' }],
   ['meetings.stance', 'meeting', { stance: 'meeting' }],

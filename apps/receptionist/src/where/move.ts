@@ -21,6 +21,7 @@ import { mkdirPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { backupReceptionist } from '../lifecycle/backup-restore.js';
 import type { Slug } from '../store/slug.js';
+import { HEAL_APP } from '../update/target.js';
 import { type HostResult, type HostShell, SSH_CONNECT_FAILED, shQuote } from './host.js';
 import {
   CONTAINER_NAME,
@@ -94,7 +95,7 @@ export interface HostFacts {
   systemd: boolean;
 }
 
-const PROBE = [
+export const PROBE = [
   'printf "node=%s\\n" "$(command -v node 2>/dev/null)"',
   'printf "node_version=%s\\n" "$(node --version 2>/dev/null)"',
   'printf "npm=%s\\n" "$(command -v npm 2>/dev/null)"',
@@ -215,6 +216,8 @@ export function wrapperScript(runtime: ServerRuntime, node?: string): string {
     runtime === 'node'
       ? [
           `b="$HOME/${REMOTE_BASE}"`,
+          // An update killed between its two folder moves leaves no app: put app.old back first.
+          `(cd "$b" && { ${HEAL_APP}; }) 2>/dev/null || true`,
           `CARDEA_HOME="$b/home" exec ${shQuote(node ?? 'node')} "$b/app/apps/receptionist/dist/cli/main.js" "$@"`,
         ]
       : [
@@ -230,7 +233,7 @@ export function onServer(host: string, args: string): string {
   return `ssh -t ${host} ${REMOTE_BASE}/bin/cardea ${args}`;
 }
 
-const HEALTH_JS =
+export const HEALTH_JS =
   'fetch("http://127.0.0.1:"+process.argv[1]+"/health").then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))';
 
 function healthScript(runtime: ServerRuntime): string {

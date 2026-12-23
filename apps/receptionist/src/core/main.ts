@@ -43,6 +43,7 @@ import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import type { SinchNumbers } from '../adapters/numbers/sinch/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
+import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -103,6 +104,8 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../p
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
+import { type PushService, startPushService } from '../push/service.js';
+import { readVapidKeys } from '../push/vapid.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
@@ -122,6 +125,7 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { createUpdateServices } from '../update/services.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';
@@ -140,6 +144,7 @@ import {
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { createCalendarBusy } from './calendar-busy.js';
+import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
@@ -330,6 +335,8 @@ export function instanceServices(
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  // Cardea checking for, verifying and installing its own releases (PANT-3318).
+  const update = createUpdateServices({ version, env });
   // The trusted https address a phone reaches the operator listener on (D92).
   const operatorAddress = createOperatorAddressService({
     store: systemStoreSettings,
@@ -349,6 +356,7 @@ export function instanceServices(
       mnemosyneSpaces: () => mnemosyneSpacesHere(env),
     }),
     where,
+    update,
     operatorAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
@@ -380,6 +388,7 @@ export function instanceServices(
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
+    callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -584,11 +593,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     notify: async (slug, text) => notices?.tell(slug, text),
     warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
   });
+  // The push service starts further down; a call only asks for a handover once it is running.
+  let pushing: PushService | undefined;
   const live = createLiveSide({
     bus,
     journal,
     pairing,
     bookingRequested: (slug, request) => notices?.bookingRequested(slug, request),
+    handover: (slug) => pushing?.handover(slug),
   });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
@@ -827,6 +839,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
+  // Web push to the operator's subscribed browsers (s12-push): pending approvals, handovers, bookings
+  // and taken messages, each as `{kind, id}` only.
+  const secretsBackend = createLocalSecretBackend({ home, env });
+  const push = startPushService({
+    home,
+    bus,
+    vapid: () => readVapidKeys(secretsBackend),
+    publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
+    warn: (fields, message) => logger.warn(fields, message),
+  });
+  pushing = push;
   const streams = createEventStream({
     bus,
     journal,
@@ -977,6 +1000,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     await talk?.dispose().catch(() => undefined);
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
+    push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
     live.close();
@@ -1089,6 +1113,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // and the notices of their outcomes are sent before the channels go.
         await notices?.settled();
         notices?.close();
+        await push.notifier.settled();
+        push.close();
         await connected?.close();
         await closePublicSide();
         journal.close();

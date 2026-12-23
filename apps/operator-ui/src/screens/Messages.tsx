@@ -3,8 +3,9 @@
 // the call arrive only in the envelope's `untrusted` part and are drawn only through `UntrustedText`,
 // each in its own labelled block. "Mark read" calls `messages.mark_read`; the navigation badge
 // follows the unread count. Reading messages needs `read_sensitive`; without it the screen says so.
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'wouter';
+// `/messages/:id` marks that message and scrolls to it: a message push lands here (s12-push).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'wouter';
 import { OperationError } from '../api/client';
 import { type MessageRecord, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
@@ -52,17 +53,28 @@ function MessageCard({
   untrusted,
   onRead,
   busy,
+  selected,
 }: {
   item: Item;
   untrusted: Untrusted;
   onRead: (id: string) => void;
   busy: boolean;
+  selected: boolean;
 }) {
   const { message, index } = item;
+  const card = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (selected) card.current?.scrollIntoView?.({ block: 'center' });
+  }, [selected]);
   const text = (field: string) => untrustedAt(untrusted, `messages[${index}].${field}`);
   const summary = text('summary');
   return (
-    <li className={message.read ? 'message read' : 'message unread'} data-message={message.id}>
+    <li
+      ref={card}
+      className={`${message.read ? 'message read' : 'message unread'}${selected ? ' selected' : ''}`}
+      data-message={message.id}
+      aria-current={selected ? 'true' : undefined}
+    >
       <p className="message-h">
         {message.read ? null : (
           <>
@@ -99,6 +111,7 @@ function MessageCard({
 }
 
 export function Messages() {
+  const { id } = useParams<{ id?: string }>();
   const { client } = useServices();
   const { slug } = useSelection();
   const unread = useUnread();
@@ -183,6 +196,7 @@ export function Messages() {
               untrusted={loaded.untrusted}
               onRead={markRead}
               busy={busy === item.message.id}
+              selected={item.message.id === id}
             />
           ))}
         </ul>

@@ -6,9 +6,12 @@ import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
+import type { CallScore } from '../calls/judge.js';
+import type { JudgeInput } from '../calls/judge-facts.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
+import type { CallImprover } from '../core/call-improve.js';
 import type { CallJudge } from '../core/call-judge.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
 import type { ContactsSinkAccess } from '../core/contacts-sink.js';
@@ -29,9 +32,11 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
+import type { UpdateServices } from '../update/services.js';
 import type { WhereServices } from '../where/services.js';
 
 import type { OperationScope } from './scopes.js';
@@ -539,6 +544,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
   /** Where Cardea runs: this machine's user service, a move to the operator's own server, the model check. Absent in a stub. */
   where?: WhereServices;
+  /** Cardea updating itself: check, apply with rollback, the update mode (PANT-3318). Absent in a stub. */
+  update?: UpdateServices;
   /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
   operatorAddress?: OperatorAddressService;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
@@ -554,6 +561,16 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /**
+   * The improvement loop's drafter, replays and adversarial run for one scored call (PANT-3316): the judge model
+   * and try-it hosts over copies of the settings. The caller closes it. Absent in a stub.
+   */
+  callImprover?(home: HomePath, slug: Slug, scored: { call: JudgeInput; score: CallScore }): Promise<CallImprover>;
+  /**
+   * The improvement loop's history and proposals in one receptionist's database (PANT-3316); changes are recorded
+   * as made `by`, for the call `callId`. Absent in a stub.
+   */
+  improveHistory?(home: HomePath, slug: Slug, by: ImproveBy, callId?: string): Promise<ImproveStore>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
   setupChrome?(home: HomePath): Promise<void>;
@@ -922,6 +939,12 @@ export interface MeetingsServices {
   approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  tool?(
+    home: HomePath,
+    slug: Slug,
+    input: import('../meetings/call-tools.js').ToolRequest,
+    by: ChangeBy,
+  ): Promise<import('../meetings/call-tools.js').ToolResult>;
   admit(
     home: HomePath,
     slug: Slug,

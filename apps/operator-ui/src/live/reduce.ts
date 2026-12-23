@@ -24,6 +24,7 @@ export const HANDLED_TYPES = [
   'recording.state',
   'takeover.state',
   'takeover.time_left',
+  'handover.state',
   'session.ended',
   'translation.ready',
   'memory.skipped',
@@ -151,6 +152,8 @@ export interface SessionView {
   leaving: 'end' | 'forward' | null;
   /** When the call-length limit ends the call, on the stream's clock, once the operator holding it was warned (PANT-3304). */
   lengthEndsAt: number | null;
+  /** Where a live handover to a paired device stands (s12-push); null when none was asked for. */
+  handover: 'waiting' | 'taken' | 'message_taken' | 'ended' | null;
   /** True while the call has unlocked internal knowledge levels (PANT-2677). */
   elevated: boolean;
   outcome: Outcome | null;
@@ -205,6 +208,7 @@ function emptyView(event: StreamEvent): SessionView {
     holder: null,
     leaving: null,
     lengthEndsAt: null,
+    handover: null,
     elevated: false,
     outcome: null,
   };
@@ -348,6 +352,12 @@ function apply(view: SessionView, event: StreamEvent) {
       const left = num(data.msLeft);
       const at = time(event.at);
       if (view.takeover === 'operator' && left !== undefined && at !== null) view.lengthEndsAt = at + Math.max(0, left);
+      return;
+    }
+    case 'handover.state': {
+      const state = str(data.state);
+      if (state === 'waiting' || state === 'taken' || state === 'message_taken' || state === 'ended')
+        view.handover = state;
       return;
     }
     case 'session.ended': {

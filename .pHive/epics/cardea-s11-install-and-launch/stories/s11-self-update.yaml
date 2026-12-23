@@ -1,0 +1,26 @@
+id: s11-self-update
+epic: cardea-s11-install-and-launch
+title: "Cardea updates itself: check, apply with rollback, and an auto mode that never interrupts a call"
+status: done
+complexity: large
+methodology: bdd
+depends_on:
+- s11-where-it-runs
+ticket: PANT-3318
+proof:
+- apps/receptionist/test/update/apply.test.ts
+- apps/receptionist/test/update/approval.test.ts
+description: |
+  WHAT. `cardea update check` reports the running and the newest release; `cardea update apply`
+  installs a verified release: built beside the running version, databases backed up, migrations
+  run, service restarted and health-checked, and the old code and the old databases put back when
+  any step after the stop fails. `update.mode` is off (default), notify or auto; auto needs terminal
+  approval (D41) and never restarts during a conversation or within `update.meeting_window_minutes`
+  (default 60) before a scheduled meeting. One `update.source` setting (default the repository's
+  release tags; a read-only token typed at the terminal for a private repository). Every command is
+  an operation on the CLI, API and MCP (D27). See docs/updates.md.
+  WHY. On 22 Dec a newer build upgraded a live home and the older build could no longer open it:
+  rollback restores data as well as code.
+acceptance_criteria:
+- "With a local fake release folder: the update applies; a failed migration or health check rolls back code and data; nothing restarts during a live call or inside the meeting window; an unverified release is refused (apply.test.ts)."
+- "update.mode auto over the API or MCP only creates a pending approval, --yes is refused, and the token of the update source is never shown (approval.test.ts)."
