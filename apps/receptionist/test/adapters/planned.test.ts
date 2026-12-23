@@ -35,7 +35,6 @@ const TICKETS: Readonly<Record<string, string>> = {
   'numbers.sip-trunk': 'PANT-3025',
   'host.netcup': 'PANT-3028',
   'host.contabo': 'PANT-3030',
-  'host.hetzner': 'PANT-3031',
   'host.vultr': 'PANT-3032',
   'host.digitalocean': 'PANT-3033',
 };
@@ -65,7 +64,7 @@ describe('PANT-3021: the planned list', () => {
       expect(entry.about.length, entry.id).toBeGreaterThan(20);
     }
     expect(plannedFor('numbers').map((entry) => entry.label)).toEqual(['A phone line from a SIP trunk company']);
-    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(5);
+    expect(plannedFor(HOST_CAPABILITY)).toHaveLength(4);
   });
 
   it('a planned entry has no factory, and a planned id that is also built fails', () => {
@@ -118,6 +117,7 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     expect(host.capabilities).toEqual(['host']);
     expect(host.adapters.map((row) => row.adapter)).toEqual([
       'host.ovh-us',
+      'host.hetzner',
       'host.ionos',
       ...plannedFor('host').map((entry) => entry.id),
     ]);
@@ -204,7 +204,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
     expect(refused.err).toContain('PANT-3025');
     // The operation refuses it once the input parses and before a prompt or an approval, naming the ticket.
     const op = operations.get('settings.adapter');
-    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.hetzner' })).toContain('PANT-3031');
+    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.vultr' })).toContain('PANT-3032');
     // A built adapter, and none, pass.
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'numbers.plivo' })).toBeUndefined();
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'none' })).toBeUndefined();
@@ -326,13 +326,13 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     const place = plan.steps.find((step) => step.id === 'where.place')?.fields[0];
     expect(place?.choices).toEqual(['this-machine', 'own-server', 'rent-server']);
     const field = plan.steps.find((step) => step.id === 'where.provider')?.fields[0] as PlanField;
-    expect(field.choices).toEqual(['host.ovh-us', 'host.ionos']);
+    expect(field.choices).toEqual(['host.ovh-us', 'host.hetzner', 'host.ionos']);
     expect((field.options ?? []).map((option) => option.label)).toEqual([
       'OVH (United States)',
+      'Hetzner',
       'IONOS',
       'Netcup',
       'Contabo',
-      'Hetzner',
       'Vultr',
       'DigitalOcean',
     ]);

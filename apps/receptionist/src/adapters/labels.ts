@@ -203,6 +203,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'Lets another AI agent leave a message, with a token you give it.',
   },
   'host.ovh-us': { label: 'OVH (United States)', about: 'A US server billed monthly after your approval.' },
+  'host.hetzner': { label: 'Hetzner', about: 'Rent a cloud server after approval at the terminal.' },
   'host.ionos': { label: 'IONOS', about: 'An IONOS Cloud server billed by the hour after your approval.' },
   'storage.local': {
     label: 'This machine',

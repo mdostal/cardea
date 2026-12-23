@@ -52,13 +52,6 @@ export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
     ticket: 'PANT-3030',
   },
   {
-    id: 'host.hetzner',
-    capability: HOST_CAPABILITY,
-    label: 'Hetzner',
-    about: 'Rents a server for you at Hetzner, after you approve it at the terminal.',
-    ticket: 'PANT-3031',
-  },
-  {
     id: 'host.vultr',
     capability: HOST_CAPABILITY,
     label: 'Vultr',

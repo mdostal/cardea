@@ -32,6 +32,7 @@ import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
+import { hetznerDescriptor } from './host/hetzner.js';
 import { ionosDescriptor } from './host/ionos.js';
 import { ovhDescriptor } from './host/ovh-us.js';
 import { anthropicLlm } from './llm/anthropic.js';
@@ -162,6 +163,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkRolodex,
   contactsSinkGigRadar,
   ovhDescriptor,
+  hetznerDescriptor,
   ionosDescriptor,
 ]);
 
