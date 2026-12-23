@@ -45,6 +45,18 @@ A person is skipped, with a fixed reason, when they opted out, are marked as han
 
 An email draft exists only while the service runs (it holds the Gmail connection). A list submitted on the CLI with no service waits and is worked when the service next runs; `cardea dispatch work <slug>` works it now.
 
+## Asking a partner for a one-pager (PANT-3326)
+
+Someone who wants to partner can be asked for a one-pager by email:
+
+```
+cardea dispatch one-pager <slug> <to> [--name <name>] [--connection <id>] [--subject <text>] [--wording-file <path>]
+```
+
+This is a one-person dispatch from the source `partner_intake` on the receptionist's email connection (`channel.gmail` by default). It **only holds a draft**, so it needs no terminal approval: the confirm prompt says what will be held, and a script may pass `--yes`. The draft leaves only when the operator approves it (`cardea replies approve <slug> <reply>`) or sends it from Gmail. The command prints the held reply to review next.
+
+The subject and wording are a fixed default unless the operator gives their own; `{name}` is filled in, and no model writes the text. The usual autonomy modes and refusals apply: on an observe-only connection, for a person marked as handled by another tool, or for someone who already has a waiting draft, the person is `skipped` and nothing is held. Fetching what the partner attaches in reply is not part of this yet.
+
 ## Outbound calls
 
 Use the phone wizard (`cardea settings wizard <slug> phone`) to set up Plivo and the receptionist’s own number. The receptionist must be responding with `may_respond` enabled. A shared-line destination without its own number cannot dial.
@@ -70,6 +82,7 @@ The assistant identifies itself as automated before speaking the approved wordin
 
 ```
 cardea dispatch submit <slug> --file list.json
+cardea dispatch one-pager <slug> <to> [--name <name>] [--wording-file <path>]
 cardea dispatch list <slug>
 cardea dispatch show <slug> <dispatch>
 cardea dispatch cancel <slug> <dispatch>
@@ -80,7 +93,7 @@ cardea dispatch webhook show|set|clear <slug>
 cardea dispatch webhook secret <slug>        # terminal only, shows the secret once
 ```
 
-The same operations are on the operator API (`POST /api/v1/operations/<name>`) and MCP: `dispatch.submit`, `dispatch.list`, `dispatch.show`, `dispatch.cancel`, `dispatch.work`, `outcomes.list`, `outcomes.add`, `dispatch.webhook.show`, `dispatch.webhook.set` and `dispatch.webhook.clear`.
+The same operations are on the operator API (`POST /api/v1/operations/<name>`) and MCP: `dispatch.submit`, `dispatch.one_pager`, `dispatch.list`, `dispatch.show`, `dispatch.cancel`, `dispatch.work`, `outcomes.list`, `outcomes.add`, `dispatch.webhook.show`, `dispatch.webhook.set` and `dispatch.webhook.clear`.
 
 ## Outcomes
 
