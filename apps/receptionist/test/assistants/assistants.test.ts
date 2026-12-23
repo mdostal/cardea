@@ -1,0 +1,212 @@
+// PANT-3333 (D108): assistants (who) and roles (what). The pairing rules, the store with the derived
+// assistant every existing receptionist keeps, what wearing an assistant changes, and the operations at the
+// terminal and over the API, including the wall-crossing change that needs a person (D41).
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { type RolePairing, resolvePairing, wallCrossings } from '../../src/assistants/model.js';
+import {
+  AssistantsError,
+  assistantForCall,
+  readAssistants,
+  removeAssistant,
+  writeAssistant,
+  writePairing,
+} from '../../src/assistants/store.js';
+import { wearAssistant } from '../../src/assistants/wear.js';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
+import { registerBearerAuth } from '../../src/http/auth.js';
+import { operations } from '../../src/operations/index.js';
+import type { OperationServices } from '../../src/operations/types.js';
+import { defaultGreeting } from '../../src/screening/config.js';
+import { baseConfig } from '../screening/fixtures.js';
+import { settingsHome } from '../settings/helpers.js';
+
+const person = { confirm: async () => true };
+const atTerminal = {
+  ...person,
+  isTerminal: true,
+  ask: async (text: string) => /^Type "(.+?)"/.exec(text)?.[1] ?? 'yes',
+};
+
+const pairing = (
+  role: string,
+  audience: RolePairing['audience'],
+  def: string,
+  allowed: string[] = [],
+): RolePairing => ({
+  role,
+  audience,
+  defaultAssistant: def,
+  allowed,
+  derived: false,
+});
+
+describe('pairing rules', () => {
+  it('answers with the default unless what brought the call names an allowed assistant', () => {
+    const p = pairing('studio', 'outside', 'ada', ['bo']);
+    expect(resolvePairing(p)).toEqual({ assistant: 'ada', refused: false });
+    expect(resolvePairing(p, 'bo')).toEqual({ assistant: 'bo', refused: false });
+    expect(resolvePairing(p, 'cy')).toEqual({ assistant: 'ada', refused: true, requested: 'cy' });
+  });
+
+  it('finds the assistants a change would put on both sides of the wall', () => {
+    const all = [pairing('studio', 'outside', 'ada'), pairing('team', 'inside', 'bo')];
+    expect(wallCrossings(pairing('team', 'inside', 'bo'), all)).toEqual([]);
+    expect(wallCrossings(pairing('team', 'inside', 'bo', ['ada']), all)).toEqual(['ada']);
+    expect(wallCrossings(pairing('studio', 'outside', 'bo'), all)).toEqual(['bo']);
+    // Two outside roles sharing one assistant cross nothing.
+    expect(wallCrossings(pairing('desk', 'outside', 'ada'), all)).toEqual([]);
+  });
+});
+
+describe('the store', () => {
+  it('keeps an existing receptionist answering as it did: its name and character, locked to it', async () => {
+    const h = await settingsHome();
+    const state = await readAssistants(h.home);
+    expect(state.assistants).toEqual([
+      { slug: 'studio', name: 'Example Studio', personality: {}, characterOf: 'studio', derived: true },
+    ]);
+    expect(state.pairings).toEqual([
+      { role: 'studio', audience: 'outside', defaultAssistant: 'studio', allowed: [], derived: true },
+    ]);
+    // Nothing to wear: the call runs exactly as before.
+    expect(await assistantForCall(h.home, 'studio')).toBeUndefined();
+  });
+
+  it('pairs a role, refuses an assistant it does not allow, and keeps an assistant in use', async () => {
+    const h = await settingsHome();
+    await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: { tone: 'warm' }, characterOf: 'studio' });
+    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: null });
+    await writePairing(h.home, { role: 'studio', audience: 'outside', defaultAssistant: 'ada', allowed: [] });
+
+    expect((await assistantForCall(h.home, 'studio'))?.assistant.name).toBe('Ada');
+    const refused = await assistantForCall(h.home, 'studio', 'bo');
+    expect(refused?.assistant.slug).toBe('ada');
+    expect(refused?.refused).toBe('bo');
+    // The derived assistant goes once no role names it.
+    expect((await readAssistants(h.home)).assistants.map((a) => a.slug)).toEqual(['ada', 'bo']);
+
+    await expect(removeAssistant(h.home, 'ada')).rejects.toMatchObject({ code: 'in_use' });
+    await removeAssistant(h.home, 'bo');
+    await expect(
+      writePairing(h.home, { role: 'studio', audience: 'outside', defaultAssistant: 'bo', allowed: [] }),
+    ).rejects.toBeInstanceOf(AssistantsError);
+    await expect(
+      writePairing(h.home, { role: 'nobody', audience: 'outside', defaultAssistant: 'ada', allowed: [] }),
+    ).rejects.toMatchObject({ code: 'unknown_role' });
+  });
+});
+
+describe('wearing an assistant', () => {
+  it('changes only the name and manner, never what the role asks, knows or forwards', () => {
+    const role = {
+      ...baseConfig(),
+      persona: { role: 'front desk of a design studio', tone: 'formal', bio: 'Studio receptionist.' },
+    };
+    const worn = wearAssistant(role, { name: 'Ada', personality: { tone: 'warm and brief' } });
+    expect(worn.assistantName).toBe('Ada');
+    // The caller still hears whom the role answers for.
+    expect(worn.receptionistName).toBe(role.receptionistName);
+    expect(worn.persona).toEqual({ role: 'front desk of a design studio', tone: 'warm and brief' });
+    expect(worn.characterPersona).toEqual({ tone: 'warm and brief' });
+    const { assistantName: _a, greeting: _b, persona: _c, characterPersona: _d, ...rest } = worn;
+    const { greeting: _f, persona: _g, characterPersona: _h, ...roleRest } = role;
+    expect(rest).toEqual(roleRest);
+  });
+
+  it('renames a default greeting and keeps a written one', () => {
+    const role = { ...baseConfig(), greeting: defaultGreeting(baseConfig().receptionistName) };
+    const brand = role.receptionistName;
+    expect(wearAssistant(role, { name: 'Ada', personality: {} }).greeting).toBe(
+      `Hello, this is Ada, the automated assistant for ${brand}. Who am I speaking with?`,
+    );
+    // An assistant named like the business adds nothing.
+    expect(wearAssistant(role, { name: brand, personality: {} })).toEqual(role);
+    const written = { ...baseConfig(), greeting: 'Studio line, how can we help?' };
+    expect(wearAssistant(written, { name: 'Ada', personality: {} }).greeting).toBe('Studio line, how can we help?');
+  });
+});
+
+describe('the operations', () => {
+  it('sets up in order with one assistant for all roles or one each', async () => {
+    const h = await settingsHome();
+    await h.add('desk');
+    const run = async (...argv: string[]) => {
+      const r = await h.run(argv, person);
+      expect(r.err, argv.join(' ')).toBe('');
+      return r.out;
+    };
+    expect(await run('roles', 'templates')).toContain('internal-assistant');
+    // One each.
+    await run('assistants', 'set', 'ada', '--name', 'Ada');
+    await run('assistants', 'set', 'bo', '--name', 'Bo', '--character-of', 'desk');
+    await run('roles', 'assign', 'studio', '--audience', 'outside', '--default', 'ada');
+    await run('roles', 'assign', 'desk', '--audience', 'outside', '--default', 'bo');
+    expect((await assistantForCall(h.home, 'desk'))?.assistant.name).toBe('Bo');
+    // One for all: two outside roles may share without a warning.
+    const shared = await run('roles', 'assign', 'desk', '--audience', 'outside', '--default', 'ada', '--allow', 'bo');
+    expect(shared).toContain('warning: -');
+    expect((await assistantForCall(h.home, 'desk'))?.assistant.name).toBe('Ada');
+    expect(await run('roles', 'show')).toMatch(/desk +outside +ada/);
+    expect(await run('assistants', 'list')).toContain('Bo');
+  });
+
+  it('puts one assistant on both sides of the wall only with a person at the terminal', async () => {
+    const h = await settingsHome();
+    await h.add('team');
+    // Who callers hear is confirmed by a person, never by a script (D41).
+    expect((await h.run(['assistants', 'set', 'ada', '--name', 'Ada', '--yes'])).code).toBe(1);
+    expect((await h.run(['assistants', 'set', 'ada', '--name', 'Ada'], person)).err).toBe('');
+    expect((await h.run(['roles', 'assign', 'studio', '--audience', 'outside', '--default', 'ada', '--yes'])).err).toBe(
+      '',
+    );
+    const crossing = ['roles', 'assign', 'team', '--audience', 'inside', '--default', 'ada'];
+
+    // Scripted --yes does not apply.
+    const scripted = await h.run([...crossing, '--yes']);
+    expect(scripted.code).not.toBe(0);
+    expect(scripted.err).toMatch(/--yes does not apply/);
+    expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'team')?.derived).toBe(true);
+
+    // Over the API it is only stored as a pending approval.
+    const services = {} as OperationServices;
+    const approvals = createTerminalApprovals({ home: h.home, ops: operations, services });
+    const app = Fastify();
+    try {
+      registerBearerAuth(app, { readToken: async () => 'test-token', open: [] });
+      await app.register(createApiPlugin(operations, { home: h.home, services, approvals }));
+      const payload = { role: 'team', audience: 'inside', default_assistant: 'ada' };
+      const preview = await app.inject({
+        method: 'POST',
+        url: '/api/v1/operations/roles.assign',
+        headers: { authorization: 'Bearer test-token' },
+        payload,
+      });
+      const confirm = (preview.json() as { error?: { message: string } }).error?.message.match(/"(.+?)"/)?.[1];
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/operations/roles.assign',
+        headers: { authorization: 'Bearer test-token' },
+        payload: confirm === undefined ? payload : { ...payload, confirm },
+      });
+      expect(response.statusCode, response.body).toBe(202);
+      const [pending] = await approvals.list();
+      expect(pending?.summary).toMatch(/team/);
+      expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'team')?.derived).toBe(true);
+
+      // A person approves at the terminal: the change applies.
+      const approved = await h.run(['approve', response.json().data.pending_approval.id], atTerminal);
+      expect(approved.err).toBe('');
+      expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'team')).toMatchObject({
+        audience: 'inside',
+        defaultAssistant: 'ada',
+      });
+    } finally {
+      await app.close();
+    }
+
+    // A person confirming at the prompt applies it directly.
+    expect((await h.run(['roles', 'assign', 'team', '--audience', 'inside', '--default', 'ada'], person)).err).toBe('');
+  });
+});

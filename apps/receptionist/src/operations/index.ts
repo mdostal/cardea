@@ -13,6 +13,7 @@ import { TRUST_OPERATIONS } from './ops/trust.js';
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { approvalsListOperation } from './ops/approvals.js';
+import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
@@ -61,7 +62,15 @@ import {
 } from './ops/existing-numbers.js';
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
-import { intakeDraftOperation, intakeListOperation, intakeRemoveOperation, intakeShowOperation } from './ops/intake.js';
+import {
+  intakeApplyOperation,
+  intakeDraftOperation,
+  intakeListOperation,
+  intakeRemoveOperation,
+  intakeReviewOperation,
+  intakeShowOperation,
+  intakeWaysOperation,
+} from './ops/intake.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
 import {
@@ -167,7 +176,10 @@ export const ALL_OPERATIONS = [
   intakeListOperation,
   intakeShowOperation,
   intakeDraftOperation,
+  intakeReviewOperation,
+  intakeApplyOperation,
   intakeRemoveOperation,
+  intakeWaysOperation,
   callsJudgeOperation,
   callsScoreOperation,
   callsImproveOperation,
@@ -254,6 +266,7 @@ export const ALL_OPERATIONS = [
   ...UPDATE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
+  ...ASSISTANTS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

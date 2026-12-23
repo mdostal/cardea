@@ -57,6 +57,8 @@ describe('migrations (B2.1, B2.4)', () => {
       '0008_approval_secrets.sql',
       '0009_desk_rules.sql',
       '0010_desk_intake.sql',
+      '0011_assistants.sql',
+      '0012_assistant_presence.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
@@ -152,6 +154,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0050',
       '0051',
       '0052',
+      '0053',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
@@ -229,6 +232,7 @@ describe('migrations (B2.1, B2.4)', () => {
     expect(new Set(versions).size).toBe(versions.length);
     expect(names).toContain('0050_improve.sql');
     expect(names).toContain('0052_intake_interviews.sql');
+    expect(names).toContain('0053_booking_intake_call.sql');
     expect(names).toContain('0049_turn_times.sql');
     expect(names.filter((name) => name.startsWith('0049_') && name !== '0049_turn_times.sql')).toEqual([]);
 

@@ -8,6 +8,7 @@
 // yet (f6b-approvals), so a remote call is refused with the terminal command instead of left as a
 // pending approval; that refusal is the seam the approvals story replaces.
 import { z } from 'zod';
+import { insideRoleRefusal, roleAudienceOf } from '../../assistants/audience.js';
 import { normalisedNumber } from '../../wizard/steps/phone.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, PhoneNumberServices } from '../types.js';
@@ -54,6 +55,11 @@ function atTerminal(ctx: OperationContext, what: string, command: string): void 
       `${what}, so a person confirms it at the terminal: run ${command} on the machine. Nothing was changed.`,
     );
   }
+}
+
+/** A phone number is a public line: an inside role is never given one (PANT-3339). */
+async function notInside(ctx: OperationContext, slug: string, what: string): Promise<void> {
+  if ((await roleAudienceOf(ctx.home, slug)) === 'inside') throw new OperationError(insideRoleRefusal(slug, what));
 }
 
 /** The carrier's failure in Cardea's own words; anything unexpected names no carrier detail. */
@@ -156,6 +162,7 @@ export const numbersBuyOperation: Operation<typeof buyInput, typeof buyOutput> =
   },
   async handler(ctx, { slug, number, country }) {
     atTerminal(ctx, 'Buying a number costs money', `cardea numbers buy ${slug} ${number}`);
+    await notInside(ctx, slug, 'giving it a phone number');
     const bought = await carrier(() =>
       phoneNumbers(ctx).buy(ctx.home, slug, { e164: number, country }, changedBy(ctx)),
     );
@@ -198,6 +205,7 @@ export const numbersBindOperation: Operation<typeof bindInput, typeof bindOutput
   },
   async handler(ctx, { slug }) {
     atTerminal(ctx, 'Binding a number changes where its calls go', `cardea numbers bind ${slug}`);
+    await notInside(ctx, slug, 'binding a phone number to it');
     const bound = await carrier(() => phoneNumbers(ctx).bind(ctx.home, slug));
     return { receptionist: slug, number: bound.e164, bound: bound.bound, next: 'cardea doctor' };
   },

@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import type { ResolverChoice, Secret } from '@cardea/conversation';
 import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { pairedPresence } from '../assistants/presence.js';
 import type { HomePath } from '../home/resolve.js';
 import { stripControl } from '../screening/config.js';
 import { containedReceptionistDir, parseSlug } from '../store/slug.js';
@@ -91,6 +92,8 @@ export function applyCharacterVoiceToTtsChoice(
 /**
  * Wraps a `choose` function so `tts` resolution applies the receptionist's installed character voice
  * when one is present, and leaves all other capabilities and characters without a voice untouched.
+ * A role paired with an assistant speaks with the assistant's voice instead, on every role it holds
+ * (PANT-3338); its own character's voice is not used then.
  */
 export function withCharacterVoice<
   TChoose extends (scopeId: string, capability: string) => ResolverChoice | null | Promise<ResolverChoice | null>,
@@ -100,8 +103,9 @@ export function withCharacterVoice<
     if (capability !== 'tts') return base;
     const parsed = parseSlug(scopeId);
     if (!parsed.ok) return base;
-    const installed = readInstalledCharacter(home, parsed.slug);
-    return applyCharacterVoiceToTtsChoice(base, installed?.manifest.voice);
+    const paired = await pairedPresence(home, parsed.slug);
+    const voice = paired === undefined ? readInstalledCharacter(home, parsed.slug)?.manifest.voice : paired.voice;
+    return applyCharacterVoiceToTtsChoice(base, voice);
   }) as TChoose;
 }
 
@@ -117,7 +121,11 @@ export interface MeetingBotVoiceSpec {
  * when the character has no Google/Gemini voice configured.
  */
 export function meetingBotVoiceOf(character: InstalledCharacter | null): MeetingBotVoiceSpec | undefined {
-  const voice = character?.manifest.voice;
+  return meetingBotVoiceFrom(character?.manifest.voice);
+}
+
+/** The joinly meeting-bot Google voice spec for a voice (a character's or an assistant's), if it is Google's. */
+export function meetingBotVoiceFrom(voice: CharacterVoice | undefined): MeetingBotVoiceSpec | undefined {
   if (!hasCharacterVoice(voice)) return undefined;
   const adapterId = ttsAdapterIdForProvider(voice.provider);
   if (adapterId !== undefined && adapterId !== TTS_GOOGLE_ID) return undefined;

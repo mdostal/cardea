@@ -126,6 +126,11 @@ export interface SellersConfig {
  */
 export interface ScreeningConfig {
   receptionistName: string;
+  /**
+   * Who is speaking (PANT-3333, D108): the name of the assistant paired with this role, when it differs from
+   * `receptionistName`. A name only; what may be said and done is the role's.
+   */
+  assistantName?: string;
   persona?: ReceptionistPersona;
   /** Character persona imported from `<home>/receptionists/<slug>/character/`; receptionist's own role and tone win. */
   characterPersona?: CharacterPersonaConfig;

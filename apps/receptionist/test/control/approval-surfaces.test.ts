@@ -46,6 +46,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "assistants.set",
+          "when": "always",
+        },
+        {
           "operation": "calls.improve.accept",
           "when": "a proposal for persona.*, improve.style_notes or improve.knowledge_drafts",
         },
@@ -126,6 +130,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "intake.apply",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true or level assigned",
         },
@@ -200,6 +208,10 @@ describe('R0.18 approval-required surfaces', () => {
         {
           "operation": "receptionist.restore",
           "when": "always",
+        },
+        {
+          "operation": "roles.assign",
+          "when": "an assistant would hold both an outside and an inside role",
         },
         {
           "operation": "room_sound.add",

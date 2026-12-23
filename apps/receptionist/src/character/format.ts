@@ -135,7 +135,7 @@ const CharacterPaletteSchema = z.strictObject({
   accent: hexColor.optional(),
 });
 
-const CharacterVoiceSchema = z.strictObject({
+export const CharacterVoiceSchema = z.strictObject({
   provider: operatorText(CHARACTER_CAPS.voiceField).optional(),
   model: operatorText(CHARACTER_CAPS.voiceField).optional(),
   voice: operatorText(CHARACTER_CAPS.voiceField).optional(),
