@@ -2,32 +2,38 @@ import type { LlmAdapter } from '@cardea/conversation';
 import type { NotesSource } from '../contracts/notes-source.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
+import { writeWaitingNotes } from './call-notes.js';
 import { compareWaiting } from './compare-notes.js';
 import type { AdapterMechanism } from './main.js';
 
 async function poll(mechanism: AdapterMechanism, home: HomePath, slug: Slug, signal: AbortSignal) {
-  const pending = await readReceptionistFile(home, slug, (db) =>
-    db.get("select 1 from call_comparisons where state='waiting' limit 1"),
-  );
-  if (!pending || signal.aborted) return;
+  const pending = await readReceptionistFile(home, slug, async (db) => ({
+    comparisons: (await db.get("select 1 from call_comparisons where state='waiting' limit 1")) !== undefined,
+    notes: (await db.get("select 1 from call_notes where state='waiting' limit 1")) !== undefined,
+  }));
+  if ((!pending.comparisons && !pending.notes) || signal.aborted) return;
   const file = await openReceptionistFile(home, slug);
   try {
     const runtime = mechanism.open(home);
+    const model = async () => {
+      const resolved = await runtime.resolver.get(slug, 'llm');
+      if (!resolved.ok) throw new Error('Model unavailable');
+      return resolved.instance as LlmAdapter;
+    };
     try {
-      await compareWaiting(file.store, {
-        signal,
-        now: Date.now,
-        async source(id) {
-          const resolved = await runtime.resolver.get(slug, 'notes_source');
-          if (!resolved.ok || resolved.adapterId !== id) throw new Error('Notes source unavailable');
-          return resolved.instance as NotesSource;
-        },
-        async model() {
-          const resolved = await runtime.resolver.get(slug, 'llm');
-          if (!resolved.ok) throw new Error('Comparison model unavailable');
-          return resolved.instance as LlmAdapter;
-        },
-      });
+      // Notes by topic and action items (PANT-3308) share the round and the model.
+      if (pending.notes) await writeWaitingNotes(file.store, { signal, model });
+      if (pending.comparisons && !signal.aborted)
+        await compareWaiting(file.store, {
+          signal,
+          now: Date.now,
+          async source(id) {
+            const resolved = await runtime.resolver.get(slug, 'notes_source');
+            if (!resolved.ok || resolved.adapterId !== id) throw new Error('Notes source unavailable');
+            return resolved.instance as NotesSource;
+          },
+          model,
+        });
     } finally {
       await runtime.close();
     }

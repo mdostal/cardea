@@ -71,6 +71,7 @@ export {
   type FrontDesk,
   OFFER_KINDS,
   type OfferKind,
+  type PercentRange,
   type ScreeningConfig,
   type ScreeningPolicy,
   SELLERS_DEFAULT_SIGNS,

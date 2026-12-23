@@ -73,6 +73,7 @@ import { integrationsStep, moreIntegrationsStep, showsMore, ticked } from './ste
 import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNumberStep } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
+  legacyTwilio,
   PHONE_PATH_ADAPTERS,
   reachesByBrowserVoice,
   reachesByPhone,
@@ -608,12 +609,8 @@ function resolve(
   const notes: string[] = [];
   const byPhone = !skipped('phone') && reachesByPhone(answers);
   // D71. Existing answer files predate reach.carrier and name only Twilio's fields.
-  const legacyTwilio =
-    answers['adapters.channel'] === 'channel.phone-twilio' ||
-    answers['adapters.numbers'] === 'numbers.twilio' ||
-    Object.keys(answers).some((key) => key.startsWith('numbers.twilio.') || key.startsWith('channel.phone-twilio.'));
   const hasPlivo = registry.get('numbers.plivo') !== undefined && registry.get('channel.phone-plivo') !== undefined;
-  const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
+  const carrierDefault = hasPlivo && !legacyTwilio(answers) ? 'plivo' : 'twilio';
   const carriers = ['plivo', 'twilio'];
   if (registry.get('numbers.signalwire') && registry.get('channel.phone-signalwire')) carriers.push('signalwire');
   if (registry.get('numbers.telnyx') && registry.get('channel.phone-telnyx')) carriers.push('telnyx');

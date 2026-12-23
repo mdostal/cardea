@@ -32,6 +32,8 @@ export interface Readiness {
   missing: MissingPiece[];
   /** What the operator chose to happen when something is missing. */
   whenNotReady: 'join' | 'hold';
+  /** It books a time in a meeting, rather than only taking a message (a test call tries that). */
+  books?: boolean;
 }
 
 export interface ReadinessFacts {
@@ -99,7 +101,7 @@ export function readinessOf({ slug, document, name, publicEntries, kinds }: Read
     'It has no working way into a meeting, and so none to leave one.',
     `Run cardea meetings joiners add ${slug} channel.meet-browser.`,
   );
-  return { missing, whenNotReady: meetings.when_not_ready };
+  return { missing, whenNotReady: meetings.when_not_ready, books };
 }
 
 /** What is missing in one line, for a notice, a log or a refusal. */
