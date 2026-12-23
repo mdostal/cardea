@@ -245,6 +245,8 @@ Loose modes block: a database, journal or `secrets.env` that group or other can 
 
 Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md).
 
+`cardea update check` shows whether a newer release is out and `cardea update apply` installs it: only a signed release, built beside the running one, with the databases backed up and put back along with the code if a migration or the health check fails. `cardea update mode auto` (approved at the terminal) installs new releases by itself, never during a call or just before a meeting. See [docs/updates.md](docs/updates.md).
+
 ## Container
 
 The same service runs from a container built from this repository (`Dockerfile`). The image runs `cardea` as its entry point with `start` as the default command, as the numeric user `10001`, with the instance home at `/data` (`CARDEA_HOME=/data`, a volume). Inside the container it listens on every address of the container's own network (`CARDEA_HOST=0.0.0.0`, `CARDEA_IN_CONTAINER=1`); the code default outside a container stays `127.0.0.1`. No port is published:

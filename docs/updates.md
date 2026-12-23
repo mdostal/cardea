@@ -1,0 +1,57 @@
+# Updates
+
+Cardea updates itself from signed releases. Every command below is also an operation on the operator API and the MCP server (see [control-surfaces.md](control-surfaces.md)).
+
+```sh
+cardea update check                  # the running version, the newest release, and whether it is newer
+cardea update apply                  # install the newest release now (asks to confirm)
+cardea update mode notify            # off (the default), notify or auto
+cardea update window 90              # minutes before a scheduled meeting when auto never restarts (default 60)
+cardea update source github:<owner>/<repo>   # or folder:<absolute path>
+cardea update quiet                  # whether a restart now would interrupt a call or a meeting
+```
+
+Add `--host <ssh host>` to `check` and `apply` to update a server set up by `cardea where move`, from your own machine.
+
+## What `cardea update apply` does
+
+1. Fetches the newest release from the update source and refuses it unless it is signed by a trusted key (below).
+2. Unpacks and builds it beside the running version (`app.new` next to `app`): `npm ci` and the build for the systemd service, plus `podman build` for the Podman service. Nothing stops while it builds; a failed build changes nothing.
+3. Stops the service and copies every database of the home aside (`update-backup/` in the install folder).
+4. Puts the new version in place, keeping the old one as `app.old`, and runs its migrations on every database.
+5. Starts the service and waits for its health check.
+
+If a migration, the start or the health check fails, Cardea puts back the old code **and the old databases**, starts the old version and checks it answers. A newer build may upgrade a home so far that the older one can no longer open it, so code alone is never rolled back.
+
+## Automatic updates
+
+`update.mode` is `off` by default. `notify` installs an hourly user timer (`cardea-update.timer`) that only records the newest release, shown by `cardea update check`. `auto` installs each new verified release by itself, but never restarts:
+
+- while a call is live, or a meeting is being joined or held;
+- within the meeting window (`update.meeting_window_minutes`, default 60) before a scheduled meeting.
+
+It tries again at the next hourly run. Turning on `auto` takes effect only when a person approves it at the terminal: over the API or MCP it creates a pending approval (`cardea approve <id>`), and `--yes` does not stand in for the person. Shortening the meeting window needs the same.
+
+Updates run from an install laid out by `scripts/install` or `cardea where move` (`<install folder>/app`). They are refused from a git checkout you develop in, and from inside the Cardea container: the code cannot replace itself there. For a Podman service on a server, run `cardea update apply --host <host>` from your own machine.
+
+## The update source
+
+`update.source` is one setting. The default is this repository's GitHub releases (`github:mdostal/cardea`, one release per tag `vX.Y.Z`). `folder:<absolute path>` reads a folder holding the same files: a local mirror or a USB stick.
+
+While the repository is private, give a read-only token (a fine-grained token with read access to the repository's contents) when you set the source. It is typed at the terminal, stored with the install's secrets and never printed:
+
+```sh
+cardea update source github:mdostal/cardea   # asks for the token; press Enter for a public repository
+```
+
+## Verified releases
+
+A release is two files, `cardea-<version>.tar.gz` (the source of the tag, with no folder prefix) and `cardea-<version>.tar.gz.sig`, a base64 Ed25519 signature over the version and the SHA-256 of the archive (the exact text is in `scripts/release-sign.mjs`), so a signed archive cannot pass as another version. Cardea installs a release only when one of the public keys in `release-keys/*.pem` of the running code signed it; with no key there, every release is refused.
+
+To publish a release, tag it, then sign it and upload both files as assets of the GitHub release of that tag:
+
+```sh
+node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
+```
+
+`node scripts/release-sign.mjs --new-key <private.pem> release-keys/<name>.pem` makes a key pair. Keep the private key outside the repository.
