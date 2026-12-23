@@ -81,7 +81,7 @@ function crashAt(point: FaultPoint): FaultPoints {
 
 // `init` and `receptionist add` run setup: a script must answer the recording question, and a run
 // that created or adopted a receptionist reports the setup notes after it.
-const NOTES = ['unavailable: stt, email', 'problems: none'];
+const NOTES = ['unavailable: email', 'problems: none'];
 const NOTE_LINES = `${NOTES.join('\n')}\n`;
 
 const init = (home: string, input = STUDIO) =>
