@@ -1,0 +1,24 @@
+id: s11-setup-in-the-browser
+epic: cardea-s11-install-and-launch
+title: "First setup in the browser on a brand-new install"
+status: done
+ticket: PANT-3320
+proof:
+- apps/receptionist/test/cli/setup-browser.test.ts
+- apps/operator-ui/test/app/shell.test.tsx
+- test/scripts/install.test.ts
+description: |
+  A new install no longer needs `cardea setup` in a terminal before the browser wizard can be used.
+  `cardea setup browser` (or the installer with `--browser`) prepares the home with the registry and the
+  operator token and no receptionist, starts Cardea, and prints the wizard address with a one-time pairing
+  code. The browser signs in with it and lands on the setup wizard, whose `receptionist.add` creates the
+  first receptionist and extends the session to it. Keys are typed at a terminal, where the wizard shows
+  the command (D41). Like `cardea ui pair`, the command runs only at a terminal and is excluded from the
+  API and MCP (D27).
+acceptance_criteria:
+- "Given a fresh install, When `cardea setup browser` runs at a terminal, Then the home is initialised with no receptionist, Cardea runs and the wizard address and a code are printed; signing in with the code and applying the wizard creates the first receptionist. Test: `apps/receptionist/test/cli/setup-browser.test.ts`"
+- "Given standard output is not a terminal, Then it refuses and creates nothing. Test: `apps/receptionist/test/cli/setup-browser.test.ts`"
+- "Given a signed-in browser and no receptionist, Then Live sends it to the setup wizard, and the switcher appears once one exists. Test: `apps/operator-ui/test/app/shell.test.tsx`"
+references:
+- README.md (Install)
+- docs/operator-ui.md (Signing in)

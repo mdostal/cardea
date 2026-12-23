@@ -44,7 +44,7 @@ export interface CliRuntime {
   setExitCode(code: number): void;
   /**
    * Starts the service on `home` and leaves it running; cli/main.ts supplies it and stops the
-   * service on SIGINT or SIGTERM. Only the `start` command calls it.
+   * service on SIGINT or SIGTERM. Only `start` and `setup browser` call it.
    */
   startService?(home: HomePath): Promise<RunningService>;
   /**
