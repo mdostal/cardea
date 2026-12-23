@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
-import { loadLedger } from '../../scripts/live-checks.mjs';
+import { loadLedger, recordCheck } from '../../scripts/live-checks.mjs';
 import { isReleaseVersion } from '../../scripts/release-gate.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -165,5 +165,133 @@ describe('release gate', () => {
     expect(isReleaseVersion('1.12.3')).toBe(true);
     expect(isReleaseVersion('0.1.0-dev.0')).toBe(false);
     expect(isReleaseVersion('0.1.0-rc.1')).toBe(false);
+  });
+});
+
+// PANT-3224 (OD4): a meeting claim needs a passing L1 at most seven days old on the release's own history.
+describe('meeting claim evidence', () => {
+  const git = (dir: string, ...args: string[]): string => {
+    const run = spawnSync('git', ['-C', dir, ...args], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Test',
+        GIT_AUTHOR_EMAIL: 'test@example.invalid',
+        GIT_COMMITTER_NAME: 'Test',
+        GIT_COMMITTER_EMAIL: 'test@example.invalid',
+      },
+    });
+    if (run.status !== 0) throw new Error(run.stderr);
+    return run.stdout.trim();
+  };
+
+  /** A release copy in its own git repository, with notes that claim meetings; returns it and its HEAD. */
+  function release(notes = 'Cardea joins Google Meet meetings and answers there.\n'): { dir: string; head: string } {
+    const dir = copy();
+    asRelease(dir);
+    acceptAll(dir);
+    writeFileSync(join(dir, 'RELEASE_NOTES.md'), notes);
+    git(dir, 'init', '-q', '-b', 'release');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'release');
+    return { dir, head: git(dir, 'rev-parse', 'HEAD') };
+  }
+
+  const L1 = (date: string, overrides: Record<string, unknown> = {}) => ({
+    level: 'L1',
+    time: `${date}T10:00:00Z`,
+    gate: 'strict',
+    joined_after_s: 14.2,
+    opening: { heard: true, reply_spoken: true },
+    receive: { tester: 0.041, receptionist: 0.037 },
+    turns: [1, 2, 3].map((n) => ({
+      question: `q${n}`,
+      heard: true,
+      reply_spoken: true,
+      first_audio_ms: 2100 + n * 100,
+      receive_rms: 0.03,
+    })),
+    ...overrides,
+  });
+
+  function record(dir: string, result: Parameters<typeof recordCheck>[2]): void {
+    edit(dir, 'docs/live-checks.yaml', (text) => recordCheck(text, 'meeting-live-check', result));
+  }
+
+  it('fresh evidence on the release history lets the notes claim meetings', () => {
+    const { dir, head } = release();
+    record(dir, { status: 'passed', date: '2026-12-20', evidence: 'PR #1 output', commit: head, measurements: L1('2026-12-20') });
+    const run = gate(dir, '--date', '2026-12-23');
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('meeting claim proven live: L1 passed on 2026-12-20');
+  });
+
+  it('stale evidence makes the claim "not proven live"', () => {
+    const { dir, head } = release();
+    record(dir, { status: 'passed', date: '2026-12-10', evidence: 'PR #1 output', commit: head, measurements: L1('2026-12-10') });
+    const run = gate(dir, '--date', '2026-12-23');
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('meeting claim not proven live: the L1 pass of 2026-12-10 is older than 7 days');
+    expect(run.stderr).toContain('meeting-live-check');
+    expect(run.stderr).toContain('mark it "not proven live"');
+  });
+
+  it('a failed run makes the claim "not proven live"', () => {
+    const { dir, head } = release();
+    record(dir, {
+      status: 'failed',
+      date: '2026-12-22',
+      evidence: 'PR #1 output',
+      commit: head,
+      measurements: L1('2026-12-22', { reason: 'inconclusive: zero receive energy at the tester', turns: [] }),
+    });
+    const run = gate(dir, '--date', '2026-12-23');
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('meeting claim not proven live: the last L1 run is failed');
+  });
+
+  it('evidence from a commit outside the release history makes the claim "not proven live"', () => {
+    const { dir } = release();
+    git(dir, 'checkout', '-q', '-b', 'elsewhere');
+    writeFileSync(join(dir, 'elsewhere.txt'), 'x\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'elsewhere');
+    const unrelated = git(dir, 'rev-parse', 'HEAD');
+    git(dir, 'checkout', '-q', 'release');
+    record(dir, { status: 'passed', date: '2026-12-22', evidence: 'PR #1 output', commit: unrelated, measurements: L1('2026-12-22') });
+    const run = gate(dir, '--date', '2026-12-23');
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(`ran on ${unrelated}, which is not in this release's history`);
+  });
+
+  it('missing evidence makes the claim "not proven live", and a marked claim passes', () => {
+    const { dir } = release();
+    const run = gate(dir, '--date', '2026-12-23');
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('meeting claim not proven live: the last L1 run is not_run');
+    writeFileSync(join(dir, 'RELEASE_NOTES.md'), 'Cardea joins Google Meet meetings (not proven live).\n');
+    expect(gate(dir, '--date', '2026-12-23').status).toBe(0);
+  });
+
+  it('a release that claims no meeting is not held back by missing or stale evidence', () => {
+    const { dir, head } = release('- Docs fixes.\n');
+    expect(gate(dir, '--date', '2026-12-23').status).toBe(0);
+    record(dir, { status: 'passed', date: '2026-11-01', evidence: 'PR #1 output', commit: head, measurements: L1('2026-11-01') });
+    const run = gate(dir, '--date', '2026-12-23');
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+  });
+
+  it('a recorded pass that misses a deadline is refused by the ledger', () => {
+    const { dir, head } = release();
+    const late = L1('2026-12-22');
+    (late.turns as Array<{ first_audio_ms: number }>)[1].first_audio_ms = 3400;
+    expect(() =>
+      record(dir, { status: 'passed', date: '2026-12-22', evidence: 'PR #1 output', commit: head, measurements: late }),
+    ).toThrow('reply audio within 3000 ms');
+    expect(() =>
+      record(dir, { status: 'passed', date: '2026-12-22', evidence: 'PR #1 output', commit: 'main', measurements: L1('2026-12-22') }),
+    ).toThrow('needs the commit it ran on');
   });
 });
