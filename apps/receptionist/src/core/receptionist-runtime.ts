@@ -20,6 +20,7 @@ import type {
 } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
+import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
 import { assistantForCall } from '../assistants/store.js';
 import { wearAssistant } from '../assistants/wear.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
@@ -295,6 +296,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     });
     const meeting = deps.path.meeting;
     const audience = deps.path.audience ?? 'guests';
+    // An inside role is verified as inside only on a path only the operator talks to (PANT-3339): anywhere else it
+    // reads what a guest may hear, as an outside persona does. A role whose audience cannot be read is walled too.
+    const outsideOnly = walledOutside(await roleAudienceOf(home, slug).catch(() => 'inside' as const), audience);
     /**
      * How it answers "what can you do" (PANT-3003): the operator's `persona.*`, with the example tasks of the
      * knowledge levels it reads on this path only (D58), and fillers only in a spoken conversation.
@@ -305,7 +309,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       const readable =
         persona.examples.length === 0 && improve.knowledge_drafts.length === 0
           ? new Set<string>()
-          : await readableLevelIds(store, audience);
+          : await readableLevelIds(store, audience, { outsideOnly });
       return {
         offers: persona.offers,
         examples: persona.examples.filter((example) => readable.has(example.level)).map((example) => example.text),
@@ -319,7 +323,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ? {}
           : { knowledgeDrafts: improve.knowledge_drafts }),
         ...referralOf(persona),
-        ...(persona.audience === undefined ? {} : { audience: persona.audience }),
+        ...(outsideOnly
+          ? { audience: 'outside' as const }
+          : persona.audience === undefined
+            ? {}
+            : { audience: persona.audience }),
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };
@@ -425,12 +433,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const memory = runtime.memory(slug);
     const answers = createAnswersProvider({
       publicKnowledge: publicKnowledgeFor(store),
-      levelSearch: levelSearchFor(store, audience),
+      levelSearch: levelSearchFor(store, audience, { outsideOnly }),
       settings: () => deps.settings.document(store),
     });
     const accounts = createAccountsProvider({
       memory,
       settings: () => deps.settings.document(store),
+      outsideOnly,
     });
 
     const modelFailed = deps.modelFailed ?? ((error: LlmError) => warn(error, 'the model did not answer'));

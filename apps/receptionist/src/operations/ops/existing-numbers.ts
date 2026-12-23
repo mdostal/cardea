@@ -7,6 +7,7 @@
 // outbound call is the meeting dial-in), and a port-in order is placed in the carrier's own console, so
 // no step needs the terminal approval of D41. Labels are operator text and go out as `untrusted` data.
 import { z } from 'zod';
+import { insideRoleRefusal, roleAudienceOf } from '../../assistants/audience.js';
 import { untrusted } from '../../control/untrusted.js';
 import {
   addExistingNumber,
@@ -146,6 +147,9 @@ export const existingNumbersAddOperation: Operation<typeof addInput, typeof addO
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, number, label, carrier, how }) {
+    if ((await roleAudienceOf(ctx.home, slug)) === 'inside') {
+      throw new OperationError(insideRoleRefusal(slug, 'adding a public number to it'));
+    }
     const line = await existing(ctx).line(ctx.home, slug);
     return withFile(ctx, slug, async (store) => {
       const added = await addExistingNumber(store, { e164: number, label, carrier, own: line.e164 });
