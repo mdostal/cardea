@@ -214,7 +214,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
     expect(refused.err).toContain('PANT-3028');
     // The operation refuses it once the input parses and before a prompt or an approval, naming the ticket.
     const op = operations.get('settings.adapter');
-    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.vultr' })).toContain('PANT-3032');
+    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.digitalocean' })).toContain('PANT-3033');
     // A built adapter, and none, pass.
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'numbers.plivo' })).toBeUndefined();
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'none' })).toBeUndefined();
@@ -383,14 +383,15 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     output.on('data', (chunk: Buffer) => {
       screen += chunk.toString('utf8');
     });
-    input.end(['4', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
+    input.end(['5', 'Netcup', 'host.netcup', '1'].map((line) => `${line}\n`).join(''));
     const prompter = createLinePrompter({ input, output });
     expect(await prompter.ask(field, () => undefined)).toBe('host.ovh-us');
     expect(screen).toContain('  1. OVH (United States)');
     expect(screen).toContain('  2. Hetzner');
     expect(screen).toContain('  3. IONOS');
+    expect(screen).toContain('  4. Vultr');
     expect(screen).toContain('  -  Netcup (planned, PANT-3028)');
-    expect(screen).not.toContain('  4. ');
+    expect(screen).not.toContain('  5. ');
     expect(screen).toContain('Netcup is planned, not built yet (PANT-3028)');
   });
 });

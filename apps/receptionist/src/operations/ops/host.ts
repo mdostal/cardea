@@ -53,7 +53,7 @@ const target = z
         ? datacenterId.safeParse(v.service).success
         : v.provider === VULTR
           ? instanceId.safeParse(v.service).success
-        : serviceName.safeParse(v.service).success,
+          : serviceName.safeParse(v.service).success,
   );
 const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
@@ -62,7 +62,13 @@ const projectToken = { name: 'hetznerToken', label: 'Hetzner Cloud project token
 const ionosToken = { name: 'ionosToken', label: 'IONOS Cloud API token', required: true };
 const vultrKey = { name: 'vultrApiKey', label: 'Vultr API key', required: true };
 function field(provider: string) {
-  return provider === HETZNER ? projectToken : provider === IONOS ? ionosToken : provider === VULTR ? vultrKey : tokenField;
+  return provider === HETZNER
+    ? projectToken
+    : provider === IONOS
+      ? ionosToken
+      : provider === VULTR
+        ? vultrKey
+        : tokenField;
 }
 const protectedCall = {
   surfaces,
@@ -77,7 +83,7 @@ const protectedCall = {
         ? 'Use an IONOS Cloud API token with access to the contract. Cardea does not save it.'
         : provider === VULTR
           ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
-        : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
+          : 'Use a short-lived OVH US OAuth access token with permission for this operation. Cardea does not save it.',
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {
@@ -118,7 +124,7 @@ export const hostQuote: Operation<typeof quoteInput, typeof quoteOutput> = {
   surfaces,
   scopes: ['read'],
   mutates: false,
-  terminalSecrets: ({ provider }) => (provider === OVH ? [] : [field(provider)]),
+  terminalSecrets: ({ provider }) => (provider === OVH || provider === VULTR ? [] : [field(provider)]),
   handler: (ctx, { provider, region }) =>
     call(async () => {
       const adapter = adapterFor(ctx, provider);
@@ -247,9 +253,9 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
             ? 'Check in the IONOS console that the data center is gone.'
             : provider === VULTR
               ? 'Check in the Vultr console that the instance is gone; billing stops then.'
-            : termination === 'confirmed'
-              ? 'Check the termination date at OVH.'
-              : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
+              : termination === 'confirmed'
+                ? 'Check the termination date at OVH.'
+                : `Check the administrator email and run cardea host release ${service} with the confirmation token.`,
     };
   },
 };
