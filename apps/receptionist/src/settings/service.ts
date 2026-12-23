@@ -95,7 +95,12 @@ import {
   PERSONA_CAPS,
   type PersonaBlock,
   type PersonaSettings,
+  parseReferralRange,
   personaOf,
+  REFERRAL_DIRECTIONS,
+  type ReferralDirection,
+  type ReferralRange,
+  referralRangeText,
   splitTagged,
   taggedText,
 } from './persona.js';
@@ -732,7 +737,7 @@ function withPersona(document: SettingsDocument, patch: Partial<PersonaBlock>): 
 }
 
 /** A one-line persona text: empty or `none` clears it. */
-const personaText = (field: 'department' | 'purpose', max: number): Settable<string> => ({
+const personaText = (field: 'department' | 'purpose' | 'playbook', max: number): Settable<string> => ({
   allowed: `1 to ${max} characters on one line, or none to clear`,
   parse: (value) => {
     const trimmed = value.trim();
@@ -741,6 +746,23 @@ const personaText = (field: 'department' | 'purpose', max: number): Settable<str
   },
   read: (document) => personaOf(document)[field] ?? '',
   write: (document, value) => withPersona(document, { [field]: value === '' ? undefined : value }),
+});
+
+/** One direction of the referral terms (PANT-3315): a range in whole percent; empty or `none` clears it. */
+const referralTerm = (direction: ReferralDirection): Settable<ReferralRange | null> => ({
+  allowed: `whole percent of the referred work from 0 to ${PERSONA_CAPS.referralPercent}, one figure or a range (10 or 10-15), or none to clear`,
+  parse: (value) => {
+    const trimmed = value.trim();
+    if (trimmed === '' || trimmed.toLowerCase() === 'none') return null;
+    return parseReferralRange(trimmed) ?? INVALID;
+  },
+  read: (document) => personaOf(document).referral[direction] ?? null,
+  write: (document, value) => {
+    const next: Partial<Record<ReferralDirection, ReferralRange>> = { ...personaOf(document).referral };
+    if (value === null) delete next[direction];
+    else next[direction] = { ...value };
+    return withPersona(document, { referral: Object.keys(next).length === 0 ? undefined : next });
+  },
 });
 
 /** One context-ask line (PANT-2946, G29): empty or `none` clears it. */
@@ -779,6 +801,14 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
     },
     { setting: 'persona.department', value: p.department ?? 'none' },
     { setting: 'persona.purpose', value: p.purpose ?? 'none' },
+    ...REFERRAL_DIRECTIONS.map((direction) => {
+      const range = p.referral[direction];
+      return {
+        setting: `persona.referral.${direction}`,
+        value: range === undefined ? 'none' : referralRangeText(range),
+      };
+    }),
+    { setting: 'persona.playbook', value: p.playbook ?? 'none' },
   ];
 }
 
@@ -1367,6 +1397,11 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PersonaSettings['examples']>,
   'persona.department': personaText('department', PERSONA_CAPS.department),
   'persona.purpose': personaText('purpose', PERSONA_CAPS.purpose),
+  // Referral terms, one key per direction so who pays whom is never shorthand (PANT-3315).
+  ...Object.fromEntries(
+    REFERRAL_DIRECTIONS.map((direction) => [`persona.referral.${direction}`, referralTerm(direction)]),
+  ),
+  'persona.playbook': personaText('playbook', PERSONA_CAPS.playbook),
   // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });

@@ -26,6 +26,7 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Hmm, mm.',
       'And the, uh',
       'So we were going to, and',
+      'Cool, I',
     ]) {
       expect(fragment(said, ASKED), said).toBe(true);
     }
@@ -43,6 +44,9 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Hey Example Desk',
       'The proofs come back on Friday.',
       "I think we're gonna drop.",
+      'Could we do a call with them then?',
+      'Who should I send that to?',
+      'I think so.',
     ]) {
       expect(fragment(said), said).toBe(false);
     }

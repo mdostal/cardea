@@ -1,0 +1,28 @@
+id: s1-stt-adapter
+epic: cardea-s1-conversation-calls
+title: "Speech in as an adapter: the streaming stt port, its suite, stt.deepgram, and Plivo listening through it"
+status: done
+ticket: PANT-2932
+depends_on:
+- s1-live-speech-adapters
+proof:
+- apps/receptionist/test/adapters/stt/conformance.test.ts
+- apps/receptionist/test/adapters/phone-plivo/listening.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-stt.test.ts
+- apps/receptionist/test/wizard-e2e/plivo-voice.test.ts
+- apps/receptionist/test/wizard-e2e/plivo.test.ts
+- apps/receptionist/test/wizard/persona-sim-fixes-screens.test.ts
+- apps/receptionist/test/adapters/adapters-cli.test.ts
+description: |
+  Follow-up of PANT-2785 (s1-live-speech-adapters), which moved Plivo speech out to the tts adapter
+  but left transcription hard-wired to Deepgram. A streaming SttAdapter port in @cardea/conversation
+  (8 kHz mu-law or PCM in, interim and final phrases out, endpointing, AbortSignal, a bounded buffer)
+  with an sttConformance suite in @cardea/conversation/testing; stt.deepgram as the first adapter
+  (nova-3, 400 ms endpointing) with its key in its own wizard step and legacy Plivo answers mapped;
+  the Plivo channel resolves the receptionist's stt choice on each call, falls back to Deepgram when
+  none is set, and fails closed when an explicit choice cannot be built.
+acceptance_criteria:
+- "The Plivo call acceptance passes with two fake stt adapters swapped by a settings change and no code change (plivo-stt.test.ts)."
+- "The stt conformance suite runs both fakes and stt.deepgram over loopback (conformance.test.ts)."
+- "With no stt set the call behaves exactly as before: same replies through the Deepgram listener."
+- "Only the Deepgram wizard step asks for the Deepgram key; existing answers files keep working."

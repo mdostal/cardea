@@ -35,7 +35,7 @@ import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import { redact } from '../log/redact.js';
-import { keyMayWait } from '../phone/carrier-keys.js';
+import { carrierKey, keyMayWait } from '../phone/carrier-keys.js';
 import {
   DEFAULT_STORAGE_ADAPTER,
   installMaxConcurrentMeetings,
@@ -97,9 +97,12 @@ function missingFix(adapter: AdapterDescriptor<string>, name: string, receptioni
     return `Run the setup wizard for ${receptionist} and enter ${name} at the ${adapter.id} step; ${where}`;
   }
   // A carrier key left for later (PANT-2743) blocks every call; the phone is finished once it is given.
-  const then = keyMayWait(adapter)
+  // A listener's key left for later (PANT-2932) leaves callers unheard until it is given.
+  const then = carrierKey(adapter)
     ? ` Until it is given, ${receptionist} answers no phone calls; then finish the phone with cardea settings wizard ${receptionist} phone.`
-    : '';
+    : keyMayWait(adapter)
+      ? ` Until it is given, ${receptionist} cannot hear callers on a phone line.`
+      : '';
   return `Give ${name} at a terminal: cardea settings wizard ${receptionist} ${adapter.capability}; ${where}${then}`;
 }
 

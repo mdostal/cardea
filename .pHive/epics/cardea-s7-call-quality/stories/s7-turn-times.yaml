@@ -1,0 +1,35 @@
+id: s7-turn-times
+epic: cardea-s7-call-quality
+title: Each transcript line keeps when it was said
+status: pending
+complexity: small
+methodology: bdd
+depends_on: []
+wave: S7-W2
+action_id: S7-04
+description: |
+  WHAT. Every stored turn keeps its offset in milliseconds from the start of the call, and the transcript shows it as `mm:ss`. WHY. Playback at a line (s7-recording-playback) needs to know where in the recording a line starts; the turns have only an order today.
+
+  IN SCOPE.
+  - A nullable `at_ms` column on `call_turns`; turns of older calls stay null and show no time.
+  - The voice runtimes and the meeting capture stamp the time a turn started (first audio heard or spoken), the text channels the time it arrived.
+  - `calls show` returns `at_ms` on each transcript line; the operator UI shows it beside the line.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S7.30 — Given a call on the fake voice runtime, When it is stored, Then every turn has a rising `at_ms`. Test: `apps/receptionist/test/calls/turn-times.test.ts`'
+- 'S7.31 — Given a call stored before the column, When it is shown, Then its lines have no time and nothing fails. Test: `apps/receptionist/test/calls/turn-times.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/calls/sqlite-store.ts
+  - apps/receptionist/src/calls/records.ts
+  - apps/receptionist/src/operations/ops/calls.ts
+  - apps/operator-ui/src/components/Transcript.tsx
+design_decisions:
+- The offset is from the call's `started_at`, the same clock the carrier recording starts on within a second or two.
+risks:
+- The carrier recording starts after the announcement; s7-recording-playback stores that lead and subtracts it.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D63)
