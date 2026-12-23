@@ -1,7 +1,18 @@
 id: m5-memory-mcp-adapter
 epic: cardea-s3-memory-rules
 title: Memory adapter for any MCP memory server, and the memory swap proved from the CLI
-status: pending
+status: done
+ticket: PANT-2376
+proof:
+- apps/receptionist/test/adapters/memory/mcp.test.ts
+- apps/receptionist/test/adapters/memory/mcp-hostile.test.ts
+- apps/receptionist/test/adapters/memory/mcp-features.test.ts
+- apps/receptionist/test/adapters/memory/mcp-outage.test.ts
+- apps/receptionist/test/adapters/memory/mcp-queue.test.ts
+- apps/receptionist/test/adapters/memory/mcp-wizard.test.ts
+- apps/receptionist/test/swap/memory-shipped.test.ts
+- apps/receptionist/test/adapters/memory/mcp-process.test.ts
+- apps/receptionist/test/swap/revision.test.ts
 complexity: large
 methodology: bdd
 depends_on:

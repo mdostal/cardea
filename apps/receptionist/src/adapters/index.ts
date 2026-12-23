@@ -13,6 +13,7 @@ import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
 import { a2aChannelDescriptor } from './channel/a2a/descriptor.js';
 import { discordChannelDescriptor } from './channel/discord/descriptor.js';
 import { gmailDescriptor } from './channel/gmail/descriptor.js';
+import { imapDescriptor } from './channel/imap/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
@@ -20,6 +21,7 @@ import { bandwidthDescriptor } from './channel/phone-bandwidth/descriptor.js';
 import { plivoDescriptor } from './channel/phone-plivo/descriptor.js';
 import { signalWireDescriptor } from './channel/phone-signalwire/descriptor.js';
 import { sinchDescriptor } from './channel/phone-sinch/descriptor.js';
+import { phoneSipDescriptor } from './channel/phone-sip/descriptor.js';
 import { telnyxDescriptor } from './channel/phone-telnyx/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
@@ -32,6 +34,7 @@ import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
+import { hetznerDescriptor } from './host/hetzner.js';
 import { ionosDescriptor } from './host/ionos.js';
 import { ovhDescriptor } from './host/ovh-us.js';
 import { anthropicLlm } from './llm/anthropic.js';
@@ -46,6 +49,7 @@ import { numbersBandwidth } from './numbers/bandwidth/descriptor.js';
 import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersSignalWire } from './numbers/signalwire/descriptor.js';
 import { numbersSinch } from './numbers/sinch/descriptor.js';
+import { numbersSipTrunk } from './numbers/sip-trunk/descriptor.js';
 import { numbersTelnyx } from './numbers/telnyx/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
@@ -127,6 +131,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   numbersSinch,
   sinchUnwired,
   phoneTwilioUnwired,
+  numbersSipTrunk,
+  phoneSipDescriptor(),
   carrierSpeechDescriptor,
   livekitUnwired,
   geminiLiveDescriptor,
@@ -136,11 +142,13 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   instantly,
   heyreach,
   bothOutreach,
-  calendarIcsFeedDescriptor(),
+  // Offered in this order (PANT-2744): the core calendars first (D49), then the ones that need no
+  // sign-up, and Google last: it needs a Google Cloud client of the operator's own.
   calendarCalcomDescriptor(),
+  calendarCalendlyDescriptor(),
+  calendarIcsFeedDescriptor(),
   calendarCaldavDescriptor(),
   calendarGoogleDescriptor(),
-  calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
   bookingGoogleDescriptor(),
@@ -148,6 +156,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   meetHostedUnwired,
   slackChannelDescriptor(),
   gmailDescriptor,
+  imapDescriptor,
   telegramChannelDescriptor(),
   discordChannelDescriptor(),
   a2aChannelDescriptor(),
@@ -160,6 +169,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkRolodex,
   contactsSinkGigRadar,
   ovhDescriptor,
+  hetznerDescriptor,
   ionosDescriptor,
 ]);
 

@@ -1,0 +1,21 @@
+id: s14-08-meet-page-fixtures
+epic: cardea-s14-proven-live
+title: Recorded Google Meet page fixtures and selector conformance
+status: pending
+ticket: PANT-2802
+methodology: bdd
+complexity: high
+depends_on:
+- s14-01-hidden-seat
+description: |
+  Capture real Meet states in hidden Chrome. Reduce in memory to structure, roles and selector hooks.
+  Replace people with allowlisted synthetic labels. Reject addresses, meeting codes, profile image URLs
+  and unexpected names before writing. Test rejection in scripts/verify. Never commit raw markup.
+  Exercise meet-page.ts against each reduced DOM in scripts/verify. Assert the action or observation
+  and show that a missing selector fails the test. Cover these states.
+  - Join now, Join now without camera, Ask to join, Continue without mic and camera
+  - Mic permission needed and Microphone problem
+  - Two other speakers and captions via the Captions and translation menu
+  - Joined without knocking, participant swap, guest count and named Admit button
+  - Chat panel, breakout prompt, removed and call ended
+  Add a google_meet subject to meeting-join conformance and prove the full join flow.

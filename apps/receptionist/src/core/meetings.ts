@@ -39,6 +39,7 @@ import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
+import type { ReadReadiness } from './meeting-readiness.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import type { LiveMeetings } from './meetings-live.js';
 
@@ -48,6 +49,8 @@ export interface MeetingsServicesDeps {
   kinds: JoinerKinds;
   /** Opens a home for its secrets; the caller's mechanism. */
   open(home: HomePath): HomeRuntime;
+  /** Whether a receptionist is ready for a meeting (PANT-3284). */
+  readiness?: ReadReadiness;
   /** The meetings of this process, when it is the running service. */
   live?: LiveMeetings;
   now?: () => number;
@@ -279,6 +282,8 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
   const liveOf = (home: HomePath): LiveMeetings | undefined => (deps.live?.home === home ? deps.live : undefined);
 
   return {
+    ...(deps.readiness === undefined ? {} : { readiness: deps.readiness }),
+
     list: (home, slug, limit) => reading(home, slug, (meetings) => meetings.list(limit)),
 
     show: (home, slug, id) =>

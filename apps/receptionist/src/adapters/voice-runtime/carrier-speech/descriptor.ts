@@ -18,9 +18,9 @@ export const CarrierSpeechSettingsSchema = z.strictObject({
 export type CarrierSpeechSettings = z.infer<typeof CarrierSpeechSettingsSchema>;
 
 export const CARRIER_SPEECH_WIZARD_STEP: WizardStep = {
-  id: CARRIER_SPEECH_RUNTIME_ID,
+  id: 'speech',
   title: 'Carrier speech',
-  help: 'Twilio handles speech directly. Plivo uses Deepgram for transcription; replies are spoken by the receptionist’s text-to-speech adapter when one is set, otherwise by Deepgram. The Deepgram key is entered in the Plivo calls step.',
+  help: 'Choose when the receptionist greets callers and whether they can interrupt a reply.',
   fields: [
     {
       name: 'greetingMode',

@@ -26,14 +26,15 @@ export type MeetingStoreState = (typeof MEETING_STORE_STATES)[number];
 
 /**
  * Every allowed move; docs/meetings.md has the same table. `held` and `skipped` may be decided again
- * with another reason, and `joining` is entered again when the next joiner is tried. `cancelled` and
+ * with another reason, and `joining` is entered again when the next joiner is tried, or from
+ * `in_meeting` for the one rejoin after a dropped connection (PANT-2764). `cancelled` and
  * `missed` were never joined, so the calendar can bring one back: see `put`.
  */
 export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingStoreState[]>> = Object.freeze({
   held: ['held', 'scheduled', 'declined', 'missed', 'cancelled', 'skipped'],
   scheduled: ['held', 'declined', 'joining', 'missed', 'cancelled', 'skipped', 'failed'],
   joining: ['joining', 'in_meeting', 'ended', 'failed'],
-  in_meeting: ['ended', 'failed'],
+  in_meeting: ['joining', 'ended', 'failed'],
   skipped: ['skipped', 'held', 'scheduled', 'cancelled'],
   declined: [],
   ended: [],
@@ -44,9 +45,10 @@ export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingS
 
 /**
  * Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave; `imported`
- * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined.
+ * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined;
+ * `not_ready` waits because the readiness check found something missing (PANT-3284).
  */
-export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported';
+export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'not_ready';
 
 /** The states whose meeting still needs its way in. In every other state the target is deleted. */
 const KEEPS_TARGET: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];

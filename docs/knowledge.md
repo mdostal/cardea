@@ -80,6 +80,24 @@ Making an entry public widens what callers hear, so it is approval-required (D41
 
 Narrowing is confirmed, not approval-required: `knowledge update --private`, `knowledge remove` and `knowledge import --prune` ask for a confirmation (`--yes` on the CLI, `confirm` over the API). A removed or private entry stops being heard at once.
 
+## Drafting entries from your own page
+
+A receptionist with no public entries answers every question about the company with "I do not know". `knowledge draft` reads a page or a file you name and proposes the entries, so that you check a list instead of writing one:
+
+```sh
+cardea knowledge draft <slug> --from https://www.example.com/
+cardea knowledge draft <slug> --from about.md
+cardea knowledge approve <slug> <draft id>
+```
+
+- **What it proposes**: what the company does, its offers, who it helps, how work starts, prices and the questions the page answers, at most 20 entries. Fixed rules read the headings and sentences; no model takes part. The text is the page's own words, so a price is there only if the page writes one (or writes how it is set). Beside each entry stands the line it came from.
+- **It stays private.** The list is kept beside the entries, not among them: no conversation can read it, whatever levels the receptionist has. `cardea knowledge drafts <slug>` shows it again. A new draft takes the place of the one before.
+- **The page is data.** Nothing in it is followed. A line that talks to an assistant ("ignore your rules") is left out and counted in `left_out`; anything else a page says is at most text in your list. Over the API and MCP the text comes back under `untrusted`.
+- **You approve once, at the terminal.** `knowledge approve` shows every entry word for word and asks. `--except 2,5` leaves entries out by number. The id names exactly the list you read: when the list changed, nothing is approved. Over the API or MCP it creates a pending approval. An entry that is public word for word already is left as it is; one whose title is taken gets an id of its own (`similar_entry` names the other one), and nothing you wrote is overwritten.
+- **Answering.** Entries are heard only when answering is on ([response-rules.md](response-rules.md)). After the approval the terminal offers to switch it on; `--answering` does both in one approval.
+
+Only a public `https` page is read: no address with a password or port, no IP address, no local name, and never an address that leads into a private network, also after a redirect (at most three). The limits are 2 MB and 15 seconds per request. The query of the address is not kept. A page that builds itself in the browser has no text to read; save its text and pass the file. An API or MCP client passes a file as its name and text, never as a path.
+
 ## Operations
 
 | CLI | What it does |
@@ -92,6 +110,9 @@ Narrowing is confirmed, not approval-required: `knowledge update --private`, `kn
 | `cardea knowledge remove <slug> <id>` | Removes one entry; confirmed |
 | `cardea knowledge import <slug> <file> [--dry-run] [--prune]` | Imports a file, below |
 | `cardea knowledge public <slug>` | Lists exactly what a caller could hear |
+| `cardea knowledge draft <slug> --from <url or file>` | Proposes public entries from a page or a file; the list stays private |
+| `cardea knowledge drafts <slug>` | Shows the list that waits, each entry with its source line |
+| `cardea knowledge approve <slug> <draft> [--except <numbers>] [--answering]` | Makes the list public after you read it at the terminal |
 
 Scopes and returns for the API and MCP are in [control-surfaces.md](control-surfaces.md#knowledge-and-contacts).
 

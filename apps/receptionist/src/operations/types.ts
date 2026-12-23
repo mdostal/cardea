@@ -9,6 +9,7 @@ import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
+import type { CallJudge } from '../core/call-judge.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
 import type { ContactsSinkAccess } from '../core/contacts-sink.js';
 import type { MeetingContactServices } from '../core/meeting-contacts.js';
@@ -523,6 +524,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * Absent in a stub; `knowledge.public` then fails naming why.
    */
   publicKnowledge?(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
+  /** Reads a public web page for a knowledge draft; the checked reader (knowledge/page.ts) when absent. */
+  fetchPage?: import('../knowledge/page.js').FetchPage;
   /**
    * Erasing one person, exporting knowledge and the retention sweep of one receptionist. The caller
    * closes it. Absent in a stub, where those operations fail naming why.
@@ -548,6 +551,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * refused. Absent in a process built without the adapter mechanism.
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
+  /**
+   * The model that scores finished calls (`judge.model`, PANT-3286). The caller closes it. Fails with a
+   * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
+   */
+  callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
   setupChrome?(home: HomePath): Promise<void>;
@@ -907,6 +915,8 @@ export interface HandJoin {
 export interface MeetingsServices {
   account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
+  /** What a receptionist still lacks to be sent into a meeting (PANT-3284); absent in a stub. */
+  readiness?(home: HomePath, slug: Slug): Promise<import('../meetings/readiness.js').Readiness>;
   /** One meeting with its history and, while it is stored, its way in. */
   show(
     home: HomePath,
@@ -1043,6 +1053,11 @@ export interface OperationConfirm<I> {
    * What this call would do to what is stored now, as fixed text and counts, shown to the person at the
    * terminal before they confirm or approve. It changes nothing; a throw ends the call unconfirmed.
    */
+  /** A batch has one summary and separately confirmed terminal decisions. */
+  batch?(
+    check: ApprovalCheck,
+    input: I,
+  ): Promise<{ summary: string; decisions: string[]; fields: TerminalSecretField[] }>;
   preview?(ctx: OperationContext, input: I): Promise<string>;
   scriptable: boolean | ((input: I) => boolean);
 }
@@ -1061,6 +1076,16 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
+  /**
+   * Needs install authority (D10): it reads or changes what belongs to the whole install, so a token
+   * limited to some receptionists is refused on every surface, before any approval is stored.
+   */
+  installWide?: boolean;
+  /**
+   * Every approval is typed back as a one-time code at the terminal (D93). For these operations the
+   * approval port itself also refuses to apply without that check, and a wrong code is audited.
+   */
+  terminalCode?: boolean;
   class?: 'approval_required';
   /**
    * Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys.

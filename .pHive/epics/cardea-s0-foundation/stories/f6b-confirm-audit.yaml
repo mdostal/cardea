@@ -1,7 +1,15 @@
 id: f6b-confirm-audit
 epic: cardea-s0-foundation
 title: Add the confirm field, may_respond rule, write-only secrets and per-call audit of surface, client and token
-status: pending
+status: done
+ticket: PANT-2246
+proof:
+- apps/receptionist/test/store/migration-0003.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/control/may-respond.test.ts
+- apps/receptionist/test/control/secrets-write-only.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/audit-denied.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

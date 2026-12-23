@@ -2,7 +2,15 @@ id: ui-talk-page
 epic: cardea-s1-conversation-calls
 title: 'Talk to it in the browser: a local text conversation through `talk.*` operations on the same host as every
   channel, shown from the event stream'
-status: pending
+status: done
+ticket: PANT-2315
+proof:
+- apps/receptionist/test/channels/local/parity-with-console.test.ts
+- apps/receptionist/test/channels/local/trust.test.ts
+- apps/receptionist/test/channels/local/limits.test.ts
+- apps/receptionist/test/operations/talk-ops.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/operator-ui/test/screens/talk.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

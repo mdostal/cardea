@@ -94,6 +94,11 @@ export interface LiveConversation {
    */
   noteInterrupted?(heardText: string): void;
   /**
+   * A fixed notice for the model with the next turn only, for example that the call is closing (PANT-3283).
+   * Code's own words, never anything that was said.
+   */
+  noteForModel?(notice: string): void;
+  /**
    * Somebody else is present or joined (a meeting participant): a passphrase unlock re-locks, and is
    * not offered again in this session (D94). Returns the re-lock announcement when it was unlocked.
    */
@@ -116,10 +121,22 @@ export interface LiveConversation {
   noteSpeaker?(label: string): void;
   /**
    * Keeps a line exchanged while a person answers instead of the model (ui-takeover-ops). The
-   * limits and the monitor still count the caller's; a verdict that ended the conversation is
-   * returned. Optional for hosts without an engine behind them.
+   * duration and DTMF limits still count the caller's, and outside `hold` the turn limits and the
+   * monitor do too; a verdict that ended the conversation is returned. Optional for hosts without an engine behind them.
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
+  /**
+   * A person holds the conversation (`true`) or the model answers again (`false`): the engine's
+   * silence and turn limits do not apply while a person answers; the duration limit does. Optional
+   * for hosts without an engine behind them.
+   */
+  hold?(held: boolean): void;
+  /**
+   * When the call-length limit (`maxDurationMs`) ends the conversation, in milliseconds on the
+   * engine's clock (PANT-3304). The operator holding the call is warned ahead of it. Optional for
+   * hosts without an engine behind them.
+   */
+  endsAt?(): number;
   /**
    * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
    * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts

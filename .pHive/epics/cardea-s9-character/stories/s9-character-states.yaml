@@ -1,7 +1,12 @@
 id: s9-character-states
 epic: cardea-s9-character
 title: The character shows what the conversation is doing
-status: in_review
+status: done
+ticket: PANT-2672
+proof:
+- apps/receptionist/test/character/states.test.ts
+- apps/receptionist/test/character/states-injection.test.ts
+- apps/operator-ui/test/character-page.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

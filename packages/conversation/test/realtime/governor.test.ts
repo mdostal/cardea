@@ -423,6 +423,21 @@ describe('the realtime governor (PANT-2920)', () => {
     expect(governor.tick()).toBeUndefined();
   });
 
+  it('while held, neither silence nor heard turns end the conversation (PANT-3303)', () => {
+    const r = rig({ limits: { ...defaultLimits, maxCostUnits: 1_000_000, maxTurns: 2 } });
+    const governor = governorOf(r);
+    const clock = r.config.clock as ReturnType<typeof fakeClock>;
+    governor.hold(true);
+    for (const line of ['One.', 'Two.', 'Three.']) {
+      expect(governor.observe({ type: 'heard', turn: heardTurn(line) })).toEqual({ verdict: 'allow' });
+    }
+    clock.advance(defaultLimits.maxSilenceMs * 3);
+    expect(governor.tick()).toBeUndefined();
+    governor.hold(false);
+    clock.advance(defaultLimits.maxSilenceMs + 1);
+    expect(governor.tick()).toEqual({ verdict: 'end', reason: 'limit_silence', line: LINES.limit });
+  });
+
   it('records an answer only when the caller said it, and never echoes it', async () => {
     const governor = governorOf(
       rig({ factKeys: ['company'], acceptFact: (_key, value, said) => said.some((line) => line.includes(value)) }),

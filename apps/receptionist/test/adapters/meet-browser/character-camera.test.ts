@@ -243,6 +243,11 @@ async function characterSpeech(home: HomePath, requests: Record<string, unknown>
     fetchImpl: async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       requests.push({ url, ...(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>) });
+      if (url.includes(':streamGenerateContent')) {
+        const data = Buffer.from(audio, 'base64').subarray(44).toString('base64');
+        const event = { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/l16', data } }] } }] };
+        return new Response(`data: ${JSON.stringify(event)}\n\n`, { status: 200 });
+      }
       const parts = [{ inlineData: { mimeType: 'audio/wav', data: audio } }];
       return new Response(JSON.stringify({ candidates: [{ content: { parts } }] }), {
         status: 200,

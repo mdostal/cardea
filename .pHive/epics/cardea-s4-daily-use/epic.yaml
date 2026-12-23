@@ -1,6 +1,6 @@
 name: cardea-s4-daily-use
 title: "Ready for daily use: Cal.com and Calendly, booking on a call, and the defaults the operator chose"
-status: in_progress   # d4-calendar-calcom and d4-calendar-calendly merged 2026-12-14
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings

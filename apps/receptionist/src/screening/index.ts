@@ -77,6 +77,7 @@ export {
   SELLERS_RULES_SUFFIX,
   SPEECH_RULES_SUFFIX,
   speechRulesText,
+  standingOfferLine,
   takingPartMannerText,
 } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';

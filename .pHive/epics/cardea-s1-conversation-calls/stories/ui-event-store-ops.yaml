@@ -2,7 +2,17 @@ id: ui-event-store-ops
 epic: cardea-s1-conversation-calls
 title: Events stored with the call at call end, and `calls.live.list` and `calls.events` operations on the CLI, API
   and MCP
-status: pending
+status: done
+ticket: PANT-2308
+proof:
+- apps/receptionist/test/store/migration-0005.test.ts
+- apps/receptionist/test/events-store/write-once.test.ts
+- apps/receptionist/test/events-store/recording-stop.test.ts
+- apps/receptionist/test/control/events-untrusted.test.ts
+- apps/receptionist/test/control/events-scopes.test.ts
+- apps/receptionist/test/operations/events-wait.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

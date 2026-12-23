@@ -1,0 +1,19 @@
+id: d4-browser-calendar-approval
+epic: cardea-s4-daily-use
+title: "A calendar chosen in the browser becomes a pending approval"
+status: done
+ticket: PANT-3072
+proof:
+- apps/receptionist/test/live/browser-calendar.test.ts
+- apps/receptionist/test/wizard/calendar-browser.test.ts
+- apps/operator-ui/test/wizard/held-secret.test.tsx
+description: |
+  Shipped as PANT-3072 (pull request #347) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. A signed-in browser
+  that adds a receptionist with an ICS feed, Cal.com, Calendly or CalDAV calendar gets the
+  receptionist plus one pending approval holding the calendar link (D41); `cardea approve`
+  stores it and puts the calendar in use, `cardea refuse` leaves nothing. A calendar left
+  empty goes on without it; Google is still refused outside the terminal. Docs:
+  docs/calendar.md, docs/control-surfaces.md, docs/first-receptionist.md.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-3072, pass in scripts/verify."

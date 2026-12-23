@@ -1,7 +1,12 @@
 id: f6b-mcp-server
 epic: cardea-s0-foundation
 title: Serve the operations registry as MCP tools over stdio and optional Streamable HTTP
-status: pending
+status: done
+ticket: PANT-2242
+proof:
+- apps/receptionist/test/control/mcp-http.test.ts
+- apps/receptionist/test/control/untrusted-data.test.ts
+- apps/receptionist/test/control/mcp-stdio.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

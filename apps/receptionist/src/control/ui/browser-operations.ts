@@ -46,6 +46,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.review': 'run',
   'calls.reviews': 'run',
   'calls.review.export': 'run',
+  'calls.judge': 'run',
+  'calls.score': 'run',
   'calls.events': 'run',
   'messages.list': 'run',
   'messages.show': 'run',
@@ -64,6 +66,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // A saved meeting chat, imported as data and read back as text (PANT-2758).
   'meetings.chat.import': 'run',
   'meetings.chat.list': 'run',
+  // The follow-up packet, read as text on the meeting card (PANT-2767).
+  'meetings.followup.show': 'run',
   // Local capture on the operator's own machine (PANT-2762, D97): the "Local capture" panel under a
   // meeting's Details. Starting still needs the confirmation and, for room audio, the notice given.
   'meetings.capture.start': 'run',

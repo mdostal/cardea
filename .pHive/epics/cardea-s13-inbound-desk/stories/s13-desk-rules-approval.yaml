@@ -1,0 +1,15 @@
+id: s13-desk-rules-approval
+epic: cardea-s13-inbound-desk
+title: "Inspect and approve install desk rules (S13.16, D103)"
+status: done
+ticket: PANT-3239
+proof:
+- apps/receptionist/test/desk/approval.test.ts
+- apps/receptionist/test/desk/rules.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+description: |
+  Shipped as PANT-3239 (#424) without a story file; written after the fact by PANT-3257 (retry
+  of PANT-2783) so the record names the ticket and the tests that prove it. The ticket holds the
+  full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3239, pass in scripts/verify."

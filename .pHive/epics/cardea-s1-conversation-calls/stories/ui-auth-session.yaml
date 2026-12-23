@@ -2,7 +2,16 @@ id: ui-auth-session
 epic: cardea-s1-conversation-calls
 title: 'Browser session for the operator UI: terminal pairing code, a revocable `ui` token kept out of URLs and cookies,
   sign-in screen, and static serving on the operator listener'
-status: pending
+status: done
+ticket: PANT-2305
+proof:
+- apps/receptionist/test/control/ui/pair.test.ts
+- apps/receptionist/test/control/ui/session.test.ts
+- apps/receptionist/test/control/ui/route-inventory.test.ts
+- apps/receptionist/test/control/ui/token-limits.test.ts
+- apps/receptionist/test/control/ui/static.test.ts
+- apps/receptionist/test/control/ui/origin.test.ts
+- apps/operator-ui/test/screens/sign-in.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

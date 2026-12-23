@@ -1,6 +1,6 @@
 name: cardea-s11-install-and-launch
 title: 'Install and launch: clean-machine install, the four-choice wizard, one phone for the operator, launch checks and the first release'
-status: planned
+status: in_progress   # s11-release (PANT-2704) is open (reconciled 2026-12-18, PANT-2783)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s10-live-meetings
@@ -26,6 +26,9 @@ tracks:
     - s11-wizard-four-choices
     - s11-where-it-runs
     - s11-wizard-under-the-hood
+    - s11-planned-adapters
+    - s11-seat-resources
+    - s11-usage-facts
   P:
     name: One phone
     stories:
@@ -38,6 +41,7 @@ tracks:
     name: Launch checks and release
     stories:
     - s11-persona-sim
+    - s11-persona-sim-screen-fixes
     - s11-ariadne-judge
     - s11-release
 critical_path:

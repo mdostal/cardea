@@ -2,7 +2,11 @@ id: f6-extension-proof-x3
 epic: cardea-s0-foundation
 title: 'Extension proof: three numbers adapters set up by adding adapters alone, and the no-hard-coded-capability-ids
   grep test'
-status: pending
+status: done
+ticket: PANT-2236
+proof:
+- apps/receptionist/test/wizard/extension.test.ts
+- apps/receptionist/test/wizard/no-capability-ids.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

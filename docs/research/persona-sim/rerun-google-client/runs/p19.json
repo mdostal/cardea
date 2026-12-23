@@ -1,0 +1,533 @@
+{
+ "id": "p19",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 40,
+ "tokens": 36290,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a web page setup wizard with buttons, but this shows commands to copy into a terminal."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what 'cloned' or 'npm ci' means in this context."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Talent Search",
+    "What it is for, in one line: Screen candidate calls and put clients through"
+   ],
+   "notes": []
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost missed that it defaulted to 'Take messages', which isn't what I want. I had to stop and click 'Screen my calls' instead."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected this to just ask for my phone number or carrier info directly since I just clicked 'Set up now' for phone provider."
+    },
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The default answer was 'not now' for answering a phone number, so I had to stop and change it back to 'yes' so clients can reach me."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by Plivo mentioning needing a Deepgram key. I switched to Twilio because it says it handles speech itself without extra things to connect."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skimmed right past the top text about Deepgram and speech adapters. It sounded like technical jargon that didn't apply to me since I picked Twilio earlier."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure if I needed to type an area code or if leaving it blank was fine since it says optional twice."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what the Twilio Auth Token check meant since I am not a developer. I just left it on Yes."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped typing a number for simultaneous calls because it was optional and already defaults to 3."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if leaving it empty would actually trigger the search list or just fail, because the box is marked optional."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0111"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out what format international form meant for my mobile phone number."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped reading all the technical instructions about running command-line verification tests."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because the title says 'Where it runs' but the description talks about hosted versus local models and memory. I just want to make sure I pick the hosted option since this is running on my laptop."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and think about whether I want to start it by hand every time I turn on my laptop. I definitely want it to just run automatically whenever my laptop starts."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Where the model runs: hosted"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": []
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.ics-feed"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I looked for a simple 'Google Calendar' option right away and was confused by seeing 'Google Calendar, advanced' alongside a recommendation to pick 'Private calendar link'."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected a standard Google Calendar option here since I set up an ics-feed earlier. The only Google option listed requires setting up something in Google Cloud first, which sounds like too much work."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [
+    "Meeting notes service: none"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [
+    "Sales outreach tool: none"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.contacts_sink",
+   "title": "Choose the contact book",
+   "given": [
+    "Contact book: contacts_sink.none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.contacts_sink",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see standard contact tools like Google Contacts here, but only saw Cardea only or None."
+    }
+   ]
+  },
+  {
+   "step": "calendar.ics-feed.feed",
+   "title": "Calendar feed",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was looking for a box to paste my Google Calendar link into, but it says I have to run a command in a terminal instead."
+    },
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped setting up the calendar link right now because it said setup goes on without it and I can run the command later."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I was supposed to make up an email address or use my own business email here."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure what a 'character' meant here or what external tool I would need to make one. Since I want to get this set up quickly, I just skipped it."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; client"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the example carefully to figure out how to phrase my rule so actual clients get transferred to me."
+    },
+    {
+     "step": "screening",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I left the greeting field blank because I just want whatever standard greeting it already has."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0119"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to include a plus sign or spaces based on the example prompt."
+    }
+   ]
+  },
+  {
+   "step": "sound",
+   "title": "How should Example Talent Search sound?",
+   "given": [
+    "Anything it should always offer? (Enter: what is turned on): Screening calls; Booking meetings"
+   ],
+   "notes": [
+    {
+     "step": "sound",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and think about what I specifically wanted the AI to tell people it can do instead of just relying on the default."
+    },
+    {
+     "step": "sound",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wasn't sure what the 'Technical names' toggle underneath the sound options was supposed to change."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what a slug is in this context."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "It says I cannot turn this on here anyway and have to use a terminal command later, so I just kept it set to no and moved on."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I skimmed the long text about laws and consent since I just want recordings enabled for candidate calls."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected to finish setup inside the web browser, but now it tells me to open Terminal and type command lines to add my keys."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Terminal or Account SID means in this context."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "integrations",
+   "character",
+   "where",
+   "stack"
+  ],
+  "missing": "I expected to set up my Google Calendar directly through an integration login, but it only mentions a private calendar link to copy into a command line terminal later.",
+  "confident": 3
+ }
+}

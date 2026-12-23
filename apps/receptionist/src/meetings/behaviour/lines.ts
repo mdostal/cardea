@@ -75,7 +75,7 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
  * that it takes notes. A short title goes into the question; a long one is left out.
  */
 export function meetingPurposeLine(
-  { receptionistName, answersFor, about }: MeetingNames,
+  { receptionistName, answersFor, about, openingLine }: MeetingNames,
   asks: boolean,
   stance: Stance = 'meeting',
 ): string {
@@ -84,7 +84,11 @@ export function meetingPurposeLine(
     const short = title !== undefined && title.split(' ').length <= TITLE_ASKED_WORDS;
     const ask = short ? `How can I help with ${title}?` : 'How can I help?';
     const call = sameName(receptionistName, answersFor) ? 'AI assistant' : receptionistName;
-    return `${purpose === undefined ? '' : `${purpose} `}${asks ? ask : `Say ${call} when you need me.`}`;
+    // The operator's own opening line says what they want said: the purpose is not read out after it, and a line
+    // that already asks something is not followed by a second question.
+    if (openingLine !== undefined && asks && openingLine.includes('?')) return '';
+    const why = purpose === undefined || openingLine !== undefined ? '' : `${purpose} `;
+    return `${why}${asks ? ask : `Say ${call} when you need me.`}`;
   }
   const quiet = `I will stay out of the way; say ${receptionistName} when you want to talk to me.`;
   if (title === undefined && company === undefined && department === undefined && purpose === undefined) {
@@ -107,7 +111,7 @@ export function meetingPurposeLine(
 
 /** The first words in a meeting, spoken before anyone is heard: the announcement, then the purpose. */
 export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean, stance: Stance = 'meeting'): string {
-  return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`;
+  return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`.trim();
 }
 
 /**
@@ -166,6 +170,15 @@ export function meetingLeavingLine(receptionistName: string, customOpeningLine =
     ? `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`
     : `This is ${receptionistName}, the AI assistant. I am leaving the meeting now. Goodbye.`;
 }
+
+/** The recap when the model has none. */
+export const MEETING_RECAP_LINE = 'Everything you told me is in my notes for the team.';
+
+/** Said after the recap, before it ends the meeting for everybody (D104). */
+export const MEETING_CLOSING_LINE = 'Goodbye, everyone. I am ending the call now, unless there is something else.';
+
+/** Its last words when somebody answers that. */
+export const MEETING_ENDING_LINE = 'Thank you. Goodbye.';
 
 /** Said when the operator takes the conversation over, and when they hand it back. */
 export function meetingTakeoverLines({ receptionistName, answersFor, openingLine }: MeetingNames): {

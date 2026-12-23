@@ -36,19 +36,24 @@ import {
   telnyxUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
+import { googleLlm } from '../adapters/llm/google.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import type { SinchNumbers } from '../adapters/numbers/sinch/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
+import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
+import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
+import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
@@ -103,6 +108,7 @@ import { writeWav } from '../room-sound/pcm.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
+import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -133,6 +139,7 @@ import {
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { createCalendarBusy } from './calendar-busy.js';
+import { openCallJudge } from './call-judge.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -148,6 +155,7 @@ import {
   createCallRecordsService,
   isInitialised,
   notInitialised,
+  publicKnowledge,
   publicKnowledgeFindings,
 } from './init.js';
 import { openInstallStorage } from './install-storage.js';
@@ -158,6 +166,7 @@ import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
+import { createReadiness, readinessDoctorFindings } from './meeting-readiness.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingCaptureServices } from './meetings-capture.js';
 import { createMeetingChatServices } from './meetings-chat.js';
@@ -273,6 +282,9 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
 /** How long a command waits for the running service to send an approved mail (PANT-2940). */
 const SEND_ANSWER_MS = 60_000;
 
+const readinessWith = (mechanism: Pick<AdapterMechanism, 'joinerKinds'>) =>
+  createReadiness({ kinds: mechanism.joinerKinds, publicKnowledge });
+
 /**
  * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
  * what `doctor` checks the listener settings against. `startService` passes its own adapter mechanism.
@@ -280,6 +292,7 @@ const SEND_ANSWER_MS = 60_000;
 export function instanceServices(
   env: NodeJS.ProcessEnv,
   mechanism: AdapterMechanism = createAdapterMechanism(),
+  logger?: Pick<Logger, 'warn'>,
 ): OperationServices {
   // The settings services check an adapter choice against this mechanism's registry.
   const settingsServices = createSettingsServices({ registry: mechanism.registry });
@@ -365,6 +378,7 @@ export function instanceServices(
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
+    callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -391,6 +405,7 @@ export function instanceServices(
       settings: settingsServices,
       kinds: mechanism.joinerKinds,
       open: (home) => mechanism.open(home),
+      readiness: readinessWith(mechanism),
     }),
     meetingChat: createMeetingChatServices(),
     meetingCapture: createMeetingCaptureServices(),
@@ -456,6 +471,18 @@ export function instanceServices(
             kinds: mechanism.joinerKinds,
             open: (h) => mechanism.open(h),
           })),
+        );
+        // What a receptionist lacks for a meeting is told before the meeting, and here (PANT-3284).
+        findings.push(
+          ...(await readinessDoctorFindings(
+            home,
+            (
+              await coreServices.listReceptionists(home)
+            )
+              .filter(({ state }) => state === 'ready')
+              .map(({ slug }) => slug),
+            readinessWith(mechanism),
+          )),
         );
         // Other agents reach a receptionist at the public address only, with a token.
         findings.push(...(await agentChannelFindings(home)));
@@ -632,12 +659,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
     notify: async (slug, text) => notices?.tell(slug, text),
+    readiness: readinessWith(mechanism),
     async harvest(slug, id) {
       const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {
         actor: 'system',
         via: 'cli',
       });
-      await notices?.tell(slug, harvestLine(slug, id, added, incomplete));
+      // The follow-up packet (PANT-2767) rides on the same push; a packet that fails leaves the harvest line.
+      const by = { actor: 'system', via: 'cli' } as const;
+      const packet = await meetingContacts(mechanism)
+        .followUp(home, slug, id, by)
+        .catch((error: unknown) => warnFor(slug, error, 'the follow-up packet could not be built'));
+      await notices?.tell(slug, harvestLine(slug, id, added, incomplete, packet ?? undefined));
     },
     fallback: async (slug, id) => {
       await fallback.observe(home, slug, id);
@@ -653,7 +686,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
     },
   });
-  const baseServices = instanceServices(env, mechanism);
+  const baseServices = instanceServices(env, mechanism, logger);
   const services: OperationServices = {
     ...baseServices,
     linkedin: linkedinService(mechanism, linkedinPolicy, live),
@@ -668,6 +701,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       settings: createSettingsServices({ registry: mechanism.registry }),
       kinds: mechanism.joinerKinds,
       open: (h) => mechanism.open(h),
+      readiness: readinessWith(mechanism),
       live: meetings,
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
@@ -1273,6 +1307,27 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   });
   const wiredBrowser = meetBrowserDescriptor({
     async stt(scope) {
+      const origin = made.get(scope);
+      if (!origin) return;
+      const { home } = origin;
+      const { document } = await readReceptionistFile(home, scope.id as Slug, readSettings);
+      const mode = meetingsOf(document).hearing;
+      if (mode === 'captions') return;
+      if (mode === 'stt.google') {
+        const key =
+          (await origin.runtime.access.secretsFor(scope.id, googleStt).get(LLM_KEY_SECRET)) ??
+          (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
+        const row = await origin.runtime.access.receptionist(scope.id);
+        if (!key || !row) throw new Error('Google listening unavailable');
+        const config = await settingsConfigSource({
+          readSettings: async () => document as unknown as ScreeningSettingsDocument,
+        }).load();
+        return googleListening(key, [
+          meetingSpeakingName(config.receptionistName, readInstalledCharacter(home, scope.id)),
+          row.brand,
+        ]);
+      }
+      // Only an explicit voice runtime selection delegates listening to the runtime.
       const runtime = made.get(scope)?.runtime;
       if (!runtime) return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
@@ -1321,6 +1376,23 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
+    },
+    liveKit(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      const meetings = liveKitMeetings(phoneRooms(origin.runtime, scope.id), {
+        setInterval: (fn, ms) => setInterval(fn, ms),
+        clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+      });
+      return {
+        client: talkAssets().client,
+        // Checked at each join: only a receptionist whose voice runtime is LiveKit hears a meeting through it.
+        async open() {
+          const choice = await origin.runtime.choose(scope.id, 'voice_runtime');
+          if (choice?.adapterId !== livekitRuntimeDescriptor().id) return undefined;
+          return meetings.open();
+        },
+      };
     },
     roomSound(scope) {
       const origin = made.get(scope);

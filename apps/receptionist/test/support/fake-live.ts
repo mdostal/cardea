@@ -262,7 +262,8 @@ export interface FakeLiveSession {
   toolCallCancellation(ids: string[]): void;
   usage(details: { inputAudio?: number; outputAudio?: number; inputText?: number; outputText?: number }): void;
   goAway(): void;
-  close(): void;
+  /** Closes the session from Live's side, with the close code and reason Google would give. */
+  close(code?: number, reason?: string): void;
 }
 
 export interface FakeLive {
@@ -303,19 +304,19 @@ function fakeSession(
   owner: FakeLive,
 ): { client: LiveSocket; session: FakeLiveSession } {
   let toClient: ((text: string) => void) | undefined;
-  const clientClosers: (() => void)[] = [];
+  const clientClosers: ((code?: number, reason?: string) => void)[] = [];
   let closed = false;
   const received: Record<string, unknown>[] = [];
   const pending = new Set<() => void>();
   let nextCall = 1;
 
-  const close = () => {
+  const close = (code?: number, reason?: string) => {
     if (closed) return;
     closed = true;
     for (const cancel of pending) cancel();
     pending.clear();
     queueMicrotask(() => {
-      for (const cb of clientClosers) cb();
+      for (const cb of clientClosers) cb(code, reason);
     });
   };
   const schedule = (ms: number, fn: () => void) => {

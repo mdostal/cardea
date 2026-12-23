@@ -27,6 +27,7 @@ import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJo
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import { organisedByAccount } from '../meetings/people.js';
+import { missingText } from '../meetings/readiness.js';
 import {
   createMeetingRunner,
   type MeetingRun,
@@ -51,6 +52,7 @@ import { openReceptionistFile, type ReceptionistStore } from '../store/reception
 import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
+import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-readiness.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
 import { openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
@@ -70,6 +72,8 @@ export interface LiveMeetingsDeps {
   installMaxConcurrent?: () => Promise<number>;
   /** Reads the memory of the machine before a meeting in a browser is joined; `hostMemory` by default. */
   memory?: MemoryProbe;
+  /** Whether a receptionist is ready for a meeting (PANT-3284); without it every join goes on unchecked. */
+  readiness?: ReadReadiness;
   /** Tells the operator on their own channels (networking mode's intro ask, PANT-2766); one fixed line. */
   notify?(slug: Slug, text: string): Promise<void>;
   /** After a networking meeting: extracts held contact drafts from its chat and transcript (PANT-2759). */
@@ -229,6 +233,25 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
+  const gates = new Map<Slug, ReadyGate>();
+  /** One receptionist's readiness check, which remembers what its operator was told. */
+  const gateOf = (slug: Slug): ReadyGate | undefined => {
+    const { readiness, notify } = deps;
+    if (readiness === undefined) return undefined;
+    let gate = gates.get(slug);
+    if (gate === undefined) {
+      gate = createReadyGate({
+        slug,
+        readiness: () => readiness(home, slug),
+        notify: notify === undefined ? undefined : (text) => notify(slug, text),
+        clock,
+        warn: (error, message) => deps.warn(slug, error, message),
+      });
+      gates.set(slug, gate);
+    }
+    return gate;
+  };
+
   const assertInstallCapacity = async (): Promise<void> => {
     const cap = await (
       deps.installMaxConcurrent ?? (async () => installMaxConcurrentMeetings(await installSettings()))
@@ -352,6 +375,12 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     let giveBack = () => {};
     try {
       giveBack = await claimSeat(joiners);
+      const ready = await gateOf(slug)?.now();
+      if (ready !== undefined && ready.missing.length > 0 && ready.whenNotReady === 'hold') {
+        throw new MeetingRefusal(
+          `${slug} is not ready, and meetings.when_not_ready is hold: ${missingText(ready)} Run cardea doctor to see how to add what is missing.`,
+        );
+      }
       const startsAt = clock.now();
       const endsAt = startsAt + settings.max_minutes * MINUTE;
       const ways = {
@@ -450,6 +479,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       names,
       clock,
       listen: settings.listen,
+      greetArrivals: settings.greet_arrivals,
       stance: intake === undefined ? settings.stance : 'host',
       ...(intake === undefined ? {} : { interview: true }),
       organises,
@@ -558,6 +588,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       onSpeech: (sessionId, speaker) => runtimeEventSink(live.bus, sessionId)({ type: 'speech', speaker }),
       admitWaitSeconds: settings.admit_wait_seconds,
       operatorWaitSeconds: settings.operator_wait_seconds,
+      rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: settings.max_minutes,
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
@@ -724,6 +755,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         if (closing !== undefined || watches.has(slug)) continue;
         const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
         try {
+          const gate = gateOf(slug);
           const watch = await openMeetingWatch({
             home,
             slug,
@@ -732,6 +764,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             bus: live.bus,
             clock,
             warn,
+            ...(gate === undefined ? {} : { ready: gate.before }),
             join(meeting, target) {
               void counted(enterInvitation(slug, meeting, target)).catch((error: unknown) =>
                 warn(error, 'a meeting that was not joined could not be recorded'),

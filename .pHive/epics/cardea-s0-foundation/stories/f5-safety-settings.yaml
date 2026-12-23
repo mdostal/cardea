@@ -2,7 +2,13 @@ id: f5-safety-settings
 epic: cardea-s0-foundation
 title: Reserved safety block, rules hash, protected recording and safety changes, no write path from the
   engine
-status: pending
+status: done
+ticket: PANT-2228
+proof:
+- apps/receptionist/test/settings/safety.test.ts
+- apps/receptionist/test/boundary/no-settings-write-from-engine.test.ts
+- apps/receptionist/test/settings/recording-protected.test.ts
+- apps/receptionist/test/boundary/no-operations-from-model.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

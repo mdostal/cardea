@@ -1,7 +1,10 @@
 id: f7-handoff-dod
 epic: cardea-s0-foundation
 title: Write the epic 2 handoff, record the source layout and check the definition of done
-status: pending
+status: done
+ticket: PANT-2250
+proof:
+- test/scripts/docs-check.test.ts
 complexity: small
 methodology: bdd
 depends_on:

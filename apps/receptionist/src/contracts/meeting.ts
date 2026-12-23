@@ -47,6 +47,8 @@ export const LeaveReasonSchema = z.enum([
   'max_minutes',
   'silent',
   'asked_to_leave',
+  /** It hosts the meeting, somebody asked to end it, and nobody objected: it ended for everybody. */
+  'asked_to_end',
   'operator',
   'handed_over',
   'not_admitted',
@@ -146,13 +148,14 @@ const mediaBase = {
    */
   onPeople: fn<(cb: (others: number) => void) => void>().optional(),
   close: fn<() => Promise<void>>(),
+  /** Pauses the room sound (D79) while an operator has taken this conversation over; absent without one. */
+  pauseRoomSound: fn<(paused: boolean) => void>().optional(),
 };
 
 /** The service transcribes and speaks (browser join, hosted bot). */
 export const TextMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('text'),
-  pauseRoomSound: fn<(paused: boolean) => void>().optional(),
   onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
   /** Duplex PCM is available only for a speech-to-speech selection. */
   pcm: fn<() => MeetingPcm>().optional(),
@@ -166,6 +169,11 @@ export const TextMeetingMediaSchema = z.object({
    * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
    */
   sendChat: fn<(text: string) => Promise<void>>().optional(),
+  /**
+   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
+   * ended. Absent where the way in cannot end a meeting.
+   */
+  canEndForAll: fn<() => Promise<boolean>>().optional(),
   /**
    * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
    * cannot notice that it is deaf.
@@ -268,6 +276,9 @@ export const POLICY_REASONS = [
   'cancelled',
 ] as const;
 export type PolicyReason = (typeof POLICY_REASONS)[number];
+
+/** The label of a voice whose name is not known. It is nobody in particular, so never a second person. */
+export const UNNAMED_SPEAKER = 'Participant';
 
 /** One isolated 24 kHz mono PCM16 input. Only final transcripts become turns. */
 export type StreamingStt = (

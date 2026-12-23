@@ -1,7 +1,11 @@
 id: f6b-untrusted-envelope
 epic: cardea-s0-foundation
 title: Return outside text only in the marked untrusted envelope with caps and stripping
-status: pending
+status: done
+ticket: PANT-2244
+proof:
+- apps/receptionist/test/control/untrusted-registry.test.ts
+- apps/receptionist/test/control/untrusted-envelope.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

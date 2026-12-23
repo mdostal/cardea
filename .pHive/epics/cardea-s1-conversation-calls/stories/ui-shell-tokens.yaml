@@ -2,7 +2,18 @@ id: ui-shell-tokens
 epic: cardea-s1-conversation-calls
 title: 'Operator UI workspace: Vite and React app shell, design tokens as CSS custom properties, base components,
   the operations and event-stream clients, and the offline test harness'
-status: pending
+status: done
+ticket: PANT-2303
+proof:
+- apps/operator-ui/e2e/smoke.spec.ts
+- apps/operator-ui/test/tokens.test.ts
+- apps/operator-ui/test/components/untrusted-text.test.tsx
+- apps/operator-ui/test/build/no-raw-html.test.ts
+- apps/operator-ui/test/build/dist-scan.test.ts
+- apps/operator-ui/test/app/shell.test.tsx
+- apps/operator-ui/test/api/client.test.ts
+- apps/operator-ui/test/api/events.test.ts
+- apps/operator-ui/test/build/e2e-skip.test.ts
 complexity: large
 methodology: bdd
 depends_on: []

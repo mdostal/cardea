@@ -62,7 +62,7 @@ export const NUMBER_STEP: WizardStep = {
   fields: [
     { name: 'number_choice', label: 'Number', kind: 'choice', required: true, choices: NUMBER_CHOICES },
     { name: 'country', label: 'Country (two letters, like US)', kind: 'text', required: false },
-    { name: 'area_code', label: 'Area code (optional)', kind: 'text', required: false },
+    { name: 'area_code', label: 'Area code', kind: 'text', required: false },
   ],
   check(answers) {
     const choice = answers.number_choice;

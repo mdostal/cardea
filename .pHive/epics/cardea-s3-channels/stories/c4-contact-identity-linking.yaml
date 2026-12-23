@@ -1,7 +1,27 @@
 id: c4-contact-identity-linking
 epic: cardea-s3-channels
 title: 'One contact across channels: links by operator approval or a pairing code, never by content'
-status: pending
+status: done
+ticket: PANT-2414
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/knowledge/contact-links/resolve.test.ts
+- apps/receptionist/test/operations/contacts-links/link.test.ts
+- apps/receptionist/test/knowledge/contact-links/contact-id-for.test.ts
+- apps/receptionist/test/operations/contacts-links/unlink.test.ts
+- apps/receptionist/test/knowledge/contact-links/history.test.ts
+- apps/receptionist/test/channels/pairing/never-by-content.test.ts
+- apps/receptionist/test/channels/pairing/off-by-default.test.ts
+- apps/receptionist/test/channels/pairing/redeem.test.ts
+- apps/receptionist/test/channels/pairing/confirm.test.ts
+- apps/receptionist/test/channels/pairing/not-a-person.test.ts
+- apps/receptionist/test/channels/pairing/refusals.test.ts
+- apps/receptionist/test/channels/pairing/limits.test.ts
+- apps/receptionist/test/channels/pairing/self-unlink.test.ts
+- apps/receptionist/test/knowledge/contact-links/remove-audit.test.ts
+- apps/receptionist/test/operations/contacts-links-surfaces.test.ts
 complexity: large
 methodology: bdd
 depends_on:

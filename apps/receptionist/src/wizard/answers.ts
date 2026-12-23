@@ -112,7 +112,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     joinMeetingsStep(false),
     IDENTITY_STEP,
     TYPE_STEP,
-    ...SETUP_CHOICES.map(choiceHeader),
+    ...SETUP_CHOICES.map((choice) => choiceHeader(choice)),
     stackHeader([]),
     STORAGE_STEP,
     SCREENING_STEP,
@@ -250,7 +250,10 @@ export function parseAnswers(
     secrets.set(name, readSecretFile(source, key, target, position));
   }
 
-  checkRequired(source, opts.registry, answers, secrets, { mnemosyneSpaces: opts.mnemosyneSpaces === true });
+  checkRequired(source, opts.registry, answers, secrets, {
+    scripted: true,
+    mnemosyneSpaces: opts.mnemosyneSpaces === true,
+  });
   return { answers, secrets };
 }
 

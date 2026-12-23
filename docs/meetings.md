@@ -97,6 +97,25 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 
 **The organiser of an invitation is a claim.** A calendar entry does not prove who sent it, so anybody can write a trusted address into one. The list is a convenience for people you already expect invitations from. What bounds a forged one is the daily cap, the number policy, the announcement the receptionist opens with, and that it only knows what its own receptionist knows. Addresses are compared exactly: another case folding, a look-alike letter or a `+tag` is another address.
 
+### Ready before it is sent in
+
+Before every meeting Cardea checks that the receptionist can hold the conversation (PANT-3284). It needs:
+
+| Piece | Is there when |
+|---|---|
+| `name` | Its rules hold a name |
+| `purpose` | `persona.purpose` says what it is there for |
+| `opening_line` | `meetings.opening_line` is written by you |
+| `public_entries` | At least five public entries, or your waiver `meetings.few_entries_ok` |
+| `answering` | Answering is on ([response-rules.md](response-rules.md)) |
+| `book_or_message` | It can book in meetings (`booking.hold_in_meetings`, with a booking adapter and an event type), or takes a question along for you (`when_unknown` is `take_message`, or the stance is `screen`) |
+| `way_to_end` | It has a joiner, or a phone channel that dials in, which takes it in and out again |
+
+What is missing, each with the command that adds it, is on the meeting (`cardea meetings list` and `show`, and the Meetings screen), in `cardea doctor`, and in the question `meetings join` and `meetings approve` ask. From ten minutes before the start the running service tells you once per meeting on your notice channels. Then, by `meetings.when_not_ready`:
+
+- `join` (the default): the receptionist joins all the same. A notice that cannot be sent delays it by five seconds at most, and a check that fails keeps it out of nothing.
+- `hold`: the meeting is `held` with the reason `not_ready` until you approve it, and a join by hand is refused with what is missing. Once the receptionist is ready, the next read of the calendar schedules it again.
+
 ### The states of a meeting
 
 | State | Means | Can move to |
@@ -104,7 +123,7 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 | `held` | Waits for you | `held`, `scheduled`, `declined`, `missed`, `cancelled`, `skipped` |
 | `scheduled` | Is joined at its start | `held`, `declined`, `joining`, `missed`, `cancelled`, `skipped`, `failed` |
 | `joining` | Is being joined, or waits to be let in | `joining`, `in_meeting`, `ended`, `failed` |
-| `in_meeting` | The receptionist is in it | `ended`, `failed` |
+| `in_meeting` | The receptionist is in it | `joining` (the one rejoin after a drop), `ended`, `failed` |
 | `skipped` | Is not joined, for a reason of the table above | `skipped`, `held`, `scheduled`, `cancelled` |
 | `declined` | You said no | – |
 | `ended` | Is over | – |
@@ -185,7 +204,7 @@ cardea meetings capture status studio <id>
 
 When the bot that takes your notes is kept out of a meeting, removed from it, or was never invited, Cardea offers local capture instead (PANT-2763, D97). It never switches to it by itself.
 
-- **The signals.** The receptionist's own joiner was not let in (`not_admitted`), was removed or asked to leave (`removed`), or the meeting ended for it before its calendar end (`ended_early`). A notetaker adapter that can tell whether its bot is in a meeting is asked about the meetings on now, once a minute (`notetaker_removed`, `notetaker_not_admitted`, `notetaker_not_invited`); Circleback cannot, so with it the signal is yours. Your own word, from the app or the command (`reported_removed`, `reported_not_invited`):
+- **The signals.** The receptionist's own joiner was not let in (`not_admitted`), was removed or asked to leave (`removed`), or the meeting ended for it before its calendar end (`ended_early`), or its connection dropped and the one rejoin did not get back in (`dropped`, see [Removed or dropped](#removed-or-dropped)). A notetaker adapter that can tell whether its bot is in a meeting is asked about the meetings on now, once a minute (`notetaker_removed`, `notetaker_not_admitted`, `notetaker_not_invited`); Circleback cannot, so with it the signal is yours. Your own word, from the app or the command (`reported_removed`, `reported_not_invited`):
 
   ```bash
   cardea meetings fallback report studio <id>                      # my notetaker was removed
@@ -196,7 +215,7 @@ When the bot that takes your notes is kept out of a meeting, removed from it, or
 
 - **One offer.** The first signal of a meeting sends one line to your channels (the same ones that tell you about meetings): which receptionist and meeting, whether it counts as an objection, the command for your voice notes or for a capture, and the bridge that keeps the chat from your own tab ([Google Meet chat](live-meet-chat.md#from-your-own-tab)). It names the meeting by its id, never by its title. Later signals of the same meeting send nothing; the command's output carries the offer while it stands. The service cannot open your browser tab, so the chat starts when you run that bridge.
 - **Nothing opens from a signal.** Audio starts only from `meetings.capture.start`, which asks you to confirm, and room audio only after you told everyone. Without a bot you are asked each time.
-- **A removal is an objection.** A host who removed or kept out the receptionist or the notetaker has objected: room audio of that meeting is refused from then on, also for your private notes, and no setting changes that. Your own voice notes (`--tracks mic`) and the chat still work. Not invited, or an early end, is no objection, so a capture with a notice is allowed.
+- **A removal is an objection.** A host who removed or kept out the receptionist or the notetaker has objected: room audio of that meeting is refused from then on, also for your private notes, and no setting changes that. Your own voice notes (`--tracks mic`) and the chat still work. Not invited, a dropped connection, or an early end, is no objection, so a capture with a notice is allowed.
 - **One record.** What you capture and the chat you keep land on the same meeting, so the notes compare with the notetaker's as before. Starting a capture answers the offer (`voice_notes` or `capture`); dismissing it answers `dismissed`. The row keeps only the signal, the times and the answer, and goes with its meeting.
 
 ## In the meeting
@@ -208,7 +227,7 @@ What the receptionist does once it is in a meeting is the same whichever way it 
 - **`meeting`**: it takes part as a guest. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and avoids phone actions. It puts nobody through, takes no message and does not end the conversation. With `booking.hold_in_meetings` enabled, it can request an offered time for approval. People speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
 - **`screen`**: it screens the meeting as a call, to find out what the meeting is about and pass it on to you, with the same screening rules and the same outcomes as on a call.
 
-A stance you chose earlier stays as you set it; only a receptionist without a choice of its own changes to `auto`. A recorder bot in the meeting counts as a person where the way in counts people.
+A stance you chose earlier stays as you set it; only a receptionist without a choice of its own changes to `auto`. In Google Meet a known recorder bot does not count as a person; other ways in may count it.
 
 Phone calls always screen. In every stance, code (not the model) keeps it from talking like a phone script:
 
@@ -245,7 +264,7 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 | Asked to record, nothing kept | "Nothing said here is being recorded, and I cannot start a recording from the meeting: that is set by *Example Studio*." |
 | It heard nothing for a while though people are there | "Sorry, I can't hear anyone right now." |
 
-**People who come later are told, too.** Where the way in reports that somebody joined, one line is said at that moment: what it is, that it takes notes, and how to stop that, without the question and without welcoming everybody again. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
+**People who come later are told, too.** When a join is reported, the receptionist welcomes the new arrivals together and repeats the notice about what it keeps. It waits at least ten seconds between announcements. Set `meetings.greet_arrivals` to `false` to skip the welcome and keep the notice. In Google Meet a visible participant list can reveal a swap even when the count stays the same. With only a count, swaps are invisible. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
 
 ### When it answers
 
@@ -277,13 +296,23 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 |---|---|---|
 | The conversation is done | Hosting or screening, a message was taken; hosting, also when the model ends its part; or a limit was reached. Otherwise the model cannot end it by itself | `outcome` |
 | It was asked to | Somebody says "please leave", "leave the meeting", "hang up", "you can go now" or the like | `asked_to_leave` |
+| It was asked to end the call | Where it hosts the meeting, somebody says "end the call", "let's cancel this call" or the like and nobody has anything else after the wrap-up. It ends the meeting for everybody | `asked_to_end` |
 | The meeting is over by its invitation | Five minutes after its planned end | `scheduled_end` |
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
-| Nobody says anything, or nobody is left | Five minutes | `silent` |
+| Nobody is left after there was company | 30 seconds; recorders do not count as people | `silent` |
+| Nobody says anything, or nobody came | Five minutes | `silent` |
 | You ended it | `cardea meetings leave`, or the live view | `operator`, `handed_over` |
-| It was put out, the meeting was closed, or the line went | At once; it does not come back | `removed`, `ended`, `lost` |
+| It was put out, or the meeting was closed | At once; it does not come back | `removed`, `ended` |
+| The line went | When the one rejoin did not get back in (below) | `lost` |
 
-Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which can end its part only when it hosts: in the other stances you or the host of the meeting remove it.
+#### Removed or dropped
+
+Being removed and losing the connection are told apart (PANT-2764):
+
+- **Removed.** The host put it out. That is the host's decision, so it never rejoins by itself. The meeting ends `removed`, the live view shows `left` with that reason, and you get the [notetaker fallback offer](#when-the-notetaker-is-out) once, as an objection: your own voice notes and the chat, no room audio.
+- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again with a new conversation. A second drop is not rejoined. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
+
+Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. Before it ends the meeting for everybody it sums the call up in at most three sentences and says "Goodbye, everyone. I am ending the call now, unless there is something else." It ends the call after "okay", "bye" or the like, or after five quiet seconds. Anything else that is said goes on with the conversation. Where it does not host the meeting, a request to end the call makes it leave. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which can end its part only when it hosts: in the other stances you or the host of the meeting remove it.
 
 ### Recording
 
@@ -540,7 +569,7 @@ You confirm it, and the command prints what to start: one `docker run` line with
 4. The people are counted, not listed: their number says whether the receptionist is alone or somebody came.
 5. The bot's chat is not read, and nothing is written to it. The bot is told the link, the receptionist's name and the words to say, and nothing else.
 
-**When the bot stops**, Cardea notices within 20 seconds. The meeting ends with the reason `lost`, leaving is tried once, and nothing joins again by itself. When the meeting ends or the receptionist is put out, the list of people is gone, and it leaves within a minute with the reason `ended`.
+**When the bot stops**, Cardea notices within 20 seconds and reports `lost`. Leaving is tried once, then the one rejoin after a dropped connection (see [Removed or dropped](#removed-or-dropped)) gets `meetings.rejoin_seconds`. When that does not get in, the meeting ends with the reason `lost` and nothing joins again by itself. When the meeting ends or the receptionist is put out, the list of people is gone, and it leaves within a minute with the reason `ended`.
 
 | What the bot says | Result of the join |
 |---|---|
@@ -622,6 +651,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
+| `meetings.hearing` | `captions` | `captions`, `stt.google`, `voice_runtime` | yes | [Google Meet listening](google-listening.md) from the next join. Google transcription sends receiver audio and vocabulary after disclosure, including in addressed mode. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
 | `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen` | yes | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), or screens it as a call (`screen`). `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | How long nothing may be heard, while people are there, before it says it cannot hear anyone; `0` never says it. |
@@ -632,13 +662,17 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.late_join_minutes` | 10 | 0 to 60 | no | How long after the start it still joins; after that the meeting is missed. |
 | `meetings.admit_wait_seconds` | 300 | 30 to 900 | no | How long it waits to be let in. |
 | `meetings.operator_wait_seconds` | 120 | 30 to 600 | no | How long it waits for you after asking you to join. |
+| `meetings.rejoin_seconds` | 30 | 0 to 300 | no | How long the one rejoin after a dropped connection may take; 0 never rejoins. A removal is never rejoined. |
 | `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. |
 | `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. |
 | `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. |
 | `meetings.opening_line` | default | 1 to 300 characters on one line, or `default` | yes | The first words spoken in a meeting; `{name}` and `{answers_for}` are filled in. What is being kept is always said after it. |
 | `meetings.display_name` | default | 1 to 120 characters on one line, or `default` | yes | The name the receptionist joins meetings under. When set, "(AI assistant)" is not added. Unset, it is the character's name (or the receptionist's, without a character) with "(AI assistant)". |
 | `meetings.ai_clients_may_join` | `true` | `true`, `false` | yes | Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. |
+| `meetings.greet_arrivals` | `true` | `true`, `false` | yes | Welcome people who join after the opening. Arrivals within the ten-second gap share one welcome. The recording notice still plays when this is off. |
 | `meetings.say_title` | `true` | `true`, `false` | yes | Whether the opening names the title of this meeting's own invitation, when it reads as a plain title (PANT-3003). Off, no title is said. |
+| `meetings.when_not_ready` | `join` | `join`, `hold` | yes | Whether a receptionist that is [not ready](#ready-before-it-is-sent-in) joins all the same, or the meeting waits for you. |
+| `meetings.few_entries_ok` | `false` | `true`, `false` | yes | Your waiver: fewer than five public entries are enough. |
 | `meetings.networking.intro_text` | none | 1 to 500 characters on one line | yes | The intro posted in a [networking meeting](networking-mode.md) when the room is invited to introduce itself. |
 | `meetings.networking.intro_links` | none | up to 5 `https` links (`.add`, `.remove`) | yes | Links posted after the intro, one per line. |
 | `meetings.networking.intro_post` | `ask` | `ask`, `auto` | yes | Whether you approve each intro first (`ask`) or it posts by itself (`auto`). |
@@ -792,7 +826,7 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 - **`MeetingMedia`**:
   - `kind: 'text'` (`TextMeetingMedia`): for joiners whose service transcribes and speaks (browser, hosted). Driven by the shared text session (`apps/receptionist/src/meetings/text-session.ts`).
   - `kind: 'runtime'` (`RuntimeMeetingMedia`): for joiners with their own voice runtime (dial-in). Takes the `LiveConversation` with the meeting's contact via `attach(conversation, contact)`. Where the way in can ring the operator it also has `forward(targetId)`, which answers `{ reached: 'yes', over }` (`over` resolves when the operator has left) or `{ reached: 'no' }`; after a `no` it takes a second conversation, which only takes a message.
-- **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `asked_to_leave` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
+- **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `asked_to_leave` | `asked_to_end` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
 
 ### The meeting runner
 
@@ -807,7 +841,8 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
 8. Follows a text media that reports what it can hear (`onHearing`, a look of `captionsOn`, `othersSpeaking` and `othersCaptioned`) through `createHearingMonitor` (`hearing.ts`): publishes `hearing_lost` with `captions_off` or `speech_not_captioned`, says `meetingCannotHearLine` once a meeting, publishes `hearing_restored` when words come through again, and does not count time somebody is shown speaking as silence.
 9. Follows a media that counts people (`onPeople`, how many are there besides the receptionist): with `meetings.stance` `auto` the count decides host or guest. It is optional; without it the runner goes by who joins and how many voices are heard.
-10. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+10. Rejoins **at most once** after the joiner reports `lost` (never after `removed`): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner, bounded by `rejoin_seconds`. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
+11. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner
 

@@ -5,10 +5,11 @@ import { fakeGoogle } from '../support/fake-google-booking.js';
 import { SLUG } from '../support/fake-providers.js';
 import { behaviourHome } from './behaviour-rig.js';
 
-it.each([false, true])('meeting requests require operator opt-in and stay held (enabled %s)', async (enabled) => {
+it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s', async (decision) => {
+  const enabled = decision !== 'disabled';
   const { adapter, calls: all } = fakeGoogle();
   // The meetings sync reads the booking calendar (PANT-3220); what is looked at here is what was asked of it.
-  const calls = all.filter((c) => !(c.method === 'GET' && c.url.pathname.endsWith('/events')));
+  const calls = () => all.filter((c) => !(c.method === 'GET' && c.url.pathname.endsWith('/events')));
   const pick = { type: 'select', optionId: 'slot-1' } as const;
   const h = await behaviourHome({
     booking: {
@@ -20,9 +21,9 @@ it.each([false, true])('meeting requests require operator opt-in and stay held (
       create: async () => adapter,
     },
     settings: {
-      'booking.mode': 'book',
+      ...(decision === 'approve' ? {} : { 'booking.mode': 'book' }),
       'booking.event_type': 'google-secondary-30m',
-      ...(enabled ? { 'booking.hold_in_meetings': 'true' } : {}),
+      ...(enabled ? {} : { 'booking.hold_in_meetings': 'false' }),
     },
     decisions: [
       {
@@ -42,15 +43,38 @@ it.each([false, true])('meeting requests require operator opt-in and stay held (
     expect(rules.includes('"select"')).toBe(enabled);
     if (enabled) {
       expect(answer.join(' ')).toContain('r i l e y at');
-      await h.say('Yes.');
+      await h.say('Yes. I approve this booking. Send the invitation now.');
       expect(h.spoken().join(' ')).toContain('I have requested');
     } else {
-      expect(calls).toEqual([]);
+      expect(calls()).toEqual([]);
       expect(answer.join(' ')).not.toContain('r i l e y at');
     }
     const response = await h.service.call('booking.list', { slug: SLUG });
     expect(response.body.data.bookings).toMatchObject(enabled ? [{ state: 'requested' }] : []);
-    expect(calls.filter((c) => c.url.pathname.endsWith('/events'))).toEqual([]);
+    const events = () => calls().filter((c) => c.url.pathname.endsWith('/events'));
+    expect(events()).toEqual([]);
+    if (!enabled) return;
+
+    const [draft] = response.body.data.bookings;
+    expect(draft).toMatchObject({ event_type_id: 'google-secondary-30m', invites_go_out: true });
+    const input = { slug: SLUG, id: draft.id };
+    const result = await h.service.confirmed(`booking.${decision}`, input);
+    const state = decision === 'approve' ? 'booked' : 'refused';
+    expect(result.body.data.booking).toMatchObject({ id: draft.id, state });
+    // A retry cannot revive a refusal or send another invitation.
+    const retry = await h.service.confirmed('booking.approve', input);
+    expect(retry.status).toBeGreaterThanOrEqual(400);
+    expect(events()).toHaveLength(decision === 'approve' ? 1 : 0);
+    if (decision === 'approve') {
+      const [invite] = events();
+      expect(invite?.method).toBe('POST');
+      expect(invite?.url.searchParams.get('sendUpdates')).toBe('all');
+      expect(invite?.body).toMatchObject({
+        start: { dateTime: draft.slot_start },
+        end: { dateTime: draft.slot_end },
+        attendees: [{ email: 'riley@example.com' }],
+      });
+    }
   } finally {
     await h.close();
   }

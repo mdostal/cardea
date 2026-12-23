@@ -42,7 +42,7 @@ A change that lets callers hear more needs a person at the terminal: the first a
 
 ## What happens on a turn
 
-1. Code takes the caller's latest words (the first 300 characters), drops words that name no subject ("what", "your"), and searches the public entries with the rest as plain words.
+1. Code takes the caller's latest words (the first 300 characters), drops words that name no subject ("what", "your"), and searches the public entries with the rest as plain words. A question that names no subject at all ("what do you do?") brings the public entries that say most about the company instead: those about the company first, then offers, then questions and answers.
 2. Entries of a kind in `sources` are kept, at most `max_entries_per_turn` and 2,000 characters in all.
 3. Each is added to the model's context as a `memory` part, `knowledge entry: <title>` and the text: data, never rules. They are there for that turn only.
 4. The reply goes through the output guard as always, with the never-say phrases added.

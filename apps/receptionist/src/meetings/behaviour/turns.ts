@@ -63,6 +63,12 @@ export function isFragment(text: string, { receptionistName, asked }: FragmentCo
   return content.length < SHORT_WORDS && asked === undefined;
 }
 
+/** "Stop.", "wait a second", "sorry": said to somebody who is talking, so that they stop. */
+const HALT = /\b(?:stop|wait|hold|pause|enough|quiet|no|nope|sorry|excuse)\b/;
+
+/** True when a few words ask whoever is talking to stop, although they get no reply of their own. */
+export const asksToHalt = (text: string): boolean => HALT.test(plain(text));
+
 const RECORD = /\b(?:record|records|recorded|recording|recordings|tape|taping)\b/;
 /** A request to record: "record our voices", "please start recording", "I want you to record this". */
 const RECORD_REQUEST =

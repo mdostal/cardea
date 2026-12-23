@@ -2,7 +2,16 @@ id: s1-contracts
 epic: cardea-s1-conversation-calls
 title: 'Contracts: LlmAdapter, Action and TurnDecision in the engine; channel, voice runtime, numbers, screening
   and outcome types in the application'
-status: pending
+status: done
+ticket: PANT-2283
+proof:
+- packages/conversation/test/contracts/action-schema.test.ts
+- packages/conversation/test/contracts/decision-schema.test.ts
+- packages/conversation/test/contracts/llm-types.test.ts
+- packages/conversation/test/boundary.test.ts
+- apps/receptionist/test/contracts/contracts-compile.test.ts
+- apps/receptionist/test/contracts/contact-id.test.ts
+- packages/conversation/test/contracts/seam.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

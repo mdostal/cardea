@@ -1,7 +1,10 @@
 id: f6-settings-wizard-cmd
 epic: cardea-s0-foundation
 title: 'settings wizard command: reconfigure one capability'
-status: pending
+status: done
+ticket: PANT-2237
+proof:
+- apps/receptionist/test/wizard/apply.test.ts
 complexity: small
 methodology: bdd
 depends_on:

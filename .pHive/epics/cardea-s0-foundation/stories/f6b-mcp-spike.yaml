@@ -1,7 +1,10 @@
 id: f6b-mcp-spike
 epic: cardea-s0-foundation
 title: Spike the MCP TypeScript SDK on Fastify 5 and record the v2 or v1 decision
-status: pending
+status: done
+ticket: PANT-2239
+proof:
+- apps/receptionist/test/control/mcp-sdk.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

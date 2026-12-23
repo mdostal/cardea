@@ -1,7 +1,11 @@
 id: f0-health-node-check
 epic: cardea-s0-foundation
 title: Start the operator service with GET /health and the Node version check
-status: pending
+status: done
+ticket: PANT-2198
+proof:
+- apps/receptionist/test/cli/node-version.test.ts
+- apps/receptionist/test/http/health.test.ts
 complexity: small
 methodology: bdd
 depends_on:

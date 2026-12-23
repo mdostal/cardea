@@ -1,6 +1,6 @@
 # Booking an appointment on a call
 
-A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meetings can only take requests for approval when you opt in.
+A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meeting participants can request a time by default (D95). Confirming an email address leaves a draft under Meetings. Only operator approval creates an event and sends invitations. Refusing the draft does neither.
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
@@ -25,7 +25,7 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
-| `booking.hold_in_meetings` | `false` | Allow screened meeting participants to request a time for approval. Requires booking to be on. Even in `book` mode a meeting cannot send a link or book immediately, since several people can speak. Change this at the terminal. |
+| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. Even in `book` mode a meeting cannot send a link or book immediately, since several people can speak. Change this at the terminal. |
 | `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
 | `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 

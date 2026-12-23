@@ -1,0 +1,15 @@
+id: m6-provenance
+epic: cardea-s5-caller-memory
+title: "Caller memory stores how sure we are of the caller, and who said what"
+status: done
+ticket: PANT-2591
+proof:
+- apps/receptionist/test/calls-store/write-once.test.ts
+- apps/receptionist/test/calls/write-once.test.ts
+- apps/receptionist/test/events-store/write-once.test.ts
+- packages/conversation/test/memory-conformance.test.ts
+description: |
+  Shipped as PANT-2591 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2591, pass in scripts/verify."

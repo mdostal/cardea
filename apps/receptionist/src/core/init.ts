@@ -833,8 +833,8 @@ const records = createCallRecordsService();
  */
 export const closeCoreStores = (home: HomePath): Promise<void> => records.close(home);
 
-/** The `doctor` findings about public knowledge. */
-export const { publicKnowledgeFindings } = records;
+/** The `doctor` findings about public knowledge, and what a caller can hear from one receptionist. */
+export const { publicKnowledgeFindings, publicKnowledge } = records;
 
 /**
  * The registry, call-record and public-knowledge functions of `ctx.services`. `initInstance` and `createReceptionist`

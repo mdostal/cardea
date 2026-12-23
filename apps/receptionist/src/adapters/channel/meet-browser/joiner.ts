@@ -304,8 +304,8 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
     abilities: Object.freeze({ can_wait: true, labels_speakers: true, reports_participants: true }),
     canJoin,
     join,
-    async leave(meetingId) {
-      await Promise.all([open.get(meetingId)?.(), deps.meet?.leave(meetingId)]);
+    async leave(meetingId, reason) {
+      await Promise.all([open.get(meetingId)?.(), deps.meet?.leave(meetingId, reason)]);
     },
     async dispose() {
       await Promise.all([deps.meet?.dispose(), ...[...open.values()].map((leave) => leave())]);

@@ -14,6 +14,7 @@ import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
 import { guestConfirmation, guestKey } from '../../meetings/admission.js';
 import { joinFixOf } from '../../meetings/join-fixes.js';
+import { type MissingPiece, READY_PIECES } from '../../meetings/readiness.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
 import { HAND_JOIN_MAX, type HandWay, handJoinConfirmation, maskedWay, readHandJoin } from '../../meetings/ways.js';
 import { RefusedOperationError } from '../registry.js';
@@ -64,11 +65,37 @@ const meetingFields = {
   way_in: z.enum(['link', 'dial_in', 'both', 'none']),
   /** The joiner that was tried last. */
   joiner: z.string().nullable(),
+  /** What the receptionist still lacks for this meeting, before it is over; empty when it is ready. */
+  missing: z.array(z.strictObject({ piece: z.enum(READY_PIECES), says: z.string(), fix: z.string() })),
   title: outside(),
   organiser: outside(),
 };
 
-const row = (slug: string) => (meeting: StoredMeeting) => ({
+const AHEAD: readonly StoredMeeting['state'][] = ['held', 'scheduled', 'joining'];
+
+/** What `slug` still lacks, when one of `meetings` is still to come; a check that fails hides no meeting. */
+async function missingFor(
+  ctx: OperationContext,
+  slug: Parameters<MeetingsServices['list']>[1],
+  meetings: readonly StoredMeeting[],
+): Promise<MissingPiece[]> {
+  if (!meetings.some(({ state }) => AHEAD.includes(state))) return [];
+  const found = await meetingsOf(ctx)
+    .readiness?.(ctx.home, slug)
+    .catch(() => undefined);
+  return found?.missing ?? [];
+}
+
+/** The same for the person about to send it in; nothing when it is ready. */
+async function readyPreview(ctx: OperationContext, slug: Parameters<MeetingsServices['list']>[1]): Promise<string> {
+  const found = await ctx.services.meetings?.readiness?.(ctx.home, slug).catch(() => undefined);
+  if (found === undefined || found.missing.length === 0) return '';
+  return [`${slug} is not ready for a meeting:`, ...found.missing.map(({ says, fix }) => `- ${says} ${fix}`)].join(
+    '\n',
+  );
+}
+
+const row = (slug: string, missing: readonly MissingPiece[]) => (meeting: StoredMeeting) => ({
   id: meeting.id,
   origin: meeting.origin,
   starts_at: meeting.startsAt,
@@ -79,6 +106,7 @@ const row = (slug: string) => (meeting: StoredMeeting) => ({
   platform: meeting.platform,
   way_in: meeting.wayIn,
   joiner: meeting.joinerId,
+  missing: AHEAD.includes(meeting.state) ? missing.map((piece) => ({ ...piece })) : [],
   title: meeting.title ?? null,
   organiser: meeting.organiser ?? null,
 });
@@ -98,7 +126,8 @@ export const meetingsListOperation: Operation<typeof listInput, typeof listOutpu
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, limit }) {
-    return { meetings: (await meetingsOf(ctx).list(ctx.home, slug, limit)).map(row(slug)) };
+    const meetings = await meetingsOf(ctx).list(ctx.home, slug, limit);
+    return { meetings: meetings.map(row(slug, await missingFor(ctx, slug, meetings))) };
   },
 };
 
@@ -133,7 +162,8 @@ export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput
     const found = await meetingsOf(ctx).show(ctx.home, slug, id);
     if (found === undefined) throw noSuchMeeting(slug);
     const { meeting, history, target } = found;
-    return { meeting: { ...row(slug)(meeting), ...maskedWay(meeting.platform, target), history } };
+    const missing = await missingFor(ctx, slug, [meeting]);
+    return { meeting: { ...row(slug, missing)(meeting), ...maskedWay(meeting.platform, target), history } };
   },
 };
 
@@ -200,6 +230,7 @@ export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionO
   confirm: {
     required: () => true,
     describe: ({ slug, id }) => `Have ${slug} join meeting ${id} at its start.`,
+    preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
   async handler(ctx, { slug, id }) {
@@ -257,6 +288,7 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
   confirm: {
     required: () => true,
     describe: ({ slug, way_in }) => handJoinConfirmation(slug, readHandJoin(way_in)),
+    preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
   async handler(ctx, { slug, way_in, intake }) {

@@ -1,7 +1,14 @@
 id: j3-meeting-settings
 epic: cardea-s2-meetings
 title: 'Meeting settings: the block, its defaults and its protected keys'
-status: pending
+status: done
+ticket: PANT-2491
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
+- apps/receptionist/test/settings/meetings-schema.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

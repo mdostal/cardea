@@ -1,7 +1,21 @@
 id: j3-meeting-join-contract
 epic: cardea-s2-meetings
 title: Meeting-join contract, conformance suite and the meeting runner
-status: pending
+status: done
+ticket: PANT-2489
+proof:
+- apps/receptionist/test/conformance/meeting-join.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/meetings/runner.order.test.ts
+- apps/receptionist/test/meetings/runner.wait.test.ts
+- apps/receptionist/test/meetings/runner.announce.test.ts
+- apps/receptionist/test/meetings/contact.test.ts
+- apps/receptionist/test/meetings/runner.events.test.ts
+- apps/receptionist/test/boundary/engine-has-no-meetings.test.ts
+- apps/receptionist/test/meetings/text-session.test.ts
+- apps/receptionist/test/meetings/runner.attach.test.ts
 complexity: large
 methodology: bdd
 depends_on: []
