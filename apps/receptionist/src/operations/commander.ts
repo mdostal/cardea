@@ -13,6 +13,7 @@ import { untrustedPaths } from '../control/untrusted.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
+import { parseStrictYaml } from '../wizard/answers.js';
 import { loadAnswersFile } from '../wizard/answers-file.js';
 import { createOperationContext } from './context.js';
 import { isScriptable, OperationError } from './registry.js';
@@ -120,7 +121,7 @@ export interface CommandArgumentSpec {
    * `{ name, text }` (the file's base name and its content), so the operation never opens a path on the
    * machine that runs it.
    */
-  read?: 'text-file';
+  read?: 'text-file' | 'yaml-input';
   /** Maximum file size in bytes when `read` is `text-file` (default 4 MB). */
   maxBytes?: number;
 }
@@ -256,7 +257,9 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
     const runtime = runtimes.get(root(self));
     if (runtime === undefined)
       throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
-    const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean; answers?: string }>();
+    const opts = wrapped.confirm?.batch
+      ? self.optsWithGlobals()
+      : self.opts<{ home?: string; json?: boolean; yes?: boolean; answers?: string }>();
     const switched = instead !== undefined && self.getOptionValue(instead.attributeName()) === true;
     const operation = switched && spec.instead !== undefined ? spec.instead.operation : wrapped;
     const untrusted = untrustedPaths(operation.output)
@@ -265,8 +268,17 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
     let input: Record<string, unknown> = {};
     try {
       (spec.arguments ?? []).forEach((arg, i) => {
-        if (args[i] !== undefined)
-          input[arg.field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i], arg.maxBytes) : args[i];
+        if (args[i] === undefined) return;
+        if (arg.read === 'yaml-input') {
+          const file = textFile(arg.name, args[i], arg.maxBytes);
+          try {
+            input = wrapped.input.parse(parseStrictYaml(file.text, file.name)) as Record<string, unknown>;
+          } catch {
+            throw new OperationError('Invalid setup file. Check the YAML and setup fields.');
+          }
+          return;
+        }
+        input[arg.field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i], arg.maxBytes) : args[i];
       });
       for (const { option, field, read } of options) {
         const value = opts[option.attributeName() as keyof typeof opts];
@@ -316,11 +328,11 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         ? 'prompt'
         : await confirmation(operation, input, opts.yes === true, runtime, home);
       // Protected values an operation needs are typed now, after the confirmation, at this terminal only.
-      if (operation.terminalSecrets !== undefined && secrets === undefined) {
+      if ((operation.terminalSecrets || operation.confirm?.batch) && secrets === undefined) {
         const parsed = operation.input.safeParse(input);
         if (parsed.success) {
           await runTerminalSetup(operation, parsed.data, runtime, home);
-          secrets = await askTerminalSecrets(operation, parsed.data, runtime);
+          secrets = await askTerminalSecrets(operation, parsed.data, runtime, home);
         }
       }
       const ctx = createOperationContext({
@@ -487,8 +499,17 @@ export async function askTerminalSecrets(
   operation: AnyOperation,
   input: unknown,
   runtime: CliRuntime,
+  home: HomePath,
 ): Promise<ReadonlyMap<string, Secret>> {
-  const fields = operation.terminalSecrets?.(input, runtime.services) ?? [];
+  const batch = await operation.confirm?.batch?.({ home, services: runtime.services }, input);
+  if (batch) {
+    if (!runtime.isTerminal || !runtime.ask) throw new OperationError('Setup needs a person at the terminal.');
+    for (const change of batch.decisions) {
+      const answer = await runtime.ask(`${change} Type yes to confirm: `);
+      if (answer.trim().toLowerCase() !== 'yes') throw new OperationError('Cancelled. Nothing changed.');
+    }
+  }
+  const fields = batch?.fields ?? operation.terminalSecrets?.(input, runtime.services) ?? [];
   const secrets = new Map<string, Secret>();
   if (fields.length === 0 || runtime.isTerminal !== true || runtime.askSecret === undefined) return secrets;
   const help = operation.terminalHelp?.(input, runtime.services);
@@ -517,6 +538,12 @@ async function confirmation(
   // An invalid input fails in invoke with the field errors.
   if (!parsed.success || !confirm.required(parsed.data)) return undefined;
   let description = confirm.describe(parsed.data);
+  if (confirm.batch) {
+    if (!runtime.isTerminal || yes) throw new OperationError('Setup needs a person at the terminal.');
+    const review = await confirm.batch({ home, services: runtime.services }, parsed.data);
+    runtime.stdout(`${review.summary}\n`);
+    description = 'Apply the reviewed setup?';
+  }
   if (confirm.preview !== undefined) {
     const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
     const preview = await confirm.preview(ctx, parsed.data);

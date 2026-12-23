@@ -185,6 +185,7 @@
   { "method": "POST", "url": "/api/v1/operations/settings.set" },
   { "method": "POST", "url": "/api/v1/operations/settings.show" },
   { "method": "POST", "url": "/api/v1/operations/settings.wizard" },
+  { "method": "POST", "url": "/api/v1/operations/setup.apply" },
   { "method": "POST", "url": "/api/v1/operations/setup.chrome" },
   { "method": "POST", "url": "/api/v1/operations/status.get" },
   { "method": "POST", "url": "/api/v1/operations/storage.backup" },

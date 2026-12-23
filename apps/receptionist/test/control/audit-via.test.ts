@@ -78,6 +78,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
     output: { slug: 'studio', recovered: false, next: 'cardea start' },
   },
+  'setup.apply': {
+    input: { slug: 'studio', answers: {} },
+    output: { slug: 'studio', changed: false, summary: 'No changes.' },
+  },
   'scenario.apply': {
     input: { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
     output: { next: 'cardea receptionist list' },

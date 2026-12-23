@@ -234,6 +234,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Scenario validation uses the meeting fields only, before queuing the batch.
       join('operations', 'ops', 'scenario.ts'),
       join('operations', 'ops', 'settings.ts'),
+      // Previews the proposed seed before creation. No stored recording policy is read.
+      join('operations', 'ops', 'setup-apply.ts'),
       join('phone', 'meeting-dial.ts'),
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),

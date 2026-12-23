@@ -728,6 +728,13 @@ export const settingsDocument = z.strictObject({
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
+export interface ScriptedChoices {
+  meetings?: SettingsDocument['meetings'];
+  booking?: z.infer<typeof booking>;
+  level?: SettingsDocument['level'];
+  may_respond?: boolean;
+}
+
 export type AdapterChoice = z.infer<typeof adapterChoice>;
 export type ChannelEntry = z.infer<typeof channelEntry>;
 

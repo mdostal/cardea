@@ -175,6 +175,7 @@ import {
   repliesExpireDaysOf,
   retentionOf,
   roomSoundOf,
+  type ScriptedChoices,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
@@ -301,6 +302,7 @@ function withInvitations(
 
 /** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
 export interface SeedChoices {
+  scripted?: ScriptedChoices;
   brainModel?: string;
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean };
@@ -336,7 +338,7 @@ export interface SeedInput {
 }
 
 /** The preset document with setup's choices on top, and one audit row per choice that differs from the preset. */
-function withChoices(
+export function withChoices(
   preset: SettingsDocument,
   receptionistId: string,
   choices: SeedChoices,
@@ -384,11 +386,31 @@ function withChoices(
   }
   if (choices.booking) {
     document = { ...document, booking: choices.booking };
-    for (const key of Object.keys(choices.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'booking.' + key });
+    for (const key of Object.keys(choices.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `booking.${key}` });
   }
   const invites = withInvitations(document, choices.invitations);
   document = invites.document;
   for (const changed of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, ...changed });
+  const setup = choices.scripted;
+  if (setup) {
+    if (setup.meetings) {
+      document = { ...document, meetings: { ...document.meetings, ...setup.meetings } };
+      for (const key of Object.keys(setup.meetings))
+        rows.push({ kind: SETTINGS_CHANGED, ...by, key: `meetings.${key}` });
+    }
+    if (setup.booking) {
+      document = { ...document, booking: { ...document.booking, ...setup.booking } };
+      for (const key of Object.keys(setup.booking)) rows.push({ kind: SETTINGS_CHANGED, ...by, key: `booking.${key}` });
+    }
+    if (setup.level !== undefined) {
+      document = { ...document, level: setup.level };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'level', from: preset.level, to: setup.level });
+    }
+    if (setup.may_respond !== undefined) {
+      document = { ...document, response_rules: { ...document.response_rules, may_respond: setup.may_respond } };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'response_rules.may_respond', to: String(setup.may_respond) });
+    }
+  }
   // How it sounds (PANT-3007): only what differs from the defaults is stored, each named in its own audit row.
   const persona = choices.persona ?? {};
   if (persona.fillers !== undefined || (persona.offers?.length ?? 0) > 0) {
@@ -1887,7 +1909,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,
               receptionistId,
               ...madeBy(by, true),
-              key: 'booking.' + key,
+              key: `booking.${key}`,
             })),
             ...invites.changed.map((changed) => ({
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,

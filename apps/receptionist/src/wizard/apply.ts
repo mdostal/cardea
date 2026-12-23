@@ -66,6 +66,7 @@ import {
   type AdapterChoice,
   type InvitationsChoice,
   meetingsOf,
+  type ScriptedChoices,
   type SettingsDocument,
   TYPE_IDS,
   type TypeId,
@@ -141,6 +142,7 @@ export interface ApplyFaults {
 }
 
 export interface ApplyContext {
+  scripted?: ScriptedChoices;
   home: HomePath;
   /** The adapter registry of this build, from the composition root. */
   registry: Registry;
@@ -691,6 +693,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       ...planned.receptionist,
       choices: {
         ...planned.receptionist.choices,
+        ...(ctx.scripted ? { scripted: ctx.scripted } : {}),
         by: {
           actor: ctx.by.actor,
           surface: ctx.by.via,
@@ -699,7 +702,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
         },
       },
       // Only the values that are new are named: one that was there before is put back, never deleted.
-      ...(planned.secrets.length > 0
+      ...(planned.secrets.length > 0 || ctx.scripted !== undefined
         ? { pendingSecrets: planned.secrets.filter((s) => before.get(s) === undefined).map((s) => s.entry) }
         : {}),
     };
@@ -719,7 +722,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       if (made.recovered) return { ok: true, slug, created: [], existed, recovered: ['receptionist'] };
     }
 
-    if (planned.secrets.length > 0) {
+    if (planned.secrets.length > 0 || ctx.scripted !== undefined) {
       committed = true;
       await faults?.hit('after-commit');
       for (const secret of planned.secrets) {
@@ -751,8 +754,6 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
           await prepared.cleanup?.();
         }
       }
-      stage = 'marking the receptionist ready';
-      await finishSetup(home, slug);
     }
 
     if (planned.characterImport !== undefined) {
@@ -775,6 +776,10 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       osUser: (ctx.osUser ?? osUserName)(),
     });
 
+    if (committed) {
+      stage = 'marking the receptionist ready';
+      await finishSetup(home, slug);
+    }
     return {
       ok: true,
       slug,
