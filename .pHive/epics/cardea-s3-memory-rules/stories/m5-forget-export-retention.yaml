@@ -1,7 +1,18 @@
 id: m5-forget-export-retention
 epic: cardea-s3-memory-rules
 title: Erase one person, export knowledge, and a retention period
-status: pending
+status: done
+ticket: PANT-2379
+proof:
+- apps/receptionist/test/data-handling/forget.test.ts
+- apps/receptionist/test/data-handling/forget-bytes.test.ts
+- apps/receptionist/test/data-handling/forget-unsupported.test.ts
+- apps/receptionist/test/data-handling/export.test.ts
+- apps/receptionist/test/data-handling/retention-transcripts.test.ts
+- apps/receptionist/test/data-handling/retention-contacts.test.ts
+- apps/receptionist/test/data-handling/retention-default.test.ts
+- apps/receptionist/test/data-handling/forget-recordings.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

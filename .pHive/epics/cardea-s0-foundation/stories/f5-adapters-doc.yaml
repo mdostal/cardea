@@ -2,7 +2,10 @@ id: f5-adapters-doc
 epic: cardea-s0-foundation
 title: Complete docs/adapters.md for settings, the memory contract, the swap rule, public_base_url and
   the guarded reader
-status: pending
+status: done
+ticket: PANT-2232
+proof:
+- test/scripts/docs-check-adapters.test.ts
 complexity: small
 methodology: bdd
 depends_on:

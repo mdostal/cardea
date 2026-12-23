@@ -1,7 +1,16 @@
 id: f4-engine-types
 epic: cardea-s0-foundation
 title: 'Engine types: descriptor, scope, transport, turn, wizard, doctor, selector and safety ports'
-status: pending
+status: done
+ticket: PANT-2219
+proof:
+- apps/receptionist/test/boundary/engine-entry.test.ts
+- packages/conversation/test/registry.test.ts
+- packages/conversation/test/transport-types.test.ts
+- packages/conversation/test/conformance.test.ts
+- packages/conversation/test/turn-types.test.ts
+- packages/conversation/test/selector-types.test.ts
+- packages/conversation/test/safety-types.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

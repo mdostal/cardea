@@ -1,0 +1,9 @@
+id: s13-hidden-seat
+epic: cardea-s13-meetings-you-attend
+title: "Run the Meet seat on a hidden display and verify both audio directions"
+status: done   # PANT-3218 merged as pull request #382 (reconciled 2026-12-22, PANT-3257)
+ticket: PANT-3218
+proof:
+- apps/receptionist/test/adapters/meet-browser-display.test.ts
+- apps/receptionist/test/adapters/meet-browser-ears.test.ts
+description: Recorded after merge by PANT-3257 so the story record matches what shipped; the pull request #382 body carries the plan and verify output.

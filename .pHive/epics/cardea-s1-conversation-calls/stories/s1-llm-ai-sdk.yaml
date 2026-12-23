@@ -1,7 +1,16 @@
 id: s1-llm-ai-sdk
 epic: cardea-s1-conversation-calls
 title: 'LLM adapters through the Vercel AI SDK: OpenAI, Anthropic, Google and an OpenAI-compatible endpoint'
-status: pending
+status: done
+ticket: PANT-2289
+proof:
+- apps/receptionist/test/adapters/llm/render.test.ts
+- apps/receptionist/test/adapters/llm/no-tools.test.ts
+- apps/receptionist/test/adapters/llm/errors.test.ts
+- apps/receptionist/test/adapters/llm/conformance.test.ts
+- apps/receptionist/test/adapters/llm/descriptors.test.ts
+- apps/receptionist/test/adapters/llm/compatible-url.test.ts
+- apps/receptionist/test/boundary/ai-sdk-single-import.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

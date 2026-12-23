@@ -1,0 +1,14 @@
+id: m6-offsite-backups
+epic: cardea-s5-caller-memory
+title: "Encrypted off-site backups (storage.restic) and a restore drill"
+status: done
+ticket: PANT-2887
+proof:
+- apps/receptionist/test/adapters/storage-restic.test.ts
+- apps/receptionist/test/settings/install.test.ts
+description: |
+  Shipped as PANT-2887 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The restore drill itself is
+  scripts/acceptance-restore-drill.mjs (docs/restore-drill.md). The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2887, pass in scripts/verify."

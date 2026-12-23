@@ -1,0 +1,15 @@
+id: s13-dm-bridge
+epic: cardea-s13-inbound-desk
+title: "S13.4 DM bridge: LinkedIn and other direct messages come into the inbox through a signed local reader, on the operator listener only"
+status: done
+ticket: PANT-2945
+proof:
+- apps/receptionist/test/adapters/channel/dm-bridge.test.ts
+description: |
+  Shipped as PANT-2945 (pull request #345) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. A per-receptionist
+  signing secret is set at the terminal; a post needs a loopback peer, operator authorization, a
+  fresh signature and a replay check before a draft is made. Delivery stays manual. Design notes in
+  docs/channels.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-2945, pass in scripts/verify."

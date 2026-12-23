@@ -1,6 +1,6 @@
 id: cardea-s0-foundation
 title: 'Foundation: standalone receptionist skeleton, adapters, settings, wizard, control surfaces'
-status: planned
+status: done   # every story merged (reconciled 2026-12-18, PANT-2783)
 methodology: bdd
 description: 'Standalone foundation for Cardea (D8-D13): packages, local hooks and PR-body check, receptionist store, service and container, adapter
   mechanism, settings and built-in memory, setup wizard, API and MCP control surfaces, pack check and handoff. Eleven PRs

@@ -1,0 +1,17 @@
+id: s6-seller-limits
+epic: cardea-s6-mail-and-sellers
+title: "Seller limits hold in code on every channel: no time or figure beyond the standing offer, and the call ends after sellers.keep_limit replies"
+status: done
+ticket: PANT-2800
+proof:
+- apps/receptionist/test/adapters/channel/gmail/sellers.test.ts
+- apps/receptionist/test/safety/sellers-live.test.ts
+- apps/receptionist/test/wizard-e2e/sellers-call.test.ts
+description: |
+  Shipped as PANT-2800 (pull request #266) without a story file; written after the fact by
+  PANT-2783 so the record names the ticket and the tests that prove it. A seller turn wrapper
+  (`screening/seller-turn.ts`) requires a `pitch` field on every non-meeting turn and enforces the
+  standing offer and `sellers.keep_limit` in code, on the phone and on text channels, even when the
+  model gives in. Design notes in docs/screening.md.
+acceptance_criteria:
+- "The tests under proof, added by PANT-2800, pass in scripts/verify."

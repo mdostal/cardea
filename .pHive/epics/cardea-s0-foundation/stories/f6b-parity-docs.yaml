@@ -1,7 +1,11 @@
 id: f6b-parity-docs
 epic: cardea-s0-foundation
 title: Add the parity test, per-surface exclusion reasons and the control-surfaces docs
-status: pending
+status: done
+ticket: PANT-2248
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- test/scripts/docs-check.test.ts
 complexity: small
 methodology: bdd
 depends_on:

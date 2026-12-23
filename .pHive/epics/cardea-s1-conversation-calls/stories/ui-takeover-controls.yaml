@@ -2,7 +2,16 @@ id: ui-takeover-controls
 epic: cardea-s1-conversation-calls
 title: 'Takeover controls in the live panel: say a line, take over and release, put the call through and end it, each
   with its confirmation'
-status: pending
+status: done
+ticket: PANT-2312
+proof:
+- apps/operator-ui/test/live/takeover-take.test.tsx
+- apps/operator-ui/test/live/say-box.test.tsx
+- apps/operator-ui/test/live/takeover-confirm.test.tsx
+- apps/operator-ui/test/live/takeover-unsupported.test.tsx
+- apps/operator-ui/test/live/takeover-second-device.test.tsx
+- apps/operator-ui/test/contract/takeover-ops.test.ts
+- apps/operator-ui/e2e/smoke.spec.ts
 complexity: medium
 methodology: bdd
 depends_on:

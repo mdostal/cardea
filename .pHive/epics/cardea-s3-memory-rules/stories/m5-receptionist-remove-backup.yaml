@@ -1,7 +1,18 @@
 id: m5-receptionist-remove-backup
 epic: cardea-s3-memory-rules
 title: Back up and remove a receptionist, with a plain statement of what is erased
-status: pending
+status: done
+ticket: PANT-2380
+proof:
+- apps/receptionist/test/lifecycle/backup.test.ts
+- apps/receptionist/test/lifecycle/restore.test.ts
+- apps/receptionist/test/lifecycle/remove.test.ts
+- apps/receptionist/test/lifecycle/remove-drain.test.ts
+- apps/receptionist/test/lifecycle/remove-resume.test.ts
+- apps/receptionist/test/lifecycle/remove-confirm.test.ts
+- apps/receptionist/test/lifecycle/secrets.test.ts
+- apps/receptionist/test/lifecycle/registry-migration.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

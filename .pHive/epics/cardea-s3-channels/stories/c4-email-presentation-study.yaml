@@ -1,7 +1,15 @@
 id: c4-email-presentation-study
 epic: cardea-s3-channels
 title: 'Study: how an assistant should present itself in outreach email'
-status: pending
+status: done
+ticket: PANT-2412
+proof:
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/research/email-study.test.ts
+- apps/receptionist/test/research/email-study-script.test.ts
+- apps/receptionist/test/boundary/research-scripts.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

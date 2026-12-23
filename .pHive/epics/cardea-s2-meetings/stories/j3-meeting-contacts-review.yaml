@@ -1,0 +1,22 @@
+id: j3-meeting-contacts-review
+epic: cardea-s2-meetings
+title: "Extract contacts from meeting chat and transcript into a review list"
+status: done
+ticket: PANT-2759
+proof:
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/meetings/contact-extraction.test.ts
+- apps/receptionist/test/operations/meeting-contacts.test.ts
+- apps/receptionist/test/operations/meetings-surfaces.test.ts
+- apps/receptionist/test/operations/thin-wrappers.test.ts
+- apps/receptionist/test/settings/recording.test.ts
+- apps/receptionist/test/store/meetings-migration.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/store/migration-0002.test.ts
+description: |
+  Shipped as PANT-2759 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2759, pass in scripts/verify."

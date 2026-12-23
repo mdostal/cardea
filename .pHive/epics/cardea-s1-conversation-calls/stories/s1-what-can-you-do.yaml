@@ -1,0 +1,28 @@
+id: s1-what-can-you-do
+epic: cardea-s1-conversation-calls
+title: "Answer \"what can you do\" like a person: front desk, internal examples, meeting screener opening"
+status: done
+ticket: PANT-3003
+proof:
+- apps/receptionist/test/answers/off.test.ts
+- apps/receptionist/test/character/voice-personality-rules.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/meetings/behaviour.addressed.test.ts
+- apps/receptionist/test/meetings/behaviour.group.test.ts
+- apps/receptionist/test/meetings/behaviour.opening.test.ts
+- apps/receptionist/test/meetings/behaviour.screening.test.ts
+- apps/receptionist/test/meetings/opening-about.test.ts
+- apps/receptionist/test/safety/front-desk-cases.test.ts
+- apps/receptionist/test/safety/meeting-cases.test.ts
+- apps/receptionist/test/screening/front-desk.test.ts
+- apps/receptionist/test/settings/chattiness.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
+- apps/receptionist/test/settings/meetings-schema.test.ts
+- apps/receptionist/test/settings/persona.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+description: |
+  Shipped as PANT-3003 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-3003, pass in scripts/verify."

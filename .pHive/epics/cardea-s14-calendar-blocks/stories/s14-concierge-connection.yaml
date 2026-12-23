@@ -8,7 +8,6 @@ depends_on:
 - s14-connections
 wave: S14-W2
 action_id: S14-02
-ticket: TBD
 description: |
   WHAT. A migration that makes the concierge Google account (`concierge.google.*`) account and connection `concierge`, with its secrets moved, and that is a no-op on an empty home.
   WHY. PANT-2553 ask 1, plan Q6, PANT-2554 Q6. Grill G15: booking and plus-tag routing depend on this account.

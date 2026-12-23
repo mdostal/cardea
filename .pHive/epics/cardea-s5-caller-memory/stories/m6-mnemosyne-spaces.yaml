@@ -1,0 +1,13 @@
+id: m6-mnemosyne-spaces
+epic: cardea-s5-caller-memory
+title: "Withhold the Mnemosyne memory adapter until Mnemosyne has spaces"
+status: done
+ticket: PANT-2794
+proof:
+- apps/receptionist/test/adapters/memory/mnemosyne.test.ts
+- apps/receptionist/test/wizard-e2e/mnemosyne-spaces.test.ts
+description: |
+  Shipped as PANT-2794 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2794, pass in scripts/verify."

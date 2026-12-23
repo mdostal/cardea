@@ -1,7 +1,12 @@
 id: f2-home-token
 epic: cardea-s0-foundation
 title: Resolve and guard the instance home, set modes and umask, and create the operator token
-status: pending
+status: done
+ticket: PANT-2207
+proof:
+- apps/receptionist/test/home/resolve.test.ts
+- apps/receptionist/test/home/guards.test.ts
+- apps/receptionist/test/home/token.test.ts
 complexity: small
 methodology: bdd
 depends_on: []

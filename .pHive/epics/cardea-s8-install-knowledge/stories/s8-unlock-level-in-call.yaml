@@ -1,0 +1,15 @@
+id: s8-unlock-level-in-call
+epic: cardea-s8-install-knowledge
+title: "Unlock a higher knowledge level inside a call, relock on an outside party"
+status: done
+ticket: PANT-2677
+proof:
+- apps/operator-ui/test/live/elevation.test.tsx
+- apps/receptionist/test/channels/elevation-filter.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+description: |
+  Shipped as PANT-2677 without a story file; written after the fact by PANT-2783 so the
+  record names the ticket and the tests that prove it. The ticket holds the full brief.
+acceptance_criteria:
+- "The tests under proof, added or changed by the pull request of PANT-2677, pass in scripts/verify."
