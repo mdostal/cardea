@@ -7,6 +7,7 @@
 // update is under way: when this process dies there, the next apply finds the journal and puts the old
 // version back before it does anything else, so a rerun never reports "newest" over a stopped service.
 import type { KeyObject } from 'node:crypto';
+import { hostname } from 'node:os';
 import type { Quiet } from './quiet.js';
 import type { ReleaseSource } from './source.js';
 import type { UpdateTarget } from './target.js';
@@ -104,7 +105,7 @@ export async function newerRelease(source: ReleaseSource, current: string) {
 
 export async function applyUpdate(deps: ApplyDeps): Promise<ApplyResult> {
   const { target } = deps;
-  if (!(await target.lock())) {
+  if (!(await lock(target))) {
     const reason = `another update is running on ${target.where}`;
     return { outcome: 'busy', from: deps.current, reason, lines: [`Not now: ${reason}.`] };
   }
@@ -115,6 +116,27 @@ export async function applyUpdate(deps: ApplyDeps): Promise<ApplyResult> {
   } finally {
     await target.unlock().catch(() => undefined);
   }
+}
+
+/** True when a process `pid` of this machine runs. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Takes the target's lock; one left by a process of this machine that no longer runs is taken over. */
+async function lock(target: UpdateTarget): Promise<boolean> {
+  const self = `${hostname()} ${process.pid}`;
+  const first = await target.lock(self);
+  if (first.taken) return true;
+  const [host, pid] = first.owner.split(' ');
+  if (host !== hostname() || !/^\d+$/.test(pid ?? '') || alive(Number(pid))) return false;
+  await target.unlock();
+  return (await target.lock(self)).taken;
 }
 
 /** Puts back the version of an update that did not end: interrupted, or whose rollback failed. */

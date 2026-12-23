@@ -15,8 +15,11 @@ import type { HostResult, HostShell } from '../where/host.js';
 export interface UpdateTarget {
   /** Where it is, for messages. */
   readonly where: string;
-  /** Takes the update lock; false when another update holds it (a lock older than three hours is stale). */
-  lock(): Promise<boolean>;
+  /**
+   * Takes the update lock for `owner` ("<host> <pid>"), or names who holds it. A lock older than three
+   * hours is stale and taken over; every step times out well before.
+   */
+  lock(owner: string): Promise<{ taken: true } | { taken: false; owner: string }>;
   unlock(): Promise<void>;
   /** The journal an interrupted update left, as written. */
   readJournal(): Promise<string | undefined>;
@@ -66,7 +69,7 @@ export interface TargetPlan {
   healthy(): Promise<boolean>;
 }
 
-/** A lock older than this was left by an update that was killed; every step times out well before. */
+/** A lock older than this was left by an update that was killed. */
 const STALE_LOCK_MINUTES = 180;
 
 const DATABASES = "-type f \\( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name '*.db-journal' \\)";
@@ -103,18 +106,24 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
   const imageLine = (version: string) => (plan.image === undefined ? '' : `Image=${plan.image(version)}`);
   return {
     where: plan.shell.where,
-    async lock() {
+    async lock(owner) {
       const result = await run(
         'taking the update lock',
         [
-          'if mkdir update.lock 2>/dev/null; then echo taken; exit 0; fi',
+          'o=$3',
+          'take() { mkdir update.lock 2>/dev/null && printf "%s\\n" "$o" > update.lock/owner && echo taken; }',
+          'if take; then exit 0; fi',
           `if [ -n "$(find update.lock -maxdepth 0 -mmin +${STALE_LOCK_MINUTES} 2>/dev/null)" ]; then`,
           '  rm -rf update.lock',
-          '  if mkdir update.lock 2>/dev/null; then echo taken; fi',
+          '  if take; then exit 0; fi',
           'fi',
+          'echo held',
+          'cat update.lock/owner 2>/dev/null || true',
         ].join('\n'),
+        owner,
       );
-      return result.stdout.trim() === 'taken';
+      const [first, ...rest] = result.stdout.trim().split('\n');
+      return first === 'taken' ? { taken: true } : { taken: false, owner: rest.join(' ').trim() };
     },
     async unlock() {
       await run('letting go of the update lock', 'rm -rf update.lock');

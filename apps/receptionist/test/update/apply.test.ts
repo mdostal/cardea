@@ -5,14 +5,14 @@
 // unverified release is refused before anything is staged.
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyUpdate } from '../../src/update/engine.js';
 import { judgeQuiet, type Quiet } from '../../src/update/quiet.js';
 import { folderSource, releaseFiles } from '../../src/update/source.js';
-import { shellTarget } from '../../src/update/target.js';
+import { shellTarget, UpdateStepError } from '../../src/update/target.js';
 import { signedMessage } from '../../src/update/verify.js';
 import { localShell } from '../../src/where/host.js';
 
@@ -85,7 +85,8 @@ function install() {
     build: '[ -f app.new/VERSION ]',
     migrate: 'sh app/migrate.sh "$h"',
     stop: 'echo stop >> "$b/events"',
-    start: 'echo "start $(cat app/VERSION)" >> "$b/events"',
+    // A start fails while the file fail-start exists: how a rollback that cannot finish looks.
+    start: 'if [ -f "$b/fail-start" ]; then exit 1; fi\necho "start $(cat app/VERSION)" >> "$b/events"',
     healthy: async () => !(state.failHealth && state.version() !== '1.0.0'),
   });
   return { state, target };
@@ -248,6 +249,115 @@ describe('update apply', () => {
       expect(existsSync(join(state.base, 'app.new'))).toBe(false);
     });
   }
+});
+
+describe('an update that fails or is interrupted part way', () => {
+  const apply = (releases: string, target: ReturnType<typeof install>['target'], current = '1.0.0') =>
+    applyUpdate({ current, source: folderSource(releases), keys: [trusted.publicKey], target, quiet: quietNow });
+
+  it('keeps the only backup when the rollback fails, and a rerun puts it back', async () => {
+    const releases = tmp('cardea-releases-');
+    publish(releases, '1.1.0', { migrate: MIGRATE_FAILS });
+    const { state, target } = install();
+    writeFileSync(join(state.base, 'fail-start'), '');
+    const failed = await apply(releases, target);
+    expect(failed.outcome).toBe('rollback_failed');
+    // The old databases are back already; the copy stays until the service runs on them again.
+    expect(state.db('instance.db')).toBe('schema 1');
+    expect(existsSync(join(state.base, 'update-backup', 'data.tar'))).toBe(true);
+    expect(existsSync(join(state.base, 'update-backup', 'pending'))).toBe(true);
+
+    // A rerun with the release still failing never backs up again over that copy: it puts it back.
+    writeFileSync(join(state.base, 'home', 'instance.db'), 'damaged\n');
+    rmSync(join(state.base, 'fail-start'));
+    const rerun = await apply(releases, target);
+    expect(rerun.outcome).toBe('rolled_back');
+    expect(rerun.lines[0]).toContain('Trying again to put 1.0.0 back');
+    expect(state.version()).toBe('1.0.0');
+    expect(state.db('instance.db')).toBe('schema 1');
+    expect(existsSync(join(state.base, 'update-journal'))).toBe(false);
+    expect(existsSync(join(state.base, 'update-backup', 'pending'))).toBe(false);
+  });
+
+  it('refuses to back up over a copy that was not put back', async () => {
+    const { state, target } = install();
+    mkdirSync(join(state.base, 'update-backup'));
+    writeFileSync(join(state.base, 'update-backup', 'data.tar'), 'the only copy');
+    writeFileSync(join(state.base, 'update-backup', 'pending'), '');
+    await expect(target.backupData()).rejects.toThrow('has not put back');
+    expect(readFileSync(join(state.base, 'update-backup', 'data.tar'), 'utf8')).toBe('the only copy');
+  });
+
+  it('checks the extracted copy before it touches a live database', async () => {
+    const { state, target } = install();
+    await target.backupData();
+    // A copy that lacks a database it lists is refused: the live ones stay as they are.
+    execFileSync('tar', ['-cf', join(state.base, 'update-backup', 'data.tar'), '-T', '/dev/null']);
+    writeFileSync(join(state.base, 'home', 'instance.db'), 'schema 2\n');
+    await expect(target.restoreData()).rejects.toThrow('the backup lacks ./instance.db');
+    expect(state.db('instance.db')).toBe('schema 2');
+  });
+
+  it('puts the old code back when a step of the swap after the move fails', async () => {
+    const releases = tmp('cardea-releases-');
+    publish(releases, '1.1.0');
+    const { state, target } = install();
+    const result = await apply(releases, {
+      ...target,
+      async swap(version) {
+        await target.swap(version);
+        throw new UpdateStepError('systemctl --user daemon-reload failed');
+      },
+    });
+    expect(result.outcome).toBe('rolled_back');
+    expect(state.version()).toBe('1.0.0');
+    expect(existsSync(join(state.base, 'app.new'))).toBe(false);
+    expect(state.events()).toEqual(['stop', 'stop', 'start 1.0.0']);
+  });
+
+  it('finishes an update killed after the swap before it reports the newest release', async () => {
+    const releases = tmp('cardea-releases-');
+    publish(releases, '1.1.0', { migrate: MIGRATE_FAILS });
+    const { state, target } = install();
+    // What a process killed during the migration leaves: its lock, its journal, the swapped code.
+    const dead = Number(execFileSync('sh', ['-c', 'echo $$'], { encoding: 'utf8' }).trim());
+    expect((await target.lock(`${hostname()} ${dead}`)).taken).toBe(true);
+    await target.writeJournal(JSON.stringify({ from: '1.0.0', to: '1.1.0', state: 'running' }));
+    await target.stage(readFileSync(join(releases, releaseFiles('1.1.0').archive)), '1.1.0');
+    await target.stop();
+    await target.backupData();
+    await target.swap('1.1.0');
+    await target.migrate('1.1.0').catch(() => undefined);
+    expect(state.version()).toBe('1.1.0');
+
+    // The rerun reads 1.1.0 as installed, yet does not say "newest": it puts 1.0.0 back and starts it.
+    const rerun = await apply(releases, target, '1.1.0');
+    expect(rerun.outcome).toBe('rolled_back');
+    expect(rerun.lines[0]).toContain('did not end');
+    expect(state.version()).toBe('1.0.0');
+    expect(state.db('instance.db')).toBe('schema 1');
+    expect(state.db('memory.db')).toBeUndefined();
+    expect(state.events().at(-1)).toBe('start 1.0.0');
+    expect(existsSync(join(state.base, 'update.lock'))).toBe(false);
+  });
+
+  it('runs one update at a time: a held lock leaves everything as it is', async () => {
+    const releases = tmp('cardea-releases-');
+    publish(releases, '1.1.0');
+    const { state, target } = install();
+    // Held by this very process: a live holder, as the timer is while a person runs apply.
+    expect((await target.lock(`${hostname()} ${process.pid}`)).taken).toBe(true);
+    const result = await apply(releases, target);
+    expect(result.outcome).toBe('busy');
+    expect(state.events()).toEqual([]);
+    expect(state.version()).toBe('1.0.0');
+    expect(existsSync(join(state.base, 'app.new'))).toBe(false);
+
+    // A lock older than three hours is stale, whoever left it.
+    const old = new Date(Date.now() - 4 * 3600_000);
+    utimesSync(join(state.base, 'update.lock'), old, old);
+    expect((await apply(releases, target)).outcome).toBe('updated');
+  });
 });
 
 describe('the quiet judgement', () => {
