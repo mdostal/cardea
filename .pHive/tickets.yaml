@@ -347,3 +347,6 @@ tickets:
   PANT-3339:
     kind: fix
     why: "An inside role is refused a public phone line and guest channels, and reads outside-only knowledge unless the path is operator-only; proved by apps/receptionist/test/assistants/wall.test.ts."
+  PANT-3358:
+    kind: fix
+    why: "Renting at OVH in setup is a walkthrough with links, takes the three keys of OVH's own key page, and checks them and the payment method before ordering; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts."

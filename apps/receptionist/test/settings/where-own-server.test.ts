@@ -12,7 +12,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { prepareServer } from '../../src/where/bootstrap.js';
 import { fakeHost } from '../support/fake-host.js';
-import { fakeOvh, service } from '../support/fake-ovh.js';
+import { fakeOvh, KEYS, service } from '../support/fake-ovh.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
@@ -166,6 +166,12 @@ describe('S11.09 your own server', () => {
   });
 });
 
+const TYPED: Record<string, string> = {
+  ovhApplicationKey: KEYS[0],
+  ovhApplicationSecret: KEYS[1],
+  ovhConsumerKey: KEYS[2],
+};
+
 describe('PANT-3022 host rental', () => {
   it('quotes before spending, installs only on terminal approval and confirms release by email token', async () => {
     const remote = fakeServer();
@@ -178,7 +184,7 @@ describe('PANT-3022 host rental', () => {
           ? email
             ? Secret.of('sample-email')
             : undefined
-          : Secret.of('sample-access'),
+          : Secret.of(TYPED[field.name] ?? ''),
       deps: {
         host: ovh.host,
         prepareServer: (host) =>
@@ -216,7 +222,8 @@ describe('PANT-3022 host rental', () => {
     expect(remote.host.calls).toHaveLength(0);
     const approved = await h.cli(['approve', id, '--json']);
     expect(approved.err).toBe('');
-    expect(approved.out).not.toContain('sample-access');
+    for (const key of KEYS) expect(approved.out).not.toContain(key);
+    expect(ovh.calls).toContain('GET /me/payment/method?status=VALID');
     expect(commands[0]).toEqual(
       expect.arrayContaining(['ssh-copy-id', 'StrictHostKeyChecking=ask', `debian@${service}`]),
     );

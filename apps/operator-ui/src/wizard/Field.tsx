@@ -9,6 +9,7 @@
 // integrations checklist (PANT-3161).
 import { useId } from 'react';
 import type { WizardChoiceOption, WizardFieldView } from '../api/operations';
+import { WithLinks } from './WithLinks';
 
 export type FieldValue = string | boolean | undefined;
 
@@ -31,7 +32,7 @@ function Problem({ id, text }: { id: string; text: string | undefined }) {
 function Help({ id, text }: { id: string; text: string | undefined }) {
   return text ? (
     <p id={id} className="small muted field-help">
-      {text}
+      <WithLinks text={text} />
     </p>
   ) : null;
 }
