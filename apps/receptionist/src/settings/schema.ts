@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { VOICE_RUNTIME_CAPABILITY } from '../capabilities.js';
 import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
+import type { PushKind } from '../contracts/push.js';
 
 export {
   ACCOUNT_LABEL,
@@ -287,6 +288,26 @@ const contactsSink = z.strictObject({ auto_send: flag('contacts_sink.auto_send')
 
 /** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
 const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
+
+/** Push notifications to the operator's browsers (s12-push): every kind is on until it is switched off. */
+const push = z.strictObject({
+  approval: flag('push.approval').optional(),
+  handover: flag('push.handover').optional(),
+  booking: flag('push.booking').optional(),
+  message: flag('push.message').optional(),
+});
+
+/** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
+export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
+const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
+const handover = z.strictObject({
+  wait_seconds: z
+    .number({ error: () => HANDOVER_WAIT_RULE })
+    .int(HANDOVER_WAIT_RULE)
+    .min(HANDOVER_WAIT_SECONDS.min, HANDOVER_WAIT_RULE)
+    .max(HANDOVER_WAIT_SECONDS.max, HANDOVER_WAIT_RULE)
+    .optional(),
+});
 
 /**
  * The numbers of the search through a caller's earlier conversations (m6-recall): how much of them one
@@ -697,6 +718,8 @@ export const settingsDocument = z.strictObject({
   notices: notices.optional(),
   contacts_sink: contactsSink.optional(),
   identity: identity.optional(),
+  push: push.optional(),
+  handover: handover.optional(),
   knowledge: z
     .strictObject({
       levels: grants.optional(),
@@ -772,6 +795,15 @@ export function effectiveRepliesHold(
 /** How many days a held reply waits before it is dropped and the conversation is marked for the operator. */
 export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>): number {
   return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
+}
+/** Whether a push of `kind` goes for this receptionist (s12-push). On until it is switched off. */
+export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushKind): boolean {
+  return document.push?.[kind] ?? true;
+}
+/** How long a handover waits for a paired device before a message is taken, in seconds. */
+export function handoverWaitSecondsOf(document: object): number {
+  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
+  return handover?.wait_seconds ?? HANDOVER_WAIT_SECONDS.default;
 }
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
 /** The receptionist's own `chattiness`, or undefined when it sets none (the character's or `normal` applies). */

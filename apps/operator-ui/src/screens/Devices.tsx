@@ -2,14 +2,20 @@
 // which calls `ui.sessions.revoke` after the operator confirms the exact text. A revoked browser is
 // refused on its next request, and its push subscription is deleted with it. Revoking this browser's
 // own session signs it out here too. A phone is one more browser (s12-phone-pairing, D92).
+//
+// This browser's own card has a push switch (s12-push): on, it asks for notification permission,
+// subscribes with the install's key and stores the subscription with this session; off, it drops it.
 import { useCallback, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { UiSessionSummary } from '../api/operations';
 import type { BrowserSession } from '../api/session';
 import { useServices } from '../app/services';
+import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { askPermission } from '../notify/permission';
+import { keyBytes, pushUnavailable, subscriptionInput } from '../notify/push';
 
 export const DEVICES_PATH = '/devices';
 
@@ -37,6 +43,48 @@ export function Devices() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const [pushBusy, setPushBusy] = useState(false);
+  const setPush = async (on: boolean) => {
+    const unavailable = pushUnavailable();
+    if (unavailable) {
+      setFailure(unavailable);
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const current = await registration.pushManager.getSubscription();
+      if (on) {
+        if ((await askPermission()) !== 'granted') {
+          setFailure('Notifications are blocked for this page in the browser settings.');
+          return;
+        }
+        const key = await client.call('ui.push.key', {});
+        if (key.kind !== 'done') return;
+        const subscription =
+          current ??
+          (await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: keyBytes(key.data.public_key),
+          }));
+        const input = subscriptionInput(subscription);
+        if (input === null) {
+          setFailure('This browser gave no push keys.');
+          return;
+        }
+        await client.call('ui.push.subscribe', input);
+      } else {
+        await current?.unsubscribe();
+        await client.call('ui.push.unsubscribe', {});
+      }
+      await load();
+    } catch (error) {
+      setFailure(error instanceof OperationError ? error.message : 'Changing push for this browser did not work.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const revoke = (id: string) => async (confirm: (text: string) => Promise<boolean>) => {
     try {
@@ -75,6 +123,11 @@ export function Devices() {
                 {s.installed ? 'Installed app' : 'Browser tab'} · {s.push ? 'Notifications on' : 'No notifications'}
               </p>
               <p className="small">Receptionists: {s.receptionists.join(', ') || 'none'}</p>
+              {s.id === own ? (
+                <Button variant="secondary" disabled={pushBusy} onClick={() => setPush(!s.push)}>
+                  {s.push ? 'Turn push off' : 'Turn push on'}
+                </Button>
+              ) : null}
               <ConfirmButton label="Sign out" variant="danger" run={revoke(s.id)} />
             </li>
           ))}

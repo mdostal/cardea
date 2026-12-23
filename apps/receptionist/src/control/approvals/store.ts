@@ -109,6 +109,19 @@ export function sanitizeApprover(raw: string): string {
   return cleaned === '' ? 'unknown' : cleaned;
 }
 
+/** Told of every approval that becomes pending in this process; never of one asked for again. */
+export type ApprovalPendingHook = (approval: PendingApproval) => void;
+
+let pendingHook: ApprovalPendingHook | undefined;
+
+/**
+ * Sets (or with undefined clears) what is told when an approval becomes pending (s12-push): the
+ * running service pushes it to the browsers that subscribed. A hook that throws changes nothing.
+ */
+export function setApprovalPendingHook(hook: ApprovalPendingHook | undefined): void {
+  pendingHook = hook;
+}
+
 export function createApprovalStore(store: Store, now: () => number = () => Date.now()): ApprovalStore {
   /** True when a held value went with an expired approval: the caller then clears the write-ahead log. */
   async function expireStale(tx: Store, current: number): Promise<boolean> {
@@ -156,6 +169,7 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
       const current = now();
       const { inputJson, inputHash } = hashInput(req.input);
       let expired = false;
+      let created = false;
       const pending = await store.transaction(async (tx) => {
         expired = await expireStale(tx, current);
         const existing = await tx.get<ApprovalRow>(
@@ -177,6 +191,7 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
           [id, req.operation, slug, inputJson, inputHash, req.summary, req.surface, current, expiresAt],
         );
         await hold(tx, id, req.held);
+        created = true;
         await writeSystemAudit(tx, {
           kind: APPROVAL_REQUESTED,
           operation: req.operation,
@@ -198,6 +213,13 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
         } satisfies PendingApproval;
       });
       if (expired) await clearWriteAheadLog(store);
+      if (created) {
+        try {
+          pendingHook?.(pending);
+        } catch {
+          // A push that cannot start never fails the request.
+        }
+      }
       return pending;
     },
 
