@@ -177,6 +177,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let closingFor: typeof ASKED_TO_END | typeof ASKED_TO_LEAVE = ASKED_TO_END;
   /** Asked to leave: when its leaving line was over. Talk after it holds it back for `LEAVING_HOLD_MS` at most. */
   let leavingFrom = 0;
+  /** Its leaving line is being said: it does not go before it was. */
+  let sayingLeave = false;
   /** A model turn is being heard in words: only then can a host's end be held back for a question first. */
   let inTurn = false;
   /** The model ended the call in this turn, and the end was held back. */
@@ -355,10 +357,20 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       // It says that it leaves, and goes after a short quiet: "wait" or "hold on" in it keeps it (PANT-3307).
       if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed() })) {
-        yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
+        // Set before the line, so that "wait" over it stops it; the quiet counts once it was said.
         closing = clock.now();
         closingFor = ASKED_TO_LEAVE;
         leavingFrom = closing;
+        sayingLeave = true;
+        try {
+          yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
+        } finally {
+          sayingLeave = false;
+        }
+        if (closing !== undefined && closingFor === ASKED_TO_LEAVE) {
+          closing = clock.now();
+          leavingFrom = closing;
+        }
         return;
       }
       // Ending it for everybody (D104): only as the host. It sums the call up, says that it ends it now unless there
@@ -552,6 +564,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     dueToEnd(speaking) {
       if (closing === undefined) return undefined;
       const leaves = closingFor === ASKED_TO_LEAVE;
+      if (leaves && sayingLeave) return undefined;
       // The quiet counts from the end of its own words; where nobody reports that, from about when they are over.
       if (speaking === true) {
         closing = clock.now();

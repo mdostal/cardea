@@ -1,7 +1,12 @@
 // PANT-3265: captions cut "you sound pretty good, to be honest." in two. The second piece gets no reply of
 // its own, but it stopped the reply to the first, so the meeting heard nothing.
 import { expect, it } from 'vitest';
-import { createMeetingBehaviour } from '../../src/meetings/behaviour/behaviour.js';
+import {
+  CLOSING_QUIET_MS,
+  createMeetingBehaviour,
+  LEAVING_HOLD_MS,
+} from '../../src/meetings/behaviour/behaviour.js';
+import { MEETING_STILL_HERE_LINE } from '../../src/meetings/behaviour/lines.js';
 import { startTextSession } from '../../src/meetings/text-session.js';
 import { createScriptedConversation } from '../support/scripted-conversation.js';
 import { scriptedTextMedia } from '../support/scripted-joiner.js';
@@ -45,7 +50,7 @@ it.each([
   await session.end({ by: 'caller_hung_up' });
 });
 
-it('a voice in the silence after goodbye cancels departure before its caption arrives', async () => {
+it('a voice in the silence after its leaving line holds it before its caption arrives (PANT-3307)', async () => {
   const clock = meetingClock();
   const media = scriptedTextMedia();
   let voice!: () => boolean;
@@ -62,26 +67,19 @@ it('a voice in the silence after goodbye cancels departure before its caption ar
   const conversation = await behaviour
     .wrap({ begin: async () => scripted })
     .begin({ channelSessionRef: 'fixture', contact });
-  const session = startTextSession({
-    media,
-    conversation,
-    contact,
-    timers: clock,
-    mayInterrupt: behaviour.mayInterrupt,
-    closing: behaviour.closing,
-    cancelEnd: behaviour.cancelEnd,
-  });
+  const session = startTextSession({ media, conversation, contact, timers: clock, mayInterrupt: behaviour.mayInterrupt });
   await session.announced;
   media.hear('Please leave the meeting.');
   await settle();
-  expect(behaviour.closing()).toBe('goodbye');
-  clock.elapse(4500);
+  clock.elapse(CLOSING_QUIET_MS - 500);
+  // Nothing is said over: the voice does not interrupt, but the quiet starts again.
   expect(voice()).toBe(false);
-  await settle();
-  clock.elapse(5000);
-  await settle();
+  clock.elapse(CLOSING_QUIET_MS - 500);
+  expect(behaviour.dueToEnd(false)).toBeUndefined();
   media.hear('Wait, hold on.');
   await settle();
-  expect(media.spoken.at(-1)).toBe("I'm still here. Go ahead.");
+  expect(media.spoken.at(-1)).toBe(MEETING_STILL_HERE_LINE);
+  clock.elapse(LEAVING_HOLD_MS);
+  expect(behaviour.dueToEnd(false)).toBeUndefined();
   await session.end({ by: 'caller_hung_up' });
 });
