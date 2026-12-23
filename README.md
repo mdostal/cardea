@@ -4,6 +4,20 @@ Cardea is an open-source AI receptionist that you pull down and run yourself. It
 
 ## Install in five minutes
 
+There are two ways in. If you have never used Node or git, use the one-line install; the second way is for developers.
+
+### One line, no developer tools
+
+You need a Mac or a Linux computer and an internet connection; on Windows, install WSL first (search the Microsoft Store for "Ubuntu") and use its window. Open the Terminal app (on a Mac: Applications, Utilities, Terminal), paste this line and press Enter:
+
+```text
+curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
+```
+
+It puts everything Cardea needs in a folder of its own, including Node, so there is nothing else to install first. It asks for no administrator password and buys nothing. The first time, it takes a few minutes. Then the setup wizard starts in the same window: it asks one question at a time and, where it needs a key or a phone number, says where to get it. When it is done, open a new Terminal window: there `cardea start` runs your receptionist and `cardea ui pair` lets you use it in your browser. To update later, paste the same line again; your receptionists and keys are kept.
+
+### From a clone (developers)
+
 Prerequisites: **Node 24.15 or newer** and **git**.
 
 Open a terminal in the folder you cloned Cardea into and run these lines. They build Cardea, set up an example receptionist from a ready-made answers file, check it, and hold one typed test conversation with it. Nothing is bought and no key is needed.

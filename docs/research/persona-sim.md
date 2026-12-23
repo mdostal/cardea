@@ -242,7 +242,7 @@ Ranked by the personas behind them in the first run. Related findings are merged
 
 | # | Ticket | Findings | Personas |
 |---|---|---|---|
-| 1 | A non-technical operator cannot install from the README: it needs a terminal, Node and git. An installer or the PWA path (D77) is the fix; until then, name who should run it. | f04 | 15 (13 blocked) |
+| 1 | A non-technical operator cannot install from the README: it needs a terminal, Node and git. An installer or the PWA path (D77) is the fix; until then, name who should run it. PANT-2745 adds the one-line install (`scripts/install`, README "One line, no developer tools"): it brings its own Node, needs no git and starts the wizard. The persona rerun for f04 is still to be done. | f04 | 15 (13 blocked) |
 | 2 | ~~Show options by a plain label, not their raw id, in the browser and the terminal.~~ Done in PANT-2740, see above. | f06, f09, f11, f27, f35 | 14 |
 | 3 | Operator decision: after "Set up now" on Phone provider, preselect "yes, set up a phone number"; this changes B6.6. | f05 | 15 |
 | 4 | Operator decision: the preselected type is the basic one, while most personas want screening (`full`). | f02 | 19 (17 in the rerun) |
