@@ -98,8 +98,11 @@ export interface HostSessionInfo {
 
 /** Everything the host needs; each session reads the config and builds its policy afresh. */
 export interface ConversationHostDeps {
-  /** The receptionist's screening config: target ids and labels only. */
-  loadConfig(): Promise<ScreeningConfig>;
+  /**
+   * The receptionist's screening config: target ids and labels only. `contact` is who the conversation is with,
+   * so a role with several assistants gives the same person the same one (PANT-3359).
+   */
+  loadConfig(ctx?: { contact: ContactRef }): Promise<ScreeningConfig>;
   llm(): Promise<LlmAdapter>;
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
@@ -292,7 +295,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
     async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound, intake }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode });
-      const config = await deps.loadConfig();
+      const config = await deps.loadConfig({ contact });
       const sessionId = deps.newId();
       const elevation =
         deps.realtime === undefined

@@ -15,5 +15,6 @@ create table assistant_picks (
   contact_id text primary key,
   assistant text not null,
   picked_at integer not null,
+  assistant_from text not null default 'mix' check (assistant_from in ('mix', 'returning')),
   open integer not null default 1 check (open in (0, 1))
 ) strict;

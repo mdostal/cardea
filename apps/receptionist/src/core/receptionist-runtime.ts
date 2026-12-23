@@ -331,11 +331,18 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };
-    const screening = async (): Promise<ScreeningSetup> => {
+    const screening = async (contactId?: string): Promise<ScreeningSetup> => {
       try {
         const loaded = await source.load();
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
-        const paired = await assistantForCall(home, slug, deps.path.assistant);
+        // A role with several assistants picks here too, before the first word, and keeps a person's pick
+        // (PANT-3359). A try-it conversation picks but keeps nothing.
+        const paired = await assistantForCall(
+          home,
+          slug,
+          deps.path.assistant,
+          deps.trial === undefined ? { picks: store, ...(contactId === undefined ? {} : { contactId }) } : undefined,
+        );
         if (paired?.refused !== undefined) {
           warn(
             undefined,
@@ -344,8 +351,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         }
         const characterOwner = paired === undefined ? slug : paired.assistant.characterOf;
         const character = characterOwner === null ? null : readInstalledCharacter(home, characterOwner);
-        const setup =
+        const worn =
           paired === undefined ? loaded : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
+        const setup =
+          paired === undefined ? worn : { ...worn, assistantPick: { assistant: paired.assistant.slug, from: paired.from } };
         const persona = paired === undefined ? character?.manifest.persona : undefined;
         const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
@@ -551,7 +560,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     });
 
     // What the call record keeps besides the outcome, gathered as each session starts.
-    const started = new Map<string, { startedAt: string; rulesHash: string; modelId: string }>();
+    const started = new Map<
+      string,
+      {
+        startedAt: string;
+        rulesHash: string;
+        modelId: string;
+        contactId: string;
+        assistant?: NonNullable<ScreeningSetup['assistantPick']>;
+      }
+    >();
     let modelId = 'unknown';
     const facts = (sessionId: string): CallFacts => {
       const begun = started.get(sessionId);
@@ -566,6 +584,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
         rulesHash: begun?.rulesHash ?? 'unknown',
+        ...(begun?.assistant === undefined ? {} : { assistant: { ...begun.assistant, contactId: begun.contactId } }),
         ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
@@ -783,9 +802,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       createConversationHost(
         trialOnly({
           recording,
-          async loadConfig() {
+          async loadConfig(ctx) {
             await refreshForbidden();
-            const config = await screening();
+            const config = await screening(ctx?.contact.contactId);
             // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
             if (meeting !== undefined) return config;
             const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
@@ -936,6 +955,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               startedAt: new Date(clock.now()).toISOString(),
               rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
               modelId,
+              contactId: info.contact.contactId,
+              ...(info.config.assistantPick === undefined ? {} : { assistant: info.config.assistantPick }),
             });
             return safety.guardFactory(info);
           },
