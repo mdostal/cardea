@@ -1,0 +1,26 @@
+id: s13-screener-handoff
+epic: cardea-s13-inbound-desk
+title: "Screen suspected scams and hand off verified items (S13.18)"
+status: done
+ticket: PANT-3241
+proof:
+- apps/receptionist/test/desk/screening.test.ts
+- apps/receptionist/test/desk/intake.test.ts
+- apps/receptionist/test/store/migrate.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/parity.test.ts
+description: |
+  A suspected desk arrival goes to a receptionist of the constrained `cautious-screener` type. The
+  screener may only draft one fixed neutral question, record one clarification and hold for the
+  operator; every other action is refused in code. Only the operator's own independent check
+  (`cardea desk screen resolve`, CLI and API, never MCP) ends a screening: a confirmed impersonation
+  is quarantined and reported, a missing or conflicting proof stays held as unsure, and an
+  independent confirmation hands the item once to the follow-up receptionist the approved rules
+  give a clear item, with a fixed private note, then drafts a thank-you for the sender. Nothing is
+  ever sent: LinkedIn is manual (D88). The ticket and orchestration.md (PANT-3215) hold the full brief.
+acceptance_criteria:
+- "Three screener endings (scam quarantined and reported, unsure held, vetted handed off once with a note and a sender draft) and one safe transfer."
+- "The screener cannot send, book, dial, fetch, pay, read knowledge or promote to a protected inbox."
+- "A race between the old question and the transfer, a failing new target and two replays give at most one transfer and one delivery (G3)."
+- "Canaries in the screener's and the follow-up's memory never reach the follow-up, the stream or the audit, and a callback number from the sender is never a check, a note or a draft (G4)."
+- "A timeout, a self-target, observe-only and a revoked target give no automatic reply and no second transfer (G7)."
