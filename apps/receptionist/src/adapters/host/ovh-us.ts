@@ -62,7 +62,11 @@ export function ovhUs(send: typeof fetch = fetch, now: () => number = Date.now):
   let skew: number | undefined;
   async function serverTime(): Promise<number> {
     if (skew === undefined) {
-      const time = z.number().int().positive().parse(await request('/auth/time'));
+      const time = z
+        .number()
+        .int()
+        .positive()
+        .parse(await request('/auth/time'));
       skew = time - Math.floor(now() / 1000);
     }
     return Math.floor(now() / 1000) + skew;

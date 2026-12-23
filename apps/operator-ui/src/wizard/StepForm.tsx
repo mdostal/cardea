@@ -4,7 +4,7 @@
 // an answer: the plan's own rules, through `wizard.next`, are the only validation. A choice's two
 // buttons read its skip field's own labels; "How it is built" lists its pieces, each marked when it
 // is the recommended one.
-import type { FormEvent } from 'react';
+import type { FormEvent, JSX } from 'react';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
@@ -41,6 +41,27 @@ function browserHelp(text: string, slug: string | boolean | undefined) {
     .replace(/Press Enter to leave a line out/gi, 'Leave a line blank to omit it')
     .replace(/Press Enter to/gi, 'Choose No to')
     .replace(/([^\n])\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
+}
+
+/**
+ * Web addresses in help text become links that open in a new tab (PANT-3358: OVH's sign-up, payment and key
+ * pages); everything else stays plain text, never HTML. Only https addresses are linked.
+ */
+function withLinks(text: string) {
+  const parts: (string | JSX.Element)[] = [];
+  let at = 0;
+  for (const match of text.matchAll(/https:\/\/[^\s<>"]+[^\s<>".,;:)]/g)) {
+    const start = match.index ?? 0;
+    if (start > at) parts.push(text.slice(at, start));
+    parts.push(
+      <a key={start} href={match[0]} target="_blank" rel="noopener noreferrer">
+        {match[0]}
+      </a>,
+    );
+    at = start + match[0].length;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
 }
 
 export function StepForm({
@@ -85,7 +106,7 @@ export function StepForm({
   return (
     <form className="step-form" onSubmit={submit} aria-labelledby="step-title" noValidate>
       <h2 id="step-title">{step.title}</h2>
-      {help ? <p className="step-help">{browserHelp(help, answers.slug)}</p> : null}
+      {help ? <p className="step-help">{withLinks(browserHelp(help, answers.slug))}</p> : null}
       {step.stack ? <StackList rows={step.stack} /> : null}
       {step.fields.map((field) => {
         if (field.silent || field.name === step.skipField) return null;

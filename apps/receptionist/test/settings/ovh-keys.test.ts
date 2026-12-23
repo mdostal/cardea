@@ -16,8 +16,8 @@ import {
 import { ovhCredential } from '../../src/adapters/host/ovh-us.js';
 import { KeyProblem } from '../../src/contracts/host.js';
 import { hostRent } from '../../src/operations/ops/host.js';
-import { whereSteps } from '../../src/wizard/steps/where.js';
 import { prepareServer } from '../../src/where/bootstrap.js';
+import { whereSteps } from '../../src/wizard/steps/where.js';
 import { ALL_RIGHTS, fakeOvh, OVH_KEYS, ovhKeys, service } from '../support/fake-ovh.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { fakeServer, whereHome } from './where-harness.js';

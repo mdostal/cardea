@@ -121,5 +121,6 @@ export const redo = {
     `These OVH keys are missing rights Cardea needs (${missing.join(', ')}). Redo step 3 with the link from the walkthrough, which fills them in. Nothing was ordered or changed.`,
   payment:
     'The OVH account has no valid payment method. Redo step 2 (add a payment method), then approve again. Nothing was ordered or changed.',
-  partial: 'Paste all three values from OVH’s key page (step 3), or an OAuth access token as the application key alone.',
+  partial:
+    'Paste all three values from OVH’s key page (step 3), or an OAuth access token as the application key alone.',
 } as const;

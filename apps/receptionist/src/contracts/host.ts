@@ -25,7 +25,10 @@ export interface HostAdapter {
    * `label` names this one order at the provider (server, instance or data center name), so an order whose
    * response was lost can be found there. Throws `OrderNotPlaced` when it stopped before asking to buy.
    */
-  rent(offer: Offer & { sshKey?: string; label?: string }, token: HostCredential): Promise<{ order: number; service?: string }>;
+  rent(
+    offer: Offer & { sshKey?: string; label?: string },
+    token: HostCredential,
+  ): Promise<{ order: number; service?: string }>;
   inspect(service: string, token: HostCredential): Promise<{ service: string; state: string }>;
   release(service: string, token: HostCredential, confirmation?: Secret): Promise<'requested' | 'confirmed'>;
 }
