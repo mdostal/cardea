@@ -46,6 +46,7 @@ export const deskRuleSchema = z.strictObject({
   category: z.enum(DESK_CATEGORIES),
 });
 export type DeskRule = z.infer<typeof deskRuleSchema>;
+export type DeskClass = (typeof DESK_CLASSES)[number];
 
 /** The rules and the required default, as proposed and as stored. */
 export const deskRulesSchema = z
