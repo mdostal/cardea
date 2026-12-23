@@ -30,6 +30,14 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: 'Only the local desk reader posts signed messages. No model may impersonate it.',
   },
   {
+    name: 'desk.screen.resolve',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_mcp:
+      "Only the operator's own independent check clears a suspected sender; an AI client can be misled by the sender's text.",
+  },
+  {
     name: 'init',
     cli: true,
     api: false,

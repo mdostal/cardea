@@ -8,6 +8,7 @@ import {
   deskPasteOperation,
   deskRulesSetOperation,
   deskRulesShowOperation,
+  deskScreenResolveOperation,
 } from '../../operations/ops/desk.js';
 
 export function registerCommands(program: Command): void {
@@ -63,5 +64,25 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(item, deskItemShowOperation, {
     name: 'show',
     arguments: [{ name: 'id', field: 'id', description: 'the desk item id, from cardea desk paste' }],
+  });
+  const screen = desk.command('screen').description('Suspected arrivals a cautious screener holds for your own check.');
+  registerOperationCommand(screen, deskScreenResolveOperation, {
+    name: 'resolve',
+    arguments: [
+      { name: 'id', field: 'id', description: 'the desk item id' },
+      { name: 'finding', field: 'finding', description: 'confirmed, impersonation or unconfirmed' },
+    ],
+    options: [
+      {
+        flags: '--check <how>',
+        field: 'check',
+        description: 'how you checked: published_directory, contact_on_file or in_person (never details from the message)',
+      },
+      {
+        flags: '--reason <why>',
+        field: 'reason',
+        description: 'why it stays unsure: proof_missing, proof_conflicting, refused, ambiguous or timeout',
+      },
+    ],
   });
 }

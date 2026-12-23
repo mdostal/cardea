@@ -16,6 +16,7 @@ import {
   type DeskConnection,
   DeskRefusal,
   type DeskResult,
+  type DeskScreenResolution,
   drainDeskConnection,
   enrollDeskConnection,
   readDeskItem,
@@ -24,6 +25,7 @@ import {
 import { readDeskRules } from '../desk/store.js';
 import type { HomePath } from '../home/resolve.js';
 import { RefusedOperationError } from '../operations/registry.js';
+import { readReceptionistFile } from '../store/receptionist-store.js';
 import { parseSlug } from '../store/slug.js';
 import { createTriage } from '../triage/triage.js';
 import { SCAM_SIGNALS } from '../triage/types.js';
@@ -78,6 +80,12 @@ export function pasteSubmissionId(paste: Paste): string {
 
 type LinkedinService = ReturnType<typeof linkedinService>;
 
+function slugOf(slug: string) {
+  const parsed = parseSlug(slug);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.slug;
+}
+
 export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinService) {
   function router(home: HomePath) {
     const runtime = mechanism.open(home);
@@ -116,11 +124,25 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
       async targetState(slug) {
         return (await runtime.access.receptionist(slug))?.state;
       },
-      async deliver(slug, arrival: StagedArrival, ref) {
+      async targetType(slug) {
         const parsed = parseSlug(slug);
-        if (!parsed.ok) throw new Error(parsed.reason);
-        const reply = await linkedin.deliver(home, parsed.slug, arrival, ref);
+        if (!parsed.ok || !mechanism.stored || (await runtime.access.receptionist(slug)) === undefined) return undefined;
+        const settings = mechanism.stored;
+        const { type } = await readReceptionistFile(home, parsed.slug, (store) => settings.document(store));
+        return typeof type === 'string' ? type : undefined;
+      },
+      async deliver(slug, arrival: StagedArrival, ref) {
+        const reply = await linkedin.deliver(home, slugOf(slug), arrival, ref);
         return reply.id;
+      },
+      draftFixed(slug, arrival, ref, text) {
+        return linkedin.fixed(home, slugOf(slug), arrival, ref, text);
+      },
+      revoke(slug, replyId) {
+        return linkedin.revoke(home, slugOf(slug), replyId);
+      },
+      quarantine(slug, arrival, ref) {
+        return linkedin.quarantine(home, slugOf(slug), arrival, ref);
       },
     });
     return { desk, close: () => runtime.close() };
@@ -230,6 +252,14 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
 
     item(home: HomePath, id: string) {
       return readDeskItem(home, id);
+    },
+
+    /** The operator's own check of a screened item (S13.18). */
+    async resolve(home: HomePath, id: string, resolution: DeskScreenResolution) {
+      await run(home, (desk) => desk.resolve(id, resolution));
+      const found = await readDeskItem(home, id);
+      if (!found) throw new RefusedOperationError('No such desk item.');
+      return found;
     },
   };
 }

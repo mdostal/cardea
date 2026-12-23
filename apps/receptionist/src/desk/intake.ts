@@ -187,7 +187,7 @@ export interface DeskRouterDeps {
   /** Drops a held draft of the screener so it can no longer be sent. Nothing when it is gone already. */
   revoke(slug: string, replyId: string): Promise<void>;
   /** Quarantines the sender's thread in the screener's store and drops its drafts. Idempotent. */
-  quarantine(slug: string, arrival: StagedArrival): Promise<void>;
+  quarantine(slug: string, arrival: StagedArrival, ref: string): Promise<void>;
   now?: () => number;
 }
 
@@ -704,7 +704,7 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     const staged = JSON.parse(row.staged_json) as StagedArrival;
     const guard = [id, row.state] as const;
     if (resolution.finding === 'impersonation') {
-      if (row.screener !== null) await deps.quarantine(row.screener, staged);
+      if (row.screener !== null) await deps.quarantine(row.screener, staged, deskReplyRef(id));
       await withDeskRegistry(home, (store) =>
         store.transaction(async (tx) => {
           const at = now();
