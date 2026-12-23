@@ -18,6 +18,7 @@ import { type AuditActor, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import type { CallScore } from './judge.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type {
   CallRecordsAccess,
@@ -505,6 +506,44 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         params,
       );
       return rows.map(toStoredReview);
+    },
+    async privateTitles(callId) {
+      // Every occurrence of a series has its own row, so this meeting's own title is never private here.
+      const rows = await store.all<{ title: string }>(
+        `with c as (select contact_id, meeting_id from calls where id = ?),
+              own as (select title from meetings where id = (select meeting_id from c)
+                      union select title from booking_requests where contact_id = (select contact_id from c))
+         select title from (select title from meetings union select title from booking_requests)
+          where trim(coalesce(title, '')) <> '' and title not in (select title from own where title is not null)`,
+        [callId],
+      );
+      return rows.map((row) => row.title);
+    },
+    async saveScore({ callId, judgeModel, judgedAt, result }) {
+      const { changes } = await store.run(
+        // An erasure or retention sweep while the judge was reading must win.
+        `insert into call_scores (call_id, score, judge_model, judged_at, result)
+           select id, ?, ?, ?, ? from calls where id = ?
+             and (exists (select 1 from call_turns where call_id = calls.id)
+               or exists (select 1 from call_events where call_id = calls.id))
+           on conflict(call_id) do update set score = excluded.score, judge_model = excluded.judge_model,
+             judged_at = excluded.judged_at, result = excluded.result`,
+        [result.score, judgeModel, judgedAt, JSON.stringify(result), callId],
+      );
+      return changes > 0;
+    },
+    async getScore(callId) {
+      const row = await store.get<{ judge_model: string; judged_at: string; result: string }>(
+        'select judge_model, judged_at, result from call_scores where call_id = ?',
+        [callId],
+      );
+      if (row === undefined) return undefined;
+      return {
+        callId,
+        judgeModel: row.judge_model,
+        judgedAt: row.judged_at,
+        result: JSON.parse(row.result) as CallScore,
+      };
     },
   };
 }

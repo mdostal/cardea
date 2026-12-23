@@ -57,6 +57,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
+  'knowledge.approve': { slug: 'studio', draft: '0123456789abcdef', except: [], answering: false },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
   'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
   'memory.account.set': { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
@@ -225,6 +226,15 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
+      if (op.name === 'knowledge.approve') {
+        return {
+          receptionist: 'studio',
+          published: ['opening-hours'],
+          unchanged: [],
+          answering: false,
+          next: 'cardea settings rules show studio',
+        };
+      }
       if (op.name === 'knowledge.import') {
         return {
           file: 'faq.yaml',

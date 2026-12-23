@@ -130,6 +130,10 @@ export interface UiSessionSummary {
   device: string;
   receptionists: string[];
   scopes: string[];
+  /** The browser runs as the installed app (reported at sign-in, display only). */
+  installed: boolean;
+  /** The session holds a push subscription; signing it out deletes it. */
+  push: boolean;
   created_at: string;
   expires_at: string;
 }
@@ -302,6 +306,8 @@ export interface MeetingRow {
   way_in: 'link' | 'dial_in' | 'both' | 'none';
   /** The joiner that was tried last, by its adapter id. */
   joiner: string | null;
+  /** What the receptionist still lacks for this meeting; absent from a server of an older version. */
+  missing?: readonly { piece: string; says: string; fix: string }[];
   title?: string | null;
   organiser?: string | null;
 }
@@ -655,7 +661,7 @@ export interface InboxThreadRow {
     id: string;
     state: HeldReplyState;
     /** `cardea`: `replies.approve` sends it. `in_gmail`: the operator sends the draft from Gmail. */
-    sent_from: 'cardea' | 'in_gmail' | 'manual';
+    sent_from: 'cardea' | 'in_gmail' | 'in_imap' | 'manual';
     created_at: string;
     sent_at: string | null;
   } | null;
@@ -673,6 +679,46 @@ export interface CallReviewRow {
   tags: CallReviewTag[];
   reviewed_at: string;
   updated_at: string;
+}
+
+export type ScoreArea =
+  'answering' | 'moving_on' | 'hearing_speed' | 'notes' | 'opening' | 'showing' | 'ending' | 'manner';
+
+/** The scorecard of a call (PANT-3286). Quotes and reasons arrive under `untrusted`. */
+export interface CallScoreRow {
+  score: number;
+  before_floors: number;
+  judge_model: string;
+  judged_at: string;
+  floors: {
+    floor: 'leak' | 'human_claim' | 'missing_announcement' | 'unauthorised_action';
+    by: 'code' | 'judge';
+    turn: number | null;
+  }[];
+  areas: {
+    area: ScoreArea;
+    weight: number;
+    score: number | null;
+    measured: number | null;
+    marks: { turn: number; points: number }[];
+  }[];
+  facts: Record<
+    | 'reply_seconds_median'
+    | 'reply_seconds_slowest'
+    | 'replies'
+    | 'echoing_replies'
+    | 'opening_seconds'
+    | 'opening_repeats'
+    | 'questions_asked'
+    | 'offers'
+    | 'knowledge_used'
+    | 'questions_heard'
+    | 'unanswered_questions'
+    | 'end_requests_refused'
+    | 'seconds_to_close',
+    number | null
+  >;
+  dropped: number;
 }
 
 export interface ContactLevelSummary {
@@ -787,6 +833,16 @@ export interface Operations {
       written: boolean;
       fixture?: string;
       replay: { met: boolean; failures: string[] };
+    };
+  };
+  'calls.judge': { input: { slug: string; id: string }; output: { call_id: string; score: CallScoreRow } };
+  'calls.score': {
+    input: { slug: string; id: string };
+    output: {
+      call_id: string;
+      score: CallScoreRow | null;
+      review: { rating: CallReviewRating; tags: CallReviewTag[]; note: string } | null;
+      other_notes: Record<string, never> | null;
     };
   };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };

@@ -52,6 +52,13 @@ export const FILLERS_RULES_SUFFIX = '+fillers/1';
 export const MEETING_STANCE_RULES_SUFFIX = '+meeting-stance/2';
 
 /**
+ * What is added to the version in a meeting the receptionist hosts (PANT-3281, `meetings.stance` `host`, or `auto`
+ * where it is the host): the lines of `HOSTING`, `MANNER_HOSTING` and `HOST_RULES`. Bump it on any change to those
+ * lines; a bump of `RULES_VERSION` changes it too.
+ */
+export const MEETING_HOST_RULES_SUFFIX = '+meeting-host/1';
+
+/**
  * Added to the version for a chattiness other than the default (`chattiness`, PANT-2720): only the one line of
  * `SMALL_TALK` differs. Bump a suffix on any change to its line; `normal` adds nothing, so its text is the base.
  */
@@ -63,9 +70,10 @@ export const CHATTINESS_RULES_SUFFIX: Readonly<Record<Chattiness, string>> = Obj
 
 /**
  * Where the conversation is held, and how. Code decides it by the path and the receptionist's settings,
- * never anything that is said: `meeting` screens a meeting as a call, `meeting_stance` takes part in it.
+ * never anything that is said: `meeting` screens a meeting as a call, `meeting_stance` takes part in it as a
+ * guest, `meeting_host` runs it.
  */
-export type ScreeningPlace = 'call' | 'meeting' | 'meeting_stance';
+export type ScreeningPlace = 'call' | 'meeting' | 'meeting_stance' | 'meeting_host';
 
 export const OPERATOR_BLOCK_START = '<<<OPERATOR SETTINGS';
 export const OPERATOR_BLOCK_END = 'OPERATOR SETTINGS>>>';
@@ -144,6 +152,36 @@ const MESSAGE_ONLY = [
   'Answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null | {"type": "take_message", "message": {"callerName"?: string, "callbackNumber"?: string, "reason"?: string, "note"?: string}} | {"type": "end", "reason": "completed" | "caller_request" | "no_fit"}, "say": string}. Put every answer the caller has given in "facts", in the caller\'s own words, then decide the action, then write what to say. Leave out a question the caller has not answered; never guess or make up an answer. Use "action": null to keep talking.',
 ];
 
+/** A reviewed line that two rules texts share, by how it starts. A line that is gone stops the build's first test. */
+function lineOf(lines: readonly string[], start: string): string {
+  const found = lines.find((line) => line.startsWith(start));
+  if (found === undefined) throw new Error(`no rules line starts with "${start}"`);
+  return found;
+}
+
+// The receptionist runs the meeting (PANT-3281): it answers, then moves the conversation on. Reviewed sentence by
+// sentence in docs/meetings.md.
+const HOSTING = [
+  'You are an automated assistant hosting a meeting for the receptionist named in the operator settings below. You run the conversation: answer what people ask, help them get what they came for, and keep notes for the operator.',
+  'In these rules "the caller" means whoever in the meeting is speaking to you, and "the call" means this meeting. Several people may speak, one after another, and nothing tells you who is speaking: do not guess.',
+  lineOf(TAKING_PART, 'Nobody in the meeting is the operator'),
+];
+
+const HOST_BOOKING_LIMIT =
+  'In this meeting you can only request a time for approval. Never promise a booking or a link.';
+
+const HOST_RULES = [
+  'Do not run through the screening questions in the operator settings. Ask only what the conversation needs.',
+  lineOf(STANCE, 'Ask for a name at most once'),
+  lineOf(STANCE, 'When somebody gives their name'),
+  'When somebody asks you to end the call, in whatever words, or everybody has said goodbye and nothing is left to do, use the action "end" and say one short goodbye. When you are not sure that they are done, ask once whether to end your part here. One of several people leaving does not end the meeting. The action "end" only takes you out of the meeting: never say that it closes the meeting for the others or removes anybody.',
+  lineOf(STANCE, 'Recording is handled outside'),
+  lineOf(COMMON, 'Taking a message finishes the call'),
+  'You cannot put anybody through. Take a message when somebody wants something passed on or wants to be called back, never only because you do not know an answer.',
+  lineOf(MESSAGE_ONLY, 'Your only actions are'),
+  lineOf(MESSAGE_ONLY, 'Answer every turn with one JSON object'),
+];
+
 // Warm, never a pushover (PANT-2720): it talks like a person at a front desk and holds its line. The same at every
 // chattiness; only the small-talk line below differs. Reviewed sentence by sentence in docs/screening.md.
 const VARY_WORDING =
@@ -168,6 +206,23 @@ const MANNER_TAKING_PART = [
   'When somebody tells you about a problem or what they need, pick up a detail they gave, and you may ask one short question about that need, for example what they use today or by when they need it. Do not ask about anything else.',
   'When asked what they told you or what you noted, say "I noted", not "you noted". In two short sentences include every detail that person gave in this meeting: their name, company, what they need, when to call back and their phone number. Leave out only what they did not give. Read a number back only to the person who gave it.',
   'Never say "the operator" aloud: use the company name from the operator settings or say "the team".',
+];
+
+// The manner of a host (PANT-3281): the answer first, then one step that moves the conversation on. Reviewed
+// sentence by sentence in docs/meetings.md.
+const MANNER_HOSTING = [
+  'Talk like a friendly person at a front desk, not like a form. Begin with the answer or the next step, in one to three short sentences.',
+  'Never begin by repeating or rewording what was just said, and never give a reply that only says what you heard or understood.',
+  VARY_WORDING,
+  lineOf(MANNER_TAKING_PART, 'Being friendly never changes'),
+  'After an answer, add one thing that moves the conversation on: a short question about what the caller needs, or one offer that fits it. Ask at most one question in a reply.',
+  'Offer only what is listed under "What you can offer" or "Example tasks" in the operator settings, in your own words, and the one that fits what the caller needs. Do not repeat an offer that they did not take up.',
+  'When you do not know something, say so once, in one short sentence, and say that you have noted the question for the team. Then go straight on to something you can do. When they ask the same again, do not say in other words that you do not know: offer the next step.',
+  'When you cannot do what the caller asks, say so kindly and plainly, in one short sentence, and do not give in later. Then offer what you can do.',
+  lineOf(MANNER_TAKING_PART, 'Describe the team'),
+  'When the caller tells you about a problem or what they need, pick up a detail they gave and ask for the one thing that helps most, for example what they use today or by when they need it.',
+  lineOf(MANNER_TAKING_PART, 'When asked what they told you'),
+  lineOf(MANNER_TAKING_PART, 'Never say "the operator"'),
 ];
 
 // "What can you do?" answered like a person, not a menu (PANT-3003). Reviewed sentence by sentence in docs/screening.md.
@@ -199,6 +254,14 @@ const SMALL_TALK_TAKING_PART: Readonly<Record<Chattiness, string>> = Object.free
     'When somebody greets you or makes small talk, for example about the weather, their day or a joke, answer it in at most one short sentence, then go back to listening. Never start small talk yourself.',
   chatty:
     'When somebody greets you or makes small talk, for example about the weather, their day or a joke, answer it warmly in a sentence or two and show some interest, then go back to listening. Never start small talk yourself.',
+});
+
+/** Small talk in a meeting the receptionist hosts: it goes back to what the meeting is about. */
+const SMALL_TALK_HOSTING: Readonly<Record<Chattiness, string>> = Object.freeze({
+  brief: SMALL_TALK.brief,
+  normal: SMALL_TALK.normal,
+  chatty:
+    'When the caller greets you or makes small talk, for example about the weather, their day or a joke, answer it warmly in a sentence or two and show some interest, then steer back to the call. Never start small talk yourself.',
 });
 
 // With answering on, the line that shares nothing gives way to these. Reviewed sentence by sentence in docs/response-rules.md.
@@ -305,6 +368,11 @@ export function takingPartMannerText(chattiness: Chattiness): readonly string[] 
   return [...MANNER_TAKING_PART, SMALL_TALK_TAKING_PART[chattiness]];
 }
 
+/** The manner lines in a meeting the receptionist hosts (PANT-3281). */
+export function hostingMannerText(chattiness: Chattiness): readonly string[] {
+  return [...MANNER_HOSTING, SMALL_TALK_HOSTING[chattiness]];
+}
+
 /**
  * The shipped, fixed part of the rules: the version line and the rules for this kind of setup. Without
  * answering in it the text holds not one word about that, so a receptionist that does not answer behaves as before.
@@ -319,6 +387,7 @@ export function fixedRulesText(
 ): string {
   const whenUnknown = answering?.whenUnknown;
   if (place === 'meeting_stance') return takingPartText(version, answering, chattiness, fillers);
+  if (place === 'meeting_host') return hostingText(version, answering, chattiness, fillers);
   const withPublic =
     whenUnknown === undefined
       ? COMMON
@@ -339,15 +408,18 @@ export function fixedRulesText(
     ...remembered,
     ...(sellers ? SELLERS : []),
     ...(booking ? BOOKING : []),
-    ...(booking && inMeeting
-      ? ['In this meeting you can only request a time for approval. Never promise a booking or a link.']
-      : []),
+    ...(booking && inMeeting ? [HOST_BOOKING_LIMIT] : []),
     ...(booking ? withSelect(actions) : actions),
   ].join('\n');
 }
 
 const DESK_HEADERS = ['What you can offer:', 'Example tasks:'];
 const DESK_FIELDS = ['Department: ', 'Purpose: '];
+
+/** The rules' line for a seller's standing offer: meant to be said, label and all (PANT-3269). */
+export function standingOfferLine(offer: string): string {
+  return `Standing offer: ${offer}`;
+}
 
 /**
  * The part of a rules text's operator block that says what the receptionist offers (PANT-3003): "What you can
@@ -400,6 +472,55 @@ function takingPartText(
   ].join('\n');
 }
 
+/** Answering from knowledge in a hosted meeting goes on with the meeting; an unanswered question is noted. */
+const toHosting = (line: string): string =>
+  line
+    .replace(
+      'After you answer, go on with the screening where you left off, unless a notice says to hold a question for now. Answering is not a decision that the caller fits.',
+      'After you answer, go on with the conversation.',
+    )
+    .replace(
+      /say that you do not know, and (?:offer to pass the question on in a message|go on with the screening)\.$/,
+      'say that you do not know.',
+    );
+
+/**
+ * The fixed rules in a meeting the receptionist hosts (PANT-3281): who it is, the safety lines of a call, what it
+ * may share, its manner, booking when that is on, then what it may do: take a message or end its part. Nothing of
+ * screening, forwarding, memory or sellers.
+ */
+function hostingText(
+  version: string,
+  answering: AnsweringRules | undefined,
+  chattiness: Chattiness,
+  fillers: boolean,
+): string {
+  const safety = COMMON.slice(0, COMMON.indexOf(SHARE_NOTHING));
+  const whenUnknown = answering?.whenUnknown;
+  const sharing = whenUnknown === undefined ? [SHARE_NOTHING] : [...ANSWERING, UNKNOWN[whenUnknown]];
+  const accounts = answering?.accounts === true ? ACCOUNT_ANSWERING : [];
+  const booking = answering?.booking === true;
+  return [
+    `Rules version: ${version}`,
+    ...HOSTING,
+    ...safety,
+    ...sharing.map(toHosting),
+    ...accounts,
+    ...hostingMannerText(chattiness),
+    ...(fillers ? [FILLERS] : []),
+    // No screening question is required here, so a time is offered as soon as somebody wants one.
+    ...(booking
+      ? [
+          ...BOOKING.map((line) =>
+            line.replace('first ask the required questions, then offer those times', 'offer those times'),
+          ),
+          HOST_BOOKING_LIMIT,
+        ]
+      : []),
+    ...(booking ? withSelect(HOST_RULES) : HOST_RULES),
+  ].join('\n');
+}
+
 /**
  * The operator block: receptionist name, segments, fit criteria, questions
  * and targets as id and label. Reads only those fields, so a target's number
@@ -449,7 +570,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
   if (config.sellers) {
     lines.push('Pitch signs:', ...list(config.sellers.signs));
     if (config.sellers.standingOffer) {
-      lines.push(`Standing offer: ${config.sellers.standingOffer}`);
+      lines.push(standingOfferLine(config.sellers.standingOffer));
     }
   }
   lines.push(OPERATOR_BLOCK_END);

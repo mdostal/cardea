@@ -127,8 +127,13 @@ export interface MeetingPath {
   mayForward: boolean;
   /** The fixed first line of a conversation; it says what is being recorded. */
   openingLine(mode: 'screen' | 'message_only'): string;
-  /** `meetings.stance`: take part in the meeting (the default), or screen it as a call (PANT-2716). */
-  stance?: MeetingStance;
+  /** The name it goes by in this meeting (`meetingSpeakingName`); absent: its character's, or its own. */
+  speakingName?: string;
+  /**
+   * How it is in the meeting: host it, take part in it (the default here), or screen it as a call (PANT-2716); as
+   * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
+   */
+  stance?: MeetingStance | (() => 'host' | 'meeting');
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -301,7 +306,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const configured = deps.trial === undefined ? { ...withManner, desk } : trialSetup(withManner, desk);
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).
-        const named = { ...configured, receptionistName: meetingSpeakingName(configured.receptionistName, character) };
+        const named = {
+          ...configured,
+          receptionistName: meeting.speakingName ?? meetingSpeakingName(configured.receptionistName, character),
+        };
         return meeting.mayForward === false ? { ...named, forwardTargets: [] } : named;
       } catch (error) {
         throw new ReceptionistNotReadyError(

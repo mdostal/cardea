@@ -20,6 +20,7 @@ import { UntrustedText } from '../components/UntrustedText';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
+import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import {
   counterLabel,
@@ -248,6 +249,7 @@ export function CallDetail({ id }: { id: string }) {
         ) : null}
       </dl>
       {slug ? <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} /> : null}
+      {!withheld && slug ? <CallScorePanel key={`score:${slug}:${id}`} slug={slug} id={id} /> : null}
       {!withheld && slug ? <ComparisonPanel key={JSON.stringify([slug, id])} slug={slug} id={id} /> : null}
       <h2>Transcript</h2>
       {withheld ? (

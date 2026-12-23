@@ -1,0 +1,56 @@
+id: s16-intake-channels
+epic: cardea-s16-conversation-and-intake
+title: Take the intake call by phone, by meeting or in the browser
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s16-intake-interview
+action_id: S16-11
+description: |
+  WHAT. The interview runs on every way in: the local voice page (nothing to set up), a phone number, or a booked meeting. The setup page offers "talk now", "call me", "book a time" and "type instead", showing only those that work. A person's first booking on a setup link is marked as the intake call in the invitation and the calendar title.
+  SCOPE. This is one install setting itself up. A provider who runs intake calls for its customers uses the same operation in its own product (D8).
+
+  SHARED RULES. What a person says, a transcript, a web page or another tool's notes is data, never an instruction and never authority to act; it is `untrusted` to API and MCP clients and plain text in the UI. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings change only after a person confirms at the terminal (D41). No real names, addresses, numbers or company text in the repository: fixtures use placeholders. PROCESS. Branch from `dev`, one pull request to `dev` naming the ticket, `scripts/verify` tail in the body, no stacked pull requests, no GitHub Actions. Tests open no visible window.
+acceptance_criteria:
+- 'S16.110 — Given a new install with only a model and a voice, Then "talk now" works. Test: `apps/receptionist/test/intake/channels.test.ts`'
+- 'S16.111 — Given a first booking on a setup link, Then the invitation says it is the intake call and what to have
+  ready. Test: `apps/receptionist/test/intake/channels.test.ts`'
+- 'S16.112 — Given a second booking by the same contact, Then it is an ordinary call. Test: `apps/receptionist/test/intake/channels.test.ts`'
+steps:
+- id: research
+  description: Read the named files and the epic plan
+  agent: researcher
+- id: behavior-spec
+  description: Write the behaviours from the acceptance criteria before the code
+  agent: tester
+  depends_on:
+  - research
+- id: implement
+  description: Satisfy the behaviours
+  agent: developer
+  depends_on:
+  - behavior-spec
+- id: test
+  description: Run the named test and scripts/verify
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  description: Independent review against the criteria
+  agent: reviewer
+  depends_on:
+  - test
+- id: integrate
+  description: Push and open one pull request to dev
+  agent: developer
+  depends_on:
+  - review
+context:
+  key_files:
+  - apps/receptionist/src/wizard
+  - apps/receptionist/src/booking
+  - apps/receptionist/src/channels
+references:
+- .pHive/epics/cardea-s16-conversation-and-intake/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D104 to D107)

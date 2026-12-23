@@ -435,7 +435,9 @@ function choiceStep(
           id !== 'numbers.sinch' &&
           id !== 'channel.phone-sinch' &&
           id !== 'numbers.plivo' &&
-          id !== 'channel.phone-plivo',
+          id !== 'channel.phone-plivo' &&
+          id !== 'numbers.sip-trunk' &&
+          id !== 'channel.phone-sip',
       ).length === 1)
   )
     field.silent = true;
@@ -617,19 +619,22 @@ function resolve(
   if (registry.get('numbers.telnyx') && registry.get('channel.phone-telnyx')) carriers.push('telnyx');
   if (registry.get('numbers.bandwidth') && registry.get('channel.phone-bandwidth')) carriers.push('bandwidth');
   if (registry.get('numbers.sinch') && registry.get('channel.phone-sinch')) carriers.push('sinch');
+  if (registry.get('numbers.sip-trunk') && registry.get('channel.phone-sip')) carriers.push('sip-trunk');
   const phonePath: Readonly<Record<string, string>> =
-    answers['reach.carrier'] === 'signalwire' ||
-    answers['reach.carrier'] === 'telnyx' ||
-    answers['reach.carrier'] === 'bandwidth' ||
-    answers['reach.carrier'] === 'sinch'
-      ? {
-          ...PHONE_PATH_ADAPTERS,
-          channel: `channel.phone-${answers['reach.carrier']}`,
-          numbers: `numbers.${answers['reach.carrier']}`,
-        }
-      : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
-        ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
-        : PHONE_PATH_ADAPTERS;
+    answers['reach.carrier'] === 'sip-trunk'
+      ? { channel: 'channel.phone-sip', numbers: 'numbers.sip-trunk', voice_runtime: 'voice_runtime.livekit' }
+      : answers['reach.carrier'] === 'signalwire' ||
+          answers['reach.carrier'] === 'telnyx' ||
+          answers['reach.carrier'] === 'bandwidth' ||
+          answers['reach.carrier'] === 'sinch'
+        ? {
+            ...PHONE_PATH_ADAPTERS,
+            channel: `channel.phone-${answers['reach.carrier']}`,
+            numbers: `numbers.${answers['reach.carrier']}`,
+          }
+        : (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
+          ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
+          : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let numberChoice: Answers[string] | undefined;

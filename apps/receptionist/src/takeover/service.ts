@@ -14,6 +14,8 @@
 // - The actions of one call run one at a time, so a line, a take and a release land in the order they
 //   were asked for. `end` is the exception: it waits for nothing.
 // - A takeover with no operator line for `TAKEOVER_IDLE_MS` goes back to the model by itself.
+// - The operator holding a call is warned `HELD_LENGTH_WARNING_MS` before the call-length limit ends it
+//   (`takeover.time_left`), once per take; at once when less than that is left at the take (PANT-3304).
 import type { Clock } from '@cardea/conversation';
 import {
   type ForwardResult,
@@ -30,6 +32,9 @@ import { type TakeoverAccess, type TakeoverActor, TakeoverError, type TakeoverMo
 
 /** How long a takeover may go without an operator line before the model answers again. */
 export const TAKEOVER_IDLE_MS = 120_000;
+
+/** How long before the call-length limit the operator holding the call is warned (PANT-3304). */
+export const HELD_LENGTH_WARNING_MS = 60_000;
 
 /** How many calls ended by the operator are remembered, so ending one again is not an error. */
 const ENDED_KEPT = 200;
@@ -122,6 +127,8 @@ export interface HeldConversation {
   stop(): void;
   /** Tells the engine whether a person answers in place of the model, for its limits. */
   hold(held: boolean): void;
+  /** When the call-length limit ends the conversation, on the service's clock; absent without one. */
+  endsAt(): number | undefined;
 }
 
 export interface TakeoverAudit {
@@ -190,6 +197,8 @@ interface SessionState {
   /** Last operator line, or the take. */
   activeAt: number;
   idle?: unknown;
+  /** The warning of the call-length limit, armed while an operator holds the call. */
+  lengthWarning?: unknown;
 }
 
 export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverService {
@@ -292,6 +301,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         if (clock.now() - state.activeAt < TAKEOVER_IDLE_MS) return arm(state);
         await tell(state, output.meeting?.released);
         setMode(state, 'model');
+        disarmLength(state);
         await output.release?.(sessionId);
         publish(state, 'release', undefined);
         await audited(sessionId, 'release', undefined);
@@ -301,10 +311,43 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     }, wait);
   };
 
+  // --- the call-length limit while an operator holds the call (PANT-3304) ----------
+
+  const disarmLength = (state: SessionState): void => {
+    if (state.lengthWarning !== undefined) timers.clearTimeout(state.lengthWarning);
+    state.lengthWarning = undefined;
+  };
+
+  /** Tells the live view how long the held call has left, if it is still held and not over. */
+  const warnLength = (state: SessionState, endsAt: number): void => {
+    if (!steerable(state) || state.mode !== 'operator') return;
+    const ref = bus.session(state.conversation.sessionId);
+    if (ref === undefined) return;
+    const msLeft = Math.max(0, Math.round(endsAt - clock.now()));
+    emitSafely(bus, { ...ref, type: 'takeover.time_left', data: { msLeft } });
+  };
+
+  /** Arms the warning for this take; a call already that close is warned at once. */
+  const armLength = (state: SessionState): void => {
+    disarmLength(state);
+    const endsAt = state.conversation.endsAt();
+    if (endsAt === undefined || state.leaving || state.mode !== 'operator') return;
+    const wait = endsAt - HELD_LENGTH_WARNING_MS - clock.now();
+    if (wait <= 0) {
+      warnLength(state, endsAt);
+      return;
+    }
+    state.lengthWarning = timers.setTimeout(() => {
+      state.lengthWarning = undefined;
+      warnLength(state, endsAt);
+    }, wait);
+  };
+
   /** Nothing more can be done to the session. */
   const leave = (state: SessionState): void => {
     state.leaving = true;
     disarm(state);
+    disarmLength(state);
   };
 
   return {
@@ -403,6 +446,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         state.activeAt = clock.now();
         arm(state);
         publish(state, 'take', by);
+        armLength(state);
         await audited(sessionId, 'take', by);
       }),
 
@@ -413,6 +457,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         setMode(state, 'model');
         await output.release?.(sessionId);
         disarm(state);
+        disarmLength(state);
         publish(state, 'release', by);
         await audited(sessionId, 'release', by);
       }),
@@ -435,7 +480,10 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
           warn(error, 'a call could not be put through for the operator');
           // The call goes on as it was, unless it was over already.
           state.leaving = false;
-          if (state.mode === 'operator') arm(state);
+          if (state.mode === 'operator') {
+            arm(state);
+            armLength(state);
+          }
           throw new TakeoverError('not_live');
         }
         publish(state, 'forward_now', by);

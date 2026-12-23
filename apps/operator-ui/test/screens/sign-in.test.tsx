@@ -85,6 +85,29 @@ describe('UI.34 sign in', () => {
     }
   });
 
+  it('S12 sign in from the installed app reports installed: true (display only)', async () => {
+    const user = userEvent.setup();
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query === '(display-mode: standalone)',
+        media: query,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    try {
+      const { storage } = storages();
+      const fetch = fakeFetch();
+      renderSignedOut(storage, fetch);
+      await user.type(screen.getByLabelText('Pairing code'), CODE);
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      const [, init] = fetch.mock.calls[0] ?? [];
+      expect(JSON.parse(String(init?.body))).toEqual({ code: CODE, remember: false, installed: true });
+    } finally {
+      window.matchMedia = original;
+      document.body.innerHTML = '';
+    }
+  });
+
   it('a wrong code shows the server message and stays signed out', async () => {
     const user = userEvent.setup();
     const { session, local, storage } = storages();
