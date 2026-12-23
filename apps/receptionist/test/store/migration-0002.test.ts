@@ -319,6 +319,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'approvals',
       'assistants',
       'desk_connections',
+      'desk_cursors',
       'desk_item_events',
       'desk_items',
       'desk_rule_revisions',
