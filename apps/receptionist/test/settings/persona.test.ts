@@ -118,6 +118,7 @@ describe('PANT-3003 settings: persona', () => {
       ],
       department: 'the front desk team',
       purpose: 'I help our customers find the right person.',
+      referral: {},
     });
     const after = (await h.run(['settings', 'show', 'studio'])).out;
     expect(after).toMatch(/^persona\.offers\s+transfer: pass on a call to the right person; partner_fit: /m);
