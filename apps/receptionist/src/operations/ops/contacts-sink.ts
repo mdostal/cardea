@@ -214,8 +214,7 @@ export const contactsSinkProposeOperation: Operation<typeof proposeInput, typeof
     return withSink(ctx, input.slug, async (sink) => {
       const use = sink.inUse();
       // With no contact book chosen nothing is held, so the one-pager is not read either.
-      const read =
-        input.one_pager === undefined || !use.chosen ? undefined : await readOnePager(ctx, input.one_pager);
+      const read = input.one_pager === undefined || !use.chosen ? undefined : await readOnePager(ctx, input.one_pager);
       const { proposal, key, result } = await sink.propose({
         name: input.name,
         email: input.email,

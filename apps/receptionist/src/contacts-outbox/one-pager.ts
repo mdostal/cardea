@@ -33,7 +33,10 @@ export function networkingFromOnePager(text: string, format: PageFormat): ReadOn
   const whatTheyDo = first('company') ?? (offers.length > 0 ? offers.join('; ') : undefined);
   const whoTheyServe = first('audience');
   const referral = pageLines(text, format)
-    .filter((line) => line.kind !== 'summary' && !TO_AN_ASSISTANT.test(line.text) && REFERRAL.test(line.text))
+    .filter(
+      (line) =>
+        (line.kind === 'text' || line.kind === 'item') && !TO_AN_ASSISTANT.test(line.text) && REFERRAL.test(line.text),
+    )
     .slice(0, REFERRAL_LINES_MAX)
     .map((line) => line.text);
   const fields = {

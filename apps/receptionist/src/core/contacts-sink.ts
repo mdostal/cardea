@@ -28,9 +28,9 @@ import {
   type ContactProposal,
   type ContactsSink,
   contactProposalSchema,
-  type UntrustedContact,
   deriveInstallRef,
   idempotencyKey,
+  type UntrustedContact,
 } from '../contracts/contacts-sink.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
 import { normaliseValidPhone } from '../knowledge/contact-import/parse.js';
