@@ -315,10 +315,16 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     async function* closeCall(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       let recap = '';
       inner.noteForModel?.(WRAP_UP_NOTICE);
-      for await (const event of inner.handler(turn, signal)) {
-        if (event.type === 'reply') recap = `${recap} ${textOf(event.reply.parts)}`.trim();
-        // Its own end is not passed on: the closing words come first.
-        else if (event.type !== 'end') yield event;
+      // The host check already passed. A model end during the recap still needs the quiet period.
+      inTurn = true;
+      try {
+        for await (const event of inner.handler(turn, signal)) {
+          if (event.type === 'reply') recap = `${recap} ${textOf(event.reply.parts)}`.trim();
+          else if (event.type !== 'end') yield event;
+        }
+      } finally {
+        inTurn = false;
+        proposed = false;
       }
       // The model may decide the end itself, against the notice. That is over at once and stops the turn: the
       // closing words are still said, and nobody is asked for something else.
