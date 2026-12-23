@@ -160,7 +160,8 @@ export const deniesName = (text: string): boolean => DENIES.test(plain(text));
 export const asks = (sentence: string): boolean =>
   isQuestion(sentence) || /\b(?:tell me|may i|could you|can you|please|let me know)\b/.test(plain(sentence));
 
-const GREETING = /^(?:hello|hi|hey|hiya|greetings|good (?:morning|afternoon|evening|day))(?: there| again| everyone| all)?\b/;
+const GREETING =
+  /^(?:hello|hi|hey|hiya|greetings|good (?:morning|afternoon|evening|day))(?: there| again| everyone| all)?\b/;
 /** A generic first question, said by somebody who has not been told anything yet. */
 const OPENER =
   /^(?:(?:so|and|now) )?(?:how (?:can|may|could) i (?:help|assist)(?: you)?(?: today)?|what can i (?:do for|help) you(?: with)?(?: today)?|how can i be of (?:help|assistance)(?: today)?)$/;
@@ -202,7 +203,8 @@ const NOTED =
 /** True when a sentence of a reply says that something was noted: worth saying once per new fact (PANT-3314). */
 export const saysNoted = (sentence: string): boolean => NOTED.test(plain(sentence));
 
-const LEAVING_NOW = /\b(?:i am|im|i will be|ill be|i will|ill) (?:be )?(?:leaving|leave|going to leave|dropping off|hanging up)\b/;
+const LEAVING_NOW =
+  /\b(?:i am|im|i will be|ill be|i will|ill) (?:be )?(?:leaving|leave|going to leave|dropping off|hanging up)\b/;
 
 /** True when a sentence of a reply says it is leaving; where it is not, that is untrue and cold (PANT-3314). */
 export const saysLeaving = (sentence: string): boolean => LEAVING_NOW.test(plain(sentence));

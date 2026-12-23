@@ -50,7 +50,9 @@ describe('manners in a hosted meeting (PANT-3314)', () => {
   it('3. before anybody said what they want, the question is asked', async () => {
     h = await behaviourHome({ decisions: [talk('Nice to meet you. Do you need help with software?')] });
     await h.arrive();
-    expect(await h.say('Hi there, nice to meet you all.')).toEqual(['Nice to meet you. Do you need help with software?']);
+    expect(await h.say('Hi there, nice to meet you all.')).toEqual([
+      'Nice to meet you. Do you need help with software?',
+    ]);
   });
 
   it('4. says that it noted something once per new fact', async () => {
@@ -90,6 +92,8 @@ describe('manners in a hosted meeting (PANT-3314)', () => {
     expect(await h.say('ノイズ')).toEqual([]);
     expect(h.modelRequests()).toHaveLength(0);
     // Somebody heard clearly is answered as before.
-    expect(await h.say('Could you pass a note on to the studio?')).toEqual(['I do not have information about that person.']);
+    expect(await h.say('Could you pass a note on to the studio?')).toEqual([
+      'I do not have information about that person.',
+    ]);
   });
 });

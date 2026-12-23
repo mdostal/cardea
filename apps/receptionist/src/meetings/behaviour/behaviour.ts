@@ -18,9 +18,9 @@ import { asksToLeave } from './leave-phrase.js';
 import {
   type Kept,
   MEETING_DEAF_LINE,
+  MEETING_UNCLEAR_LINE,
   type MeetingNames,
   meetingAnnouncement,
-  MEETING_UNCLEAR_LINE,
   meetingForwardFailedLine,
   meetingGoodbyeLine,
   meetingLeavingLine,
