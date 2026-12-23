@@ -102,6 +102,7 @@ describe('manners in a hosted meeting (PANT-3314)', () => {
       settings: { 'meetings.stance': 'host' },
       decisions: [{ say: 'Thank you. Goodbye!', action: { type: 'end', reason: 'caller_request' } }],
     });
+    h.hosting();
     await h.arrive();
     expect((await h.say('That concludes the review.')).join(' ')).toContain(MEETING_CLOSING_LINE);
     expect(await h.say('Okay, thanks so much. Bye.')).toEqual([MEETING_ENDING_LINE]);
