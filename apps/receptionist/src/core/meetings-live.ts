@@ -470,6 +470,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       settings.stance === 'auto' &&
       (organisedByAccount(invitation?.organiser, settings) ||
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
+    const offers = new Set<string>();
     const behaviour = createMeetingBehaviour({
       names,
       clock,
@@ -507,6 +508,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               }),
             runtimeAudioRecording: recorder !== undefined,
             meeting: {
+              offers: (tool, on) => {
+                if (on) offers.add(tool);
+                else offers.delete(tool);
+              },
               allowed,
               facts: () => ({ id, leaveReason }),
               recordAudio: settings.record_audio,
@@ -552,6 +557,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }),
     );
     const run = createMeetingRunner({
+      offers: (tool) => offers.has(tool),
       allowed,
       async duplex() {
         const resolved = await runtime.resolver.get(slug, 'voice_runtime');

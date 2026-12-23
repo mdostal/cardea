@@ -82,3 +82,45 @@ it.each([true, false])('S16.22/23 checks the lobby after an end choice (%s) or r
   expect(result).toBe('empty');
   expect(steps).toEqual(choice ? ['end', 'lobby'] : ['end', 'recorders', 'leave', 'lobby']);
 });
+
+it.each(['empty', 'not_confirmed'] as const)('S16.22 publishes %s from the room check', async (roomResult) => {
+  const h = await behaviourHome({ decisions: [talk('We covered the plan.')] });
+  try {
+    h.hosting();
+    h.link.hostControls = { endRoom: async () => roomResult };
+    await h.arrive();
+    await h.say('Please end the call.');
+    await h.say('Okay, bye.');
+    expect(await h.over()).toEqual(['ended', 'asked_to_end']);
+    expect(h.events.at(-1)?.data).toMatchObject({ state: 'left', roomResult });
+  } finally {
+    await h.close();
+  }
+});
+
+it.each(['on', 'off'])('S16.24 confirmed observations and operator override with permission %s', async (mode) => {
+  const h = await behaviourHome({ settings: { 'meetings.tools': `remove_person=${mode}` } });
+  try {
+    h.hosting();
+    const removed: string[] = [];
+    h.link.hostControls = {
+      removePerson: async (name) => {
+        removed.push(name);
+      },
+    };
+    await h.arrive();
+    const input = { slug: 'studio', id: await h.meetingId(), person: 'Example Guest' };
+    const report = () => h.service.confirmed('meetings.tool', { ...input, action: 'disruption' });
+    const first = await report();
+    expect(removed).toEqual([]);
+    if (mode === 'on') expect(first.body.data.result).toBe('warned');
+    await report();
+    expect(removed).toEqual(mode === 'on' ? [input.person] : []);
+    if (mode === 'off') {
+      await h.service.confirmed('meetings.tool', { ...input, action: 'remove_person' });
+      expect(removed).toEqual([input.person]);
+    }
+  } finally {
+    await h.close();
+  }
+});

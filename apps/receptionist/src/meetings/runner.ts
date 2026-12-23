@@ -91,6 +91,7 @@ export interface MeetingLogEntry {
 }
 
 export interface MeetingRunnerDeps {
+  offers?: (tool: Tool) => boolean;
   allowed?: (tool: Tool) => boolean;
   duplex?(): Promise<NonNullable<TextSessionDeps['duplex']>>;
   onRuntimeEvent?(sessionId: string, event: import('../contracts/index.js').RuntimeEvent): void;
@@ -460,7 +461,13 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               case 'take_message':
                 return behaviour.stance() !== 'meeting';
               case 'forward':
-                return behaviour.stance() === 'screen' && media.kind === 'runtime' && !!media.forward;
+                return (
+                  behaviour.stance() === 'screen' && !!deps.offers?.(name) && (media.kind === 'text' || !!media.forward)
+                );
+              case 'book':
+                return !!deps.offers?.(name);
+              case 'take_note':
+                return !!duplex;
               default:
                 return false;
             }
@@ -679,6 +686,23 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           behaviour.joined({
             reportsParticipants: entry.joiner.abilities.reports_participants,
             canEndForAll,
+            realtimeAllowed: (name) => {
+              switch (name) {
+                case 'forward':
+                  return allowed('forward') && behaviour.stance() === 'screen' && !!deps.offers?.('forward');
+                case 'take_message':
+                  return allowed('take_message') && behaviour.stance() !== 'meeting';
+                case 'note_answer':
+                  return allowed('take_note');
+                case 'select':
+                  return allowed('book') && !!deps.offers?.('book');
+                case 'send_link':
+                case 'booking_reschedule':
+                  return false;
+                default:
+                  return true;
+              }
+            },
             available,
           });
         } catch {

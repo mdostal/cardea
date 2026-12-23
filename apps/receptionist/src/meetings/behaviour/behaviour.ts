@@ -109,6 +109,7 @@ export interface MeetingBehaviour {
   /** The receptionist was let in and is about to say its opening line. */
   joined(way: {
     reportsParticipants: boolean;
+    realtimeAllowed?: (name: string) => boolean;
     available?: () => Promise<string[]>;
     canEndForAll?: () => Promise<boolean>;
   }): void;
@@ -159,6 +160,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const onlyAddressed = (): boolean => alwaysAddressed || (voices.size > 1 && !(present !== undefined && present <= 1));
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
+  let realtimeAllowed = (name: string) => name === 'end' || name === 'look_up';
   let available: () => Promise<string[]> = async () => ['leave'];
   let canEndForAll: () => Promise<boolean> = async () => false;
   /** When it last said, or heard somebody begin to speak after saying, that it ends the call now. */
@@ -331,7 +333,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
         return;
       }
-      if (/\b(?:kick|eject|remove|boot)\b/i.test(text)) {
+      if (
+        /\b(?:kick|eject|remove|boot)\s+(?!everyone\b|us\b|everybody\b)(?:them|him|her|that (?:person|guest)|.{1,80} (?:out|off|from (?:the |this )?(?:meeting|call)))\b/i.test(
+          text,
+        )
+      ) {
         closing = undefined;
         inner.noteExchange?.({ party: turn });
         yield* answer('The operator can review that request.');
@@ -399,6 +405,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           const earlier = reply === undefined ? '' : shape(reply, false, text);
           if (earlier !== '') yield* answer(earlier);
           reply = textOf(event.reply.parts);
+          if (
+            !enabled.includes('end_for_all') &&
+            /\b(?:end|ending|ended|close|closing|closed) (?:the |this )?(?:call|meeting|room)\b/i.test(reply)
+          )
+            reply = 'That is for the host to do.';
           continue;
         }
         if (event.type === 'end') {
@@ -436,17 +447,33 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       ...inner,
       ...(inner.realtime
         ? {
-            realtime: tapRealtime(inner.realtime, {
-              heard() {
-                heard = true;
-                heardAt = clock.now();
-                deafSaid = false;
+            realtime: tapRealtime(
+              {
+                ...inner.realtime,
+                get functions() {
+                  return inner.realtime?.functions.filter((item) => realtimeAllowed(item.name)) ?? [];
+                },
+                async call(call) {
+                  if (
+                    !inner.realtime ||
+                    (!realtimeAllowed(call.name) && inner.realtime.functions.some((item) => item.name === call.name))
+                  )
+                    return { code: 'not_allowed' };
+                  return inner.realtime.call(call);
+                },
               },
-              spoke(text) {
-                spokenTo = true;
-                said(text);
+              {
+                heard() {
+                  heard = true;
+                  heardAt = clock.now();
+                  deafSaid = false;
+                },
+                spoke(text) {
+                  spokenTo = true;
+                  said(text);
+                },
               },
-            }),
+            ),
           }
         : {}),
       handler,
@@ -485,6 +512,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     },
     joined(way) {
       reportsParticipants = way.reportsParticipants;
+      if (way.realtimeAllowed) realtimeAllowed = way.realtimeAllowed;
       available = way.available ?? (async () => ['leave']);
       canEndForAll = way.canEndForAll ?? (async () => false);
       announcedAt = clock.now();
