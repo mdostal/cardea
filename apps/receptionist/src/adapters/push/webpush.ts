@@ -127,7 +127,7 @@ export function createWebPushAdapter(opts: WebPushOptions): PushPort {
             ttl: String(ttl),
             urgency: sendOpts.urgent === true ? 'high' : 'normal',
           },
-          body,
+          body: new Uint8Array(body),
           redirect: 'error',
           signal: AbortSignal.timeout(10_000),
         });

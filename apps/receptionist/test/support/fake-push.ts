@@ -37,7 +37,7 @@ export function createFakePushService(origin = 'https://push.example.test'): Fak
   const sent: SentPush[] = [];
   let next = 0;
 
-  const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const endpoint = String(input);
     const headers: Record<string, string> = {};
     for (const [key, value] of Object.entries((init?.headers ?? {}) as Record<string, string>))

@@ -9,6 +9,9 @@
 //
 // Without a device to ask, the forward the model decided goes ahead as before. The steps are published as
 // `handover.state` so the live view and that screen know where the handover stands.
+import { type ConversationEventBus, emitSafely } from '../events/bus.js';
+import { forwardFailedLine } from '../phone/wiring.js';
+import type { ScreeningSetup } from '../screening/index.js';
 import type { TakeoverTimers } from './service.js';
 
 export type HandoverState = 'waiting' | 'taken' | 'message_taken' | 'ended';
@@ -25,4 +28,39 @@ export interface LiveHandover {
   /** Tells the live view where the handover stands. */
   publish(sessionId: string, state: HandoverState): void;
   timers: TakeoverTimers;
+}
+
+/** What the caller hears while the receptionist fetches the operator. */
+export function handoverFetchingLine(setup: ScreeningSetup): string {
+  return `Please hold on while I fetch ${setup.receptionistName}.`;
+}
+
+export interface LiveHandoverDeps {
+  bus: ConversationEventBus;
+  timers: TakeoverTimers;
+  /** Whether a device can be asked for this receptionist now (settings and subscriptions as stored now). */
+  applies(): Promise<boolean>;
+  /** Sends the urgent push. */
+  notify(sessionId: string): void;
+  /** `handover.wait_seconds` as stored now. */
+  waitSeconds(): Promise<number>;
+  screening(): Promise<ScreeningSetup>;
+}
+
+export function createLiveHandover(deps: LiveHandoverDeps): LiveHandover {
+  return {
+    applies: deps.applies,
+    notify: deps.notify,
+    waitMs: async () => (await deps.waitSeconds()) * 1000,
+    async lines() {
+      const setup = await deps.screening();
+      // The line of a failed forward: the caller is told the operator could not take the call.
+      return { fetching: handoverFetchingLine(setup), message: forwardFailedLine(setup) };
+    },
+    publish(sessionId, state) {
+      const ref = deps.bus.session(sessionId);
+      if (ref !== undefined) emitSafely(deps.bus, { ...ref, type: 'handover.state', data: { state } });
+    },
+    timers: deps.timers,
+  };
 }
