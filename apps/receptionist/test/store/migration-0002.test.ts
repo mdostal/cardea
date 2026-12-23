@@ -133,6 +133,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'booking_requests',
       'call_comparisons',
       'call_events',
+      'call_notes',
       'call_reviews',
       'call_scores',
       'call_turns',

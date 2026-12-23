@@ -19,6 +19,7 @@ import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { loopbackTransport, waitFor } from '../support/fake-carrier-net.js';
 import { carrier, PLIVO_NUMBER, plivoAnswers, wsHeaders } from '../support/fake-plivo.js';
 import { CARRIER_TOKEN, FORWARD_NUMBER, fakeInstall, MODEL_KEY, SLUG } from '../support/fake-providers.js';
+import { fakeDeepgramStt } from '../support/fake-stt.js';
 import {
   fakeSpeechAdapters,
   GOOGLE_SHAPE,
@@ -59,17 +60,14 @@ interface PlacedCall {
 it('a Plivo call speaks through the speech adapter the settings name, character voice Puck included, and through Deepgram without one', async () => {
   const fake = carrier();
   const { adapters, heard } = fakeSpeechAdapters();
-  const h = fakeInstall({ adapters });
-  const deepgramSaid: string[] = [];
   let callerLines: string[] = [];
+  // Callers are heard by `stt.deepgram`, which the wizard sets up on a Plivo line (PANT-2932).
+  const ears = fakeDeepgramStt(() => callerLines.shift());
+  const h = fakeInstall({ adapters: [...adapters, ears.adapter] });
+  const deepgramSaid: string[] = [];
   vi.spyOn(speech, 'deepgram').mockImplementation(() => ({
-    listen(receive) {
-      return {
-        audio() {
-          receive(callerLines.shift() ?? '', true);
-        },
-        close() {},
-      };
+    listen() {
+      throw new Error('the line listens through its stt adapter');
     },
     async speak(text) {
       deepgramSaid.push(text);

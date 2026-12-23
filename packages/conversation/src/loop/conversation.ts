@@ -11,6 +11,7 @@
 //   anything else becomes `take_message`.
 // The engine knows `forward`, `take_message` and `end` only as generic
 // actions. Screening belongs to the application's `ActionGate`.
+
 import { type HistoryMessage, type LlmAdapter, LlmError, type LlmResponse } from '../llm.js';
 import { memoryPart } from '../parts.js';
 import type { TrustedRules } from '../rules.js';
@@ -47,6 +48,7 @@ import type {
   ConversationState,
   TargetRef,
 } from './types.js';
+import { withinLength } from './within-length.js';
 
 /** The most characters one memory value may bring into the model's context. */
 export const MEMORY_PART_MAX_CHARS = 4000;
@@ -616,7 +618,10 @@ export async function createConversation(
         // Parsed again here: an adapter's word that the value passed the schema is not enough.
         const parsed = decisionSchema.safeParse(withoutBlankFacts(result.value));
         if (!parsed.success) throw new LlmError('invalid_output', true, 'the answer did not match the decision schema');
-        response = { ...result, value: parsed.data };
+        response = {
+          ...result,
+          value: { ...parsed.data, say: withinLength(parsed.data.say, limits.maxOutputCharsPerTurn) },
+        };
         failure = undefined;
         break;
       } catch (error) {
@@ -828,6 +833,7 @@ export async function createConversation(
         const breach = charge(result);
         if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
         rewrite = decisionSchema.parse(withoutBlankFacts(result.value));
+        rewrite = { ...rewrite, say: withinLength(rewrite.say, limits.maxOutputCharsPerTurn) };
       } catch {
         if (signal.aborted) return;
         counters.modelFailures += 1;

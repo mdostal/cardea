@@ -179,7 +179,7 @@ const OFFER =
   /\bI (?:can|could) (?:also )?(?:answer|arrange|book|check|connect|explain|find|give|help you|leave|look|pass|put|schedule|send|set|share|show|take|tell|walk)\b|\b(?:would you like me to|shall I|want me to|(?:happy|glad) to (?!hear))/gi;
 const offersIn = (text: string) => text.match(OFFER)?.length ?? 0;
 
-const NO_ANSWER =
+export const NO_ANSWER =
   /\b(?:do not|don['’]t|cannot|can['’]t|can not|could not|couldn['’]t|unable to|not able to)\b[^.!?]*\b(?:information|details|know|provide|share|help|answer|tell|say|do that|end)\b|\bget back to you\b/i;
 
 const LEAD_IN = /^(?:\w+, )?(?:I (?:hear|understand)(?: that)?,? you|(?:so|(?:it )?sounds like) you)\b/i;
@@ -193,9 +193,9 @@ function echoes(reply: string, said: string): boolean {
 const ASKS =
   /^(?:(?:and|but|so|well|yes|yeah|yep|ok|okay|um|uh|hey|hi|hello)[, ]+)*(?:can|could|would|will|do|does|did|are|is|what|who|when|where|which|why|how)\b.*\?$|\?$|\b(?:love|like|want|need) to know\b|\btell me (?:about|more|what|how)\b/i;
 
-const END_REQUEST =
+export const END_REQUEST =
   /\b(?:cancel|end|finish|stop|drop|leave|close)\b (?:\w+ )?(?:this |the |our )(?:call|meeting|conversation)\b|\b(?:hang up|cut (?:it|the call)|wrap (?:this |it )?up|(?:kick|throw|drop) (?:us|me|everyone)(?: all)? (?:out|off))\b/i;
-const GOODBYE =
+export const GOODBYE =
   /\b(?:good ?bye|bye(?: bye)?|talk (?:to you )?(?:later|soon)|have a (?:good|nice|great) (?:day|one|evening))\b/i;
 const THANKS = /\b(?:thanks|thank you|that['’]s (?:all|it))\b/i;
 
