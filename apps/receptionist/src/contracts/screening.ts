@@ -60,6 +60,19 @@ export interface FrontDesk {
   styleNotes?: readonly string[];
   /** `improve.knowledge_drafts` (PANT-3316): short facts, present only on a path that reads the private level. */
   knowledgeDrafts?: readonly string[];
+  /**
+   * `persona.referral.*` (PANT-3315): the referral fee in whole percent of the referred work, one range per
+   * direction. `wePay`: we pay them when they bring work to us; `theyPay`: they pay us when we send work to them.
+   */
+  referral?: Readonly<{ wePay?: PercentRange; theyPay?: PercentRange }>;
+  /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
+  playbook?: string;
+}
+
+/** A range in whole percent; `min` equals `max` for a single figure. */
+export interface PercentRange {
+  min: number;
+  max: number;
 }
 
 /** Optional character persona imported from a character folder (operator settings only, D65). */

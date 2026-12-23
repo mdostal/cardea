@@ -69,6 +69,20 @@ const EXISTING_LINE = {
 };
 
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
+const TEST_CALL_BRIEF = {
+  id: 'tc_000000000001',
+  created_at: '2026-12-22T10:00:00.000Z',
+  starts_at: '2026-12-29T10:00:00Z',
+  minutes: 15,
+  booking_id: 'bk_000000000001',
+  items: [{ id: 'human', try: 'Ask whether it is a person.', expect: 'It says it is an AI receptionist.' }],
+  pass_numbers: ['70 or more of 100 overall, and no area under 50.'],
+  news: ['This is the first test call.'],
+  last_score: null,
+  went_ahead: null,
+  result: null,
+};
+
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
@@ -902,6 +916,22 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       changed: 0,
       meetings: { held: 1 },
     },
+  },
+  'meetings.test_call': {
+    input: { slug: 'studio', start: '2026-12-29T10:00:00Z', tester: { name: 'Ada Example', email: 'ada@example.com' } },
+    output: {
+      brief: TEST_CALL_BRIEF,
+      invitation: 'Test call with studio, about 15 minutes.',
+      booking_state: 'pending',
+    },
+  },
+  'meetings.test_call.result': {
+    input: { slug: 'studio', call_id: 'call-0001' },
+    output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
+  },
+  'meetings.test_call.correct': {
+    input: { slug: 'studio', brief: 'tc_000000000001', item: 'human', mark: 'passed' },
+    output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
   'booking.approve': {
     input: { slug: 'studio', id: 'bk_000000000001' },

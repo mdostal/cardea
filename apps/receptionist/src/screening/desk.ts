@@ -72,6 +72,8 @@ export function deskFor(loaded: FrontDesk | undefined, can: DeskAbilities): Fron
     ...(loaded?.purpose === undefined ? {} : { purpose: loaded.purpose }),
     ...(loaded?.styleNotes?.length ? { styleNotes: Object.freeze([...loaded.styleNotes]) } : {}),
     ...(loaded?.knowledgeDrafts?.length ? { knowledgeDrafts: Object.freeze([...loaded.knowledgeDrafts]) } : {}),
+    ...(loaded?.referral === undefined ? {} : { referral: Object.freeze({ ...loaded.referral }) }),
+    ...(loaded?.playbook === undefined ? {} : { playbook: loaded.playbook }),
   });
 }
 

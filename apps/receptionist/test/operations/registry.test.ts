@@ -34,6 +34,11 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   'dispatch.show': ['key'],
   // The same context label, shown on the pre-call cheatsheet of a thread a dispatch started (PANT-2946).
   'inbound.cheatsheet': ['key'],
+  // Which things to try a test call has to pass, and whether it did: marks, never a password.
+  'meetings.test_call': ['pass_numbers', 'passed'],
+  'meetings.test_call.correct': ['pass_numbers', 'passed'],
+  'meetings.test_call.result': ['pass_numbers', 'passed'],
+  'meetings.test_calls': ['pass_numbers', 'passed'],
 };
 const home = '/nonexistent/cardea-home' as HomePath;
 

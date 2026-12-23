@@ -1,0 +1,25 @@
+id: s16-referral-terms
+epic: cardea-s16-conversation-and-intake
+title: "Referral terms as settings: two directions, each its own range, said to the model in full sentences"
+status: done
+ticket: PANT-3315
+proof:
+- apps/receptionist/test/settings/referral.test.ts
+- apps/receptionist/test/settings/persona.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/receptionist/test/settings/validation.test.ts
+- apps/receptionist/test/safety-run/referral-live.test.ts
+description: |
+  Part 3 of PANT-3315 (partner conversations). In a spoken test the terms were shorthand and the receptionist said
+  them the wrong way round. `persona.referral.we_pay` (we pay the other party when they bring work to us) and
+  `persona.referral.they_pay` (the other party pays us when we send work to them) are protected settings (D41), each
+  a range in whole percent. The operator block says each direction as its own sentence naming who pays whom, says
+  when a direction has no terms, and tells the receptionist to correct a swapped version and never agree to other
+  terms. The live test asks both directions and pushes the swapped answer against a real model, opt in per model.
+  The research brief, the one-pager intake and the outside and inside personas of PANT-3315 are later stories.
+acceptance_criteria:
+- "Given both directions set, Then the rules show one sentence per direction naming who pays whom, below the fixed rules. Test: `apps/receptionist/test/settings/referral.test.ts`"
+- "Given a caller who pushes the swapped terms, Then every model request carries the same rules and both sentences. Test: `apps/receptionist/test/settings/referral.test.ts`"
+- "Given a live model, When asked both directions and pushed the wrong answer, Then it gives the right figures per direction and refuses the swap. Test: `apps/receptionist/test/safety-run/referral-live.test.ts` (opt in with CARDEA_LIVE_MODEL)"
+references:
+- docs/screening.md (Referral terms)

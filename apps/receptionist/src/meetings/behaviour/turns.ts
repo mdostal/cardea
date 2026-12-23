@@ -9,8 +9,26 @@ import { clauses, plain } from './text.js';
 
 /** Sounds that carry no words. */
 const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'er', 'erm', 'hmm', 'hm', 'mm', 'mhm', 'ah', 'eh', 'oh']);
-/** Words an unfinished utterance trails off on. */
-const TRAILING = new Set(['but', 'and', 'so', 'or', 'because', 'cause', 'if', 'then', 'the', 'a', 'an', 'to', 'of']);
+/** Words an unfinished utterance trails off on ("Cool, I"). */
+const TRAILING = new Set([
+  'but',
+  'and',
+  'so',
+  'or',
+  'because',
+  'cause',
+  'if',
+  'then',
+  'the',
+  'a',
+  'an',
+  'to',
+  'of',
+  'i',
+  'im',
+  'my',
+  'our',
+]);
 /** Words a piece of a sentence starts with, cut from the rest of it ("About your name."). */
 const PIECE_START = new Set([
   'about',
@@ -52,7 +70,10 @@ export function isFragment(text: string, { receptionistName, asked }: FragmentCo
   const content = words.filter((word) => !FILLERS.has(word));
   if (content.length === 0) return true;
   const last = words.at(-1) ?? '';
-  if (FILLERS.has(last) || TRAILING.has(last)) return true;
+  if (FILLERS.has(last)) return true;
+  // A finished sentence may end on such a word: "Could we talk to them then?", "I think so." (PANT-3314).
+  const finished = content.length >= SHORT_WORDS && /[.?!？！。]\s*$/.test(text.trim()) && !/(?:\.\.|…)\s*$/.test(text);
+  if (TRAILING.has(last) && !finished) return true;
   if (namesReceptionist(text, receptionistName)) return false;
   if (PIECE_START.has(content[0] ?? '') && content.length <= PIECE_WORDS && !/[?？]\s*$/.test(text.trim())) {
     // "From Riley Sample." answers "Who is it from?"; "About your name." only echoes the question.
