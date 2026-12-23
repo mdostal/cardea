@@ -87,28 +87,28 @@ export const ROLE_TEMPLATES = Object.freeze([
     title: 'External receptionist',
     audience: 'outside',
     knowledge: 'public',
-    description: 'Answers people outside with the public information.',
+    about: 'Answers people outside with the public information.',
   },
   {
     id: 'general-screener',
     title: 'General screener',
     audience: 'outside',
     knowledge: 'base',
-    description: 'Screens people outside with the base information only.',
+    about: 'Screens people outside with the base information only.',
   },
   {
     id: 'internal-assistant',
     title: 'Internal assistant',
     audience: 'inside',
     knowledge: 'private',
-    description: 'Serves the team only; may read information that must not leave.',
+    about: 'Serves the team only; may read information that must not leave.',
   },
 ] as const satisfies readonly {
   id: string;
   title: string;
   audience: RoleAudience;
   knowledge: string;
-  description: string;
+  about: string;
 }[]);
 
 /** The assistants a role may use: its default first, then the others it allows, each once. */

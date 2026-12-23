@@ -162,7 +162,10 @@ export function removeAssistant(home: HomePath, slug: string): Promise<void> {
     const found = current.assistants.find((a) => a.slug === slug);
     if (found === undefined) throw new AssistantsError('unknown_assistant', `There is no assistant ${slug}.`);
     if (found.derived) {
-      throw new AssistantsError('derived', `${slug} is the receptionist's own name and character; it has nothing stored.`);
+      throw new AssistantsError(
+        'derived',
+        `${slug} is the receptionist's own name and character; it has nothing stored.`,
+      );
     }
     const users = current.pairings.filter((p) => allowedAssistants(p).includes(slug)).map((p) => p.role);
     if (users.length > 0) {
@@ -200,11 +203,16 @@ export function checkPairing(home: HomePath, next: Omit<RolePairing, 'derived'>)
 }
 
 /** Stores one role's pairing, after `checkPairing`. */
-export async function writePairing(home: HomePath, next: Omit<RolePairing, 'derived'>, now = Date.now()): Promise<void> {
+export async function writePairing(
+  home: HomePath,
+  next: Omit<RolePairing, 'derived'>,
+  now = Date.now(),
+): Promise<void> {
   await checkPairing(home, next);
   await withRegistry(home, async (store) => {
     const row = await store.get<{ id: string }>('select id from receptionists where slug = ?', [next.role]);
-    if (row === undefined) throw new AssistantsError('unknown_role', `${next.role} is not a receptionist of this install.`);
+    if (row === undefined)
+      throw new AssistantsError('unknown_role', `${next.role} is not a receptionist of this install.`);
     const allowed = allowedAssistants(next).filter((a) => a !== next.defaultAssistant);
     await store.run(
       `insert into role_assistants (receptionist_id, audience, default_assistant, allowed_json, updated_at)

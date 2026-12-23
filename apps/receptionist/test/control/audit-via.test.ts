@@ -1385,6 +1385,16 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
   },
+  'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'assistants.remove': { input: { assistant: 'front' }, output: { slug: 'front', status: 'removed' } },
+  'roles.assign': {
+    input: { role: 'studio', audience: 'outside', default_assistant: 'front' },
+    output: {
+      status: 'stored',
+      role: { role: 'studio', audience: 'outside', default_assistant: 'front', allowed: [], derived: false },
+      warning: null,
+    },
+  },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
     output: { status: 'applied', revision: 1, pending_approval: null },

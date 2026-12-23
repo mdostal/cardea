@@ -20,6 +20,8 @@ import type {
 } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
+import { assistantForCall } from '../assistants/store.js';
+import { wearAssistant } from '../assistants/wear.js';
 import { createBookingSession, openBookingStore } from '../booking/index.js';
 import type { LinkSender } from '../booking/link.js';
 import { busyAcross } from '../calendar/busy.js';
@@ -91,8 +93,6 @@ import {
   type TypeId,
 } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
-import { assistantForCall } from '../assistants/store.js';
-import { wearAssistant } from '../assistants/wear.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -324,11 +324,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
         const paired = await assistantForCall(home, slug, deps.path.assistant);
         if (paired?.refused !== undefined) {
-          warn(undefined, `${slug} does not allow assistant ${paired.refused}; its default ${paired.assistant.slug} answers.`);
+          warn(
+            undefined,
+            `${slug} does not allow assistant ${paired.refused}; its default ${paired.assistant.slug} answers.`,
+          );
         }
         const characterOwner = paired === undefined ? slug : paired.assistant.characterOf;
         const character = characterOwner === null ? null : readInstalledCharacter(home, characterOwner);
-        const setup = paired === undefined ? loaded : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
+        const setup =
+          paired === undefined ? loaded : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
         const persona = paired === undefined ? character?.manifest.persona : undefined;
         const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.

@@ -35,7 +35,8 @@ export function wearAssistant(
   return {
     ...rest,
     receptionistName: assistant.name,
-    greeting: setup.greeting === defaultGreeting(setup.receptionistName) ? defaultGreeting(assistant.name) : setup.greeting,
+    greeting:
+      setup.greeting === defaultGreeting(setup.receptionistName) ? defaultGreeting(assistant.name) : setup.greeting,
     ...(persona === undefined ? {} : { persona }),
     ...(characterPersona === undefined ? {} : { characterPersona }),
   };

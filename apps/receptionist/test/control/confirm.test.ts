@@ -19,6 +19,9 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 
 /** Sample inputs that trigger `op.confirm.required(input) === true` for each confirm-declaring op. */
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
+  'assistants.set': { assistant: 'front', name: 'Ada' },
+  'assistants.remove': { assistant: 'front' },
+  'roles.assign': { role: 'studio', audience: 'outside', default_assistant: 'front' },
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
   'update.mode': { mode: 'notify' },
   'update.window': { minutes: 90 },
@@ -190,6 +193,15 @@ function makeRecordingRegistry(op: AnyOperation) {
           changed: true,
           revision: 2,
           next: 'cardea settings show studio',
+        };
+      }
+      if (op.name === 'assistants.set') return { slug: 'front', status: 'stored' };
+      if (op.name === 'assistants.remove') return { slug: 'front', status: 'removed' };
+      if (op.name === 'roles.assign') {
+        return {
+          status: 'stored',
+          role: { role: 'studio', audience: 'outside', default_assistant: 'front', allowed: [], derived: false },
+          warning: null,
         };
       }
       if (op.name === 'meetings.chat.import') {
