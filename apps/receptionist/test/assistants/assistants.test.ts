@@ -222,6 +222,7 @@ describe('the operations', () => {
   it('lists for a token limited to some receptionists only the assistants their roles hold (PANT-3379)', async () => {
     const h = await settingsHome();
     await h.add('desk');
+    wearDefault(h.home, 'studio');
     await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: {}, character: 'default' });
     await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, character: 'default' });
     await writePairing(h.home, { role: 'studio', audience: 'outside', defaultAssistant: 'ada', allowed: [] });

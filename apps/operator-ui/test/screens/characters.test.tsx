@@ -44,7 +44,7 @@ function show(slug: string): OperationOutput<'character.show'> {
 }
 
 /** Two assistants (Ada wears front-desk, Bo wears studio) and three characters (lobby is worn by nobody). */
-function handlers(bio = 'Warm and brief.'): Handlers {
+function handlers(bio = 'Warm and brief.', shared = false): Handlers {
   const names: Untrusted = {
     'assistants[0].name': operator('Ada'),
     'assistants[0].meeting_name': operator('Ada from Example Desk'),
@@ -75,7 +75,7 @@ function handlers(bio = 'Warm and brief.'): Handlers {
             slug: 'bo',
             tone: null,
             bio: null,
-            character: 'lib-studio',
+            character: shared ? 'lib-front-desk' : 'lib-studio',
             voice: null,
             meeting_name: null,
             derived: false,
@@ -87,7 +87,7 @@ function handlers(bio = 'Warm and brief.'): Handlers {
     }),
     'character.show': ({ slug }) => ({
       kind: 'done',
-      data: show(slug),
+      data: show(shared && slug === 'studio' ? 'front-desk' : slug),
       untrusted: { name: operator(`${slug} character`), 'sheet.licence.holder': operator('Example Studio') },
     }),
     'character.gallery': ({ image }) => ({
@@ -115,7 +115,7 @@ it('S20.60 lists both assistants with their characters, and the library shows wh
   expect(within(ada).getByText('Ada')).toBeTruthy();
   expect(within(ada).getByText('Ada from Example Desk')).toBeTruthy();
   expect(within(ada).getByText('Roles: front-desk')).toBeTruthy();
-  expect(within(ada).getByText('Character: front-desk')).toBeTruthy();
+  expect(await within(ada).findByText('Character: front-desk')).toBeTruthy();
   const bo = screen.getByRole('article', { name: 'Assistant bo' });
   expect(within(bo).getByText('Character: studio')).toBeTruthy();
 
@@ -130,6 +130,20 @@ it('S20.60 lists both assistants with their characters, and the library shows wh
   // The idle still of the worn character, on the assistant's card.
   await waitFor(() =>
     expect(within(ada).getByAltText('Idle still of front-desk').getAttribute('src')).toBe(preview('idle')),
+  );
+});
+
+it('shows a shared library character once and names both wearers across receptionist aliases', async () => {
+  const { client } = createFakeClient(handlers(undefined, true));
+  renderApp({ path: '/characters', services: fakeServices({ client }) });
+
+  await screen.findByRole('article', { name: 'Character lobby' });
+  expect(screen.queryByRole('article', { name: 'Character studio' })).toBeNull();
+  const shared = screen.getByRole('article', { name: 'Character front-desk' });
+  expect(within(shared).getByText('Worn by: Ada, Bo')).toBeTruthy();
+  const bo = screen.getByRole('article', { name: 'Assistant bo' });
+  expect(within(bo).getByRole('link', { name: 'Character: front-desk' }).getAttribute('href')).toBe(
+    '/characters/front-desk',
   );
 });
 
