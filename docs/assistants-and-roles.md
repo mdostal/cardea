@@ -41,7 +41,7 @@ cardea assistants set ada --name "Ada" --character default \
 
 - **Voice**: the assistant's own voice (`--voice-provider`, `--voice-model`, `--voice`, `--voice-instructions`) replaces the role's speech settings on calls and in meetings. Without one, it speaks with the voice of the character it wears; with neither, the role's speech settings stand.
 - **Meeting name**: a meeting shows `--meeting-name`; without one it shows the assistant's name followed by "(AI assistant)". The assistant speaks by its own name. A paired role's `meetings.display_name` is not used.
-- **Look**: the character it wears (`--character <id>`, an id from `cardea character list`) is on the meeting camera. An assistant that wears no character shows no character camera.
+- **Look**: the character it wears (`--character <id>`, an id from `cardea character list`) is on the meeting camera. An assistant that wears no character shows no character camera. On the Characters screen, **Change** on an assistant or **Wear this** on a character shows the assistant's meeting name and opening line with the current and the new character side by side; confirming asks for the change, which waits for `cardea approve` (or Approve in the page). Calls and meetings that start after the approval wear the new character; one in progress keeps its own.
 
 So one assistant on two roles sounds the same and shows the same name on both. The role still decides knowledge, permissions and rules. A role with no stored pairing keeps its own name, character and voice.
 
