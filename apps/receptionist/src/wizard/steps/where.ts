@@ -204,7 +204,7 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
       PLACE_STEP,
       {
         ...RENT_STEP,
-        help: `Continue with cardea host quote --provider ${provider} at the terminal.`,
+        help: 'Get a quote in the terminal after setup. Nothing is rented here.',
         fields: RENT_STEP.fields.slice(0, 1),
       },
       MODELS_STEP,

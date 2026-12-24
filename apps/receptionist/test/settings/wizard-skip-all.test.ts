@@ -17,8 +17,12 @@ it('S11.05 creates a ready console-only receptionist and reviews every deferral'
   );
   expect(result.err).toBe('');
   expect(result.code).toBe(0);
-  // After the identity, the type and the three assistants and roles questions (PANT-3336).
-  expect(prompter.asked.slice(7, 11)).toEqual(['phone.skip', 'where.skip', 'integrations.skip', 'character.skip']);
+  expect(prompter.asked.filter((key) => key.endsWith('.skip'))).toEqual([
+    'character.skip',
+    'phone.skip',
+    'where.skip',
+    'integrations.skip',
+  ]);
   // Each skipped choice, under its own heading, with the command that sets it up later.
   const shown = prompter.shown;
   for (const [title, capability] of [
