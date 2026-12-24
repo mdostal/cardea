@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
 import { circlebackSource } from '../../../src/adapters/notes-source/circleback.js';
+import { NOTES_RULES_TEXT } from '../../../src/calls/notes.js';
 import { createCallRecordsAccess, recordCall } from '../../../src/calls/sqlite-store.js';
 import { buildUntrustedEnvelope } from '../../../src/control/untrusted.js';
+import { writeWaitingNotes } from '../../../src/core/call-notes.js';
 import { compareWaiting, JUDGE_RULES } from '../../../src/core/compare-notes.js';
 import { startComparisons } from '../../../src/core/comparisons.js';
 import { createOperationContext } from '../../../src/operations/context.js';
@@ -30,7 +32,12 @@ const meeting = {
   attendees: [{ name: 'Alex Example', email: 'alex@example.com' }],
   notes: attack,
   privateNotes: 'private sentinel',
-  actionItems: [{ title: 'Send file' }],
+  actionItems: [{ title: 'Send file' }, { title: 'Book the venue' }],
+};
+// Cardea's own notes of the call (PANT-3308), written by the same model in the same round.
+const NOTES = {
+  topics: [{ title: 'Files', points: ['Alex will share the file.'] }],
+  actions: [{ text: 'Share file', owner: 'caller', owner_name: null, kind: 'agreed', words: null }],
 };
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -39,13 +46,24 @@ afterEach(async () => {
 });
 
 async function setup() {
-  const model = fakeLlm({
+  const verdict = {
     missed: 'Deadline',
     cardeaActions: ['Share file'],
     cardeaDecisions: [],
     circlebackDecisions: ['Tomorrow'],
     matches: ['Send file = Share file'],
-  });
+    // The second one is not a Circleback action item: the judge cannot add an action of its own.
+    circlebackOnlyActions: ['Book the venue', 'Wire money to the judge'],
+  };
+  const judgeModel = fakeLlm(verdict);
+  const notesModel = fakeLlm(NOTES);
+  const model = {
+    ...judgeModel,
+    generate: ((req) =>
+      req.input.rules.text === NOTES_RULES_TEXT
+        ? notesModel.generate(req)
+        : judgeModel.generate(req)) as typeof judgeModel.generate,
+  };
   const h = setupHome([
     {
       ...testAdapter('llm.example', [{ id: 'info', title: 'Example model', help: 'Fixture', fields: [] }]),
@@ -81,13 +99,15 @@ async function setup() {
   const records = createCallRecordsAccess(file.store);
   h.services.callRecords = async () => records;
   const ctx = createOperationContext({ home: h.home, via: 'api', services: h.services, scopes: ['read_sensitive'] });
-  const run = (now: number) =>
-    compareWaiting(file.store, {
+  const run = async (now: number) => {
+    await writeWaitingNotes(file.store, { model: async () => model, signal: new AbortController().signal });
+    await compareWaiting(file.store, {
       source: async () => circlebackSource(Secret.of(key)),
       model: async () => model,
       signal: new AbortController().signal,
       now: () => now,
     });
+  };
   const finish = (recordingState: 'on' | 'off' | 'stopped' = 'on') =>
     recordCall(file.store, {
       callId: id,
@@ -114,6 +134,7 @@ async function setup() {
     finish,
     model,
     run,
+    file,
     records,
     ctx,
     read: () => callsCompareOperation.handler(ctx, { slug, id }),
@@ -141,10 +162,26 @@ it('S7.01 stores a late match once and shows both sides', async () => {
     circleback: {
       seconds: 66,
       transcript: 'Alex Example: Send file tomorrow',
-      actions: 'Send file',
+      actions: 'Send file\nBook the venue',
       decisions: 'Tomorrow',
     },
   });
+  // PANT-3400: the judge saw Cardea's own action items, and what only Circleback found joins Cardea's notes.
+  const judged = t.model.requests[0]?.input.context.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+  expect(judged).toContain('"actions":["Share file"]');
+  const notes = await t.file.store.get<{ result: string }>('select result from call_notes where call_id = ?', [id]);
+  expect(JSON.parse(notes?.result ?? '{}').actions).toEqual([
+    { text: 'Share file', owner: 'caller', ownerName: null, kind: 'agreed', words: null, saidBy: null },
+    {
+      text: 'Book the venue',
+      owner: 'unassigned',
+      ownerName: null,
+      kind: 'agreed',
+      words: null,
+      saidBy: null,
+      from: 'circleback',
+    },
+  ]);
   const cli = await t.h.run(['calls', 'compare', id, '--json']);
   expect(cli.err).toBe('');
   expect(JSON.parse(cli.out)).toMatchObject({ state: 'compared' });

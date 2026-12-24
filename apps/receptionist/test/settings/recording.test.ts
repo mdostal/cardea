@@ -142,6 +142,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // They write the block; none reads it.
     const WRITERS = [
       join('intake', 'apply.ts'),
+      // Says, in an approval, whether the answers ask for call audio to be recorded.
+      join('operations', 'ops', 'receptionist.ts'),
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
@@ -237,6 +239,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'rules.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
+      // `cardea setup model` stores the install's own model (PANT-3397); it reads no receptionist's settings.
+      join('operations', 'interactive', 'setup-model.ts'),
       join('operations', 'ops', 'calls-improve.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),

@@ -1,8 +1,7 @@
 // Pending approvals (D41), shared by the approvals screen, the navigation badge and the notice.
 //
-// The browser only READS approvals: it lists them with `approvals.list` and shows the terminal command
-// that approves each one. Nothing here, or anywhere in the UI, can approve or reject; approval happens
-// only at a terminal with `cardea approve <id>`.
+// This part only READS approvals, with `approvals.list`. A signed-in person decides one in `ApproveHere`, through
+// the browser session's own route (`api/person.ts`, D110); no operation approves.
 //
 // - The list is fetched on mount, every ten seconds while the page is visible, when the page becomes
 //   visible again and on window focus.
@@ -38,7 +37,7 @@ export interface ApprovalsState {
   dismiss(id: string): void;
 }
 
-const ApprovalsContext = createContext<ApprovalsState | null>(null);
+export const ApprovalsContext = createContext<ApprovalsState | null>(null);
 
 export function useApprovals(): ApprovalsState {
   const state = useContext(ApprovalsContext);

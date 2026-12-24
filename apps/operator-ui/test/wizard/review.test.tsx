@@ -65,10 +65,10 @@ describe('UI.78 review', () => {
     // A 202: waiting for approval, with the id and a link; nothing applied.
     const waiting = renderReview(() => pending('ap-0001'));
     await user.click(screen.getByRole('button', { name: 'Apply' }));
-    expect((await screen.findByText(new RegExp(WAITING))).textContent).toBe(`${WAITING}: ap-0001`);
+    expect((await screen.findByText(new RegExp(WAITING))).textContent).toBe(`${WAITING}. Nothing changed yet.`);
     expect(WAITING).toBe('Waiting for approval');
     expect(waiting.container.querySelector('[data-approval]')?.getAttribute('data-approval')).toBe('ap-0001');
-    expect(screen.getByText('cardea approve ap-0001')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
     expect(screen.queryByText(/Applied\./)).toBeNull();
     await user.click(screen.getByRole('link', { name: 'See approvals' }));
     expect(waiting.location.history.at(-1)).toBe(APPROVALS_PATH);
@@ -89,19 +89,18 @@ describe('a new receptionist', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('textbox', { name: /Account name/ });
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(await screen.findByRole('button', { name: 'Create the receptionist' }));
+    await user.click(await screen.findByRole('button', { name: 'Create' }));
 
     // PANT-3321: the review gives way to a finished page with the key commands and a button to talk.
     expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();
     expect(screen.queryByText(/Applied\./)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Create the receptionist' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
     const commands = within(screen.getByRole('list', { name: 'Commands' }));
     expect(commands.getAllByRole('listitem').map((item) => item.querySelector('code')?.textContent)).toEqual([
       'cardea start',
       'cardea talk front-desk',
       'cardea doctor',
       'cardea settings wizard front-desk',
-      'cardea receptionist list',
     ]);
     expect(screen.getByRole('button', { name: TALK_LABEL })).toBeTruthy();
 
@@ -110,6 +109,36 @@ describe('a new receptionist', () => {
     expect(writes.map((request) => request.name)).toEqual(['receptionist.add']);
     expect(writes[0]?.body).toMatchObject({ slug: 'front-desk', tone: 'plain', account: 'acct-example' });
     expect(Object.keys(writes[0]?.body ?? {})).not.toContain('access');
+  });
+});
+
+describe('PANT-3397 a setup that waits for approval', () => {
+  it('goes on to the finished page once it is approved here, with the roles it made', async () => {
+    const user = userEvent.setup();
+    const plan = fakePlan(() => true);
+    const { client } = clientOver({
+      'wizard.next': (body) => ok(plan(body as { answers: Record<string, string | boolean> })),
+      'receptionist.add': () => pending('ap-0009'),
+    });
+    const approve = async () => ({
+      data: {
+        slug: 'front-desk',
+        next: 'cardea doctor',
+        roles: [
+          { slug: 'front-desk', role: 'Front desk', assistants: ['Nora'], key_commands: [] },
+          { slug: 'front-desk-sales', role: 'Sales', assistants: ['Ada'], key_commands: [] },
+        ],
+      },
+      untrusted: {},
+    });
+    renderScreen(<Wizard />, { services: fakeServices({ client, person: { approve } }) });
+    await user.type(await screen.findByRole('textbox', { name: /Short name/ }), 'front-desk');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('textbox', { name: /Account name/ });
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(await screen.findByRole('button', { name: 'Create' }));
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    expect((await screen.findByRole('list', { name: 'What was made' })).textContent).toContain('Sales: Ada');
   });
 });
 
@@ -141,7 +170,7 @@ describe('one capability', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     const buttons = await screen.findAllByRole('button');
     await user.click(buttons.at(-1) as HTMLElement);
-    expect(await screen.findByText('cardea approve ap-0002')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
     const sent = seen.find((request) => request.name === 'settings.wizard')?.body;
     // No answer can point the change at another receptionist than the one on screen.
     expect(sent).toMatchObject({ slug: 'front-desk', capability: 'llm', tone: 'plain' });

@@ -1,33 +1,30 @@
+// Placing images on states and choosing the background (S9.32), inside a character's page on the
+// Characters screen (PANT-3379). Each change is only asked for: it waits as a pending approval until the
+// person approves it, here beside the image (D41, D110).
 import { useEffect, useState } from 'react';
 import type { OperationOutput } from '../api/operations';
-import { useSelection, useServices } from '../app/services';
+import { ApproveHere } from '../app/ApproveHere';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
-import { CharacterVoices } from './CharacterVoices';
 
 type Gallery = OperationOutput<'character.gallery'>;
-export function Character() {
-  const { slug } = useSelection();
+
+export function CharacterEditor({ slug }: { slug: string }) {
   const [revision, reload] = useState(0);
-  if (!slug) return <EmptyState title="Character">Choose a receptionist first.</EmptyState>;
   return (
-    <section className="stack">
-      <header className="screen-head">
-        <h1>Character</h1>
-        <p className="muted">
-          Choose an image to preview it. Approve each change in the terminal, then reload to see the installed images.
-        </p>
-        <Button variant="secondary" onClick={() => reload(revision + 1)}>
-          Reload images
-        </Button>
-      </header>
-      <Editor key={`${slug}:${revision}`} slug={slug} />
-      <CharacterVoices key={slug} slug={slug} />
+    <section className="stack" aria-label="Images">
+      <h2>Images</h2>
+      <p className="muted">Choose an image to preview it. Each change is made once you approve it.</p>
+      <Button variant="secondary" onClick={() => reload(revision + 1)}>
+        Reload images
+      </Button>
+      <Editor key={`${slug}:${revision}`} slug={slug} onChanged={() => reload(revision + 1)} />
     </section>
   );
 }
 
-function Editor({ slug }: { slug: string }) {
+function Editor({ slug, onChanged }: { slug: string; onChanged(): void }) {
   const { client } = useServices();
   const [gallery, setGallery] = useState<Gallery>();
   const [error, setError] = useState(false);
@@ -132,7 +129,7 @@ function Editor({ slug }: { slug: string }) {
               ))}
             </select>
             {requests.background ? (
-              <code>cardea approve {requests.background}</code>
+              <ApproveHere id={requests.background} label="background" onApproved={onChanged} onRefused={onChanged} />
             ) : (
               <Button
                 disabled={
@@ -173,7 +170,7 @@ function Editor({ slug }: { slug: string }) {
                 ))}
               </select>
               {requests[state] ? (
-                <code>cardea approve {requests[state]}</code>
+                <ApproveHere id={requests[state]} label={state} onApproved={onChanged} onRefused={onChanged} />
               ) : (
                 <Button disabled={busy || !changed || !images[selected]} onClick={() => request(state, selected)}>
                   Request change

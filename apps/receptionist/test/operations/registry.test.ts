@@ -20,6 +20,10 @@ const SECRET_NAME = /token|secret|key|pass|credential/i;
  * the field); the token itself is never in the output.
  */
 const NOT_SECRET: Record<string, readonly string[]> = {
+  // The commands that ask for a role's missing keys at a terminal (PANT-3395), never a value.
+  init: ['key_commands'],
+  setup: ['key_commands'],
+  'receptionist.add': ['key_commands'],
   'settings.rules.show': ['keys'],
   'memory.account.set': ['key'],
   'memory.account.show': ['key'],

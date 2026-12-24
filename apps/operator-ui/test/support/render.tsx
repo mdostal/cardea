@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { memoryLocation } from 'wouter/memory-location';
 import type { OperationsClient } from '../../src/api/client';
+import type { PersonClient } from '../../src/api/person';
 import { createMemorySession, type Session } from '../../src/api/session';
 import { App } from '../../src/app/App';
 import { type Services, ServicesProvider } from '../../src/app/services';
@@ -15,11 +16,33 @@ export interface FakeServices extends Services {
   stream: FakeOpenStream;
 }
 
-export function fakeServices(overrides: { client?: OperationsClient; session?: Session } = {}): FakeServices {
+/** Every waiting change can be decided here; the one model provider is invented. */
+export function fakePerson(): PersonClient {
+  return {
+    look: async () => ({ summary: 'A change that waits', details: [], terminal_only: false }),
+    approve: async () => ({ data: {}, untrusted: {} }),
+    refuse: async () => {},
+    providers: async () => [
+      {
+        adapter: 'llm.example',
+        title: 'Example',
+        recommended: true,
+        fields: [{ name: 'model', label: 'Model', usual: 'example-1' }],
+        keys: [{ name: 'API_KEY', label: 'API key', required: true }],
+      },
+    ],
+    giveModel: async () => ({ answers: true }),
+  };
+}
+
+export function fakeServices(
+  overrides: { client?: OperationsClient; session?: Session; person?: Partial<PersonClient> } = {},
+): FakeServices {
   const stream = createFakeOpenStream();
   return {
     client: overrides.client ?? createFakeClient(defaultHandlers()).client,
     session: overrides.session ?? createMemorySession('test-token'),
+    person: { ...fakePerson(), ...overrides.person },
     openStream: stream.openStream,
     stream,
   };

@@ -101,10 +101,10 @@ export function proposedInviteAddress(answers: Answers, kept?: InvitationsAsk): 
 export function joinMeetingsStep(join: boolean): CoreWizardStep {
   return {
     id: JOIN_MEETINGS_STEP_ID,
-    title: 'Online meetings',
+    title: 'Join online meetings?',
     help: [
-      'The receptionist can also join online meetings it is invited to on your calendar, and speak for you there.',
-      'Phone calls are not affected. Not sure? Answer no; you can turn it on later in settings.',
+      'It can join online meetings on your calendar and speak for you there.',
+      'Phone calls are not affected. Not sure? Say no. You can turn it on later.',
     ].join('\n'),
     fields: [
       {
@@ -140,17 +140,17 @@ export function openingLinePreview(line: string, brand: string | undefined): str
 export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
   return {
     id: INVITATIONS_STEP_ID,
-    title: 'Which events are invitations',
+    title: 'Which meetings may it join?',
     // Says these screens are about meetings, not calls, and keeps the choice short (PANT-2746, f23, f38).
     help: [
-      'This and the next screens are about online meetings the receptionist joins from your calendar;',
-      'phone calls are not affected. Not sure? Keep the first choice. Events that are not invitations',
-      'are ignored: not stored, logged or shown.',
+      'This is about online meetings only; phone calls are not affected.',
+      'It joins only the ones you pick here. Everything else on your calendar is ignored and not kept.',
+      'Not sure? Keep the first choice.',
     ].join('\n'),
     fields: [
       {
         name: INVITATIONS_SELECT_KEY,
-        label: 'Events that are invitations',
+        label: 'It joins',
         kind: 'choice',
         required: true,
         choices: [...MEETING_SELECT],
@@ -171,22 +171,19 @@ export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string, opti
   const suggested = kept?.invite_address === undefined ? proposed : undefined;
   return {
     id: INVITE_ADDRESS_STEP_ID,
-    title: 'The address people invite',
+    title: 'Which email address do you invite?',
     // Which address, in words (PANT-2746, f31).
     help: [
-      'The email address you add as a guest to a meeting when you want the receptionist to join it.',
-      'Use an address for the receptionist, not your own. If you have none yet, choose one you plan to use.',
-      'Cardea checks the guest list for this address. It does not create a mailbox. Invite that address only',
-      "to meetings you want the receptionist to join. With a shared account, use this receptionist's own",
-      'plus address (account+<short name>@domain), so no other receptionist joins its meetings.',
-      'Meetings this receptionist books itself are joined whatever is given here.',
-      'A change of it on a receptionist that exists is confirmed by a person at the terminal: a run with --yes',
-      'that leaves it out keeps it as it is.',
+      'You add this address as a guest when you want the assistant in a meeting.',
+      'Use an address for the assistant, not your own. Cardea does not create a mailbox for it.',
+      'If several share one mail account, give each its own, for example mail+front-desk@example.com.',
+      'It always joins the meetings it books itself.',
+      ...(kept === undefined ? [] : ['Changing this needs your OK.']),
     ].join('\n'),
     fields: [
       {
         name: INVITE_ADDRESS_KEY,
-        label: 'Address invitations are sent to (for example desk@example.com)',
+        label: 'Email address, for example desk@example.com',
         kind: 'text',
         required,
         ...(kept?.invite_address === undefined ? {} : { default: kept.invite_address }),
@@ -207,24 +204,23 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
   const line = kept?.opening_line ?? DEFAULT_MEETING_OPENING_LINE;
   return {
     id: OPENING_LINE_STEP_ID,
-    title: 'Opening line in meetings',
+    title: 'What does it say first in a meeting?',
     help: [
       // What to do, not the regulation (PANT-2746, f33, f38).
-      'The first words the receptionist says when it joins an online meeting; phone calls have their own greeting.',
-      'Not sure? Keep the standard line: it says the receptionist is an AI, which the law asks for in some',
-      'places, such as the EU. {name} and {answers_for} are filled in for you. What is being recorded is',
-      'always said after this line.',
-      'After this disclosure, Google Meet participant audio goes to Google with Gemini Live or to OpenAI',
-      'with LiveKit speech recognition. In addressed mode Gemini receives only addressed captions and follow-ups.',
+      'These are its first words when it joins an online meeting. Phone calls have their own greeting.',
+      'Not sure? Keep the standard line. It says that it is an AI, which the law asks for in some places, such as the EU.',
+      '{name} and {answers_for} are filled in for you. If the meeting is recorded, it says so right after.',
       // The line as it will be heard, the name filled in (PANT-3161).
-      'Captions (default) use Meet text with no extra transcription cost. Google listening copies your Google model key and sends participant audio and the receptionist and company names to Gemini Transcribe Live (about US$0.009 per audio minute, check your plan). If unavailable, Meet captions take over.',
-      'Both send words to your usual model under the same rules and reply charges. Voice runtime uses your configured voice provider and its rates.',
+      'How it listens: captions are the text Google Meet shows. They cost nothing extra.',
+      'Google listening sends the sound of the meeting, your name and the company name to Google. It uses your Google key and costs about US$0.009 a minute. If it fails, captions take over.',
+      'The voice service sends the sound of the meeting to the voice company you set up (Google or OpenAI), at its price.',
+      'In every case the words go to your AI model, which has its own cost.',
       `It will sound like: "${openingLinePreview(line, brand)}"`,
     ].join('\n'),
     fields: [
       {
         name: 'meetings.hearing',
-        label: 'How to listen in Google Meet',
+        label: 'How it listens in Google Meet',
         kind: 'choice',
         choices: [...MEETING_STT],
         required: false,

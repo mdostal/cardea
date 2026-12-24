@@ -112,7 +112,7 @@ a computer, and a link to the install page. "Not now" puts it away in that brows
 The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
 offer into a "Add the Cardea app" button. Browsers install apps and allow notifications only in a secure
 context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
-install. For a phone, choose **Your phone** under **Where it runs** in setup.
+install. For a phone, choose **See Cardea on your phone** under **Where it runs** in setup.
 Use Tailscale or your own private HTTPS address with a certificate your phone trusts.
 Over plain http the page says so, shows no install button, and everything else works,
 including the in-page alert.
@@ -170,36 +170,40 @@ selected:
 | `handover` | `/live/<session>` (stays on screen until tapped) |
 | `booking` | `/calls/<id>` (until a bookings screen exists) |
 | `message` | `/messages/<id>` |
+| `notes` | `/calls/<id>` (the call's notes and action items are written) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`). On Live, a handover shows a note while the caller waits and another when nobody took
+`push.message`, `push.notes`). When a call's notes are written, the operator's own channels also get
+a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 
 ## Approvals
 
-Some changes take effect only after a person approves them **at a terminal on the machine that runs
-Cardea** (D41): turning on responding, raising the level, changing adapters, rotating tokens, changing
-the fixed conversation rules or the recording default, and entering secrets. Asked from the browser,
-the API or MCP, such a change answers HTTP 202 with a pending approval and changes nothing. **The
-browser never approves or rejects anything.**
+Some changes take effect only after a person approves them (D41, D110): turning on responding, raising the
+level, changing adapters, the fixed conversation rules or the recording default. Asked from the browser, the
+API or MCP, such a change answers HTTP 202 with a pending approval and changes nothing. The signed-in person
+then decides it in the browser, or at a terminal with `cardea approve <id>`. What stays at a terminal is in
+[browser-approvals.md](browser-approvals.md).
 
 - The Approvals screen (`src/screens/Approvals.tsx`) lists what waits with `approvals.list`, the
   operation behind `cardea approvals list`: the id, the described change, which surface asked and a
   countdown to its expiry. It fetches on load, every ten seconds while the page is visible, when the
   page becomes visible again and on window focus; an entry leaves the list when its expiry passes.
-- Each entry shows "To approve, at a terminal on the machine that runs Cardea:" and the exact command
-  `cardea approve <id>` with a Copy button. There is no approve or reject control and no call that
-  approves.
+- Wherever a change waits (Approvals, the setup chat, the wizard's review, Settings, a character's images, the
+  contacts outbox, an inbox card, the try) `src/app/ApproveHere.tsx` shows what it changes with **Approve** and
+  **Turn it down**, through `src/api/person.ts`. Each change takes its own click. A change for the terminal
+  shows the exact command `cardea approve <id>` instead; the Approvals screen keeps it for every entry, with a
+  Copy button.
 - The navigation item carries a badge with the count (`ApprovalsBadge` in `src/app/approvals.tsx`).
 - Every operation call goes through `withPendingNotices`: any 202 `pending_approval` answer becomes a
-  notice (`src/app/PendingNotice.tsx`) with the id and a link to the Approvals screen.
+  notice (`src/app/PendingNotice.tsx`) with what waits and a link to the Approvals screen.
 - A described change the API marks as outside text (`untrusted["approvals[<i>].summary"]`) is shown
   through `UntrustedText`, labelled "Described change, untrusted data".
 
-Tests: `test/screens/approvals.test.tsx` (list, countdown, badge, the command and the Copy button, no
-approve control, inert outside text), `test/api/pending-notice.test.tsx` (a 202 becomes a notice) and
-`test/build/no-approve-call.test.ts` (no approve operation name or route in the source, the client's
-operation list or the built bundle). Run them with `npm test -w @cardea/operator-ui -- approvals`.
+Tests: `test/screens/approvals.test.tsx` (list, countdown, badge, deciding in
+place, the command and the Copy button, inert outside text), `test/api/pending-notice.test.tsx` (a 202 becomes a notice) and
+`test/build/no-approve-call.test.ts` (no approve operation in the source, the client's
+operation list or the built bundle, and only `ApproveHere` decides). Run them with `npm test -w @cardea/operator-ui -- approvals`.
 
 ## Outside text and safety rules
 
@@ -231,12 +235,12 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   it also prints that address for a phone and a QR code of the address only, never of the code: scan
   it, then type the code on the phone's sign-in screen. Without an address the printout is unchanged.
   On a brand-new install, `cardea setup browser` (PANT-3320) is the one command: it prepares the
-  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/settings/setup`
+  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/start`
   with a code that reaches the install's receptionists (none yet). It runs only at a terminal, like
-  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the setup wizard once;
-  the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
-  the receptionist list is read again on each move until one exists. Keys are still typed at a
-  terminal, where the wizard shows the command.
+  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the start page once, which
+  offers the setup chat ([setup-chat.md](setup-chat.md)) and the wizard; the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
+  the receptionist list is read again on each move until one exists. The model's key is given in
+  the browser (`ModelKeyForm.tsx`); for other keys the wizard shows the terminal command.
   The screen posts `{code, device, remember}` as JSON to
   `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
   JSON request with a Host the listener answers to, is rate limited, and answers every failure with
@@ -480,20 +484,19 @@ every setting from `settings.show`, and applying runs the existing operations.
   (one transactional apply, so pressing it again never adds the receptionist twice),
   `settings.wizard` for one capability. A write that asks for confirmation shows the exact text and is
   resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
-  with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing
-  is approved in the browser.
+  with Approve and Turn it down, and goes on to the finished page once it is approved.
 - **Try it now** (`TryIt.tsx`, PANT-3007): after a new receptionist is applied, a card offers a short
   typed try through `try.start`, `try.say` and `try.end`, with no memory and nothing stored. The
   receptionist's lines are drawn only from the envelope's `untrusted` part, as text. A line such as
   "fewer fillers" changes the try and starts it again; the words saying so are Cardea's. "Finish" shows
   what was tried, and "Keep it" sends `settings.set` for each change, which for these protected keys
-  answers 202: "Waiting for approval" with the `cardea approve <id>` command.
+  answers 202 and is approved right there.
 - **Settings** (`Settings.tsx`, `src/settings/protected.ts`): the groups from `settings.show`, each
   setting edited in place and saved through `settings.set` with confirmation. Settings in the
   approval-required class (the level and whether it may respond, recording defaults, the fixed
   conversation rules and safety limits, adapters, install settings) carry a lock and the note "takes
-  effect only after approval at a terminal"; changing one creates a pending approval and the value
-  shown stays the one in force. Adapters are changed only through "Reconfigure", which opens the
+  effect only after you approve it"; changing one creates a pending approval, decided in place, and the
+  value shown stays the one in force until then. Adapters are changed only through "Reconfigure", which opens the
   wizard for that capability. The screen links to Devices.
 - **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
   model, and a device without them sees the operation's own refusal.

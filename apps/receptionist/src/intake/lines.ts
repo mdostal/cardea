@@ -60,3 +60,14 @@ export const zoneAloud = (zone: string): string =>
   /^[A-Za-z_]+(?:\/[A-Za-z_+\-0-9]+)+$/.test(zone) ? `${zone.split('/').at(-1)?.replaceAll('_', ' ')} time` : zone;
 
 export const wordsIn = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+
+/** How long it waits after "I will be right back" before silence counts again (PANT-3398). */
+export const WAIT_MINUTES = 15;
+export const WAIT_LINE = `Of course, take your time. I will wait here for up to ${WAIT_MINUTES} minutes. Just say something when you are back.`;
+export const BACK_LINE = 'Welcome back.';
+/** What happens to what is said here, in the order it happens. True of every way in: browser, phone and meeting. */
+export const START_LINE =
+  'You have already started: this conversation is the first step. I write down what you tell me as a draft. Afterwards you open Interviews in the Cardea page in your browser, check the draft, change anything you like and press Create. The person who runs Cardea confirms it once on that computer, and then you can talk to your new receptionist to try it. It answers nobody outside until you switch that on.';
+/** Plainly what this conversation cannot do, and where it is done instead. */
+export const CANNOT_LINE =
+  'I cannot change anything from this conversation: I only write the draft. You make changes, switch things on and type any keys yourself, in the Cardea page in your browser or on the computer it runs on. Never tell me a key.';

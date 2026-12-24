@@ -52,6 +52,7 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { pairedPresence } from '../assistants/presence.js';
+import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -120,6 +121,7 @@ import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
+import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
@@ -130,6 +132,7 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -359,6 +362,12 @@ export function instanceServices(
   });
   return {
     ...coreServices,
+    // Setting up by chat (PANT-3394): what lasts of it is in the registry, so any process of this home can hold it.
+    setupChat: createSetupChats({
+      registry: mechanism.registry,
+      env,
+      warn: (error, message) => logger?.warn({ err: error }, message),
+    }),
     receptionistStatus,
     rotateOperatorToken,
     ...createSetupServices({
@@ -972,6 +981,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          person: { ops: operations, services, saveModel: saveInstallModel },
           openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,
@@ -1097,6 +1107,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     mechanism,
     home,
     receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    {
+      // The notes of a call reach the operator by themselves (PANT-3400): a push and a notice on their channels.
+      notesWritten(slug, callId, notes) {
+        void push.notifier.notify('notes', callId, slug);
+        const link =
+          operatorUrl === undefined
+            ? undefined
+            : `${operatorUrl.replace(/\/$/, '')}/ui/calls/${encodeURIComponent(callId)}`;
+        void notices?.tell(slug, notesNotice(notes, link));
+      },
+    },
   );
   // The notetaker adapter's signal (PANT-2763): asked only where the notes source says whether its bot is in.
   const briefs = startBriefs(

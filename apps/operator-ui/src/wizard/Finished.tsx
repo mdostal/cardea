@@ -1,11 +1,18 @@
 // The finished page (PANT-3321): once the browser wizard has created a receptionist, the review gives way to a
 // page that says it is ready, lists the few commands an operator needs next, and offers to talk to it at once
 // (the "Try it now" conversation, PANT-3007). Every command is built from the receptionist's short name only.
+import { useEffect, useState } from 'react';
+import { Link } from 'wouter';
+import type { MadeRole } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
+import { useSelection, useServices } from '../app/services';
+import { ModelKeyForm } from '../setup/ModelKeyForm';
 import { TryIt } from './TryIt';
 
-export const FINISHED_TITLE = 'Your receptionist is ready';
-export const KEYS_TITLE = 'Your receptionist needs its keys';
-export const TALK_LABEL = 'Talk to the receptionist';
+export const FINISHED_TITLE = 'Ready to talk';
+export const KEYS_TITLE = 'Made. It still needs a key';
+export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
+export const TALK_LABEL = 'Start a test talk';
 
 export interface FinishedCommand {
   command: string;
@@ -23,11 +30,38 @@ export function finishedCommands(slug: string, browserVoice: boolean, next: stri
     { command: 'cardea doctor', what: 'checks that everything it needs is in place' },
     { command: `cardea settings wizard ${slug}`, what: 'changes a setting later' },
   );
-  if (next !== null && !commands.some((entry) => entry.command === next)) {
+  // "receptionist list" only lists what this page already names.
+  if (next !== null && next !== 'cardea receptionist list' && !commands.some((entry) => entry.command === next)) {
     commands.push({ command: next, what: 'what setup suggests next' });
   }
   return commands;
 }
+
+/** One part of setup left for later: what it is and the command that sets it up. */
+export interface LaterPart {
+  title: string;
+  command: string;
+}
+
+const LATER_LINE = /^Skipped for now\..*: (cardea .+)$/;
+
+/** The parts the review lists as skipped, with the commands it gives for them. */
+export function laterParts(cards: readonly { title: string; lines: readonly string[] }[]): LaterPart[] {
+  return cards.flatMap((card) => {
+    const command = card.lines.map((line) => LATER_LINE.exec(line)?.[1]).find((found) => found !== undefined);
+    return command === undefined ? [] : [{ title: card.title, command }];
+  });
+}
+
+/** A key still missing: the adapter it belongs to and the command that gives it at a terminal. */
+export interface MissingKey {
+  adapter: string;
+  command: string;
+}
+
+const NO_KEYS: readonly MissingKey[] = [];
+/** A note about a change that waits, as setup words it, names the command that decides it. */
+const WAITS = /cardea approve ([A-Za-z0-9_-]{16,64})/;
 
 export interface FinishedProps {
   slug: string;
@@ -36,18 +70,90 @@ export interface FinishedProps {
   next: string | null;
   /** What setup said about the calendar (set up at the terminal, waiting for approval), one line each. */
   notes?: readonly string[];
-  /** The commands that give the keys still missing, each once (PANT-3319): no key is ever typed here (D41). */
-  keyCommands?: readonly string[];
+  /** The keys still missing (PANT-3319). The model's is given on this page (D110), the others at a terminal. */
+  keys?: readonly MissingKey[];
+  /** Every role this setup made and who does it, the main one first (PANT-3395); empty for a plain one. */
+  made?: readonly MadeRole[];
+  /** What was left for later, with the command for each. */
+  later?: readonly LaterPart[];
+  /** The command that sets up the AI model, when that was left for later: without one there is nobody to talk to. */
+  modelCommand?: string | undefined;
 }
 
-export function Finished({ slug, browserVoice, next, notes = [], keyCommands = [] }: FinishedProps) {
+export function Finished({
+  slug,
+  browserVoice,
+  next,
+  notes = [],
+  keys = NO_KEYS,
+  made = [],
+  later = [],
+  modelCommand,
+}: FinishedProps) {
+  const { person } = useServices();
+  const { select } = useSelection();
+  const [talking, setTalking] = useState(slug);
+  const [modelReady, setModelReady] = useState(false);
+  // One key serves the whole install: every role made here uses it.
+  const [modelAdapter, setModelAdapter] = useState<string | null>(null);
+  useEffect(() => {
+    if (keys.length === 0) return;
+    let live = true;
+    person.providers().then(
+      (found) =>
+        live && setModelAdapter(keys.find((key) => found.some((one) => one.adapter === key.adapter))?.adapter ?? null),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [person, keys]);
+  const needsModelKey = !modelReady && modelAdapter !== null;
+  const keyCommands = [...new Set(keys.filter((key) => key.adapter !== modelAdapter).map((key) => key.command))];
+  const needsKeys = needsModelKey || keyCommands.length > 0;
+  const rest = later.filter((part) => part.command !== modelCommand);
   return (
     <section className="finished" aria-labelledby="finished-title">
-      <h2 id="finished-title">{keyCommands.length > 0 ? KEYS_TITLE : FINISHED_TITLE}</h2>
+      <h2 id="finished-title">{modelCommand !== undefined ? MODEL_TITLE : needsKeys ? KEYS_TITLE : FINISHED_TITLE}</h2>
+      {made.length > 0 ? (
+        <ul className="finished-commands" aria-label="What was made">
+          {made.map((one) => (
+            <li key={one.slug}>
+              <strong>{one.role}</strong>
+              {one.assistants.length > 0 ? `: ${one.assistants.join(', ')}` : null}{' '}
+              <span className="small muted">
+                (<code>{one.slug}</code>)
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {modelCommand !== undefined ? (
+        <>
+          <p>
+            The model is the AI it thinks and talks with. On the computer running Cardea, open a terminal and run this.
+            It asks which model to use.
+          </p>
+          <ul className="finished-commands" aria-label="Set up the AI model">
+            <li>
+              <code>{modelCommand}</code>
+            </li>
+          </ul>
+        </>
+      ) : null}
+      {needsModelKey && modelAdapter ? (
+        <>
+          <p>
+            A key is a password that lets Cardea use another company's service. Paste the one for your AI model here.
+          </p>
+          <ModelKeyForm adapter={modelAdapter} onReady={() => setModelReady(true)} />
+        </>
+      ) : null}
       {keyCommands.length > 0 ? (
         <>
           <p>
-            Do this first. In a terminal on the computer running Cardea, run each command and paste the key when asked.
+            These keys are given at a terminal: on the computer running Cardea, open one, run each command below and
+            paste the key when it asks.
           </p>
           <ul className="finished-commands" aria-label="Keys still needed">
             {keyCommands.map((command) => (
@@ -58,8 +164,42 @@ export function Finished({ slug, browserVoice, next, notes = [], keyCommands = [
           </ul>
         </>
       ) : null}
+      {made.length > 1 && modelCommand === undefined ? (
+        <fieldset>
+          <legend>Who do you want to talk to?</legend>
+          {made.map((one) => (
+            <label key={one.slug} className="opt">
+              <input type="radio" name="talk-to" checked={talking === one.slug} onChange={() => setTalking(one.slug)} />
+              <span className="opt-text">
+                <span>{one.assistants[0] === undefined ? one.role : `${one.assistants[0]}, ${one.role}`}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      {modelCommand === undefined ? <TryIt key={talking} slug={talking} startLabel={TALK_LABEL} /> : null}
+      {rest.length > 0 ? (
+        <>
+          <h3>What you left for later</h3>
+          <p>
+            Set these up when you are ready, in{' '}
+            <Link href="/settings" onClick={() => select(slug)}>
+              Settings
+            </Link>{' '}
+            or with these commands in a terminal.
+          </p>
+          <ul className="finished-commands" aria-label="Left for later">
+            {rest.map((part) => (
+              <li key={part.command}>
+                {part.title}: <code>{part.command}</code>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <h3>Useful commands</h3>
       <p>
-        <code>{slug}</code> is set up. These commands, in a terminal on this machine, are the ones you need next.
+        For a terminal on this computer. <code>{slug}</code> is the short name to use.
       </p>
       <ul className="finished-commands" aria-label="Commands">
         {finishedCommands(slug, browserVoice, next).map((entry) => (
@@ -68,12 +208,16 @@ export function Finished({ slug, browserVoice, next, notes = [], keyCommands = [
           </li>
         ))}
       </ul>
-      {notes.map((note) => (
-        <p key={note} className="muted">
-          {note}
-        </p>
-      ))}
-      <TryIt slug={slug} startLabel={TALK_LABEL} />
+      {notes.map((note) => {
+        const waits = WAITS.exec(note)?.[1];
+        return waits === undefined ? (
+          <p key={note} className="muted">
+            {note}
+          </p>
+        ) : (
+          <ApproveHere key={note} id={waits} />
+        );
+      })}
     </section>
   );
 }

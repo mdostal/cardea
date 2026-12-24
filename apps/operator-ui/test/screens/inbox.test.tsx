@@ -2,7 +2,7 @@
 // routes and signals, every outside text as text; approving an approve-before-send draft calls
 // `replies.approve` once and the card moves to Sent; quarantining calls `quarantine.add` with its
 // confirmation and the card moves to Quarantine; a Gmail draft says approving is not available yet;
-// take over and release only ask for an approval at a terminal; the stream reloads the list; and the
+// take over and release ask for an approval on the card; the stream reloads the list; and the
 // page is usable by keyboard and screen reader on a phone and wide.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -340,12 +340,12 @@ describe('the Inbox page', () => {
     expect(within(card('rolodex_or_deflect')).getByRole('button', { name: 'Release' })).toBeTruthy();
   });
 
-  it('take over and release only ask for an approval and show its terminal command', async () => {
+  it('take over and release ask for an approval, decided on the card', async () => {
     const { calls } = setup();
     const user = userEvent.setup();
     await waitFor(() => expect(cardsIn('To handle')).toHaveLength(3));
     await user.click(within(card('escalate_or_book')).getByRole('button', { name: 'Take over' }));
-    await waitFor(() => expect(card('escalate_or_book').textContent).toContain('cardea approve apr_owner'));
+    await waitFor(() => expect(card('escalate_or_book').querySelector('[data-approval=apr_owner]')).toBeTruthy());
     expect(calls.find((c) => c.name === 'threads.owner.set')?.input).toEqual({
       slug: SLUG,
       thread: 'thread-client',
@@ -359,7 +359,7 @@ describe('the Inbox page', () => {
     expect(calls.filter((c) => c.name === 'threads.owner.set')[1]?.input).toMatchObject({ owner: 'cardea' });
 
     await user.click(within(card('quarantine_scam')).getByRole('button', { name: 'Release' }));
-    await waitFor(() => expect(card('quarantine_scam').textContent).toContain('cardea approve apr_release'));
+    await waitFor(() => expect(card('quarantine_scam').querySelector('[data-approval=apr_release]')).toBeTruthy());
     expect(calls.find((c) => c.name === 'quarantine.release')?.input).toEqual({ slug: SLUG, id: 'qrn_partner' });
     expect(cardsIn('Quarantine').map((c) => c.dataset.route)).toEqual(['quarantine_scam']);
   });

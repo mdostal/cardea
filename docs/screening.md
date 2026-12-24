@@ -301,7 +301,7 @@ Each triage is also kept as its thread's latest, in every autonomy mode: the con
 On a card you can:
 
 - **Approve and send** a waiting draft, after editing it if you like (`replies.approve`, `replies.edit`). The card moves to Sent. A Gmail draft is sent from Cardea only while its connection is in `approve_before_send` or `auto_screen` and nothing holds it at observe-only ([Autonomy modes](channels.md#autonomy-modes)); the draft goes as Gmail holds it, so edit it in Gmail. Otherwise the card says to send it from Gmail and Approve is greyed out.
-- **Take over** the thread, or **Hand back to Cardea** (`threads.owner.set`). This is protected: the card shows the `cardea approve <id>` command to run at a terminal, and nothing changes until then.
+- **Take over** the thread, or **Hand back to Cardea** (`threads.owner.set`). This is protected: the card asks for your approval, and nothing changes until then.
 - **Quarantine** the thread (`quarantine.add`, with its confirmation). The card moves to Quarantine.
 - **Release** a quarantined thread (`quarantine.release`). This is protected in the same way.
 
