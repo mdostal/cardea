@@ -1,6 +1,7 @@
-import type { AdapterDescriptor, Secret } from '@cardea/conversation';
+import type { AdapterDescriptor, AdapterGuide, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import type { OutreachCheck } from '../contracts/outreach.js';
+import { heyreachGuide, instantlyGuide, outreachBothGuide } from './provider-guides.js';
 
 const providers = {
   instantly: {
@@ -89,6 +90,12 @@ export function outreachCheck(keys: readonly [Provider, Secret][], timeout = 400
   };
 }
 
+const OUTREACH_GUIDES: Readonly<Record<string, AdapterGuide>> = {
+  instantly: instantlyGuide,
+  heyreach: heyreachGuide,
+  both: outreachBothGuide,
+};
+
 function descriptor(id: string, selected: Provider[]): AdapterDescriptor<'outreach_check'> {
   const tools = selected.map((p) => providers[p]);
   return {
@@ -100,6 +107,7 @@ function descriptor(id: string, selected: Provider[]): AdapterDescriptor<'outrea
     summary: 'Read campaign membership before drafting. An inconclusive check stops the reply.',
     settingsVersion: 1,
     settingsSchema: z.strictObject({}),
+    guide: OUTREACH_GUIDES[id],
     secrets: tools.map((t) => ({
       name: t.name,
       purpose: 'Read ' + t.title + ' campaigns',

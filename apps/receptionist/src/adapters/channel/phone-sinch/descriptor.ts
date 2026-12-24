@@ -1,4 +1,5 @@
 import type { AdapterDescriptor, Scope } from '@cardea/conversation';
+import { sinchCallsGuide } from '../../provider-guides.js';
 import { settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgram } from '../phone-plivo/media.js';
 import { SINCH, type SinchWiring, sinchChannel } from './adapter.js';
@@ -29,6 +30,7 @@ export function sinchDescriptor(wire?: (scope: Scope) => Promise<SinchWiring>): 
       { kind: 'ws', method: 'GET', pathSuffix: 'media' },
     ],
     secrets: fields.map(({ name, label }) => ({ name, purpose: label, required: true, receptionistOnly: true })),
+    guide: sinchCallsGuide,
     wizardSteps: [
       {
         id: 'calls',

@@ -1,6 +1,7 @@
 // The `calendar.calendly` adapter descriptor (d4-calendar-calendly, D16-D19, D45, D49):
 // reads the operator's Calendly scheduled events with a personal access token; read-only.
 import type { AdapterDescriptor, WizardStep } from '@cardea/conversation';
+import { calendlyGuide } from '../../provider-guides.js';
 import { type CalendlyLimits, createCalendlyReader } from './reader.js';
 import {
   CALENDAR_CALENDLY_ID,
@@ -53,6 +54,7 @@ export function calendarCalendlyDescriptor(options: CalendlyCalendarOptions = {}
     settingsVersion: 1,
     settingsSchema: CalendlySettingsSchema,
     secrets: SECRETS,
+    guide: calendlyGuide('PERSONAL_ACCESS_TOKEN'),
     wizardSteps: [TOKEN_STEP],
     // Offline only.
     async doctor(ctx) {

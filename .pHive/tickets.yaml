@@ -332,6 +332,9 @@ tickets:
   PANT-3335:
     kind: test
     why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3363:
+    kind: plan
+    why: "Planned covering the meeting when the operator is late in cardea-s19-cover-when-late and proposed D111."
   PANT-3345:
     kind: plan
     why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D110."
@@ -350,6 +353,18 @@ tickets:
   PANT-3343:
     kind: fix
     why: "A sales role next to the receptionist, screener and internal ones, and a test of two assistants holding three roles; proved by apps/receptionist/test/wizard/assistants-roles.test.ts."
+  PANT-3360:
+    kind: fix
+    why: "The Plivo step walks sign-up, credit and where the keys are with links, and the browser names a terminal command that runs in an install not on PATH; proved by apps/receptionist/test/core/launcher.test.ts. The other providers follow."
+  PANT-3337:
+    kind: fix
+    why: "The phone line, the meeting invitation and the desk rule name the assistant that takes the call; proved by apps/receptionist/test/operations/meetings-surfaces.test.ts."
   PANT-3358:
     kind: fix
     why: "Renting at OVH in setup is a walkthrough with links, takes the three keys of OVH's own key page, and checks them and the payment method before ordering; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts."
+  PANT-3361:
+    kind: plan
+    why: "Planned the meeting picture and the character in the live view, and characters managed in the UI with Flayr linking, in cardea-s20-live-picture-and-characters and proposed D112."
+  PANT-3393:
+    kind: fix
+    why: "setup browser uses the home it is given with --home, never the usual one; proved by apps/receptionist/test/cli/setup-browser.test.ts."

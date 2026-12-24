@@ -15,6 +15,7 @@ interface FakeBooking {
   name: string;
   email?: string;
   note?: string;
+  brief?: string;
   title?: string;
   guests?: Array<{ name: string; email: string }>;
 }
@@ -56,6 +57,7 @@ function fakeBookingServer(initial: FakeBooking[]) {
         untrusted[`bookings[${i}].attendee_name`] = outside(b.name);
         if (b.email) untrusted[`bookings[${i}].attendee_email`] = outside(b.email);
         if (b.note) untrusted[`bookings[${i}].note`] = outside(b.note);
+        if (b.brief) untrusted[`bookings[${i}].brief`] = outside(b.brief);
         if (b.title) untrusted[`bookings[${i}].title`] = outside(b.title);
         b.guests?.forEach((g, j) => {
           untrusted[`bookings[${i}].guests[${j}].name`] = outside(g.name);
@@ -144,7 +146,12 @@ describe('D4.22 booking requests in the operator UI', () => {
   it('shows a clear line for state booking, supports refuse and cancel, and renders caller text as text', async () => {
     const server = fakeBookingServer([
       { row: bookingRow('bk-uncertain', 'booking'), name: '<img src=x onerror=alert(1)>' },
-      { row: bookingRow('bk-booked', 'booked'), name: 'Sam Example', email: 'sam@example.com' },
+      {
+        row: bookingRow('bk-booked', 'booked'),
+        brief: 'https://studio.example/ builds <script>robots</script>',
+        name: 'Sam Example',
+        email: 'sam@example.com',
+      },
     ]);
     const services = fakeServices({ client: server.client });
     renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
@@ -168,6 +175,8 @@ describe('D4.22 booking requests in the operator UI', () => {
 
     // Cancel cancels a booked appointment.
     const bookedCard = document.querySelector<HTMLElement>('[data-booking="bk-booked"]');
+    expect(bookedCard?.textContent).toContain('https://studio.example/ builds <script>robots</script>');
+    expect(bookedCard?.querySelector('script')).toBeNull();
     if (!bookedCard) throw new Error('missing booked card');
     fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
