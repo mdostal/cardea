@@ -1,0 +1,16 @@
+id: s9-live-face-voice
+epic: cardea-s9-character
+title: "The live face's mouth takes the shapes of the voice"
+status: done
+ticket: PANT-3422
+proof:
+- apps/receptionist/test/character/live-face-voice.test.ts
+- apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts
+depends_on:
+- s9-live-face
+description: |
+  The live face reads five mouth shapes from the sound being played, on any voice adapter and in any
+  language, blends its expressions, and blinks and looks about at natural times. Merged as pull request
+  #546 without a story file; written after the fact so the record names the ticket and its tests.
+acceptance_criteria:
+- "The tests under proof, added or changed by PANT-3422, pass in scripts/verify."
