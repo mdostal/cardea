@@ -1,0 +1,25 @@
+id: s16-daily-brief
+epic: cardea-s16-conversation-and-intake
+ticket: PANT-3340
+title: Daily morning brief to the operator by email or channel
+status: in_review
+description: |
+  One brief a day per install, with a section per receptionist, at a local time and zone the
+  operator sets. Reuses the desk report window (PANT-3242) and links research briefs (PANT-3324).
+  Off until a destination is set; email goes only through an existing Gmail connection to its own
+  address; a channel destination must be operator_only. Choosing the destination or letting caller
+  text in is protected (D41). Sent once per day across restarts; missed and empty days follow settings.
+acceptance_criteria:
+- One send per local day on a fake clock; a restart does not repeat it.
+- A daylight-saving change neither skips nor doubles the brief.
+- Caller and research text appear only when include_text is on, as plain single lines.
+- No guest address can receive it; the recipient is never a parameter.
+- brief.daily.show, brief.daily.send and brief.daily.set on the CLI, API and MCP (D27).
+open:
+- The setup wizard does not ask for the brief yet; it is set with cardea brief daily set.
+proof:
+- apps/receptionist/test/brief/daily.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/receptionist/test/control/audit-via.test.ts
+- apps/receptionist/test/control/confirm.test.ts
+- apps/receptionist/test/http/status.test.ts

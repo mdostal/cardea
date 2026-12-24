@@ -6,6 +6,10 @@ A **protected** change widens what the receptionist does on its own, so only a p
 
 Most keys are described with the feature they belong to: the meeting keys in [meetings.md](meetings.md#settings), booking in [booking.md](booking.md), recording in [recording.md](recording.md). This page lists the keys of newer features as they land.
 
+## Daily brief
+
+Install-wide, not per receptionist: set with `cardea brief daily set` ([daily-brief.md](daily-brief.md)). Choosing the destination and `include_text` are protected; time, zone, `missed` and `empty` are not.
+
 ## Cover for me
 
 What a meeting does when you are late to it: take notes until you come, or cover for you (s19, [meetings.md](meetings.md#cover-for-me)). One meeting can follow these, take notes only, or set its own N with `meetings.cover`; it can never ask for cover its role does not allow.
