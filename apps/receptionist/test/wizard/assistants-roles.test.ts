@@ -173,11 +173,21 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     });
     await app.ready();
     onCleanup(() => app.close());
-    const pending = await app.inject({
+    // Answers that could not work are refused with the reason before a person is asked (PANT-3396):
+    // a request that leaves out the recording question never becomes an approval.
+    const incomplete = await app.inject({
       method: 'POST',
       url: '/api/v1/operations/receptionist.add',
       headers: bearer(TOKEN),
       payload: { slug: 'front', ...front },
+    });
+    expect(incomplete.statusCode).toBe(400);
+    expect(incomplete.json().error.message).toContain('recording.audio_default has no answer');
+    const pending = await app.inject({
+      method: 'POST',
+      url: '/api/v1/operations/receptionist.add',
+      headers: bearer(TOKEN),
+      payload: { slug: 'front', ...front, 'recording.audio_default': false },
     });
     expect(pending.statusCode).toBe(202);
     expect(JSON.stringify(pending.json())).toContain('pending_approval');

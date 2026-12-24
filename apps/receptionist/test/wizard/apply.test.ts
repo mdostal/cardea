@@ -286,8 +286,6 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     expect(inline).toContain(`${ACCOUNT_KEY} is a protected value`);
     expect(inline).toContain('It is never given inline.');
     expect(inline).not.toContain(HANDED);
-    // A call with no terminal has no way to hand one over: a required one stops the run.
-    expect(await add(alphaAnswers('personal'))).toContain(`${ACCOUNT_KEY} has no answer`);
     // Setup never turns responding on, and takes no answer that is not one of its questions.
     expect(await add({ ...plainAnswers('personal'), 'response_rules.may_respond': true })).toContain(
       'response_rules.may_respond cannot be set during setup',
@@ -302,6 +300,15 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
 
     expect(snapshot(h.home)).toEqual(before);
     expect(await h.rows()).toEqual(rows);
+
+    // A call with no terminal hands no key over: a required one is left for later, as a scripted run may
+    // (PANT-2743, PANT-3163), and given by a person at the terminal (PANT-3396). No value comes with it.
+    const later = await operations.invoke(ctx, 'receptionist.add', alphaAnswers('personal'));
+    expect(later).toMatchObject({ slug: 'personal', recovered: false });
+    const problems = (later as { problems?: string[] }).problems?.join('\n') ?? '';
+    expect(problems).toContain('Give ACCOUNT_KEY at a terminal: cardea settings wizard personal numbers');
+    expect(problems).toContain('personal answers no phone calls');
+    expect(JSON.stringify(later)).not.toContain(HANDED);
   });
 
   it('an answer the chosen adapter has no setting for is refused, never dropped', () => {
