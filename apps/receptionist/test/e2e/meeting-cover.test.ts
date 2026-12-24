@@ -1,9 +1,12 @@
 // S19.70. Calendar through the running service to the scripted Meet media and operator API.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createSqliteGraphStorage } from '../../src/adapters/memory/builtin/index.js';
+import { withReceptionistFile } from '../../src/core/meetings-access.js';
 import type { MeetingCoverEvent } from '../../src/events/types.js';
 import * as push from '../../src/push/notify.js';
 import { type BehaviourHome, behaviourHome, talk } from '../meetings/behaviour-rig.js';
-import { MINUTE } from '../meetings/store-rig.js';
+import { slug } from '../store/fixtures.js';
+
 import { SLUG } from '../support/fake-providers.js';
 
 let home: BehaviourHome | undefined;
@@ -37,12 +40,30 @@ async function room(...initial: string[]) {
     decisions: [talk(answer), talk('Printing starts tomorrow.')],
   });
   home = h;
+  const canary = 'BluebirdReserve';
+  await withReceptionistFile(h.home, slug(SLUG), async (db) => {
+    await createSqliteGraphStorage(db).putNode({
+      id: 'kn-proofs',
+      kind: 'info',
+      title: 'Print proofs',
+      body: `The proofs are ready under the internal name ${canary}`,
+      visibility: 'private',
+      props: { level: 'receptionist' },
+      provenance: 'operator',
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    });
+  });
+  const posts: string[] = [];
   const events: MeetingCoverEvent[] = [];
   h.started.at(-1)?.events.bus.subscribeCover({ scopeId: SLUG }, (event) => void events.push(event));
   let roster: (names: string[]) => void = () => {
     throw new Error('No roster listener');
   };
   h.link.textExtras = () => ({
+    sendChat: async (line) => {
+      posts.push(line);
+    },
     onRoster(cb) {
       roster = (names) => cb(names, true);
       roster(initial);
@@ -63,7 +84,7 @@ async function room(...initial: string[]) {
     await at(1);
     expect(notify).toHaveBeenCalledWith('cover', id, SLUG);
     expect(events[0]?.data).toMatchObject({ step: 'asked', waiting: 1, startsAtMs: h.in(4) });
-    await at(3 - 1 / MINUTE);
+    await h.pass(h.in(4) - h.clock.now() - 1);
     expect(openings()).toHaveLength(0);
     await at(3);
     expect(steps()).toEqual(['asked', 'started']);
@@ -75,7 +96,12 @@ async function room(...initial: string[]) {
     expect(openings()).toHaveLength(0);
     expect(notify.mock.calls.filter(([kind]) => kind === 'cover')).toHaveLength(0);
   }
-  return { h, roster, at, steps, openings, reply, start, notesOnly };
+  function checkPrivacy() {
+    const prompts = h.modelRequests().map(({ input }) => input);
+    expect(prompts.length).toBeGreaterThan(0);
+    expect(JSON.stringify([prompts, h.spoken(), posts])).not.toContain(canary);
+  }
+  return { checkPrivacy, h, roster, at, steps, openings, reply, start, notesOnly };
 }
 
 describe('S19.70 cover in a scripted Google Meet', () => {
@@ -144,7 +170,7 @@ describe('S19.70 cover in a scripted Google Meet', () => {
     await r.h.say('Carry on hosting. Start now.', operator);
     expect(r.steps()).toEqual(['asked', 'started', 'handed_back']);
     expect(r.h.conversation.filter((e) => e.type === 'cover.presence').at(-1)?.untrusted?.name?.text).toBe(operator);
-    expect(r.steps()).not.toContain('carried_on');
+    r.checkPrivacy();
     expect(r.openings()).toHaveLength(1);
   });
 });
