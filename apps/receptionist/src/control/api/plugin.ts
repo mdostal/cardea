@@ -31,8 +31,8 @@ import { operationsForScopes } from '../guards.js';
 import {
   browserAsksOnly,
   browserMayCall,
-  heldCalendarLink,
   browserRefusal,
+  heldCalendarLink,
   holdsProtectedValue,
   NO_SECRETS_FROM_A_BROWSER,
 } from '../ui/browser-operations.js';

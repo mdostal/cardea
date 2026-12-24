@@ -5,12 +5,12 @@
 // for "Add from Flayr": names are outside text (`untrusted`), stills pass the image byte checks or are refused.
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { FlayrCannotExportError } from '../../adapters/character/flayr-http.js';
 import { flayrStill, listFlayr } from '../../adapters/character/flayr.js';
+import { FlayrCannotExportError } from '../../adapters/character/flayr-http.js';
 import { flayrBaseUrl, flayrLinked, readFlayrKey } from '../../character/flayr-account.js';
 import { unlinkFlayr } from '../../character/flayr-link.js';
-import type { HomePath } from '../../home/resolve.js';
 import { untrusted } from '../../control/untrusted.js';
+import type { HomePath } from '../../home/resolve.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 

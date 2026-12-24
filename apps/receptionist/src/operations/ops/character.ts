@@ -20,10 +20,10 @@ import {
 import { importCharacterFromFolder, removeInstalledCharacter } from '../../character/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { characterGalleryOperation, characterPlaceOperation } from './character-images.js';
-import { characterRefreshOperation } from './character-refresh.js';
+import { characterFlayrChangesOperation, characterRefreshOperation } from './character-refresh.js';
 import { characterSampleOperation, characterVoicesOperation } from './character-voice.js';
 
-export { characterRefreshOperation };
+export { characterFlayrChangesOperation, characterRefreshOperation };
 
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
@@ -407,6 +407,7 @@ export const CHARACTER_OPERATIONS = [
   characterGalleryOperation,
   characterPlaceOperation,
   characterRefreshOperation,
+  characterFlayrChangesOperation,
   characterShowOperation,
   characterValidateOperation,
   characterImportOperation,

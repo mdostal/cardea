@@ -129,7 +129,9 @@ export async function listFlayr(key: Secret, base?: string) {
 
 /** The approved hero of an asset list: the canonical hero, or a hero row with no canonical tag. */
 function heroOf(assets: z.infer<typeof asset>[]) {
-  const approved = assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block' && a.role !== 'background');
+  const approved = assets.filter(
+    (a) => a.approved && a.url && a.ipCheck?.status !== 'block' && a.role !== 'background',
+  );
   return approved.find((a) => a.canonical === 'hero') ?? approved.find((a) => a.role === 'hero' && !a.canonical);
 }
 
