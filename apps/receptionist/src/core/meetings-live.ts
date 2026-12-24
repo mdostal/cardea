@@ -30,7 +30,7 @@ import { permissions, type ToolRequest, type ToolResult } from '../meetings/call
 import { machineTimeZone } from '../meetings/chat/time.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
-import { catchUp, handBackLine, waitForPause } from '../meetings/cover/hand-back.js';
+import { handBackMeeting } from '../meetings/cover/hand-back.js';
 import { attachCoverAsk, waitingForOperator } from '../meetings/cover/live.js';
 import { type OperatorPresence, operatorPresence } from '../meetings/cover/presence.js';
 import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
@@ -789,8 +789,6 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           // The operator is here (s19-hand-back): the turn being answered plays out, then one status line after a
           // pause in the room, dropped when nobody pauses in 5 seconds. Then notes, as before it covered.
           handBack() {
-            const handed = behaviour.handBack();
-            if (handed === undefined) return undefined;
             const agenda = (() => {
               try {
                 return deps.coverAgenda?.(slug, id) ?? [];
@@ -799,18 +797,18 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 return [];
               }
             })();
-            void (async () => {
-              try {
-                await handed.done;
-                if (!(await waitForPause(clock, () => behaviour.lastHeardAt()))) return;
-                const line = handBackLine(coverSpoken, agenda, handed.heard.room);
+            const handed = handBackMeeting({
+              behaviour,
+              clock,
+              spokenName: coverSpoken,
+              agenda,
+              speak: async (line) => {
                 await run.output.speak(id, line);
                 if (sessionId !== undefined) held?.noteSaid(sessionId, line);
-              } finally {
-                behaviour.handedBackSaid();
-              }
-            })().catch((error: unknown) => warn(error, 'the hand-back line could not be said'));
-            return catchUp(coverSpoken, agenda, handed.heard);
+              },
+            });
+            handed?.said.catch((error: unknown) => warn(error, 'the hand-back line could not be said'));
+            return handed?.catchUp;
           },
           carryOn() {
             behaviour.carryOn();

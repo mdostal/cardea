@@ -185,3 +185,42 @@ export function waitForPause(clock: PauseClock, lastHeardAt: () => number): Prom
     check();
   });
 }
+
+/** What a hand-back needs of the meeting (s19-hand-back). */
+export interface HandBackMeeting {
+  behaviour: {
+    handBack(): { done: Promise<void>; heard: CoverHeard } | undefined;
+    handedBackSaid(): void;
+    lastHeardAt(): number;
+  };
+  clock: PauseClock;
+  /** The operator's name as it says it in the room. */
+  spokenName: string;
+  /** The meeting's agenda items: operator text, never read from the room. */
+  agenda: readonly string[];
+  /** Says one line in the room, as its own line (never through the model). */
+  speak(line: string): Promise<void>;
+}
+
+/**
+ * Hands back in a running meeting: the turn being answered is the last, and plays out; then, after a pause in the
+ * room, the one status line; with no pause in 5 seconds the line is dropped. Turns are heard again (addressed only)
+ * once the line was said or dropped. The catch-up for the live view comes back at once, and `said` settles with the
+ * line once it was said (undefined when it was dropped). Undefined where it was not hosting.
+ */
+export function handBackMeeting(meeting: HandBackMeeting): { catchUp: string; said: Promise<string | undefined> } | undefined {
+  const handed = meeting.behaviour.handBack();
+  if (handed === undefined) return undefined;
+  const said = (async (): Promise<string | undefined> => {
+    try {
+      await handed.done;
+      if (!(await waitForPause(meeting.clock, () => meeting.behaviour.lastHeardAt()))) return undefined;
+      const line = handBackLine(meeting.spokenName, meeting.agenda, handed.heard.room);
+      await meeting.speak(line);
+      return line;
+    } finally {
+      meeting.behaviour.handedBackSaid();
+    }
+  })();
+  return { catchUp: catchUp(meeting.spokenName, meeting.agenda, handed.heard), said };
+}
