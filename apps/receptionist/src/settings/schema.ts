@@ -1081,6 +1081,15 @@ export interface BookingSettings {
   reschedule_mode: BookingCreateMode;
 }
 
+/**
+ * The time zone of this machine, or UTC where it names none (PANT-3418): the default for offering times, so a
+ * receptionist set up without one does not offer them in UTC.
+ */
+export function machineTimeZone(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return typeof zone === 'string' && zone.length > 0 && zone.length <= 80 ? zone : 'UTC';
+}
+
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
 export function bookingOf(document: { booking?: z.infer<typeof booking> }): BookingSettings {
   const stored = document.booking ?? {};
@@ -1090,7 +1099,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     days_ahead: stored.days_ahead ?? BOOKING_DAYS_AHEAD_DEFAULT,
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
-    time_zone: stored.time_zone ?? 'UTC',
+    time_zone: stored.time_zone ?? machineTimeZone(),
     hold_in_meetings: stored.hold_in_meetings ?? true,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',

@@ -358,6 +358,7 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
 
   return Object.freeze({
     everyHour: true,
+    defaultEventType: eventTypeId,
 
     eventsSource: googleSource(options.calendarId),
 

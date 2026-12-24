@@ -158,6 +158,12 @@ export interface BookingAdapter {
    * Cardea applies hours itself (Google Calendar). Absent for a provider that keeps its own (Cal.com, Calendly).
    */
   readonly everyHour?: true;
+  /**
+   * The one meeting type this provider offers, used when none is chosen in `booking.event_type` (PANT-3418):
+   * Google Calendar has a single slot length, so there is nothing to choose. Absent where the account holds a
+   * choice of events (Cal.com, Calendly): those need one chosen.
+   */
+  readonly defaultEventType?: string;
   /** Lists bookable event types for the configured account. */
   eventTypes(signal: AbortSignal): Promise<BookingEventType[]>;
   checkEventType?(id: string, signal: AbortSignal): Promise<{ ok: true } | { ok: false; reason: string }>;
