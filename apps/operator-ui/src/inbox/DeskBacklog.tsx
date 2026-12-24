@@ -18,7 +18,8 @@ export const DESK_CATEGORY_TEXT: Record<DeskCategory, string> = {
   other: 'Other',
 };
 const ACTOR_TEXT = { router: 'Router', screener: 'Screener', operator: 'You' } as const;
-export const DESK_INSTALL_ONLY = 'Only a device paired for the whole install sees the desk backlog.';
+export const DESK_INSTALL_ONLY =
+  'Only a device paired for the whole install sees the desk backlog. Pair one at the terminal with `cardea ui pair --whole-install`.';
 const PAGE = 25;
 
 type Mode = 'now' | 'report';
