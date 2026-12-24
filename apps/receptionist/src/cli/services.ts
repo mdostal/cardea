@@ -16,6 +16,7 @@ import {
   instanceServices,
   type StartedService,
   startService,
+  type TalkVoiceSeam,
 } from '../core/main.js';
 import { modelFailureLine } from '../core/model-failures.js';
 import {
@@ -80,6 +81,8 @@ export interface CliSeams {
   pushFetch?: typeof fetch;
   /** How setup checks typed keys with their provider, in place of the global fetch (PANT-3360). */
   keyCheckFetch?: typeof fetch;
+  /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
+  talkVoice?: TalkVoiceSeam;
 }
 
 const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
@@ -192,6 +195,7 @@ export function cliStartService(
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
       ...(seams.pushFetch ? { pushFetch: seams.pushFetch } : {}),
       ...(seams.keyCheckFetch ? { keyCheckFetch: seams.keyCheckFetch } : {}),
+      ...(seams.talkVoice ? { talkVoice: seams.talkVoice } : {}),
     });
   };
 }
