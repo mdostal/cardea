@@ -177,6 +177,19 @@ export function holdsProtectedValue(op: AnyOperation, input: unknown, registry: 
 }
 
 /**
+ * The live picture and sound routes the live panel reads (s20-live-layout). They are not operations
+ * (control/exclusions.ts `calls.live.camera`, `calls.live.room`, `calls.live.voice`): each answers bytes
+ * from memory on the operator listener, to a session with `read_sensitive` and the conversation's
+ * receptionist. Like the operations above, a route reaches the browser only when a screen reads it
+ * (apps/operator-ui/test/contract/browser-access.test.ts).
+ */
+export const BROWSER_LIVE_ROUTES: readonly string[] = [
+  '/api/live/:session/camera',
+  '/api/live/:session/room',
+  '/api/live/:session/voice',
+];
+
+/**
  * A new receptionist's calendar link, typed in the browser (D41): the one protected value a browser
  * may send. It is taken out of the answers and waits with the calendar's pending approval; nothing
  * of it is used, stored in the clear or shown until a person approves that at the terminal.
