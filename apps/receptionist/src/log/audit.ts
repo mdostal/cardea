@@ -359,6 +359,10 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],
   // Who a role serves (PANT-3336): one of the two audiences, or none set before.
   [/^persona\.audience$/, z.enum(['outside', 'inside', 'not_chosen'])],
+  // Research in calls it hosts (PANT-3342): when, how deep, and whether it may steer; never a finding.
+  [/^research\.in_calls$/, z.enum(['off', 'when_hosting', 'always'])],
+  [/^research\.depth$/, z.enum(['basic', 'deep'])],
+  [/^research\.drive$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.

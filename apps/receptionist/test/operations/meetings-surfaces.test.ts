@@ -73,6 +73,8 @@ const PLAN = [
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
   // The assistant a meeting names (PANT-3337).
   ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
+  // One meeting's research override (PANT-3342): raising it waits for a person.
+  ['meetings.research', 'conditional', 'admin', true, { slug: 'studio', id: 'meeting-1', depth: 'deep' }],
 ] as const;
 
 const classOf = (name: string, input: Record<string, unknown>): string => {

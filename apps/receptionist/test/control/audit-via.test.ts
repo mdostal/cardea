@@ -1594,6 +1594,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', assistant: 'front' },
     output: { receptionist: 'studio', id: 'meeting-1', assistant: 'front' },
   },
+  'meetings.research': {
+    input: { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
+    output: { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } },
+  },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
     output: { status: 'applied', revision: 1, pending_approval: null },
