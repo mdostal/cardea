@@ -157,7 +157,6 @@ export interface MeetingPath {
    * keep them only while it hosts. Absent or undefined: nothing of the brief reaches the conversation.
    */
   research?: () => Promise<FrontDesk['research']>;
-  turnData?(): Promise<string | undefined>;
 }
 
 /**
@@ -1068,7 +1067,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(meeting === undefined
             ? {}
             : {
-                ...(meeting.turnData ? { turnData: meeting.turnData } : {}),
                 policy: meetingScreeningPolicy(
                   (mode) => meeting.openingLine(mode),
                   meeting.stance ?? 'meeting',

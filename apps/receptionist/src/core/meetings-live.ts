@@ -65,7 +65,6 @@ import type {
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
-import { researchText } from '../screening/rules-text.js';
 import { researchOf } from '../settings/research.js';
 import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
@@ -629,12 +628,14 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     let findings: Promise<CallResearch | undefined> | undefined;
     // What the call record lists after the call: the findings read for it, once they are in.
     let read: CallResearch | undefined;
-    const researchOfMeeting = async (hosting = false): Promise<CallResearch | undefined> => {
+    const researchOfMeeting = async (): Promise<CallResearch | undefined> => {
       const occurrence = target.link === undefined ? undefined : await meetings.get(id).catch(() => undefined);
       return meetingResearch(store, {
         role: researchOf(document),
         override: await readMeetingResearch(store, id),
-        operatorAttends: !hosting && (covering !== undefined || expected?.operatorAttends === true),
+        // Cover starts as a guest. changingPolicy only selects the prepared host
+        // rules during step-in, even when the invitation named the operator.
+        operatorAttends: presence === undefined && (covering !== undefined || expected?.operatorAttends === true),
         ...(target.link === undefined ? {} : { link: target.link }),
         ...(occurrence === undefined ? {} : { startsAt: occurrence.startsAt }),
       })
@@ -646,16 +647,6 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           warn(error, 'the research for a meeting could not be read; the call goes on without it');
           return undefined;
         });
-    };
-    // Session rules outlive a hand-back. Keep when_hosting data out of those rules,
-    // and resolve it again after step-in even if the initial read returned nothing.
-    let hosted: Promise<CallResearch | undefined> | undefined;
-    const turnData = async () => {
-      if (!behaviour.covering()) return undefined;
-      const initial = await (findings ??= researchOfMeeting());
-      if (initial) return undefined; // always is already in the desk
-      const brief = await (hosted ??= researchOfMeeting(true));
-      return behaviour.covering() && brief ? researchText(brief).join('\n') : undefined;
     };
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
@@ -707,7 +698,6 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
-              ...(presence ? { turnData } : {}),
               // The booking's public findings (PANT-3342), read once; never in a setup interview.
               ...(intake === undefined ? { research: () => (findings ??= researchOfMeeting()) } : {}),
             },

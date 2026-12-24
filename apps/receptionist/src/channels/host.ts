@@ -170,8 +170,6 @@ export interface ConversationHostDeps {
    * stop recording.
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
-  /** Public data available for this turn only. Never added to the fixed rules. */
-  turnData?(): Promise<string | undefined>;
   /** Opens a setup interview (S16-09) by its name; absent where a path runs none. */
   intake?(info: { name: string; sessionId: string; contact: ContactRef }): Promise<IntakeRun>;
   onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
@@ -432,8 +430,6 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           const left = asked.askable(progressFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
         }
-        const data = await deps.turnData?.();
-        if (data) parts.push({ type: 'text', text: data, origin: 'tool' });
         if (contextHook) parts.push(...(await contextHook(turn)));
         if (bookingSession) {
           bookingSession.heard(partyText(turn));
