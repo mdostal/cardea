@@ -299,6 +299,8 @@ export interface WizardNext {
     held_for_approval?: true;
     /** A key that may stay empty: nothing waits for it. */
     optional?: true;
+    /** A key the person approving this change types with the approval (PANT-3412): nothing waits for it here. */
+    at_approval?: true;
   }[];
   review: string[];
   /** The review, one card per section with only its decisions (PANT-3165). */

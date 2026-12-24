@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
+import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
 import { TryIt } from './TryIt';
 
@@ -55,10 +56,12 @@ export function laterParts(cards: readonly { title: string; lines: readonly stri
   });
 }
 
-/** A key still missing: the adapter it belongs to and the command that gives it at a terminal. */
+/** A key still missing: the receptionist and adapter it belongs to and the command that gives it at a terminal. */
 export interface MissingKey {
   adapter: string;
   command: string;
+  /** The receptionist whose key it is; the page's own when left out. */
+  slug?: string;
 }
 
 const NO_KEYS: readonly MissingKey[] = [];
@@ -72,7 +75,7 @@ export interface FinishedProps {
   next: string | null;
   /** What setup said about the calendar (set up at the terminal, waiting for approval), one line each. */
   notes?: readonly string[];
-  /** The keys still missing (PANT-3319). The model's is given on this page (D110), the others at a terminal. */
+  /** The keys still missing (PANT-3319). Each is given on this page (D110, PANT-3412); the terminal is the second way. */
   keys?: readonly MissingKey[];
   /** Every role this setup made and who does it, the main one first (PANT-3395); empty for a plain one. */
   made?: readonly MadeRole[];
@@ -99,6 +102,8 @@ export function Finished({
   const { select } = useSelection();
   const [talking, setTalking] = useState(slug);
   const [modelReady, setModelReady] = useState(false);
+  // The other keys given here, by their command (one command per receptionist and adapter).
+  const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
   // One key serves the whole install: every role made here uses it.
   // `undefined` while the provider list is on its way; `null` when no key here is a model's, or it cannot be read.
   const [checked, setChecked] = useState<string | null | undefined>(undefined);
@@ -122,8 +127,10 @@ export function Finished({
   const modelKeyMissing = !modelReady && (checked === undefined ? keys.length > 0 : checked !== null);
   const talkName =
     made.find((one) => one.slug === talking)?.assistants[0] ?? (talking === slug ? assistant : undefined);
-  const keyCommands = [...new Set(keys.filter((key) => key.adapter !== modelAdapter).map((key) => key.command))];
-  const needsKeys = needsModelKey || keyCommands.length > 0;
+  const otherKeys = keys
+    .filter((key) => key.adapter !== modelAdapter)
+    .filter((key, at, all) => all.findIndex((one) => one.command === key.command) === at);
+  const needsKeys = needsModelKey || otherKeys.some((key) => !given.has(key.command));
   const rest = later.filter((part) => part.command !== modelCommand);
   return (
     <section className="finished" aria-labelledby="finished-title">
@@ -162,16 +169,27 @@ export function Finished({
           <ModelKeyForm adapter={modelAdapter} onReady={() => setModelReady(true)} />
         </>
       ) : null}
-      {keyCommands.length > 0 ? (
+      {otherKeys.length > 0 ? (
         <>
           <p>
-            These keys are given at a terminal: on the computer running Cardea, open one, run each command below and
-            paste the key when it asks.
+            Paste each key below. A key is a password that lets Cardea use another company's service: each box says what
+            it is and where to get it.
           </p>
-          <ul className="finished-commands" aria-label="Keys still needed">
-            {keyCommands.map((command) => (
-              <li key={command}>
-                <code>{command}</code>
+          <ul className="finished-keys" aria-label="Keys still needed">
+            {otherKeys.map((key) => (
+              <li key={key.command}>
+                {key.adapter === '' ? (
+                  <p className="small">
+                    At a terminal on the machine that runs Cardea: <code>{key.command}</code>
+                  </p>
+                ) : (
+                  <AdapterKeyForm
+                    receptionist={key.slug ?? slug}
+                    adapter={key.adapter}
+                    command={key.command}
+                    onStored={() => setGiven((now) => new Set([...now, key.command]))}
+                  />
+                )}
               </li>
             ))}
           </ul>
