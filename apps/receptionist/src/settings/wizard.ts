@@ -2,7 +2,12 @@ import { BOOKING_CAPABILITY } from '../capabilities.js';
 // The wizard plans a capability change. Only this settings service applies the choice
 // and rolls back staged secrets if the audited adapter change fails.
 
-import type { Answers, Registry } from '@cardea/conversation';
+import type { Answers, Registry, Secret } from '@cardea/conversation';
+import {
+  BOOKING_GOOGLE_CALENDAR_FIELD,
+  BOOKING_GOOGLE_ID,
+  isSecondaryCalendarId,
+} from '../adapters/booking/google/index.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
@@ -23,6 +28,7 @@ import {
   tryCalendar,
 } from '../wizard/apply.js';
 import { bookingChoice, checkBookingEvent } from '../wizard/booking-event.js';
+import { adapterFieldKey } from '../wizard/plan.js';
 import { runWizard, type WizardApplyInput, type WizardScope } from '../wizard/runner.js';
 import type { SetupCore } from '../wizard/setup.js';
 import { ANSWERS_SECTION, answeringEnabled, answersChange } from '../wizard/steps/answers.js';
@@ -41,6 +47,28 @@ async function scopeOf(
   return capabilityScope(core.registry, read.settings.document, capability, [], slug);
 }
 
+/**
+ * The calendar Cardea made in the concierge account after Google's consent in the browser (PANT-3414). It is an
+ * answer, but an approval's answers are fixed when it is asked, so it comes beside the protected values instead.
+ */
+export const MADE_CALENDAR = adapterFieldKey(BOOKING_GOOGLE_ID, BOOKING_GOOGLE_CALENDAR_FIELD);
+
+/** Moves the made calendar into the answers: only for a booking change that named no calendar itself. */
+function withMadeCalendar(
+  request: SettingsWizardRequest,
+): { ok: true; answers: Answers; secrets?: ReadonlyMap<string, Secret> } | { ok: false; reason: string } {
+  const made = request.secrets?.get(MADE_CALENDAR);
+  if (request.secrets === undefined || made === undefined)
+    return { ok: true, answers: request.answers, ...(request.secrets ? { secrets: request.secrets } : {}) };
+  const secrets = new Map(request.secrets);
+  secrets.delete(MADE_CALENDAR);
+  const id = made.reveal();
+  const named = String(request.answers[MADE_CALENDAR] ?? '').trim();
+  if (request.capability !== BOOKING_CAPABILITY || named !== '' || !isSecondaryCalendarId(id))
+    return refused('The calendar Cardea made does not fit this change. Nothing was changed.');
+  return { ok: true, answers: { ...request.answers, [MADE_CALENDAR]: id }, secrets };
+}
+
 export function createSettingsWizard(core: SetupCore): OperationServices['settingsWizard'] {
   const settings = createSettingsServices({
     registry: core.registry,
@@ -50,14 +78,16 @@ export function createSettingsWizard(core: SetupCore): OperationServices['settin
     const scoped = await scopeOf(core, home, request.slug, request.capability);
     if (!scoped.ok) return scoped;
     const { scope } = scoped;
+    const given = withMadeCalendar(request);
+    if (!given.ok) return given;
     let applied: SettingsWizardResult | undefined;
     const result = await runWizard({
       registry: core.registry,
       scope,
       scripted: true,
-      answers: request.answers,
+      answers: given.answers,
       mnemosyneSpaces: (await core.mnemosyneSpaces?.()) === true,
-      ...(request.secrets ? { secrets: request.secrets } : {}),
+      ...(given.secrets ? { secrets: given.secrets } : {}),
       apply: async (input) => {
         if (scope.capability === ANSWERS_SECTION) {
           applied = await applyAnswers(settings, home, request, input.answers);
