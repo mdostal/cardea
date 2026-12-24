@@ -6,14 +6,15 @@
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
 // `host.rent` or `where.move`, which a person approves at the terminal (D41).
 import type { Answers } from '@cardea/conversation';
-import { DIGITALOCEAN } from '../../adapters/host/digitalocean.js';
-import { HETZNER } from '../../adapters/host/hetzner.js';
-import { IONOS } from '../../adapters/host/ionos.js';
-import { OVH, OVH_WALKTHROUGH, regions } from '../../adapters/host/ovh-us.js';
-import { VULTR } from '../../adapters/host/vultr.js';
+import { DIGITALOCEAN, digitaloceanDescriptor } from '../../adapters/host/digitalocean.js';
+import { HETZNER, hetznerDescriptor } from '../../adapters/host/hetzner.js';
+import { IONOS, ionosDescriptor } from '../../adapters/host/ionos.js';
+import { OVH, ovhDescriptor, regions } from '../../adapters/host/ovh-us.js';
+import { VULTR, vultrDescriptor } from '../../adapters/host/vultr.js';
 import { HOST_CAPABILITY } from '../../adapters/planned.js';
 import { sshHostProblem } from '../../where/host.js';
 import { SERVICE_KINDS } from '../../where/service.js';
+import { guideLines } from '../guide.js';
 import { choiceOptions, plannedOptions } from '../options.js';
 import type { CoreWizardStep, PlanStep } from '../plan.js';
 
@@ -30,6 +31,21 @@ export const MODEL_PLACES = ['hosted', 'local'] as const;
 
 /** The adapter a local model server is reached through. */
 export const LOCAL_MODEL_ADAPTER = 'llm.openai-compatible';
+
+/** The rentable hosts whose guide the rent step shows (PANT-3360). */
+const RENTABLE: Readonly<Record<string, typeof hetznerDescriptor>> = {
+  [HETZNER]: hetznerDescriptor,
+  [IONOS]: ionosDescriptor,
+  [VULTR]: vultrDescriptor,
+  [DIGITALOCEAN]: digitaloceanDescriptor,
+};
+
+/** The rentable host's guide as lines, empty for any other place. */
+function rentGuide(provider: string): string[] {
+  const host = RENTABLE[provider];
+  return host === undefined ? [] : guideLines(host);
+}
+
 /** Where Ollama, the usual local server, answers on the machine Cardea runs on. */
 export const LOCAL_MODEL_ADDRESS = 'http://localhost:11434/v1';
 
@@ -201,11 +217,14 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
       PLACE_STEP,
       {
         ...RENT_STEP,
-        help: `Continue with cardea host quote --provider ${provider} at the terminal.`,
+        help: [`Continue with cardea host quote --provider ${provider} at the terminal.`, ...rentGuide(provider)].join(
+          '\n',
+        ),
         fields: RENT_STEP.fields.slice(0, 1),
       },
     ];
-  if (wantsRental(answers)) return [PLACE_STEP, { ...RENT_STEP, help: `${RENT_STEP.help}\n${OVH_WALKTHROUGH}` }];
+  if (wantsRental(answers))
+    return [PLACE_STEP, { ...RENT_STEP, help: [RENT_STEP.help, ...guideLines(ovhDescriptor)].join('\n') }];
   if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP];
   return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : [])];
 }

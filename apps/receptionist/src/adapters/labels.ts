@@ -275,6 +275,10 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'Answer for a team',
       about: 'Answers from the records your team already keeps.',
     },
+    'cautious-screener': {
+      label: 'Screen suspected scams',
+      about: 'Takes what the desk suspects, asks one careful question and waits for your own check.',
+    },
   },
   'where.place': {
     'this-machine': {

@@ -23,6 +23,7 @@ import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { bookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
+import { guideStepId, withGuide } from './guide.js';
 import { homeCountry } from './number-format.js';
 import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, pickedOf, plannedOptions } from './options.js';
 import { sharedCalendar } from './shared-account.js';
@@ -363,7 +364,9 @@ function adapterStep(
       return copy;
     }),
   };
-  if (step.help !== undefined) view.help = step.help;
+  // The step that asks for the account's keys carries the adapter's guide (PANT-3360).
+  const help = step.id === guideStepId(adapter) ? withGuide(step.help, adapter) : step.help;
+  if (help !== undefined) view.help = help;
   // A stack piece that copies another piece's key is refused while that piece, chosen in this run,
   // uses another adapter. A settings run on one piece leaves the stored ones to apply, which names a
   // key that is not there.
