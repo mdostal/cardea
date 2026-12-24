@@ -350,7 +350,7 @@ describe('create', () => {
       }
     };
     const summaries = (await port.list()).map((one) => one.summary).join('\n');
-    expect(summaries).toContain('a role for the team that may read information that must not leave');
+    expect(summaries).toContain('for the team only; reads: ');
     expect(summaries).toContain('manner: cheerful');
     await approve();
     // Nova would now answer on both sides of the wall, which is a decision of its own.

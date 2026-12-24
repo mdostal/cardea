@@ -103,8 +103,6 @@ it('runs a new phone desk through the built CLI', async () => {
       Carrier: down,
       'Account SID (Enter: give it later)': SENTINEL_SID,
       'Auth Token (Enter: give it later)': TEST_AUTH_TOKEN,
-      // The key check (PANT-3360) has no answer from the test pack; this person keeps what they typed.
-      'Type the keys again?': 'n',
       'Area code': '415',
       // Suggested with a phone; this machine has no service manager to start it.
       'Start Cardea when this computer turns on?': 'n',

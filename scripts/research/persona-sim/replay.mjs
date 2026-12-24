@@ -36,6 +36,11 @@ function reader(saved, registry) {
       if (field.name === 'channel.phone-plivo.shared') assert.equal(field.default, false);
       if (field.name === 'reach.phone' && saved['phone.skip'] === false) assert.equal(field.suggested, true);
       unused.delete(field.name);
+      // The recordings are older than the assistants page (PANT-3395), which asks for a name first.
+      if (/^assistant\.\d+\.name$/.test(field.name) && saved[field.name] === undefined) return 'Robin';
+      // They kept the hosted default without a word before choosing a model of their own.
+      if (field.name === 'where.models' && saved['adapters.llm'] !== undefined && saved[field.name] === undefined)
+        return saved['adapters.llm'] === 'llm.openai-compatible' ? 'local' : 'hosted';
       return saved[field.name] ?? field.suggested ?? field.default ?? '';
     },
     visible(text) {

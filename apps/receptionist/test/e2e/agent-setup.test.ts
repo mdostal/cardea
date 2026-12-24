@@ -134,6 +134,10 @@ describe('acceptance:agent (PANT-3396)', () => {
 
     // 3. The wizard, step by step, from what the person said; everything else takes its suggestion.
     const said: Record<string, string | boolean> = {
+      'assistant.1.name': 'Emily',
+      // In the person's own words, so a person approves the receptionist (D41).
+      'assistant.1.manner': 'own',
+      'assistant.1.words': 'Warm and a little dry',
       brand: 'Example Studio',
       slug: 'studio',
       blurb: 'Design consulting.',
@@ -144,8 +148,6 @@ describe('acceptance:agent (PANT-3396)', () => {
       'where.models': 'hosted',
       'adapters.llm': 'llm.openai',
       'screening.fit_criteria': 'Has a project starting within three months',
-      // Not the default, so a person approves the receptionist (D41).
-      'persona.sound': 'polished',
     };
     expect((await overview()).next).toMatchObject({ step: 'create_receptionist', tool: 'wizard.next' });
     const answers: Record<string, string | boolean> = {};
@@ -195,7 +197,7 @@ describe('acceptance:agent (PANT-3396)', () => {
     expect(approved.code, approved.screen).toBe(0);
     // The person read what they approved, with the answer that made it wait for them.
     expect(approved.screen).toContain('Createthereceptionist"ExampleStudio"(studio)');
-    expect(approved.screen).toContain('sound"polished"');
+    expect(approved.screen).toContain('"Emily"isdescribedas"Warmandalittledry"');
 
     // 5. The receptionist exists and lacks its key: a person types it, at the masked prompt.
     now = await overview();

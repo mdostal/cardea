@@ -31,7 +31,7 @@ export const STORAGE_STEP: CoreWizardStep = {
 export const STORAGE_FOLDER_STEP: CoreWizardStep = {
   id: STORAGE_FOLDER_STEP_ID,
   title: 'Folder for backups and recordings',
-  help: 'Type the full path, for example /home/me/cardea-backups. The files in daily use stay on this machine.',
+  help: 'Type the full path, for example a folder on a backup drive. The files in daily use stay on this machine.',
   fields: [
     {
       name: STORAGE_FOLDER_KEY,
