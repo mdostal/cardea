@@ -32,11 +32,7 @@ const SEND_BUFFER_BYTES = 32_000;
 
 /** What the browser is told, as `{ t }` text messages; binary messages are audio both ways. */
 export type VoiceNotice =
-  | { t: 'session'; id: string }
-  | { t: 'ended' }
-  | { t: 'refused' }
-  | { t: 'busy' }
-  | { t: 'unavailable' };
+  { t: 'session'; id: string } | { t: 'ended' } | { t: 'refused' } | { t: 'busy' } | { t: 'unavailable' };
 
 export interface VoiceSession {
   id: string;
@@ -174,12 +170,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       const hello = parseHello(message);
       const session = hello && (await deps.readSession(hello.token).catch(() => undefined));
       if (signal.aborted) return;
-      if (
-        !hello ||
-        !session ||
-        !session.scopes.includes('write') ||
-        !session.receptionists.includes(hello.receptionist)
-      ) {
+      if (!hello || !session?.scopes.includes('write') || !session.receptionists.includes(hello.receptionist)) {
         return stop({ t: 'refused' }, 1008);
       }
       if (talking.has(session.id)) return stop({ t: 'busy' }, 1008);

@@ -18,6 +18,13 @@ export interface TalkTurn {
   ended?: TalkOutcome;
 }
 
+/**
+ * Why local voice is not running for a receptionist (PANT-3415): no voice runtime chosen, the
+ * receptionist not ready, no speech key, or set up but not started by this service.
+ */
+export const VOICE_MISSING = ['voice_runtime', 'receptionist', 'speech_key', 'not_running'] as const;
+export type VoiceMissing = (typeof VOICE_MISSING)[number];
+
 type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
 /**
@@ -35,4 +42,6 @@ export interface TalkSessions {
   slugOf(sessionId: string): string | undefined;
   /** Whether local voice is set up for the receptionist; never a link or a token. */
   voiceConfigured(home: HomePath, slug: Slug): Promise<boolean>;
+  /** What local voice still needs, while it does not run; never a key or a link. */
+  voiceMissing?(home: HomePath, slug: Slug): Promise<VoiceMissing | undefined>;
 }

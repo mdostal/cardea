@@ -212,7 +212,7 @@ import { receptionistStatus } from './status.js';
 import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
-import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
+import { openStoredVoice, storedVoiceHook, type VoiceOptions, voiceMissing } from './stored-voice.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
 import { openSampleSpeaker } from './voice-sample.js';
@@ -673,6 +673,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       ? undefined
       : createStoredTalk({
           voiceReady,
+          voiceMissing: (slug) =>
+            voiceMissing({
+              home,
+              slug,
+              runtime: openedHome(),
+              registry: mechanism.registry,
+              settings: mechanism.stored as NonNullable<typeof mechanism.stored>,
+            }),
           runtime: openedHome,
           registry: mechanism.registry,
           settings: mechanism.stored,
