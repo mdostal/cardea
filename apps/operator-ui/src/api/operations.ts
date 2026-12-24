@@ -729,6 +729,8 @@ export interface InboxThreadRow {
 
 /** Who owns an action item in a call's notes (PANT-3308). */
 export type CallNotesOwner = 'operator' | 'caller' | 'receptionist' | 'someone' | 'unassigned';
+/** Why an action item exists (PANT-3400). */
+export type CallNotesKind = 'request' | 'complaint' | 'agreed';
 
 export type CallReviewRating = 'good' | 'needs_work';
 /** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
@@ -899,8 +901,18 @@ export interface Operations {
       state: 'unavailable' | 'waiting' | 'written' | 'failed';
       /** Titles and points are under `untrusted` (`topics[i].title`, `topics[i].points[j].text`). */
       topics?: { points: Record<string, never>[] }[];
-      /** Text and a named owner are under `untrusted` (`actions[i].text`, `actions[i].owner_name`). */
-      actions?: { owner: CallNotesOwner; owner_name?: null }[];
+      /**
+       * Text, a named owner, the speaker's words and who said them are under `untrusted`
+       * (`actions[i].text`, `actions[i].owner_name`, `actions[i].words`, `actions[i].said_by`).
+       */
+      actions?: {
+        owner: CallNotesOwner;
+        owner_name?: null;
+        kind?: CallNotesKind;
+        words?: null;
+        said_by?: null;
+        from?: 'cardea' | 'circleback';
+      }[];
     };
   };
   'calls.review': {
@@ -928,6 +940,10 @@ export interface Operations {
       fixture?: string;
       replay: { met: boolean; failures: string[] };
     };
+  };
+  'calls.actions.send': {
+    input: { slug: string; id: string; actions?: number[] };
+    output: { call_id: string; sent: number; to: string; delivery: string };
   };
   'calls.judge': { input: { slug: string; id: string }; output: { call_id: string; score: CallScoreRow } };
   'calls.score': {

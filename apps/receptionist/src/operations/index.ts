@@ -18,6 +18,7 @@ import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsCompareOperation, callsListOperation, callsNotesOperation, callsShowOperation } from './ops/calls.js';
+import { callsActionsSendOperation } from './ops/calls-actions.js';
 import {
   callsImproveAcceptOperation,
   callsImproveApplyOperation,
@@ -171,6 +172,7 @@ export const ALL_OPERATIONS = [
   callsCompareOperation,
   callsRecordingFetchOperation,
   callsNotesOperation,
+  callsActionsSendOperation,
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,

@@ -170,9 +170,11 @@ selected:
 | `handover` | `/live/<session>` (stays on screen until tapped) |
 | `booking` | `/calls/<id>` (until a bookings screen exists) |
 | `message` | `/messages/<id>` |
+| `notes` | `/calls/<id>` (the call's notes and action items are written) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`). On Live, a handover shows a note while the caller waits and another when nobody took
+`push.message`, `push.notes`). When a call's notes are written, the operator's own channels also get
+a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 
 ## Approvals
