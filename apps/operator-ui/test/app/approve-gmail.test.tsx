@@ -26,12 +26,14 @@ function gmail(ready: boolean): WaitingChange {
           ready: true,
           register: null,
           terminal: `cardea approve ${ID}`,
+          purpose: 'Approving sends you to Google, where you allow Cardea to read mail and compose drafts.',
         }
       : {
           redirect_uri: 'https://cardea.example.test/api/v1/ui/google/return',
           ready: false,
           register: 'Add https://cardea.example.test/api/v1/ui/google/return under Authorised redirect URIs.',
           terminal: `cardea approve ${ID}`,
+          purpose: 'Approving sends you to Google, where you allow Cardea to read mail and compose drafts.',
         },
   };
 }

@@ -6,6 +6,7 @@
 import type { Registry } from '@cardea/conversation';
 import { LOCAL_CHANNEL_ID, LOCAL_TALK_LIMITS, LocalTalkError } from '../channels/local/adapter.js';
 import { createLocalTalk, type LocalReceptionist, type LocalTalk } from '../channels/local/service.js';
+import type { VoiceMissing } from '../channels/local/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { RecordingNotChosenError } from '../recording/index.js';
 import type { Slug } from '../store/slug.js';
@@ -24,6 +25,8 @@ export interface StoredTalkDeps {
   settings: Pick<StoredSettingsAccess, 'document'>;
   live: LiveSide;
   voiceReady?: ReadonlySet<string>;
+  /** What local voice still needs for a receptionist whose voice does not run (PANT-3415). */
+  voiceMissing?(slug: Slug): Promise<VoiceMissing>;
   /** Receives failures, never anything that was said. */
   warn(slug: Slug, error: unknown, message: string): void;
 }
@@ -52,7 +55,7 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
     return row;
   };
 
-  return createLocalTalk({
+  const talk = createLocalTalk({
     timers,
     async receptionist(home: HomePath, slug: Slug): Promise<LocalReceptionist> {
       const { id } = await readyRow(slug);
@@ -91,6 +94,17 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
         stale: async () => (await deps.runtime().access.receptionist(slug))?.id !== id,
         close: () => opened.close(),
       };
+    },
+  });
+  return Object.assign(talk, {
+    async voiceMissing(_home: HomePath, slug: Slug): Promise<VoiceMissing | undefined> {
+      if (deps.voiceReady?.has(slug)) return undefined;
+      try {
+        return (await deps.voiceMissing?.(slug)) ?? 'voice_runtime';
+      } catch (error) {
+        deps.warn(slug, error, 'could not check the local voice setup');
+        return undefined;
+      }
     },
   });
 }

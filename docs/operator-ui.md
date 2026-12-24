@@ -528,14 +528,50 @@ as a call when it ends. It needs no phone number and no public address.
   <label> (simulated)." or "Message taken.". A forward is never dialled from this page.
 - **Limits**: two open test conversations per receptionist; a third start shows the server's message.
   A conversation idle for 5 minutes ends through the silence limit.
-- **Voice note**: `talk.voice` says only whether local voice is configured. When it is, the page says
-  the voice page is opened from the link `cardea start` prints on this computer; it never shows a voice
-  link or anything that holds a token. When it is not, the page says nothing about voice. `cardea start` serves no voice page yet, so
-  it answers that none is set up.
+- **Talk by voice** (PANT-3415, D110): beside Start, one click asks for the microphone and talks to the
+  receptionist's own local voice pair in the same tab (`src/talk/voice.ts`). The page opens a WebSocket to
+  `GET /api/v1/ui/voice` on its own origin (`apps/receptionist/src/control/ui/voice-route.ts`) and sends the
+  signed-in browser session's token in the first message, never in the address; the route accepts only a
+  `ui` session with `write` for that receptionist, from a page of the same listener, one conversation per
+  browser session. The operator token, API tokens and MCP cannot start one, and the token is in no log line
+  or answer. Audio is 16 kHz mono PCM16 both ways; the route plays the microphone into a new `talk-` room
+  of the running voice pair, where the voice worker answers and is interrupted by speaking over it. The
+  transcript and the character follow the session's event stream as in a typed conversation. End ends it.
+- **When voice is not ready**: `talk.voice` answers `configured` and, when false, what is `missing`:
+  `voice_runtime` (a link to that setting), `receptionist` (a link to Settings), `speech_key` (the key box
+  for `voice_runtime.livekit` in the page, the terminal command second) or `not_running` (`cardea start`).
+  With no `missing` the page says nothing about voice.
+- **Plain http from another device**: browsers give the microphone only to https pages or this computer's
+  own address, so the button is disabled and the page says to open it from the installed app on the https
+  address or on this computer.
 - **Scopes**: `talk.start`, `talk.say` and `talk.end` need `write`; `talk.voice` needs `read`.
 
-`test/screens/talk.test.tsx` covers a typed conversation from start to outcome, the voice note, and
-that the page sends what the talk operations accept.
+`test/screens/talk.test.tsx` covers a typed conversation from start to outcome, Talk by voice (each
+missing state, plain http, the stopped lines), and that the page sends what the talk operations accept;
+`test/talk-voice.test.ts` the voice module; `e2e/talk-voice.e2e.ts` a browser walk against the real
+service with a fake voice runtime: click, speak, hear, interrupt, end.
+
+## The character's live face
+
+A character with a 3D model (`models` in [character-format.md](character-format.md)) is drawn live by
+`src/face/CharacterFace.tsx` on Talk (large, beside the transcript), in the live view and on Characters (a
+preview with one button per state, and on each assistant's card). The model comes from
+`GET /api/v1/characters/:ref/model` on the operator listener, behind the session, as one self-contained GLB
+within 50 MiB; the page fetches nothing the file names. `three` and `@pixiv/three-vrm` load only then, as a
+chunk of their own (`LiveFace-*.js`) that the service worker does not precache. The face follows
+`character.state`; on Talk by voice the mouth follows the loudness of the audio playing, so it shuts when an
+interruption stops the audio.
+
+- No model: the still picture, unchanged.
+- Reduced motion: the expressions and the mouth only.
+- No WebGL, or fewer than 24 frames a second in two 2 s measurements in a row: the picture and a line
+  saying so. A model the listener refuses shows the picture with its own line.
+
+`test/face/` covers state to expression and the fallbacks. `npm run ui:e2e:face -w @cardea/operator-ui`
+(`e2e/live-face.e2e.ts`, after `npm run build`, also part of `ui:e2e:service`) builds a small VRM in the test
+(`e2e/vrm-bust.ts`), talks by voice on Talk in headless Chromium with software WebGL, counts the red
+mouth's pixels every 10 ms, and checks the mouth moves with the speech and is shut 150 ms after the audio
+stops on an interruption. `CARDEA_UI_E2E_SHOTS=<folder>` saves a laptop and a 390 px picture.
 
 ## Development against a running listener
 

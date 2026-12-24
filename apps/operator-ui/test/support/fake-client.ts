@@ -21,6 +21,8 @@ function isResult(value: unknown): value is CallResult<unknown> {
 }
 
 export interface FakeOptions {
+  /** Answers `client.characterModel`; without it no character has a 3D model. */
+  characterModel?: (ref: string) => ArrayBuffer | Promise<ArrayBuffer>;
   /** Answers `client.recording`; without it every call has no recording. */
   recording?: (slug: string, id: string) => Blob | Promise<Blob>;
   /** Answers `client.liveCamera`; without it no conversation has a camera copy. */
@@ -46,6 +48,10 @@ export function createFakeClient(
 ): { client: OperationsClient; calls: RecordedCall[] } {
   const calls: RecordedCall[] = [];
   const client: OperationsClient = {
+    async characterModel(ref) {
+      if (!fake.characterModel) throw new OperationError('no_model', 'no model in the fake', 404);
+      return fake.characterModel(ref);
+    },
     async recording(slug, id) {
       if (!fake.recording) throw new OperationError('no_audio', 'no recording in the fake', 404);
       return fake.recording(slug, id);

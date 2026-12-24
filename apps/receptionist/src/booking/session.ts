@@ -18,7 +18,7 @@ import {
   systemNotice,
 } from '@cardea/conversation';
 import { type BookingAdapter, BookingError, BookingLinkSchema, type BookingSlot } from '../contracts/booking.js';
-import { FREE_TIMES } from '../screening/free-times.js';
+import { CHECKING_TIMES, FREE_TIMES, NO_CALENDAR, NO_FREE_TIMES } from '../screening/free-times.js';
 import { emailFrom, givesNone, yesOrNo } from './email.js';
 import {
   formatBookedLine,
@@ -53,6 +53,12 @@ export interface BookingSessionSettings {
   notice_hours?: number;
   time_zone: string;
 }
+
+/**
+ * Where the lookup of free times stands (PANT-3418): `idle` before it starts, `pending` while the calendar is
+ * asked, `ready` once it answered and `failed` when it could not be read.
+ */
+export type TimesLookup = 'idle' | 'pending' | 'ready' | 'failed';
 
 export interface OfferedOption {
   optionId: string;
@@ -102,6 +108,10 @@ export interface BookingSession {
   allowedOptions(): readonly string[];
   /** Currently offered options (for inspection/tests). */
   offered(): readonly OfferedOption[];
+  /** Where the lookup of free times stands. */
+  lookup(): TimesLookup;
+  /** Waits at most `ms` for a lookup still under way, so a turn can carry the times when they come in time. */
+  settle(ms: number): Promise<void>;
   /** Context parts for the model: only free option IDs and times, never busy events or other callers. */
   contextParts(): readonly ContentPart[];
   /** Wraps an `OutputGuard` to block any model reply that mentions a time not in the offered list. */
@@ -126,6 +136,12 @@ const ASKS_FOR_MORE =
 const DEFAULT_NOTICE_HOURS = 4;
 /** How often the caller is asked for an address. After that the time is held without one, for the operator. */
 const MAX_EMAIL_ASKS = 2;
+
+/** Said in place of a reply that claims no calendar access while the free times are still being looked up. */
+export const CHECKING_LINE = 'Let me check the calendar for open times.';
+/** A reply that says the calendar or its times cannot be seen. */
+const SAYS_NO_CALENDAR =
+  /\b(?:can ?not|can'?t|unable to|don'?t have|do not have|have no|no access)\b[^.?!]*\b(?:calendar|times|availability|schedule)\b/i;
 
 const ASK_EMAIL =
   'What email address should I use for the confirmation? If you have none, just say so and I will pass your request on.';
@@ -164,6 +180,12 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   const taken = new Set<number>();
   /** A time was just taken: nothing is offered until somebody asks for a further, separate one. */
   let resting = false;
+  let lookup: TimesLookup = 'idle';
+  /** Bumped by every lookup, so only the latest one sets the state. */
+  let lookupSeq = 0;
+  let looking: Promise<unknown> | undefined;
+  /** What the caller said while the times were still being looked up: a day or part of a day they want. */
+  const wishes: string[] = [];
 
   function assignOffers(slots: readonly BookingSlot[]): readonly OfferedOption[] {
     const existingByStart = new Map(currentOffers.map((o) => [o.slot.start, o]));
@@ -239,8 +261,26 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
 
   return {
     async refreshOffers(signal: AbortSignal, maxCount = MAX_INITIAL_OFFERS): Promise<readonly OfferedOption[]> {
-      const slots = await fetchSlots(signal);
-      return setOffers(slots, maxCount);
+      lookupSeq += 1;
+      const seq = lookupSeq;
+      lookup = 'pending';
+      let slots: BookingSlot[];
+      try {
+        const fetching = fetchSlots(signal);
+        looking = fetching;
+        slots = await fetching;
+      } catch (error) {
+        if (seq === lookupSeq) lookup = 'failed';
+        throw error;
+      }
+      if (seq === lookupSeq) lookup = 'ready';
+      const offers = setOffers(slots, maxCount);
+      // A wish said before the times came in is followed now, the latest one first.
+      for (const wish of wishes.splice(0).reverse()) {
+        const asked = pickAskedSlots(wish, availableSlots, [], opts.now(), displayTimeZone, maxCount);
+        if (asked) return assignOffers(asked);
+      }
+      return offers;
     },
 
     heard(line: string): void {
@@ -252,6 +292,10 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         if (answer === 'yes') confirmed = readBack;
         else refused.add(readBack);
         readBack = undefined;
+        return;
+      }
+      if (lookup === 'pending' && availableSlots.length === 0) {
+        wishes.push(line);
         return;
       }
       if (availableSlots.length > 0) {
@@ -279,8 +323,42 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       return currentOffers;
     },
 
+    lookup(): TimesLookup {
+      return lookup;
+    },
+
+    async settle(ms: number): Promise<void> {
+      if (lookup !== 'pending' || looking === undefined) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        looking.then(
+          () => undefined,
+          () => undefined,
+        ),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, ms);
+        }),
+      ]);
+      clearTimeout(timer);
+    },
+
     contextParts(): readonly ContentPart[] {
-      if (settings.mode === 'off' || currentOffers.length === 0) return [];
+      if (settings.mode === 'off') return [];
+      if (currentOffers.length === 0) {
+        // Nothing is offered after a time was taken, until somebody asks for a further one: no notice then.
+        if (taken.size > 0 || resting) return [];
+        if (lookup === 'pending')
+          return [
+            systemNotice(
+              `${CHECKING_TIMES}. Ask your next required question, or say that you are checking the calendar. Never say that you cannot see the calendar or its times.`,
+            ),
+          ];
+        if (lookup === 'failed')
+          return [systemNotice(`${NO_CALENDAR}. Say that you cannot see free times right now and take a message.`)];
+        if (lookup === 'ready' && availableSlots.length === 0)
+          return [systemNotice(`${NO_FREE_TIMES} in the coming days. Say so and take a message.`)];
+        return [];
+      }
       const lines = currentOffers.map((o) => `- ${o.optionId}: ${o.label}`);
       const tzNote = callerZoneKnown
         ? `Times are in the caller's time zone, ${spokenZone(displayTimeZone)}.`
@@ -326,11 +404,23 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
     wrapGuard(base: OutputGuard): OutputGuard {
       return (event, ctx) => {
         const baseResult = base(event, ctx);
-        if (currentOffers.length === 0) return baseResult;
+        const checking = lookup === 'pending' && taken.size === 0;
+        if (currentOffers.length === 0 && !checking) return baseResult;
         if ('verdict' in baseResult && baseResult.verdict !== 'allow') return baseResult;
         const reply: ReplyEvent = 'verdict' in baseResult ? event : baseResult;
         if (reply.type !== 'reply') return baseResult;
         const text = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+        if (currentOffers.length === 0) {
+          // The lookup has not answered yet: the calendar is not out of reach, only slow (PANT-3418).
+          if (!SAYS_NO_CALENDAR.test(text)) return baseResult;
+          return {
+            type: 'reply',
+            reply: {
+              sessionId: reply.reply.sessionId,
+              parts: [{ type: 'text', text: CHECKING_LINE, origin: 'system_notice' }],
+            },
+          };
+        }
         const labels = currentOffers.map((o) => o.label);
         if (mentionsUnofferedTime(text, labels)) {
           const replacement = formatOfferLine(

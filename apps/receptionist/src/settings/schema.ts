@@ -12,6 +12,7 @@ import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
 import type { PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
+import { machineTimeZone } from '../meetings/chat/time.js';
 
 export {
   ACCOUNT_LABEL,
@@ -1090,7 +1091,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     days_ahead: stored.days_ahead ?? BOOKING_DAYS_AHEAD_DEFAULT,
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
-    time_zone: stored.time_zone ?? 'UTC',
+    time_zone: stored.time_zone ?? machineTimeZone(),
     hold_in_meetings: stored.hold_in_meetings ?? true,
     meet_link: stored.meet_link ?? true,
     create_mode: stored.create_mode ?? 'hold',

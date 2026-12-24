@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import INDEX from '../../../receptionist/src/operations/index.ts?raw';
 import {
   talkEndOperation,
@@ -9,12 +9,41 @@ import {
   talkVoiceOperation,
 } from '../../../receptionist/src/operations/ops/talk.ts';
 import type { StreamEvent } from '../../src/api/events';
-import type { TalkOutcome } from '../../src/api/operations';
-import { CALLER_NOTE, Talk, VOICE_NOTE } from '../../src/screens/Talk';
+import type { TalkOutcome, VoiceMissing } from '../../src/api/operations';
+import {
+  CALLER_NOTE,
+  PLAIN_HTTP_NOTE,
+  TALK_BY_VOICE,
+  Talk,
+  VOICE_ADAPTER,
+  VOICE_LISTENING,
+  VOICE_MISSING_LINE,
+  VOICE_STOPPED,
+} from '../../src/screens/Talk';
+import type { VoiceOptions } from '../../src/talk/voice';
 import { createFakeClient } from '../support/fake-client';
 import { asSession, FIT_FORWARD } from '../support/recorded';
 import { fakeServices } from '../support/render';
 import { renderScreen, SLUG } from '../support/screens';
+
+// The microphone, the socket and the speaker are the voice module's; here it is a fake the test drives.
+const voice = vi.hoisted(() => ({
+  allowed: true,
+  started: [] as { slug: string; token: string; onNotice: (notice: unknown) => void }[],
+  ended: 0,
+}));
+vi.mock('../../src/talk/voice', () => ({
+  microphoneAllowedHere: () => voice.allowed,
+  startVoice: (options: VoiceOptions) => {
+    voice.started.push(options as never);
+    return { end: () => voice.ended++, level: () => 0 };
+  },
+}));
+beforeEach(() => {
+  voice.allowed = true;
+  voice.started.length = 0;
+  voice.ended = 0;
+});
 
 const SESSION = 'local-test-1';
 /** The recorded forward, moved to the talk session: three party lines, three replies, then the forward. */
@@ -36,9 +65,9 @@ const FORWARD: TalkOutcome = {
   reached: 'unknown',
 };
 
-function setup(voice: boolean) {
+function setup(configured: boolean, missing?: VoiceMissing) {
   const { client, calls } = createFakeClient({
-    'talk.voice': () => ({ configured: voice }),
+    'talk.voice': () => (configured ? { configured } : { configured, ...(missing ? { missing } : {}) }),
     'talk.start': () => ({ session_id: SESSION }),
     'talk.say': ({ session_id }) => ({
       kind: 'done',
@@ -101,15 +130,78 @@ describe('talk page', () => {
     expect(screen.getByRole('button', { name: 'Start another' })).toBeTruthy();
   });
 
-  it('UI.73 voice note without a link', async () => {
-    const configured = setup(true);
-    expect(await screen.findByText(VOICE_NOTE)).toBeTruthy();
-    expect(VOICE_NOTE).toContain('`cardea start` prints on this computer');
-    const html = configured.container.innerHTML;
-    expect(configured.container.querySelectorAll('a, [href]')).toHaveLength(0);
-    expect(html).not.toMatch(/https?:|token|[?&]t=/i);
-    configured.unmount();
+  it('talks by voice in the page: the transcript and character follow, End ends it, no token shown', async () => {
+    const { services, container } = setup(true);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole('button', { name: TALK_BY_VOICE }));
+    expect(voice.started).toHaveLength(1);
+    expect(voice.started[0]).toMatchObject({ slug: SLUG, token: 'test-token' });
+    expect(screen.getByText('Connecting...')).toBeTruthy();
 
+    act(() => voice.started[0]?.onNotice({ t: 'session', id: SESSION }));
+    expect(await screen.findByText(VOICE_LISTENING)).toBeTruthy();
+    await waitFor(() => expect(services.stream.open()).toBe(1));
+    push(services, byTurn(1));
+    expect(await screen.findByText(REPLIES[0] as string)).toBeTruthy();
+    expect(container.querySelector(`[data-session="${SESSION}"]`)).toBeTruthy();
+    expect(screen.queryByLabelText('What you say')).toBeNull();
+    expect(container.innerHTML).not.toContain('test-token');
+
+    await user.click(screen.getByRole('button', { name: 'End' }));
+    expect(voice.ended).toBe(1);
+    act(() => voice.started[0]?.onNotice({ t: 'ended' }));
+    expect(await screen.findByText(VOICE_STOPPED.ended as string)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start another' })).toBeTruthy();
+    // The conversation stays on the page after it ended.
+    expect(screen.getByText(REPLIES[0] as string)).toBeTruthy();
+  });
+
+  it('says why voice stopped before it started', async () => {
+    setup(true);
+    const user = userEvent.setup({ delay: null });
+    for (const [notice, line] of [
+      [{ t: 'refused' }, VOICE_STOPPED.refused],
+      [{ t: 'busy' }, VOICE_STOPPED.busy],
+      [{ t: 'failed', why: 'microphone' }, VOICE_STOPPED.microphone],
+    ] as const) {
+      await user.click(await screen.findByRole('button', { name: TALK_BY_VOICE }));
+      act(() => voice.started.at(-1)?.onNotice(notice));
+      expect(await screen.findByText(line as string)).toBeTruthy();
+    }
+  });
+
+  it('on plain http from another device it says why the microphone is not offered', async () => {
+    voice.allowed = false;
+    setup(true);
+    expect(await screen.findByText(PLAIN_HTTP_NOTE)).toBeTruthy();
+    expect((screen.getByRole('button', { name: TALK_BY_VOICE }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('when voice is not set up it says what is missing and leads to the setting or the key box', async () => {
+    const runtime = setup(false, 'voice_runtime');
+    expect(await screen.findByText(VOICE_MISSING_LINE.voice_runtime)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set up voice' }).getAttribute('href')).toMatch(
+      /\/settings\/reconfigure\/voice_runtime$/,
+    );
+    expect(screen.queryByRole('button', { name: TALK_BY_VOICE })).toBeNull();
+    runtime.unmount();
+
+    const key = setup(false, 'speech_key');
+    expect(await screen.findByText(VOICE_MISSING_LINE.speech_key)).toBeTruthy();
+    const box = await waitFor(() => {
+      const form = key.container.querySelector(`form[data-adapter="${VOICE_ADAPTER}"]`);
+      expect(form).toBeTruthy();
+      return form;
+    });
+    expect(box?.querySelector('input[type=password]')).toBeTruthy();
+    key.unmount();
+
+    setup(false, 'not_running');
+    expect(await screen.findByText(VOICE_MISSING_LINE.not_running)).toBeTruthy();
+    expect(screen.getByText('cardea start')).toBeTruthy();
+  });
+
+  it('says nothing about voice when the server does not say what is missing', async () => {
     const { container, calls } = setup(false);
     await waitFor(() => expect(calls.map((c) => c.name)).toContain('talk.voice'));
     await act(async () => {});
@@ -140,7 +232,7 @@ describe('talk page', () => {
     }
     // The answers the fakes give, with the marked fields put back as the server builds them.
     const answers = {
-      'talk.voice': { configured: true },
+      'talk.voice': { configured: false, missing: 'speech_key' },
       'talk.start': { session_id: SESSION, opening_line: null },
       'talk.say': { session_id: SESSION, replies: [ENVELOPE_ONLY], outcome: null },
       'talk.end': { session_id: SESSION, outcome: FORWARD },

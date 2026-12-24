@@ -10,7 +10,8 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { OperationsClient } from '../api/client';
 import { useMediaQuery } from '../app/media';
 import { useServices } from '../app/services';
-import { CharacterPanel, LIVE_CAMERA_POLL_MS } from './CharacterPanel';
+import { CharacterFace } from '../face/CharacterFace';
+import { LIVE_CAMERA_POLL_MS } from './CharacterPanel';
 import type { SessionView } from './reduce';
 
 /** How often the meeting picture is asked for; the meeting page makes one at most once a second. */
@@ -259,7 +260,7 @@ export function MediaColumn({ slug, view, wide }: { slug: string; view: SessionV
   const content = (
     <>
       <RoomBox view={view} open={open} every={reduced ? REDUCED_MOTION_POLL_MS : LIVE_ROOM_POLL_MS} />
-      <CharacterPanel
+      <CharacterFace
         slug={slug}
         state={view.characterState ?? 'idle'}
         sessionId={view.session.id}

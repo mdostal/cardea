@@ -49,7 +49,7 @@ import { googleSpeech } from '../adapters/tts/google.js';
 import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
-import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
+import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import { startDailyBrief } from '../brief/daily.js';
@@ -87,6 +87,7 @@ import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../e
 import { askService } from '../home/ask-service.js';
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
+import { characterModelMount } from '../http/character-model.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { liveMediaMount } from '../http/live-media.js';
 import { createPublicServer } from '../http/public.js';
@@ -212,7 +213,7 @@ import { receptionistStatus } from './status.js';
 import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
-import { openStoredVoice, storedVoiceHook, type VoiceOptions } from './stored-voice.js';
+import { openStoredVoice, storedVoiceHook, type VoiceOptions, voiceMissing } from './stored-voice.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
 import { openSampleSpeaker } from './voice-sample.js';
@@ -244,6 +245,14 @@ export interface StartServiceOptions {
   pushFetch?: typeof fetch;
   /** Test seam: how keys typed in the browser are checked with their provider (PANT-3412). */
   keyCheckFetch?: typeof fetch;
+  /** Test seam: the Talk page's voice legs, as if each named receptionist's local voice ran (PANT-3415). */
+  talkVoice?: TalkVoiceSeam;
+}
+
+/** A stand-in for the local voice pair the Talk page talks to: which receptionists have it, and a new leg. */
+export interface TalkVoiceSeam {
+  ready: readonly string[];
+  leg(slug: string): TalkLeg | undefined;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -667,12 +676,20 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     return runtime;
   };
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
-  const voiceReady = new Set<string>();
+  const voiceReady = new Set<string>(opts.talkVoice?.ready ?? []);
   const talk =
     mechanism.stored === undefined
       ? undefined
       : createStoredTalk({
           voiceReady,
+          voiceMissing: (slug) =>
+            voiceMissing({
+              home,
+              slug,
+              runtime: openedHome(),
+              registry: mechanism.registry,
+              settings: mechanism.stored as NonNullable<typeof mechanism.stored>,
+            }),
           runtime: openedHome,
           registry: mechanism.registry,
           settings: mechanism.stored,
@@ -1021,11 +1038,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           bindHost: config.operator.host,
           extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
+          // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair.
+          voice: (slug) =>
+            !voiceReady.has(slug)
+              ? undefined
+              : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,
         addressCheck: addressCheckMount(home),
         liveMedia: liveMediaMount({ media }),
+        characterModels: characterModelMount({ home }),
         ...(services.recordingPlayback === undefined
           ? {}
           : { recordings: recordingPlaybackMount({ home, play: services.recordingPlayback }) }),

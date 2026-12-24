@@ -7,24 +7,52 @@
 // live panel; the replies `talk.say` returns sit in the envelope's `untrusted` part and are not used
 // here. The outcome line is built from trusted codes and the configured target's label.
 //
-// When local voice is configured, a note says where its link is printed; the page itself never shows
-// a voice link or anything that holds a token.
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+// "Talk by voice" (PANT-3415, D110) starts a voice conversation in the same tab: the microphone goes to
+// the receptionist's own voice runtime through the operator listener, and the transcript and character
+// come from the same event stream. The session is the signed-in browser's, its token goes in the voice
+// socket's first message, and the page never shows a voice link or anything that holds a token. When
+// voice is not set up the page says what is missing and leads to the setting or the key box.
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { createEventStore, useEvents } from '../api/events';
-import type { TalkOutcome } from '../api/operations';
+import type { TalkOutcome, VoiceMissing } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { CharacterPanel } from '../live/CharacterPanel';
+import { CharacterFace } from '../face/CharacterFace';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { reduceEvents, selectSession } from '../live/reduce';
 import { targetLabel, words } from '../live/text';
+import { AdapterKeyForm } from '../setup/AdapterKeyForm';
+import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice } from '../talk/voice';
+import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const CALLER_NOTE = 'You are the caller in this test.';
-export const VOICE_NOTE =
-  'Local voice is set up. To talk to it by voice, open the voice page from the link `cardea start` prints on this computer.';
+export const TALK_BY_VOICE = 'Talk by voice';
+export const VOICE_ADAPTER = 'voice_runtime.livekit';
+export const VOICE_LISTENING = 'Speak when you are ready. Speak over the receptionist to interrupt it.';
+export const PLAIN_HTTP_NOTE =
+  'Talking by voice needs the microphone, and browsers only give it to a page on https or on the computer that runs Cardea. This page is on plain http from another device, so open Cardea at its https address, or on that computer.';
+
+/** What is missing for voice, in one line; the page puts the way to fix it beside it. */
+export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
+  voice_runtime: 'Voice is not set up for this receptionist. Choose its voice in Settings.',
+  receptionist: 'This receptionist is not ready yet. Finish its setup in Settings first.',
+  speech_key: 'Voice needs its speech key. Paste it below.',
+  not_running: 'Voice is set up but not running. Restart Cardea on the machine that runs it, then try again.',
+};
+
+/** What a voice conversation that stopped says, when it stopped for a reason. */
+export const VOICE_STOPPED: Partial<Record<VoiceNotice['t'] | 'microphone' | 'connection', string>> = {
+  ended: 'Voice conversation ended.',
+  refused: 'This sign-in cannot talk by voice: it needs to be a signed-in browser with the write scope. Sign in again.',
+  busy: 'This sign-in is already talking by voice in another tab. End that one first.',
+  unavailable: 'Voice is not running right now. Restart Cardea on the machine that runs it, then try again.',
+  microphone: 'The browser did not give this page the microphone. Allow it for this page and try again.',
+  connection: 'The voice connection broke. Try again.',
+};
 
 /** The outcome as one line: "would forward to <label> (simulated)" or "message taken". */
 export function talkOutcomeLine(outcome: TalkOutcome): string {
@@ -48,28 +76,71 @@ function failure(error: unknown): string {
   return 'The receptionist could not be reached. Try again.';
 }
 
-type Phase = { kind: 'idle' } | { kind: 'open'; sessionId: string } | { kind: 'ended'; sessionId: string };
+type Phase =
+  | { kind: 'idle' }
+  | { kind: 'open'; sessionId: string }
+  | { kind: 'connecting' }
+  | { kind: 'voice'; sessionId: string }
+  | { kind: 'ended'; sessionId: string | null };
 
-function useVoiceConfigured(slug: string | null): boolean {
+type VoiceState = { kind: 'unknown' } | { kind: 'ready' } | { kind: 'missing'; missing?: VoiceMissing };
+
+function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
-  const [configured, setConfigured] = useState(false);
-  useEffect(() => {
-    setConfigured(false);
+  const [state, setState] = useState<VoiceState>({ kind: 'unknown' });
+  // Only the latest question's answer counts.
+  const latest = useRef(0);
+  const ask = useCallback(() => {
+    const asked = ++latest.current;
+    setState({ kind: 'unknown' });
     if (!slug) return;
-    let live = true;
     client.call('talk.voice', { slug }).then(
       (result) => {
-        if (live && result.kind === 'done') setConfigured(result.data.configured === true);
+        if (asked !== latest.current || result.kind !== 'done') return;
+        const { configured, missing } = result.data;
+        setState(configured ? { kind: 'ready' } : { kind: 'missing', ...(missing ? { missing } : {}) });
       },
       () => {
         // Not reachable or not allowed: say nothing about voice.
       },
     );
-    return () => {
-      live = false;
-    };
   }, [client, slug]);
-  return configured;
+  useEffect(() => {
+    ask();
+    return () => {
+      latest.current++;
+    };
+  }, [ask]);
+  return [state, ask];
+}
+
+/** What is missing for voice and the way to fix it: the setting, the key box, or a restart. */
+function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceMissing; onStored(): void }) {
+  return (
+    <div className="talk-voice-setup" data-missing={missing}>
+      <p className="small">{VOICE_MISSING_LINE[missing]}</p>
+      {missing === 'voice_runtime' ? (
+        <p className="small">
+          <Link href={reconfigurePath('voice_runtime')}>Set up voice</Link>
+        </p>
+      ) : missing === 'receptionist' ? (
+        <p className="small">
+          <Link href={SETTINGS_PATH}>Open Settings</Link>
+        </p>
+      ) : missing === 'speech_key' ? (
+        <AdapterKeyForm
+          receptionist={slug}
+          adapter={VOICE_ADAPTER}
+          command={`cardea settings wizard ${slug} voice_runtime`}
+          onStored={onStored}
+        />
+      ) : (
+        <p className="small muted">
+          At a terminal on that machine: <code>cardea start</code>
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function Talk() {
@@ -79,8 +150,10 @@ export function Talk() {
 }
 
 function TalkWith({ slug }: { slug: string | null }) {
-  const { client, openStream } = useServices();
-  const voice = useVoiceConfigured(slug);
+  const { client, openStream, session } = useServices();
+  const [voice, askVoice] = useVoiceState(slug);
+  const voiceHandle = useRef<VoiceHandle | null>(null);
+  const [stopped, setStopped] = useState<string | null>(null);
   const [store] = useState(createEventStore);
   const events = useEvents(store);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
@@ -88,7 +161,10 @@ function TalkWith({ slug }: { slug: string | null }) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const sessionId = phase.kind === 'idle' ? null : phase.sessionId;
+  const sessionId = phase.kind === 'idle' || phase.kind === 'connecting' ? null : phase.sessionId;
+
+  // Leaving the page ends a voice conversation: the microphone is never left open.
+  useEffect(() => () => voiceHandle.current?.end(), []);
 
   // The stream for this session only; events for any other session are dropped.
   useEffect(() => {
@@ -111,11 +187,44 @@ function TalkWith({ slug }: { slug: string | null }) {
     setPhase({ kind: 'ended', sessionId: id });
   };
 
+  function talkByVoice() {
+    const token = session.token();
+    if (!slug || !token || voiceHandle.current) return;
+    setError(null);
+    setOutcome(null);
+    setStopped(null);
+    setPhase({ kind: 'connecting' });
+    let current: string | null = null;
+    voiceHandle.current = startVoice({
+      slug,
+      token,
+      onNotice(notice) {
+        if (notice.t === 'session') {
+          current = notice.id;
+          setPhase({ kind: 'voice', sessionId: notice.id });
+          return;
+        }
+        voiceHandle.current = null;
+        setStopped(VOICE_STOPPED[notice.t === 'failed' ? notice.why : notice.t] ?? null);
+        setPhase(current ? { kind: 'ended', sessionId: current } : { kind: 'idle' });
+        if (notice.t === 'unavailable') askVoice();
+      },
+    });
+  }
+
+  // The loudness of the assistant's voice playing now: the face's mouth follows it and shuts when it stops.
+  const voiceLevel = () => voiceHandle.current?.level() ?? 0;
+
+  function endVoice() {
+    voiceHandle.current?.end();
+  }
+
   async function start() {
     if (!slug) return;
     setBusy(true);
     setError(null);
     setOutcome(null);
+    setStopped(null);
     try {
       const result = await client.call('talk.start', { slug });
       if (result.kind === 'done') setPhase({ kind: 'open', sessionId: result.data.session_id });
@@ -164,7 +273,6 @@ function TalkWith({ slug }: { slug: string | null }) {
     <section aria-labelledby="screen-title" className="talk-screen">
       <h1 id="screen-title">Talk</h1>
       <p className="talk-caller">{CALLER_NOTE}</p>
-      {voice ? <p className="small muted talk-voice">{VOICE_NOTE}</p> : null}
       {!slug ? (
         <EmptyState title="No receptionist">Choose a receptionist to talk to.</EmptyState>
       ) : (
@@ -173,10 +281,12 @@ function TalkWith({ slug }: { slug: string | null }) {
             <div className="live" data-session={sessionId}>
               <div className="conversation-body">
                 {slug && (
-                  <CharacterPanel
+                  <CharacterFace
                     key={JSON.stringify([slug, sessionId])}
                     slug={slug}
                     state={view?.characterState ?? 'idle'}
+                    size="large"
+                    level={phase.kind === 'voice' ? voiceLevel : undefined}
                   />
                 )}
                 <LiveTranscript key={sessionId} lines={view?.lines ?? []} />
@@ -184,8 +294,18 @@ function TalkWith({ slug }: { slug: string | null }) {
             </div>
           ) : null}
           {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}
+          {stopped ? <StatusLine tone="info">{stopped}</StatusLine> : null}
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
-          {phase.kind === 'open' ? (
+          {phase.kind === 'connecting' || phase.kind === 'voice' ? (
+            <div className="talk-form talk-voice-live">
+              <p className="small" aria-live="polite">
+                {phase.kind === 'voice' ? VOICE_LISTENING : 'Connecting...'}
+              </p>
+              <Button variant="danger" onClick={endVoice}>
+                End
+              </Button>
+            </div>
+          ) : phase.kind === 'open' ? (
             <form className="talk-form" onSubmit={say}>
               <label htmlFor="talk-text">What you say</label>
               <input
@@ -204,9 +324,24 @@ function TalkWith({ slug }: { slug: string | null }) {
               </Button>
             </form>
           ) : (
-            <Button disabled={busy} onClick={start}>
-              {phase.kind === 'ended' ? 'Start another' : 'Start'}
-            </Button>
+            <>
+              <div className="talk-start">
+                <Button disabled={busy} onClick={start}>
+                  {phase.kind === 'ended' ? 'Start another' : 'Start'}
+                </Button>
+                {voice.kind === 'ready' ? (
+                  <Button variant="secondary" disabled={busy || !microphoneAllowedHere()} onClick={talkByVoice}>
+                    {TALK_BY_VOICE}
+                  </Button>
+                ) : null}
+              </div>
+              {voice.kind === 'ready' && !microphoneAllowedHere() ? (
+                <p className="small muted talk-voice">{PLAIN_HTTP_NOTE}</p>
+              ) : null}
+              {voice.kind === 'missing' && voice.missing ? (
+                <VoiceSetup slug={slug} missing={voice.missing} onStored={askVoice} />
+              ) : null}
+            </>
           )}
         </>
       )}

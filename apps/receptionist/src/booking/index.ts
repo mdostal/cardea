@@ -1,3 +1,4 @@
+export { NO_EVENT_TYPE, withDefaultEventType } from './event-type.js';
 export {
   formatBookedLine,
   formatEmailReadback,
