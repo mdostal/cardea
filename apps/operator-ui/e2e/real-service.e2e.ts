@@ -483,7 +483,7 @@ it('walks the assistant setup and rehearses a message before connecting services
     };
     for (let i = 0; i < 40; i++) {
       const heading = page.locator('#step-title');
-      const title = await heading.innerText();
+      const title = (await heading.textContent()) ?? '';
       step(title);
       if (title === 'What this role knows') {
         expect(await page.getByRole('checkbox', { name: 'Public information' }).isChecked()).toBe(true);
@@ -501,6 +501,16 @@ it('walks the assistant setup and rehearses a message before connecting services
     }
     await page.getByRole('button', { name: 'Create the receptionist' }).waitFor();
     await capture('Review');
+    await page.getByRole('button', { name: 'Create the receptionist' }).click();
+    const confirm = page.getByRole('button', { name: 'Confirm', exact: true });
+    const finished = page.locator('#finished-title');
+    await confirm.or(finished).waitFor();
+    if (await confirm.isVisible()) {
+      await capture('Confirm');
+      await confirm.click();
+    }
+    await finished.waitFor();
+    await capture('Finished');
     expect(seen.slice(0, 13)).toEqual([
       'Your receptionist',
       'Assistants',
