@@ -1,10 +1,12 @@
 // Character operations (s9-character-format, s20-character-library, D27, D41, D65):
-// character.list, character.show, character.validate, character.import (approval_required),
+// character.list, character.show, character.validate, character.import (confirmed into the library from Flayr or
+// the default, else approval_required),
 // character.remove (approval_required). Characters live in the install's library and are named by id; the
 // slug form (`--slug <receptionist>`) names the character that receptionist's own assistant wears, for one
 // release (PANT-3378).
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { createFlayrAdapter, FLAYR, FLAYR_PICK } from '../../adapters/character/flayr.js';
 import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
 import { defaultCharacterDir } from '../../character/default.js';
 import { CHARACTER_STATES, MOUTH_SHAPES, validateCharacterFolder } from '../../character/format.js';
@@ -25,6 +27,7 @@ export { characterRefreshOperation };
 
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
+import { fromFlayr, linkedFlayr } from './character-flayr.js';
 import { characterRef, characterRefFields, wearersOf } from './character-ref.js';
 import { slugField } from './fields.js';
 
@@ -243,72 +246,100 @@ const importInput = z.strictObject({
   folder: z.string().min(1).max(1024).optional(),
   default: z.boolean().optional(),
   adapter: z.string().min(1).max(64).optional(),
+  /** A character of the install's linked Flayr account, by its Flayr id (`character.flayr.list`). */
+  flayr: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,128}$/)
+    .optional(),
 });
 
 const importOutput = z.strictObject({
   receptionist: z.string().nullable(),
   /** Its library id: a new one, or that of an identical character already there. */
   id: z.string(),
-  name: z.string(),
+  // A Flayr character's name and source are outside text (D47).
+  name: untrusted(z.string(), { source: 'operator' }),
   adapter: z.string(),
-  source: z.string(),
+  source: untrusted(z.string(), { source: 'operator' }),
   fallbacks: z.array(z.string()),
   next: z.string(),
 });
 
-/** Imports a validated character into the library (D41: approval_required over API/MCP). */
+/**
+ * Imports a validated character into the library. Into the library alone, from Flayr or the bundled default, it
+ * is a confirmed change: no call changes until an assistant wears it, and wearing it asks (decision 6). Putting
+ * it on a receptionist's assistant, or reading a folder on this machine, is approval-required over API and MCP
+ * (D41).
+ */
 export const characterImportOperation: Operation<typeof importInput, typeof importOutput> = {
   name: 'character.import',
   description:
-    "Import a character from a local folder (or the bundled default character) into this install's library, and with a receptionist named, put it on that receptionist's own assistant. An identical character already in the library is reused. Requires terminal confirmation or approval.",
+    "Import a character from a local folder, the install's linked Flayr account (--flayr <id>, see `character.flayr.list`) or the bundled default character into this install's library, and with a receptionist named, put it on that receptionist's own assistant. An identical character already in the library is reused. Into the library from Flayr or the default it needs a confirmation; from a folder or onto an assistant it requires terminal confirmation or approval.",
   input: importInput,
   output: importOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  class: 'approval_required',
+  approvalRequiredWhen: ({ slug, folder }) => slug !== undefined || folder !== undefined,
+  approvalRequiredWhenLabel: 'onto a receptionist (--slug) or from a local folder',
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, folder, default: useDefault }) =>
+    describe: ({ slug, folder, default: useDefault, flayr }) =>
       useDefault
         ? `Import the default Doorway Voice character into ${slug ?? 'the character library'}.`
-        : `Import the character from ${folder ?? '(folder)'} into ${slug ?? 'the character library'}.`,
+        : flayr !== undefined
+          ? `Import the Flayr character ${flayr} into ${slug ?? 'the character library'}.`
+          : `Import the character from ${folder ?? '(folder)'} into ${slug ?? 'the character library'}.`,
     scriptable: false,
   },
-  async handler(ctx, { slug, folder, default: useDefault, adapter }) {
-    if (useDefault && folder) {
-      throw new OperationError('Specify either --default or --folder, not both.');
+  async handler(ctx, { slug, folder, default: useDefault, adapter, flayr }) {
+    if ([useDefault === true, folder !== undefined, flayr !== undefined].filter(Boolean).length > 1) {
+      throw new OperationError('Specify one of --default, --folder or --flayr.');
     }
-    if (!useDefault && !folder) {
-      throw new OperationError('Specify --folder <path> or --default to import a character.');
+    if (!useDefault && !folder && flayr === undefined) {
+      throw new OperationError('Specify --folder <path>, --flayr <id> or --default to import a character.');
     }
-
-    const sourceFolder = useDefault ? defaultCharacterDir() : resolve(folder ?? '');
-    const resolvedAdapter = useDefault ? 'default' : (adapter ?? CHARACTER_LOCAL_ID);
-    const resolvedSource = useDefault ? 'default' : sourceFolder;
-
-    const meta = { adapter: resolvedAdapter, source: resolvedSource };
-    const imported =
-      slug === undefined
-        ? importIntoLibrary(ctx.home, sourceFolder, meta)
-        : importCharacterFromFolder(ctx.home, slug, sourceFolder, meta);
-
-    if (!imported.ok) {
-      const detail = imported.errors.map((e) => `${e.file}: ${e.message}`).join('; ');
-      throw new OperationError(`character validation failed: ${detail}`);
+    if (flayr !== undefined && adapter !== undefined) {
+      throw new OperationError('A Flayr character is imported with the Flayr adapter; leave out --adapter.');
     }
 
-    const id = imported.character.id ?? '';
-    return {
-      receptionist: slug ?? null,
-      id,
-      name: imported.character.manifest.name,
-      adapter: imported.character.source.adapter,
-      source: imported.character.source.source,
-      fallbacks: [...imported.character.fallbacks],
-      next: `cardea character show ${slug ?? id}`,
-    };
+    const prepared =
+      flayr === undefined
+        ? undefined
+        : await fromFlayr(async () => {
+            const { key, base } = await linkedFlayr(ctx.home);
+            return createFlayrAdapter(key, base).prepareFolder({ [FLAYR_PICK]: flayr });
+          });
+    try {
+      const sourceFolder = prepared?.folder ?? (useDefault ? defaultCharacterDir() : resolve(folder ?? ''));
+      const resolvedAdapter = prepared ? FLAYR : useDefault ? 'default' : (adapter ?? CHARACTER_LOCAL_ID);
+      const resolvedSource = prepared?.source ?? (useDefault ? 'default' : sourceFolder);
+
+      const meta = { adapter: resolvedAdapter, source: resolvedSource };
+      const imported =
+        slug === undefined
+          ? importIntoLibrary(ctx.home, sourceFolder, meta)
+          : importCharacterFromFolder(ctx.home, slug, sourceFolder, meta);
+
+      if (!imported.ok) {
+        const detail = imported.errors.map((e) => `${e.file}: ${e.message}`).join('; ');
+        throw new OperationError(`character validation failed: ${detail}`);
+      }
+
+      const id = imported.character.id ?? '';
+      return {
+        receptionist: slug ?? null,
+        id,
+        name: imported.character.manifest.name,
+        adapter: imported.character.source.adapter,
+        source: imported.character.source.source,
+        fallbacks: [...imported.character.fallbacks],
+        next: `cardea character show ${slug ?? id}`,
+      };
+    } finally {
+      await prepared?.cleanup?.();
+    }
   },
 };
 

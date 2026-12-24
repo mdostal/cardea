@@ -32,12 +32,16 @@ import {
   browserAsksOnly,
   browserMayCall,
   heldCalendarLink,
+  browserRefusal,
   holdsProtectedValue,
   NO_SECRETS_FROM_A_BROWSER,
 } from '../ui/browser-operations.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
+
+/** Operations whose `preview` data URL is answered as the image's own bytes to `Accept: image/*`. */
+const IMAGE_OPERATIONS = new Set(['character.gallery', 'character.flayr.still']);
 
 type ApiDeps = Pick<OperationContext, 'home' | 'services'> & {
   approvals?: ApprovalsPort;
@@ -180,6 +184,8 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               if (caller.kind === 'ui' && holdsProtectedValue(op, bodyWithoutConfirm, deps.services.wizard?.registry)) {
                 return apiError(reply, 'invalid_input', NO_SECRETS_FROM_A_BROWSER);
               }
+              const notFromABrowser = caller.kind === 'ui' ? browserRefusal(op, bodyWithoutConfirm) : undefined;
+              if (notFromABrowser !== undefined) return apiError(reply, 'invalid_input', notFromABrowser);
               // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
               const refused = op.refuse?.(bodyWithoutConfirm as never);
               if (refused !== undefined) return apiError(reply, 'invalid_input', refused);
@@ -220,7 +226,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   confirmed: confirmCheck.confirmed,
                 });
                 // Content negotiation happens after the usual scope, slug and session checks.
-                if (op.name === 'character.gallery' && request.headers.accept === 'image/*') {
+                if (IMAGE_OPERATIONS.has(op.name) && request.headers.accept === 'image/*') {
                   const { preview } = parsed as { preview: string | null };
                   const mime = preview?.match(/^data:(image\/(?:png|jpeg|webp));base64,/)?.[1];
                   if (!preview || !mime) return (reply as FastifyReply).code(404).send();

@@ -38,6 +38,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // /api/v1/ui/flayr; unlinking deletes a key, so the browser only asks for it.
   'character.flayr.status': 'run',
   'character.flayr.unlink': 'request',
+  // "Add from Flayr" (s20-flayr-pick-import): the linked account's characters and their stills, then importing
+  // one into the library, a confirmed change (decision 6). A browser imports from Flayr only (`browserRefusal`).
+  // Refreshing only asks; a character an assistant wears is refreshed at the terminal (`terminalOnlyWhen`).
+  'character.flayr.list': 'run',
+  'character.flayr.still': 'run',
+  'character.import': 'run',
+  'character.refresh': 'request',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
@@ -193,6 +200,18 @@ function asksForApproval(op: AnyOperation): boolean {
  */
 export function browserAsksOnly(op: AnyOperation): boolean {
   return BROWSER_OPERATIONS[op.name] === 'request' && asksForApproval(op);
+}
+
+/**
+ * A fixed refusal of what a browser may not send to an operation it may call: `character.import` from a folder
+ * on this machine or the bundled character, or onto a receptionist's assistant. The browser imports a Flayr
+ * character into the library; giving it to an assistant is `assistants.set`, which asks.
+ */
+export function browserRefusal(op: AnyOperation, input: unknown): string | undefined {
+  if (op.name !== 'character.import') return undefined;
+  const fields = input !== null && typeof input === 'object' ? Object.keys(input) : [];
+  if (fields.includes('flayr') && fields.every((field) => field === 'flayr')) return undefined;
+  return 'From the browser, a character is imported from Flayr into the library only.';
 }
 
 /** The fixed refusal of a protected value; it never repeats the value or the key. */
