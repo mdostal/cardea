@@ -2926,6 +2926,108 @@
     }
   },
   {
+    "name": "meetings.research",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "admin"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "in_calls": {
+          "type": "string",
+          "enum": [
+            "off",
+            "when_hosting",
+            "always"
+          ]
+        },
+        "depth": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "deep"
+          ]
+        },
+        "drive": {
+          "type": "boolean"
+        },
+        "clear": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "research": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "in_calls": {
+                  "type": "string",
+                  "enum": [
+                    "off",
+                    "when_hosting",
+                    "always"
+                  ]
+                },
+                "depth": {
+                  "type": "string",
+                  "enum": [
+                    "basic",
+                    "deep"
+                  ]
+                },
+                "drive": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "receptionist",
+        "id",
+        "research"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.show",
     "surfaces": {
       "cli": true,

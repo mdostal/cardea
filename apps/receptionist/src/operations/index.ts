@@ -85,6 +85,7 @@ import { MEETINGS_CAPTURE_OPERATIONS } from './ops/meetings-capture.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
+import { meetingsResearchOperation } from './ops/meetings-research.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
@@ -267,6 +268,7 @@ export const ALL_OPERATIONS = [
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
+  meetingsResearchOperation,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

@@ -294,6 +294,8 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.joiners.sign_in',
       'meetings.joiners.status',
       'meetings.mode',
+      // One meeting's research override (PANT-3342) is on the CLI, API and MCP.
+      'meetings.research',
       'meetings.test_call',
       'meetings.test_call.correct',
       'meetings.test_call.result',
