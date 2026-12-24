@@ -157,3 +157,35 @@ it('an agent asks to connect a channel; the person approving types its keys in t
   expect(gmailShown.json()).toMatchObject({ terminal_only: true, keys: [] });
   expect((await approval({ id: gmail.id, decision: 'approve', keys: { CLIENT_ID: BOT } })).statusCode).toBe(403);
 });
+
+it('a change of carrier in Settings takes the new key with its approval, and stores it where the carrier reads it', async () => {
+  const home = await initialised();
+  const { log, lines } = captureLogger();
+  const app = uiServer(home, { log, fetch: provider });
+  const { token } = await signIn(app, home);
+  const approval = (payload: unknown) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/ui/approval',
+      headers: { ...SAME_ORIGIN, authorization: `Bearer ${token}` },
+      payload: payload as object,
+    });
+  const port = createTerminalApprovals({ home, ops: operations, services: cliServices() });
+  const pending = await port.request({
+    operation: 'settings.wizard',
+    input: { slug: 'studio', capability: 'numbers', adapter: ADAPTER, [`${ADAPTER}.number_choice`]: 'skip' },
+    summary: 'Reconfigure the numbers capability of studio.',
+    surface: 'api',
+  });
+  const shown = await approval({ id: pending.id, decision: 'show' });
+  expect(shown.statusCode, shown.body).toBe(200);
+  expect(shown.json()).toMatchObject({ terminal_only: false, keys: [{ name: `${ADAPTER}.API_KEY`, required: true }] });
+
+  expect((await approval({ id: pending.id, decision: 'approve' })).statusCode).toBe(400);
+  expect(await stored(home)).toBeUndefined();
+
+  const approved = await approval({ id: pending.id, decision: 'approve', keys: { [`${ADAPTER}.API_KEY`]: GOOD } });
+  expect(approved.statusCode, approved.body).toBe(200);
+  expect(await stored(home)).toBe(GOOD);
+  for (const text of [shown.body, approved.body, JSON.stringify(lines)]) expect(text).not.toContain(GOOD);
+});
