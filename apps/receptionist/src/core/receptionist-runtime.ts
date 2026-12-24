@@ -58,6 +58,8 @@ import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrus
 import type { HomePath } from '../home/resolve.js';
 import { createIntakeSession, type IntakeSession } from '../intake/session.js';
 import { createIntakeStore } from '../intake/store.js';
+import { createSetupCall, SETUP_CHAT_INTAKE } from '../setup-chat/call.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
@@ -735,7 +737,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const filters = new Map<string, PairingFilter>();
     const elevationFilters = new Map<string, ElevationFilter>();
     /** The setup interviews held here; what one says is a draft, not something to remember a caller by. */
-    const interviews = new Map<string, IntakeSession>();
+    const interviews = new Map<string, Pick<IntakeSession, 'mask'>>();
     const { pairing } = deps;
 
     const trialOnly = (options: ConversationHostDeps): ConversationHostDeps =>
@@ -917,6 +919,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               }),
           },
           intake: async ({ name, sessionId, contact }) => {
+            const announced = meeting?.announcement?.();
+            // The install's setup chat on this call (PANT-3398): the same draft the start page shows and changes.
+            if (name === SETUP_CHAT_INTAKE) {
+              const chats = createSetupChats({ registry, env: {}, warn });
+              const chat = await chats.start(home, { fresh: false });
+              const run = createSetupCall({ chats, home, chat, clock, warn });
+              interviews.set(sessionId, run.session);
+              return { ...run, ...(announced === undefined ? {} : { announced }) };
+            }
             const drafts = createIntakeStore(store, now);
             const { checklist, resumed } = await drafts.begin(name, contact.contactId);
             const session = createIntakeSession({
@@ -927,7 +938,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               warn,
             });
             interviews.set(sessionId, session);
-            const announced = meeting?.announcement?.();
             return { session, ...(announced === undefined ? {} : { announced }) };
           },
           clock,

@@ -138,6 +138,18 @@ describe('the setup chat', () => {
     expect((screen.getByLabelText(/What you want/) as HTMLTextAreaElement).value).toBe('Nova');
   });
 
+  it('what a call changed in the same chat shows without typing (PANT-3398)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const seen = open({ 'setup.chat.start': () => envelope(base), 'setup.chat.show': () => envelope(drafted) });
+    expect(await screen.findByText('What should your assistant be called?')).toBeTruthy();
+    expect(screen.queryByText('Nova it is.')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS));
+    expect(await within(screen.getByRole('log')).findByText('Nova it is.')).toBeTruthy();
+    expect(seen.at(-1)).toMatchObject({ name: 'setup.chat.show', body: { chat_id: base.chat_id } });
+    const [nova] = within(screen.getByRole('list', { name: 'Assistants' })).getAllByRole('listitem');
+    expect((within(nova as HTMLElement).getByLabelText('Name') as HTMLInputElement).value).toBe('Nova');
+  });
+
   it('while they are away it only says it waits', async () => {
     open({ 'setup.chat.start': () => envelope({ ...base, waiting: true }) });
     expect(await screen.findByText(/Take your time/)).toBeTruthy();
