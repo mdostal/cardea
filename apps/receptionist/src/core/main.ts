@@ -210,6 +210,7 @@ import { runStartHooks, type StartHook, type StartHookContext, startHooks } from
 import { chromeWarnings } from './start-warnings.js';
 import { receptionistStatus } from './status.js';
 import { createStorageServices } from './storage-services.js';
+import { type LiveTalkSeams, liveTalkChoice, liveTalkLeg } from './stored-live-talk.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions, voiceMissing } from './stored-voice.js';
@@ -246,6 +247,8 @@ export interface StartServiceOptions {
   keyCheckFetch?: typeof fetch;
   /** Test seam: the Talk page's voice legs, as if each named receptionist's local voice ran (PANT-3415). */
   talkVoice?: TalkVoiceSeam;
+  /** Test seam: Live's socket and wire for the Talk page's Gemini Live voice (PANT-3420). */
+  talkLive?: LiveTalkSeams;
 }
 
 /** A stand-in for the local voice pair the Talk page talks to: which receptionists have it, and a new leg. */
@@ -689,6 +692,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               registry: mechanism.registry,
               settings: mechanism.stored as NonNullable<typeof mechanism.stored>,
             }),
+          voiceLive: async (slug) =>
+            (await liveTalkChoice({ slug, runtime: openedHome(), registry: mechanism.registry })) !== undefined,
           runtime: openedHome,
           registry: mechanism.registry,
           settings: mechanism.stored,
@@ -1037,11 +1042,27 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           bindHost: config.operator.host,
           extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
-          // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair.
-          voice: (slug) =>
-            !voiceReady.has(slug)
-              ? undefined
-              : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
+          // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair, which stays
+          // the choice while it runs; else Gemini Live on the receptionist's Google key (PANT-3420).
+          voice: async (name) => {
+            const slug = name as Slug;
+            if (voiceReady.has(slug))
+              return opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.();
+            const stored = mechanism.stored;
+            if (stored === undefined) return undefined;
+            const choice = await liveTalkChoice({ slug, runtime: openedHome(), registry: mechanism.registry });
+            if (choice === undefined) return undefined;
+            const deps = {
+              home,
+              slug,
+              runtime: openedHome(),
+              registry: mechanism.registry,
+              settings: stored,
+              live,
+              warn: (error: unknown, message: string) => warnFor(slug, error, message),
+            };
+            return liveTalkLeg(deps, choice, opts.talkLive ?? {});
+          },
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,

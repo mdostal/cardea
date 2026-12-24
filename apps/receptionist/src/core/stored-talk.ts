@@ -27,6 +27,8 @@ export interface StoredTalkDeps {
   voiceReady?: ReadonlySet<string>;
   /** What local voice still needs for a receptionist whose voice does not run (PANT-3415). */
   voiceMissing?(slug: Slug): Promise<VoiceMissing>;
+  /** Whether the receptionist's Google key can carry the Talk page's voice on Gemini Live (PANT-3420). */
+  voiceLive?(slug: Slug): Promise<boolean>;
   /** Receives failures, never anything that was said. */
   warn(slug: Slug, error: unknown, message: string): void;
 }
@@ -104,6 +106,14 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
       } catch (error) {
         deps.warn(slug, error, 'could not check the local voice setup');
         return undefined;
+      }
+    },
+    async voiceLive(_home: HomePath, slug: Slug): Promise<boolean> {
+      try {
+        return (await deps.voiceLive?.(slug)) ?? false;
+      } catch (error) {
+        deps.warn(slug, error, 'could not check the Gemini Live voice setup');
+        return false;
       }
     },
   });

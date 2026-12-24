@@ -2,8 +2,9 @@
 // operator service on the same host as every channel. The operator plays the caller, so what they
 // type is a party turn with no extra trust, and the replies are model text: they are published as
 // events and returned only as marked untrusted data (D41). A forward is simulated, as on the console.
-// `talk.voice` says only whether local voice runs and, when not, what it needs; the voice page's
-// link carries a one-time token, so no operation ever returns it.
+// `talk.voice` says only whether voice is set up and which runtime answers (the local pair, or Gemini
+// Live on the receptionist's Google key, PANT-3420) and, when not, what local voice needs; the voice
+// page's link carries a one-time token, so no operation ever returns it.
 import { z } from 'zod';
 import { VOICE_MISSING } from '../../channels/local/types.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -150,6 +151,8 @@ const voiceInput = z.strictObject({ slug: slugField });
 const voiceOutput = z.strictObject({
   /** True when local voice runs for the receptionist: the Talk page talks to it by voice. */
   configured: z.boolean(),
+  /** Who answers while configured: the local voice pair, or Gemini Live, where Google hears the voice. */
+  via: z.enum(['local', 'gemini_live']).optional(),
   /** While it does not run, what it still needs: the voice runtime, a ready receptionist, the speech key, or a start. */
   missing: z.enum(VOICE_MISSING).optional(),
 });
@@ -166,7 +169,8 @@ export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput
   async handler(ctx, { slug }) {
     const talk = ctx.services.talk;
     if (talk === undefined) return { configured: false };
-    if (await talk.voiceConfigured(ctx.home, slug)) return { configured: true };
+    if (await talk.voiceConfigured(ctx.home, slug)) return { configured: true, via: 'local' as const };
+    if (await talk.voiceLive?.(ctx.home, slug)) return { configured: true, via: 'gemini_live' as const };
     const missing = await talk.voiceMissing?.(ctx.home, slug);
     return { configured: false, ...(missing === undefined ? {} : { missing }) };
   },

@@ -1,6 +1,7 @@
 // `GET /api/v1/ui/voice` (PANT-3415, D110): the Talk page's voice, in the same tab. The browser
 // sends the operator's microphone as 16 kHz mono PCM over one WebSocket on the operator listener,
-// and the route plays it into a new `talk-` room on the receptionist's own local voice pair; the
+// and the route plays it into a new `talk-` room on the receptionist's own local voice pair, or, with
+// no pair running, straight to Gemini Live on the receptionist's Google key (PANT-3420); the
 // assistant's audio comes back the same way. Going through the listener, not straight to the
 // loopback LiveKit server, is what lets a phone on the https address talk too.
 //
@@ -44,8 +45,8 @@ export interface VoiceRouteDeps {
   policy: OriginPolicy;
   /** The browser session a token belongs to; undefined for anything else. */
   readSession(presented: string): Promise<VoiceSession | undefined>;
-  /** A new voice leg for the receptionist, while its local voice runs. */
-  leg(slug: string): TalkLeg | undefined;
+  /** A new voice leg for the receptionist: its local voice pair while it runs, else Gemini Live (PANT-3420). */
+  leg(slug: string): TalkLeg | undefined | Promise<TalkLeg | undefined>;
   /** Test seams. */
   limits?: { helloMs?: number; maxMs?: number; pickupMs?: number };
 }
@@ -176,7 +177,9 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       if (talking.has(session.id)) return stop({ t: 'busy' }, 1008);
       sessionId = session.id;
       talking.add(session.id);
-      leg = deps.leg(hello.receptionist);
+      const chosen = await deps.leg(hello.receptionist);
+      if (signal.aborted) return chosen?.cancel();
+      leg = chosen;
       if (!leg) return stop({ t: 'unavailable' });
       for (const timer of timers.splice(0)) clearTimeout(timer);
       timers.push(setTimeout(() => stop({ t: 'ended' }), maxMs));

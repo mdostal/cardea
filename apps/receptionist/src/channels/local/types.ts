@@ -44,4 +44,6 @@ export interface TalkSessions {
   voiceConfigured(home: HomePath, slug: Slug): Promise<boolean>;
   /** What local voice still needs, while it does not run; never a key or a link. */
   voiceMissing?(home: HomePath, slug: Slug): Promise<VoiceMissing | undefined>;
+  /** Whether the receptionist's Google key lets the Talk page speak through Gemini Live (PANT-3420); never the key. */
+  voiceLive?(home: HomePath, slug: Slug): Promise<boolean>;
 }

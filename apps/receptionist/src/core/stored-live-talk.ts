@@ -7,8 +7,8 @@
 import type { Secret, TtsAdapter } from '@cardea/conversation';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { googleLlm } from '../adapters/llm/google.js';
-import { GOOGLE_SPEECH_MAX_CHARS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { createGoogleSpeech } from '../adapters/tts/ai-sdk-speech.js';
+import { GOOGLE_SPEECH_MAX_CHARS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import type { RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
 import { type GeminiLiveSettings, GeminiLiveSettingsSchema } from '../adapters/voice-runtime/gemini-live/descriptor.js';
 import { downsample } from '../adapters/voice-runtime/gemini-live/meeting.js';
@@ -29,7 +29,10 @@ import { runtimeEventSink } from '../events/index.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
 
-type LiveTalkDeps = Pick<ReceptionistRuntimeDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'>;
+type LiveTalkDeps = Pick<
+  ReceptionistRuntimeDeps,
+  'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'
+>;
 
 /** The Google key and the Live settings a receptionist's Talk page voice uses. */
 export interface LiveTalkChoice {
@@ -102,7 +105,8 @@ function linesAt24k(tts: TtsAdapter) {
     if (!wav || wav.rate <= 0) throw new Error('the line voice gave audio that is not 16-bit PCM WAV');
     if (wav.rate === 24000) return wav.pcm;
     const out = Buffer.alloc(2 * Math.floor((wav.pcm.length * 12000) / wav.rate));
-    for (let i = 0; i < out.length; i += 2) out.writeInt16LE(wav.pcm.readInt16LE(2 * Math.floor((i * wav.rate) / 48000)), i);
+    for (let i = 0; i < out.length; i += 2)
+      out.writeInt16LE(wav.pcm.readInt16LE(2 * Math.floor((i * wav.rate) / 48000)), i);
     return out;
   };
 }
@@ -167,7 +171,8 @@ export function liveTalkLeg(deps: LiveTalkDeps, choice: LiveTalkChoice, seams: L
         },
         voice,
         gate: choice.settings.gate,
-        wire: () => (seams.wire ?? ((key, model) => createLiveWire({ apiKey: key, model })))(apiKey, choice.settings.model),
+        wire: () =>
+          (seams.wire ?? ((key, model) => createLiveWire({ apiKey: key, model })))(apiKey, choice.settings.model),
         ...(seams.connect ? { connect: seams.connect } : {}),
       });
 
