@@ -8,7 +8,7 @@ import { createOperationsClient } from '../src/api/client';
 import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
 import { HeldBookings } from '../src/inbox/HeldBookings';
-import { MeetingsBadge } from '../src/meetings/held';
+import { BOOKINGS_CHANGED, MeetingsBadge } from '../src/meetings/held';
 import { MEETINGS_PATH, Meetings } from '../src/screens/Meetings';
 import { fakeServices } from './support/render';
 import { renderScreen } from './support/screens';
@@ -268,6 +268,28 @@ describe('PANT-3416 held requests', () => {
     const { container } = renderScreen(<MeetingsBadge />, { services: fakeServices({ client: none.client }) });
     await waitFor(() => expect(none.calls.some((c) => c.op === 'booking.list')).toBe(true));
     expect(container.querySelector('[data-testid="meetings-badge"]')).toBeNull();
+  });
+
+  it('reads once for every place the count shows, and again after a change in the app', async () => {
+    const server = fakeBookingServer(held());
+    const lists = () => server.calls.filter((c) => c.op === 'booking.list').length;
+    const first = renderScreen(
+      <>
+        <MeetingsBadge />
+        <MeetingsBadge />
+      </>,
+      { services: fakeServices({ client: server.client }) },
+    );
+    await waitFor(() => expect(first.container.querySelectorAll('[data-testid="meetings-badge"]')).toHaveLength(2));
+    expect(lists()).toBe(1);
+    // The menu swapped for the phone bar: the new count shows at once from the same read.
+    first.unmount();
+    const again = renderScreen(<MeetingsBadge />, { services: fakeServices({ client: server.client }) });
+    expect(again.container.querySelector('[data-testid="meetings-badge"]')?.textContent).toContain('2');
+    window.dispatchEvent(new Event('focus'));
+    expect(lists()).toBe(1);
+    window.dispatchEvent(new Event(BOOKINGS_CHANGED));
+    await waitFor(() => expect(lists()).toBe(2));
   });
 
   it('shows them first in the Inbox; Approve books once, Turn it down refuses, and caller text stays text', async () => {

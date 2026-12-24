@@ -24,44 +24,92 @@ export interface HeldRequests {
   reload(): Promise<void>;
 }
 
+type Loaded = { bookings: readonly BookingRow[]; untrusted: Untrusted };
+type Client = ReturnType<typeof useServices>['client'];
+
+/** A read newer than this is reused when another holder mounts or the window regains focus. */
+const FRESH_MS = 15_000;
+
+/**
+ * One read per receptionist, shared by every holder of the count: the menu mounts it in more than one place
+ * (side menu, phone bar, More sheet) and swaps them as the window changes size, and each per-request read
+ * spends the token's rate limit. A change made in the app (`BOOKINGS_CHANGED`, `reload`) always reads again.
+ */
+const reads = new WeakMap<Client, Map<string, { at: number; value?: Loaded; pending?: Promise<Loaded> }>>();
+
+function read(client: Client, slug: string, force: boolean): Promise<Loaded> {
+  let bySlug = reads.get(client);
+  if (!bySlug) {
+    bySlug = new Map();
+    reads.set(client, bySlug);
+  }
+  const entry = bySlug.get(slug) ?? { at: 0 };
+  bySlug.set(slug, entry);
+  if (entry.pending) return entry.pending;
+  if (!force && entry.value && Date.now() - entry.at < FRESH_MS) return Promise.resolve(entry.value);
+  const pending = client
+    .call('booking.list', { slug, limit: MAX_PAGE })
+    .then(
+      (result): Loaded =>
+        result.kind === 'done'
+          ? { bookings: result.data.bookings, untrusted: result.untrusted }
+          : (entry.value ?? { bookings: [], untrusted: {} }),
+      // No booking on this listener or no access: nothing is shown.
+      (): Loaded => ({ bookings: [], untrusted: {} }),
+    )
+    .then((value) => {
+      entry.value = value;
+      entry.at = Date.now();
+      return value;
+    })
+    .finally(() => {
+      entry.pending = undefined;
+    });
+  entry.pending = pending;
+  return pending;
+}
+
+function cached(client: Client, slug: string | null | undefined): Loaded | null {
+  return (slug && reads.get(client)?.get(slug)?.value) || null;
+}
+
 /** The selected receptionist's requests that wait for the operator's yes; empty when unreadable. */
 export function useHeldRequests(slug: string | null | undefined): HeldRequests {
   const { client } = useServices();
-  const [state, setState] = useState<{ bookings: readonly BookingRow[]; untrusted: Untrusted } | null>(null);
+  const [state, setState] = useState<Loaded | null>(() => cached(client, slug));
   const latest = useRef(0);
 
-  const reload = useCallback(async () => {
-    const mine = ++latest.current;
-    if (!slug) return;
-    try {
-      const result = await client.call('booking.list', { slug, limit: MAX_PAGE });
-      if (mine !== latest.current || result.kind !== 'done') return;
-      setState({ bookings: result.data.bookings, untrusted: result.untrusted });
-    } catch {
-      // No booking on this listener or no access: nothing is shown.
-      if (mine === latest.current) setState({ bookings: [], untrusted: {} });
-    }
-  }, [client, slug]);
+  const load = useCallback(
+    async (force: boolean) => {
+      const mine = ++latest.current;
+      if (!slug) return;
+      const value = await read(client, slug, force);
+      if (mine === latest.current) setState(value);
+    },
+    [client, slug],
+  );
+  const reload = useCallback(() => load(true), [load]);
 
   useEffect(() => {
-    setState(null);
-    void reload();
-    const again = () => void reload();
+    setState(cached(client, slug));
+    void load(false);
+    const again = () => void load(false);
+    const changed = () => void load(true);
     const visible = () => {
       if (document.visibilityState !== 'hidden') again();
     };
     const timer = setInterval(again, REFRESH_MS);
     window.addEventListener('focus', again);
-    window.addEventListener(BOOKINGS_CHANGED, again);
+    window.addEventListener(BOOKINGS_CHANGED, changed);
     document.addEventListener('visibilitychange', visible);
     return () => {
       latest.current++;
       clearInterval(timer);
       window.removeEventListener('focus', again);
-      window.removeEventListener(BOOKINGS_CHANGED, again);
+      window.removeEventListener(BOOKINGS_CHANGED, changed);
       document.removeEventListener('visibilitychange', visible);
     };
-  }, [reload]);
+  }, [client, slug, load]);
 
   const held = (state?.bookings ?? []).flatMap((booking, index) =>
     booking.state === 'requested' ? [{ booking, at: `bookings[${index}]` }] : [],
