@@ -243,10 +243,7 @@ export function createVoiceAnalyser(): VoiceAnalyser {
       const logF0 = Math.log(f0);
       meanLogRms = meanLogRms === undefined ? logRms : meanLogRms + (logRms - meanLogRms) * 0.03;
       meanLogF0 = meanLogF0 === undefined ? logF0 : meanLogF0 + (logF0 - meanLogF0) * 0.03;
-      const stress = Math.min(
-        1,
-        Math.max(0, ((logRms - meanLogRms) / 0.7) * 0.5 + ((logF0 - meanLogF0) / 0.12) * 0.5),
-      );
+      const stress = Math.min(1, Math.max(0, ((logRms - meanLogRms) / 0.7) * 0.5 + ((logF0 - meanLogF0) / 0.12) * 0.5));
       const aa = weights.aa ?? 0;
       const ih = weights.ih ?? 0;
       const ou = weights.ou ?? 0;
@@ -263,7 +260,10 @@ export function createVoiceAnalyser(): VoiceAnalyser {
  * consonants give closed.
  */
 export function phonemeVisemes(phoneme: string): Pick<VoiceFrame, 'aa' | 'ih' | 'ou' | 'ee' | 'oh' | 'closed'> {
-  const p = phoneme.trim().toLowerCase().replace(/[0-9ːˈˌ]/g, '');
+  const p = phoneme
+    .trim()
+    .toLowerCase()
+    .replace(/[0-9ːˈˌ]/g, '');
   const table: Record<string, Partial<Record<'aa' | 'ih' | 'ou' | 'ee' | 'oh', number>>> = {
     a: { aa: 1 },
     aa: { aa: 1 },
