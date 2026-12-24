@@ -45,7 +45,12 @@ async function covering(opts: { stance?: StanceSetting; organises?: boolean } = 
     stance: opts.stance ?? 'meeting',
     organises: opts.organises ?? false,
     kept: () => KEPT,
-    cover: { spokenName: OPERATOR, stopped: () => void (stops += 1) },
+    cover: {
+      spokenName: OPERATOR,
+      stopped: () => {
+        stops += 1;
+      },
+    },
   });
   const tools: string[] = [];
   const scripted = createScriptedConversation(() => ({ say: REPLY }), 'cover');
@@ -245,7 +250,9 @@ describe('s19-step-in: it hosts as the role', () => {
       publish: (event) => events.push(event as never),
       speak: async () => {},
       leave: async () => {},
-      stepIn: () => void (stepped += 1),
+      stepIn: () => {
+        stepped += 1;
+      },
       warn: () => {},
     });
     // Not hosting yet: a stop from the room changes nothing.
