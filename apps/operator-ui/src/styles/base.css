@@ -1590,8 +1590,20 @@ textarea.field {
   font-size: 0.8rem;
   font-weight: 600;
 }
+.character-panel .character-source {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+/* A camera copy replaces the last one twice a second; only the drawing fades in. */
 @media (prefers-reduced-motion: no-preference) {
-  .character-panel img:last-of-type {
+  .character-panel[data-source="drawing"] img:last-of-type {
     animation: character-appear 120ms ease-out;
   }
 }

@@ -31,7 +31,9 @@ describe('calls.live.* (UI.49)', () => {
       'calls.live.forward',
       'calls.live.end',
     ]);
-    expect(EXCLUSIONS.filter((e) => e.name.startsWith('calls.live.'))).toEqual(
+    // The camera picture (S20) is no operation at all; its exclusion is checked in control/parity.test.ts.
+    const steering = EXCLUSIONS.filter((e) => e.name.startsWith('calls.live.') && e.name !== 'calls.live.camera');
+    expect(steering).toEqual(
       ['say', 'take', 'forward'].map((name) => ({
         name: `calls.live.${name}`,
         cli: true,
