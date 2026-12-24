@@ -171,6 +171,8 @@ it('S20 fetches the meeting picture as a blob and the voice as a stream, with th
   expect(voice?.type).toBe('audio/webm;codecs=opus');
   expect(await new Response(voice?.body).text()).toBe('ogg');
   expect(seen[2]?.url).toBe('/api/live/meet-one/voice');
+  expect(seen[2]?.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(seen[2]?.init.cache).toBe('no-store');
   expect(seen[2]?.url).not.toContain(TOKEN);
   expect(await client.liveVoice('meet-one', signal)).toBeNull();
   await expect(client.liveVoice('meet-one', signal)).rejects.toMatchObject({ code: 'bad_response' });

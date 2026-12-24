@@ -1483,7 +1483,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (origin === undefined) return undefined;
       // A role paired with an assistant shows the character the assistant wears, or none (PANT-3338).
       const paired = await pairedPresence(origin.home, scope.id);
-      const wearer = paired === undefined ? scope.id : paired.characterOf;
+      const wearer = paired === undefined ? scope.id : paired.characterId;
       if (wearer === null) return undefined;
       return loadMeetCamera(origin.home, wearer, mode, (reason) =>
         opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
@@ -1505,8 +1505,18 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
     },
-    cameraCopy(scope) {
-      return made.get(scope)?.live?.media?.openSeat(scope.id, 'channel.meet-browser');
+    async cameraCopy(scope) {
+      const origin = made.get(scope);
+      const media = origin?.live?.media;
+      if (!origin || !media) return;
+      // The room picture is off unless this receptionist's approved setting asks for it (s20-room-picture).
+      const room = await readReceptionistFile(origin.home, scope.id as Slug, readSettings)
+        .then(({ document }) => meetingsOf(document).room_picture === 'ask')
+        .catch(() => false);
+      return media.openSeat(scope.id, 'channel.meet-browser', { room });
+    },
+    voiceCopy(scope) {
+      return made.get(scope)?.live?.media?.openVoice(scope.id, 'channel.meet-browser');
     },
     liveKit(scope) {
       const origin = made.get(scope);

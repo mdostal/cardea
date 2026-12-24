@@ -59,6 +59,7 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_captures',
       'meeting_chat',
       'meeting_contacts',
+      'meeting_cover',
       'meeting_fallbacks',
       'meeting_followups',
       'meeting_intro',
@@ -74,6 +75,8 @@ describe('migration 0011 (J3.28)', () => {
         leave_reason: null,
         caller_assurance: 'carrier_attested',
         audio_lead_ms: null,
+        assistant: null,
+        assistant_from: null,
       })),
     );
     expect(await store.all('select * from messages')).toEqual(messages);

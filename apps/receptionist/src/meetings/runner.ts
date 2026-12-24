@@ -40,6 +40,7 @@ import {
   type MeetingJoinTarget,
   MeetingJoinTargetSchema,
   type MeetingMedia,
+  type MeetingRoomAllowChange,
   type MeetingRoomSignal,
   type TextMeetingMedia,
 } from '../contracts/meeting.js';
@@ -50,7 +51,13 @@ import type { MeetingState } from '../events/types.js';
 import type { OperatorOutput } from '../takeover/service.js';
 import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
 import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
-import { meetingCannotHearLine, meetingLeavingLine, meetingOperatorAskedLine } from './behaviour/lines.js';
+import {
+  meetingCannotHearLine,
+  meetingLeavingLine,
+  meetingOperatorAskedLine,
+  roomPictureAllowedLine,
+  roomPictureAskLine,
+} from './behaviour/lines.js';
 import { moderator, type RoomResult, type Tool, type ToolRequest, type ToolResult, tools } from './call-tools.js';
 import { type MeetingSource, meetingContact } from './contact.js';
 import { createHearingMonitor, type HearingChange } from './hearing.js';
@@ -149,6 +156,11 @@ export interface MeetingRunnerDeps {
    * intro, PANT-2766). The media is shared: add listeners, never replace them.
    */
   onText?: (meetingId: string, media: TextMeetingMedia) => void;
+  /**
+   * Told each change of who allowed their own video into the room picture (s20-guest-allow), for the event
+   * stream. Only a text way in that takes room pictures has any.
+   */
+  onRoomAllow?: (sessionId: string, change: MeetingRoomAllowChange) => void;
 }
 
 /** Why the run is stopped from outside: the operator, the operator taking over, or the service draining. */
@@ -985,6 +997,31 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 if (duplex && behaviour.mayInterrupt()) return;
                 if (sample.othersCaptioned) restored();
                 hearingChanged(hearing.sample(sample));
+              });
+            }
+            const onRoomAllow = media.onRoomAllow;
+            if (onRoomAllow !== undefined) {
+              // The room picture asks (s20-guest-allow): one fixed sentence after the opening line, said and
+              // posted; an allow is confirmed in the chat, and aloud when it was said.
+              const text = media;
+              const post = (line: string) => void text.sendChat?.(line).catch(() => {});
+              const speak = (line: string) =>
+                session?.say(line, { whole: true }).then(
+                  () => said(line),
+                  () => {},
+                );
+              void session?.announced.then(() => {
+                if (result !== undefined || leavingFor !== undefined) return;
+                const line = roomPictureAskLine(answersFor);
+                post(line);
+                return speak(line);
+              });
+              onRoomAllow((change) => {
+                deps.onRoomAllow?.(sessionNow(), change);
+                if (change.kind !== 'allowed' || result !== undefined || leavingFor !== undefined) return;
+                const line = roomPictureAllowedLine(change.name, answersFor);
+                post(line);
+                if (change.by === 'voice') void speak(line);
               });
             }
             deps.onText?.(meetingId, {

@@ -12,6 +12,7 @@ import {
   intakeShowOperation,
   intakeWaysOperation,
 } from '../../operations/ops/intake.js';
+import { intakeRehearseOperation, intakeTestCallsOperation } from '../../operations/ops/intake-test-calls.js';
 import { OperationError } from '../../operations/registry.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist that held the interview' } as const;
@@ -58,4 +59,10 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(intake, intakeApplyOperation, { name: 'apply', arguments: [slug, name], options: [edits] });
   registerOperationCommand(intake, intakeRemoveOperation, { name: 'remove', arguments: [slug, name] });
   registerOperationCommand(intake, intakeWaysOperation, { name: 'ways', arguments: [slug] });
+  const made = { name: 'slug', field: 'slug', description: 'a receptionist the interview made' } as const;
+  registerOperationCommand(intake, intakeRehearseOperation, { name: 'rehearse', arguments: [made] });
+  registerOperationCommand(intake, intakeTestCallsOperation, {
+    name: 'test-calls',
+    arguments: [{ ...made, description: 'show only this receptionist', optional: true }],
+  });
 }

@@ -9,6 +9,8 @@ import type { Session } from '../api/session';
 export type OpenStream = (options: Omit<EventStreamOptions, 'auth'>) => EventStreamHandle;
 
 export interface Services {
+  /** The first screen for an empty install. The offline demo has only the step-by-step wizard. */
+  setupPath?: string;
   client: OperationsClient;
   /** What only the signed-in person does here: approving, and giving the model's key. */
   person: PersonClient;

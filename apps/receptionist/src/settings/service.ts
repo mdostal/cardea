@@ -125,7 +125,7 @@ import {
   taggedText,
 } from './persona.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
-import { isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
+import { isCoverOn, isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
 import {
   fixedRulesFor,
   rulesHashOf,
@@ -155,8 +155,14 @@ import {
   CHATTINESS,
   type ChannelEntry,
   type Chattiness,
+  COVER_AFTER_MINUTES,
+  COVER_MODES,
+  COVER_OPERATOR_NAME_MAX,
+  COVER_OPERATOR_NAMES_MAX,
+  COVER_SPOKEN_NAME_MAX,
   chattinessSettingOf,
   connectionKey,
+  coverSpokenName,
   DIAL_IN_COUNTRIES_MAX,
   defaultRepliesHold,
   describeIssues,
@@ -198,6 +204,7 @@ import {
   RETENTION_DAYS_MAX,
   type RecallKey,
   type RetentionSettings,
+  ROOM_PICTURE,
   RULE_BLOCK_NAME,
   recallOf,
   repliesExpireDaysOf,
@@ -721,7 +728,8 @@ const meetingWord = <
     | 'when_not_ready'
     | 'few_entries_ok'
     | 'greet_arrivals'
-    | 'wait_for_people',
+    | 'wait_for_people'
+    | 'room_picture',
 >(
   key: K,
   allowed: string,
@@ -757,6 +765,14 @@ const withNetworking = (
   const next = { ...networking, ...change };
   if (change.intro_text === undefined && 'intro_text' in change) delete next.intro_text;
   return { ...document, meetings: { ...rest, networking: { ...next, intro_links: [...(next.intro_links ?? [])] } } };
+};
+
+/** Cover for me (s19): one part of the role's cover changed, the rest kept; undefined drops it. */
+const withCover = (document: SettingsDocument, change: Partial<MeetingSettings['cover']>): SettingsDocument => {
+  const { cover, ...rest } = document.meetings ?? {};
+  const next: Record<string, unknown> = { ...cover, ...change };
+  for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+  return { ...document, meetings: { ...rest, cover: next as NonNullable<SettingsDocument['meetings']>['cover'] } };
 };
 
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
@@ -1200,6 +1216,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.few_entries_ok': meetingWord('few_entries_ok', 'true or false', bool),
   'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   'meetings.wait_for_people': meetingWord('wait_for_people', 'true or false', bool),
+  // A picture of the meeting room in the live view (PANT-3375): who sees it is the operator.
+  'meetings.room_picture': meetingWord('room_picture', ROOM_PICTURE.join(' or '), oneOf(ROOM_PICTURE)),
   // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
     allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
@@ -1251,6 +1269,49 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).networking.chat_invites,
     write: (document, value) => withNetworking(document, { chat_invites: value }),
   } satisfies Settable<boolean>,
+  // Cover for me (s19): turning cover on is protected (D41, protected.ts); notes, N and the names are not.
+  'meetings.cover.mode': {
+    allowed: COVER_MODES.join(' or '),
+    parse: oneOf(COVER_MODES),
+    read: (document) => meetingsOf(document).cover.mode,
+    write: (document, value) => withCover(document, { mode: value }),
+  } satisfies Settable<MeetingSettings['cover']['mode']>,
+  'meetings.cover.after_minutes': {
+    allowed: `a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}`,
+    parse: (value) => {
+      const n = /^[1-9][0-9]?$/.test(value) ? Number(value) : -1;
+      return n >= COVER_AFTER_MINUTES.min && n <= COVER_AFTER_MINUTES.max ? n : INVALID;
+    },
+    read: (document) => meetingsOf(document).cover.after_minutes,
+    write: (document, value) => withCover(document, { after_minutes: value }),
+  } satisfies Settable<number>,
+  'meetings.cover.operator_names': {
+    allowed: `up to ${COVER_OPERATOR_NAMES_MAX} names separated by commas, each 1 to ${COVER_OPERATOR_NAME_MAX} characters, or none`,
+    parse: (value) => {
+      if (value.trim() === 'none') return [];
+      const names = listed(value);
+      const valid = names.every(
+        (name) => name.length >= 1 && name.length <= COVER_OPERATOR_NAME_MAX && SEGMENT.test(name),
+      );
+      return valid && names.length <= COVER_OPERATOR_NAMES_MAX && new Set(names).size === names.length
+        ? names
+        : INVALID;
+    },
+    read: (document) => meetingsOf(document).cover.operator_names,
+    write: (document, value) => withCover(document, { operator_names: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.cover.operator_spoken_name': {
+    allowed: `1 to ${COVER_SPOKEN_NAME_MAX} characters on one line, or default (the first operator name)`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === 'default' || trimmed === 'none') return null;
+      return trimmed.length >= 1 && trimmed.length <= COVER_SPOKEN_NAME_MAX && SEGMENT.test(trimmed)
+        ? trimmed
+        : INVALID;
+    },
+    read: (document) => meetingsOf(document).cover.operator_spoken_name ?? null,
+    write: (document, value) => withCover(document, { operator_spoken_name: value ?? undefined }),
+  } satisfies Settable<string | null>,
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1652,10 +1713,15 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.few_entries_ok', value: meetings.few_entries_ok },
     { setting: 'meetings.greet_arrivals', value: meetings.greet_arrivals },
     { setting: 'meetings.wait_for_people', value: meetings.wait_for_people },
+    { setting: 'meetings.room_picture', value: meetings.room_picture },
     { setting: 'meetings.networking.intro_text', value: meetings.networking.intro_text ?? 'none' },
     { setting: 'meetings.networking.intro_links', value: list(meetings.networking.intro_links) },
     { setting: 'meetings.networking.intro_post', value: meetings.networking.intro_post },
     { setting: 'meetings.networking.chat_invites', value: meetings.networking.chat_invites },
+    { setting: 'meetings.cover.mode', value: meetings.cover.mode },
+    { setting: 'meetings.cover.after_minutes', value: meetings.cover.after_minutes },
+    { setting: 'meetings.cover.operator_names', value: list(meetings.cover.operator_names) },
+    { setting: 'meetings.cover.operator_spoken_name', value: coverSpokenName(meetings.cover) ?? 'none' },
   ];
 }
 
@@ -2008,7 +2074,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           );
         }
         // A protected key is refused before its value is read: no script, API or MCP call changes it.
-        const isProtected = protectedBlockOf(key) !== undefined || isRepliesHoldOff(key, value);
+        const isProtected =
+          protectedBlockOf(key) !== undefined || isRepliesHoldOff(key, value) || isCoverOn(key, value);
         if (isProtected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
         const to: unknown = settable.parse(value, current);
         if (to === INVALID) {

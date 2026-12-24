@@ -231,6 +231,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings test-call-result': 'meetings.test_call.result',
       'meetings test-call-correct': 'meetings.test_call.correct',
       'meetings mode': 'meetings.mode',
+      'meetings cover set': 'meetings.cover',
+      'meetings cover status': 'meetings.cover.status',
       'meetings intro approve': 'meetings.intro.approve',
       'meetings intro decline': 'meetings.intro.decline',
       'meetings joiners status': 'meetings.joiners.status',

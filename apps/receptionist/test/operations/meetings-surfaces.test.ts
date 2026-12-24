@@ -45,6 +45,9 @@ const PLAN = [
   ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
   ['meetings.intro.approve', 'plain', 'write', false, ONE],
   ['meetings.intro.decline', 'plain', 'write', true, ONE],
+  // Cover for me (s19): a meeting's own cover; cover for the role is the protected setting.
+  ['meetings.cover', 'plain', 'write', true, { ...ONE, mode: 'notes' }],
+  ['meetings.cover.status', 'read', 'read', true, ONE],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -109,6 +112,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.joiners.status',
         'meetings.test_calls',
         'meetings.chat.list',
+        'meetings.cover.status',
         'meetings.capture.status',
         'meetings.fallback.status',
       ]);

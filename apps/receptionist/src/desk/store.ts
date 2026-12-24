@@ -56,9 +56,10 @@ async function active(store: Store): Promise<ActiveDeskRules> {
 }
 
 /** Every assistant a rule names must be one its destination's role allows (PANT-3337, D108). */
-async function checkRuleAssistants(store: Store, rules: DeskRules): Promise<void> {
+async function checkRuleAssistants(home: HomePath, store: Store, rules: DeskRules): Promise<void> {
   try {
     await checkAllowedIn(
+      home,
       store,
       rules.rules.flatMap((rule) =>
         rule.assistant === undefined
@@ -93,7 +94,7 @@ export function checkDeskProposal(home: HomePath, baseRevision: number, rules: D
     if (current.revision !== baseRevision) throw staleError(baseRevision, current.revision);
     const problem = checkDeskTargets(rules, await receptionistStates(store));
     if (problem !== undefined) throw new DeskRulesError(problem.code, problem.message);
-    await checkRuleAssistants(store, rules);
+    await checkRuleAssistants(home, store, rules);
   });
 }
 
@@ -114,7 +115,7 @@ export function applyDeskRules(
         if (current.revision !== input.baseRevision) throw staleError(input.baseRevision, current.revision);
         const problem = checkDeskTargets(parsed, await receptionistStates(tx));
         if (problem !== undefined) throw new DeskRulesError(problem.code, problem.message);
-        await checkRuleAssistants(tx, parsed);
+        await checkRuleAssistants(home, tx, parsed);
         const revision = current.revision + 1;
         const at = now();
         await tx.run(

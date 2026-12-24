@@ -135,6 +135,24 @@ async function browser(h: SetupHome) {
 
 // These tests build several databases each; a saturated host needs the headroom.
 describe('PANT-3395 setup: assistants, then roles, then who does what', { timeout: 120_000 }, () => {
+  it('stores the library id of the character imported during setup on the usual assistant', async () => {
+    const h = setupHome();
+    const made = await atTerminal(
+      h,
+      'studio',
+      {
+        'assistant.1.name': 'Nora',
+        'character.skip': false,
+        'character.mode': 'default',
+      },
+      true,
+    );
+    expect(made.err).toBe('');
+    expect(made.code).toBe(0);
+    const { assistants } = await readAssistants(h.home);
+    expect(assistants.find((a) => a.slug === 'nora')?.character).toBe('default');
+  });
+
   it('one assistant and one role: a name and a manner, with no grid to fill in', async () => {
     const h = setupHome();
     const made = await atTerminal(h, 'studio', { 'assistant.1.name': 'Nora', 'assistant.1.manner': 'warm' }, true);

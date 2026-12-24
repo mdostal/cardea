@@ -73,6 +73,7 @@ import {
   intakeShowOperation,
   intakeWaysOperation,
 } from './ops/intake.js';
+import { intakeRehearseOperation, intakeTestCallsOperation } from './ops/intake-test-calls.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
 import {
@@ -85,6 +86,7 @@ import { MEETING_CONTACT_OPERATIONS } from './ops/meeting-contacts.js';
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { MEETINGS_CAPTURE_OPERATIONS } from './ops/meetings-capture.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
+import { MEETINGS_COVER_OPERATIONS } from './ops/meetings-cover.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
@@ -185,6 +187,8 @@ export const ALL_OPERATIONS = [
   intakeApplyOperation,
   intakeRemoveOperation,
   intakeWaysOperation,
+  intakeRehearseOperation,
+  intakeTestCallsOperation,
   callsJudgeOperation,
   callsScoreOperation,
   callsImproveOperation,
@@ -246,6 +250,7 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_TEST_CALL_OPERATIONS,
   ...MEETINGS_CHAT_OPERATIONS,
   ...MEETINGS_NETWORKING_OPERATIONS,
+  ...MEETINGS_COVER_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,
   ...MEETINGS_FALLBACK_OPERATIONS,
   ...MEETING_CONTACT_OPERATIONS,

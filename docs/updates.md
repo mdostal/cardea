@@ -63,4 +63,6 @@ To publish a release, tag it, then sign it and upload both files as assets of th
 node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
 ```
 
+Attach the set-up videos made from that tag as well (`npm run videos -w @cardea/operator-ui`, see [demo.md](demo.md#set-up-videos)), so they show the release they come with.
+
 `node scripts/release-sign.mjs --new-key <private.pem> release-keys/<name>.pem` makes a key pair. Keep the private key outside the repository.

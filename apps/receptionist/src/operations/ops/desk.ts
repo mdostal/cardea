@@ -16,7 +16,9 @@ import {
   DESK_EVENT_TYPES,
   DESK_HOLD_REASONS,
   DESK_ITEM_STATES,
+  DESK_PROVIDERS,
   type DeskItem,
+  type DeskProvider,
   type DeskScreenResolution,
 } from '../../desk/intake.js';
 import { DESK_CATEGORIES, DESK_CLASSES, deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
@@ -153,6 +155,10 @@ export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput>
 //
 // Nothing here sends: every delivery is a held reply the operator copies and sends by hand. No input
 // names a destination; only the approved rules do.
+//
+// S13.20 (PANT-3243) adds the call connection: one install line whose receptionist (the connection's
+// account) asks the desk which receptionist answers each incoming call. It needs no key; the carrier's
+// signature is checked by the line's own phone route before the desk is asked.
 
 function deskService(ctx: OperationContext) {
   if (!ctx.services.desk) throw new RefusedOperationError('The desk is unavailable.');
@@ -161,7 +167,7 @@ function deskService(ctx: OperationContext) {
 
 const connectionField = z.strictObject({
   connection_id: z.string(),
-  provider: z.literal('linkedin'),
+  provider: z.enum(DESK_PROVIDERS),
   account: z.string(),
   generation: z.number().int().min(1),
   state: z.enum(['active', 'drained']),
@@ -170,6 +176,7 @@ const connectionField = z.strictObject({
 type ConnectionField = z.infer<typeof connectionField>;
 function connectionRow(c: {
   connectionId: string;
+  provider: DeskProvider;
   account: string;
   generation: number;
   state: 'active' | 'drained';
@@ -177,7 +184,7 @@ function connectionRow(c: {
 }): ConnectionField {
   return {
     connection_id: c.connectionId,
-    provider: 'linkedin',
+    provider: c.provider,
     account: c.account,
     generation: c.generation,
     state: c.state,
@@ -185,33 +192,40 @@ function connectionRow(c: {
   };
 }
 
-const connectionShowInput = z.strictObject({});
+/** The connections the operator enrolls here; a mail connection has no reader wired yet. */
+const providerField = z.enum(['linkedin', 'call']).default('linkedin');
+const connectionShowInput = z.strictObject({ provider: providerField });
 const connectionShowOutput = z.strictObject({ connection: connectionField.nullable() });
 export const deskConnectionShowOperation: Operation<typeof connectionShowInput, typeof connectionShowOutput> = {
   name: 'desk.connection.show',
   description:
-    "Show this install's shared LinkedIn desk connection: its id, account label, generation and state, or none when nothing is enrolled.",
+    "Show this install's shared desk connection for a provider (linkedin by default, or call): its id, account, generation and state, or none when nothing is enrolled.",
   input: connectionShowInput,
   output: connectionShowOutput,
   surfaces: { cli: true, api: true, mcp: true },
   installWide: true,
   scopes: ['read'],
   mutates: false,
-  async handler(ctx) {
+  async handler(ctx, { provider }) {
     requireInstallAuthority(ctx, 'desk.connection.show');
-    const active = await deskService(ctx).connection(ctx.home);
+    const active = await deskService(ctx).connection(ctx.home, provider);
     return { connection: active ? connectionRow(active) : null };
   },
 };
 
 /** An operator's own label for the account, not an address: letters, digits and a few separators. */
 const accountField = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/);
-const configureInput = z.strictObject({ mode: z.enum(['connect', 'disconnect']), account: accountField.optional() });
+const configureInput = z.strictObject({
+  mode: z.enum(['connect', 'disconnect']),
+  /** For a call connection, the slug of the receptionist on the install line. */
+  account: accountField.optional(),
+  provider: providerField,
+});
 const configureOutput = z.strictObject({ connection: connectionField.nullable() });
 export const deskConnectionConfigureOperation: Operation<typeof configureInput, typeof configureOutput> = {
   name: 'desk.connection.configure',
   description:
-    "Enroll or drain this install's one shared LinkedIn desk connection at the terminal. Connecting needs approved desk rules and a new signing key typed at the terminal; a new enrollment gets a new connection id, so messages signed for the old one are refused.",
+    "Enroll or drain one of this install's shared desk connections at the terminal. LinkedIn (the default) needs approved desk rules and a new signing key typed at the terminal; a new enrollment gets a new connection id, so messages signed for the old one are refused. A call connection names the receptionist on the install line as its account; that receptionist then asks the approved rules which receptionist answers each incoming call.",
   input: configureInput,
   output: configureOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -222,15 +236,22 @@ export const deskConnectionConfigureOperation: Operation<typeof configureInput, 
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ mode }) => `${mode} the shared LinkedIn desk connection of this install`,
+    describe: ({ mode, provider }) =>
+      `${mode} the shared ${provider === 'call' ? 'call' : 'LinkedIn'} desk connection of this install`,
   },
-  terminalHelp: ({ mode }) => (mode === 'connect' ? deskBridgeHelp : undefined),
-  terminalSecrets: ({ mode }) =>
-    mode === 'connect' ? [{ name: DESK_SIGNING_KEY, label: 'Desk signing key', required: true }] : [],
-  async handler(ctx, { mode, account }) {
+  terminalHelp: ({ mode, provider }) => (mode === 'connect' && provider !== 'call' ? deskBridgeHelp : undefined),
+  terminalSecrets: ({ mode, provider }) =>
+    mode === 'connect' && provider !== 'call'
+      ? [{ name: DESK_SIGNING_KEY, label: 'Desk signing key', required: true }]
+      : [],
+  async handler(ctx, { mode, account, provider }) {
     requireInstallAuthority(ctx, 'desk.connection.configure');
     if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt')
       throw new RefusedOperationError('Confirm the desk connection at the terminal.');
+    if (provider === 'call') {
+      const result = await deskService(ctx).configureCalls(ctx.home, mode, account);
+      return { connection: result ? connectionRow(result) : null };
+    }
     const result = await deskService(ctx).configure(
       ctx.home,
       mode,
@@ -245,7 +266,7 @@ const itemField = z.strictObject({
   id: z.string(),
   connection_id: z.string(),
   generation: z.number().int(),
-  source: z.literal('linkedin'),
+  source: z.enum(DESK_PROVIDERS),
   revision: z.number().int(),
   state: z.enum(DESK_ITEM_STATES),
   rule: z.string().nullable(),
@@ -256,6 +277,8 @@ const itemField = z.strictObject({
   sender_flags: z.array(z.string()),
   hold_reason: z.enum(DESK_HOLD_REASONS).nullable(),
   reply_id: z.string().nullable(),
+  /** For a call, the receptionist that answered it. */
+  answer: z.string().nullable(),
   received_at: z.string(),
   updated_at: z.string(),
   /** S13.18: the screener that took a suspected item, its outcome and its one hand-off. */
@@ -282,6 +305,7 @@ function itemRow(item: DeskItem): z.infer<typeof itemField> {
     sender_flags: item.senderFlags,
     hold_reason: item.holdReason,
     reply_id: item.replyId,
+    answer: item.answer,
     received_at: item.receivedAt,
     updated_at: item.updatedAt,
     screener: item.screener,
@@ -376,7 +400,7 @@ const itemShowOutput = z.strictObject({
 export const deskItemShowOperation: Operation<typeof itemShowInput, typeof itemShowOutput> = {
   name: 'desk.item.show',
   description:
-    'Show one desk item: its connection, rules revision, matched rule, destination, category, class, verdict, sender flags, state, hold reason, reply id and its history of routing events. The message text itself is not kept here once delivered.',
+    'Show one desk item: its connection, rules revision, matched rule, destination, category, class, verdict, sender flags, state, hold reason, reply id, the answering receptionist for a call, and its history of routing events. The message text itself is not kept here once delivered.',
   input: itemShowInput,
   output: itemShowOutput,
   surfaces: { cli: true, api: true, mcp: true },

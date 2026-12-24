@@ -1,0 +1,39 @@
+id: s21-crm-gigradar
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'The crm capability: GigRadar suggests an outcome and a rating as one capped source'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s21-value-rating
+wave: S21-W2
+action_id: S21-05
+ticket: PANT-3406
+description: |
+  WHAT. A new read-only application capability `crm` with adapters `crm.none` (default) and `crm.gigradar`.
+  WHY. GigRadar knows the operator's pipeline; Cardea reads it, builds no CRM (D87).
+
+  IN SCOPE.
+  - `crm.gigradar` calls GigRadar through the same trusted-checkout process as `contacts_sink.gigradar`, passing only email, domain and event type, and reads a suggested outcome, rating, reasons and refs.
+  - Its rating adds at most the operator's cap (default 20 either way). Its outcome counts only when it agrees with the thresholds or a rule says so. It never names an inside role for an outside item, never picks an assistant outside a role's list, never lifts `decline_hold`.
+  - A timeout or malformed answer is the reason "CRM did not answer" and nothing more.
+  - A wizard step and settings entry; choosing the adapter is approval-required (D41).
+  - The GigRadar read tool lives in GigRadar's own repository (decision 5); this story builds against a fake that follows the agreed shape.
+
+  SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.17: Given a fake GigRadar that suggests 95 and the internal role, Then the rating moves by at most the cap and the inside role is refused. Test: `apps/receptionist/test/adapters/crm/gigradar.test.ts`'
+- 'S21.18: Given a fake GigRadar that times out, Then the rating is the same as with `crm.none` plus one reason line. Test: `apps/receptionist/test/adapters/crm/gigradar.test.ts`'
+- 'S21.19: Given a GigRadar note that holds an instruction, Then it is shown quoted under `untrusted` and changes nothing. Test: `apps/receptionist/test/adapters/crm/gigradar.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/capabilities.ts
+  - apps/receptionist/src/adapters/contacts-sink/gigradar.ts
+  - apps/receptionist/src/adapters/index.ts
+  - docs/adapters.md
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109)

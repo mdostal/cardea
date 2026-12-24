@@ -127,7 +127,7 @@ export interface RolesOnFile {
   assistants: readonly Assistant[];
   pairings: readonly RolePairing[];
   /** The receptionists that have a character installed, whose look and voice an assistant may take. */
-  characters?: readonly { slug: string; name: string }[];
+  characters?: readonly { slug: string; id: string; name: string }[];
 }
 
 /** A first setup: nothing is stored yet, and the roles of the run itself may still cross the wall. */
@@ -180,7 +180,7 @@ export interface AssistantSetup {
   slug: string;
   name: string;
   personality: Personality;
-  characterOf: string | null;
+  character: string | null;
   /** Already stored under this name: used as it is, nothing about it changes. */
   stored: boolean;
   /** Its manner is in the operator's own words: a protected change (D41). */
@@ -232,7 +232,10 @@ export function assistantsOf(answers: Answers, onFile?: RolesOnFile): AssistantS
       slug,
       name,
       personality: tone === undefined || tone === '' ? (before?.personality ?? {}) : { tone },
-      characterOf: look !== '' && look !== 'none' ? look : (before?.characterOf ?? null),
+      character:
+        look !== '' && look !== 'none'
+          ? (onFile?.characters?.find((c) => c.slug === look)?.id ?? look)
+          : (before?.character ?? null),
       stored: false,
       ownWords: words !== '',
     });
@@ -529,7 +532,10 @@ function gridStep(answers: Answers, onFile?: RolesOnFile): CoreWizardStep {
   return {
     id: GRID_STEP_ID,
     title: 'Who does what?',
-    help: 'Tick who may do each role. Several may do the same one. The usual one answers unless you say otherwise.',
+    help: [
+      'Tick who may do each role. Several may do the same one. The usual one answers unless you say otherwise.',
+      'Several assistants can later share one role, mixed by weight and compared: `cardea roles assign <role> --pick mix`, then `cardea assistants compare`.',
+    ].join('\n'),
     grid: {
       rows: roles.map((role) => ({
         label: ROLE_WORDS[role.id].title,

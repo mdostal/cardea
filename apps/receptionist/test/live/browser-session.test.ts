@@ -157,6 +157,7 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
     const inputs: Record<string, object> = {
+      'character.list': {},
       'receptionist.restore': { from: '/nonexistent' },
       'adapters.list': {},
       'adapters.show': { adapter: 'secrets.local' },
@@ -201,6 +202,7 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.list',
       'adapters.show',
       // Assistants and roles (PANT-3333) are on the CLI, API and MCP; the Characters screen only lists them.
+      'assistants.compare',
       'assistants.remove',
       'assistants.set',
       'booking.reschedule',
@@ -216,6 +218,7 @@ describe('a browser signed in with a pairing code', () => {
       'channels.disconnect',
       'channels.list',
       'character.import',
+      'character.list',
       'character.refresh',
       'character.remove',
       'character.validate',
@@ -264,6 +267,8 @@ describe('a browser signed in with a pairing code', () => {
       'inbound.cheatsheet',
       // The setup interview (PANT-3289) is on the CLI, API and MCP; the review screen comes with S16-10.
       'intake.draft',
+      // The rehearsal and the setup page lines (PANT-3292) are on the CLI, API and MCP; no screen shows them yet.
+      'intake.rehearse',
       'intake.remove',
       'intake.show',
       'intake.ways',

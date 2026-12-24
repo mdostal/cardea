@@ -1,0 +1,35 @@
+id: s21-rehearsal
+epic: cardea-s21-guided-setup-calls
+title: 'The scripted guided call of the ticket, then one real Meet rehearsal'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-guided-attacks
+- s21-live-progress
+- s21-fix-setup-end
+wave: S21-W6
+action_id: S21-14
+description: |
+  WHAT. The done-when scripted call, then one real Google Meet rehearsal recorded in docs/live-checks.yaml.
+  WHY. Nothing may claim the feature works before a real check (plan 11).
+
+  IN SCOPE.
+  - The scripted call from first step to answering on, with done, wait, go back and send it again.
+  - A `guided-setup-live-check` entry; the operator runs it in their own meeting.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.36: Given the scripted call, Then every step is said, shown and posted once, and no command outside an entry appears. Test: `apps/receptionist/test/guide/rehearsal.test.ts`'
+- 'S21.37: Given the rehearsal, Then docs/live-checks.yaml records guided-setup-live-check with its result. Test: `apps/receptionist/test/guide/rehearsal.test.ts`'
+context:
+  key_files:
+  - docs/live-checks.yaml
+risks:
+- 'The real check needs s14 proven live.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

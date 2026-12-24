@@ -16,7 +16,10 @@ import { Plan } from './Plan';
 import { type ChatView, viewOf } from './view';
 
 export const JUST_DO_IT = 'Just set it up';
-/** How often the page looks whether what waits was approved, here or at a terminal. */
+/**
+ * How often the page looks at the chat again: whether what waits was approved, here or at a terminal, and what a call
+ * talking to the same setup chat changed in the draft (PANT-3398).
+ */
 export const LOOK_AGAIN_MS = 4000;
 
 const failure = (error: unknown): string =>
@@ -76,12 +79,12 @@ export function SetupChat() {
 
   const looking = chat?.made.some((one) => one.state === 'waiting') === true;
   useEffect(() => {
-    if (!looking || id === undefined) return;
+    if (id === undefined) return;
     const timer = setInterval(() => {
       if (open.current === 0) void run(() => client.call('setup.chat.show', { chat_id: id }));
     }, LOOK_AGAIN_MS);
     return () => clearInterval(timer);
-  }, [client, id, looking, run]);
+  }, [client, id, run]);
 
   // Once nothing waits any more, Create goes on by itself: it adds what depended on the approval and lets this page
   // talk to the new receptionist. What was refused or ran out is asked for again only by choosing it.

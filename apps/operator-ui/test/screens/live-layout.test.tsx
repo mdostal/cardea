@@ -73,7 +73,7 @@ it('S20.41 a phone call says the room picture and voice are not available for th
   expect(column.parentElement?.className).toBe('conversation-body stacked');
   const room = within(column).getByRole('region', { name: 'Meeting picture' });
   expect(room.textContent).toBe(NOT_AVAILABLE);
-  expect(within(column).getByRole('region', { name: 'Voice' }).textContent).toBe(NOT_AVAILABLE);
+  expect(within(column).getByRole('region', { name: 'Voice' }).textContent).toBe('Not available for this call');
   expect(frames()).toBe(0);
 });
 

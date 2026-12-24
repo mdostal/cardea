@@ -50,6 +50,13 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'owns the process like start and prints a pairing code like ui pair; API: a session must be granted at the terminal, ' +
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
   },
+  // PANT-3399: the browser demo for people who have not set up Cardea; example data, no instance, no key.
+  {
+    command: 'demo',
+    reason:
+      'owns the process like start: it serves the static browser demo until it is stopped; it reads and changes no ' +
+      'instance, so there is nothing for the API or MCP to call',
+  },
   // PANT-3394: the model key of an install with no receptionist yet, typed at a masked prompt.
   {
     command: 'init model',
