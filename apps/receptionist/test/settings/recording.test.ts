@@ -142,8 +142,6 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // They write the block; none reads it.
     const WRITERS = [
       join('intake', 'apply.ts'),
-      // A setup interview's draft suggests research settings from the template's start (PANT-3342); it applies none.
-      join('intake', 'draft.ts'),
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
@@ -229,6 +227,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
       join('intake', 'apply.ts'),
+      // A setup interview's draft suggests research settings from the template's start (PANT-3342); it applies none.
+      join('intake', 'draft.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
       join('meetings', 'hosted.ts'),
