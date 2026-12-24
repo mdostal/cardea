@@ -3,11 +3,13 @@
 // every key: it is typed at a masked prompt in a terminal, goes to the secret store and is never printed, so the
 // command wraps no operation and has no API or MCP form; it is listed in operations/exclusions.ts.
 import type { Registry, Secret } from '@cardea/conversation';
-import { LlmError } from '@cardea/conversation';
+import { INSTALL_SCOPE, LlmError, secretKey } from '@cardea/conversation';
+import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
 import { recommendedAdapter } from '../../adapters/stack.js';
-import { resolveHome } from '../../home/resolve.js';
-import { checkModel, type InstallModel, openInstallModel, saveInstallModel } from '../../setup-chat/model.js';
+import { type HomePath, resolveHome } from '../../home/resolve.js';
+import { checkModel, type InstallModel, openInstallModel, SETUP_MODEL_KEY } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
+import { openSystemStore } from '../../store/system-store.js';
 import { ADAPTER_FIELD_DEFAULTS } from '../../wizard/adapter-defaults.js';
 import type { TerminalSecretField } from '../types.js';
 
@@ -67,6 +69,22 @@ export async function runSetupModel(opts: { home?: string }, io: SetupModelIo): 
   await saveInstallModel(home, choice, secrets);
   io.write(`\nStored: ${adapter.title}, ${choice.settings.model}. The key is in this install's secret store.\n`);
   io.write(`${await tryModel(home, io, choice)}\n`);
+}
+
+/** Stores the choice and, when one was typed, the key. Only the terminal command calls this. */
+export async function saveInstallModel(
+  home: HomePath,
+  choice: InstallModel,
+  secrets: ReadonlyMap<string, string>,
+): Promise<void> {
+  const backend = createLocalSecretBackend({ home, env: {} });
+  for (const [name, value] of secrets) await backend.write(secretKey(INSTALL_SCOPE, choice.adapter, name), value);
+  const store = await openSystemStore(home);
+  try {
+    await store.setInstallSetting(SETUP_MODEL_KEY, JSON.stringify(choice), { surface: 'cli' });
+  } finally {
+    await store.close();
+  }
 }
 
 /** One short call, so that a wrong key is said here and not in the chat. */

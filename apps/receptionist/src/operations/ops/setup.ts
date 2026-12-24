@@ -8,6 +8,9 @@ import { z } from 'zod';
 import type { CommandOptionSpec } from '../commander.js';
 import type { OperationContext, OperationSetup, SetupNotes, SetupRequest } from '../types.js';
 
+/** The wizard's answer that keeps no call audio, for a setup nobody was asked about recording in (PANT-3394). */
+export const NOT_RECORDED = Object.freeze({ 'recording.audio_default': false });
+
 /** The flags every setup command takes, each mapped to its key in the answers document. No flag takes a protected value. */
 export const SETUP_OPTIONS: readonly CommandOptionSpec[] = [
   { flags: '--brand <name>', field: 'brand', description: 'the name callers hear' },

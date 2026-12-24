@@ -119,22 +119,6 @@ export async function checkModel(model: LlmAdapter, timeoutMs = 30_000): Promise
   });
 }
 
-/** Stores the choice and, when one was typed, the key. Only the terminal command calls this. */
-export async function saveInstallModel(
-  home: HomePath,
-  choice: InstallModel,
-  secrets: ReadonlyMap<string, string>,
-): Promise<void> {
-  const backend = createLocalSecretBackend({ home, env: {} });
-  for (const [name, value] of secrets) await backend.write(secretKey(INSTALL_SCOPE, choice.adapter, name), value);
-  const store = await openSystemStore(home);
-  try {
-    await store.setInstallSetting(SETUP_MODEL_KEY, JSON.stringify(choice), { surface: 'cli' });
-  } finally {
-    await store.close();
-  }
-}
-
 /** The setup wizard's answers for this model, so that a receptionist uses the same one. */
 export function modelAnswers(registry: Registry, choice: InstallModel): Answers {
   const adapter = registry.get(choice.adapter);

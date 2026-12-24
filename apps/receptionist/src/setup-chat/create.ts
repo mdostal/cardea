@@ -9,7 +9,7 @@ import { isApprovalRequired } from '../control/approvals/gate.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import { extendUiSession } from '../home/token.js';
 import { receptionistAddOperation } from '../operations/ops/receptionist.js';
-import { setupRequest } from '../operations/ops/setup.js';
+import { NOT_RECORDED, setupRequest } from '../operations/ops/setup.js';
 import { OperationError, RefusedOperationError } from '../operations/registry.js';
 import type { OperationContext } from '../operations/types.js';
 import { SETUP_STOPPED } from '../wizard/runner.js';
@@ -205,7 +205,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
         'assistant.name': nameOf(first),
         'role.template': kind,
         'role.assistant': slugOf(first),
-        'recording.audio_default': false,
+        ...NOT_RECORDED,
         ...modelAnswers(chats.registry, choice),
       };
       const input = receptionistAddOperation.input.parse(answers);
