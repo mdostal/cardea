@@ -103,7 +103,9 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
     vi.stubGlobal('window', Object.assign(top, { top }));
     vi.stubGlobal('location', { origin: 'https://meet.google.com' });
     vi.stubGlobal('navigator', { mediaDevices });
-    vi.stubGlobal('document', { createElement: vi.fn(() => canvas) });
+    // The first canvas is the camera; the next is the operator's small copy of it (s20-camera-mirror).
+    const copyCanvas = { width: 0, height: 0, getContext: vi.fn(() => null) };
+    vi.stubGlobal('document', { createElement: vi.fn().mockReturnValueOnce(canvas).mockReturnValue(copyCanvas) });
     vi.stubGlobal(
       'MediaStream',
       class {

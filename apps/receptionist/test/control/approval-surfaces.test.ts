@@ -371,8 +371,7 @@ describe('R0.18 approval-required surfaces', () => {
 
   it('S20.23: meetings.room_picture=ask over the API waits for `cardea approve`', async () => {
     const h = await settingsHome();
-    const roomPicture = async () =>
-      meetingsOf((await h.stored('studio')).document as SettingsDocument).room_picture;
+    const roomPicture = async () => meetingsOf((await h.stored('studio')).document as SettingsDocument).room_picture;
     expect(await roomPicture()).toBe('off');
     const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.service as never });
     const app = createOperatorServer({
