@@ -50,8 +50,8 @@ const program = createProgram({
   services,
   collect,
   // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
-  startService: async (home) => {
-    const service = await start(home);
+  startService: async (home, opts) => {
+    const service = await start(home, opts);
     const stop = () => {
       void service.close().finally(() => process.exit(0));
     };

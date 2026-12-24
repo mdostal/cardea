@@ -4,12 +4,18 @@
 // pairing code; the browser signs in with the code and creates the first receptionist.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isInitialised } from '../../src/core/init.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { secretsPath } from '../../src/home/token.js';
-import { wizardAddress } from '../../src/operations/interactive/setup-browser.js';
+import {
+  runSetupBrowser,
+  SETUP_BROWSER_LOG,
+  wizardAddress,
+} from '../../src/operations/interactive/setup-browser.js';
+import { freePort } from '../support/free-port.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { cardea, cardeaWith, startedServices } from './helpers.js';
 
@@ -130,6 +136,104 @@ describe('cardea setup browser', () => {
     });
     expect(session.status).toBe(200);
     expect(((await session.json()) as { receptionists: string[] }).receptionists).toEqual(['studio']);
+  });
+});
+
+/** Another program on `port`: answers every request, as a web server that is not Cardea would. */
+async function foreignServer(port: number): Promise<Server> {
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('not cardea');
+  });
+  await new Promise<void>((resolve) => server.listen({ host: '127.0.0.1', port }, resolve));
+  return server;
+}
+
+// PANT-3410: on a normal install the service already runs in the background.
+describe('cardea setup browser with the port already taken', () => {
+  it("pairs with this home's running service, starts nothing and exits 0", async () => {
+    const home = freshHome();
+    const env = { CARDEA_HOME: home, CARDEA_PORT: String(await freePort()) };
+    const first = await cardeaWith({ isTerminal: true }, env, 'setup', 'browser');
+    expect(first.exitCode, first.err).toBe(0);
+    expect(startedServices()).toHaveLength(1);
+    const operatorUrl = String(startedServices()[0]?.operatorUrl);
+
+    const again = await cardeaWith({ isTerminal: true }, env, 'setup', 'browser');
+    expect(again.exitCode, again.err).toBe(0);
+    expect(again.err).toBe('');
+    expect(startedServices()).toHaveLength(1);
+    expect(again.out).toContain(`Cardea is already running at ${operatorUrl}.`);
+    expect(again.out).toContain(`Open ${operatorUrl}/ui/start and sign in with this code:`);
+    expect(again.out).not.toContain('EADDRINUSE');
+    expect(again.out).not.toMatch(/^\{/m);
+    const code = CODE.exec(again.out)?.[1];
+    expect(code).toBeDefined();
+    expect(code).not.toBe(CODE.exec(first.out)?.[1]);
+
+    const session = await fetch(`${operatorUrl}/api/v1/ui/session`, {
+      method: 'POST',
+      headers: pageHeaders(operatorUrl),
+      body: JSON.stringify({ code, device: 'Test browser' }),
+    });
+    expect(session.status).toBe(200);
+  });
+
+  it('still fails with the reason when another program holds the port', async () => {
+    const home = freshHome();
+    const port = await freePort();
+    const server = await foreignServer(port);
+    try {
+      const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: home, CARDEA_PORT: String(port) }, 'setup', 'browser');
+      expect(run.exitCode).toBe(1);
+      expect(run.err).toMatch(new RegExp(`port ${port} on 127\\.0\\.0\\.1 is already in use \\(EADDRINUSE\\)`));
+      expect(run.out).not.toMatch(CODE);
+      expect(startedServices()).toEqual([]);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it("does not take another home's service on the port for its own", async () => {
+    const port = String(await freePort());
+    const other = join(testHomeRoot(), 'other') as HomePath;
+    const first = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: other, CARDEA_PORT: port }, 'setup', 'browser');
+    expect(first.exitCode, first.err).toBe(0);
+
+    const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: freshHome(), CARDEA_PORT: port }, 'setup', 'browser');
+    expect(run.exitCode).toBe(1);
+    expect(run.err).toMatch(/EADDRINUSE/);
+    expect(run.out).not.toMatch(CODE);
+    expect(startedServices()).toHaveLength(1);
+  });
+
+  it('sends the log of a service it starts to a file in the home', async () => {
+    const home = freshHome();
+    const asked: (string | undefined)[] = [];
+    const out: string[] = [];
+    await runSetupBrowser(
+      {},
+      {
+        env: { CARDEA_HOME: home },
+        isTerminal: true,
+        services: { listReceptionists: async () => [] },
+        ownService: async () => undefined,
+        prepare: async () => ({ ok: true }) as never,
+        startService: async (_home, opts) => {
+          asked.push(opts?.logFile);
+          return { operatorUrl: 'http://127.0.0.1:8752', receptionists: [] } as never;
+        },
+        write: (text) => out.push(text),
+      },
+    ).catch(() => undefined);
+    expect(asked).toEqual([join(home, SETUP_BROWSER_LOG)]);
+  });
+});
+
+describe('cardea setup model --help', () => {
+  it('names the command as it is typed', async () => {
+    const run = await cardea({ CARDEA_HOME: freshHome() }, 'setup', 'model', '--help');
+    expect(run.out).toContain('Usage: cardea setup model');
   });
 });
 
