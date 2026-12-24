@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { readInstalledCharacter } from '../../src/character/store.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
@@ -11,8 +12,10 @@ import { operations } from '../../src/operations/index.js';
 import { approvalRequiredList, createOperationRegistry } from '../../src/operations/registry.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { meetingsOf, type SettingsDocument } from '../../src/settings/schema.js';
+import { fakeFlayr, install } from '../adapters/flayr-fake.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome } from '../settings/helpers.js';
+import { exchange, pair, SAME_ORIGIN, uiServer } from './ui/support.js';
 
 const stubDeps = {
   home: '/tmp/cardea-surface-test' as HomePath,
@@ -410,5 +413,54 @@ describe('R0.18 approval-required surfaces', () => {
     });
     expect(approved.code, approved.err).toBe(0);
     expect(await roomPicture()).toBe('ask');
+  });
+
+  it('S20.92: a refresh of a worn character, asked for from the browser, waits for `cardea approve`', async () => {
+    const { bible } = fakeFlayr();
+    const { h } = await install();
+    const worn = readInstalledCharacter(h.home, 'studio');
+    const id = worn?.id ?? '';
+    expect(id).not.toBe('');
+    const app = uiServer(h.home, { services: h.services as never });
+    let pending = '';
+    try {
+      const { code } = await pair(h.home, '--receptionist', 'studio');
+      const { token } = (await exchange(app, { code, device: 'Test phone' })).json() as { token: string };
+      const post = (url: string, payload: object) =>
+        app.inject({
+          method: 'POST',
+          url: `/api/v1/${url}`,
+          headers: { ...SAME_ORIGIN, authorization: `Bearer ${token}` },
+          payload,
+        });
+      bible.identity.name = 'Example Desk Renamed';
+      const changes = await post('operations/character.flayr.changes', { id });
+      expect(changes.statusCode, changes.body).toBe(200);
+      expect(changes.json().data).toMatchObject({
+        id,
+        worn_by: expect.arrayContaining(['studio']),
+        changed: expect.arrayContaining(['name']),
+      });
+
+      const asked = await post('operations/character.refresh', { id, expect: changes.json().data.expect });
+      expect(asked.statusCode, asked.body).toBe(202);
+      pending = asked.json().data.pending_approval.id as string;
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe(worn?.manifest.name);
+      // The person in the browser sees it but cannot approve it: it changes what callers see and hear.
+      expect((await post('ui/approval', { id: pending, decision: 'show' })).json().terminal_only).toBe(true);
+      const refused = await post('ui/approval', { id: pending, decision: 'approve' });
+      expect([refused.statusCode, refused.json().error.message]).toEqual([403, expect.stringContaining('terminal')]);
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe(worn?.manifest.name);
+    } finally {
+      await app.close();
+    }
+
+    const approved = await h.run(['approve', pending], undefined, {
+      isTerminal: true,
+      ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
+      confirm: async () => true,
+    });
+    expect(approved.code, approved.err).toBe(0);
+    expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe('Example Desk Renamed');
   });
 });
