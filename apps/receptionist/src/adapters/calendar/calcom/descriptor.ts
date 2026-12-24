@@ -1,6 +1,7 @@
 // The `calendar.calcom` adapter descriptor (d4-calendar-calcom, D16-D19, D45, D49): reads Cal.com
 // bookings with a personal API key, and optionally a self-hosted base address.
 import type { AdapterDescriptor, Answers, WizardStep } from '@cardea/conversation';
+import { calcomGuide } from '../../provider-guides.js';
 import { type CalcomLimits, createCalcomReader } from './reader.js';
 import {
   CALCOM_API_KEY_SECRET,
@@ -65,6 +66,7 @@ export function calendarCalcomDescriptor(options: CalcomCalendarOptions = {}): A
     settingsVersion: 1,
     settingsSchema: CalcomSettingsSchema,
     secrets: SECRETS,
+    guide: calcomGuide,
     wizardSteps: [ACCOUNT_STEP],
     // Offline only. The base address is checked beside CalDAV's (core/adapters.ts).
     async doctor(ctx) {

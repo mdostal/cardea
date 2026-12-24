@@ -1,4 +1,5 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
+import { signalwireGuide } from '../../provider-guides.js';
 import { numberStep, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { signalWireNumbers } from './adapter.js';
 
@@ -17,6 +18,7 @@ export const numbersSignalWire: AdapterDescriptor<'numbers'> = {
   settingsVersion: 1,
   settingsSchema: TwilioNumbersSettingsSchema,
   secrets: fields.map(({ name, label }) => ({ name, purpose: label, required: true, receptionistOnly: true })),
+  guide: signalwireGuide,
   wizardSteps: [
     {
       id: 'account',

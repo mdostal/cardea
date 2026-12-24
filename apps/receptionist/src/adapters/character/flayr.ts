@@ -28,6 +28,7 @@ import {
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
 import { CHATTINESS, type Chattiness } from '../../contracts/screening.js';
 import { stripControl } from '../../screening/config.js';
+import { flayrGuide } from '../provider-guides.js';
 import { GOOGLE_SPEECH_MODELS } from '../tts/google.js';
 import { SPEECH_MODELS } from '../tts/openai.js';
 import { readAsset, readFlayr } from './flayr-http.js';
@@ -459,6 +460,7 @@ export const characterFlayrDescriptor: AdapterDescriptor<typeof CHARACTER_CAPABI
   settingsVersion: 1,
   settingsSchema: z.strictObject({ [FLAYR_PICK]: id }),
   secrets: [{ name: FLAYR_KEY, purpose: 'Read Flayr characters', required: true, receptionistOnly: true }],
+  guide: flayrGuide,
   wizardSteps: [
     {
       id: 'import',

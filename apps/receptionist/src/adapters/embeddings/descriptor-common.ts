@@ -1,7 +1,15 @@
 // Shared descriptor builder for the three embeddings adapters (m6-embeddings):
 // `embeddings.google`, `embeddings.openai` and `embeddings.openai-compatible`.
 // Each adapter can reuse the API key of the matching `llm.<provider>` adapter.
-import type { AdapterDescriptor, Answers, DoctorContext, DoctorFinding, Scope, WizardStep } from '@cardea/conversation';
+import type {
+  AdapterDescriptor,
+  AdapterGuide,
+  Answers,
+  DoctorContext,
+  DoctorFinding,
+  Scope,
+  WizardStep,
+} from '@cardea/conversation';
 import type { z } from 'zod';
 import type { EmbeddingsAdapter } from '../../contracts/embeddings.js';
 import { LLM_KEY_SECRET, OTHER_MODEL } from '../llm/descriptor-common.js';
@@ -21,6 +29,8 @@ export interface EmbeddingsDescriptorSpec<S extends z.ZodObject> {
   settingsSchema: S;
   keyPage?: string;
   keyRequired: boolean;
+  /** Where to get the key, step by step, and the live check of it (PANT-3360). */
+  guide?: AdapterGuide;
   leadingSteps?: readonly WizardStep[];
   extraOptions?(settings: z.infer<S>): { baseUrl?: string };
 }
@@ -102,6 +112,7 @@ export function embeddingsDescriptor<S extends z.ZodObject>(
     firstParty: true,
     settingsVersion: 1,
     settingsSchema: spec.settingsSchema,
+    ...(spec.guide === undefined ? {} : { guide: spec.guide }),
     secrets: Object.freeze([
       {
         name: LLM_KEY_SECRET,

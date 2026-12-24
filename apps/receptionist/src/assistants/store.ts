@@ -26,7 +26,7 @@ import {
 /** Why a change to the assistants or pairings was refused. */
 export class AssistantsError extends Error {
   constructor(
-    readonly code: 'unknown_role' | 'unknown_assistant' | 'in_use' | 'derived' | 'bad_mix',
+    readonly code: 'unknown_role' | 'unknown_assistant' | 'in_use' | 'derived' | 'bad_mix' | 'not_allowed',
     message: string,
   ) {
     super(message);
@@ -388,4 +388,72 @@ export async function assistantForCall(
     from: picked.from,
     ...(picked.refused === undefined ? {} : { refused: picked.refused }),
   };
+}
+
+/**
+ * Refuses an assistant `role` does not allow (PANT-3337): what brought a call (the line, an invitation, a desk
+ * rule) may name only one of the role's allowed assistants. Checked when the line, invitation or rule is stored;
+ * the call checks it again (`assistantForCall`).
+ */
+function allowedIn(current: AssistantsState, role: string, assistant: string, what: string): void {
+  const pairing = current.pairings.find((p) => p.role === role);
+  if (pairing === undefined)
+    throw new AssistantsError('unknown_role', `${role} is not a receptionist of this install.`);
+  if (!allowedAssistants(pairing).includes(assistant)) {
+    throw new AssistantsError(
+      'not_allowed',
+      `${role} does not allow assistant ${assistant}, so ${what} cannot name it; allow it with cardea roles assign ${role} --allow ${assistant} first.`,
+    );
+  }
+}
+
+/** Throws AssistantsError unless `role` allows `assistant`; writes nothing. */
+export function checkAllowed(home: HomePath, role: string, assistant: string, what: string): Promise<void> {
+  return withRegistry(home, async (store) => allowedIn(await state(store), role, assistant, what));
+}
+
+/** The same check against an open registry store, for a caller already inside its own transaction. */
+export async function checkAllowedIn(
+  store: Store,
+  wanted: readonly { role: string; assistant: string; what: string }[],
+): Promise<void> {
+  if (wanted.length === 0) return;
+  const current = await state(store);
+  for (const one of wanted) allowedIn(current, one.role, one.assistant, one.what);
+}
+
+/** The assistant the receptionist's line names, or undefined when its calls get the role's default. */
+export function readLineAssistant(home: HomePath, role: string): Promise<string | undefined> {
+  return withRegistry(home, async (store) => {
+    const row = await store.get<{ assistant: string }>(
+      `select l.assistant from line_assistants l join receptionists r on r.id = l.receptionist_id where r.slug = ?`,
+      [role],
+    );
+    return row?.assistant;
+  });
+}
+
+/** Has the receptionist's line name `assistant` (one the role allows), or the role's default again when null. */
+export function writeLineAssistant(
+  home: HomePath,
+  role: string,
+  assistant: string | null,
+  now = Date.now(),
+): Promise<void> {
+  return withRegistry(home, async (store) => {
+    const row = await store.get<{ id: string }>("select id from receptionists where slug = ? and state != 'removing'", [
+      role,
+    ]);
+    if (row === undefined) throw new AssistantsError('unknown_role', `${role} is not a receptionist of this install.`);
+    if (assistant === null) {
+      await store.run('delete from line_assistants where receptionist_id = ?', [row.id]);
+      return;
+    }
+    allowedIn(await state(store), role, assistant, 'its line');
+    await store.run(
+      `insert into line_assistants (receptionist_id, assistant, updated_at) values (?, ?, ?)
+       on conflict (receptionist_id) do update set assistant = excluded.assistant, updated_at = excluded.updated_at`,
+      [row.id, assistant, now],
+    );
+  });
 }

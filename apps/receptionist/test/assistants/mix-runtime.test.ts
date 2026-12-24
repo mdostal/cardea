@@ -87,7 +87,12 @@ describe('a mixed role on calls (PANT-3359)', () => {
       runtime: opened,
       registry: h.mechanism.registry,
       settings: storedSettings,
-      path: { channelId: 'channel.console', runtimeId: 'test', runtimeAudioRecording: false },
+      path: {
+        channelId: 'channel.console',
+        runtimeId: 'test',
+        runtimeAudioRecording: false,
+        assistant: async () => undefined,
+      },
       limits: firstNumberLimits,
       llm,
     });

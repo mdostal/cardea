@@ -208,9 +208,10 @@ export interface ReceptionistRuntimeDeps {
     /**
      * The assistant asked for by what brought the call: the line, the invitation or the desk rule (PANT-3333,
      * D108). Absent: the role's default. One the role does not allow is refused and the default answers. Never
-     * taken from anything said in the conversation.
+     * taken from anything said in the conversation. A function is asked as each conversation starts, so a
+     * line whose assistant the operator changed answers with the new one on its next call (PANT-3337).
      */
-    assistant?: string;
+    assistant?: string | (() => Promise<string | undefined>);
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -348,13 +349,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       try {
         const loaded = await source.load();
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
+        const asked = deps.path.assistant;
+        const requested = typeof asked === 'function' ? await asked() : asked;
         // A role with several assistants picks here too, before the first word, and keeps a person's pick
         // (PANT-3359). A try-it conversation picks but keeps nothing. A meeting keeps the role's default until
         // its pick is made at booking, so the invitation, the name in the room and the voice agree.
         const paired = await assistantForCall(
           home,
           slug,
-          deps.path.assistant,
+          requested,
           call === undefined || meeting !== undefined
             ? undefined
             : deps.trial === undefined
@@ -370,7 +373,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const characterOwner = paired === undefined ? slug : paired.assistant.characterOf;
         const character = characterOwner === null ? null : readInstalledCharacter(home, characterOwner);
         // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
-        const unnamed = call === undefined && paired?.pairing.mix !== undefined && deps.path.assistant === undefined;
+        const unnamed = call === undefined && paired?.pairing.mix !== undefined && requested === undefined;
         const worn =
           paired === undefined || unnamed
             ? loaded

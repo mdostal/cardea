@@ -28,6 +28,7 @@ import { ttsLineSpeaker } from '../adapters/voice-runtime/gemini-live/tts-lines.
 import { chooseLiveVoice } from '../adapters/voice-runtime/gemini-live/voices.js';
 import type { LiveKitPhone } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
+import { readLineAssistant } from '../assistants/store.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { LiveSide } from '../core/live-side.js';
@@ -241,6 +242,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       },
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
       speech: () => phoneSpeechAdapters({ slug, runtime }, channelId, speechRuntime.runtimeId),
+      // The assistant the line names, read per call (PANT-3337, D108); never anything the caller says.
+      assistant: () => readLineAssistant(home, slug),
     },
     ...(recorder === undefined ? {} : { recorder }),
     limits: deps.limits ?? firstNumberLimits,

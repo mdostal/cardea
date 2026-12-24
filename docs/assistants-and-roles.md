@@ -84,6 +84,20 @@ cardea roles assign front --audience outside --default ada --allow bo \
 
 Each call records the assistant that answered and how it was picked (`default`, `requested`, `mix` or `returning`). `cardea assistants compare [role]` shows per assistant: calls, how many the mix picked for, the average score (0 to 100) and how many are scored, outcomes (forwarded, message taken, ended), average length and hang-ups. It says when there are too few calls to tell (under 20 per assistant). `--from-mix-only` keeps the calls the mix picked for, so every assistant is measured on callers drawn the same way; `--since` takes an ISO time.
 
+## Naming the assistant of a call
+
+The line, a meeting and a desk rule can each name one of the role's allowed assistants:
+
+```bash
+cardea numbers assistant desk --assistant bo                 # every call on desk's number
+cardea meetings assistant desk <meeting-id> --assistant bo   # one meeting from its invitation
+cardea numbers assistant desk --clear                        # the default again
+```
+
+A desk rule can name one too, with the optional field `assistant` (`{"id": "leads", "when": {"class": "lead"}, "to": "desk", "category": "lead", "assistant": "bo"}`). That rule is proposed with `cardea desk rules set` and applied with `cardea approve`.
+
+The name is checked against the role's allowed list both when it is stored and on every call. If the role stopped allowing the assistant after the name was stored, the call refuses it, the default answers, and the refusal is logged. Text inside the invitation is never read for this; only the operator sets it.
+
 ## Both sides of the wall
 
 An assistant that holds an outside role and an inside role reads nothing internal on an outside call, and it does not say that it holds other roles. Callers on both sides still hear the same name and manner. So a change that would put one assistant on both sides prints a warning and needs a person:
@@ -119,5 +133,7 @@ A receptionist set up before assistants existed keeps working unchanged. Its own
 | `roles.show` | `cardea roles show` | Each role's audience, default and allowed assistants. |
 | `roles.assign` | `cardea roles assign <role>` | Sets a role's audience, default assistant, allowed list and pick (one or a weighted mix). |
 | `assistants.compare` | `cardea assistants compare [role]` | How each assistant of a role does on its calls. |
+| `numbers.assistant` | `cardea numbers assistant <role>` | Names the assistant for calls on the role's line, or `--clear` it. |
+| `meetings.assistant` | `cardea meetings assistant <role> <id>` | Names the assistant for one meeting, or `--clear` it. |
 
 Each operation is also available on the operator API and on MCP (D27).
