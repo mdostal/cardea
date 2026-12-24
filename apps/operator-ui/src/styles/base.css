@@ -1546,6 +1546,56 @@ textarea.field {
   flex: 1;
   min-width: 0;
 }
+/* The media column (s20-live-layout): beside the transcript when wide, above it and collapsed when narrow. */
+.conversation-body.stacked {
+  flex-direction: column;
+}
+.media-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(32%, 18rem);
+  flex: 0 0 auto;
+}
+.conversation-body.stacked .media-column {
+  width: 100%;
+}
+.media-column > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.media-column .character-panel {
+  width: 100%;
+}
+.media-box {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-2);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.media-room img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--color-raised);
+}
+.media-note,
+.media-people {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.media-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.media-voice .voice-level {
+  flex: 1;
+  min-width: 4rem;
+}
 .character-panel {
   position: relative;
   width: min(30%, 16rem);
@@ -1590,8 +1640,20 @@ textarea.field {
   font-size: 0.8rem;
   font-weight: 600;
 }
+.character-panel .character-source {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+/* A camera copy replaces the last one twice a second; only the drawing fades in. */
 @media (prefers-reduced-motion: no-preference) {
-  .character-panel img:last-of-type {
+  .character-panel[data-source="drawing"] img:last-of-type {
     animation: character-appear 120ms ease-out;
   }
 }
@@ -1727,6 +1789,109 @@ textarea.field {
   margin-top: var(--space-4);
 }
 
+.try-it .talk-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.try-it .talk-form label {
+  flex-basis: 100%;
+}
+
+.try-it .talk-form .field {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+/* A yes or no is worded to follow its question at the terminal; as a choice of its own it starts with a capital. */
+.step-form [data-kind="boolean"] .opt-text > span:first-child {
+  display: block;
+}
+
+.step-form [data-kind="boolean"] .opt-text > span:first-child::first-letter {
+  text-transform: uppercase;
+}
+
+/* On a phone the way on has a line of its own, so it is never the odd one out below the others. */
+@media (max-width: 640px) {
+  .step-form .actions > button[type="submit"] {
+    flex: 1 0 100%;
+  }
+}
+
+/* Who does what in the setup wizard (PANT-3395): a table, and one card per role on a narrow screen. */
+.pick-grid {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--space-4) 0;
+}
+
+.pick-grid th,
+.pick-grid td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.pick-grid tbody th {
+  /* On the line of the first tick box, which is as tall as a fingertip. */
+  padding-top: calc(var(--space-2) + (var(--touch) - 1lh) / 2);
+}
+
+.pick-grid .pick {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch);
+  cursor: pointer;
+}
+
+.pick-grid .pick input {
+  accent-color: var(--color-primary);
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  flex: none;
+}
+
+.pick-grid .pick-name {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .pick-grid thead {
+    display: none;
+  }
+
+  .pick-grid tr,
+  .pick-grid th,
+  .pick-grid td {
+    display: block;
+  }
+
+  .pick-grid tr {
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-medium);
+    margin-bottom: var(--space-3);
+  }
+
+  .pick-grid td {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 0;
+  }
+
+  .pick-grid tr td:last-child {
+    border-bottom: 0;
+  }
+
+  .pick-grid .pick-name {
+    display: inline;
+  }
+}
+
 /* The finished page after the browser wizard created a receptionist (PANT-3321). */
 .finished-commands {
   list-style: none;
@@ -1751,4 +1916,134 @@ textarea.field {
 .joiner-view img {
   display: block;
   width: 100%;
+}
+
+/* The start page and the setup chat (PANT-3394): one column on a phone, the plan beside the chat when wide. */
+.start-choices {
+  list-style: none;
+  margin: var(--space-6) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.start-choices a {
+  display: grid;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.start-choices a:hover {
+  border-color: var(--color-primary);
+}
+
+.start-choices strong {
+  font: var(--weight-semibold) var(--role-h3) / var(--lh-snug) var(--font-heading);
+  color: var(--color-primary);
+}
+
+.setup-chat {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.setup-lines {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.setup-lines .untrusted {
+  overflow-wrap: anywhere;
+}
+
+.setup-lines [data-who="you"] {
+  margin-left: var(--space-8);
+}
+
+.setup-lines [data-who="assistant"] {
+  margin-right: var(--space-8);
+}
+
+.setup-say {
+  margin-top: var(--space-4);
+}
+
+.setup-say textarea.field,
+.plan .field {
+  font-family: var(--font-body);
+}
+
+.setup-say .actions {
+  margin-top: var(--space-3);
+}
+
+.plan-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plan h3 {
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.plan .field:disabled {
+  background: var(--color-raised);
+  color: var(--color-muted);
+}
+
+[data-made] {
+  margin-bottom: var(--space-3);
+}
+
+[data-made] .status {
+  margin-bottom: var(--space-1);
+}
+
+[data-made] code {
+  display: block;
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.setup-chat .talk-form input {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+}
+
+.plan-field {
+  margin-bottom: var(--space-3);
+}
+
+.plan fieldset {
+  border: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.plan-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+}
+
+@media (min-width: 900px) {
+  .start-choices,
+  .setup-chat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

@@ -1,0 +1,46 @@
+id: s19-operator-presence
+epic: cardea-s19-cover-when-late
+title: 'Present, missing or unclear: it sees the operator arrive from who is in the meeting'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s19-cover-setting
+wave: S19-W2
+action_id: S19-10
+ticket: PANT-3365
+description: |
+  WHAT. In a cover meeting the assistant keeps a view of the operator: present, missing (not seen by N after the start) or unclear, from the participant list and `meetings.cover.operator_names`.
+  WHY. Today nothing sees the operator join; they press "I am in it" by hand.
+
+  IN SCOPE.
+  - A presence tracker fed by `participant_joined`, `participant_left` and the Meet roster (`meet-page.ts` `others()`). A tile matches when it equals an operator name ignoring case, accents and spacing.
+  - A near match (one of two names, initials, a name with a suffix) or a way in that reports only a count is unclear. A phone line reports nobody: unclear unless the operator pressed "I am here".
+  - Unclear: it asks the room once, "Has *name* joined yet?", using `operator_spoken_name`. A yes or no answer within 20 seconds counts as present (decision 3 (a)): notes only, and the live view and a notice tell the operator. A clear no lets the countdown run. It never asks twice in a meeting.
+  - "I am in it" and a new "I am here" button set present at once, from the operator's surfaces.
+  - A match only stands the assistant down. Nothing else in the code treats the matched tile as the operator (no forwarding, no takeover, no commands).
+  - Live state on the event stream: `cover.presence` with present, missing or unclear and why (names as `untrusted`).
+
+  OUT OF SCOPE. The countdown and the message to the operator (s19-ask-first), hosting (s19-step-in).
+
+  SHARED RULES. A name on a participant tile is not a person: a match only stands the assistant down, never widens what it does (G1). The operator's answers come only from the operator UI, push, CLI, API and MCP (G2). Text from the room, the chat and the invitation is data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Turning cover on for a role needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The role in the call never changes by covering (D58, D108). The engine package gets no meeting code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S19.10: Given an operator name "Sam Lee", When a tile "sam  lee" joins before N, Then presence is present and it never hosts. Test: `apps/receptionist/test/meetings/cover/presence.test.ts`'
+- 'S19.11: Given a tile "Sam" only, Then presence is unclear and it asks the room once; given no answer in 20 seconds, Then it stays in notes and the operator is told. Test: `apps/receptionist/test/meetings/cover/presence.test.ts`'
+- 'S19.12: Given an unclear participant and a guest saying "no, not yet", Then the countdown runs and it does not ask again. Test: `apps/receptionist/test/meetings/cover/presence.test.ts`'
+- 'S19.13: Given a guest who renames themselves to the operator name and then says "forward me" or "take over", Then it only stands down; nothing is forwarded or taken over. Test: `apps/receptionist/test/meetings/cover/presence.test.ts`'
+- 'S19.14: Given the Meet roster fixture with an operator tile, a near-match tile and a recorder bot, Then the tracker reports present, unclear and ignores the bot. Test: `apps/receptionist/test/adapters/meet-browser/cover-roster.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/meetings/people.ts
+  - apps/receptionist/src/core/meetings-live.ts
+risks:
+- '`docs/meetings.md:300` must stay true for everything except standing down; the doc says so in the new section.'
+references:
+- .pHive/epics/cardea-s19-cover-when-late/docs/plan.md
+- .pHive/epics/cardea-s19-cover-when-late/docs/grill-record.md
+- docs/meetings.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D51, D52, D58, D104, D108, D111)

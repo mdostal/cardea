@@ -55,8 +55,11 @@ const fake = {
   async generate(req: LlmRequest<unknown>) {
     const screen = textOf(req, 'system_notice');
     const data = textOf(req, 'party');
-    const slug = questionNumber(screen, 'Short name for commands');
-    const brand = questionNumber(screen, 'Name callers hear');
+    const slug = questionNumber(screen, 'Short name');
+    const brand = questionNumber(screen, 'Business or personal name');
+    const assistant = questionNumber(screen, "Assistant's name");
+    // This person looks at every part before the test talk.
+    const next = questionNumber(screen, 'What would you like to do next');
     // After "Set up now" the phone is preselected (PANT-3162), so the carrier's number choice is reached.
     const number = questionNumber(screen, 'Number$');
     const example = screen.match(EXAMPLE)?.[1];
@@ -71,21 +74,27 @@ const fake = {
       {
         answers: [
           ...(slug ? [{ question: slug, value: 'example-desk' }] : []),
+          ...(assistant ? [{ question: assistant, value: 'Nora' }] : []),
+          ...(next ? [{ question: next, value: 'set up the phone and the rest first' }] : []),
           ...(brand ? [{ question: brand, value: 'Example Desk' }] : []),
           ...(number ? [{ question: number, value: 'Buy a new number' }] : []),
         ],
-        button: screen.includes('Phone provider') ? 'Skip for now' : 'Set up now',
-        notes: screen.includes('What kind of receptionist')
+        button: /^Phone$/m.test(screen) ? 'Skip for now' : 'Set up now',
+        notes: screen.includes('How much may it do on calls?')
           ? [{ kind: 'unclear_word', severity: 'blocker', text: NOISY }]
           : [],
       },
       {
         // The terminal names a question by its label only (PANT-2741): the prompt line starts with it.
-        typed: /^Short name for commands( \[[^\]]*\])?: $/m.test(screen)
+        typed: /^Short name( \[[^\]]*\])?: $/m.test(screen)
           ? 'example-desk'
-          : /^Name callers hear( \[[^\]]*\])?: $/m.test(screen)
+          : /^Business or personal name( \[[^\]]*\])?: $/m.test(screen)
             ? 'Example Desk'
-            : '',
+            : /^Assistant's name( \[[^\]]*\])?: $/m.test(screen)
+              ? 'Nora'
+              : /^What would you like to do next\?/m.test(screen)
+                ? 'no'
+                : '',
         notes: [],
       },
       { has_it: false, notes: [] },
@@ -187,7 +196,9 @@ describe('the runner with a fake model (S11.19)', () => {
       expect.arrayContaining(['identity', 'type', 'choice.phone', 'choice.stack', 'review']),
     );
     const terminal = runs.find((run) => run.front_end === 'terminal') as PersonaRun;
-    expect(terminal.steps.map((step) => step.title)).toEqual(expect.arrayContaining(['Your receptionist', 'Review']));
+    expect(terminal.steps.map((step) => step.title)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Who do they answer for\?$/), 'Review']),
+    );
     // The terminal shows titles; the run names each step by the id the browser uses.
     expect(terminal.steps.map((step) => step.step)).toEqual(expect.arrayContaining(['identity', 'type', 'review']));
     const file = runs.find((run) => run.front_end === 'answers-file') as PersonaRun;
@@ -257,7 +268,7 @@ describe('the runner with a fake model (S11.19)', () => {
         if (switching && google === undefined) {
           return said({ answers: [], button: 'Back', notes: [] });
         }
-        const invited = questionNumber(screen, 'Address invitations are sent to');
+        const invited = questionNumber(screen, 'Email address, for example desk@example.com');
         if (invited !== undefined) {
           return said({ answers: [{ question: invited, value: 'desk@example.com' }], button: 'Next', notes: [] });
         }

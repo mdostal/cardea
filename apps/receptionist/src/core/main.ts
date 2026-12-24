@@ -52,6 +52,7 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { pairedPresence } from '../assistants/presence.js';
+import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -82,9 +83,11 @@ import { askService } from '../home/ask-service.js';
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
+import { liveMediaMount } from '../http/live-media.js';
 import { createPublicServer } from '../http/public.js';
 import { recordingPlaybackMount } from '../http/recording-playback.js';
 import { startNightlyStorageCopy } from '../lifecycle/storage-copy.js';
+import { createLiveMedia } from '../live-media/index.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { createProcessCaptureSource, pickCaptureSource } from '../meetings/capture/sources.js';
@@ -128,6 +131,7 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -151,6 +155,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
+import { startBriefs } from './briefs.js';
 import { createCalendarBusy } from './calendar-busy.js';
 import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
@@ -356,6 +361,12 @@ export function instanceServices(
   });
   return {
     ...coreServices,
+    // Setting up by chat (PANT-3394): what lasts of it is in the registry, so any process of this home can hold it.
+    setupChat: createSetupChats({
+      registry: mechanism.registry,
+      env,
+      warn: (error, message) => logger?.warn({ err: error }, message),
+    }),
     receptionistStatus,
     rotateOperatorToken,
     ...createSetupServices({
@@ -614,6 +625,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     characterHoldMs: Number.isInteger(hold) && hold >= 100 && hold <= 10000 ? hold : 1200,
   });
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock });
+  // The meeting camera's latest copy per conversation, in memory, for the operator's live view only.
+  const media = createLiveMedia({ bus, clock });
   // The same bus and journal go to the receptionists that take calls here, so their conversations
   // are what the stream, the live list and the operator's live operations show and act on.
   // Every notice to the operator goes through the dispatcher made below, once the channels exist.
@@ -636,6 +649,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     pairing,
     bookingRequested: (slug, request) => notices?.bookingRequested(slug, request),
     handover: (slug) => pushing?.handover(slug),
+    media,
   });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
@@ -976,6 +990,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         }),
         events: streams,
         addressCheck: addressCheckMount(home),
+        liveMedia: liveMediaMount({ media }),
         ...(services.recordingPlayback === undefined
           ? {}
           : { recordings: recordingPlaybackMount({ home, play: services.recordingPlayback }) }),
@@ -1090,8 +1105,32 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     mechanism,
     home,
     receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    {
+      // The notes of a call reach the operator by themselves (PANT-3400): a push and a notice on their channels.
+      notesWritten(slug, callId, notes) {
+        void push.notifier.notify('notes', callId, slug);
+        const link =
+          operatorUrl === undefined
+            ? undefined
+            : `${operatorUrl.replace(/\/$/, '')}/ui/calls/${encodeURIComponent(callId)}`;
+        void notices?.tell(slug, notesNotice(notes, link));
+      },
+    },
   );
   // The notetaker adapter's signal (PANT-2763): asked only where the notes source says whether its bot is in.
+  const briefs = startBriefs(
+    home,
+    receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    operatorUrl,
+    (slug) =>
+      connected
+        ?.get(slug)
+        ?.running('operator_only')
+        .some((c) => typeof c.instance.notify === 'function')
+        ? notices
+        : undefined,
+    (slug) => logger.warn({ receptionist: slug }, 'booking research unavailable'),
+  );
   const notetakers = startNotetakerWatch({
     home,
     slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
@@ -1140,6 +1179,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           cardRetries.stop(),
           comparisons.stop(),
           notetakers.stop(),
+          briefs.stop(),
           dispatches.stop(),
         ]);
         await stopHooks();
@@ -1462,6 +1502,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const bus = made.get(scope)?.live?.bus;
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
+    },
+    cameraCopy(scope) {
+      return made.get(scope)?.live?.media?.openSeat(scope.id, 'channel.meet-browser');
     },
     liveKit(scope) {
       const origin = made.get(scope);

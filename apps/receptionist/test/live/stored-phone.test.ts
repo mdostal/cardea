@@ -44,6 +44,7 @@ describe('live events on the stored phone path', () => {
     expect(during.events.map((e) => e.type)).toEqual([
       'session.started',
       'character.state',
+      'media.available',
       'reply.spoken',
       'character.state',
       'turn.heard',
@@ -82,6 +83,7 @@ describe('live events on the stored phone path', () => {
     expect(stored.events.map((e) => e.type)).toEqual([
       'session.started',
       'character.state',
+      'media.available',
       'reply.spoken',
       'character.state',
       'turn.heard',
@@ -115,6 +117,7 @@ describe('live events on the stored phone path', () => {
     expect(events.map((e) => [e.type, e.type === 'character.state' ? e.data.state : e.data.turn])).toEqual([
       ['session.started', undefined],
       ['character.state', 'idle'],
+      ['media.available', undefined],
       ['turn.heard', 1],
       ['character.state', 'thinking'],
       ['reply.spoken', 1],

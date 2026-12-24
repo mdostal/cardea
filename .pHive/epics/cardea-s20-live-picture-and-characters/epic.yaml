@@ -1,0 +1,105 @@
+name: cardea-s20-live-picture-and-characters
+title: 'The meeting picture and the character in the live view, and characters managed in the UI'
+status: in_progress   # s20-camera-mirror merged; the rest are pending; planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 9
+ticket: PANT-3361
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s9-character
+- cardea-s17-assistants-and-roles
+starts_when:
+- 's17-assistants-and-roles: PANT-3333 (assistants and roles, D108) and PANT-3338 (an assistant''s voice, meeting name and look) are merged'
+- 'the operator takes the epic off the backlog, agrees proposed D112, and answers decisions 1 to 4 of docs/plan.md section 9'
+- 'Flayr track only: the Flayr link ticket PANT-3385 (device-code link, link requests) and PANT-3362 have shipped behind their flag'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D8, D10, D22, D27, D38, D41, D45, D47, D53, D65, D66, D67, D93, D108, D112-proposed]
+done_when: >-
+  A scripted Meet room on a fake page with three participants (one says "show my video", one types it and then "stop
+  showing me", one says nothing) gives the operator UI the character's live camera frame, its voice after "Listen",
+  the first tile, the second tile only until "stop", and a grey card for the third, with nothing on disk afterwards.
+  A Flayr character is linked through a fake device-code Flayr, imported, given to an assistant with an approval, and
+  shown on camera in the next call; "make a new one" against the fake Flayr brings a new character into the library.
+  One real Google Meet check is recorded in docs/live-checks.yaml.
+tracks:
+  V:
+    name: Live view
+    stories: [s20-camera-mirror, s20-voice-listen, s20-room-picture, s20-guest-allow, s20-live-layout]
+  C:
+    name: Characters in the UI
+    stories: [s20-character-library, s20-characters-screen, s20-give-to-assistant]
+  F:
+    name: Flayr
+    stories: [s20-flayr-link, s20-flayr-pick-import, s20-flayr-new-character]
+  R:
+    name: Proof
+    stories: [s20-rehearsal]
+critical_path: [s20-room-picture, s20-guest-allow, s20-live-layout, s20-rehearsal]
+stories:
+- id: s20-camera-mirror
+  title: 'The live view shows the character as it is on camera now'
+  complexity: medium
+  depends_on: []
+- id: s20-voice-listen
+  title: 'The operator presses Listen and hears the character''s voice live'
+  complexity: medium
+  depends_on: []
+- id: s20-room-picture
+  title: 'The seat sends the meeting picture, drawn only from tiles it may show'
+  complexity: high
+  depends_on: [s20-camera-mirror]
+- id: s20-guest-allow
+  title: 'People allow their own video by saying or typing it, and stop it at any time'
+  complexity: high
+  depends_on: [s20-room-picture]
+- id: s20-live-layout
+  title: 'The live view puts the picture, the character and the voice beside the transcript'
+  complexity: medium
+  depends_on: [s20-camera-mirror, s20-voice-listen, s20-guest-allow]
+- id: s20-character-library
+  title: 'One library of characters per install; an assistant wears a character, not a receptionist'
+  complexity: high
+  depends_on: [s17-assistants-and-roles]
+- id: s20-characters-screen
+  title: 'The Characters screen: each assistant''s character, the library, expressions and voice preview'
+  complexity: medium
+  depends_on: [s20-character-library]
+- id: s20-give-to-assistant
+  title: 'Give a character to an assistant from the UI, with a side-by-side preview and an approval'
+  complexity: medium
+  depends_on: [s20-characters-screen]
+- id: s20-flayr-link
+  title: 'Link a Flayr account in one step with a device code'
+  complexity: high
+  depends_on: [s20-character-library]
+- id: s20-flayr-pick-import
+  title: 'Pick a Flayr character from a list, import it into the library, refresh it from the UI'
+  complexity: medium
+  depends_on: [s20-flayr-link, s20-characters-screen]
+- id: s20-flayr-new-character
+  title: '"Make a new one" opens Flayr and brings the new character back'
+  complexity: medium
+  depends_on: [s20-flayr-pick-import]
+- id: s20-rehearsal
+  title: 'The scripted room and Flayr walk of the ticket, then one real Meet check'
+  complexity: medium
+  depends_on: [s20-live-layout, s20-give-to-assistant, s20-flayr-new-character]
+grill:
+- challenge: 'A screenshot of the Chrome window holds every tile before any check.'
+  answer: 'The page composes the picture from allowed tiles only; unknown tiles are grey cards (G3).'
+- challenge: 'A guest can rename themselves to an allowed person, and captions mishear.'
+  answer: 'Allows are kept by Meet participant id; phrases matched by code; spoken allows confirmed aloud; stopping is loose (G1, G2).'
+- challenge: 'Pictures on the event stream would be stored and returned over the API and MCP.'
+  answer: 'Own media routes on the operator listener, in memory, latest frame only, with a written parity exclusion (G4).'
+- challenge: 'Assistants wear the character of a receptionist, not a character.'
+  answer: 'An install-wide character library; assistants point at a character id (G8).'
+- challenge: 'Self-hosted installs have no address Flayr can allowlist for return_to.'
+  answer: 'Device-code link with no return address; proposed D112 for storing its read-only key without the terminal is open (G9, G10).'
+deferred:
+- 'Reading guests'' video with a model (its own backlog item)'
+- 'Keeping pictures with the call record (would be approval-required and announced, D53)'
+- 'Hearing the room''s sound in the live view (decision 3)'
+- 'A room picture from the hosted bot or joinly (Zoom, Teams)'

@@ -63,23 +63,23 @@ export const answeringEnabled = (answers: Answers): boolean => answers[ANSWERS_E
 export function answersStep(ask?: AnswersAsk): CoreWizardStep {
   return {
     id: ANSWERS_STEP_ID,
-    title: "Answering callers' questions",
+    title: "May it answer callers' questions?",
     // No commands or "slug" in the first lines, and off framed as the usual choice (PANT-2746, f21, f28).
     help: [
-      'The receptionist can answer a question from facts you made public, such as opening hours, and',
-      'from nothing else. Off, it screens and takes messages as usual; most people start with it off.',
-      'For safety only a person at this computer can turn it on, so in a browser leave it off. You can',
-      'turn it on later, at the terminal: cardea settings rules set <short name> answers. Facts are',
-      'added from a file: cardea knowledge import <short name> <file>.',
+      'It can answer from facts you made public, such as opening hours, and from nothing else.',
+      'Off, it asks who is calling and takes messages; most people start with it off.',
+      'Only you can turn it on, at the terminal. In a browser, leave it off for now.',
+      'To turn it on later: cardea settings rules set <short name> answers',
+      'To add facts from a file: cardea knowledge import <short name> <file>',
       ...sayableLines(ask),
     ].join('\n'),
     fields: [
       {
         name: ANSWERS_ENABLED_KEY,
-        label: "May it answer callers' questions",
+        label: "Answer callers' questions?",
         kind: 'boolean',
         required: true,
-        labels: { yes: 'yes, from public entries only', no: 'no' },
+        labels: { yes: 'yes, from public facts only', no: 'no' },
         default: (ask?.rules?.sources.length ?? 0) > 0,
       },
     ],
@@ -92,23 +92,23 @@ export function answersRulesStep(ask?: AnswersAsk): CoreWizardStep {
   const sources = kept === undefined || kept.sources.length === 0 ? ANSWER_SOURCES : kept.sources;
   return {
     id: ANSWERS_RULES_STEP_ID,
-    title: 'What it may answer from',
+    title: 'What may it answer about?',
     help: [
-      `The kinds of entry it may answer from: ${ANSWER_SOURCES.join(', ')} (separate with ",").`,
-      'Phrases it must never say, whatever a caller asks (separate with ";"). A reply holding one is',
-      'replaced by a safe line before the caller hears it.',
+      'Tick the kinds of facts it may use.',
+      'You can also list words it must never say. Put ";" between them. A reply with one of them is swapped for a safe line.',
     ].join('\n'),
     fields: [
       {
         name: ANSWERS_SOURCES_KEY,
-        label: 'Answer from',
-        kind: 'text',
+        label: 'It may use',
+        kind: 'multi',
+        choices: [...ANSWER_SOURCES],
         required: true,
-        default: sources.join(', '),
+        default: sources.join(','),
       },
       {
         name: ANSWERS_NEVER_SAY_KEY,
-        label: 'Never say (separate with ";", none for an empty list)',
+        label: 'Never say (optional)',
         kind: 'text',
         required: false,
         ...(kept === undefined || kept.never_say.length === 0 ? {} : { default: kept.never_say.join('; ') }),

@@ -291,3 +291,43 @@ it('typing a calendar ID replaces primary, while Enter accepts it', async () => 
     expect(await answer).toBe(replacement || 'primary');
   }
 });
+
+describe('PANT-3395 tick boxes at the terminal', () => {
+  const ROLES: PlanField = {
+    name: 'roles',
+    label: 'Roles',
+    kind: 'multi',
+    required: true,
+    choices: ['front', 'sales', 'team'],
+    options: [
+      { value: 'front', label: 'Front desk', about: 'Answers everyone.' },
+      { value: 'sales', label: 'Sales', about: 'Listens to a pitch.' },
+      { value: 'team', label: 'Team assistant', about: 'Works for your own people.' },
+    ],
+    default: 'front',
+  };
+  const needsOne = (value: string | boolean) => (value === '' ? 'Tick at least one.' : undefined);
+
+  it('space ticks, Enter answers with the ticked ids, and each box says what it is', async () => {
+    const { prompter, screen, type } = terminal();
+    const answer = prompter.ask(ROLES, needsOne);
+    // Down to the second box, tick it, answer.
+    await type(['\u001b[B', ' ', '\r']);
+    expect(await answer).toBe('front,sales');
+    expect(screen.text).toContain('Front desk - Answers everyone.');
+  });
+
+  it('piped input takes numbers, Enter keeps the ticks and 0 is none', async () => {
+    const { prompter, screen } = piped(['', '1, 3', '9', '2', '0', '1', '0']);
+    expect(await prompter.ask(ROLES, needsOne)).toBe('front');
+    expect(await prompter.ask(ROLES, needsOne)).toBe('front,team');
+    // A number that is no box is named, and the question asked again.
+    expect(await prompter.ask(ROLES, needsOne)).toBe('sales');
+    expect(screen.text).toContain('Type numbers from 1 to 3.');
+    // None is refused where one is needed, and taken where it is not.
+    expect(await prompter.ask(ROLES, needsOne)).toBe('front');
+    expect(screen.text).toContain('Tick at least one.');
+    expect(await prompter.ask({ ...ROLES, required: false }, () => undefined)).toBe('');
+    expect(screen.text).toContain('1. [x] Front desk: Answers everyone.');
+  });
+});

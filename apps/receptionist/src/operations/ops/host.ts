@@ -3,13 +3,20 @@ import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { DIGITALOCEAN, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
-import { code, HETZNER, resourceId } from '../../adapters/host/hetzner.js';
-import { cubePlan, datacenterId, IONOS, location as ionosLocation } from '../../adapters/host/ionos.js';
-import { OVH, OVH_WALKTHROUGH, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
-import { instanceId, VULTR, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
+import { DIGITALOCEAN, digitaloceanDescriptor, doRegion, doSize, dropletId } from '../../adapters/host/digitalocean.js';
+import { code, HETZNER, hetznerDescriptor, resourceId } from '../../adapters/host/hetzner.js';
+import {
+  cubePlan,
+  datacenterId,
+  IONOS,
+  ionosDescriptor,
+  location as ionosLocation,
+} from '../../adapters/host/ionos.js';
+import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
+import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { OrderNotPlaced } from '../../contracts/host.js';
 import { rentSummary } from '../../where/rental.js';
+import { guideLines } from '../../wizard/guide.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -85,22 +92,24 @@ function field(provider: string) {
         ? vultrKey
         : doToken;
 }
+function hostDescriptor(provider: string) {
+  return provider === HETZNER
+    ? hetznerDescriptor
+    : provider === IONOS
+      ? ionosDescriptor
+      : provider === VULTR
+        ? vultrDescriptor
+        : provider === DIGITALOCEAN
+          ? digitaloceanDescriptor
+          : ovhDescriptor;
+}
 const protectedCall = {
   surfaces,
   scopes: ['admin'],
   class: 'approval_required',
   mutates: true,
   terminalSecrets: ({ provider }: { provider: string }) => fields(provider),
-  terminalHelp: ({ provider }: { provider: string }) =>
-    provider === HETZNER
-      ? 'Use a Hetzner project token. Cardea does not save it.'
-      : provider === IONOS
-        ? 'Use an IONOS Cloud API token with access to the contract. Cardea does not save it.'
-        : provider === VULTR
-          ? 'Use a Vultr API key from Account, API. Cardea does not save it.'
-          : provider === DIGITALOCEAN
-            ? 'Use a DigitalOcean personal access token with read and write scope (API, Tokens). Cardea does not save it.'
-            : OVH_WALKTHROUGH,
+  terminalHelp: ({ provider }: { provider: string }) => guideLines(hostDescriptor(provider)).join('\n'),
 } as const;
 
 function adapterFor(ctx: OperationContext, provider: string) {
@@ -128,12 +137,24 @@ function credential(ctx: OperationContext, provider: string, approve = true) {
     throw new OperationError(TYPE_THE_KEYS);
   return token;
 }
+/**
+ * Wrong, expired or under-permitted keys, or (to rent) no way to pay, found before anything is ordered or changed.
+ * Run before an approval is used up, so the same approval works again once the keys or payment are fixed (PANT-3392).
+ */
+async function checked(ctx: OperationContext, provider: string, need: 'rent' | 'inspect' | 'release') {
+  const token = credential(ctx, provider);
+  await call(async () => adapterFor(ctx, provider).check?.(need, token));
+  return token;
+}
 // Never return a provider response body or transport exception to a caller.
 async function call<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (error instanceof OperationError) throw error;
+    // Cardea's own sentence naming the step to redo, never the provider's words.
+    if (error instanceof OrderNotPlaced && error.tell !== undefined)
+      throw new OperationError(`Nothing was ordered or changed. ${error.tell}`);
     throw new OperationError(
       'The provider could not complete the request. Check the offer, permissions and order status before retrying.',
     );
@@ -203,6 +224,8 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     const rows = await ctx.services.listReceptionists(ctx.home);
     if (!rows.some((row) => row.slug === input.slug && row.state !== 'removing'))
       throw new OperationError('Choose an existing receptionist before renting.');
+    // Before the claim, so a key or payment problem leaves this approval to retry once it is fixed (PANT-3392).
+    await checked(ctx, input.provider, 'rent');
     // Claim before spending. A concurrent approval or lost checkout response must never buy twice.
     if (ctx.approvalId) {
       const marker = join(ctx.home, `host-order-${encodeURIComponent(ctx.approvalId)}`);
@@ -293,8 +316,10 @@ export const hostInspect: Operation<typeof target, typeof inspection> = {
     scriptable: false,
     describe: ({ service, provider }) => `Inspect ${provider} server ${service}.`,
   },
-  handler: (ctx, { service, provider }) =>
-    call(() => adapterFor(ctx, provider).inspect(service, credential(ctx, provider))),
+  handler: async (ctx, { service, provider }) => {
+    const token = await checked(ctx, provider, 'inspect');
+    return call(() => adapterFor(ctx, provider).inspect(service, token));
+  },
 };
 export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
   ...protectedCall,
@@ -319,8 +344,9 @@ export const hostRelease: Operation<typeof target, typeof releaseOutput> = {
     describe: ({ service, provider }) => `Terminate ${provider} server ${service}. Data on this server will be lost.`,
   },
   async handler(ctx, { service, provider }) {
+    const token = await checked(ctx, provider, 'release');
     const termination = await call(() =>
-      adapterFor(ctx, provider).release(service, credential(ctx, provider), ctx.secrets?.get('terminationToken')),
+      adapterFor(ctx, provider).release(service, token, ctx.secrets?.get('terminationToken')),
     );
     return {
       termination,

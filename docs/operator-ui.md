@@ -112,7 +112,7 @@ a computer, and a link to the install page. "Not now" puts it away in that brows
 The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
 offer into a "Add the Cardea app" button. Browsers install apps and allow notifications only in a secure
 context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
-install. For a phone, choose **Your phone** under **Where it runs** in setup.
+install. For a phone, choose **See Cardea on your phone** under **Where it runs** in setup.
 Use Tailscale or your own private HTTPS address with a certificate your phone trusts.
 Over plain http the page says so, shows no install button, and everything else works,
 including the in-page alert.
@@ -170,9 +170,11 @@ selected:
 | `handover` | `/live/<session>` (stays on screen until tapped) |
 | `booking` | `/calls/<id>` (until a bookings screen exists) |
 | `message` | `/messages/<id>` |
+| `notes` | `/calls/<id>` (the call's notes and action items are written) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`). On Live, a handover shows a note while the caller waits and another when nobody took
+`push.message`, `push.notes`). When a call's notes are written, the operator's own channels also get
+a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 
 ## Approvals
@@ -231,10 +233,10 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   it also prints that address for a phone and a QR code of the address only, never of the code: scan
   it, then type the code on the phone's sign-in screen. Without an address the printout is unchanged.
   On a brand-new install, `cardea setup browser` (PANT-3320) is the one command: it prepares the
-  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/settings/setup`
+  home with no receptionist, starts Cardea in that window, and prints `<address>/ui/start`
   with a code that reaches the install's receptionists (none yet). It runs only at a terminal, like
-  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the setup wizard once;
-  the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
+  `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the start page once, which
+  offers the setup chat ([setup-chat.md](setup-chat.md)) and the wizard; the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
   the receptionist list is read again on each move until one exists. Keys are still typed at a
   terminal, where the wizard shows the command.
   The screen posts `{code, device, remember}` as JSON to

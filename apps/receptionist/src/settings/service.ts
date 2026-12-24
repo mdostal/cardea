@@ -355,7 +355,12 @@ export interface SeedChoices {
    * The role the wizard set up (PANT-3336, D108): its audience and, unless it keeps the owner default (the
    * receptionist's own entries only), the knowledge levels it is granted. Both are protected (D41).
    */
-  role?: { audience: PersonaAudience; knowledge?: readonly string[] };
+  role?: {
+    audience: PersonaAudience;
+    knowledge?: readonly string[];
+    /** The shipped way of working of a ready-made role (`assistants/role-ways.ts`). */
+    way?: { purpose: string; playbook: string };
+  };
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -461,6 +466,11 @@ export function withChoices(
     if (choices.role.audience !== 'outside') {
       document = withPersona(document, { audience: choices.role.audience });
       rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.audience', to: choices.role.audience });
+    }
+    if (choices.role.way !== undefined) {
+      const { purpose, playbook } = choices.role.way;
+      document = withPersona(document, { purpose, playbook });
+      for (const key of ['persona.purpose', 'persona.playbook']) rows.push({ kind: SETTINGS_CHANGED, ...by, key });
     }
     if (choices.role.knowledge !== undefined) {
       document = { ...document, knowledge: { ...document.knowledge, levels: [...choices.role.knowledge] } };
@@ -956,7 +966,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     allowed: 'true or false',
     parse: bool,
     read: (document) => document.notices?.include_summary ?? false,
-    write: (document, value) => ({ ...document, notices: { include_summary: value } }),
+    write: (document, value) => ({ ...document, notices: { ...document.notices, include_summary: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
+  'notices.include_brief': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.notices?.include_brief ?? false,
+    write: (document, value) => ({ ...document, notices: { ...document.notices, include_brief: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
   // Turning it on lets a finished call or meeting send its contact to the contact book with no hold
@@ -1534,6 +1551,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
+/** Every fixed key `settings set` takes; the guides for AI agents are checked against it (skills.test.ts). */
+export const SETTING_KEYS: readonly string[] = Object.keys(SETTABLE);
+
 function improveRows(document: SettingsDocument): SettingsView['settings'] {
   const improve = improveOf(document);
   const list = (values: readonly string[]) => (values.length === 0 ? 'none' : values.join(' | '));
@@ -1713,6 +1733,7 @@ function view(
           value: segment,
         }))),
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
+    { setting: 'notices.include_brief', value: document.notices?.include_brief ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     { setting: 'contacts_sink.auto_send', value: document.contacts_sink?.auto_send ?? false },
     ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),

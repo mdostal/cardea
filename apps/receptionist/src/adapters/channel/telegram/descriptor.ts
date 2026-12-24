@@ -4,6 +4,7 @@ import type { DoctorFinding, Scope } from '@cardea/conversation';
 import { type ChannelContext, type MessageChannelDescriptor, resolveChannelSalt } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter } from '../../../contracts/index.js';
+import { telegramGuide } from '../../provider-guides.js';
 import {
   type ChatSdkTimers,
   createChatSdkChannel,
@@ -57,6 +58,7 @@ export function telegramChannelDescriptor(opts: TelegramDescriptorOptions = {}):
         receptionistOnly: true,
       },
     ],
+    guide: telegramGuide,
     wizardSteps: [TELEGRAM_WIZARD_STEP],
     async doctor(ctx) {
       const fix = `Run cardea channels connect ${ctx.scopeId} ${TELEGRAM_CHANNEL_ID}.`;

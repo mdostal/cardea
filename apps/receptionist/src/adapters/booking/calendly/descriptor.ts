@@ -1,5 +1,6 @@
 // The `booking.calendly` adapter descriptor (d4-booking-calendly, D16-D19, D45, D49).
 import type { AdapterDescriptor, WizardStep } from '@cardea/conversation';
+import { calendlyGuide } from '../../provider-guides.js';
 import { type CalendlyBookingLimits, createCalendlyBookingAdapter } from './adapter.js';
 import {
   BOOKING_CALENDLY_FREE_DAILY_LIMIT,
@@ -59,6 +60,7 @@ export function bookingCalendlyDescriptor(options: CalendlyBookingLimits = {}): 
     settingsVersion: 1,
     settingsSchema: BookingCalendlySettingsSchema,
     secrets: SECRETS,
+    guide: calendlyGuide('PERSONAL_ACCESS_TOKEN'),
     wizardSteps: [ACCOUNT_STEP],
     async doctor(ctx) {
       const hasToken = await ctx.hasSecret(BOOKING_CALENDLY_TOKEN_SECRET);

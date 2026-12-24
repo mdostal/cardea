@@ -29,10 +29,68 @@ function StateBadge({ state }: { state: string }) {
   ) : null;
 }
 
-export function CharacterPanel({ slug, state }: { slug: string; state: string }) {
+/** How often the live view asks for the camera copy; the meeting page makes one at most twice a second. */
+export const LIVE_CAMERA_POLL_MS = 500;
+
+/** Says where the picture comes from: the meeting's camera now, or the panel's own drawing. */
+function SourceLabel({ live }: { live: boolean }) {
+  return <span className="character-source">{live ? 'On camera now' : 'Drawn from its state'}</span>;
+}
+
+/**
+ * The latest copy of the meeting camera while `camera` says there is one (s20-camera-mirror); undefined
+ * otherwise. Held in state only: it is replaced by the next copy and never stored.
+ */
+function useLiveCamera(sessionId: string | undefined, camera: boolean, every: number): string | undefined {
+  const { client } = useServices();
+  const [frame, setFrame] = useState<string>();
+  useEffect(() => {
+    setFrame(undefined);
+    if (!camera || !sessionId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function next() {
+      try {
+        const src = await client.liveCamera(sessionId as string, signal);
+        if (signal.aborted) return;
+        setFrame(src ?? undefined);
+      } catch {
+        // A refused or broken copy leaves the drawing; the listener is not asked again for this view.
+        if (!signal.aborted) setFrame(undefined);
+        return;
+      }
+      timer = setTimeout(next, every);
+    }
+    void next();
+    return () => {
+      controller.abort();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [client, sessionId, camera, every]);
+  return frame;
+}
+
+export function CharacterPanel({
+  slug,
+  state,
+  sessionId,
+  camera = null,
+  pollMs = LIVE_CAMERA_POLL_MS,
+}: {
+  slug: string;
+  state: string;
+  /** The conversation whose meeting camera may be shown; absent for a panel with no live picture. */
+  sessionId?: string;
+  /** From the stream's `media.available`: whether the conversation has a camera copy now. */
+  camera?: boolean | null;
+  /** How often the camera copy is asked for; the live view slows it under reduced motion. */
+  pollMs?: number;
+}) {
   const { client } = useServices();
   const [gallery, setGallery] = useState<Gallery>();
   const [images, setImages] = useState(new Map<string, string>());
+  const live = useLiveCamera(sessionId, camera === true, pollMs);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -60,6 +118,15 @@ export function CharacterPanel({ slug, state }: { slug: string; state: string })
     load().catch(() => {});
     return () => controller.abort();
   }, [slug, client]);
+  if (live) {
+    return (
+      <div className="character-panel" data-state={state} data-source="camera">
+        <img src={live} alt="Character on camera now" />
+        <StateBadge state={state} />
+        <SourceLabel live />
+      </div>
+    );
+  }
   if (!gallery) return null;
   const frame = gallery.states.find((row) => row.state === state) ?? gallery.states.find((row) => row.state === 'idle');
   const background = gallery.background;
@@ -86,13 +153,14 @@ export function CharacterPanel({ slug, state }: { slug: string; state: string })
       const eyeSrc = eyeId ? images.get(eyeId) : undefined;
       const mouthSrc = mouthId ? images.get(mouthId) : undefined;
       return (
-        <div className="character-panel" data-state={state} style={{ backgroundColor: colour }}>
+        <div className="character-panel" data-state={state} data-source="drawing" style={{ backgroundColor: colour }}>
           {backdrop && <img className="backdrop" src={backdrop} alt="" />}
           <img className="layer-body" src={bodySrc} alt={`Character ${frame?.state ?? state}`} />
           {browSrc && <img className="layer-part" src={browSrc} alt="" />}
           {eyeSrc && <img className="layer-part" src={eyeSrc} alt="" />}
           {mouthSrc && <img className="layer-part" src={mouthSrc} alt="" />}
           <StateBadge state={state} />
+          <SourceLabel live={false} />
         </div>
       );
     }
@@ -101,10 +169,11 @@ export function CharacterPanel({ slug, state }: { slug: string; state: string })
   const src = frame && images.get(frame.image);
   if (!src || !frame) return null;
   return (
-    <div className="character-panel" data-state={state} style={{ backgroundColor: colour }}>
+    <div className="character-panel" data-state={state} data-source="drawing" style={{ backgroundColor: colour }}>
       {backdrop && <img className="backdrop" src={backdrop} alt="" />}
       <img key={frame.image} src={src} alt={`Character ${frame.state}`} />
       <StateBadge state={state} />
+      <SourceLabel live={false} />
     </div>
   );
 }
