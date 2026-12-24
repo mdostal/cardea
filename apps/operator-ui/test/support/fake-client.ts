@@ -31,10 +31,13 @@ export interface FakeOptions {
   liveVoice?: (
     sessionId: string,
     signal: AbortSignal,
-  ) => { type: string; body: ReadableStream<Uint8Array> } | null | Promise<{
-    type: string;
-    body: ReadableStream<Uint8Array>;
-  } | null>;
+  ) =>
+    | { type: string; body: ReadableStream<Uint8Array> }
+    | null
+    | Promise<{
+        type: string;
+        body: ReadableStream<Uint8Array>;
+      } | null>;
 }
 
 export function createFakeClient(

@@ -8,8 +8,8 @@
 // are alive at once. Names from the meeting are outside text: drawn as text, never as HTML.
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { OperationsClient } from '../api/client';
-import { useServices } from '../app/services';
 import { useMediaQuery } from '../app/media';
+import { useServices } from '../app/services';
 import { CharacterPanel, LIVE_CAMERA_POLL_MS } from './CharacterPanel';
 import type { SessionView } from './reduce';
 
@@ -108,7 +108,7 @@ function RoomBox({ view, open, every }: { view: SessionView; open: boolean; ever
         <p className="media-people">
           Shown:{' '}
           {allowed.map((name, i) => (
-            <span key={`${i}-${name.text}`} className="media-name">
+            <span key={name.text} className="media-name">
               {i > 0 ? ', ' : ''}
               {name.text}
             </span>
@@ -152,7 +152,8 @@ function playVoice(
         while (!stopped) {
           const { value, done } = await reader.read();
           if (done || stopped) break;
-          if (buffer.updating) await new Promise((resolve) => buffer.addEventListener('updateend', resolve, { once: true }));
+          if (buffer.updating)
+            await new Promise((resolve) => buffer.addEventListener('updateend', resolve, { once: true }));
           buffer.appendBuffer(value as Uint8Array<ArrayBuffer>);
         }
         if (!stopped && source.readyState === 'open' && !buffer.updating) source.endOfStream();

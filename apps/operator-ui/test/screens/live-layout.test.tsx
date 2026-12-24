@@ -86,7 +86,13 @@ it('S20.42 a name from the meeting is rendered as text, never as HTML', async ()
   push(services, [
     meeting,
     media(meeting, 1, true),
-    next(meeting, 2, 'room.allowed', { via: 'chat', notAllowed: 2 }, { name: { text: name, source: 'party', truncated: false } }),
+    next(
+      meeting,
+      2,
+      'room.allowed',
+      { via: 'chat', notAllowed: 2 },
+      { name: { text: name, source: 'party', truncated: false } },
+    ),
   ]);
 
   const room = screen.getByRole('region', { name: 'Meeting picture' });

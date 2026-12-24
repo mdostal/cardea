@@ -29,7 +29,8 @@ describe('what a signed-in browser may call', () => {
   it('reads the live picture and sound routes the list names, and no others (s20-live-layout)', () => {
     const read = new Set<string>();
     for (const source of Object.values(SOURCES)) {
-      for (const match of source.matchAll(/\/api\/live\/\$\{[^}]+\}\/([a-z]+)/g)) read.add(`/api/live/:session/${match[1]}`);
+      for (const match of source.matchAll(/\/api\/live\/\$\{[^}]+\}\/([a-z]+)/g))
+        read.add(`/api/live/:session/${match[1]}`);
     }
     expect([...read].sort()).toEqual([...BROWSER_LIVE_ROUTES].sort());
   });
