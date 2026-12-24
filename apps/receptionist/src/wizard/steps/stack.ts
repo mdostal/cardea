@@ -69,7 +69,7 @@ export type PieceHome = 'section' | 'stack' | 'deferred';
 
 export function pieceHome(capability: string, answers: Answers): PieceHome {
   if (capability === LLM_CAPABILITY && answers['where.models'] !== undefined)
-    return answers['where.models'] === 'later' ? 'deferred' : 'section';
+    return answers['where.models'] !== 'later' ? 'section' : choosesEachPiece(answers) ? 'stack' : 'deferred';
   const section = SECTION_PIECES[capability];
   if (section !== undefined && answers[`${section}.skip`] !== true) return 'section';
   if (choosesEachPiece(answers)) return 'stack';
@@ -157,7 +157,12 @@ export function stackRows(answers: Answers, available: (capability: string) => r
         recommendedLabel: named(recommended),
       };
       const section = SECTION_PIECES[piece.capability];
-      const from = section === undefined ? undefined : SETUP_CHOICES.find((choice) => choice.id === section)?.title;
+      const from =
+        piece.capability === LLM_CAPABILITY && answers['where.models'] !== undefined
+          ? 'Model and practice call'
+          : section === undefined
+            ? undefined
+            : SETUP_CHOICES.find((choice) => choice.id === section)?.title;
       const answer =
         piece.capability === STORAGE_PIECE ? answers[STORAGE_ADAPTER_KEY] : answers[`adapters.${piece.capability}`];
       const home = pieceHome(piece.capability, answers);

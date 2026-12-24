@@ -1,6 +1,7 @@
 // The finished page (PANT-3321): once the browser wizard has created a receptionist, the review gives way to a
 // page that says it is ready, lists the few commands an operator needs next, and offers to talk to it at once
 // (the "Try it now" conversation, PANT-3007). Every command is built from the receptionist's short name only.
+import { Button } from '../components/Button';
 import { TryIt } from './TryIt';
 
 export const FINISHED_TITLE = 'Your receptionist is ready';
@@ -30,6 +31,7 @@ export function finishedCommands(slug: string, browserVoice: boolean, next: stri
 }
 
 export interface FinishedProps {
+  again?: () => void;
   slug: string;
   browserVoice: boolean;
   /** The `next` command the create call answered with, if any. */
@@ -40,7 +42,7 @@ export interface FinishedProps {
   keyCommands?: readonly string[];
 }
 
-export function Finished({ slug, browserVoice, next, notes = [], keyCommands = [] }: FinishedProps) {
+export function Finished({ again, slug, browserVoice, next, notes = [], keyCommands = [] }: FinishedProps) {
   return (
     <section className="finished" aria-labelledby="finished-title">
       <h2 id="finished-title">{keyCommands.length > 0 ? KEYS_TITLE : FINISHED_TITLE}</h2>
@@ -73,6 +75,13 @@ export function Finished({ slug, browserVoice, next, notes = [], keyCommands = [
           {note}
         </p>
       ))}
+      {again ? (
+        <p>
+          <Button variant="secondary" onClick={again}>
+            Add another assistant or role
+          </Button>
+        </p>
+      ) : null}
       <TryIt slug={slug} startLabel={TALK_LABEL} />
     </section>
   );

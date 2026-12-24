@@ -70,7 +70,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'room_sound.choice': 'none',
       'room_sound.kinds': 'home,coffee_shop,traffic,music,office,call_centre',
       'room_sound.level_dbfs': '-30',
-      'character.mode': 'none',
+      'character.mode': 'auto',
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
     // A capability with no adapter is one line; then the lines of apply and verify.

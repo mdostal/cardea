@@ -12,6 +12,8 @@ import { monthlyCostLine } from '../costs.js';
 import { optionWords } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
+import { joinsMeetings } from './calendar.js';
+import { characterModeOf } from './character.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const IDENTITY_STEP_ID = 'identity';
@@ -464,6 +466,8 @@ export function reviewSections(
       ? 'none'
       : (titles.get(value) ?? TYPE_PRESETS.find((preset) => preset.id === value)?.title ?? value);
   const shown = (field: PlanField, value: AnswerValue): string => {
+    if (field.name === CHARACTER_MODE_KEY && value === 'auto')
+      return optionWords(field.name, characterModeOf(answers, joinsMeetings(answers)))?.label ?? 'Automatic';
     if (typeof value === 'boolean') return (value ? field.labels?.yes : field.labels?.no) ?? (value ? 'yes' : 'no');
     if (field.kind !== 'choice') return String(value);
     return (

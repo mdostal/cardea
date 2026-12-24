@@ -32,7 +32,7 @@ export const DEFAULT_PICTURE_NOTE =
  */
 export function characterModeOf(answers: Answers, joinsMeetings: boolean): string {
   const chosen = answers[CHARACTER_MODE_KEY];
-  if (typeof chosen === 'string' && chosen !== '') return chosen;
+  if (typeof chosen === 'string' && chosen !== '' && chosen !== 'auto') return chosen;
   return joinsMeetings ? CHARACTER_DEFAULT_MODE : CHARACTER_NONE_MODE;
 }
 
@@ -61,8 +61,9 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[], jo
         kind: 'choice',
         required: false,
         // A receptionist that joins meetings shows a picture unless the operator says none (PANT-2801).
-        default: joinsMeetings ? CHARACTER_DEFAULT_MODE : CHARACTER_NONE_MODE,
-        choices: [CHARACTER_NONE_MODE, CHARACTER_DEFAULT_MODE, 'folder', ...externalAdapters],
+        // The meeting decision follows this screen. Preserve its default unless the operator picks a picture or turns it off.
+        default: joinsMeetings ? CHARACTER_DEFAULT_MODE : 'auto',
+        choices: ['auto', CHARACTER_NONE_MODE, CHARACTER_DEFAULT_MODE, 'folder', ...externalAdapters],
       },
     ],
   };

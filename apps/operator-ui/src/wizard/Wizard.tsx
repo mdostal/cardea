@@ -79,7 +79,13 @@ const MAX_SKIPPED_STEPS = 60;
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
-export function Wizard({ slug, capability }: WizardProps) {
+export function Wizard(props: WizardProps) {
+  const [job, setJob] = useState(0);
+  // Start with no draft, history or protected values from the previous job.
+  return <SetupForm key={job} {...props} again={() => setJob(job + 1)} />;
+}
+
+function SetupForm({ slug, capability, again }: WizardProps & { again: () => void }) {
   const { client } = useServices();
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
@@ -425,6 +431,7 @@ export function Wizard({ slug, capability }: WizardProps) {
                     slug={text(answers.slug)}
                     browserVoice={answers['reach.browser_voice'] === true}
                     next={next}
+                    again={again}
                     notes={calendarNotes}
                     keyCommands={missingKeyCommands(plan?.protected_values ?? [])}
                   />

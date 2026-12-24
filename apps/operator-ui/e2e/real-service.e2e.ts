@@ -511,6 +511,8 @@ it('walks the assistant setup and rehearses a message before connecting services
     }
     await finished.waitFor();
     await capture('Finished');
+    await page.getByRole('button', { name: 'Add another assistant or role' }).click();
+    expect(await page.getByLabel('Name callers hear', { exact: true }).inputValue()).toBe('');
     expect(seen.slice(0, 13)).toEqual([
       'Your receptionist',
       'Assistants',

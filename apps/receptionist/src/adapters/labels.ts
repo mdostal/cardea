@@ -407,6 +407,10 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     random: { label: 'Pick at random', about: 'Choose one of the sounds you selected for each call or meeting.' },
   },
   'character.mode': {
+    auto: {
+      label: 'Use a picture only for meetings',
+      about: 'Show Cardea’s built-in character if you choose to join meetings later.',
+    },
     none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },
     default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
     folder: { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },

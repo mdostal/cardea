@@ -30,7 +30,9 @@ const characterField = (answers: Record<string, string | boolean>) =>
 
 describe('PANT-2801 the default character for a receptionist that joins meetings', { timeout: 120_000 }, () => {
   it('the character question defaults to the default character once the receptionist reads invitations', () => {
-    expect(characterField({ ...IDENTITY, 'reach.phone': false })?.default).toBe('none');
+    expect(characterField({ ...IDENTITY, 'reach.phone': false })?.default).toBe('auto');
+    expect(characterModeOf({ [CHARACTER_MODE_KEY]: 'auto' }, false)).toBe('none');
+    expect(characterModeOf({ [CHARACTER_MODE_KEY]: 'auto' }, true)).toBe('default');
     expect(characterField({ ...IDENTITY, ...MEETINGS })?.default).toBe('default');
     // Skipping the question is not choosing none.
     expect(characterModeOf({}, true)).toBe('default');
