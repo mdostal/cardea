@@ -298,6 +298,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
     // Home comes first after sign-in; the call controls live on the Live tab (PANT-3419).
+    await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor();
     await openScreen(page, 'Live');
     await page.getByRole('combobox').first().selectOption('studio');
     await controls(page).getByText('Take over: not available on this channel.').waitFor();

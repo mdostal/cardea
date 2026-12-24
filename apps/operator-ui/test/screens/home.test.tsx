@@ -128,6 +128,23 @@ describe('PANT-3419 Home', () => {
     expect(within(home).getByTestId('meetings-badge').textContent).toContain('1 booking waits for your yes');
   });
 
+  it('reads the waiting bookings once for the menu count and Home together, also on focus', async () => {
+    const fake = createFakeClient(
+      handlers({
+        'booking.list': () => done({ bookings: [booking('bk-1', 'requested')] }, {}),
+      } as unknown as Partial<Handlers>),
+    );
+    renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
+    await screen.findByRole('region', { name: 'Waiting for you' });
+    await screen.findAllByTestId('meetings-badge');
+    const reads = () => fake.calls.filter((call) => call.name === 'booking.list').length;
+    expect(reads()).toBe(1);
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(reads()).toBe(1);
+  });
+
   it('says so when nothing waits', async () => {
     renderApp({ path: '/home', services: fakeServices({ client: createFakeClient(handlers()).client }) });
     await screen.findByText('Nothing waits for you');

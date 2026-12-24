@@ -1,5 +1,5 @@
 // Held booking requests (PANT-3416): a time the assistant offered and the person picked, waiting for the
-// operator's yes. They show as a count on Meetings in the menu and first in the Inbox, so nobody misses one.
+// operator's yes. They show as a count on Home in the menu, on Home and under Approvals, so nobody misses one.
 // Both read `booking.list` for the selected receptionist and follow each other through one window event.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BookingRow, Untrusted } from '../api/operations';
@@ -24,44 +24,90 @@ export interface HeldRequests {
   reload(): Promise<void>;
 }
 
+type Read = { bookings: readonly BookingRow[]; untrusted: Untrusted };
+type Client = ReturnType<typeof useServices>['client'];
+
+/**
+ * One read of `booking.list` per receptionist, shared by every holder (the menu's count, Home, Approvals, the
+ * Inbox). The menu's count mounts again when the layout changes, and every holder listens for focus; reading once
+ * for all of them keeps the app under the operator listener's rate limit.
+ */
+interface Shared {
+  read: Read | null;
+  at: number;
+  pending: Promise<Read> | null;
+}
+const shared = new WeakMap<Client, Map<string, Shared>>();
+
+function entry(client: Client, slug: string): Shared {
+  let bySlug = shared.get(client);
+  if (!bySlug) shared.set(client, (bySlug = new Map()));
+  let found = bySlug.get(slug);
+  if (!found) bySlug.set(slug, (found = { read: null, at: 0, pending: null }));
+  return found;
+}
+
+/** The shared read, fresh within the refresh window unless `force`; one request in flight at a time. */
+function readHeld(client: Client, slug: string, force: boolean): Promise<Read> {
+  const it = entry(client, slug);
+  if (it.pending) return it.pending;
+  if (!force && it.read && Date.now() - it.at < REFRESH_MS) return Promise.resolve(it.read);
+  const pending = (async (): Promise<Read> => {
+    try {
+      const result = await client.call('booking.list', { slug, limit: MAX_PAGE });
+      if (result.kind !== 'done') return it.read ?? { bookings: [], untrusted: {} };
+      return { bookings: result.data.bookings, untrusted: result.untrusted };
+    } catch {
+      // No booking on this listener or no access: nothing is shown.
+      return { bookings: [], untrusted: {} };
+    }
+  })();
+  it.pending = pending;
+  void pending.then((read) => {
+    it.read = read;
+    it.at = Date.now();
+    it.pending = null;
+  });
+  return pending;
+}
+
 /** The selected receptionist's requests that wait for the operator's yes; empty when unreadable. */
 export function useHeldRequests(slug: string | null | undefined): HeldRequests {
   const { client } = useServices();
-  const [state, setState] = useState<{ bookings: readonly BookingRow[]; untrusted: Untrusted } | null>(null);
+  const [state, setState] = useState<Read | null>(() => (slug ? entry(client, slug).read : null));
   const latest = useRef(0);
 
-  const reload = useCallback(async () => {
-    const mine = ++latest.current;
-    if (!slug) return;
-    try {
-      const result = await client.call('booking.list', { slug, limit: MAX_PAGE });
-      if (mine !== latest.current || result.kind !== 'done') return;
-      setState({ bookings: result.data.bookings, untrusted: result.untrusted });
-    } catch {
-      // No booking on this listener or no access: nothing is shown.
-      if (mine === latest.current) setState({ bookings: [], untrusted: {} });
-    }
-  }, [client, slug]);
+  const load = useCallback(
+    async (force: boolean) => {
+      const mine = ++latest.current;
+      if (!slug) return;
+      const read = await readHeld(client, slug, force);
+      if (mine === latest.current) setState(read);
+    },
+    [client, slug],
+  );
+  const reload = useCallback(() => load(true), [load]);
 
   useEffect(() => {
-    setState(null);
-    void reload();
-    const again = () => void reload();
+    setState(slug ? entry(client, slug).read : null);
+    void load(false);
+    const again = () => void load(false);
+    const changed = () => void load(true);
     const visible = () => {
       if (document.visibilityState !== 'hidden') again();
     };
     const timer = setInterval(again, REFRESH_MS);
     window.addEventListener('focus', again);
-    window.addEventListener(BOOKINGS_CHANGED, again);
+    window.addEventListener(BOOKINGS_CHANGED, changed);
     document.addEventListener('visibilitychange', visible);
     return () => {
       latest.current++;
       clearInterval(timer);
       window.removeEventListener('focus', again);
-      window.removeEventListener(BOOKINGS_CHANGED, again);
+      window.removeEventListener(BOOKINGS_CHANGED, changed);
       document.removeEventListener('visibilitychange', visible);
     };
-  }, [reload]);
+  }, [client, slug, load]);
 
   const held = (state?.bookings ?? []).flatMap((booking, index) =>
     booking.state === 'requested' ? [{ booking, at: `bookings[${index}]` }] : [],
