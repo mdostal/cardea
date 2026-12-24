@@ -5,6 +5,7 @@ import { runTextChannel, type TextChannel } from '../../../channels/text/runner.
 import { emitSafely } from '../../../events/bus.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import type { GoogleLimits } from '../../calendar/google/tokens.js';
+import { googleClientGuide } from '../../provider-guides.js';
 import { gmailApi } from './api.js';
 import { gmailChannel, type MailApi, type MailboxContext } from './channel.js';
 import { GMAIL, GMAIL_GRANT, GmailSettings, gmailStep, type MailSettings } from './settings.js';
@@ -26,6 +27,7 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
     { name: GOOGLE_CLIENT_SECRET, purpose: 'Google Desktop client secret', required: true, receptionistOnly: true },
     { name: GMAIL_GRANT, purpose: 'Gmail permission granted in the terminal', required: true, receptionistOnly: true },
   ],
+  guide: googleClientGuide({ api: 'Gmail API', secretField: GOOGLE_CLIENT_SECRET }),
   wizardSteps: [gmailStep],
   async doctor(ctx) {
     const ready = (await ctx.hasSecret(GOOGLE_CLIENT_SECRET)) && (await ctx.hasSecret(GMAIL_GRANT));

@@ -15,6 +15,11 @@
 //                      inside while it has a phone number or serves guests on a text channel (PANT-3339).
 //   assistants.compare per role and assistant: calls, score, outcomes, length and hang-ups, and whether there
 //                      are enough calls to tell (PANT-3359)
+//   numbers.assistant  the assistant the receptionist's line names for its calls (PANT-3337)
+//   meetings.assistant the assistant one meeting's invitation names (PANT-3337)
+//
+// The line and meeting operations name one of the assistants the role allows; anything else is refused when
+// stored, and the call checks it again. Nothing a caller or an invitation's text says sets either.
 //
 // Storing or removing an assistant and the templates need install authority: a token limited to some
 // receptionists is refused (D10, D58). Such a token, like a browser session, reads only its own roles in
@@ -24,6 +29,7 @@
 import { z } from 'zod';
 import { publicReachRefusal } from '../../assistants/audience.js';
 import { COMPARE_MIN_CALLS, compareAssistants } from '../../assistants/compare.js';
+import { writeMeetingAssistant } from '../../assistants/meeting.js';
 import {
   ASSISTANT_CAPS,
   assistantNameField,
@@ -39,10 +45,12 @@ import {
 } from '../../assistants/model.js';
 import {
   AssistantsError,
+  checkAllowed,
   checkPairing,
   readAssistants,
   removeAssistant,
   writeAssistant,
+  writeLineAssistant,
   writePairing,
 } from '../../assistants/store.js';
 import { CharacterVoiceSchema } from '../../character/format.js';
@@ -52,6 +60,8 @@ import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { parseSlug } from '../../store/slug.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext } from '../types.js';
+import { slugField } from './fields.js';
+import { recordIdField } from './records.js';
 
 export const ROLES_ASSIGN = 'roles.assign';
 
@@ -515,6 +525,83 @@ export const assistantsCompareOperation: Operation<typeof compareInput, typeof c
   },
 };
 
+/** Exactly one of `assistant` and `clear`: naming one, or going back to the role's default. */
+const naming = {
+  assistant: assistantSlugField.optional(),
+  /** Back to the role's default assistant. */
+  clear: z.boolean().optional(),
+};
+const oneOf = (input: { assistant?: string | undefined; clear?: boolean | undefined }) =>
+  (input.assistant !== undefined) !== (input.clear === true);
+const oneOfMessage = { message: 'pass either an assistant or clear, not both' };
+
+const namedOutput = z.strictObject({
+  receptionist: z.string(),
+  /** The assistant named; null when the role's default answers. */
+  assistant: z.string().nullable(),
+});
+
+const lineInput = z.strictObject({ slug: slugField, ...naming }).refine(oneOf, oneOfMessage);
+
+export const numbersAssistantOperation: Operation<typeof lineInput, typeof namedOutput> = {
+  name: 'numbers.assistant',
+  description:
+    "Name the assistant that answers calls on a receptionist's line (its number), or clear it so the role's default answers. Only an assistant the role allows can be named; the call checks it again, and nothing a caller says changes it.",
+  input: lineInput,
+  output: namedOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, assistant }) =>
+      assistant === undefined
+        ? `Have calls on ${slug}'s line answered by its default assistant.`
+        : `Have calls on ${slug}'s line answered by assistant ${assistant}.`,
+    scriptable: true,
+  },
+  async handler(ctx, { slug, assistant }) {
+    await writeLineAssistant(ctx.home, slug, assistant ?? null).catch(refused);
+    return { receptionist: slug, assistant: assistant ?? null };
+  },
+};
+
+const meetingInput = z.strictObject({ slug: slugField, id: recordIdField, ...naming }).refine(oneOf, oneOfMessage);
+const meetingOutput = namedOutput.extend({ id: z.string() });
+
+export const meetingsAssistantOperation: Operation<typeof meetingInput, typeof meetingOutput> = {
+  name: 'meetings.assistant',
+  description:
+    "Name the assistant that answers in one coming meeting of a receptionist, or clear it so the role's default answers. Only an assistant the role allows can be named; it is checked again when the meeting is joined, and nothing in the invitation's text or said in the meeting changes it.",
+  input: meetingInput,
+  output: meetingOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, id, assistant }) =>
+      assistant === undefined
+        ? `Have ${slug}'s default assistant answer in meeting ${id}.`
+        : `Have assistant ${assistant} answer for ${slug} in meeting ${id}.`,
+    scriptable: true,
+  },
+  async handler(ctx, { slug, id, assistant }) {
+    if (assistant !== undefined) await checkAllowed(ctx.home, slug, assistant, 'a meeting').catch(refused);
+    const file = await openReceptionistFile(ctx.home, slug);
+    try {
+      if (!(await writeMeetingAssistant(file.store, id, assistant ?? null))) {
+        throw new OperationError(`${slug} has no meeting ${id}; copy the id from cardea meetings list ${slug}.`);
+      }
+    } finally {
+      await file.close();
+    }
+    return { receptionist: slug, id, assistant: assistant ?? null };
+  },
+};
+
 export const ASSISTANTS_OPERATIONS = [
   assistantsCompareOperation,
   assistantsListOperation,
@@ -523,4 +610,6 @@ export const ASSISTANTS_OPERATIONS = [
   rolesTemplatesOperation,
   rolesShowOperation,
   rolesAssignOperation,
+  numbersAssistantOperation,
+  meetingsAssistantOperation,
 ] as const;

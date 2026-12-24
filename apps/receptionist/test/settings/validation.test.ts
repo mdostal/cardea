@@ -17,7 +17,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'recording.audio_default, recording.per_call_override, recording.announce, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, ' +
         'retention.card_follows_transcripts, safety.rules_version, ' +
-        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
+        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
         'brain.model, brain.timeout_ms, brain.max_thoughts, improve.auto.examples, improve.auto.offer_wording, ' +
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
@@ -91,7 +91,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
     expect(level.code).toBe(1);
     expect(level.err).toBe('error: level must be basic or responding\n');
     expect((await h.run(['settings', 'set', 'studio', 'type', 'nonsense'])).err).toBe(
-      'error: type must be incoming-calls, full, internal-call-centre\n',
+      'error: type must be incoming-calls, full, internal-call-centre, cautious-screener\n',
     );
     expect((await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'maybe'])).err).toBe(
       'error: response_rules.may_respond must be true or false\n',
