@@ -195,6 +195,8 @@ function deferredGuide(
 
 /** The terminal command that sets the protected values of one capability. */
 function secretCommand(slug: string | undefined, capability: string): string {
+  // One model key serves the whole install.
+  if (capability === 'llm') return `${cardeaCommand()} setup model`;
   return `${cardeaCommand()} settings wizard ${slug ?? '<slug>'} ${capability}`;
 }
 

@@ -114,8 +114,9 @@ it('the review names no field by its key, and every key not set has its purpose 
     const label = keyLabel(value.field);
     const line = review.find((l) => l.startsWith(`${label.replace(/[?:]\s*$/, '')} (`) && l.endsWith(value.command));
     expect(line, value.field).toBeDefined();
-    expect(line).toContain('Setup finishes without it; until it is given, studio ');
-    expect(line).toContain('Type it in the terminal: cardea settings wizard studio ');
+    expect(line).toContain('Setup finishes without it; until it is given, ');
+
+    expect(line).toMatch(/Type it in the terminal: cardea (?:setup model$|settings wizard studio )/);
   }
   // The keys come first, with how many there are and where they are typed.
   expect(review[0]).toBe(`You can finish setup now and add keys later. Keys still needed: ${missing.length}.`);

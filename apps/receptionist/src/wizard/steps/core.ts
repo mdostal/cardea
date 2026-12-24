@@ -48,6 +48,8 @@ export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
 
 /** The command that gives a key left for later, at a terminal. */
 export function laterCommand(slug: unknown, capability: string): string {
+  // One key for the whole install: every role made in this run, and any made later, thinks with it.
+  if (capability === LLM_CAPABILITY) return 'cardea setup model';
   const named = typeof slug === 'string' && slug !== '' ? slug : '<slug>';
   return `cardea settings wizard ${named} ${capability}`;
 }
@@ -362,7 +364,7 @@ const KEY_PURPOSE: Readonly<Record<string, { for: string; without: string }>> = 
   },
   [VOICE_RUNTIME_CAPABILITY]: { for: 'lets it hear and speak on calls', without: 'answers no phone calls' },
   llm: {
-    for: 'lets the receptionist think and talk with the model you chose',
+    for: 'lets your assistants think and talk with the model you chose',
     without: 'cannot hold a conversation',
   },
   stt: { for: 'turns what callers say into text', without: 'cannot understand callers' },
@@ -438,7 +440,7 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
       adapter === 'numbers.twilio' || adapter === 'numbers.plivo'
         ? ' Find the account ID and secret token on your phone provider’s dashboard.'
         : '';
-    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
+    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${capability === LLM_CAPABILITY ? 'your assistants' : String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
   });
   const later = keysLeftForLater(answers);
   return [
