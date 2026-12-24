@@ -131,7 +131,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
   const choice = await chats.choice(ctx.home);
   if (choice === undefined) {
     throw new RefusedOperationError(
-      'Your assistants need a model to think with. Run cardea setup model at the terminal, then choose Create again.',
+      'Your assistants need a model to think with. Choose one on this page, or run cardea setup model at the terminal, then choose Create again.',
     );
   }
   const { draft } = given;

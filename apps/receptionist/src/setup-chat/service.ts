@@ -178,7 +178,7 @@ export function createSetupChats(deps: SetupChatsDeps): SetupChats {
       const choice = onlyWantsItDone(text) ? undefined : await installModel(home, deps.registry, deps.env);
       if (choice === undefined && !onlyWantsItDone(text)) {
         throw new SetupChatError(
-          `The chat needs a model before it can answer. Run ${SETUP_MODEL_COMMAND} at the terminal, or fill in the draft by hand.`,
+          `The chat needs a model before it can answer. Choose one on this page, run ${SETUP_MODEL_COMMAND} at the terminal, or fill in the draft by hand.`,
         );
       }
       busy.add(home);

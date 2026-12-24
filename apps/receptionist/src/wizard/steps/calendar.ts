@@ -178,7 +178,7 @@ export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string, opti
       'Use an address for the assistant, not your own. Cardea does not create a mailbox for it.',
       'If several share one mail account, give each its own, for example mail+front-desk@example.com.',
       'It always joins the meetings it books itself.',
-      ...(kept === undefined ? [] : ['Changing this needs your OK at the terminal.']),
+      ...(kept === undefined ? [] : ['Changing this needs your OK.']),
     ].join('\n'),
     fields: [
       {

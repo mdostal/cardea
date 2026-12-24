@@ -89,9 +89,11 @@ describe('UI.79 settings', () => {
     await user.clear(level);
     await user.type(level, 'responding');
     await user.click(within(row('level')).getByRole('button', { name: 'Ask for approval' }));
-    expect((await within(row('level')).findByText(new RegExp(WAITING))).textContent).toBe(`${WAITING}. Nothing changed yet.`);
+    expect((await within(row('level')).findByText(new RegExp(WAITING))).textContent).toBe(
+      `${WAITING}. Nothing changed yet.`,
+    );
     expect(row('level').querySelector('[data-approval]')?.getAttribute('data-approval')).toBe('ap-0002');
-    expect(within(row('level')).getByRole('link', { name: 'See approvals' }).getAttribute('href')).toBe('/approvals');
+    expect(await within(row('level')).findByRole('button', { name: 'Approve' })).toBeTruthy();
     expect(shown('level')).toBe('screening');
     expect(seen.filter((request) => request.name === 'settings.set').at(-1)?.body).toEqual({
       slug: SLUG,

@@ -96,10 +96,12 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
+What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`) and give the install's model its key (`POST /api/v1/ui/model`). Both take a `ui` token from the listener's own origin only.
+
 What a browser session can never do:
 
-- **Approve.** A change in the approval-required class answers `202` with a pending approval and changes nothing, whatever confirmation the request carries. `approvals.list` only reads; `cardea approve <id>` at a terminal is the only way to apply one.
-- **Take or return a secret.** `receptionist.add` and `settings.wizard` refuse a protected answer from a browser, inline or as a `_FILE` path, before it is used or stored. No operation returns one.
+- **Approve through an operation.** A change in the approval-required class answers `202` with a pending approval and changes nothing, whatever confirmation the request carries. It is applied by `cardea approve <id>` at a terminal or by the person's own click (above); what `terminalOnly` names, at a terminal only.
+- **Give an operation a secret, or read one.** `receptionist.add` and `settings.wizard` refuse a protected answer from a browser, inline or as a `_FILE` path, before it is used or stored. No operation returns one.
 - **Handle tokens.** `token.rotate` and every other `admin` operation answers `403` `approval_required`; the rest of the operations not listed above answer `403` `forbidden`.
 - **Leave the operator listener.** The public listener has none of these routes, and `/mcp` refuses a browser session.
 
@@ -455,7 +457,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `mcp` | Owns the stdio MCP transport process on stdin/stdout rather than an HTTP endpoint. | It is the MCP server entry point itself, not a tool inside an MCP session. |
 | `token show` | Prints or writes the operator credential; terminal-only so credentials never cross HTTP. | Prints a credential; a token must never pass through a model or MCP client context. |
 | `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
-| `approve` | Safety-critical approvals must be confirmed by a human at an interactive TTY (D41). | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
+| `approve` | A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route, D110); a client with an API token never does. | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
 | `refuse` | Turning a pending approval down is the same human decision, made at the same interactive TTY (D41). | An LLM or MCP client must never decide its own pending safety-critical change (D41). |
 | `talk --vouched` (a flag of `cardea talk`, not an operation) | Vouching for a typed caller opens that caller's memory card; only the operator at the terminal may, as for an approval (D41). No operation input takes a vouched identity, so `talk.start` refuses one. | A model client must never claim a verified identity for a caller: caller text could mislead it into reading or writing someone's memory (D38). |
 | `receptionist.release` (no CLI command, no MCP tool) | Not excluded there. It is the step `cardea receptionist remove` asks of the running service, which holds the live calls; it does nothing for a receptionist that is not already being removed. | It ends live calls; only an approved removal calls it, never an AI client. |

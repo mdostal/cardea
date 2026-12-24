@@ -161,7 +161,7 @@ export function BookingsSection({ slug }: { slug: string }) {
   const create = (meeting: NewMeetingInput) =>
     void run(async () => {
       const result = await client.call('booking.create', { slug, ...meeting });
-      if (result.kind !== 'done') return { tone: 'warn', text: 'The meeting is waiting for approval in the terminal.' };
+      if (result.kind !== 'done') return { tone: 'warn', text: 'The meeting is waiting for approval under Approvals.' };
       setCreating(false);
       return result.data.booking.state === 'booked'
         ? { tone: 'ok', text: 'Meeting booked; invitations sent.' }
