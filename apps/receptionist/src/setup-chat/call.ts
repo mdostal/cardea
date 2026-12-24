@@ -26,6 +26,9 @@ import type { SetupChat } from './store.js';
  */
 export const SETUP_CHAT_INTAKE = 'setup-chat';
 
+/** The page of the operator UI with the setup chat on it. */
+export const SETUP_CHAT_PAGE_PATH = '/ui/start/chat';
+
 /** Where the person sees the plan while they talk. */
 export const SETUP_PAGE = 'Tell me what you want, on the start page of Cardea in your browser';
 

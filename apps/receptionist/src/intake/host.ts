@@ -13,8 +13,7 @@ import { INTAKE_LIMITS, type IntakeSession } from './session.js';
 
 /** What the runtime hands the host for one interview. */
 export interface IntakeRun {
-  session: Pick<IntakeSession, 'mask' | 'opening' | 'model' | 'handler'> &
-    Partial<Pick<IntakeSession, 'waitingUntil'>>;
+  session: Pick<IntakeSession, 'mask' | 'opening' | 'model' | 'handler'> & Partial<Pick<IntakeSession, 'waitingUntil'>>;
   /** The rules, fixed lines and limits of another kind of interview (the setup chat, PANT-3394); the interview's own when left out. */
   rules?: TrustedRules;
   lines?: ScriptedLines;

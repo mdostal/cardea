@@ -58,8 +58,6 @@ import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrus
 import type { HomePath } from '../home/resolve.js';
 import { createIntakeSession, type IntakeSession } from '../intake/session.js';
 import { createIntakeStore } from '../intake/store.js';
-import { createSetupCall, SETUP_CHAT_INTAKE } from '../setup-chat/call.js';
-import { createSetupChats } from '../setup-chat/service.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
@@ -98,6 +96,8 @@ import {
   type TypeId,
 } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
+import { createSetupCall, SETUP_CHAT_INTAKE } from '../setup-chat/call.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
