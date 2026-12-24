@@ -1,5 +1,6 @@
 // UI.30: with the operator UI mounted, the routes that take no bearer token are exactly `/health`
-// (F3a's liveness probe), the UI shell and the pairing exchange, each listed with its reason. Every
+// (F3a's liveness probe), the UI shell, the pairing exchange and the Talk page voice socket (which
+// checks the browser session in its first message), each listed with its reason. Every
 // other route answers 401 without the header, and a token in a query string or a cookie does not count.
 import { describe, expect, it } from 'vitest';
 import { openOperatorRoutes, operatorRoutes } from '../../../src/http/operator.js';
@@ -18,7 +19,14 @@ describe('UI.30 route inventory', () => {
     await server.ready();
 
     const open = openOperatorRoutes(server);
-    expect(open.map((route) => route.url).sort()).toEqual(['/api/v1/ui/session', '/health', '/ui', '/ui/', '/ui/*']);
+    expect(open.map((route) => route.url).sort()).toEqual([
+      '/api/v1/ui/session',
+      '/api/v1/ui/voice',
+      '/health',
+      '/ui',
+      '/ui/',
+      '/ui/*',
+    ]);
     for (const route of open) expect(route.reason.length, route.url).toBeGreaterThan(20);
 
     const routes = operatorRoutes(server);
@@ -35,6 +43,7 @@ describe('UI.30 route inventory', () => {
       { method: 'POST', url: '/api/v1/ui/key' },
       { method: 'POST', url: '/api/v1/ui/model' },
       { method: 'POST', url: '/api/v1/ui/session' },
+      { method: 'GET', url: '/api/v1/ui/voice' },
       { method: 'GET', url: '/health' },
       { method: 'GET', url: '/ui' },
       { method: 'GET', url: '/ui/' },

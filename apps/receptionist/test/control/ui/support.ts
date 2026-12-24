@@ -88,6 +88,7 @@ export function uiServer(
     clock?: () => number;
     env?: Record<string, string>;
     fetch?: typeof globalThis.fetch;
+    voice?: OperatorUiOptions['voice'];
   } = {},
 ): FastifyInstance {
   return track(
@@ -117,6 +118,7 @@ export function uiServer(
         audit: (kind) => recordUiAudit(home, kind),
         ...(opts.dist === undefined ? {} : { dist: opts.dist }),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+        ...(opts.voice === undefined ? {} : { voice: opts.voice }),
       }),
     }),
   );
