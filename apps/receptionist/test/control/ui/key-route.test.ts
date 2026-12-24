@@ -11,6 +11,10 @@ import { createTerminalApprovals } from '../../../src/control/approvals/terminal
 import { KEY_ROUTE } from '../../../src/control/ui/person-route.js';
 import type { HomePath } from '../../../src/home/resolve.js';
 import { operations } from '../../../src/operations/index.js';
+import { readSettings, writeSettings } from '../../../src/settings/service.js';
+import { ReceptionistStores } from '../../../src/store/receptionist-store.js';
+import type { Slug } from '../../../src/store/slug.js';
+import { openSystemStore } from '../../../src/store/system-store.js';
 import { cardea } from '../../cli/helpers.js';
 import { captureLogger } from '../../http/support.js';
 import { exchange, initialised, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
@@ -191,4 +195,33 @@ it('a change of carrier in Settings takes the new key with its approval, and sto
   expect(approved.statusCode, approved.body).toBe(200);
   expect(await stored(home)).toBe(GOOD);
   for (const text of [shown.body, approved.body, JSON.stringify(lines)]) expect(text).not.toContain(GOOD);
+});
+
+it('browser voice held beside the phone takes its speech key here (PANT-3415)', async () => {
+  const home = await initialised();
+  const system = await openSystemStore(home);
+  const stores = new ReceptionistStores(home, system);
+  try {
+    const db = await stores.get('studio' as Slug);
+    const { document } = await readSettings(db);
+    const local_voice = { version: 1, enabled: true, adapter: 'voice_runtime.livekit', settings: {} };
+    await writeSettings(db, { ...document, response_rules: { ...document.response_rules, local_voice } });
+  } finally {
+    await stores.closeAll();
+    await system.close();
+  }
+  const { log, lines } = captureLogger();
+  // The fake provider stands in for OpenAI's own check of the key.
+  const app = uiServer(home, { log, fetch: provider });
+  const { token } = await signIn(app, home);
+  const ask = { receptionist: 'studio', adapter: 'voice_runtime.livekit' };
+  const asked = await poster(app)(token, ask);
+  expect(asked.statusCode, asked.body).toBe(200);
+  expect((asked.json().keys as { name: string }[]).map((field) => field.name)).toEqual(['OPENAI_API_KEY']);
+  const given = await poster(app)(token, { ...ask, keys: { OPENAI_API_KEY: GOOD } });
+  expect(given.statusCode, given.body).toBe(200);
+  expect(given.json()).toEqual({ stored: true, checked: true });
+  const read = createLocalSecretBackend({ home, env: {} });
+  expect(await read.read(secretKey('studio', 'voice_runtime.livekit', 'OPENAI_API_KEY'))).toBe(GOOD);
+  expect(JSON.stringify(lines) + given.body).not.toContain(GOOD);
 });

@@ -2,9 +2,10 @@
 // operator service on the same host as every channel. The operator plays the caller, so what they
 // type is a party turn with no extra trust, and the replies are model text: they are published as
 // events and returned only as marked untrusted data (D41). A forward is simulated, as on the console.
-// `talk.voice` says only whether local voice is set up; the voice page's link carries a one-time
-// token, so no operation ever returns it.
+// `talk.voice` says only whether local voice runs and, when not, what it needs; the voice page's
+// link carries a one-time token, so no operation ever returns it.
 import { z } from 'zod';
+import { VOICE_MISSING } from '../../channels/local/types.js';
 import { untrusted } from '../../control/untrusted.js';
 import { RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type TalkOutcome, type TalkSessions } from '../types.js';
@@ -147,8 +148,10 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
 
 const voiceInput = z.strictObject({ slug: slugField });
 const voiceOutput = z.strictObject({
-  /** True when local voice is set up; its page opens from the link `cardea start` prints on this computer. */
+  /** True when local voice runs for the receptionist: the Talk page talks to it by voice. */
   configured: z.boolean(),
+  /** While it does not run, what it still needs: the voice runtime, a ready receptionist, the speech key, or a start. */
+  missing: z.enum(VOICE_MISSING).optional(),
 });
 
 export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput> = {
@@ -162,6 +165,9 @@ export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput
   mutates: false,
   async handler(ctx, { slug }) {
     const talk = ctx.services.talk;
-    return { configured: talk === undefined ? false : await talk.voiceConfigured(ctx.home, slug) };
+    if (talk === undefined) return { configured: false };
+    if (await talk.voiceConfigured(ctx.home, slug)) return { configured: true };
+    const missing = await talk.voiceMissing?.(ctx.home, slug);
+    return { configured: false, ...(missing === undefined ? {} : { missing }) };
   },
 };

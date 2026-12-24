@@ -1842,6 +1842,19 @@ textarea.field {
   width: auto;
 }
 
+/* Talk: Start and Talk by voice side by side; the live voice line with its End (PANT-3415). */
+.talk-start,
+.talk-voice-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.talk-voice-setup {
+  margin-top: var(--space-2);
+}
+
 /* A yes or no is worded to follow its question at the terminal; as a choice of its own it starts with a capital. */
 .step-form [data-kind="boolean"] .opt-text > span:first-child {
   display: block;

@@ -63,7 +63,7 @@ export interface LiveRemovalAccess {
 }
 
 export type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../calls/records.js';
-export type { TalkOutcome, TalkSessions, TalkTurn } from '../channels/local/types.js';
+export type { TalkOutcome, TalkSessions, TalkTurn, VoiceMissing } from '../channels/local/types.js';
 export { OPERATION_SCOPES, type OperationScope } from './scopes.js';
 
 /** The surface a call came through. */

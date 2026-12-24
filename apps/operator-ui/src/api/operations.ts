@@ -330,6 +330,9 @@ export interface SettingChange {
  * How a test conversation on the talk page ended, as `talk.say` and `talk.end` return it. A forward
  * is simulated: `target_label` is the configured target's label, never a number.
  */
+/** What a receptionist lacks for voice on the Talk page (PANT-3415). */
+export type VoiceMissing = 'voice_runtime' | 'receptionist' | 'speech_key' | 'not_running';
+
 export type TalkOutcome =
   | {
       kind: 'forwarded';
@@ -1445,7 +1448,7 @@ export interface Operations {
     output: { session_id: string; outcome: TalkOutcome | null };
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
-  'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+  'talk.voice': { input: { slug: string }; output: { configured: boolean; missing?: VoiceMissing } };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };
