@@ -124,6 +124,11 @@ export interface CommandArgumentSpec {
   read?: 'text-file' | 'yaml-input';
   /** Maximum file size in bytes when `read` is `text-file` (default 4 MB). */
   maxBytes?: number;
+  /**
+   * Picks the input field from the value typed, for an argument that names one of two things
+   * (e.g. a character id or a receptionist's slug); `field` is used for labels.
+   */
+  fieldFor?: (value: string) => string;
 }
 
 /** An input field read from an option, e.g. `--brand <name>`. */
@@ -278,7 +283,8 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
           }
           return;
         }
-        input[arg.field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i], arg.maxBytes) : args[i];
+        const field = arg.fieldFor === undefined ? arg.field : arg.fieldFor(String(args[i]));
+        input[field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i], arg.maxBytes) : args[i];
       });
       for (const { option, field, read } of options) {
         const value = opts[option.attributeName() as keyof typeof opts];

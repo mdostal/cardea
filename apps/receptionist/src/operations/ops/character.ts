@@ -334,9 +334,7 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
   confirm: {
     required: () => true,
     describe: ({ id, slug }) =>
-      id === undefined
-        ? `Remove the installed character from ${slug}.`
-        : `Remove character ${id} from the library.`,
+      id === undefined ? `Remove the installed character from ${slug}.` : `Remove character ${id} from the library.`,
     scriptable: false,
   },
   async handler(ctx, { id, slug }) {
