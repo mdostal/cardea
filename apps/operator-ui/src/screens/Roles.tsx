@@ -51,7 +51,10 @@ function draftOf(pairing: RolePairing): Draft {
 }
 
 /** The assistants that would answer both outside and inside after this change (mirrors the server's check). */
-export function wallCrossings(next: Pick<RolePairing, 'role' | 'audience' | 'default_assistant' | 'allowed'>, all: readonly RolePairing[]): string[] {
+export function wallCrossings(
+  next: Pick<RolePairing, 'role' | 'audience' | 'default_assistant' | 'allowed'>,
+  all: readonly RolePairing[],
+): string[] {
   const holders = new Map<string, Set<string>>();
   for (const pairing of [...all.filter((p) => p.role !== next.role), next]) {
     for (const assistant of new Set([pairing.default_assistant, ...pairing.allowed])) {
@@ -70,7 +73,8 @@ export function wallWarning(role: string, crossings: readonly string[]): string 
 /** The input to send, or why it cannot be sent yet. */
 export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssignInput } | { problem: string } {
   if (draft.ticked.length === 0) return { problem: 'Tick at least one assistant.' };
-  if (!draft.ticked.includes(draft.defaultAssistant)) return { problem: 'Choose the default among the ticked assistants.' };
+  if (!draft.ticked.includes(draft.defaultAssistant))
+    return { problem: 'Choose the default among the ticked assistants.' };
   const allowed = draft.ticked.filter((a) => a !== draft.defaultAssistant);
   const input: RoleAssignInput = {
     role: role.role,
@@ -181,7 +185,8 @@ export function Roles() {
     if (!draft) return;
     const ticked = on ? [...draft.ticked, assistant] : draft.ticked.filter((a) => a !== assistant);
     const defaultAssistant = ticked.includes(draft.defaultAssistant) ? draft.defaultAssistant : (ticked[0] ?? '');
-    const weights = on && draft.weights[assistant] === undefined ? { ...draft.weights, [assistant]: '1' } : draft.weights;
+    const weights =
+      on && draft.weights[assistant] === undefined ? { ...draft.weights, [assistant]: '1' } : draft.weights;
     update({ ticked, defaultAssistant, weights });
   };
 
@@ -215,9 +220,7 @@ export function Roles() {
             void send();
           }}
         >
-          <p className="small">
-            Answers for {role.audience === 'inside' ? 'the team only' : 'people outside'}.
-          </p>
+          <p className="small">Answers for {role.audience === 'inside' ? 'the team only' : 'people outside'}.</p>
 
           <fieldset className="stack">
             <legend>Assistants</legend>

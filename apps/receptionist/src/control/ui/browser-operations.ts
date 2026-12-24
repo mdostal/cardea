@@ -140,7 +140,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'contacts.card.set': 'run',
   'contacts.card.remove': 'run',
   // Contact levels list (D55, D58, D68): people waiting at each level.
-  'contacts.levels.list': 'run',  // The Roles screen (PANT-3388): each role's assistants, one or a weighted mix, and how each does. A browser
+  'contacts.levels.list': 'run',
+  // The Roles screen (PANT-3388): each role's assistants, one or a weighted mix, and how each does. A browser
   // only asks for a pairing change, always as a pending approval, and only for its own roles.
   'assistants.list': 'run',
   'roles.show': 'run',

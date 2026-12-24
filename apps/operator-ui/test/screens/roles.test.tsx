@@ -43,8 +43,18 @@ function roleHandlers(extra: Handlers = {}): Handlers {
       data: {
         assistants: [
           { slug: 'ada', derived: false, character_of: null, roles: [] },
-          { slug: SLUG, derived: true, character_of: SLUG, roles: [{ role: SLUG, audience: 'outside', default: true }] },
-          { slug: 'ops', derived: false, character_of: null, roles: [{ role: 'team-desk', audience: 'inside', default: true }] },
+          {
+            slug: SLUG,
+            derived: true,
+            character_of: SLUG,
+            roles: [{ role: SLUG, audience: 'outside', default: true }],
+          },
+          {
+            slug: 'ops',
+            derived: false,
+            character_of: null,
+            roles: [{ role: 'team-desk', audience: 'inside', default: true }],
+          },
         ],
       },
       untrusted: {
