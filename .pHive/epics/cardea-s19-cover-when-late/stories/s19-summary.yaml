@@ -1,7 +1,7 @@
 id: s19-summary
 epic: cardea-s19-cover-when-late
 title: 'After the meeting: who hosted which part, what was agreed, what waits for the operator'
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on:
@@ -9,6 +9,10 @@ depends_on:
 wave: S19-W5
 action_id: S19-60
 ticket: PANT-3370
+proof:
+- apps/receptionist/test/meetings/cover/summary.test.ts
+- apps/receptionist/test/control/call-untrusted.test.ts
+- apps/operator-ui/test/screens/call-detail.test.tsx
 description: |
   WHAT. A covered meeting's record carries a summary in parts.
   WHY. The operator asked for it, and meetings have no summary today.

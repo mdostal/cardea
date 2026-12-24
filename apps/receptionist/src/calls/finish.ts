@@ -34,6 +34,8 @@ import { type SummaryDeps, summarise, withFollowUps } from './summary.js';
 
 export interface FinishDeps {
   summary: SummaryDeps;
+  /** A channel may supply its own post-call record. Undefined uses the ordinary call summary. */
+  recordSummary?(deps: SummaryDeps, endedAt: string): Promise<string | undefined>;
   sink: OutcomeSink;
   /** The receptionist's memory; when absent nothing is remembered. */
   memory?: MemoryCapability;
@@ -159,13 +161,15 @@ export async function finishCall(
   );
   const endedAt = deps.now();
   const followUps = conversation.thoughts ? await followUpsOf(conversation) : [];
-  const summary = withFollowUps(
-    await summarise(deps.summary, {
-      history: conversation.state().history,
-      message: mapped.message,
-    }),
-    followUps,
-  );
+  const summary =
+    (await deps.recordSummary?.(deps.summary, endedAt)) ??
+    withFollowUps(
+      await summarise(deps.summary, {
+        history: conversation.state().history,
+        message: mapped.message,
+      }),
+      followUps,
+    );
 
   let outcome = mapped.outcome;
   const endedWhy = how.by !== 'operator_ended' && outcome.kind === 'ended' ? deps.endedWhy?.() : undefined;

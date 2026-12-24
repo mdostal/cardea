@@ -36,6 +36,7 @@ import { type OperatorPresence, operatorPresence } from '../meetings/cover/prese
 import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore } from '../meetings/cover/store.js';
+import { coverSummary } from '../meetings/cover/summary.js';
 import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
@@ -623,7 +624,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           })
         : undefined;
     const stance = presence ? 'meeting' : settings.stance;
-    // The operator's name as it says it in the room while it covers (s19-step-in), as the ask says it.
+    const timeZone = document.booking?.time_zone ?? machineTimeZone();
+    const summary = coverSummary(timeZone);
+    // The operator name used in the room and in the ask.
     const coverSpoken = settings.cover.operator_spoken_name ?? settings.cover.operator_names[0] ?? answersFor;
     const offers = new Set<string>();
     const researchOverride = intake === undefined ? await readMeetingResearch(store, id) : undefined;
@@ -643,7 +646,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       operatorAttends: expected?.operatorAttends === true,
       languages: meetingLanguages(translationOf(document)),
       // Cover for me (s19-step-in): it can step in and host; somebody in the room can stop that.
-      ...(presence ? { cover: { spokenName: coverSpoken, agenda, stopped: () => void asking?.stopHosting() } } : {}),
+      ...(presence
+        ? { cover: { summary, spokenName: coverSpoken, agenda, stopped: () => void asking?.stopHosting() } }
+        : {}),
     });
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     let findings: Promise<CallResearch | undefined> | undefined;
@@ -696,6 +701,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             ...(assistant === undefined ? {} : { assistant }),
             ...(assistantFrom === 'mix' || assistantFrom === 'returning' ? { assistantFrom } : {}),
             meeting: {
+              ...(presence && { recordSummary: summary.finish }),
               offers: (tool, on) => {
                 if (on) offers.add(tool);
                 else offers.delete(tool);
@@ -774,10 +780,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           afterMinutes: effective.after_minutes,
           ...(said === undefined ? {} : { said }),
           ...(title === undefined ? {} : { title: oneLine(title) }),
-          timeZone: document.booking?.time_zone ?? machineTimeZone(),
+          timeZone,
           spokenName: coverSpoken,
           clock,
-          publish: (event) => live.bus.publishCover({ scopeId: slug, ...event }),
+          publish: (event) => {
+            summary.event(event.data, clock.now());
+            live.bus.publishCover({ scopeId: slug, ...event });
+          },
           push: async (meetingId) => deps.push?.(slug, meetingId),
           notify: async (text) => deps.notify?.(slug, text),
           link: (meetingId) => deps.coverLink?.(slug, meetingId),

@@ -6,13 +6,24 @@
 //   page of this listener; an API token, the operator token and MCP are refused;
 // - an approval is applied through the same port as `cardea approve`, with the session as the approver;
 // - what `terminalOnly` names still waits for the terminal, whoever asks;
-// - a key arrives in the request body, goes to the secret store, and is in no answer, log line or audit row.
+// - a key arrives in the request body, goes to the secret store, and is in no answer, log line or audit row;
+// - Gmail's grant (PANT-3413) is Google's consent in this same browser: the person is sent to Google, Google sends
+//   them back to GOOGLE_RETURN_ROUTE with a code and the `state` only this session was given, and the code is traded
+//   here with the PKCE verifier that never left this process. The code and the tokens are in no answer or log line.
 import { randomBytes } from 'node:crypto';
 import type { Registry } from '@cardea/conversation';
 import { Secret } from '@cardea/conversation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { GMAIL } from '../../adapters/channel/gmail/settings.js';
+import { redeemGrant } from '../../adapters/calendar/google/grant.js';
+import { GOOGLE_CLIENT_SECRET } from '../../adapters/calendar/google/settings.js';
+import {
+  GMAIL,
+  GMAIL_CLIENT_ID,
+  GMAIL_GRANT,
+  GMAIL_SCOPES,
+  GmailSettings,
+} from '../../adapters/channel/gmail/settings.js';
 import { FLAYR } from '../../adapters/character/flayr.js';
 import {
   type FlayrLinkClock,
@@ -27,7 +38,7 @@ import { callerOf } from '../../http/auth.js';
 import { slugField } from '../../operations/ops/fields.js';
 import { assertReceptionistAllowed, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
-import { meetingsOf } from '../../settings/schema.js';
+import { connectionKey, meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
 import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
@@ -39,9 +50,16 @@ import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from '../../wizard/steps/r
 import { apiError } from '../api/errors.js';
 import type { PendingApproval } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
-import { isSameOrigin, type OriginPolicy } from '../guards.js';
+import { isSameOrigin, type OriginPolicy, validatedHost } from '../guards.js';
 import { buildUntrustedEnvelope } from '../untrusted.js';
 import { BROWSER_OPERATIONS } from './browser-operations.js';
+import {
+  createConsents,
+  GOOGLE_RETURN_ROUTE,
+  isLoopbackRedirect,
+  RETURN_HEADERS,
+  returnPage,
+} from './google-consent.js';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
@@ -94,12 +112,29 @@ export function terminalOnly(op: AnyOperation | undefined, input: unknown, servi
 
 /**
  * True when the keys an operation asks at the terminal may be typed in the page instead, as part of approving
- * (PANT-3412): a channel's keys, except Gmail's, whose grant opens a browser on the machine that runs Cardea.
+ * (PANT-3412): a channel's keys. Gmail's too (PANT-3413): its grant is Google's consent in this same browser.
  */
 function keysTypedHere(op: AnyOperation, input: unknown): boolean {
   const { adapter } = input as { adapter?: unknown };
-  return op.name === 'channels.connect' && typeof adapter === 'string' && adapter !== GMAIL;
+  return op.name === 'channels.connect' && typeof adapter === 'string';
 }
+
+/** True for a pending `channels.connect` of Gmail, whose approval sends the person to Google's consent. */
+function isGmailConnect(
+  op: AnyOperation,
+  input: unknown,
+): input is { slug: string; adapter: string; account?: string; settings?: Record<string, unknown> } {
+  return op.name === 'channels.connect' && (input as { adapter?: unknown }).adapter === GMAIL;
+}
+
+/** The box for the Google client id, when the change does not name one: not secret, typed with the secret. */
+const CLIENT_ID_FIELD: KeyField = {
+  name: GMAIL_CLIENT_ID,
+  label: 'Google client id',
+  required: true,
+  about: 'Not secret: the client id of your Google app, ending in .apps.googleusercontent.com.',
+  looks_like: '1234-abcd.apps.googleusercontent.com',
+};
 
 /** The keys an approval may carry, typed by the person who approves it; each name as the operation expects it. */
 const approvalKeysField = z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/), keyValue);
@@ -113,6 +148,8 @@ const approvalBody = z.union([
     id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
     decision: z.literal('approve'),
     keys: approvalKeysField.optional(),
+    /** Gmail from an address that is not 127.0.0.1: the person says they registered the return address. */
+    registered: z.literal(true).optional(),
   }),
 ]);
 
@@ -196,7 +233,12 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   const deciding = new Set<string>();
   /** The install's one Flayr link in progress; a new start stops the one before. Holds no key. */
   let flayrLink: { id: string; state: FlayrLinkState; stop: AbortController } | undefined;
-  app.addHook('onClose', async () => flayrLink?.stop.abort());
+  /** Google consents waiting for the person to come back (PANT-3413); in memory only, ten minutes each. */
+  const consents = createConsents();
+  app.addHook('onClose', async () => {
+    flayrLink?.stop.abort();
+    consents.clear();
+  });
 
   /** The signed-in browser session that may change things, or `undefined` once the refusal was sent. */
   function person(request: FastifyRequest, reply: FastifyReply) {
@@ -242,7 +284,9 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (op.name === 'channels.connect' && keysTypedHere(op, given)) {
       const adapter = registry.get(String(given.adapter));
       const declared = new Set((op.terminalSecrets?.(given, services) ?? []).map((field) => field.name));
-      return adapter === undefined ? [] : keyFieldsOf(adapter).filter((field) => declared.has(field.name));
+      const fields = adapter === undefined ? [] : keyFieldsOf(adapter).filter((field) => declared.has(field.name));
+      const named = (given.settings as Record<string, unknown> | undefined)?.client_id;
+      return isGmailConnect(op, given) && named === undefined ? [CLIENT_ID_FIELD, ...fields] : fields;
     }
     if (op.name !== 'settings.wizard') return [];
     const capability = given.capability;
@@ -280,12 +324,14 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
     if (decision === 'show') {
       const only = terminalOnly(op, input, services);
+      const consent = !only && isGmailConnect(op, input) ? googleReturn(request, id) : undefined;
       return {
         summary: pending.summary,
         details: only ? [] : (op.approvalDetails?.(op.input.parse(input) as never) ?? []),
         terminal_only: only,
         // Boxes only, never a value: a key typed here goes with Approve and is not kept with the request.
         keys: only ? [] : await approvalKeys(op, input),
+        ...(consent === undefined ? {} : { google_consent: consent }),
       };
     }
     if (deciding.has(id)) return apiError(reply, 'invalid_input', 'This is being applied now.');
@@ -304,6 +350,15 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       const missing = asked.find((field) => field.required && !typed.some(([name]) => name === field.name));
       if (missing !== undefined) return apiError(reply, 'invalid_input', `Type the ${missing.label} first.`);
       const secrets = new Map(typed.map(([name, value]) => [name, Secret.of(value)] as const));
+      if (isGmailConnect(op, input) && !(await connected(input))) {
+        return startGmailConsent(request, reply, {
+          id,
+          callerId: caller.id,
+          input,
+          secrets,
+          registered: body.data.decision === 'approve' && body.data.registered === true,
+        });
+      }
       const result = await port.approve(id, caller.id, secrets.size > 0 ? { secrets } : {});
       if (!result.ok) return apiError(reply, 'invalid_input', result.message);
       // Somebody who reached the whole install goes on to what they just made.
@@ -318,6 +373,145 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       throw error;
     } finally {
       deciding.delete(id);
+    }
+  });
+
+  /** True when the receptionist already has this Gmail connection: approving it then asks Google nothing. */
+  async function connected(input: { slug: string; adapter: string; account?: string }): Promise<boolean> {
+    const read = await receptionistSettings(home, input.slug as Slug);
+    const key = connectionKey({ id: input.adapter, account: input.account });
+    return read.ok && (read.settings.document.channels ?? []).some((entry) => connectionKey(entry) === key);
+  }
+
+  /**
+   * Where Google sends the person back for an approval looked at from this page, and what the person must do
+   * first when Google would not accept it as it is: a loopback address works with a Desktop client as it is;
+   * any other address must be registered for the client, or the change approved at the terminal.
+   */
+  function googleReturn(request: FastifyRequest, id: string) {
+    const host = validatedHost(request, deps.policy);
+    const origin = request.headers.origin;
+    const scheme = typeof origin === 'string' && origin.toLowerCase().startsWith('https://') ? 'https' : 'http';
+    const redirectUri = host === undefined ? undefined : `${scheme}://${host}${GOOGLE_RETURN_ROUTE}`;
+    const ready = host !== undefined && scheme === 'http' && isLoopbackRedirect(host);
+    return {
+      redirect_uri: redirectUri ?? null,
+      host,
+      ready,
+      // Plain words for the page; nothing in them is secret.
+      register: ready
+        ? null
+        : `Google sends you back only to an address your Google client lists. In Google Cloud, open your client (a Web application client), add ${redirectUri ?? 'this address'} under Authorised redirect URIs, save, then approve again here and say you registered it. Or open Cardea at http://127.0.0.1 on the machine that runs it, or approve it at that machine's terminal: cardea approve ${id}`,
+      terminal: `cardea approve ${id}`,
+    };
+  }
+
+  /** Approving Gmail in the page: checks what was typed, then sends the person to Google's consent page. */
+  async function startGmailConsent(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    opts: {
+      id: string;
+      callerId: string;
+      input: { settings?: Record<string, unknown> };
+      secrets: Map<string, Secret>;
+      registered: boolean;
+    },
+  ) {
+    const clientSecret = opts.secrets.get(GOOGLE_CLIENT_SECRET);
+    const typedId = opts.secrets.get(GMAIL_CLIENT_ID)?.reveal().trim();
+    const settings = { ...(opts.input.settings ?? {}), ...(typedId === undefined ? {} : { client_id: typedId }) };
+    const parsed = GmailSettings.safeParse(settings);
+    if (clientSecret === undefined) return apiError(reply, 'invalid_input', 'Type the Google client secret first.');
+    if (!parsed.success) {
+      const badId = parsed.error.issues.some((issue) => issue.path[0] === 'client_id');
+      return apiError(
+        reply,
+        'invalid_input',
+        badId
+          ? 'That client id does not look right: copy it again from Google Cloud. It ends in .apps.googleusercontent.com.'
+          : 'This request does not say whose mail it is: ask again with operator and organisation in its settings.',
+      );
+    }
+    const back = googleReturn(request, opts.id);
+    if (back.redirect_uri === null || back.host === undefined) return apiError(reply, 'forbidden');
+    if (!back.ready && !opts.registered) return apiError(reply, 'invalid_input', back.register ?? undefined);
+    const typed = new Map(opts.secrets);
+    typed.delete(GOOGLE_CLIENT_SECRET);
+    if (typedId !== undefined) typed.set(GMAIL_CLIENT_ID, Secret.of(typedId));
+    const url = consents.start({
+      approvalId: opts.id,
+      callerId: opts.callerId,
+      clientId: parsed.data.client_id,
+      clientSecret,
+      typed,
+      redirectUri: back.redirect_uri,
+      host: back.host,
+      scopes: GMAIL_SCOPES,
+    });
+    // The approval stays pending until Google's answer comes back; refused or cancelled, it can be tried again.
+    return { consent_url: url };
+  }
+
+  // Google's answer (PANT-3413). Open: a page load from Google carries no session, so the single-use `state` handed
+  // only to the session that approved is what speaks for it. The query is never logged (request logging is off and
+  // the response line names the route only), and the page echoes nothing that came in.
+  app.get(GOOGLE_RETURN_ROUTE, async (request, reply) => {
+    reply.headers(RETURN_HEADERS);
+    const page = (status: number, ...lines: string[]) => reply.code(status).send(returnPage(lines));
+    const query = (request.query ?? {}) as Record<string, unknown>;
+    const state = typeof query.state === 'string' ? query.state : '';
+    const consent = state === '' ? undefined : consents.take(state, validatedHost(request, deps.policy));
+    if (consent === undefined) {
+      return page(
+        400,
+        'Cardea was not waiting for this answer, or it came too late. Nothing changed.',
+        'Go back to Cardea and approve Connect Gmail again.',
+      );
+    }
+    if (typeof query.error === 'string' || typeof query.code !== 'string' || query.code === '') {
+      return page(
+        400,
+        'Gmail was not connected: Google says you did not allow it, or you cancelled. Nothing changed.',
+        'Go back to Cardea and approve Connect Gmail again when you are ready, and allow both: reading mail and composing drafts.',
+      );
+    }
+    if (deciding.has(consent.approvalId)) return page(409, 'This is being applied now. Go back to Cardea.');
+    deciding.add(consent.approvalId);
+    try {
+      let grant: Secret;
+      try {
+        grant = await redeemGrant({
+          clientId: consent.clientId,
+          clientSecret: consent.clientSecret,
+          code: query.code,
+          verifier: consent.verifier,
+          redirectUri: consent.redirectUri,
+          scopes: consent.scopes,
+          exact: true,
+          limits: deps.fetch === undefined ? {} : { fetchImpl: deps.fetch },
+          signal: AbortSignal.timeout(30_000),
+        });
+      } catch {
+        return page(
+          400,
+          'Gmail was not connected: Google did not give both permissions, or did not accept the client id and secret. Nothing changed.',
+          'Go back to Cardea and approve Connect Gmail again. Check the client id and secret, and allow reading mail and composing drafts.',
+        );
+      }
+      const secrets = new Map(consent.typed);
+      secrets.set(GOOGLE_CLIENT_SECRET, consent.clientSecret);
+      secrets.set(GMAIL_GRANT, grant);
+      const result = await port.approve(consent.approvalId, consent.callerId, { secrets });
+      if (!result.ok) return page(400, `Gmail was not connected: ${result.message}`);
+      return page(200, 'Gmail is connected. It starts for you only; widen it to guests in Cardea when you are ready.');
+    } catch (error) {
+      if (error instanceof OperationError) {
+        return page(400, `Gmail was not connected: ${error.message}`, 'Go back to Cardea and approve it again.');
+      }
+      throw error;
+    } finally {
+      deciding.delete(consent.approvalId);
     }
   });
 
