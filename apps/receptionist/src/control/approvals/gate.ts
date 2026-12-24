@@ -50,9 +50,9 @@ export function buildApprovalSummary(op: AnyOperation, input: unknown): string {
   return `Run ${op.name}.`;
 }
 
-function receptionistSlugOf(input: unknown): string | null {
+function receptionistSlugOf(input: unknown, field = 'slug'): string | null {
   if (input !== null && typeof input === 'object') {
-    const slug = (input as Record<string, unknown>).slug;
+    const slug = (input as Record<string, unknown>)[field];
     if (typeof slug === 'string' && slug !== '') return slug;
   }
   return null;
@@ -71,8 +71,10 @@ export async function gateApprovalRequired(opts: {
   check?: ApprovalCheck;
   /** Protected values that wait with the approval, apart from its input (a browser's calendar link). */
   held?: ReadonlyMap<string, Secret>;
+  /** Waits for approval even when the operation's own condition does not ask for it (a browser's ask). */
+  always?: boolean;
 }): Promise<ApprovalGateResult> {
-  if (!(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
+  if (opts.always !== true && !(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
   if (opts.check !== undefined && opts.op.precheck !== undefined) {
     const problem = await opts.op.precheck(opts.check, opts.op.input.parse(opts.input) as never);
     if (problem !== undefined) throw new RefusedOperationError(problem);
@@ -84,7 +86,7 @@ export async function gateApprovalRequired(opts: {
   }
   const pending = await opts.approvals.request({
     operation: opts.op.name,
-    receptionistSlug: receptionistSlugOf(opts.input),
+    receptionistSlug: receptionistSlugOf(opts.input, opts.op.slugArg),
     input: opts.input,
     summary,
     surface: opts.surface,

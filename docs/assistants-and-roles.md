@@ -109,7 +109,8 @@ cardea roles assign front --audience outside --default ada --allow bo \
 - The pick is made in code before the first word and stays for the call. An assistant named by what brought the call (the line, the invitation or the desk rule) still wins.
 - A person who called before meets the same assistant again (kept per contact and role) while it is still in the mix. `--keep no` picks by weight on every call. An unknown caller is picked by weight.
 - Knowledge, rules and permissions stay the role's, whichever assistant answers, and the walls stay in code. A mix that would put one assistant on both sides of the wall gets the same warning and needs a person at the terminal.
-- For now every assistant in a mix wears the same character and speaks with the same voice: a mix that would change the voice or the look is refused. Before the caller is known (the carrier's first line), a mixed role names no assistant. Meetings answer with the role's default until the pick is made at booking.
+- A meeting gets its assistant when it is booked (when the calendar sync first stores it), by the same rules as a call: an assistant the operator named for the meeting wins, the person who booked it meets the assistant they met before (when the role keeps a person's assistant), anyone else gets one by weight. The pick is stored on the meeting (`meetings assistant` replaces it with a named one), so the invitation's assistant, the name shown and spoken in the room and the call record are the same one, and `assistants compare` counts the meeting with the mix. A meeting stored before its role had a mix, or joined by hand, gets its pick when it is joined and keeps it. Because a mix shares one voice and one look, the voice in the room matches the picked assistant too.
+- The assistants in a mix may differ in name, voice and look. A call's pick is made as the carrier answers, before the first line, so the greeting and the speech voice are the picked assistant's, the same one the call is recorded with. Twilio lines speak in the carrier's own voice, so only the name changes there; a Gemini Live or LiveKit runtime keeps the role's voice. Meetings answer with the role's default until the pick is made at booking.
 
 Each call records the assistant that answered and how it was picked (`default`, `requested`, `mix` or `returning`). `cardea assistants compare [role]` shows per assistant: calls, how many the mix picked for, the average score (0 to 100) and how many are scored, outcomes (forwarded, message taken, ended), average length and hang-ups. It says when there are too few calls to tell (under 20 per assistant). `--from-mix-only` keeps the calls the mix picked for, so every assistant is measured on callers drawn the same way; `--since` takes an ISO time.
 
@@ -126,6 +127,13 @@ cardea numbers assistant desk --clear                        # the default again
 A desk rule can name one too, with the optional field `assistant` (`{"id": "leads", "when": {"class": "lead"}, "to": "desk", "category": "lead", "assistant": "bo"}`). That rule is proposed with `cardea desk rules set` and applied with `cardea approve`.
 
 The name is checked against the role's allowed list both when it is stored and on every call. If the role stopped allowing the assistant after the name was stored, the call refuses it, the default answers, and the refusal is logged. Text inside the invitation is never read for this; only the operator sets it.
+
+## In the operator UI
+
+- **Roles** shows the selected receptionist's role: tick its assistants, choose the default, answer with one or share calls in a mix with a weight from 1 to 100 each, and keep the same assistant for a returning caller. A change that would put one assistant on both sides of the wall shows the warning first. The browser never stores a pairing: every change is sent as a pending approval, and a person approves it with `cardea approve` (D41).
+- **Compare assistants** shows `assistants.compare` for every role the session may reach, with the verdict line. "Only calls from the mix" is `--from-mix-only`.
+
+A browser session, or a token limited to some receptionists, sees only its own roles, and the assistants they hold, in `roles.show`, `assistants.list` and `assistants.compare`, and may ask for `roles.assign` on those roles only.
 
 ## Both sides of the wall
 
