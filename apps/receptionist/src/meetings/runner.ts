@@ -100,6 +100,11 @@ export interface MeetingLogEntry {
 
 export interface MeetingRunnerDeps {
   presence?: import('./cover/presence.js').OperatorPresence;
+  /**
+   * Cover for me (s19-step-in, G7): true while the countdown or the operator's "wait" runs and somebody besides the
+   * assistant is there. The quiet leave rule is held then; being alone still sends it away.
+   */
+  holdsQuiet?: () => boolean;
   offers?: (tool: Tool) => boolean;
   allowed?: (tool: Tool) => boolean;
   duplex?(): Promise<NonNullable<TextSessionDeps['duplex']>>;
@@ -895,6 +900,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (leavingFor !== undefined || fetching === 'ringing') return;
           // They asked it to wait (PANT-3398): the quiet while they are away is not a reason to leave.
           if ((fallback ?? live)?.waitingUntil?.() !== undefined) quietSince = deps.clock.now();
+          // People wait for a late operator: their quiet is not a reason to leave either (s19-step-in).
+          if (deps.holdsQuiet?.() === true) quietSince = deps.clock.now();
           const rule = leaveRule(
             {
               joinedAt,

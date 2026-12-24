@@ -1,7 +1,7 @@
 id: s19-step-in
 epic: cardea-s19-cover-when-late
 title: 'It steps in and hosts as the role: never alone, one opening line, agrees to nothing beyond the role'
-status: pending
+status: done
 complexity: high
 methodology: bdd
 depends_on:
