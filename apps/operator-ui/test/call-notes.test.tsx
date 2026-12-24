@@ -1,8 +1,9 @@
 // S7.24 (s7-call-notes, PANT-3308): the call page shows the notes by topic and the action items with
 // their owners, every line as marked text, never markup.
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
+import { OperationError } from '../src/api/client';
 import type { Untrusted } from '../src/api/operations';
 import { CallsScreen } from '../src/screens/Calls';
 import { createFakeClient, defaultHandlers } from './support/fake-client';
@@ -25,18 +26,20 @@ const NOTES: Untrusted = {
   'actions[2].text': summary('Book a site visit.'),
 };
 
-function setup(notes: () => unknown) {
-  const { client } = createFakeClient({
+function setup(notes: () => unknown, send?: () => unknown) {
+  const { client, calls } = createFakeClient({
     ...defaultHandlers(),
     'calls.show': () => done({ call: callRecord(ROW, 2) }, {}),
     'calls.notes': notes,
+    ...(send ? { 'calls.actions.send': send } : {}),
   } as never);
-  return renderScreen(
+  const rendered = renderScreen(
     <Route path="/calls/:id?">
       <CallsScreen />
     </Route>,
     { services: fakeServices({ client }), path: '/calls/c-0007' },
   );
+  return { ...rendered, calls };
 }
 
 describe('S7.24 call notes on the call page', () => {
@@ -102,6 +105,40 @@ describe('S7.24 call notes on the call page', () => {
     expect(items[0]?.querySelector('blockquote')?.textContent).toContain('Caller (Alex)');
     expect(items[1]?.querySelector('blockquote')).toBeNull();
     expect(items[1]?.textContent).toContain('found by Circleback only');
+  });
+
+  it('PANT-3400 sends the action items to dispatch and says where, or why not', async () => {
+    const written = () =>
+      done(
+        { state: 'written', topics: [], actions: [{ owner: 'operator', owner_name: null, kind: 'request' }] },
+        {
+          'actions[0].text': summary('Offer setup in the browser.'),
+        },
+      );
+    const { calls, unmount } = setup(written, () =>
+      done({ call_id: 'c-0007', sent: 1, to: 'https://hooks.pipeline.example', delivery: 'call-actions-1' }, {}),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Send to dispatch' }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Sent 1 action item to https://hooks.pipeline.example.',
+    );
+    expect(calls.find((c) => c.name === 'calls.actions.send')?.input).toEqual({
+      slug: expect.any(String),
+      id: 'c-0007',
+    });
+    unmount();
+
+    setup(written, () => {
+      throw new OperationError('invalid_input', 'There is no dispatch webhook for front-desk.', 400);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Send to dispatch' }));
+    expect((await screen.findByRole('status')).textContent).toBe('There is no dispatch webhook for front-desk.');
+  });
+
+  it('PANT-3400 offers no send without action items', async () => {
+    setup(() => done({ state: 'written', topics: [], actions: [] }, {}));
+    await screen.findByText('No action items were noted.');
+    expect(screen.queryByRole('button', { name: 'Send to dispatch' })).toBeNull();
   });
 
   it('says when the notes are still being written, and shows nothing when there are none', async () => {

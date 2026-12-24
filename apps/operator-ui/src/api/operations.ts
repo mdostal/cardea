@@ -941,6 +941,10 @@ export interface Operations {
       replay: { met: boolean; failures: string[] };
     };
   };
+  'calls.actions.send': {
+    input: { slug: string; id: string; actions?: number[] };
+    output: { call_id: string; sent: number; to: string; delivery: string };
+  };
   'calls.judge': { input: { slug: string; id: string }; output: { call_id: string; score: CallScoreRow } };
   'calls.score': {
     input: { slug: string; id: string };
