@@ -15,7 +15,7 @@ it('S11.04 offers a skip prompt for each numbered choice after identity and type
   const result = await collectAnswers({ registry: h.mechanism.registry, prompter, answers: {} });
   expect(result.ok).toBe(true);
   // The assistants and roles questions (PANT-3336) come between the type and the numbered choices.
-  expect(prompter.asked.slice(0, 8)).toEqual([
+  expect(prompter.asked.slice(0, 11)).toEqual([
     'brand',
     'slug',
     'blurb',
@@ -23,6 +23,9 @@ it('S11.04 offers a skip prompt for each numbered choice after identity and type
     'assistant.mode',
     'role.template',
     'role.knowledge',
+    'research.in_calls',
+    'research.depth',
+    'research.drive',
     'phone.skip',
   ]);
   // Each choice opens with its own header, "<choice> · step 1 of n".

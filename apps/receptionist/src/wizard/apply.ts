@@ -141,6 +141,8 @@ import {
   type RoleChoice,
   type RolesOnFile,
   readsInside,
+  researchChoiceOf,
+  researchRaised,
   roleChoiceOf,
 } from './steps/roles.js';
 import { roomSoundFromAnswers } from './steps/room-sound.js';
@@ -412,6 +414,13 @@ export function planSetup(
       `a role for the team, or one that reads an internal knowledge level, is confirmed at the terminal: run cardea setup there, or cardea roles assign ${slug.slug} and cardea settings set ${slug.slug} knowledge.levels afterwards.`,
     );
   }
+  // What it found out about a guest in calls it hosts (PANT-3342): more than the defaults is protected too (D41).
+  const research = researchChoiceOf(answers);
+  if (researchRaised(research) && !(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
+    return refused(
+      `using research in calls beyond the defaults is confirmed at the terminal: run cardea setup there, or cardea settings set ${slug.slug} research.in_calls (research.depth, research.drive) afterwards.`,
+    );
+  }
 
   let recording: RecordingChoice | undefined;
   if (preset.records) {
@@ -657,7 +666,11 @@ export function planSetup(
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
         ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
-        role: { audience: role.audience, ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }) },
+        role: {
+          audience: role.audience,
+          ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }),
+          research,
+        },
       },
     },
     role,

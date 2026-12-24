@@ -127,10 +127,12 @@ import {
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
 import { isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
 import {
+  DEFAULT_RESEARCH,
   RESEARCH_DEPTHS,
   RESEARCH_IN_CALLS,
   type ResearchDepth,
   type ResearchInCalls,
+  type ResearchSettings,
   researchOf,
   researchRaises,
 } from './research.js';
@@ -363,7 +365,7 @@ export interface SeedChoices {
    * The role the wizard set up (PANT-3336, D108): its audience and, unless it keeps the owner default (the
    * receptionist's own entries only), the knowledge levels it is granted. Both are protected (D41).
    */
-  role?: { audience: PersonaAudience; knowledge?: readonly string[] };
+  role?: { audience: PersonaAudience; knowledge?: readonly string[]; research?: ResearchSettings };
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -474,6 +476,21 @@ export function withChoices(
       document = { ...document, knowledge: { ...document.knowledge, levels: [...choices.role.knowledge] } };
       // Level ids may be the operator's own, so the key is recorded alone.
       rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'knowledge.levels' });
+    }
+    // Only what differs from the defaults is written (PANT-3342).
+    const research = choices.role.research;
+    if (research !== undefined) {
+      const changed = (Object.keys(DEFAULT_RESEARCH) as (keyof ResearchSettings)[]).filter(
+        (key) => research[key] !== DEFAULT_RESEARCH[key],
+      );
+      if (changed.length > 0) {
+        document = {
+          ...document,
+          research: { ...document.research, ...Object.fromEntries(changed.map((key) => [key, research[key]])) },
+        };
+        for (const key of changed)
+          rows.push({ kind: SETTINGS_CHANGED, ...by, key: `research.${String(key)}`, to: String(research[key]) });
+      }
     }
   }
   if (choices.chattiness !== undefined) {

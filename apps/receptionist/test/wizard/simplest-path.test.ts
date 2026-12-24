@@ -41,6 +41,9 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'assistant.mode',
       'role.template',
       'role.knowledge',
+      'research.in_calls',
+      'research.depth',
+      'research.drive',
       // Enter skips the phone and "Where it runs" (PANT-3162, walkthrough #3): no number, no model, no key.
       'phone.skip',
       'where.skip',

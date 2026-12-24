@@ -4,7 +4,13 @@ import { untrusted } from '../../control/untrusted.js';
 import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
-import { readsInside, roleChoiceOf, roleWallCrossings } from '../../wizard/steps/roles.js';
+import {
+  readsInside,
+  researchChoiceOf,
+  researchRaised,
+  roleChoiceOf,
+  roleWallCrossings,
+} from '../../wizard/steps/roles.js';
 import { soundIsDefault } from '../../wizard/steps/sound.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
@@ -38,12 +44,12 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
     const given = plainSetup.answers(answers);
     if (!soundIsDefault(given) || !contextAsksAreEmpty(given)) return true;
     const role = roleChoiceOf(given);
-    if (readsInside(role)) return true;
+    if (readsInside(role) || researchRaised(researchChoiceOf(given))) return true;
     if (role.assistant === given.slug || check === undefined) return false;
     return roleWallCrossings(given, (await readAssistantsIfAny(check.home)).pairings).length > 0;
   },
   approvalRequiredWhenLabel:
-    'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, or a pairing across the wall',
+    'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, research in calls beyond the defaults, or a pairing across the wall',
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {

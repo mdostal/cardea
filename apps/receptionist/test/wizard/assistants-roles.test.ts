@@ -75,6 +75,9 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
       'assistant.mode',
       'role.template',
       'role.knowledge',
+      'research.in_calls',
+      'research.depth',
+      'research.drive',
       'phone.skip',
     ]);
     const personal = await atTerminal(h, 'personal', { 'role.template': 'general-screener' });
@@ -114,6 +117,9 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
       'role.template',
       'role.assistant',
       'role.knowledge',
+      'research.in_calls',
+      'research.depth',
+      'research.drive',
       'phone.skip',
     ]);
     // The second run suggests the stored assistant; Enter takes it.
@@ -217,6 +223,9 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     });
     // The same assistant, and still two walls: the sales role reads what a guest may hear and nothing above it.
     expect((await h.settings('sales')).knowledge).toEqual({ levels: ['public'] });
+    // The sales role looks deeper and may suggest work (PANT-3342); the screener keeps the defaults.
+    expect((await h.settings('sales')).research).toEqual({ depth: 'deep', drive: true });
+    expect((await h.settings('screener')).research).toBeUndefined();
     expect((await h.settings('inside')).knowledge).toMatchObject({ levels: expect.arrayContaining(['private']) });
   });
 
@@ -233,5 +242,9 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     ).toBe(false);
     expect(await op?.approvalRequiredWhen?.({ ...base, 'role.template': 'internal-assistant' }, check)).toBe(true);
     expect(await op?.approvalRequiredWhen?.({ ...base, 'role.knowledge': 'public,role' }, check)).toBe(true);
+    // Research in calls beyond the defaults is protected too (PANT-3342): a sales role starts there.
+    expect(await op?.approvalRequiredWhen?.({ ...base, 'role.template': 'sales' }, check)).toBe(true);
+    expect(await op?.approvalRequiredWhen?.({ ...base, 'research.in_calls': 'always' }, check)).toBe(true);
+    expect(await op?.approvalRequiredWhen?.({ ...base, 'research.in_calls': 'off' }, check)).toBe(false);
   });
 });

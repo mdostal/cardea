@@ -117,7 +117,13 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(role)).toBe('pairing');
     const paired = { ...role, 'role.assistant': 'studio' };
     expect(walk(paired)).toBe('knowledge');
-    const knows = { ...paired, 'role.knowledge': 'public' };
+    const knows = {
+      ...paired,
+      'role.knowledge': 'public',
+      'research.in_calls': 'when_hosting',
+      'research.depth': 'basic',
+      'research.drive': false,
+    };
     expect(walk(knows)).toBe('choice.phone');
     const phone = { ...knows, 'phone.skip': false };
     expect(walk(phone)).toBe('reach');
