@@ -45,7 +45,7 @@ describe('S12.01 install guidance on the dashboard', () => {
     stubNotifications('default', true);
     const user = userEvent.setup();
     const event = offerInstall();
-    const { location } = renderApp({ path: '/live', width: 1200 });
+    const { location } = renderApp({ path: '/home', width: 1200 });
 
     const region = card() as HTMLElement;
     expect(region).toBeTruthy();
@@ -54,8 +54,8 @@ describe('S12.01 install guidance on the dashboard', () => {
     expect(region.textContent).toContain('No app store is involved.');
     // How to get it onto a phone as well.
     expect(region.textContent).toContain('On a phone, open Cardea at the https address you set up for this install');
-    // The live panel is still the screen.
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live');
+    // Home is still the screen.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home');
 
     await user.click(within(region).getByRole('button', { name: 'Add the Cardea app' }));
     expect(event.prompt).toHaveBeenCalledTimes(1);
@@ -68,7 +68,7 @@ describe('S12.01 install guidance on the dashboard', () => {
   it('phone: the steps for that phone', () => {
     stubNotifications('default', true);
     asDevice(IPHONE);
-    const iphone = renderApp({ path: '/live' });
+    const iphone = renderApp({ path: '/home' });
     let region = card() as HTMLElement;
     expect(within(region).getByRole('heading', { level: 2 }).textContent).toBe('Add the Cardea app');
     expect(region.dataset.device).toBe('iphone');
@@ -80,7 +80,7 @@ describe('S12.01 install guidance on the dashboard', () => {
     iphone.unmount();
     vi.restoreAllMocks();
     asDevice(ANDROID);
-    renderApp({ path: '/live' });
+    renderApp({ path: '/home' });
     region = card() as HTMLElement;
     expect(region.dataset.device).toBe('android');
     expect(region.textContent).toContain(STEPS.android);
@@ -90,7 +90,7 @@ describe('S12.01 install guidance on the dashboard', () => {
     stubNotifications('default', false);
     offerInstall();
     asDevice(ANDROID);
-    renderApp({ path: '/live' });
+    renderApp({ path: '/home' });
     const region = card() as HTMLElement;
     expect(region.textContent).toContain('Installing on a phone needs an https address of your own');
     expect(region.textContent).toContain('Everything else works as it is.');
@@ -100,12 +100,12 @@ describe('S12.01 install guidance on the dashboard', () => {
   it('not now puts it away; installed, or on another screen, it is not there', async () => {
     stubNotifications('default', true);
     const user = userEvent.setup();
-    const first = renderApp({ path: '/live' });
+    const first = renderApp({ path: '/home' });
     await user.click(within(card() as HTMLElement).getByRole('button', { name: 'Not now' }));
     expect(card()).toBeNull();
     expect(window.localStorage.getItem(INSTALL_CARD_KEY)).toBe('hidden');
     first.unmount();
-    renderApp({ path: '/live' }).unmount();
+    renderApp({ path: '/home' }).unmount();
     expect(card()).toBeNull();
     window.localStorage.removeItem(INSTALL_CARD_KEY);
 
@@ -114,7 +114,7 @@ describe('S12.01 install guidance on the dashboard', () => {
     window.matchMedia = ((query: string) =>
       query === '(display-mode: standalone)' ? ({ matches: true } as MediaQueryList) : media(query)) as typeof media;
     try {
-      renderApp({ path: '/live' }).unmount();
+      renderApp({ path: '/home' }).unmount();
       expect(card()).toBeNull();
     } finally {
       window.matchMedia = media;

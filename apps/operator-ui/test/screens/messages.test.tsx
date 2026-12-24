@@ -41,7 +41,7 @@ function cards(): HTMLElement[] {
 }
 
 function navBadge(): string | null {
-  const link = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Messages/ });
+  const link = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Conversations/ });
   return link.querySelector('.nav-badge')?.getAttribute('data-unread') ?? null;
 }
 

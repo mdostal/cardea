@@ -9,7 +9,7 @@ import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
 import { HeldBookings } from '../src/inbox/HeldBookings';
 import { MeetingsBadge } from '../src/meetings/held';
-import { MEETINGS_PATH, Meetings } from '../src/screens/Meetings';
+import { CALENDAR_PATH, Calendar } from '../src/screens/Calendar';
 import { fakeServices } from './support/render';
 import { renderScreen } from './support/screens';
 
@@ -120,7 +120,7 @@ describe('D4.22 booking requests in the operator UI', () => {
       { row: bookingRow('bk-1', 'requested'), name: 'Alex Example', note: 'Website redesign' },
     ]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     const card = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-1"]');
@@ -159,7 +159,7 @@ describe('D4.22 booking requests in the operator UI', () => {
       },
     ]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     const uncertainCard = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-uncertain"]');
@@ -207,7 +207,7 @@ describe('D4.22 booking requests in the operator UI', () => {
   it('creates a meeting from the New meeting form and shows it held with its title, attendees and invites', async () => {
     const server = fakeBookingServer([]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
     const form = screen.getByRole('form', { name: 'New meeting' });
@@ -249,7 +249,7 @@ describe('D4.22 booking requests in the operator UI', () => {
 
   it('refuses an attendee line it cannot read without calling booking.create', async () => {
     const server = fakeBookingServer([]);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
 
     fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
     const form = screen.getByRole('form', { name: 'New meeting' });
@@ -263,7 +263,7 @@ describe('D4.22 booking requests in the operator UI', () => {
   });
 });
 
-// PANT-3416 — a held request is impossible to miss: a count on Meetings in the menu and first in the Inbox,
+// PANT-3416 — a held request is impossible to miss: a count on Home in the menu and first in the Inbox,
 // with Approve and Turn it down; the result shows its time, who, the invitation and the video link.
 describe('PANT-3416 held requests', () => {
   const held = () => [
@@ -272,7 +272,7 @@ describe('PANT-3416 held requests', () => {
     { row: bookingRow('bk-3', 'expired'), name: 'Old Request' },
   ];
 
-  it('counts the requests waiting for a yes on Meetings, and nothing when none waits', async () => {
+  it('counts the requests waiting for a yes on Home, and nothing when none waits', async () => {
     const server = fakeBookingServer(held());
     renderScreen(<MeetingsBadge />, { services: fakeServices({ client: server.client }) });
     const badge = await screen.findByTestId('meetings-badge');
@@ -325,7 +325,7 @@ describe('PANT-3416 held requests', () => {
   it('shows an expired request in words and a booked one with its video link', async () => {
     const booked = { ...bookingRow('bk-v', 'booked'), invites_go_out: true, meeting_url: 'https://meet.example/abc' };
     const server = fakeBookingServer([...held(), { row: booked, name: 'Riley', email: 'riley@example.com' }]);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
     const expired = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-3"]');
       if (!el) throw new Error('waiting');

@@ -114,7 +114,7 @@ describe('UI.81 approvals list', () => {
     });
     renderApp({ path: '/live', services: fakeServices({ client: fake.client }) });
     await settle();
-    const link = screen.getByRole('link', { name: /^Approvals/ });
+    const link = screen.getByRole('link', { name: /^Home/ });
     expect(within(link).getByTestId('approvals-badge').textContent).toContain('1');
   });
 });

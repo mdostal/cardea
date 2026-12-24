@@ -1,10 +1,11 @@
-// The frame around every screen. Narrow (360 to 420 px, the design width): one column, the bottom
-// navigation: the screens where the daily flows start, and More for the rest (PANT-2739). From 900 px: two
-// panes, every screen in the navigation on the left and the screen on the right.
+// The frame around every screen. The menu has seven entries (PANT-3419): Home, Talk, Conversations, Calendar,
+// Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
+// Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
+// More for the rest (PANT-2739). From 900 px: two panes, the menu on the left and the screen on the right.
 // The top bar holds the mark, the receptionist switcher, the install and devices links, "Pop out"
 // and "Sign out"; the call alert banner sits above every screen.
-import { type ComponentType, useEffect, useRef, useState } from 'react';
-import { Link, Redirect, Route, Switch, useLocation, useRoute, useRouter } from 'wouter';
+import { useEffect, useRef, useState } from 'react';
+import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import type { ReceptionistSummary } from '../api/operations';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
@@ -18,7 +19,7 @@ import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
 import { PendingNotice } from './PendingNotice';
-import { HOME, OLD_CHARACTER_PATH, routes } from './routes';
+import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
 import { useSelection, useServices } from './services';
 import { useUnread } from './unread';
 
@@ -26,26 +27,22 @@ export const POPOUT_NAME = 'cardea-live';
 export const POPOUT_FEATURES = 'popup,width=400,height=720';
 
 /** On a phone: the bottom bar, and what More opens. */
-const bar = routes.filter((route) => route.bar);
-const more = routes.filter((route) => !route.bar);
+const bar = sections.filter((section) => section.bar);
+const more = sections.filter((section) => !section.bar);
 
-/** The messages link carries the unread count. */
+/** The entry holding Messages carries the unread count. */
 const BADGED = '/messages';
 
-function NavItem({
-  path,
-  pattern,
-  label,
-  badge: Badge,
-}: {
-  path: string;
-  pattern?: string;
-  label: string;
-  badge?: ComponentType;
-}) {
-  const [active] = useRoute(pattern ?? path);
+function useActiveSection(): Section | undefined {
+  const { parser } = useRouter();
+  const [location] = useLocation();
+  return sections.find((section) => sectionMatches(section, (pattern) => matchRoute(parser, pattern, location)[0]));
+}
+
+function NavItem({ section, active }: { section: Section; active: boolean }) {
+  const { path, label, badge: Badge } = section;
   const { count } = useUnread();
-  const badge = path === BADGED && count ? count : null;
+  const badge = section.screens.some((screen) => screen.path === BADGED) && count ? count : null;
   return (
     <li>
       <Link href={path} aria-current={active ? 'page' : undefined}>
@@ -62,13 +59,39 @@ function NavItem({
   );
 }
 
+/** The screens of the open entry, as tabs, when it has more than one. */
+function SectionTabs({ section }: { section: Section | undefined }) {
+  const { parser } = useRouter();
+  const [location] = useLocation();
+  const { count } = useUnread();
+  if (!section || section.screens.length < 2) return null;
+  return (
+    <nav aria-label={`${section.label} screens`} className="section-tabs">
+      <ul>
+        {section.screens.map((screen) => {
+          const [active] = matchRoute(parser, screen.pattern ?? screen.path, location);
+          const unread = screen.path === BADGED && count ? count : null;
+          return (
+            <li key={screen.path}>
+              <Link href={screen.path} aria-current={active ? 'page' : undefined}>
+                {screen.label}
+                {unread ? <span className="sr-only">, {unread} unread</span> : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 function Switcher() {
   const { client, setupPath = START_PATH } = useServices();
   const { slug, select } = useSelection();
   const [list, setList] = useState<readonly ReceptionistSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [location, navigate] = useLocation();
-  // A new install has no receptionist yet (PANT-3320): Live sends the operator to the start page once
+  // A new install has no receptionist yet (PANT-3320): Home sends the operator to the start page once
   // (PANT-3394), and the list is read again on every move until the first one was created.
   const none = list?.length === 0;
   const reread = none ? location : null;
@@ -135,19 +158,20 @@ function SignOutButton() {
 }
 
 function popOut(base: string) {
-  window.open(`${base}${HOME}`, POPOUT_NAME, POPOUT_FEATURES);
+  window.open(`${base}${LIVE_PATH}`, POPOUT_NAME, POPOUT_FEATURES);
 }
 
 export function Shell() {
   const { base } = useRouter();
   const wide = useMediaQuery(WIDE);
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
+  const open = useActiveSection();
 
   const nav = (
     <nav aria-label="Main">
       <ul className="nav">
-        {(wide ? routes : bar).map((route) => (
-          <NavItem key={route.path} path={route.path} pattern={route.pattern} label={route.label} badge={route.badge} />
+        {(wide ? sections : bar).map((section) => (
+          <NavItem key={section.path} section={section} active={section === open} />
         ))}
         {wide ? null : <MoreItem items={more} />}
       </ul>
@@ -158,7 +182,8 @@ export function Shell() {
     <main className="shell-main">
       <CallAlerts />
       <PendingNotice />
-      {/* The dashboard: install guidance above the live panel until Cardea is installed or put away. */}
+      <SectionTabs section={open} />
+      {/* Install guidance on Home until Cardea is installed or put away. */}
       <Route path={HOME}>
         <InstallCard />
       </Route>

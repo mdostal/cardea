@@ -228,7 +228,7 @@ describe('the Inbox page', () => {
   it('shows one card per route with its route and signals; outside text stays text', async () => {
     const { container } = setup();
     await waitFor(() => expect(container.querySelectorAll('.inbox-card')).toHaveLength(4));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Inbox');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mail threads');
     expect(cardsIn('To handle').map((c) => c.dataset.route)).toEqual([
       'escalate_or_book',
       'request_context_first',

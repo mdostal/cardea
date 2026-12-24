@@ -1,30 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { routes } from '../../src/app/routes';
+import { routes, sections } from '../../src/app/routes';
 import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
-const LABELS = [
-  'Live',
-  'Inbox',
-  'Calls',
-  'Contacts',
-  'Contacts outbox',
-  'Levels',
-  'Messages',
-  'Waiting replies',
-  'LinkedIn',
-  'Meetings',
-  'Talk',
-  'Characters',
-  'Roles',
-  'Compare assistants',
-  'Settings',
-  'Interviews',
-  'Approvals',
-];
+/** The menu: seven entries (PANT-3419). */
+const LABELS = ['Home', 'Talk', 'Conversations', 'Calendar', 'Contacts', 'Assistants', 'Settings'];
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
@@ -42,10 +25,13 @@ describe('UI.24 shell layout', () => {
     const children = [...shell.children].map((child) => child.tagName.toLowerCase());
     expect(children).toEqual(['header', 'main', 'nav']);
     expect(screen.queryByRole('complementary')).toBeNull();
-    // On a phone the bar holds where the daily flows start, and More the rest (PANT-2739, test/app/phone-nav).
-    expect(navLinks().map(([label]) => label)).toEqual(['Live', 'Messages', 'Meetings', 'Approvals']);
+    // On a phone the bar holds the first four entries, and More the rest (PANT-2739, test/app/phone-nav).
+    expect(navLinks().map(([label]) => label)).toEqual(['Home', 'Talk', 'Conversations', 'Calendar']);
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'More' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Live' }).getAttribute('aria-current')).toBe('page');
+    // Live is a screen of Conversations: the entry is marked, and its tab.
+    expect(screen.getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('page');
+    const tabs = screen.getByRole('navigation', { name: 'Conversations screens' });
+    expect(within(tabs).getByRole('link', { name: 'Live' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live');
     narrow.unmount();
 
@@ -55,21 +41,36 @@ describe('UI.24 shell layout', () => {
     expect(wideShell.classList.contains('wide')).toBe(true);
     expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual(['header', 'aside', 'main']);
     expect(within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' })).toBeTruthy();
-    expect(navLinks()).toEqual(routes.map((route) => [route.label, route.path]));
+    expect(navLinks()).toEqual(sections.map((section) => [section.label, section.path]));
     expect(navLinks().map(([label]) => label)).toEqual(LABELS);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Calls');
   });
 
-  it('every route renders its screen and an unknown path goes to Live', async () => {
+  it('every screen renders under its entry and an unknown path goes to Home', async () => {
     const user = userEvent.setup();
     const { location } = renderApp({ path: '/nowhere' });
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live'));
-    expect(location.history.at(-1)).toBe('/live');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home'));
+    expect(location.history.at(-1)).toBe('/home');
+    for (const section of sections) {
+      // On a phone an entry outside the bar is in More's sheet.
+      if (!section.bar) await user.click(screen.getByRole('button', { name: 'More' }));
+      await user.click(within(screen.getAllByRole('navigation').at(-1) as HTMLElement).getByRole('link', { name: section.label }));
+      for (const route of section.screens) {
+        if (section.screens.length > 1) {
+          const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });
+          await user.click(within(tabs).getByRole('link', { name: route.label }));
+        }
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label);
+      }
+    }
+  });
+
+  it('every old address still opens its screen', async () => {
     for (const route of routes) {
-      // On a phone a screen outside the bar is in More's sheet.
-      if (!route.bar) await user.click(screen.getByRole('button', { name: 'More' }));
-      await user.click(screen.getByRole('link', { name: route.label }));
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label);
+      const app = renderApp({ path: route.path });
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label));
+      expect(app.location.history.at(-1)).toBe(route.path);
+      app.unmount();
     }
   });
 
@@ -113,15 +114,15 @@ describe('UI.24 shell layout', () => {
     const user = userEvent.setup();
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
-    const { location } = renderApp({ services: fakeServices({ client }) });
+    const { location } = renderApp({ path: '/home', services: fakeServices({ client }) });
     await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
     expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
 
-    // Setup created the first receptionist; the next move reads the list again and Live stays.
+    // Setup created the first receptionist; the next move reads the list again and Home stays.
     receptionists = [{ slug: 'studio', level: 'screening' }];
-    await user.click(screen.getByRole('link', { name: 'Live' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
     const select = await screen.findByRole('combobox', { name: 'Receptionist' });
     await waitFor(() => expect((select as HTMLSelectElement).value).toBe('studio'));
-    expect(location.history.at(-1)).toBe('/live');
+    expect(location.history.at(-1)).toBe('/home');
   });
 });
