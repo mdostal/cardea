@@ -862,6 +862,57 @@ export interface Operations {
     };
   };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
+  // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
+  // are absent from `data` unless null.
+  'character.show': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      id: string | null;
+      installed: boolean;
+      name?: string | null;
+      adapter: string | null;
+      source?: string | null;
+      imported_at: string | null;
+      states: string[];
+      fallbacks: string[];
+      defaultBackground: string | null;
+      sheet: {
+        age: 'adult';
+        ai_labeled: true;
+        look?: string | null;
+        tagline?: string | null;
+        pronouns?: string | null;
+        licence: { holder?: string; live_agent_use: boolean } | null;
+        likeness: { real_person: boolean; consent_ref?: string | null } | null;
+      } | null;
+      wiki: { slug: string; title?: string }[];
+      hasLayers: boolean;
+      mouthShapes: string[];
+      models: { format: string; bytes: number }[];
+    };
+  };
+  'assistants.list': {
+    input: Record<string, never>;
+    output: {
+      assistants: {
+        slug: string;
+        name?: string;
+        tone?: string | null;
+        bio?: string | null;
+        character: string | null;
+        voice: {
+          provider?: string | null;
+          model?: string | null;
+          voice?: string | null;
+          instructions?: string | null;
+        } | null;
+        meeting_name?: string | null;
+        derived: boolean;
+        roles: { role: string; audience: string; default: boolean }[];
+      }[];
+    };
+  };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.review': {

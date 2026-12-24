@@ -1,0 +1,188 @@
+// PANT-3379 (s20-characters-screen): the Characters screen lists each assistant with the character it
+// wears, the library with who wears each character, and a page per character with its expressions and
+// voice preview. Operator text is shown as text, never as markup.
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { OperationOutput, Untrusted } from '../../src/api/operations';
+import { STATE_STEP_MS } from '../../src/screens/Characters';
+import { MAX_LINE } from '../../src/screens/CharacterVoices';
+import { createFakeClient, type Handlers } from '../support/fake-client';
+import { fakeServices, renderApp } from '../support/render';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const STATES = ['idle', 'listening', 'thinking', 'speaking'];
+const preview = (id: string) => `data:image/png;base64,${btoa(id)}`;
+const operator = (text: string) => ({ text, source: 'operator' as const, truncated: false });
+
+function show(slug: string): OperationOutput<'character.show'> {
+  return {
+    receptionist: slug,
+    id: `lib-${slug}`,
+    installed: true,
+    adapter: slug === 'lobby' ? 'default' : 'character.local',
+    imported_at: '2026-12-01T10:00:00.000Z',
+    states: STATES,
+    fallbacks: [],
+    defaultBackground: '#123',
+    sheet: {
+      age: 'adult',
+      ai_labeled: true,
+      look: null,
+      tagline: null,
+      pronouns: null,
+      licence: { live_agent_use: true },
+      likeness: { real_person: false, consent_ref: null },
+    },
+    wiki: [],
+    hasLayers: false,
+    mouthShapes: [],
+    models: [],
+  };
+}
+
+/** Two assistants (Ada wears front-desk, Bo wears studio) and three characters (lobby is worn by nobody). */
+function handlers(bio = 'Warm and brief.'): Handlers {
+  const names: Untrusted = {
+    'assistants[0].name': operator('Ada'),
+    'assistants[0].meeting_name': operator('Ada from Example Desk'),
+    'assistants[0].bio': operator(bio),
+    'assistants[1].name': operator('Bo'),
+  };
+  return {
+    'receptionist.list': () => ({
+      receptionists: [
+        { slug: 'front-desk', level: 'screening' },
+        { slug: 'studio', level: 'responding' },
+        { slug: 'lobby', level: 'screening' },
+      ],
+    }),
+    'assistants.list': () => ({
+      kind: 'done',
+      data: {
+        assistants: [
+          {
+            slug: 'ada',
+            tone: null,
+            character: 'lib-front-desk',
+            voice: null,
+            derived: false,
+            roles: [{ role: 'front-desk', audience: 'public', default: true }],
+          },
+          {
+            slug: 'bo',
+            tone: null,
+            bio: null,
+            character: 'lib-studio',
+            voice: null,
+            meeting_name: null,
+            derived: false,
+            roles: [{ role: 'studio', audience: 'public', default: true }],
+          },
+        ],
+      },
+      untrusted: names,
+    }),
+    'character.show': ({ slug }) => ({
+      kind: 'done',
+      data: show(slug),
+      untrusted: { name: operator(`${slug} character`), 'sheet.licence.holder': operator('Example Studio') },
+    }),
+    'character.gallery': ({ image }) => ({
+      images: STATES,
+      states: STATES.map((state) => ({ state, image: state, fallback: false })),
+      backgrounds: ['#123'],
+      background: '#123',
+      preview: image ? preview(image) : null,
+    }),
+    'character.voices': () => ({
+      receptionist: 'front-desk',
+      provider: 'tts.google',
+      providers: ['tts.google'],
+      voices: [{ name: 'Puck', note: null, current: true }],
+      next: '',
+    }),
+  };
+}
+
+it('S20.60 lists both assistants with their characters, and the library shows who wears each', async () => {
+  const { client } = createFakeClient(handlers());
+  renderApp({ path: '/characters', services: fakeServices({ client }) });
+
+  const ada = await screen.findByRole('article', { name: 'Assistant ada' });
+  expect(within(ada).getByText('Ada')).toBeTruthy();
+  expect(within(ada).getByText('Ada from Example Desk')).toBeTruthy();
+  expect(within(ada).getByText('Roles: front-desk')).toBeTruthy();
+  expect(within(ada).getByText('Character: front-desk')).toBeTruthy();
+  const bo = screen.getByRole('article', { name: 'Assistant bo' });
+  expect(within(bo).getByText('Character: studio')).toBeTruthy();
+
+  const library = await screen.findByRole('article', { name: 'Character lobby' });
+  expect(within(library).getByText('Worn by: nobody')).toBeTruthy();
+  expect(within(library).getByText(/^Default ·/)).toBeTruthy();
+  const frontDesk = screen.getByRole('article', { name: 'Character front-desk' });
+  expect(within(frontDesk).getByText('Worn by: Ada')).toBeTruthy();
+  expect(within(frontDesk).getByText(/^Folder ·/)).toBeTruthy();
+  expect(within(frontDesk).getByText('Example Studio')).toBeTruthy();
+  expect(within(screen.getByRole('article', { name: 'Character studio' })).getByText('Worn by: Bo')).toBeTruthy();
+  // The idle still of the worn character, on the assistant's card.
+  await waitFor(() =>
+    expect(within(ada).getByAltText('Idle still of front-desk').getAttribute('src')).toBe(preview('idle')),
+  );
+});
+
+it('S20.61 "Play states" steps through each state in order', async () => {
+  const { client } = createFakeClient(handlers());
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
+  const strip = await screen.findByRole('region', { name: 'Expressions' });
+  const current = () => strip.querySelector('[aria-current="step"]')?.getAttribute('data-state') ?? null;
+  expect(current()).toBeNull();
+
+  vi.useFakeTimers();
+  fireEvent.click(within(strip).getByRole('button', { name: 'Play states' }));
+  const seen = [current()];
+  for (let step = 1; step < STATES.length; step++) {
+    act(() => {
+      vi.advanceTimersByTime(STATE_STEP_MS);
+    });
+    seen.push(current());
+  }
+  expect(seen).toEqual(STATES);
+  act(() => {
+    vi.advanceTimersByTime(STATE_STEP_MS);
+  });
+  expect(current()).toBeNull();
+  expect(within(strip).getByRole('button', { name: 'Play states' })).toBeTruthy();
+});
+
+it('S20.62 a typed preview line longer than the cap is refused before any call', async () => {
+  const { client, calls } = createFakeClient(handlers());
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
+  await screen.findByText('Puck');
+
+  fireEvent.change(screen.getByLabelText('Line to say'), { target: { value: 'a'.repeat(MAX_LINE + 1) } });
+  fireEvent.click(screen.getByLabelText('Play Puck'));
+
+  expect((await screen.findByRole('alert')).textContent).toContain(`at most ${MAX_LINE}`);
+  expect(calls.filter((call) => call.name === 'character.sample')).toEqual([]);
+});
+
+it('S20.63 personality text containing HTML is rendered as text', async () => {
+  const bio = '<img src=x onerror="alert(1)"><b>Bold</b>';
+  const { client } = createFakeClient(handlers(bio));
+  const { container } = renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
+
+  const personality = await screen.findByRole('region', { name: 'Personality and look' });
+  await within(personality).findByText(bio);
+  expect(container.querySelector('img[src="x"]')).toBeNull();
+  expect(container.querySelector('b')).toBeNull();
+});
+
+it('the old Character screen redirects to Characters for one release', async () => {
+  const { client } = createFakeClient(handlers());
+  const { location } = renderApp({ path: '/character', services: fakeServices({ client }) });
+  await screen.findByRole('heading', { name: 'Characters', level: 1 });
+  await waitFor(() => expect(location.history?.at(-1)).toBe('/characters'));
+});

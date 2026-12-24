@@ -68,7 +68,7 @@ Choose **Rent a server for me**, then OVH US and a US region. Setup shows the VP
 3. Open OVH's key page from the link in setup. The rights are filled in; leave the validity at one day.
 4. Type the application key, application secret and consumer key at the hidden prompts. They are used for that step only and are not saved.
 
-Cardea first checks that the keys work and that the account has a payment method. If either is missing it says which step to redo, and nothing is ordered.
+Cardea first asks OVH what the keys may do (`GET /auth/currentCredential`) and checks that the account has a payment method. A wrong key, an expired or unconfirmed key, a key missing rights (each missing right is named) or an account with no payment method says which step to redo, and nothing is ordered. These checks run before the approval is used up, so after fixing the keys or the payment method run the same `cardea approve <id>` again. Inspecting and releasing check the keys the same way before changing anything (PANT-3392).
 
 The order uses the preferred payment method. A changed monthly rate or mismatched checkout total stops the purchase. If checkout is interrupted, check orders at OVH before trying again. Keep the order number. A delayed deployment or failed SSH connection does not cancel a paid server. Inspect it with `cardea host inspect <service>`. Once SSH works, retry just `cardea where move <slug> --host debian@<service>`.
 
@@ -78,7 +78,7 @@ Acceptance uses a fake catalog, checkout, order details and termination API with
 
 For the first login Cardea runs `ssh-copy-id` with the public key `id_ed25519.pub` in your SSH directory. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
 
-To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once. If it fails, check the OVH order list before creating a fresh request.
+To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount>`. Each pending rental approval can attempt checkout once; a key or payment problem found before the order does not use it up. If checkout fails, check the OVH order list before creating a fresh request.
 
 Each rental gets its own order name, `cardea-<slug>-<id>`. Hetzner, IONOS and Vultr give it to the server, data center or instance; an OVH cart takes no name. When a rental fails after the order was sent, or the answer never comes, the error names the order and says where to look for it, and Cardea keeps `host-pending-<order>.json` in the Cardea home. While such a file exists, the next `cardea host rent` shows a warning with the order before you approve. Check the provider for that order, then delete the file. A rental that stops before anything was ordered (a changed price, a missing key or image) says that nothing was bought and keeps no file (PANT-3323).
 
