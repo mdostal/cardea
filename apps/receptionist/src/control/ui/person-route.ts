@@ -35,6 +35,7 @@ import type { Slug } from '../../store/slug.js';
 import { checkFailureLines, checkGuide } from '../../wizard/guide.js';
 import { adapterFieldKey } from '../../wizard/plan.js';
 import { type KeyField, keyFieldsOf } from '../../wizard/secret-fields.js';
+import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from '../../wizard/steps/reach.js';
 import { apiError } from '../api/errors.js';
 import type { PendingApproval } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
@@ -129,7 +130,7 @@ const keyBody = z.strictObject({
   receptionist: slugField,
   adapter: z
     .string()
-    .regex(/^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9.-]*$/)
+    .regex(/^[a-z][a-z0-9_-]*\.[a-z0-9][a-z0-9.-]*$/)
     .max(100),
   keys: z.record(z.string().regex(/^[A-Za-z0-9_]{1,64}$/), keyValue).optional(),
 });
@@ -350,7 +351,14 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     const channel = document.channels?.find((one) => one.id === adapter.id && one.account === undefined);
     if (channel !== undefined) return { adapter, settings: channel.settings };
     const joiner = meetingsOf(document).joiners.find((one) => one.id === adapter.id);
-    return joiner === undefined ? undefined : { adapter, settings: joiner.settings };
+    if (joiner !== undefined) return { adapter, settings: joiner.settings };
+    // Browser voice held beside the phone's runtime (the wizard's `local_voice` block): its speech key (PANT-3415).
+    const local = document.response_rules[LOCAL_VOICE_RULE] as Record<string, unknown> | undefined;
+    if (local?.version !== LOCAL_VOICE_RULE_VERSION || local.enabled !== true || local.adapter !== adapter.id) {
+      return undefined;
+    }
+    const settings = typeof local.settings === 'object' && local.settings !== null ? local.settings : {};
+    return { adapter, settings: settings as Record<string, unknown> };
   }
 
   // A key arrives here, is checked with the provider where the adapter can ask, and goes to the receptionist's
