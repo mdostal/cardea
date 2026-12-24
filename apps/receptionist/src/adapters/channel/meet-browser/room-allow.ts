@@ -85,10 +85,7 @@ export function stopCount(text: string): number {
 
 const nameKey = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 const isSelfLabel = (name: string) => /^you(?:\s*\(.*\))?$/i.test(name.trim());
-const shown = (name: string) =>
-  Array.from(name.replace(/\p{C}/gu, '').trim())
-    .slice(0, NAME_MAX)
-    .join('');
+const shown = (name: string) => Array.from(name.replace(/\p{C}/gu, '').trim()).slice(0, NAME_MAX).join('');
 
 export interface RoomAllowOptions {
   /** The operator's own Meet names (s19); a tile with one of them counts as allowed. Absent: none. */
@@ -146,7 +143,11 @@ export function createRoomAllow(opts: RoomAllowOptions = {}) {
   function stop(name: string, by: 'chat' | 'voice') {
     const key = nameKey(name);
     if (!key || isSelfLabel(name)) return;
-    const ids = new Set(others().filter((tile) => nameKey(tile.name) === key).map((tile) => tile.id));
+    const ids = new Set(
+      others()
+        .filter((tile) => nameKey(tile.name) === key)
+        .map((tile) => tile.id),
+    );
     for (const [id, allowedAs] of allowed) if (nameKey(allowedAs) === key) ids.add(id);
     const stopped = [...ids].filter((id) => allowed.has(id));
     if (stopped.length === 0) return;

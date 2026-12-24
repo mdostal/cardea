@@ -7,7 +7,6 @@
 // the page's own room picture draws only what the seat allowed.
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { MeetingRoomAllowChange } from '../../src/contracts/meeting.js';
 import { mediaFor } from '../../src/adapters/channel/meet-browser/google-meet.js';
 import { snapshot } from '../../src/adapters/channel/meet-browser/meet-page.js';
 import {
@@ -17,6 +16,7 @@ import {
   stopCount,
 } from '../../src/adapters/channel/meet-browser/room-allow.js';
 import { installRoomPicture } from '../../src/adapters/channel/meet-browser/room-picture.js';
+import type { MeetingRoomAllowChange } from '../../src/contracts/meeting.js';
 import { roomPictureAllowedLine, roomPictureAskLine } from '../../src/meetings/behaviour/lines.js';
 import { findChromium } from '../adapters/meet-browser/chromium.js';
 import { type BehaviourHome, behaviourHome, talk } from '../meetings/behaviour-rig.js';
@@ -88,7 +88,18 @@ function seat() {
     count: page.tiles.length + 1,
     roster: undefined,
   });
-  const media = mediaFor(controls(read), VOICE, clock, async () => left.abort(), left.signal, vi.fn(), undefined, false, undefined, allow);
+  const media = mediaFor(
+    controls(read),
+    VOICE,
+    clock,
+    async () => left.abort(),
+    left.signal,
+    vi.fn(),
+    undefined,
+    false,
+    undefined,
+    allow,
+  );
   const changes: MeetingRoomAllowChange[] = [];
   media.onRoomAllow?.((change) => void changes.push(change));
   const heard: string[] = [];
@@ -342,7 +353,7 @@ describe('the receptionist confirms (S20.30, S20.31, S20.35)', () => {
       ['room.allowed', { by: 'voice' }],
       ['room.stopped', { by: 'voice' }],
     ]);
-    expect(room.map((event) => event.untrusted?.name)).toEqual([
+    expect(room.map((event) => (event.untrusted as { name?: unknown } | undefined)?.name)).toEqual([
       { text: AVERY, source: 'party', truncated: false },
       { text: BLAKE, source: 'party', truncated: false },
       { text: AVERY, source: 'party', truncated: false },
@@ -476,12 +487,20 @@ describe.skipIf(CHROMIUM === undefined)('S20.32 in the page', () => {
         'the allow',
       );
       await shown;
-      await until(() => drawn(AVERY), (value) => value === true, 'Avery drawn');
+      await until(
+        () => drawn(AVERY),
+        (value) => value === true,
+        'Avery drawn',
+      );
       expect(await drawn(BLAKE)).toBe(false);
 
       await page.evaluate(() => window.fake.caption('1', 'Avery Example', 'stop show me'));
       const written = Date.now();
-      await until(async () => allow.allowed(), (ids) => ids.length === 0, 'the stop');
+      await until(
+        async () => allow.allowed(),
+        (ids) => ids.length === 0,
+        'the stop',
+      );
       await shown;
       const before = await page.evaluate(() => window.cardeaRoom.pictures().count);
       await until(

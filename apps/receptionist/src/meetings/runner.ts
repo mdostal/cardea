@@ -1003,7 +1003,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               // posted; an allow is confirmed in the chat, and aloud when it was said.
               const text = media;
               const post = (line: string) => void text.sendChat?.(line).catch(() => {});
-              const speak = (line: string) => session?.say(line, { whole: true }).then(() => said(line), () => {});
+              const speak = (line: string) =>
+                session?.say(line, { whole: true }).then(
+                  () => said(line),
+                  () => {},
+                );
               void session?.announced.then(() => {
                 if (result !== undefined || leavingFor !== undefined) return;
                 const line = roomPictureAskLine(answersFor);

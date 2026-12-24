@@ -190,7 +190,9 @@ const ROOM_NAME_MAX = 60;
  * the meeting showed: untrusted, cut short and stripped of control characters, said as a name and nothing else.
  */
 export function roomPictureAllowedLine(name: string, answersFor: string): string {
-  const shown = Array.from(name.replace(/[\p{C}"]/gu, '').trim()).slice(0, ROOM_NAME_MAX).join('');
+  const shown = Array.from(name.replace(/[\p{C}"]/gu, '').trim())
+    .slice(0, ROOM_NAME_MAX)
+    .join('');
   return `${shown ? `${shown}, your` : 'Your'} video is now shown to ${answersFor}. Say or type "stop showing me" at any time to stop.`;
 }
 
