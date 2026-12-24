@@ -117,7 +117,7 @@ interface NextReply {
   steps: { id: string; title: string }[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
-  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  protected_values: { field: string; present: boolean; after_apply: boolean; command: string; at_approval?: true }[];
   unavailable: string[];
   review: string[];
 }
