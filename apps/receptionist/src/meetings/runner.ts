@@ -778,7 +778,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             unsubscribeAnswer = deps.events.subscribe(
               { scopeId: deps.scopeId, sessionId: first.sessionId },
               (event) => {
-                if (event.type === 'turn.heard' && event.untrusted.text) presence.answer(event.untrusted.text.text);
+                if (event.type === 'turn.heard' && event.untrusted?.text) presence.answer(event.untrusted.text.text);
               },
             );
           }

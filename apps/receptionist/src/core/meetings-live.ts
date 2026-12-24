@@ -551,7 +551,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     const behaviour = createMeetingBehaviour({
       names,
       clock,
-      listen: settings.listen,
+      listen: presence ? 'addressed' : settings.listen,
       greetArrivals: settings.greet_arrivals,
       stance: intake === undefined ? stance : 'host',
       ...(intake === undefined ? {} : { interview: true }),

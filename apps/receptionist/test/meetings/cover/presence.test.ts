@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { operatorPresence } from '../../../src/meetings/cover/presence.js';
+import { SLUG } from '../../support/fake-providers.js';
+import { behaviourHome, talk } from '../behaviour-rig.js';
 
 function room() {
   let time = 0;
@@ -83,9 +85,6 @@ it('unknown roster accepts yes or the authenticated operator', () => {
   }
 });
 
-import { SLUG } from '../../support/fake-providers.js';
-import { behaviourHome, talk } from '../behaviour-rig.js';
-
 it('S19.10–13 the live runner asks once, keeps a renamed guest untrusted and accepts the operator control', async () => {
   const h = await behaviourHome({
     settings: {
@@ -112,7 +111,7 @@ it('S19.10–13 the live runner asks once, keeps a renamed guest untrusted and a
     await h.pass(22000);
     const events = () => h.conversation.filter((event) => event.type === 'cover.presence');
     expect(events().map((e) => e.data.reason)).toEqual(['near', 'no', 'tile']);
-    expect(events().at(-1)?.untrusted.name?.text).toBe('sam  lee');
+    expect(events().at(-1)?.untrusted?.name?.text).toBe('sam  lee');
     expect(h.conversation.some((event) => event.type === 'takeover.state' || event.type.startsWith('forward.'))).toBe(
       false,
     );

@@ -1,7 +1,7 @@
 id: s19-operator-presence
 epic: cardea-s19-cover-when-late
 title: 'Present, missing or unclear: it sees the operator arrive from who is in the meeting'
-status: pending
+status: done
 complexity: high
 methodology: bdd
 depends_on:
@@ -9,6 +9,10 @@ depends_on:
 wave: S19-W2
 action_id: S19-10
 ticket: PANT-3365
+proof:
+- apps/receptionist/test/meetings/cover/presence.test.ts
+- apps/receptionist/test/adapters/meet-browser/cover-roster.test.ts
+- apps/operator-ui/test/live/meeting-live.test.tsx
 description: |
   WHAT. In a cover meeting the assistant keeps a view of the operator: present, missing (not seen by N after the start) or unclear, from the participant list and `meetings.cover.operator_names`.
   WHY. Today nothing sees the operator join; they press "I am in it" by hand.
