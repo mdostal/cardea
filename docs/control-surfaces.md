@@ -47,9 +47,10 @@ cardea mcp                                                # stdio server; point 
 
 Later F6b stories import only from `apps/receptionist/src/control/mcp/sdk.ts`:
 
-- `createMcpSdkServer(info: { name: string; version: string }): McpServerInstance`
+- `createMcpSdkServer(info: { name: string; version: string; instructions?: string }): McpServerInstance`; `instructions` is what a client is told as it connects
 - `McpServerInstance`:
-  - `registerTool(tool: McpToolDefinition<TInput, TOutput>): void`
+  - `registerTool(tool: McpToolDefinition<TInput, TOutput>): void`; a tool with `available()` is listed only while that is true
+  - `registerPrompt(prompt: McpPromptDefinition): void` and `registerResource(resource: McpResourceDefinition): void`
   - `connectStdio(streams?: { stdin?: Readable; stdout?: Writable }): Promise<McpStdioHandle>`
   - `handleStreamableHttpRequest(req: IncomingMessage, res: ServerResponse, parsedBody?: unknown): Promise<void>`
   - `close(): Promise<void>`
@@ -254,9 +255,21 @@ cardea mcp --scope write     # read + write operations
 cardea mcp --scope full      # read + read_sensitive + write + admin
 ```
 
-- With no initialised home, `cardea mcp` exits non-zero before reading stdin, names `cardea init` on stderr, and writes nothing to stdout.
+- **An empty home is served too (PANT-3396).** Starting creates nothing. Only `setup.overview`, `wizard.next`, `wizard.stack` and, with write scope, `setup.prepare` are listed until the home is prepared; then the server sends `notifications/tools/list_changed` and every other tool of the scope works in the same session. A home that can never hold an instance (it is a file or a link) is refused before stdin is read, with the reason on stderr and nothing on stdout.
+- Test talks (`try.*`) run inside the `cardea mcp` process and need no service. `talk.*` keeps its conversation like a call and needs the running service.
 - Stdout carries only MCP protocol frames; all logging goes to stderr.
 - **Authority warning:** a stdio MCP client acts with the operator's own authority; it is the operator. `cardea doctor` prints this warning when an MCP client configuration naming `cardea mcp` or `CARDEA_MCP_HTTP=1` is present.
+
+### The way in for an AI agent (PANT-3396)
+
+| Operation | CLI | Class and scopes | Notes |
+|---|---|---|---|
+| `setup.overview` | `cardea setup overview` | read; `read` | The receptionists, the service, the browser link, `waiting_for_person` (each with the exact command a person runs) and the one `next` step with its tool and arguments. Never a key, a token or a sign-in code |
+| `setup.prepare` | `cardea setup prepare` | plain; `write`; not on the API | Creates the registry and the operator token of an empty home, and no receptionist. Names what it created, never the token. A prepared home is left as it is |
+
+A receptionist asked for over the API or MCP may name a hosted model without its key: the key is left for later, and `setup.overview` gives the command with which a person types it. An approved request does the same.
+
+The server also offers prompts (`set_up`, `daily_use`, `change_settings`, `move_to_server`, `troubleshoot`) and the resources `cardea://guide/<name>`, the same guides plus `connect`. They are the files in [`skills/`](../skills/cardea-setup/SKILL.md), which `npm run build` copies into the package: fixed text, never stored or outside text. `apps/receptionist/test/control/skills.test.ts` fails when a guide names an operation, argument, setting or command that does not exist, and `npm run acceptance:agent` takes an empty home to a finished test talk with a scripted client.
 
 ### Streamable HTTP (`CARDEA_MCP_HTTP=1`)
 
@@ -320,7 +333,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-three are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report` and `meetings.fallback.dismiss` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.intro.decline`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-three are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report`, `meetings.fallback.dismiss` and `meetings.intro.decline` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -347,7 +360,7 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-three ar
 | `meetings.fallback.status` | `cardea meetings fallback status <slug> <id>` | read; `read` | The first signal, whether it was an objection, when the offer was made, its answer (`voice_notes`, `capture` or `dismissed`) and the offer while it stands |
 | `meetings.mode` | `cardea meetings mode <slug> <id> <networking\|standard>` | confirmed for `networking` (`--yes` on the CLI); `write` | Sets the mode of a held, scheduled, joining or running meeting ([networking-mode.md](networking-mode.md)). Returns `changed` |
 | `meetings.intro.approve` | `cardea meetings intro approve <slug> <id>` | plain; `write`; not on MCP | Posts the intro waiting for you in that meeting, in the service that is in it. Returns `posted` |
-| `meetings.intro.decline` | `cardea meetings intro decline <slug> <id>` | plain; `write`; not on MCP | The waiting intro is not posted, and that room is not asked again |
+| `meetings.intro.decline` | `cardea meetings intro decline <slug> <id>` | plain; `write` | The waiting intro is not posted, and that room is not asked again |
 | `meetings.contacts.extract` | `cardea meetings contacts extract <slug> <id>` | confirmed; `write` | Extract drafts with the configured model |
 | `meetings.contacts.list` | `cardea meetings contacts list <slug> <id> [--offset <n>]` | read; `read_sensitive` | Review sources and possible updates under `untrusted` |
 | `meetings.contacts.approve` | `cardea meetings contacts approve <slug> <id> <contact>` | confirmed; `write` | Mark approved without sending |
@@ -434,7 +447,8 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 
 | Entry | Why not API | Why not MCP |
 | --- | --- | --- |
-| `init` | Runs before an instance home or operator token exists and creates `secrets.env`. | Creates the home and initial credentials before any MCP client can authenticate. |
+| `init` | Runs before an instance home or operator token exists and creates `secrets.env`. | It takes protected values from files and settles a whole first setup in one unreviewed step. An MCP client does the same in parts: `setup.prepare`, `wizard.next` and `receptionist.add`. |
+| `setup.prepare` (API only) | The operator API needs a prepared home and its token before it can listen. | Not excluded there: it creates an empty home with no receptionist and returns no credential. |
 | `start` | Starts and owns the long-running HTTP listener process that serves the API. | Owns the long-running service process rather than a request/response tool call. |
 | `mcp` | Owns the stdio MCP transport process on stdin/stdout rather than an HTTP endpoint. | It is the MCP server entry point itself, not a tool inside an MCP session. |
 | `token show` | Prints or writes the operator credential; terminal-only so credentials never cross HTTP. | Prints a credential; a token must never pass through a model or MCP client context. |
@@ -446,9 +460,8 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `calls.live.say`, `calls.live.take`, `calls.live.forward` (MCP only) | Not excluded there. | A live call is steered by a person; an AI client can be misled by caller text. |
 | `calls.recording.start` (MCP only) | Not excluded there. | Whether a person is recorded is decided by a person. An AI client can stop a recording. |
 | `calls.recording.fetch` (API and MCP) | Binary audio does not fit the operator API's JSON envelope; the operator listener's playback route streams it to the UI behind the token and `read_sensitive`. | A caller's recorded voice must not pass into a model or an MCP client's context. |
-| `meetings.decline` (MCP only) | Not excluded there. | Declining or dismissing a meeting is a person decision; an AI client stays out of it. |
+| `meetings.decline` (MCP only) | Not excluded there. | An invitation is written by whoever sends it, and declining deletes its link for good: a misled AI client could drop a real meeting. |
 | `meetings.intro.approve` (MCP only) | Not excluded there. | It posts into a meeting in the operator's name; that is the operator's word, never an AI client's. |
-| `meetings.intro.decline` (MCP only) | Not excluded there. | It answers an ask made of the operator; an AI client stays out of it. |
 | `meetings.admit` (MCP only) | Available on the CLI and API. | Only the operator decides who comes in. |
 | `meetings.leave` (MCP only) | Not excluded there. | A live meeting is steered by a person; an AI client can be misled by what is said in it. |
 | `meetings.open` (MCP only) | Not excluded there. | It returns the way into a private meeting, which a misled client could pass on. |

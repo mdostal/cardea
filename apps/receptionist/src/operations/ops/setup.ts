@@ -62,6 +62,7 @@ export function notesOf(result: SetupNotes): {
 export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequest {
   return {
     answers,
+    ...((ctx.requestedVia ?? ctx.via) === 'cli' ? {} : { keysLater: true }),
     by: {
       actor: ctx.actor,
       via: ctx.via,
@@ -72,10 +73,22 @@ export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequ
   };
 }
 
+/** The answers that are always a person's own words, whatever they say. */
+const OWN_WORDS: ReadonlySet<string> = new Set(['slug', 'receptionist', 'brand', 'blurb']);
+
+/**
+ * One answer as the plan reads it. An AI client often writes a yes or no as the text "true" or "false"
+ * (PANT-3396); no choice of the plan is spelled so, and a yes/no question takes only the real value.
+ */
+export function answerAsGiven(key: string, value: string | boolean): string | boolean {
+  if (OWN_WORDS.has(key)) return value;
+  return value === 'true' ? true : value === 'false' ? false : value;
+}
+
 function answersOnly(input: Readonly<Record<string, unknown>>): Record<string, string | boolean> {
   const answers: Record<string, string | boolean> = {};
   for (const [key, value] of Object.entries(input)) {
-    if (typeof value === 'string' || typeof value === 'boolean') answers[key] = value;
+    if (typeof value === 'string' || typeof value === 'boolean') answers[key] = answerAsGiven(key, value);
   }
   return answers;
 }

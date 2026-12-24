@@ -2,11 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Readable, Writable } from 'node:stream';
 import { version } from '../../core/version.js';
 import { createDeniedAuditLimiter, sanitizeClientName } from '../../log/audit.js';
+import { BEFORE_PREPARED } from '../../operations/ops/setup-guide.js';
 import { assertSlugArgWrapped, bindOperations, type TokenBinding } from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationScope } from '../../operations/types.js';
 import { recordDeniedAudit } from '../audit.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
+import { MCP_INSTRUCTIONS, MCP_PROMPTS, MCP_RESOURCES } from './guides.js';
 import { createMcpSdkServer, type McpStdioHandle, type McpToolResult } from './sdk.js';
 import { type McpDeps, mcpErrorResult, operationToMcpTool } from './tools.js';
 
@@ -30,7 +32,16 @@ export interface CreateMcpServerOptions {
   scope?: McpScope;
   /** Optional token binding; when provided, enforces the token's exact scopes and receptionist restrictions. */
   token?: TokenBinding;
+  /**
+   * Whether the home holds an instance now (stdio, PANT-3396). While it does not, only the tools that
+   * need none are offered; the rest appear once it does. Left out, the home is prepared.
+   */
+  prepared?: () => boolean;
 }
+
+/** What a call to any other tool says on a home that is not prepared yet. */
+export const NOT_PREPARED =
+  'This home holds no Cardea instance yet. Call setup.prepare first (it needs write access), then try again.';
 
 export interface McpServerHandle {
   readonly scope: McpScope;
@@ -60,10 +71,14 @@ export function createMcpServer(
     ? new Set<OperationScope>(opts.token.scopes)
     : grantedScopesForMcp(scope);
   const allowed = operationsForScopes(effectiveOps, grantedScopes, 'mcp');
-  const sdk = createMcpSdkServer({ name: 'cardea', version });
+  const sdk = createMcpSdkServer({ name: 'cardea', version, instructions: MCP_INSTRUCTIONS });
   const handlers = new Map<string, (input: unknown) => Promise<McpToolResult>>();
   const deniedLimiter = deps.deniedAuditLimiter ?? createDeniedAuditLimiter();
   let recordedClientName: string | undefined;
+
+  const offered = (name: string): boolean => opts.prepared?.() !== false || BEFORE_PREPARED.has(name);
+  for (const prompt of MCP_PROMPTS) sdk.registerPrompt(prompt);
+  for (const resource of MCP_RESOURCES) sdk.registerResource(resource);
 
   for (const op of allowed) {
     const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, undefined, {
@@ -73,7 +88,7 @@ export function createMcpServer(
       deniedLimiter,
     });
     handlers.set(op.name, tool.handler);
-    sdk.registerTool(tool);
+    sdk.registerTool(opts.prepared === undefined ? tool : { ...tool, available: () => offered(op.name) });
   }
 
   return {
@@ -114,6 +129,7 @@ export function createMcpServer(
         });
         return mcpErrorResult('forbidden', `Operation ${name} is not allowed for MCP scope ${scope}.`);
       }
+      if (!offered(name)) return mcpErrorResult('invalid_input', NOT_PREPARED);
       return handler(input);
     },
     connectStdio(streams) {

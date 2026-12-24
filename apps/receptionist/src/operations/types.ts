@@ -187,6 +187,11 @@ export interface SetupRequest {
    * of the answers, and an API or MCP call has none.
    */
   secrets?: ReadonlyMap<string, Secret>;
+  /**
+   * True when the request came over the API or MCP, also once a person approved it: no key can come with it,
+   * so each one still needed is left for later, with the command a person gives it with (PANT-3396).
+   */
+  keysLater?: boolean;
   by: SetupBy;
 }
 
@@ -457,6 +462,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
   /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
   createReceptionist(home: HomePath, request: SetupRequest): Promise<CreateResult>;
+  /** Why these answers would not add a receptionist, or nothing when they would. Creates and changes nothing. */
+  receptionistProblem?(home: HomePath, request: SetupRequest): Promise<string | undefined>;
   /**
    * Runs the steps of one capability of an existing receptionist on the answers, with no terminal,
    * and applies them: that capability's adapter choice and settings, and its protected values.
@@ -1144,6 +1151,14 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * every surface, the API included, shows it, and no approval is created for what it refuses.
    */
   refuse?: (input: z.infer<I>) => string | undefined;
+  /**
+   * Why this call could not apply as it stands, found without changing anything. Asked before an API or MCP
+   * call becomes a pending approval, so a person is never asked to approve what then fails (PANT-3396). It
+   * may name a question and its choices, never a value that was given.
+   */
+  precheck?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
+  /** What a person is asked to approve, in plain words, from validated input. Never a protected value. */
+  approvalSummary?: (input: z.infer<I>) => string;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

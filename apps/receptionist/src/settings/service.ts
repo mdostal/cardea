@@ -1541,6 +1541,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
+/** Every fixed key `settings set` takes; the guides for AI agents are checked against it (skills.test.ts). */
+export const SETTING_KEYS: readonly string[] = Object.keys(SETTABLE);
+
 function improveRows(document: SettingsDocument): SettingsView['settings'] {
   const improve = improveOf(document);
   const list = (values: readonly string[]) => (values.length === 0 ? 'none' : values.join(' | '));

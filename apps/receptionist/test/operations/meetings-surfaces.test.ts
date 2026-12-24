@@ -44,7 +44,7 @@ const PLAN = [
   // Networking mode (PANT-2766).
   ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
   ['meetings.intro.approve', 'plain', 'write', false, ONE],
-  ['meetings.intro.decline', 'plain', 'write', false, ONE],
+  ['meetings.intro.decline', 'plain', 'write', true, ONE],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -123,7 +123,6 @@ describe('meetings operations (J3.38)', () => {
         'meetings.admit',
         'meetings.decline',
         'meetings.intro.approve',
-        'meetings.intro.decline',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',

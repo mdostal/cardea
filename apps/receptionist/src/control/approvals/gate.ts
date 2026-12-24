@@ -2,6 +2,7 @@
 // Any operation in the `approval_required` class (or matching `approvalRequiredWhen`) never runs
 // directly over API or MCP: it stores or reuses a pending approval and returns the 202 payload.
 import type { Secret } from '@cardea/conversation';
+import { RefusedOperationError } from '../../operations/registry.js';
 import type { AnyOperation, ApprovalCheck, OperationVia } from '../../operations/types.js';
 import type { ApprovalsPort } from './port.js';
 
@@ -37,6 +38,7 @@ export async function isApprovalRequired(op: AnyOperation, input: unknown, check
  * operation name and typed fields (never outside text).
  */
 export function buildApprovalSummary(op: AnyOperation, input: unknown): string {
+  if (op.approvalSummary !== undefined) return op.approvalSummary(op.input.parse(input) as never);
   if (op.confirm !== undefined) return op.confirm.describe(input);
   if (input !== null && typeof input === 'object') {
     const obj = input as Record<string, unknown>;
@@ -72,6 +74,10 @@ export async function gateApprovalRequired(opts: {
   held?: ReadonlyMap<string, Secret>;
 }): Promise<ApprovalGateResult> {
   if (!(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
+  if (opts.check !== undefined && opts.op.precheck !== undefined) {
+    const problem = await opts.op.precheck(opts.check, opts.op.input.parse(opts.input) as never);
+    if (problem !== undefined) throw new RefusedOperationError(problem);
+  }
   let summary = buildApprovalSummary(opts.op, opts.input);
   if (opts.op.confirm?.batch) {
     if (!opts.check) throw new Error('Setup needs the wizard services.');
