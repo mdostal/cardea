@@ -652,6 +652,16 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   replies?: RepliesServices;
   /** What dispatches need from the running service (PANT-2939); absent in a process built without them. */
   dispatch?: DispatchServices;
+  /** The daily morning brief (PANT-3340); `channelsOf` only in the running service, which holds the connections. */
+  dailyBrief?: DailyBriefServices;
+}
+
+/** What `brief.daily.*` needs from the process: a CLI has no connections, so its send is queued. */
+export interface DailyBriefServices {
+  channelsOf?(slug: string): import('../brief/daily.js').BriefChannels | undefined;
+  operatorUrl?(): string | undefined;
+  /** The clock, for a test. */
+  now?(): number;
 }
 
 /**

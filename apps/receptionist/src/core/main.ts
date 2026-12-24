@@ -52,6 +52,7 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
+import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
@@ -778,6 +779,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       live: meetings,
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
+    // The daily morning brief (PANT-3340) sends through the connections this service holds.
+    ...(connected === undefined
+      ? {}
+      : { dailyBrief: { channelsOf: (slug: string) => connected.get(slug), operatorUrl: () => operatorUrl } }),
     ...(connected === undefined
       ? {}
       : {
@@ -896,6 +901,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             if (!parsed.ok) return undefined;
             return (await (await records.callRecords(home, parsed.slug)).getMessage(messageId))?.summary;
           },
+          operatorUrl: () => operatorUrl,
+          warn: (fields, message) => logger.warn(fields, message),
+        });
+  // One morning brief a day for the whole install (PANT-3340): off until the operator sets a destination.
+  const dailyBrief =
+    connected === undefined
+      ? undefined
+      : startDailyBrief({
+          home,
+          now: () => Date.now(),
+          channelsOf: (slug) => connected.get(slug),
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
@@ -1066,6 +1082,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     await talk?.dispose().catch(() => undefined);
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
+    dailyBrief?.close();
     push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
@@ -1204,6 +1221,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // and the notices of their outcomes are sent before the channels go.
         await notices?.settled();
         notices?.close();
+        dailyBrief?.close();
         await push.notifier.settled();
         push.close();
         await connected?.close();

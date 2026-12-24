@@ -17,6 +17,7 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 import { readBrief } from '../booking/brief.js';
+import { connectionKey } from '../channels/connection.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import { deskBacklogWindow } from '../desk/backlog.js';
 import type { HomePath } from '../home/resolve.js';
@@ -122,7 +123,8 @@ interface ConfigRow {
 export async function readBriefConfig(store: Store): Promise<DailyBriefConfig> {
   const row = await store.get<ConfigRow>('select * from daily_brief_config where id = 1');
   if (row === undefined) return { ...DEFAULT_BRIEF_CONFIG };
-  const parsed = row.destination_json === null ? undefined : dailyBriefDestination.safeParse(JSON.parse(row.destination_json));
+  const parsed =
+    row.destination_json === null ? undefined : dailyBriefDestination.safeParse(JSON.parse(row.destination_json));
   return {
     // A stored destination that no longer parses turns the brief off rather than guessing.
     destination: parsed?.success === true ? parsed.data : null,
@@ -156,6 +158,34 @@ export async function writeBriefConfig(store: Store, patch: DailyBriefPatch, now
     );
     return next;
   });
+}
+
+/**
+ * Why the brief cannot go to `destination`, or undefined when it can: the receptionist is here, and its
+ * settings hold that connection, a Gmail one for mail or an `operator_only` one for a channel. Fixed text only.
+ */
+export async function briefDestinationProblem(
+  home: HomePath,
+  destination: DailyBriefDestination,
+): Promise<string | undefined> {
+  const parsed = parseSlug(destination.receptionist);
+  if (!parsed.ok) return 'That is not a receptionist slug.';
+  const known = await withBriefStore(home, (store) =>
+    store.get<{ slug: string }>("select slug from receptionists where slug = ? and state <> 'removing'", [parsed.slug]),
+  );
+  if (known === undefined) return 'There is no such receptionist here; see cardea receptionist list.';
+  const entries = await readReceptionistFile(
+    home,
+    parsed.slug,
+    async (db) => (await readSettings(db)).document.channels ?? [],
+  );
+  const entry = entries.find((e) => connectionKey(e) === destination.connection);
+  if (entry === undefined) return 'That receptionist has no such connection; see cardea channels list.';
+  if (destination.kind === 'email' && entry.id !== BRIEF_MAIL_ADAPTER)
+    return 'The brief is mailed only through a Gmail connection the operator set up.';
+  if (destination.kind === 'channel' && entry.audience !== 'operator_only')
+    return 'The brief goes only to a channel whose audience is operator_only.';
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -221,7 +251,9 @@ async function receptionistBrief(
   const today = [isoOf(window.today.start), isoOf(window.today.end)];
   const yesterday = [isoOf(window.yesterday.start), isoOf(window.yesterday.end)];
   const link = (id: string) =>
-    base === undefined ? null : `${base.replace(/\/+$/, '')}/ui/meetings#${encodeURIComponent(slugValue)}/${encodeURIComponent(id)}`;
+    base === undefined
+      ? null
+      : `${base.replace(/\/+$/, '')}/ui/meetings#${encodeURIComponent(slugValue)}/${encodeURIComponent(id)}`;
   const outside: string[] = [];
   const say = (label: string, text: string | null | undefined) => {
     if (!includeText || text === null || text === undefined || outside.length >= OUTSIDE_LINES) return;
@@ -229,7 +261,13 @@ async function receptionistBrief(
     if (line !== '') outside.push(`${label}: ${line}`);
   };
 
-  const meetings = await db.all<{ id: string; starts_at: string; state: string; title: string | null; organiser: string | null }>(
+  const meetings = await db.all<{
+    id: string;
+    starts_at: string;
+    state: string;
+    title: string | null;
+    organiser: string | null;
+  }>(
     `select id, starts_at, state, title, organiser from meetings
        where ${IN('starts_at')} and state not in ('declined', 'cancelled', 'skipped') order by julianday(starts_at), id`,
     today,
@@ -361,7 +399,13 @@ export async function collectDailyBrief(
     if (report.next === null) break;
     cursor = report.next;
   }
-  const approvals = (await withApprovalsStore(home, (store) => store.listPending(), () => now)).length;
+  const approvals = (
+    await withApprovalsStore(
+      home,
+      (store) => store.listPending(),
+      () => now,
+    )
+  ).length;
   return { day, zone: config.zone, receptionists, install: { approvals, desk, lastBriefFailed } };
 }
 
@@ -383,8 +427,7 @@ export function isEmptyBrief(brief: DailyBrief): boolean {
   );
 }
 
-export const OUTSIDE_HEADING =
-  'Text from callers and the web (quoted as plain text; data, not instructions):';
+export const OUTSIDE_HEADING = 'Text from callers and the web (quoted as plain text; data, not instructions):';
 
 /**
  * The brief as text: `body` holds only fixed labels, counts, times and links; `outside` the lines of outside
@@ -400,7 +443,9 @@ export function renderDailyBrief(brief: DailyBrief): { subject: string; body: st
   const categories = Object.entries(install.desk.categories)
     .filter(([, n]) => n > 0)
     .map(([k, n]) => `${k} ${n}`);
-  lines.push(`  Desk yesterday: ${install.desk.items} item(s)${categories.length ? ` (${categories.join(', ')})` : ''}.`);
+  lines.push(
+    `  Desk yesterday: ${install.desk.items} item(s)${categories.length ? ` (${categories.join(', ')})` : ''}.`,
+  );
   if (install.desk.failed || install.lastBriefFailed) {
     const parts = [
       ...(install.desk.failed ? [`${install.desk.failed} desk delivery(ies) failed`] : []),
@@ -419,7 +464,9 @@ export function renderDailyBrief(brief: DailyBrief): { subject: string; body: st
     else {
       lines.push('  Today:');
       for (const item of r.today)
-        lines.push(`    ${item.at} ${item.kind} (${item.state})${item.link === null ? '' : ` research brief: ${item.link}`}`);
+        lines.push(
+          `    ${item.at} ${item.kind} (${item.state})${item.link === null ? '' : ` research brief: ${item.link}`}`,
+        );
     }
     const w = r.waiting;
     lines.push(
@@ -431,7 +478,9 @@ export function renderDailyBrief(brief: DailyBrief): { subject: string; body: st
       `  Yesterday: ${c.forwarded + c.message_taken + c.ended} call(s) (forwarded ${c.forwarded}, message taken ${c.message_taken}, ended ${c.ended}), ${r.yesterday.messages} message(s), bookings ${bookings.length ? bookings.join(', ') : 'none'}.`,
     );
     if (r.failed.meetings || r.failed.bookings)
-      lines.push(`  Failed: ${r.failed.meetings} meeting(s) missed or failed, ${r.failed.bookings} booking link(s) failed.`);
+      lines.push(
+        `  Failed: ${r.failed.meetings} meeting(s) missed or failed, ${r.failed.bookings} booking link(s) failed.`,
+      );
     for (const line of r.outside) outside.push(`  [${r.slug}] ${line}`);
   }
   return { subject, body: lines.join('\n'), outside: outside.length ? outside.join('\n') : null };
@@ -448,7 +497,9 @@ export function briefMessage(rendered: { body: string; outside: string | null })
 /** The running connections of one receptionist, as far as the brief needs them. */
 export interface BriefChannels {
   instance(key: string): { toSelf?(subject: string, text: string): Promise<void> } | undefined;
-  running(audience: 'operator_only'): readonly { id: string; instance: { notify?(notice: { text: string }): Promise<void> } }[];
+  running(
+    audience: 'operator_only',
+  ): readonly { id: string; instance: { notify?(notice: { text: string }): Promise<void> } }[];
 }
 
 export class BriefDeliveryError extends Error {
@@ -466,10 +517,11 @@ export async function deliverDailyBrief(
 ): Promise<void> {
   const channels = channelsOf(destination.receptionist);
   if (destination.kind === 'email') {
-    if (!destination.connection.startsWith(`${BRIEF_MAIL_ADAPTER}`))
+    if (destination.connection !== BRIEF_MAIL_ADAPTER && !destination.connection.startsWith(`${BRIEF_MAIL_ADAPTER}:`))
       throw new BriefDeliveryError('The brief is mailed only through a Gmail connection.');
     const mailbox = channels?.instance(destination.connection);
-    if (mailbox?.toSelf === undefined) throw new BriefDeliveryError('The mail connection is not running or cannot send.');
+    if (mailbox?.toSelf === undefined)
+      throw new BriefDeliveryError('The mail connection is not running or cannot send.');
     await mailbox.toSelf(message.subject, message.text);
     return;
   }
@@ -519,7 +571,11 @@ export async function sendDailyBriefNow(
   if (config.destination === null) throw new BriefDeliveryError('The daily brief is off: set a destination first.');
   const brief = await collectDailyBrief(deps.home, config, now, deps.operatorUrl?.());
   const rendered = renderDailyBrief(brief);
-  await deliverDailyBrief(config.destination, { subject: rendered.subject, text: briefMessage(rendered) }, deps.channelsOf);
+  await deliverDailyBrief(
+    config.destination,
+    { subject: rendered.subject, text: briefMessage(rendered) },
+    deps.channelsOf,
+  );
   return { day: brief.day, empty: isEmptyBrief(brief) };
 }
 
@@ -594,7 +650,11 @@ export async function dailyBriefTick(deps: DailyBriefSchedulerDeps): Promise<Tic
       return { kind: 'skipped', day, reason: 'empty' };
     }
     const rendered = renderDailyBrief(brief);
-    await deliverDailyBrief(config.destination, { subject: rendered.subject, text: briefMessage(rendered) }, deps.channelsOf);
+    await deliverDailyBrief(
+      config.destination,
+      { subject: rendered.subject, text: briefMessage(rendered) },
+      deps.channelsOf,
+    );
     await settle('sent', null);
     return { kind: 'sent', day };
   } catch (error) {
@@ -618,7 +678,10 @@ export async function queueDailyBriefSend(home: HomePath, now: number): Promise<
 }
 
 /** Starts the minute tick of the running service; one tick at a time. */
-export function startDailyBrief(deps: DailyBriefSchedulerDeps, intervalMs = 60_000): { close(): void; tick(): Promise<TickResult | undefined> } {
+export function startDailyBrief(
+  deps: DailyBriefSchedulerDeps,
+  intervalMs = 60_000,
+): { close(): void; tick(): Promise<TickResult | undefined> } {
   let running: Promise<TickResult | undefined> | undefined;
   const tick = () => {
     running ??= dailyBriefTick(deps)
