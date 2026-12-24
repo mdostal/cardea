@@ -3,6 +3,7 @@
 // which stays in the shell's history and shows in the list of processes.
 import { type Command, InvalidArgumentError } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { meetingsAssistantOperation } from '../../operations/ops/assistants.js';
 import {
   approve,
   editContact,
@@ -340,6 +341,15 @@ export function registerCommands(program: Command): void {
     name: 'edit',
     arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
     options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
+  });
+  // The assistant one meeting's invitation names (PANT-3337).
+  registerOperationCommand(meetings, meetingsAssistantOperation, {
+    name: 'assistant',
+    arguments: [slug, id],
+    options: [
+      { flags: '--assistant <assistant>', field: 'assistant', description: 'an assistant the role allows' },
+      { flags: '--clear', field: 'clear', description: "back to the role's default assistant" },
+    ],
   });
   const followup = meetings
     .command('followup')

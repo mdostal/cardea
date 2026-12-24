@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
+import { hetznerGuide } from '../provider-guides.js';
 
 export const HETZNER = 'host.hetzner';
 export const resourceId = z
@@ -120,6 +121,7 @@ export const hetznerDescriptor: AdapterDescriptor<'host'> = {
   settingsVersion: 1,
   settingsSchema: z.strictObject({}),
   secrets: [],
+  guide: hetznerGuide,
   wizardSteps: [
     {
       id: 'hetzner',

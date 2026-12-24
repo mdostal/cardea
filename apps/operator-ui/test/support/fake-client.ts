@@ -23,6 +23,21 @@ function isResult(value: unknown): value is CallResult<unknown> {
 export interface FakeOptions {
   /** Answers `client.recording`; without it every call has no recording. */
   recording?: (slug: string, id: string) => Blob | Promise<Blob>;
+  /** Answers `client.liveCamera`; without it no conversation has a camera copy. */
+  liveCamera?: (sessionId: string) => string | null | Promise<string | null>;
+  /** Answers `client.liveRoom`; without it no conversation has a meeting picture. */
+  liveRoom?: (sessionId: string) => Blob | null | Promise<Blob | null>;
+  /** Answers `client.liveVoice`; without it no conversation has a voice to hear. */
+  liveVoice?: (
+    sessionId: string,
+    signal: AbortSignal,
+  ) =>
+    | { type: string; body: ReadableStream<Uint8Array> }
+    | null
+    | Promise<{
+        type: string;
+        body: ReadableStream<Uint8Array>;
+      } | null>;
 }
 
 export function createFakeClient(
@@ -34,6 +49,15 @@ export function createFakeClient(
     async recording(slug, id) {
       if (!fake.recording) throw new OperationError('no_audio', 'no recording in the fake', 404);
       return fake.recording(slug, id);
+    },
+    async liveCamera(sessionId) {
+      return fake.liveCamera ? fake.liveCamera(sessionId) : null;
+    },
+    async liveRoom(sessionId) {
+      return fake.liveRoom ? fake.liveRoom(sessionId) : null;
+    },
+    async liveVoice(sessionId, signal) {
+      return fake.liveVoice ? fake.liveVoice(sessionId, signal) : null;
     },
     async characterImage(slug, image, signal) {
       const result = await client.call('character.gallery', { slug, image }, { signal });

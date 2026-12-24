@@ -59,6 +59,8 @@ describe('migrations (B2.1, B2.4)', () => {
       '0010_desk_intake.sql',
       '0011_assistants.sql',
       '0012_assistant_presence.sql',
+      '0013_line_assistants.sql',
+      '0014_desk_screening.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
@@ -155,6 +157,8 @@ describe('migrations (B2.1, B2.4)', () => {
       '0051',
       '0052',
       '0053',
+      '0054',
+      '0055',
       '0057',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');

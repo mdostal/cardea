@@ -130,6 +130,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0051',
       '0052',
       '0053',
+      '0054',
+      '0055',
       '0057',
     ]);
     expect(await tables(store)).toEqual([
@@ -178,6 +180,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'kg_public_fts_data',
       'kg_public_fts_docsize',
       'kg_public_fts_idx',
+      'meeting_assistants',
       'meeting_capture_segments',
       'meeting_captures',
       'meeting_chat',
@@ -296,6 +299,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0010_desk_intake.sql',
       '0011_assistants.sql',
       '0012_assistant_presence.sql',
+      '0013_line_assistants.sql',
+      '0014_desk_screening.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -325,6 +330,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'desk_rule_revisions',
       'install_knowledge',
       'install_settings',
+      'line_assistants',
       'meta',
       'receptionists',
       'role_assistants',

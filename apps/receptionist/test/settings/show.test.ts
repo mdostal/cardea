@@ -37,6 +37,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         `safety.rules_hash                    ${composeRules(FIXED_RULES, []).hash}`,
         'safety.operator_segments             none',
         'notices.include_summary              false',
+        'notices.include_brief                false',
         'identity.self_pairing                false',
         'contacts_sink.auto_send              false',
         'push.approval                        true',

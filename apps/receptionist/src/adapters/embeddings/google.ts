@@ -1,5 +1,6 @@
 // The Google embeddings adapter (m6-embeddings): Google embedding models through the Vercel AI SDK.
 import { z } from 'zod';
+import { googleKeyGuide } from '../provider-guides.js';
 import { embeddingsDescriptor } from './descriptor-common.js';
 
 export const googleEmbeddingsSettingsSchema = z.strictObject({ model: z.string().trim().min(1) });
@@ -13,4 +14,5 @@ export const googleEmbeddings = embeddingsDescriptor({
   settingsSchema: googleEmbeddingsSettingsSchema,
   keyPage: 'https://aistudio.google.com/apikey',
   keyRequired: true,
+  guide: googleKeyGuide('API_KEY'),
 });

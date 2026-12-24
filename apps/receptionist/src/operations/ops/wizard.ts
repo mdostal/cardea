@@ -6,11 +6,14 @@ import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
 import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE, stackPiece } from '../../adapters/stack.js';
 import { readAssistantsIfAny } from '../../assistants/store.js';
+import { cardeaCommand } from '../../core/launcher.js';
 import { parseSlug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
+import { guideLines, guideStepId } from '../../wizard/guide.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
+  adapterFieldKey,
   adapterTitles,
   buildWizardPlan,
   fieldWords,
@@ -157,9 +160,29 @@ function wizardServices(ctx: OperationContext): WizardServices {
   return wizard;
 }
 
+/**
+ * The guide of the adapter a step belongs to, when its key step is not the step shown and that step's
+ * keys wait for the terminal: the browser never shows a key step, so the guide would otherwise be lost.
+ */
+function deferredGuide(
+  registry: Registry,
+  stepId: string,
+  held: ReadonlyMap<string, { after_apply: boolean }>,
+): string[] | undefined {
+  const adapter = registry.capabilities
+    .flatMap((capability) => registry.byCapability(capability))
+    .find((candidate) => stepId.startsWith(`${candidate.id}.`));
+  const keyStep = adapter === undefined ? undefined : guideStepId(adapter);
+  if (adapter === undefined || keyStep === undefined || stepId === adapterFieldKey(adapter.id, keyStep))
+    return undefined;
+  const keys = adapter.wizardSteps.find((step) => step.id === keyStep)?.fields.filter((f) => f.kind === 'secret') ?? [];
+  if (!keys.some((field) => held.get(adapterFieldKey(adapter.id, field.name))?.after_apply === true)) return undefined;
+  return guideLines(adapter);
+}
+
 /** The terminal command that sets the protected values of one capability. */
 function secretCommand(slug: string | undefined, capability: string): string {
-  return `cardea settings wizard ${slug ?? '<slug>'} ${capability}`;
+  return `${cardeaCommand()} settings wizard ${slug ?? '<slug>'} ${capability}`;
 }
 
 /** The steps one capability's reconfiguration walks: its adapter choice, that adapter's steps, then review to verify. */
@@ -374,6 +397,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         kind: 'secret',
         required: true,
       });
+    }
+    // A key step deferred to the terminal takes its guide with it; the adapter's next step shows the guide instead (PANT-3360).
+    if (shown !== null) {
+      const guided = deferredGuide(registry, shown.id, held);
+      if (guided !== undefined) shown.help = [...guided, shown.help].filter(Boolean).join('\n');
     }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =

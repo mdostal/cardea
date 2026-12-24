@@ -14,6 +14,9 @@ import type { UntrustedText } from '../api/operations';
 export const HANDLED_TYPES = [
   'session.started',
   'character.state',
+  'media.available',
+  'room.allowed',
+  'room.stopped',
   'turn.heard',
   'reply.spoken',
   'action.decided',
@@ -130,6 +133,17 @@ export interface SessionInfo {
 
 export interface SessionView {
   characterState?: string;
+  /** Whether a live copy of the character's meeting camera can be fetched now; null until the stream says. */
+  camera: boolean | null;
+  /** Whether a meeting picture can be fetched now (s20-room-picture); null until the stream says. */
+  room: boolean | null;
+  /** Whether the character's voice can be heard now (s20-voice-listen); null until the stream says. */
+  voice: boolean | null;
+  /**
+   * Who in the meeting allowed their video, by the name Meet shows (outside text), and how many have
+   * not, from `room.allowed` and `room.stopped` (s20-guest-allow); null until either is seen.
+   */
+  roomPeople: { allowed: UntrustedText[]; notAllowed: number } | null;
   session: SessionInfo;
   lines: Line[];
   decision: Decision | null;
@@ -195,6 +209,10 @@ function channelOf(event: StreamEvent): SessionInfo['channel'] {
 function emptyView(event: StreamEvent): SessionView {
   return {
     session: { id: event.sessionId, firstSeq: event.seq, startedAt: null, controls: [] },
+    camera: null,
+    room: null,
+    voice: null,
+    roomPeople: null,
     lines: [],
     decision: null,
     verdict: null,
@@ -222,6 +240,29 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'character.state':
       if (typeof data.state === 'string') view.characterState = data.state;
       break;
+    case 'media.available':
+      // Only whether there is a picture: the picture itself is never in the stream.
+      if (view.outcome !== null) break;
+      if (typeof data.camera === 'boolean') view.camera = data.camera;
+      if (typeof data.room === 'boolean') view.room = data.room;
+      if (typeof data.voice === 'boolean') view.voice = data.voice;
+      break;
+    case 'room.allowed':
+    case 'room.stopped': {
+      // Who allowed is kept by the meeting page against Meet's participant id; this only words it.
+      const name = textOf(event, 'name');
+      const notAllowed = num(data.notAllowed);
+      if (notAllowed === undefined) return;
+      const people = view.roomPeople ?? { allowed: [], notAllowed };
+      people.notAllowed = notAllowed;
+      if (name) {
+        const at = people.allowed.findIndex((one) => one.text === name.text);
+        if (event.type === 'room.allowed' && at === -1) people.allowed.push(name);
+        if (event.type === 'room.stopped' && at !== -1) people.allowed.splice(at, 1);
+      }
+      view.roomPeople = people;
+      return;
+    }
     case 'session.started': {
       view.session.startedAt = time(event.at);
       view.session.caller = textOf(event, 'caller');
@@ -361,6 +402,9 @@ function apply(view: SessionView, event: StreamEvent) {
       return;
     }
     case 'session.ended': {
+      view.camera = false;
+      view.room = false;
+      view.voice = false;
       view.outcome = {
         outcome: str(data.outcome) ?? 'ended',
         why: str(data.why),

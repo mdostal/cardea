@@ -58,6 +58,22 @@ export interface OperationsClient {
   characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
   /** A phone call's recording from the operator listener's playback route; needs `read_sensitive`. */
   recording(slug: string, id: string, signal: AbortSignal): Promise<Blob>;
+  /**
+   * The latest copy of a meeting's camera from the operator listener's live route, as a data URL; null
+   * when the conversation has no picture now. Needs `read_sensitive`. Kept in memory only, never cached.
+   */
+  liveCamera(sessionId: string, signal: AbortSignal): Promise<string | null>;
+  /**
+   * The latest meeting picture (s20-room-picture), drawn in the meeting's page only from the people who
+   * allowed their video; null when there is none now. Needs `read_sensitive`. Shown from a blob URL that
+   * the caller revokes when the next picture replaces it.
+   */
+  liveRoom(sessionId: string, signal: AbortSignal): Promise<Blob | null>;
+  /**
+   * The character's voice as it speaks (s20-voice-listen), Opus in WebM, until the conversation ends or
+   * `signal` aborts; null when the conversation has no voice to hear. Needs `read_sensitive`.
+   */
+  liveVoice(sessionId: string, signal: AbortSignal): Promise<{ type: string; body: ReadableStream<Uint8Array> } | null>;
   call<N extends OperationName>(
     name: N,
     input: OperationInput<N>,
@@ -231,5 +247,71 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     }
     return response.blob();
   }
-  return { characterImage, recording, call: call as OperationsClient['call'] };
+  /**
+   * A live route on the operator listener (s20). Not operations either (control/exclusions.ts
+   * `calls.live.*`): the bearer goes in the header, the bytes come back, and nothing is put in an address
+   * with a token. Null for 404: the conversation has nothing to show now.
+   */
+  async function live(url: string, accept: string, signal: AbortSignal): Promise<Response | null> {
+    const token = options.session.token();
+    if (!token) signOut(0);
+    let response: Response;
+    try {
+      response = await doFetch(url, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${token}`, accept },
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        signal,
+      });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      options.onNetworkError?.();
+      throw new OperationError('network', message('network', ''), 0);
+    }
+    if (response.status === 401) signOut(401);
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      const body = await readJson(response);
+      const code = isObject(body) && typeof body.error === 'string' ? body.error : 'bad_response';
+      throw new OperationError(code, message(code, code), response.status);
+    }
+    return response;
+  }
+  async function liveJpeg(response: Response | null): Promise<Blob | null> {
+    if (response === null) return null;
+    if (response.headers.get('content-type') !== 'image/jpeg') {
+      throw new OperationError('bad_response', message('bad_response', ''), response.status);
+    }
+    return response.blob();
+  }
+  async function liveCamera(sessionId: string, signal: AbortSignal): Promise<string | null> {
+    const blob = await liveJpeg(
+      await live(`${base}/api/live/${encodeURIComponent(sessionId)}/camera`, 'image/jpeg', signal),
+    );
+    if (blob === null) return null;
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+  async function liveRoom(sessionId: string, signal: AbortSignal): Promise<Blob | null> {
+    return liveJpeg(await live(`${base}/api/live/${encodeURIComponent(sessionId)}/room`, 'image/jpeg', signal));
+  }
+  async function liveVoice(
+    sessionId: string,
+    signal: AbortSignal,
+  ): Promise<{ type: string; body: ReadableStream<Uint8Array> } | null> {
+    const response = await live(`${base}/api/live/${encodeURIComponent(sessionId)}/voice`, 'audio/webm', signal);
+    if (response === null) return null;
+    const type = response.headers.get('content-type') ?? '';
+    if (!/^audio\/webm\b/.test(type) || !response.body) {
+      throw new OperationError('bad_response', message('bad_response', ''), response.status);
+    }
+    return { type, body: response.body };
+  }
+  return { characterImage, recording, liveCamera, liveRoom, liveVoice, call: call as OperationsClient['call'] };
 }

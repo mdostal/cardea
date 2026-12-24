@@ -970,7 +970,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     allowed: 'true or false',
     parse: bool,
     read: (document) => document.notices?.include_summary ?? false,
-    write: (document, value) => ({ ...document, notices: { include_summary: value } }),
+    write: (document, value) => ({ ...document, notices: { ...document.notices, include_summary: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
+  'notices.include_brief': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.notices?.include_brief ?? false,
+    write: (document, value) => ({ ...document, notices: { ...document.notices, include_brief: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
   // Turning it on lets a finished call or meeting send its contact to the contact book with no hold
@@ -1774,6 +1781,7 @@ function view(
           value: segment,
         }))),
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
+    { setting: 'notices.include_brief', value: document.notices?.include_brief ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     { setting: 'contacts_sink.auto_send', value: document.contacts_sink?.auto_send ?? false },
     ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),

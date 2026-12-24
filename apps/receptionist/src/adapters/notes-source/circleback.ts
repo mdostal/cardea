@@ -4,6 +4,7 @@
 import type { AdapterDescriptor, DoctorFinding, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import type { NotesSource } from '../../contracts/notes-source.js';
+import { circlebackGuide } from '../provider-guides.js';
 
 const base = 'https://circleback.ai/api/meetings';
 const meeting = z.object({
@@ -113,6 +114,7 @@ export const circleback: AdapterDescriptor<'notes_source'> = {
   secrets: [
     { name: 'API_KEY', purpose: 'Read Circleback meetings and transcripts', required: true, receptionistOnly: true },
   ],
+  guide: circlebackGuide,
   wizardSteps: [
     {
       id: 'api_key',
