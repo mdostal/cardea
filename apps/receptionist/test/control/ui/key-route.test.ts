@@ -146,7 +146,7 @@ it('an agent asks to connect a channel; the person approving types its keys in t
     expect(text).not.toContain(BOT);
   }
 
-  // Gmail grants access on the machine itself, so it still waits for the terminal.
+  // Gmail's keys are typed here too (PANT-3413); its grant is Google's consent in this browser (gmail-consent.test.ts).
   const gmail = await port.request({
     operation: 'channels.connect',
     input: { slug: 'studio', adapter: 'channel.gmail' },
@@ -154,6 +154,9 @@ it('an agent asks to connect a channel; the person approving types its keys in t
     surface: 'mcp',
   });
   const gmailShown = await approval({ id: gmail.id, decision: 'show' });
-  expect(gmailShown.json()).toMatchObject({ terminal_only: true, keys: [] });
-  expect((await approval({ id: gmail.id, decision: 'approve', keys: { CLIENT_ID: BOT } })).statusCode).toBe(403);
+  expect(gmailShown.json().terminal_only).toBe(false);
+  expect((gmailShown.json().keys as { name: string }[]).map((field) => field.name)).toEqual([
+    'GMAIL_CLIENT_ID',
+    'CLIENT_SECRET',
+  ]);
 });

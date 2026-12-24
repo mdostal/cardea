@@ -12,13 +12,20 @@ function pathOf(url: string): string {
 }
 
 describe('UI.30 route inventory', () => {
-  it('bearer-less routes are exactly the shell and the pairing exchange', async () => {
+  it("bearer-less routes are exactly the shell, the pairing exchange and Google's consent answer", async () => {
     const home = await initialised();
     const server = uiServer(home);
     await server.ready();
 
     const open = openOperatorRoutes(server);
-    expect(open.map((route) => route.url).sort()).toEqual(['/api/v1/ui/session', '/health', '/ui', '/ui/', '/ui/*']);
+    expect(open.map((route) => route.url).sort()).toEqual([
+      '/api/v1/ui/google/return',
+      '/api/v1/ui/session',
+      '/health',
+      '/ui',
+      '/ui/',
+      '/ui/*',
+    ]);
     for (const route of open) expect(route.reason.length, route.url).toBeGreaterThan(20);
 
     const routes = operatorRoutes(server);
@@ -31,6 +38,7 @@ describe('UI.30 route inventory', () => {
       { method: 'GET', url: '/api/v1/status' },
       { method: 'POST', url: '/api/v1/ui/approval' },
       { method: 'POST', url: '/api/v1/ui/flayr' },
+      { method: 'GET', url: '/api/v1/ui/google/return' },
       { method: 'POST', url: '/api/v1/ui/joiner-sign-in' },
       { method: 'POST', url: '/api/v1/ui/key' },
       { method: 'POST', url: '/api/v1/ui/model' },
