@@ -1607,7 +1607,9 @@
             "start_now",
             "wait_5",
             "notes_only",
-            "cancel"
+            "cancel",
+            "hand_back",
+            "carry_on"
           ]
         }
       },

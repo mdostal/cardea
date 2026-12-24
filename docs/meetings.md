@@ -259,7 +259,7 @@ Choose **I am here** in the live view to keep the assistant in the meeting takin
 With cover on, the receptionist asks you before it starts (s19-ask-first). Two minutes before N, or at once when N is 2 or less, and only when somebody other than an assistant or a recorder bot is in the meeting, it tells you "2 people are waiting in *title*. I start at 10:05." in three places: the live view, a push of kind `cover` (setting `push.cover`; the push carries the kind and the meeting id only), and a notice with a link to the live view on your notice channels.
 
 ```sh
-cardea meetings cover reply studio <id> start_now      # or wait_5, notes_only, cancel
+cardea meetings cover reply studio <id> start_now      # or wait_5, notes_only, cancel; hand_back, carry_on
 cardea meetings cover say studio <id> late             # or wait; before or during the meeting
 ```
 
@@ -285,6 +285,20 @@ The line is fixed in code, with the receptionist's name and your spoken name. It
 - **As the role, never more.** It answers from the role's knowledge, rules and host permissions; covering changes neither the role nor its knowledge levels, so in a meeting with guests an inside role still reads only what a guest may hear. Asked to agree a price, a contract or a promise for you, it says "That waits for Sam. I have noted it for Sam." and notes it. A meeting time stays a booking hold.
 - **The room can stop it.** "Stop hosting" or "we will wait" gets "Of course. I will just take notes." once; after that it only takes notes, and does not host again in that meeting. The live view shows `stopped` with `room_stop`.
 - **Live state.** Stepping in is the `meeting.cover` event with `step` `started`; ending it is `stopped` with its reason.
+
+### It hands back
+
+When you arrive while it hosts (s19-hand-back), because it sees you in the room or you press **Hand back** in the live view (`cardea meetings cover reply studio <id> hand_back`), it finishes the sentence it is saying and starts no new turn. Then it says one line:
+
+> Sam is here. We have talked about Pricing; next on the agenda is Launch timeline.
+
+- **Only what the room said and the agenda.** The line is your spoken name, the agenda items somebody in the room spoke about, and the next agenda item. It never comes from the model, the research brief or a note for you, so none of those can reach it.
+- **It never talks over you.** Meet captions arrive 4 to 5 seconds late, so the line waits for 1.5 seconds of quiet. If nobody pauses within 5 seconds, it drops the line.
+- **Then notes.** After that it takes notes with the stance and listening the meeting had before it covered, and answers only what is said to it.
+- **The catch-up goes to the live view.** The live view gets what was discussed, the open questions and what waits for you, as untrusted text. A notice channel gets only "Catch-up ready." and the link.
+- **Carry on.** `cardea meetings cover reply studio <id> carry_on`, or **Carry on** in the live view, puts it back to hosting with no new opening line. "Carry on" said in the room changes nothing.
+- **A name is not a person.** A guest renamed to your name makes it hand back, which only takes hosting away; you can `carry_on` from your own surfaces.
+- **Live state.** `meeting.cover` with `step` `handed_back`, `by` `seen` or `button`, and the time; `carried_on` when it hosts again.
 
 ## In the meeting
 

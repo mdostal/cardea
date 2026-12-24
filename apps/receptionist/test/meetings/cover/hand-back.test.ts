@@ -56,11 +56,8 @@ async function meeting(opts: { reply?: string } = {}) {
   // A model that can be held mid-reply: the next answer waits until `release`.
   let hold: Promise<void> | undefined;
   let release: () => void = () => {};
-  const asked: string[] = [];
   const told: string[] = [];
-  const scripted = createScriptedConversation(async (history) => {
-    const last = history.at(-1);
-    asked.push(typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content ?? ''));
+  const scripted = createScriptedConversation(async () => {
     if (hold !== undefined) await hold;
     return { say: opts.reply ?? 'The agenda has three items.' };
   }, 'cover');
@@ -76,7 +73,13 @@ async function meeting(opts: { reply?: string } = {}) {
   const conversation = await behaviour
     .wrap({ begin: async () => inner })
     .begin({ channelSessionRef: 'fixture', contact });
-  const session = startTextSession({ media, conversation, contact, timers: clock, mayInterrupt: behaviour.mayInterrupt });
+  const session = startTextSession({
+    media,
+    conversation,
+    contact,
+    timers: clock,
+    mayInterrupt: behaviour.mayInterrupt,
+  });
   await session.announced;
 
   type Published = Pick<MeetingCoverEvent, 'meetingId' | 'type' | 'data' | 'untrusted'>;
@@ -130,7 +133,6 @@ async function meeting(opts: { reply?: string } = {}) {
     notices,
     lines,
     warnings,
-    asked,
     told,
     holdNext() {
       hold = new Promise<void>((resolve) => {
@@ -315,16 +317,24 @@ describe('s19-hand-back: the operator arrives', () => {
     expect(handed?.untrusted?.catchUp?.source).toBe('summary');
     expect(text).toContain('Discussed: Pricing and Launch timeline');
     expect(text).toContain('Next on the agenda: Hiring plan.');
-    expect(text).toContain('Open questions: "Pricing first: can we get a discount for two years?"; "Who owns the launch timeline?"');
+    expect(text).toContain(
+      'Open questions: "Pricing first: can we get a discount for two years?"; "Who owns the launch timeline?"',
+    );
     expect(text).toContain('Waits for Sam: "Can we agree on 20 percent off today?"');
     // The event is valid as the live view receives it.
-    const parsed = MeetingCoverEventSchema.safeParse({ seq: 1, scopeId: 'front-desk', at: new Date(rig.clock.now()).toISOString(), ...handed });
+    const parsed = MeetingCoverEventSchema.safeParse({
+      seq: 1,
+      scopeId: 'front-desk',
+      at: new Date(rig.clock.now()).toISOString(),
+      ...handed,
+    });
     expect(parsed.error?.issues ?? []).toEqual([]);
     // The room's words stay out of the event's data: ids, enums and counts only.
     expect(JSON.stringify(handed?.data)).not.toContain('discount');
     // The notice channel gets no meeting content.
     expect(rig.notices.at(-1)).toBe(`${CATCH_UP_READY} ${LINK}`);
-    for (const word of ['discount', 'Pricing', 'percent', 'launch', 'Sam']) expect(rig.notices.at(-1)).not.toContain(word);
+    for (const word of ['discount', 'Pricing', 'percent', 'launch', 'Sam'])
+      expect(rig.notices.at(-1)).not.toContain(word);
   });
 
   it('S19.43: without an operator UI address the notice is only "catch-up ready"; the catch-up is capped', () => {

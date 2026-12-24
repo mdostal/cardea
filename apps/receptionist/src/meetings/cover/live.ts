@@ -122,7 +122,13 @@ export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
             deps.warn(error, 'it could not hand back');
           }
           event(
-            { step: 'handed_back', ...counts(), why: 'hand_back', by: decision.by, atMs: Math.max(0, Math.round(decision.at)) },
+            {
+              step: 'handed_back',
+              ...counts(),
+              why: 'hand_back',
+              by: decision.by,
+              atMs: Math.max(0, Math.round(decision.at)),
+            },
             catchUp === undefined || catchUp === '' ? undefined : { catchUp: untrustedText(catchUp, 'summary') },
           );
           // A notice channel gets no meeting content: only that the catch-up is ready, and the link to it.

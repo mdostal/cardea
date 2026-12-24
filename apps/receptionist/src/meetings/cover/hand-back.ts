@@ -54,11 +54,29 @@ const words = (text: string): string[] =>
     .split(' ')
     .filter((word) => word.length > 0);
 
-const SMALL = new Set(['a', 'an', 'and', 'the', 'of', 'for', 'to', 'in', 'on', 'with', 'our', 'your', 'review', 'next']);
+const SMALL = new Set([
+  'a',
+  'an',
+  'and',
+  'the',
+  'of',
+  'for',
+  'to',
+  'in',
+  'on',
+  'with',
+  'our',
+  'your',
+  'review',
+  'next',
+]);
 
 /** An agenda item, as it may be said: one line, no more than 60 characters. */
 function itemText(item: string): string {
-  const one = item.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const one = item
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return Array.from(one).slice(0, ITEM_MAX_CHARS).join('').trim();
 }
 
@@ -83,7 +101,9 @@ function talkedAbout(item: string, room: readonly string[]): boolean {
   if (wanted.length === 0) return false;
   return room.some((line) => {
     const said = new Set(words(line));
-    return wanted.every((word) => said.has(word) || said.has(`${word}s`) || (word.endsWith('s') && said.has(word.slice(0, -1))));
+    return wanted.every(
+      (word) => said.has(word) || said.has(`${word}s`) || (word.endsWith('s') && said.has(word.slice(0, -1))),
+    );
   });
 }
 
@@ -99,9 +119,7 @@ export function agendaState(
 }
 
 const list = (items: readonly string[]): string =>
-  items.length <= 1
-    ? (items[0] ?? '')
-    : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1] as string}`;
+  items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1] as string}`;
 
 /**
  * The one line it says when it hands back. Only the operator's spoken name, the agenda items the room spoke
@@ -119,10 +137,7 @@ export function handBackLine(spoken: string, agenda: readonly string[], room: re
 }
 
 /** A room line as the catch-up quotes it: one line, capped. */
-const quoted = (line: string): string =>
-  Array.from(line.replace(/\s+/g, ' ').trim())
-    .slice(0, 200)
-    .join('');
+const quoted = (line: string): string => Array.from(line.replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
 
 const QUESTION = /\?\s*$|^(?:who|what|when|where|why|how|which|can|could|should|would|will|do|does|did|is|are)\b/i;
 
@@ -148,7 +163,12 @@ export function catchUp(spoken: string, agenda: readonly string[], heard: CoverH
     .slice(-5);
   if (open.length > 0) parts.push(`Open questions: ${open.map((line) => `"${line}"`).join('; ')}`);
   if (waits.size > 0)
-    parts.push(`Waits for ${spoken}: ${[...waits].slice(-5).map((line) => `"${line}"`).join('; ')}`);
+    parts.push(
+      `Waits for ${spoken}: ${[...waits]
+        .slice(-5)
+        .map((line) => `"${line}"`)
+        .join('; ')}`,
+    );
   else parts.push(`Waits for ${spoken}: nothing.`);
   const whole = parts.join('\n');
   return Array.from(whole).slice(0, CATCH_UP_MAX_CHARS).join('');
@@ -208,7 +228,9 @@ export interface HandBackMeeting {
  * once the line was said or dropped. The catch-up for the live view comes back at once, and `said` settles with the
  * line once it was said (undefined when it was dropped). Undefined where it was not hosting.
  */
-export function handBackMeeting(meeting: HandBackMeeting): { catchUp: string; said: Promise<string | undefined> } | undefined {
+export function handBackMeeting(
+  meeting: HandBackMeeting,
+): { catchUp: string; said: Promise<string | undefined> } | undefined {
   const handed = meeting.behaviour.handBack();
   if (handed === undefined) return undefined;
   const said = (async (): Promise<string | undefined> => {

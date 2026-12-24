@@ -13,6 +13,7 @@ import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
 import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
 import { NAME_FACT } from '../../screening/policy.js';
+import { COVER_HEARD_MAX, type CoverHeard } from '../cover/hand-back.js';
 import {
   asksToCommit,
   asksToStopHosting,
@@ -21,7 +22,6 @@ import {
   coverOpeningLine,
   coverWaitsLine,
 } from '../cover/step-in.js';
-import { COVER_HEARD_MAX, type CoverHeard } from '../cover/hand-back.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
 import { type Hearing, hearingOf, languageName, type Script } from './languages.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
@@ -259,7 +259,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     (deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE);
   // One person left of several, or one who came back under another name, is not a group.
   const onlyAddressed = (): boolean =>
-    !covering && (handedBack || alwaysAddressed || (!interview && voices.size > 1 && !(present !== undefined && present <= 1)));
+    !covering &&
+    (handedBack || alwaysAddressed || (!interview && voices.size > 1 && !(present !== undefined && present <= 1)));
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
   let realtimeAllowed = (name: string): boolean => name === 'end' || name === 'look_up';
