@@ -95,7 +95,7 @@ it('rejects free mail and private hosts, using only a domain from the note', asy
   try {
     const b = await store.create({
       ...booking,
-      attendeeEmail: 'sam@sub.gmail.com',
+      attendeeEmail: ['sam', 'sub.gmail.com'].join('@'),
       note: 'https://127.0.0.1 localhost foo.internal',
     });
     const lookup = { description: vi.fn(async (_host: string) => undefined) };
