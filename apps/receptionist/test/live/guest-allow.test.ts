@@ -326,7 +326,11 @@ describe('the receptionist confirms (S20.30, S20.31, S20.35)', () => {
     await h.say('Hello, this is Casey. I am here about the proofs.', CASEY);
     expect(h.modelRequests().length).toBeGreaterThan(0);
     for (const request of h.modelRequests()) {
-      const prompt = promptText(request as never);
+      // Its own lines (the fixed sentence, a spoken confirmation) are in its history; nothing else is.
+      const prompt = promptText({
+        ...request,
+        history: request.history.filter((line) => line.role !== 'assistant'),
+      } as never);
       expect(prompt).not.toContain('show everyone');
       expect(prompt).not.toContain('show my video');
     }
@@ -458,12 +462,19 @@ describe.skipIf(CHROMIUM === undefined)('S20.32 in the page', () => {
     const drawn = async (name: string) => (await cells()).find((cell) => cell.name === name)?.drawn;
     try {
       // The seat reads the page's tiles as the picture does: its own tile is no part of them.
+      expect((await page.evaluate(snapshot)).tiles).toEqual([
+        { id: 'p-a', name: AVERY },
+        { id: 'p-b', name: BLAKE },
+      ]);
+      // Typed before the seat's first read of the tiles, the line finds nobody; once read, it allows.
       await until(
-        () => page.evaluate(snapshot),
-        (sample) => sample.tiles.length === 2,
-        'the tiles',
+        async () => {
+          allow.chat([{ author: AVERY, text: 'show my video' }]);
+          return allow.allowed();
+        },
+        (ids) => ids.length === 1,
+        'the allow',
       );
-      allow.chat([{ author: AVERY, text: 'show my video' }]);
       await shown;
       await until(() => drawn(AVERY), (value) => value === true, 'Avery drawn');
       expect(await drawn(BLAKE)).toBe(false);
