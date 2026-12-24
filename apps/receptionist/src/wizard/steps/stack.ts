@@ -2,7 +2,7 @@
 // under the receptionist. It comes after the four main choices, takes the recommended set when the
 // operator presses Enter or skips it, and asks each piece by hand on "choose each piece".
 //
-// Which section asks a piece. The voice runtime belongs to "Phone provider" and the model and memory
+// Which section asks a piece. The voice runtime belongs to "Phone", the model to "The AI model" and the memory
 // to "Where it runs" while those choices are set up: they are asked there, once, and listed here as
 // chosen there. Every other piece (speech to text, text to speech, embeddings, storage) belongs to
 // this choice. A piece whose own choice was skipped stays skipped under the recommended set, so
@@ -86,9 +86,9 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
     title: STACK_TITLE,
     help: [
       // Says nobody needs to know the pieces, and no "Press Enter" in a browser (PANT-2746, f15).
-      'The technical parts under the receptionist, listed for those who want to know; you do not need to understand them.',
-      'Not sure? Keep the recommended set: it works as it is, and each line says what it costs. Choose each piece only to swap one you know.',
-      ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` — ${row.note}`}`),
+      'These are the technical parts, for those who want to know; you do not need to understand them.',
+      'Not sure? Keep the recommended set. It works as it is.',
+      ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` (${row.note})`}`),
     ].join('\n'),
     fields: [
       {

@@ -286,10 +286,11 @@ it('a channel that cannot speak a typed line explains the controls that are off'
 // Ariadne counts navigation and button presses, including the final Create affordance.
 // Stop at review: applying a number purchase or handling carrier credentials is out of scope.
 for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
-  // Phone setup passes the assistant, the role and its knowledge (PANT-3336), one press each with the default kept.
+  // Who answers, what they do, the name and what each may know come first (PANT-3395), one press each with the
+  // default kept; the phone path also passes the model and says no to talking first.
   for (const [path, limit] of [
-    ['all-skip', 10],
-    ['phone', 12],
+    ['all-skip', 5],
+    ['phone', 14],
   ] as const) {
     it(`walks ${path} setup on ${size} in at most ${limit} presses plus recording consent`, async () => {
       const page = await signIn({ viewport });
@@ -303,16 +304,26 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       if (size === 'phone') await press('button', 'More');
       else await press('link', 'Settings');
       await press('link', 'Set up another receptionist');
-      await page.getByLabel('Short name for commands', { exact: true }).fill('front-desk');
-      await page.getByLabel('Name callers hear', { exact: true }).fill('Front Desk');
+      await page.getByLabel("Assistant's name", { exact: true }).fill('Nora');
+      // On the way to review the only thing missing is the name they answer for, so it stops there.
+      await press('button', path === 'phone' ? 'Next' : 'Skip to review');
+      if (path === 'phone') {
+        await page.getByRole('heading', { name: 'What should they do?', exact: true }).waitFor();
+        await press('button', 'Next');
+      }
+      await page.getByRole('heading', { name: 'Who do they answer for?', exact: true }).waitFor();
+      await page.getByLabel('Business or personal name', { exact: true }).fill('Front Desk');
+      await page.getByLabel('Short name', { exact: true }).fill('front-desk');
       if (path === 'phone') {
         await press('button', 'Next');
-        await page.getByRole('heading', { name: 'What kind of receptionist' }).waitFor();
+        await page.getByRole('heading', { name: 'What may each one know?', exact: true }).waitFor();
         await press('button', 'Next');
-        for (const title of ['Assistants', 'Role', 'What this role knows']) {
-          await page.getByRole('heading', { name: title, exact: true }).waitFor();
-          await press('button', 'Next');
-        }
+        await page.getByRole('heading', { name: 'The AI model', exact: true }).waitFor();
+        await press('button', 'Skip for now');
+        await page.getByRole('heading', { name: 'Talk to it first?', exact: true }).waitFor();
+        await press('radio', 'set up the phone and the rest first');
+        await press('button', 'Next');
+        await page.getByRole('heading', { name: 'Phone', exact: true }).waitFor();
         await press('button', 'Set up now');
         const phone = page.getByRole('radio', { name: 'yes, set up a phone number' });
         await phone.waitFor();
@@ -329,10 +340,10 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       // Skip to review stops at the call recording choice, which has no default (PANT-2808).
       await page.getByRole('heading', { name: 'Call recording' }).waitFor();
       const reminder = await page.locator('.step-help').innerText();
-      expect(reminder).toContain('Consent: some places require that callers agree to a recording');
-      expect(reminder).toContain('Retention: transcripts stay on this machine');
+      expect(reminder).toContain('Consent: in some places callers must agree to a recording first');
+      expect(reminder).toContain('Where it stays: the transcript on this machine');
       await page.getByRole('button', { name: 'Next', exact: true }).click();
-      const create = page.getByRole('button', { name: 'Create the receptionist' });
+      const create = page.getByRole('button', { name: 'Create' });
       await create.waitFor();
       expect(await create.isEnabled()).toBe(true);
       presses.push('Create');
@@ -344,9 +355,10 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(review).not.toMatch(/reach\.phone|number_choice|search_and_buy/);
       } else {
         for (const [choice, capability] of [
-          ['Phone provider', 'numbers'],
-          ['Where it runs', 'llm'],
-          ['Integrations', 'calendar'],
+          ['The AI model', 'llm'],
+          ['Phone', 'numbers'],
+          ['Where it runs', 'memory'],
+          ['Calendar and other tools', 'calendar'],
           ['Character', 'character'],
         ]) {
           expect(review).toContain(

@@ -36,7 +36,13 @@ async function step<T>(name: string, run: () => Promise<T>) {
 
 // script supplies a real PTY. Wait for each complete Clack prompt, then take the
 // displayed default unless the scenario specifies a keystroke. Never log secrets.
-async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record<string, string>) {
+async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record<string, string | string[]>) {
+  /** The keystrokes for a question, used once each; a list is for a question asked several times. */
+  const next = (label: string): string => {
+    const given = answers[label];
+    if (!Array.isArray(given) || given.length <= 1) delete answers[label];
+    return (Array.isArray(given) ? given.shift() : given) ?? '';
+  };
   const child = spawn(...ptyCommand(`stty cols 180 rows 48 && exec node ${cli} ${command}`), {
     env: { ...env, TERM: 'xterm-256color' },
     timeout: 60000,
@@ -52,9 +58,8 @@ async function terminal(env: NodeJS.ProcessEnv, command: string, answers: Record
     last = match[1]?.trim() ?? '';
     screen = '';
     const codeMatch = /^Type "([A-Z0-9]+)" to apply this change:$/.exec(last);
-    const answer = codeMatch && answers['approve-code'] === '__code__' ? codeMatch[1] : (answers[last] ?? '');
+    const answer = codeMatch && answers['approve-code'] === '__code__' ? codeMatch[1] : next(last);
     if (codeMatch && answers['approve-code'] === '__code__') delete answers['approve-code'];
-    else delete answers[last];
     child.stdin.write(++count > 65 ? '\x03' : `${answer}\r`);
   });
   const [code] = await once(child, 'close');
@@ -87,12 +92,13 @@ it('runs a new phone desk through the built CLI', async () => {
     (await promisify(execFile)(process.execPath, [cli, ...args], { env, timeout: 60000 })).stdout;
   await step('phone wizard', async () => {
     await terminal(env, 'setup', {
-      'Name callers hear': 'Studio',
-      'What it is for, in one line': 'Design consulting',
+      "Assistant's name": 'Nora',
+      'Business or personal name': 'Studio',
       Type: down,
-      // Enter skips the phone section, the first one asked; this person sets it up (PANT-3162). With a phone,
+      // The model, then the phone. Enter would skip the phone; this person sets it up (PANT-3162). With a phone,
       // Enter then sets up "Where it runs".
-      'Skip for now?': 'n',
+      'What would you like to do next?': 'n',
+      'Skip for now?': ['n', 'n'],
       'Answer a phone number?': 'y',
       Carrier: down,
       'Account SID (Enter: give it later)': SENTINEL_SID,
@@ -101,9 +107,9 @@ it('runs a new phone desk through the built CLI', async () => {
       // Suggested with a phone; this machine has no service manager to start it.
       'Start Cardea when this computer turns on?': 'n',
       'Where the model runs': down,
-      'Endpoint address': `\x15${model.url}/v1`,
-      'Who should be put through (separate with ";")': 'Has a project starting within three months',
-      'Number to forward to (empty: messages only)': forward,
+      'Address of the model server': `\x15${model.url}/v1`,
+      'Who should reach you': 'Has a project starting within three months',
+      'Number to ring (optional)': forward,
       'Record call audio?': 'n',
       'Type +14155550100 to buy it (it is charged monthly by the carrier)': '+14155550100',
     });

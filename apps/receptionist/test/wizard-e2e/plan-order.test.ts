@@ -52,6 +52,8 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
   it('step order and skipping', () => {
     const milestones = [
       'identity',
+      'llm.openai.model',
+      'llm.openai.api_key',
       'reach',
       'voice_runtime.livekit.speech_provider',
       'voice_runtime.livekit.speech_key',
@@ -63,8 +65,6 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
       'channel.phone-twilio.calls',
       'phone_number',
       'public_address',
-      'llm.openai.model',
-      'llm.openai.api_key',
       'screening',
       'forward_target',
       'recording',

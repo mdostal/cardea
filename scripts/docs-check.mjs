@@ -503,7 +503,16 @@ export function check(root = defaultRoot, cases = CASES) {
 }
 
 /** The documents whose commands are checked: what an operator reads. */
-export const COMMAND_FILES = ['README.md', 'docs/*.md'];
+export const COMMAND_FILES = [
+  'README.md',
+  'docs/*.md',
+  'AGENTS.md',
+  'llms.txt',
+  'skills/cardea-setup/*.md',
+  'skills/cardea-operate/*.md',
+  'skills/cardea-settings/*.md',
+  'skills/cardea-move-to-server/*.md',
+];
 
 /**
  * The commands a text names as code, fenced or inline: the words after `cardea` up to the first that is

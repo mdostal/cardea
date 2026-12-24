@@ -335,6 +335,9 @@ tickets:
   PANT-3344:
     kind: plan
     why: "Planned rating emails and bookings by likely value and assigning who takes the call in cardea-s21-value-and-who-takes-the-call (stories PANT-3402 to PANT-3408) and proposed D113."
+  PANT-3363:
+    kind: plan
+    why: "Planned covering the meeting when the operator is late in cardea-s19-cover-when-late and proposed D111."
   PANT-3345:
     kind: plan
     why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D110."
@@ -368,3 +371,12 @@ tickets:
   PANT-3393:
     kind: fix
     why: "setup browser uses the home it is given with --home, never the usual one; proved by apps/receptionist/test/cli/setup-browser.test.ts."
+  PANT-3409:
+    kind: fix
+    why: "Each ready-made role (screener, sales, team assistant) brings its own purpose, way of running a conversation, questions and opening line, instead of all following the call screener; proved by apps/receptionist/test/assistants/role-ways.test.ts."
+  PANT-3395:
+    kind: fix
+    why: "Setup asks for the assistants first, then their roles, then who does what, then the model and a test talk, in plain words; several roles are made in one run or none; proved by apps/receptionist/test/wizard/assistants-roles.test.ts and apps/operator-ui/test/wizard/pick-grid.test.tsx."
+  PANT-3392:
+    kind: fix
+    why: "Before an OVH order the key's rights are read from OVH and each missing one named, a wrong key is told from an expired one, the checks run before the approval is used up so the same approval works once fixed, and the signature matches python-ovh's test vectors; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts and apps/receptionist/test/settings/where-own-server.test.ts."

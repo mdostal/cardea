@@ -28,11 +28,11 @@ it('built setup browser --home prepares only the requested install', async () =>
   });
   child.stdout.on('data', (chunk) => {
     output += chunk;
-    if (output.includes('/ui/settings/setup')) child.kill('SIGTERM');
+    if (output.includes('/ui/start')) child.kill('SIGTERM');
   });
   const [code] = await once(child, 'close');
   expect(code, errors).toBe(0);
-  expect(output.includes('/ui/settings/setup')).toBe(true);
+  expect(output.includes('/ui/start')).toBe(true);
   expect(isInitialised(given)).toBe(true);
   expect(existsSync(join(data, 'cardea'))).toBe(false);
 });

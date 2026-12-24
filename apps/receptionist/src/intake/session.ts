@@ -37,7 +37,10 @@ import {
 } from './checklist.js';
 import {
   agreesTo,
+  asksForAChange,
+  asksHowToStart,
   asksSomething,
+  asksToWait,
   filedBy,
   fileTelling,
   insiderRule,
@@ -46,6 +49,7 @@ import {
   isPlainYes,
   isUnsure,
   namesZone,
+  saysBack,
   sentences,
   takesLeave,
   unfiledIn,
@@ -54,13 +58,18 @@ import {
 } from './hearing.js';
 import { CHOICES, ITEM_IDS, ITEMS, type ItemId, OFFERS_DEFAULT } from './items.js';
 import {
+  BACK_LINE,
+  CANNOT_LINE,
   FINISHED_LINE,
   openingLine,
   PAUSED_LINE,
   SECRET_LINE,
+  START_LINE,
   STOPPED_LINE,
   STUMBLES,
   spoken,
+  WAIT_LINE,
+  WAIT_MINUTES,
   wordsIn,
   zoneAloud,
 } from './lines.js';
@@ -72,6 +81,8 @@ const MINUTE = 60_000;
 export const WRAP_UP_AFTER_MS = 18 * MINUTE;
 /** The longest reply, in characters: the engine's own cap on what one turn says. */
 const SAY_MAX = 600;
+/** How long it waits after "I will be right back" (PANT-3398); the duration limit still counts. */
+export const WAIT_MS = WAIT_MINUTES * MINUTE;
 /** One model call; the answer holds notes as well as speech, so it takes longer than a call's. */
 const MODEL_TIMEOUT_MS = 15_000;
 
@@ -133,6 +144,11 @@ export interface IntakeSession {
   /** Outermost around the engine: takes secrets out of a turn and saves the checklist after it. */
   handler(inner: TurnHandler): TurnHandler;
   checklist(): Checklist;
+  /**
+   * Until when they asked it to wait: silence is not counted before then, in a call or a meeting. Undefined
+   * when it is not waiting. The next thing they say ends the wait.
+   */
+  waitingUntil(): number | undefined;
 }
 
 const partyText = (turn: Turn): string =>
@@ -190,6 +206,10 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   let lastQuestion = '';
   let questionNext = '';
   let now: Cleaned = { text: '', removed: false, next: undefined };
+  /** They stepped away (PANT-3398): until when it waits. */
+  let waitUntil: number | undefined;
+  /** It was waiting when this turn began. */
+  let wasWaiting = false;
   const cleaned = new WeakMap<Turn, Cleaned>();
 
   // An item asked about in a call that dropped was never refused: it is asked again from the start.
@@ -554,6 +574,23 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
 
   const finishedAsking = (list: Checklist): boolean => gapsOf(list).length === 0;
 
+  /** What code answers in place of the model, or undefined for an ordinary turn. */
+  const fixedAnswer = (text: string): string | undefined => {
+    if (now.removed) return undefined;
+    const then = (first: string) => {
+      const whole = `${first} ${lastQuestion}`.trim();
+      return whole.length <= SAY_MAX ? whole : `${first} Shall we go on?`;
+    };
+    if (asksToWait(text)) {
+      waitUntil = deps.clock.now() + WAIT_MS;
+      return WAIT_LINE;
+    }
+    if (wasWaiting && saysBack(text)) return then(BACK_LINE);
+    if (asksHowToStart(text)) return then(START_LINE);
+    if (asksForAChange(text)) return then(CANNOT_LINE);
+    return undefined;
+  };
+
   const model = (llm: LlmAdapter): LlmAdapter => ({
     id: llm.id,
     ...(llm.model === undefined ? {} : { model: llm.model }),
@@ -569,6 +606,17 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       });
       if (detectStopRequest(now.text)) {
         return as({ facts: {}, action: { type: 'end', reason: 'caller_request' }, say: STOPPED_LINE });
+      }
+      // Asked to wait, how setting up goes, or for a change the call cannot make: answered in fixed words,
+      // and the question that was open stays open. Nothing is noted from it.
+      const fixed = fixedAnswer(now.text);
+      if (fixed !== undefined) {
+        questionNext = lastQuestion;
+        looseNext = loose;
+        offeredNext = offered;
+        aboutNext = about;
+        unheard = unheard.filter((one) => one !== now.text);
+        return as({ facts: {}, action: null, say: fixed });
       }
       const list = structuredClone(committed);
       looseNext = 0;
@@ -623,6 +671,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
 
   return {
     checklist: () => working,
+    waitingUntil: () => (waitUntil !== undefined && deps.clock.now() < waitUntil ? waitUntil : undefined),
     mask(turn) {
       const result = clean(turn);
       return result.removed ? result.text : undefined;
@@ -646,6 +695,9 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
         about = aboutNext;
         lastQuestion = questionNext;
         now = clean(turn);
+        // Whatever they say, they are there again.
+        wasWaiting = waitUntil !== undefined;
+        waitUntil = undefined;
         if (now.removed) committed.secretsRemoved += 1;
         const answeredBefore = working;
         if (now.text.trim() !== '') {

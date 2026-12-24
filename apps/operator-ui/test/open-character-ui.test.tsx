@@ -62,7 +62,7 @@ describe('open-character UI (PANT-2691)', () => {
   });
 
   it('displays open-character profile summary on Character screen', async () => {
-    renderApp({ path: '/character', services: makeFake() });
+    renderApp({ path: '/characters/front-desk', services: makeFake() });
     expect(await screen.findByText('Open-character profile')).toBeTruthy();
     expect(screen.getByText(/AI-labeled · adult · 2D layers \(9 mouth shapes\) · 3D models: VRM/)).toBeTruthy();
     expect(screen.getByText(/Wiki pages: Overview/)).toBeTruthy();

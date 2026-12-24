@@ -92,11 +92,11 @@ describe('S1.117 transcript-only paths', () => {
   it('transcript only paths are stated and stoppable', async () => {
     // Stated plainly, in one place, and shown by the wizard's recording step.
     expect(RECORDING_PATH_STATEMENTS).toEqual({
-      phone: 'Phone: audio can be recorded through the carrier.',
-      browser_voice: 'Browser voice: transcript only.',
-      terminal: 'Terminal: transcript only.',
-      text: 'Text channels: transcript only.',
-      meeting: 'Meetings: transcript only, unless audio is turned on for meetings and the way in can record it.',
+      phone: 'Phone: the sound can be recorded, by your phone company.',
+      browser_voice: 'Voice in the browser: written transcript only.',
+      terminal: 'Typing at the terminal: written transcript only.',
+      text: 'Text messages: written transcript only.',
+      meeting: 'Meetings: written transcript only, unless you turn on recording for meetings.',
     });
     for (const line of Object.values(RECORDING_PATH_STATEMENTS)) {
       expect(RECORDING_PATHS_TEXT).toContain(line);

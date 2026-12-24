@@ -10,7 +10,8 @@ export function registerCommands(program: Command): void {
     program,
     {
       name: 'mcp',
-      description: 'Serve the operations registry as MCP tools over stdio (default scope: read).',
+      description:
+        'Serve the operations registry as MCP tools over stdio (default scope: read). An empty home is served too: setup.overview says how to set it up.',
     },
     async ({ runtime, home }) => {
       const rawScope = command.opts<{ scope?: string }>().scope ?? 'read';
