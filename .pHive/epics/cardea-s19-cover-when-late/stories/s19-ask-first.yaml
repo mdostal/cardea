@@ -1,7 +1,7 @@
 id: s19-ask-first
 epic: cardea-s19-cover-when-late
 title: 'It asks the operator before it starts: start now, wait 5 more, notes only or cancel'
-status: pending
+status: done
 complexity: high
 methodology: bdd
 depends_on:
@@ -9,6 +9,11 @@ depends_on:
 wave: S19-W2
 action_id: S19-20
 ticket: PANT-3366
+proof:
+- apps/receptionist/test/meetings/cover/ask-first.test.ts
+- apps/receptionist/test/meetings/cover/settings.test.ts
+- apps/receptionist/test/operations/meetings-surfaces.test.ts
+- apps/operator-ui/test/live/cover-ask.test.tsx
 description: |
   WHAT. Before it steps in, the assistant tells the operator how many people are waiting and when it starts, and acts on the answer. The operator can also say "start without me" or "wait for me" ahead of time.
   WHY. The operator asked to be asked first, and to be able to say so in advance.
