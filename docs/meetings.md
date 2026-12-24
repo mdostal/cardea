@@ -507,6 +507,10 @@ Each role has three protected settings (D41). Raising any of them needs a person
 | `research.depth` | `basic` (who they are: the company description), `deep` (every public finding, up to five) | `basic`; a sales role starts at `deep` |
 | `research.drive` | `true`, `false` | `false`; a sales role starts with `true` |
 
+Cover counts as hosting. While the assistant waits in notes mode, the model sees no brief. When it steps in, the host rules can use the public findings for that booking, even if the invitation lists you. The role and meeting settings still apply. Private notes stay out.
+
+To give the covering host an agenda, put `Agenda: Timeline, Budget, Staffing` on a line in the invitation description, or put a numbered or bulleted list directly under `Agenda:`. Cardea keeps up to 20 short, plain topic names with that occurrence. With research enabled it asks about one topic at a time, in order. It treats a topic as discussed when a guest says its key words together in one turn. A paraphrase can be missed. With no usable list or brief, the usual meeting opening and role knowledge still work.
+
 Setup asks nothing about research, so it stays short: each role starts at its template's values (a sales role at `deep` with drive on, every other role at the defaults). Change them in Settings or with `cardea settings set <slug> research.depth deep`. One meeting can override its role with `cardea meetings research <slug> <id> [--in-calls off|when_hosting|always] [--depth basic|deep] [--drive yes|no] [--clear]`. Lowering a setting (`off`, `basic`, `--drive no`) can be scripted with `--yes`. Raising one, or `--clear`, needs you to confirm at the terminal.
 
 What reaches the conversation:
