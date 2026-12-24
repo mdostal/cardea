@@ -196,7 +196,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
         `Type the numbers you want, such as 1,2${field.required ? '' : ', or 0 for none'} [${start === '' ? '0' : start}]: `,
       );
       const line = await read();
-      const typed = line === '' ? undefined : pickedOf(line);
+      const typed = line === '' ? undefined : pickedOf(line.replaceAll(/\s*,\s*/g, ','));
       const picked =
         typed === undefined
           ? ticked

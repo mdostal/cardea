@@ -137,7 +137,11 @@ export function scriptedPrompter(
     problems: [],
     step: (title, help) => void prompter.shown.push(title, ...(help === undefined ? [] : [help])),
     say: (lines) => void prompter.shown.push(...lines),
-    problem: (lines) => void prompter.problems.push(...lines),
+    problem(lines) {
+      prompter.problems.push(...lines);
+      // A step that keeps refusing the same script would be asked for ever.
+      if (prompter.problems.length > 50) throw new Error(`scripted prompter: ${lines.join(' ')}`);
+    },
     async ask(field, validate) {
       prompter.asked.push(field.name);
       const value = reply(field) ?? '';

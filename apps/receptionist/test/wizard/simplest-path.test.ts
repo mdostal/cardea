@@ -28,6 +28,8 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
         'existed: none',
         'unavailable: email',
         'problems: none',
+        'slug    role        assistants  key_commands',
+        'studio  Front desk  ["Nora"]    []',
         'Next: cardea receptionist list',
         '',
       ].join('\n'),

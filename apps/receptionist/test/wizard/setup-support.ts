@@ -128,7 +128,7 @@ export interface SetupHome {
   run(
     argv: string[],
     collect?: CliRuntime['collect'],
-    person?: Pick<CliRuntime, 'confirm'>,
+    person?: Pick<CliRuntime, 'confirm' | 'ask' | 'isTerminal'>,
   ): Promise<{ out: string; err: string; code: number }>;
   rows(): Promise<ReceptionistRow[]>;
   systemAudit(): Promise<SystemAuditEntry[]>;
@@ -198,7 +198,7 @@ export function setupHome(extra: readonly AdapterDescriptor<string>[] = []): Set
           code = value;
         },
         ...(collect ? { collect } : {}),
-        ...(person?.confirm ? { confirm: person.confirm } : {}),
+        ...person,
       });
       await program.parseAsync(argv, { from: 'user' });
       return { out: out.join(''), err: err.join(''), code };

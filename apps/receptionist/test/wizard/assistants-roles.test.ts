@@ -77,6 +77,13 @@ async function fromFile(h: SetupHome, argv: string[], answers: Answers) {
   return h.run([...argv, '--yes', '--answers', file]);
 }
 
+/** A person who reads what an approval would change and types what it asks for. */
+const PERSON_AT_TERMINAL = {
+  confirm: async () => true,
+  isTerminal: true,
+  ask: async (text: string) => /^Type "(.+?)"/.exec(text)?.[1] ?? 'yes',
+};
+
 /** The questions up to the model section, in the order they were asked. */
 const roleQuestions = (asked: readonly string[]) => asked.slice(0, asked.indexOf('model.skip'));
 
@@ -201,6 +208,7 @@ describe('PANT-3395 setup: assistants, then roles, then who does what', { timeou
 
   it('wizard.next gives the browser the same pages, with tick boxes and a table', async () => {
     const h = setupHome();
+    expect((await atTerminal(h, 'first', {}, true)).code).toBe(0);
     const first = await wizardNext(h, {});
     expect(first.steps.slice(0, 5).map((step) => [step.id, step.title])).toEqual([
       ['assistant.1', 'Who answers?'],
@@ -278,7 +286,7 @@ describe('PANT-3395 setup: assistants, then roles, then who does what', { timeou
     expect(id).not.toBe('');
     expect(await h.rows()).toHaveLength(1);
 
-    const approved = await h.run(['approve', id], undefined, { confirm: async () => true });
+    const approved = await h.run(['approve', id], undefined, PERSON_AT_TERMINAL);
     expect(approved.err).toBe('');
     expect(approved.code).toBe(0);
     expect((await h.rows()).map((row) => row.slug).sort()).toEqual(['office', 'office-team', 'studio']);
