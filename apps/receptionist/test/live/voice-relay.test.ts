@@ -179,7 +179,7 @@ describe.skipIf(!browserPath)('the voice of a fake Meet page', () => {
     browser = await chromium.launch({
       executablePath: browserPath,
       headless: true,
-      args: ['--autoplay-policy=no-user-gesture-required'],
+      args: ['--disable-gpu', '--autoplay-policy=no-user-gesture-required'],
     });
   }, 60_000);
   afterEach(async () => {
@@ -204,6 +204,9 @@ describe.skipIf(!browserPath)('the voice of a fake Meet page', () => {
       route.fulfill({ contentType: 'text/html', body: 'Meet' }),
     );
     await page.goto('https://meet.google.com/abc-defg-hij');
+    await page.evaluate(() => {
+      (globalThis as unknown as { cardeaVoice: { startVoiceCopy(): void } }).cardeaVoice.startVoiceCopy();
+    });
     page.on('close', () => seat.close());
     return page;
   }

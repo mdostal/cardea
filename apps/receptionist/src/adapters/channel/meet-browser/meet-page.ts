@@ -202,8 +202,6 @@ export function installVoice(camera?: MeetCameraBoot) {
   const analyser = typeof context.createAnalyser === 'function' ? context.createAnalyser() : undefined;
   if (analyser) analyser.fftSize = 256;
   const samples = analyser ? new Uint8Array(analyser.fftSize) : undefined;
-  // The character's voice alone, never the room sound or the meeting: the operator's "Listen" (s20-voice-listen).
-  const voiceTap = context.createMediaStreamDestination();
 
   let current: AudioSource | undefined;
   /** The agent's LiveKit track while one plays (s1-livekit-meetings). */
@@ -564,27 +562,28 @@ export function installVoice(camera?: MeetCameraBoot) {
     throw new DOMException('No camera', 'NotFoundError');
   };
 
-  // The operator's copy of the character's voice (s20-voice-listen): Opus in WebM, in 500 ms chunks, handed
-  // to the receptionist through the page bridge, in order, and kept nowhere. It starts once the bridge is
-  // there; without one nothing is recorded.
-  const voiceWait = setInterval(() => {
+  // Start once after navigation, when Playwright has installed the bridge. This Opus encoder
+  // receives only character sources. It has no access to the carrier recorder or its policy.
+  let voiceTap: { stream: PageStream } | undefined;
+  let stopVoiceCopy = () => {};
+  const startVoiceCopy = () => {
     const send = window.cardeaVoiceCopy;
-    if (typeof send !== 'function') return;
-    clearInterval(voiceWait);
+    if (voiceTap || typeof send !== 'function') return;
     const type = 'audio/webm;codecs=opus';
     if (typeof MediaRecorder !== 'function' || !MediaRecorder.isTypeSupported(type)) return;
     let sent = Promise.resolve();
     try {
+      const tap = context.createMediaStreamDestination();
+      const encoder = new MediaRecorder(tap.stream, { mimeType: type, audioBitsPerSecond: 32000 });
       // A recorder with nothing connected makes no chunks: silence keeps it going between lines, so a
       // listener is in step at once (Chrome starts a new cluster with each chunk).
       const hush = context.createConstantSource?.();
       if (hush) {
         hush.offset.value = 0;
-        hush.connect(voiceTap);
+        hush.connect(tap);
         hush.start();
       }
-      const recorder = new MediaRecorder(voiceTap.stream, { mimeType: type, audioBitsPerSecond: 32000 });
-      recorder.ondataavailable = (event) => {
+      encoder.ondataavailable = (event) => {
         if (event.data.size === 0) return;
         const data = event.data;
         sent = sent
@@ -594,15 +593,22 @@ export function installVoice(camera?: MeetCameraBoot) {
             for (let at = 0; at < bytes.length; at += 0x8000) {
               text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
             }
-            await send(btoa(text));
+            if (voiceTap === tap) await send(btoa(text));
           })
           .catch(() => {});
       };
-      recorder.start(500);
+      stopVoiceCopy = () => {
+        voiceTap = undefined;
+        encoder.ondataavailable = null;
+        hush?.disconnect();
+        if (encoder.state !== 'inactive') encoder.stop();
+      };
+      encoder.start(500);
+      voiceTap = tap;
     } catch {
-      /* The meeting goes on without the operator's copy of the voice. */
+      stopVoiceCopy();
     }
-  }, 500);
+  };
 
   // Bound the sum for every loop position, even for an imported clip with isolated loud peaks.
   // Measure after decoding/resampling. Only the room gain changes, never the voice or mouth signal.
@@ -738,7 +744,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     source.connect(delay);
     delay.connect(voice);
     voice.connect(output);
-    voice.connect(voiceTap);
+    if (voiceTap) voice.connect(voiceTap);
     if (analyser) voice.connect(analyser);
     let sink: PageSink | undefined;
     if (typeof Audio === 'function') {
@@ -809,6 +815,8 @@ export function installVoice(camera?: MeetCameraBoot) {
   };
   Object.assign(window, {
     cardeaVoice: {
+      startVoiceCopy,
+      stopVoiceCopy: () => stopVoiceCopy(),
       stop,
       stopRoomSound,
       liveKit: joinLiveKit,
@@ -842,7 +850,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           data[i] = value / 32768;
         });
         source.connect(output);
-        source.connect(voiceTap);
+        if (voiceTap) source.connect(voiceTap);
         if (analyser) source.connect(analyser);
         queued.add(source);
         limitRoom();
@@ -873,7 +881,7 @@ export function installVoice(camera?: MeetCameraBoot) {
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(output);
-        source.connect(voiceTap);
+        if (voiceTap) source.connect(voiceTap);
         if (analyser) source.connect(analyser);
         current = source;
         limitRoom();
@@ -924,6 +932,8 @@ interface MeetAudioWindow {
 interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: {
+    startVoiceCopy(): void;
+    stopVoiceCopy(): void;
     pcm(encoded: string): Promise<void>;
     drained(): Promise<number | undefined>;
     play(encoded: string): Promise<number | undefined>;
@@ -1215,6 +1225,7 @@ export function meetPage(page: Page, capture = false) {
       const load = async () => page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await load().catch(load);
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
+      if (onVoiceCopy) await page.evaluate(() => window.cardeaVoice?.startVoiceCopy()).catch(() => {});
       // The pictures and the model are large, so they go to the open Meet tab once rather than into every
       // frame's script: a character's pictures there kept Meet from opening at all (PANT-3314).
       await page
@@ -1343,6 +1354,7 @@ export function meetPage(page: Page, capture = false) {
     },
     async leave(everyone = false) {
       if (!admitted || new URL(page.url()).origin !== 'https://meet.google.com') return;
+      await page.evaluate(() => window.cardeaVoice?.stopVoiceCopy()).catch(() => {});
       await page.evaluate(() => window.cardeaVoice?.stopRoomSound()).catch(() => {});
       await page.evaluate(() => window.cardeaVoice?.leaveLiveKit()).catch(() => {});
       await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
