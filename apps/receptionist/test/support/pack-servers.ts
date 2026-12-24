@@ -143,11 +143,15 @@ export async function responsesModelServer(
   let refused = 0;
   const server = await listen(async (req, res) => {
     await readBody(req);
-    if (req.method !== 'POST' || !req.url?.endsWith('/responses')) return sendJson(res, 404, { error: {} });
+    // The setup's live key check (PANT-3360) lists the models with the key, as OpenAI answers it.
+    const keyCheck = req.method === 'GET' && req.url?.split('?')[0]?.endsWith('/v1/models') === true;
+    if (!keyCheck && (req.method !== 'POST' || !req.url?.endsWith('/responses')))
+      return sendJson(res, 404, { error: {} });
     if (req.headers.authorization !== `Bearer ${key}`) {
       refused += 1;
       return sendJson(res, 401, { error: { message: 'wrong key', type: 'invalid_request_error' } });
     }
+    if (keyCheck) return sendJson(res, 200, { object: 'list', data: [{ id: 'stub', object: 'model' }] });
     const answer = queue.shift();
     if (answer === undefined) return sendJson(res, 400, { error: { message: 'the script has no more answers' } });
     answered += 1;
