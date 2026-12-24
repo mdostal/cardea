@@ -31,7 +31,7 @@ import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './recepti
 
 type LiveTalkDeps = Pick<
   ReceptionistRuntimeDeps,
-  'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'
+  'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn' | 'llm'
 >;
 
 /** The Google key and the Live settings a receptionist's Talk page voice uses. */
