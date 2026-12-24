@@ -201,6 +201,7 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.list',
       'adapters.show',
       // Assistants and roles (PANT-3333) are on the CLI, API and MCP; setup is the only screen that shows them yet.
+      'assistants.compare',
       'assistants.list',
       'assistants.remove',
       'assistants.set',
