@@ -3,7 +3,7 @@
 // operator API, behind the session's own token.
 
 /** What a push is about; each kind can be switched off in the receptionist's settings (`push.<kind>`). */
-export const PUSH_KINDS = ['approval', 'handover', 'booking', 'message', 'notes', 'cover'] as const;
+export const PUSH_KINDS = ['approval', 'handover', 'booking', 'message', 'notes', 'cover', 'request'] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
 /** The whole body of a push: the kind and the id of the item the click opens, nothing else. */
