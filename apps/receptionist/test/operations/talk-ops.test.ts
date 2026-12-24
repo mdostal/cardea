@@ -1,6 +1,6 @@
 // UI.71 (ui-talk-page): talk.start, talk.say and talk.end need `write`, talk.voice needs `read`; all
 // four are registered operations, so the CLI, the operator API and MCP reach them alike. talk.voice
-// says only whether local voice is set up and never returns a link, an address or a token.
+// says only whether local voice runs, and what it still needs, and never returns a link, an address or a token.
 import { Command } from 'commander';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -100,11 +100,17 @@ describe('talk operations', () => {
     const ended = await api.post('talk.end', { session_id: sessionId });
     expect(ended.data).toEqual({ session_id: sessionId, outcome: (last.data as { outcome: unknown }).outcome });
 
-    // talk.voice: a yes or no, never a link, an address or a token.
-    expect(outputNames('talk.voice')).toEqual(['configured']);
+    // talk.voice: a yes or no and what is missing (PANT-3415), never a link, an address or a token.
+    expect(outputNames('talk.voice')).toEqual(['configured', 'missing']);
     expect((await api.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: true });
-    const off = apiClient({ home, services: await talkServices(false) }, { scopes: ['read'] });
+    const offServices = await talkServices(false);
+    const off = apiClient({ home, services: offServices }, { scopes: ['read'] });
     expect((await off.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: false });
+    Object.assign(offServices.talk ?? {}, { voiceMissing: async () => 'speech_key' });
+    expect((await off.post('talk.voice', { slug: 'studio' })).data).toEqual({
+      configured: false,
+      missing: 'speech_key',
+    });
     for (const name of TALK_OPS) {
       for (const key of outputNames(name)) expect(key).not.toMatch(/url|link|token|address|host|port|secret/i);
     }

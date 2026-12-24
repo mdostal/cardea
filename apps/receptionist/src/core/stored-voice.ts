@@ -10,6 +10,7 @@ import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../adapters/voice-runt
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { readLineAssistant } from '../assistants/store.js';
+import type { VoiceMissing } from '../channels/local/types.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
@@ -23,6 +24,27 @@ type VoiceDeps = Pick<ReceptionistRuntimeDeps, 'home' | 'slug' | 'runtime' | 're
 
 export interface StoredVoice extends VoiceReceptionist {
   close(): Promise<void>;
+}
+
+/**
+ * What local voice still needs for a receptionist (PANT-3415), checked in the order `openStoredVoice`
+ * checks; `not_running` when all of it is there and this service did not start it. Reads no key.
+ */
+export async function voiceMissing(
+  deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'>,
+): Promise<VoiceMissing> {
+  const { home, slug, runtime, registry } = deps;
+  const adapter = registry.get(LIVEKIT_START_HOOK);
+  if (!adapter) return 'voice_runtime';
+  const choice = await runtime.choose(slug, 'voice_runtime');
+  if (choice?.adapterId !== adapter.id) {
+    const doc = await readReceptionistFile(home, slug, (store) => deps.settings.document(store));
+    const block = doc.response_rules?.local_voice as Record<string, unknown> | undefined;
+    if (block?.version !== 1 || block.enabled !== true || block.adapter !== adapter.id) return 'voice_runtime';
+  }
+  if ((await runtime.access.receptionist(slug))?.state !== 'ready') return 'receptionist';
+  if (!(await runtime.access.secretsFor(slug, adapter).get(SPEECH_KEY_SECRET))) return 'speech_key';
+  return 'not_running';
 }
 
 /**
