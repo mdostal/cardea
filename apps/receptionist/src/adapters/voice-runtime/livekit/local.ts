@@ -16,7 +16,7 @@ import type { SipControl } from '../../channel/phone-sip/control.js';
 import type { SipBridgeSettings } from '../../channel/phone-sip/descriptor.js';
 import type { LiveKitSettings } from './descriptor.js';
 import { createLinkServer, type LinkServer } from './link.js';
-import type { PhoneRooms } from './phone.js';
+import type { PhoneRooms, TalkLeg } from './phone.js';
 import { rtcCaller } from './phone-leg.js';
 import { createLiveKitRuntime, type LiveKitRuntime, roomServiceFor } from './runtime.js';
 import type { VoiceLog } from './session.js';
@@ -124,6 +124,8 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
 
   // One worker job is one room and one participant: one engine conversation.
   const jobs = new Set<Promise<void>>();
+  // The Talk page's voice legs (PANT-3415) by room: told the session id, then the end.
+  const legs = new Map<string, { bound(sessionId: string): void; finished(): void }>();
   const links: LinkServer = await createLinkServer({
     onLink(link, room) {
       if (opts.phone && (room.startsWith('phone-') || room.startsWith('meet-'))) return opts.phone.accept(room, link);
@@ -132,8 +134,11 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
         link.close();
         return;
       }
+      const leg = legs.get(room);
+      legs.delete(room);
       const job = (async () => {
         const conversation = await opts.host.begin({ channelSessionRef: room, contact });
+        leg?.bound(conversation.sessionId);
         try {
           runtime.bindLink(conversation.sessionId, link, room);
           await runtime.attach({ sessionId: conversation.sessionId, contact, conversation, onEvent: () => {} });
@@ -150,10 +155,12 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
         const end = await session.done;
         const outcome = await conversation.finish(end.how);
         opts.onOutcome?.(outcome);
-      })().catch((error: unknown) => {
-        warn(error, 'a voice session failed');
-        link.close();
-      });
+      })()
+        .catch((error: unknown) => {
+          warn(error, 'a voice session failed');
+          link.close();
+        })
+        .finally(() => leg?.finished());
       jobs.add(job);
       void job.then(() => jobs.delete(job));
     },
@@ -162,6 +169,8 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   // Session completion precedes the host's final transcript and outcome writes.
   // Drain those before the service closes this receptionist's store.
   async function drain() {
+    for (const leg of legs.values()) leg.finished();
+    legs.clear();
     await links.close();
     await runtime.dispose();
     await Promise.all(jobs);
@@ -251,9 +260,33 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     }
   }
 
+  /** A new room for the Talk page's voice; the operator joins it as on the voice page. */
+  const talkLeg = (): TalkLeg => {
+    const room = talkRoomName(opts.slug);
+    let bound: (sessionId: string) => void = () => {};
+    let finished: () => void = () => {};
+    const session = new Promise<string>((resolve) => {
+      bound = resolve;
+    });
+    const ended = new Promise<void>((resolve) => {
+      finished = resolve;
+    });
+    legs.set(room, { bound, finished });
+    return {
+      join: rtcCaller(wsUrl, () => mintTalkToken({ slug: opts.slug, room, identity: LOCAL_OPERATOR, keys }), 16000),
+      session,
+      ended,
+      cancel() {
+        // A job that already began keeps its own end; one not yet begun never will.
+        if (legs.delete(room)) finished();
+      },
+    };
+  };
+
   const phone = opts.phone;
   if (phone) {
     const server = {
+      talk: talkLeg,
       rooms,
       caller: (room: string) =>
         rtcCaller(wsUrl, () => mintTalkToken({ slug: opts.slug, room, identity: 'caller', keys })),
