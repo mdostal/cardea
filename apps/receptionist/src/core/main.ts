@@ -1021,6 +1021,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           bindHost: config.operator.host,
           extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
+          // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair.
+          voice: (slug) => (voiceReady.has(slug) ? phoneRooms(openedHome(), slug).server?.talk?.() : undefined),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,

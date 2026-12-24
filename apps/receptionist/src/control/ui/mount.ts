@@ -12,6 +12,7 @@ import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './pe
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
+import { registerVoiceRoute, VOICE_ROUTE, type VoiceRouteDeps } from './voice-route.js';
 
 /** The UI's routes that take no bearer token, each with the reason. */
 export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
@@ -23,6 +24,11 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
     url: SESSION_ROUTE,
     reason:
       'the pairing exchange: a one-time code from `cardea ui pair` is the credential; same origin, JSON and rate limited',
+  },
+  {
+    url: VOICE_ROUTE,
+    reason:
+      'the Talk page voice socket: a browser cannot put a header on a WebSocket, so the signed-in session token is its first message; same origin, ui sessions with write only',
   },
 ];
 
@@ -43,6 +49,8 @@ export interface OperatorUiOptions {
   /** Host names allowed beyond `CARDEA_UI_HOSTS`: the stored operator address (D92). */
   extraHosts?: (request: FastifyRequest) => readonly string[];
   audit(kind: UiAuditKind): Promise<void>;
+  /** A receptionist's voice leg for the Talk page (PANT-3415), while its local voice runs. */
+  voice?: VoiceRouteDeps['leg'];
   /** Test seams. */
   dist?: string;
   clock?: () => number;
@@ -69,6 +77,14 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       };
       registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
+      registerVoiceRoute(app, {
+        policy,
+        readSession: async (presented) => {
+          const session = await readSession(presented);
+          return session && { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
+        },
+        leg: (slug) => opts.voice?.(slug),
+      });
       if (opts.openSignIn) registerSignInRoute(app, opts.home, policy, opts.openSignIn);
       registerSessionRoute(app, {
         home: opts.home,
