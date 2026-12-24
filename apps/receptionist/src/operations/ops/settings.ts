@@ -122,7 +122,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   manner:
     'Change how much this receptionist chats with callers (brief, normal or chatty). It changes the fixed conversation rules, never what the receptionist may do; the rules hash changes.',
   persona:
-    'Change how this receptionist answers when asked what it can do: what it offers, whether it says "uhh" now and then, the example tasks it names, the department and purpose it gives, or how it runs a conversation. Callers hear this text, except the playbook; it never changes the fixed rules or what the receptionist may do.',
+    'Change how this receptionist answers when asked what it can do: what it offers, whether it says "hmm" now and then, the example tasks it names, the department and purpose it gives, or how it runs a conversation. Callers hear this text, except the playbook; it never changes the fixed rules or what the receptionist may do.',
   context_asks:
     'Change the lines a context-first reply is drafted from: when a sender has not said what the work is, what it pays, or who they are, Cardea drafts a reply made only of these lines. Senders read this text.',
   brain:

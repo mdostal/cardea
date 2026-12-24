@@ -105,9 +105,12 @@ describe('PANT-3003 what it offers is only what is on', () => {
     expect(off.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}`);
     expect(on.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${FILLERS_RULES_SUFFIX}`);
     const filler = mannerText('normal', true).find((line) => !mannerText('normal').includes(line));
-    expect(filler).toMatch(/"uhh"/);
+    expect(filler).toMatch(/"hmm"/);
+    // PANT-3411: a polite front desk never opens its first answer with a filler, and "uhh" is not one of them.
+    expect(filler).toContain('never in your first reply');
+    expect(filler).not.toMatch(/uhh/i);
     expect(on).toContain(filler);
-    expect(off).not.toContain('"uhh"');
+    expect(off).not.toContain('"hmm"');
     expect(fixedRulesText(true, RULES_VERSION, undefined, 'call', 'normal', true)).toContain(filler);
   });
 
