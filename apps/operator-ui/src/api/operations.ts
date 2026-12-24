@@ -31,6 +31,8 @@ export interface TryChange {
 
 export interface ReceptionistSummary {
   slug: string;
+  /** The business or person it answers for, as the operator typed it. */
+  brand?: string;
   level: string;
 }
 
@@ -313,7 +315,16 @@ export interface SettingsView {
   receptionist: string;
   revision: number;
   settings: { setting: string; value: string | number | boolean }[];
-  adapters: { capability: string; adapter: string | null; settings: string }[];
+  adapters: {
+    capability: string;
+    adapter: string | null;
+    settings: string;
+    /** The connection in plain words, what it is for, and the chosen adapter in plain words (PANT-3424). */
+    label?: string;
+    about?: string;
+    adapter_label?: string;
+    main?: boolean;
+  }[];
 }
 
 /** What a settings change returns. */

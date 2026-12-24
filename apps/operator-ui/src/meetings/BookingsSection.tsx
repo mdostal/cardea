@@ -10,7 +10,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
-import { MAX_PAGE, when } from '../records/text';
+import { MAX_PAGE, when, zoneWords } from '../records/text';
 import { reconfigurePath } from '../screens/Settings';
 import { BOOKINGS_CHANGED, bookingsChanged } from './held';
 import { NewMeetingForm, type NewMeetingInput } from './NewMeetingForm';
@@ -236,7 +236,7 @@ export function BookingsSection({ slug }: { slug: string }) {
             >
               <p className="meeting-h">
                 <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
-                <span className="small muted">{booking.attendee_time_zone}</span>
+                <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
               </p>
               <div className="meeting-state">
                 <StatusLine still tone={STATE_TONES[booking.state] ?? 'info'}>

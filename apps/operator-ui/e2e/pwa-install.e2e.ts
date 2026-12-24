@@ -27,7 +27,7 @@ it('S12.01 and S12.02: Chromium accepts the app and opens only the shell offline
       const answer = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/api/') && r.ok());
       await page.getByRole('button', { name: 'Sign in' }).click();
       expect((await answer).headers()['cache-control']).toBe('no-store');
-      await page.getByRole('combobox').first().waitFor();
+      await page.locator('.shell-top .shell-who, .shell-top select').waitFor();
       await context.setOffline(true);
       await page.reload();
       const dialog = page.getByRole('dialog', { name: 'Offline' });

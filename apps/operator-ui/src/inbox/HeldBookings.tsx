@@ -11,7 +11,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { bookingsChanged, useHeldRequests } from '../meetings/held';
 import { refusal } from '../meetings/text';
-import { when } from '../records/text';
+import { when, zoneWords } from '../records/text';
 
 export function HeldBookings({ slug }: { slug: string }) {
   const { client } = useServices();
@@ -95,7 +95,7 @@ export function HeldBookings({ slug }: { slug: string }) {
             >
               <p className="meeting-h">
                 <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
-                <span className="small muted">{booking.attendee_time_zone}</span>
+                <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
               </p>
               <UntrustedCard mark="Shown as text, from the guest">
                 {name ? (

@@ -4,6 +4,7 @@
 // numbers, handles, a summary) is outside text: it reaches the screen only through `UntrustedText`, as a
 // text node, never as markup or an instruction.
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import {
   type OutboxProposalRow,
   type OutboxResult,
@@ -18,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
+import { reconfigurePath } from './Settings';
 
 type Loaded =
   | { kind: 'loading' }
@@ -180,8 +182,8 @@ export function ContactsOutbox() {
       {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
       {loaded.kind === 'ready' && !loaded.chosen && (
         <StatusLine tone="warn">
-          No contact book is connected, so nothing can be sent. Choose one with cardea settings wizard {slug}{' '}
-          contacts_sink.
+          No contact book is connected, so nothing can be sent.{' '}
+          <Link href={reconfigurePath('contacts_sink')}>Connect one</Link>
         </StatusLine>
       )}
       {loaded.kind === 'ready' && loaded.chosen && loaded.autoSend && (

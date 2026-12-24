@@ -105,14 +105,14 @@ describe('UI.24 shell layout', () => {
     await user.selectOptions(select, 'studio');
     expect((select as HTMLSelectElement).value).toBe('studio');
 
-    await user.click(screen.getByRole('button', { name: 'Pop out' }));
+    await user.click(screen.getByRole('button', { name: 'Pop out the live view' }));
     expect(open).toHaveBeenCalledWith('/live', POPOUT_NAME, POPOUT_FEATURES);
     expect(POPOUT_FEATURES).toContain('width=400');
     expect(POPOUT_FEATURES).toContain('height=720');
     open.mockRestore();
   });
 
-  it('a new install with no receptionist opens the start page, and the switcher appears once one exists', async () => {
+  it('a new install with no receptionist opens the start page, and its name appears once one exists', async () => {
     const user = userEvent.setup();
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
@@ -123,8 +123,9 @@ describe('UI.24 shell layout', () => {
     // Setup created the first receptionist; the next move reads the list again and Home stays.
     receptionists = [{ slug: 'studio', level: 'screening' }];
     await user.click(screen.getByRole('link', { name: 'Home' }));
-    const select = await screen.findByRole('combobox', { name: 'Receptionist' });
-    await waitFor(() => expect((select as HTMLSelectElement).value).toBe('studio'));
+    // One receptionist: its name shows, with nothing to choose.
+    expect(await screen.findByText('studio')).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
     expect(location.history.at(-1)).toBe('/home');
   });
 });

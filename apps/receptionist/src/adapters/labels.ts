@@ -242,6 +242,46 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'character.flayr': { label: 'Flayr', about: 'A character you made in Flayr, copied from your Flayr account.' },
 });
 
+/** What a connection is called on the Settings screen, and what it is for, in the order they matter to an operator. */
+export interface ConnectionWords {
+  readonly label: string;
+  readonly about: string;
+  /** Shown first; the others are one step further, under "More connections". */
+  readonly main?: boolean;
+}
+
+/** Every capability by its id, as a connection an operator sets up (PANT-3424). */
+export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Object.freeze({
+  channel: {
+    label: 'Phone line and messages',
+    about: 'Where people reach it: a phone number, email or chat.',
+    main: true,
+  },
+  booking: { label: 'Booking calendar', about: 'Offers your free times and books meetings.', main: true },
+  calendar: {
+    label: 'Meeting invitations',
+    about: 'Reads the invitations it is sent, so it can join meetings.',
+    main: true,
+  },
+  llm: { label: 'AI model', about: 'What it thinks and answers with.', main: true },
+  tts: { label: 'Voice', about: 'How it sounds.', main: true },
+  character: { label: 'Character', about: 'Its face on a meeting camera and in the app.', main: true },
+  email: { label: 'Sending email', about: 'Sends confirmations and booking links.', main: true },
+  contacts_sink: { label: 'Contact book', about: 'Where the people it met go, once you approve them.', main: true },
+  notes_source: { label: 'Meeting notes', about: 'Brings in notes another note-taker wrote.', main: true },
+  numbers: { label: 'Phone number provider', about: 'Where new numbers are bought and looked after.' },
+  stt: { label: 'Listening', about: 'Turns what people say into text.' },
+  voice_runtime: { label: 'Voice line', about: 'Carries a spoken conversation both ways.' },
+  translation: { label: 'Translation', about: 'Shows a conversation in your language.' },
+  room_sound: { label: 'Background sound', about: 'A quiet room sound behind its voice.' },
+  memory: { label: 'Memory', about: 'What it remembers about people.' },
+  embeddings: { label: 'Finding related notes', about: 'Helps memory find what is related.' },
+  outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
+  storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
+  host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.' },
+  secrets: { label: 'Key store', about: 'Where your keys are kept.' },
+});
+
 /** "No adapter": the piece is left out. */
 export const NO_ADAPTER_WORDS: OptionWords = Object.freeze({
   label: 'None',

@@ -17,7 +17,7 @@ export const BOOKING_CHOICES: ReadonlyArray<{ value: BookingChoice; label: strin
   {
     value: 'hold',
     label: 'Ask me first',
-    hint: 'A picked time waits for your yes under Inbox; nothing is booked and no invitation goes out until you approve.',
+    hint: 'A picked time waits for your yes on Home; nothing is booked and no invitation goes out until you approve.',
   },
   {
     value: 'book',

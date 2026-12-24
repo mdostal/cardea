@@ -15,6 +15,7 @@ import { TodayMeetings } from '../meetings/TodayMeetings';
 import { channelName, outcomeWords } from '../records/plain';
 import { when } from '../records/text';
 import { ApprovalRow } from './Approvals';
+import { NextSteps } from './NextSteps';
 
 export const HOME_PATH = '/home';
 
@@ -150,6 +151,7 @@ export function HomeScreen() {
       <h1 id="screen-title">Home</h1>
       {slug ? (
         <>
+          <NextSteps slug={slug} />
           <Waiting slug={slug} />
           <section className="card" aria-labelledby="home-today">
             <h2 id="home-today">Today's meetings</h2>

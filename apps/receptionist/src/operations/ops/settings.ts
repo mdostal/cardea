@@ -5,6 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { ADAPTER_LABELS, CONNECTION_LABELS } from '../../adapters/labels.js';
 import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
@@ -44,8 +45,35 @@ const showOutput = z.strictObject({
   receptionist: z.string(),
   revision: z.number(),
   settings: z.array(z.strictObject({ setting: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) })),
-  adapters: z.array(z.strictObject({ capability: z.string(), adapter: z.string().nullable(), settings: z.string() })),
+  adapters: z.array(
+    z.strictObject({
+      capability: z.string(),
+      adapter: z.string().nullable(),
+      settings: z.string(),
+      label: z.string().optional().describe('the connection in plain words'),
+      about: z.string().optional().describe('what the connection is for'),
+      adapter_label: z.string().optional().describe('the chosen adapter in plain words'),
+      main: z.boolean().optional().describe('one of the connections most operators set up'),
+    }),
+  ),
 });
+
+/** The adapters in the order and the words of the Settings screen (PANT-3424). */
+function inPlainWords<T extends { capability: string; adapter: string | null; settings: string }>(rows: readonly T[]) {
+  const order = Object.keys(CONNECTION_LABELS);
+  const at = (row: T) => (order.indexOf(row.capability) + order.length) % order.length;
+  return [...rows]
+    .sort((a, b) => at(a) - at(b))
+    .map((row) => {
+      const words = CONNECTION_LABELS[row.capability];
+      const chosen = row.adapter === null ? undefined : ADAPTER_LABELS[row.adapter]?.label;
+      return {
+        ...row,
+        ...(words ? { label: words.label, about: words.about, main: words.main === true } : {}),
+        ...(chosen === undefined ? {} : { adapter_label: chosen }),
+      };
+    });
+}
 
 /** Shows every setting of one receptionist and the adapter of every capability. */
 export const settingsShowOperation: Operation<typeof showInput, typeof showOutput> = {
@@ -70,7 +98,8 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
         !settings.some((row) => row.setting === 'character.source' && String(row.value).startsWith('character.flayr ('))
           ? settings
           : settings.filter((row) => !row.setting.startsWith('character.')),
-      adapters,
+      // The terminal prints a table of its own; the words are for the screens and for agents.
+      adapters: ctx.via === 'cli' ? adapters : inPlainWords(adapters),
       ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
     };
   },

@@ -59,7 +59,7 @@ it('S9.50 shows each frame with its backdrop and follows the selected session', 
 it('Talk uses the same panel for the test session', async () => {
   const { services } = setup();
   renderScreen(<Talk />, { services });
-  fireEvent.click(screen.getByText('Start'));
+  fireEvent.click(screen.getByText('Talk by typing'));
   await waitFor(() => expect(services.stream.open()).toBe(1));
   push(services, [start('first', 0), cue('first', 1, 'speaking'), cue('second', 2, 'sorry')]);
   await screen.findByAltText('Character speaking');

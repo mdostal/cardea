@@ -1,8 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
-import { registerGuards } from '../../src/control/guards.js';
+import { BROWSER_RATE_FACTOR, registerGuards } from '../../src/control/guards.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import { registerBearerAuth } from '../../src/http/auth.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
@@ -49,6 +50,26 @@ describe('R0.7 operator API rate limiter (B6b.12)', () => {
     expect(limited.json()).toEqual({ error: { code: 'rate_limited', message: 'rate limited' } });
     expect(Number(limited.headers['retry-after'])).toBeGreaterThanOrEqual(1);
     expect(lines.join('\n')).not.toContain(TOKEN);
+  });
+
+  it('a signed-in browser gets a larger allowance than a token', async () => {
+    const app = track(Fastify());
+    const ui = { id: 'ui_1', scopes: ['read'], receptionists: 'all' } as const;
+    registerBearerAuth(app, {
+      open: [],
+      readToken: async () => TOKEN,
+      resolveUiToken: async (presented) => (presented === 'browser' ? (ui as never) : undefined),
+    });
+    registerGuards(app, { bindHost: '127.0.0.1', env: {}, rateLimit: 2, now: () => 1_700_000_000_000 });
+    app.get('/x', async () => 'ok');
+    await app.ready();
+    const ask = async (token: string) =>
+      (await app.inject({ method: 'GET', url: '/x', headers: bearer(token) })).statusCode;
+    for (let i = 0; i < 2 * BROWSER_RATE_FACTOR; i += 1) expect(await ask('browser')).toBe(200);
+    expect(await ask('browser')).toBe(429);
+    expect(await ask(TOKEN)).toBe(200);
+    expect(await ask(TOKEN)).toBe(200);
+    expect(await ask(TOKEN)).toBe(429);
   });
 
   it('failed auth is limited', async () => {

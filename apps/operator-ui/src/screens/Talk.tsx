@@ -1,5 +1,5 @@
 // The talk page: the operator plays the caller in a typed test conversation with the selected
-// receptionist. "Start" calls `talk.start`, each line typed calls `talk.say`, "End" calls `talk.end`;
+// receptionist. "Talk by typing" calls `talk.start`, each line typed calls `talk.say`, "End" calls `talk.end`;
 // the conversation runs on the local channel of the same host as every other channel, so what the
 // receptionist does here is what it does on a call. A forward is simulated.
 //
@@ -31,6 +31,7 @@ import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const CALLER_NOTE = 'You are the caller in this test.';
 export const TALK_BY_VOICE = 'Talk by voice';
+export const TALK_BY_TYPING = 'Talk by typing';
 /** Who hears the voice, said before the microphone is asked for (PANT-3420). */
 export const VOICE_HEARD_BY = {
   google: 'By voice, what you say goes to Google to be written down.',
@@ -297,7 +298,11 @@ function TalkWith({ slug }: { slug: string | null }) {
                 <LiveTranscript key={sessionId} lines={view?.lines ?? []} />
               </div>
             </div>
-          ) : null}
+          ) : (
+            <div className="talk-rest">
+              <CharacterPanel key={slug} slug={slug} state="idle" />
+            </div>
+          )}
           {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}
           {stopped ? <StatusLine tone="info">{stopped}</StatusLine> : null}
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
@@ -331,14 +336,14 @@ function TalkWith({ slug }: { slug: string | null }) {
           ) : (
             <>
               <div className="talk-start">
-                <Button disabled={busy} onClick={start}>
-                  {phase.kind === 'ended' ? 'Start another' : 'Start'}
-                </Button>
                 {voice.kind === 'ready' ? (
-                  <Button variant="secondary" disabled={busy || !microphoneAllowedHere()} onClick={talkByVoice}>
+                  <Button disabled={busy || !microphoneAllowedHere()} onClick={talkByVoice}>
                     {TALK_BY_VOICE}
                   </Button>
                 ) : null}
+                <Button variant={voice.kind === 'ready' ? 'secondary' : 'primary'} disabled={busy} onClick={start}>
+                  {TALK_BY_TYPING}
+                </Button>
               </div>
               {voice.kind === 'ready' && !microphoneAllowedHere() ? (
                 <p className="small muted talk-voice">{PLAIN_HTTP_NOTE}</p>

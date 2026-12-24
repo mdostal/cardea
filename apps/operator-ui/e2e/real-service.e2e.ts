@@ -270,7 +270,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     },
   ]);
   await openScreen(page, 'Talk');
-  await page.getByRole('button', { name: 'Start', exact: true }).tap();
+  await page.getByRole('button', { name: 'Talk by typing', exact: true }).tap();
   const said = page.getByLabel('What you say');
   await said.waitFor();
   // The opening line arrives over the event stream after the text box shows, so wait for it.
@@ -487,6 +487,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   }
   // The sign-in screen appearing is the proof that sign-out worked. Playwright's own wait for a
   // navigation after the click is not needed and timed out on a loaded host (PANT-3208).
+  await page.locator('.account > summary').click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
   await page.getByLabel('Pairing code').waitFor({ timeout: 30000 });
   await audit('sign-in');

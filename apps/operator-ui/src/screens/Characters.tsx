@@ -214,7 +214,7 @@ function Overview() {
         <h2>Library</h2>
         {!characters && !problem && <p role="status">Loading characters…</p>}
         {characters?.length === 0 && (
-          <EmptyState title="No characters yet">Import a character from the terminal.</EmptyState>
+          <EmptyState title="No characters yet">Link your Flayr account below to bring one in.</EmptyState>
         )}
         <div className="character-grid">
           {characters?.map((c) => {
