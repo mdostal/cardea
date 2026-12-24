@@ -8,6 +8,8 @@
 // model only ever sees the target's label.
 import type { Answers } from '@cardea/conversation';
 import type { CountryCode } from 'libphonenumber-js';
+import type { RoleWay } from '../../assistants/role-ways.js';
+import { teamGreeting } from '../../screening/config.js';
 import { parseScreeningConfig, ScreeningConfigError } from '../../screening/index.js';
 import { BRAIN_MODEL_MAX, BRAIN_MODEL_PATTERN } from '../../settings/schema.js';
 import { SCREENING_SETTINGS_VERSION } from '../../settings/screening-source.js';
@@ -37,15 +39,16 @@ function lines(value: Answers[string]): string[] {
 }
 
 /** The screening rule block these answers describe, as the settings store it. Throws `ScreeningConfigError`. */
-export function screeningBlock(answers: Answers, receptionistName: string): Record<string, unknown> {
+export function screeningBlock(answers: Answers, receptionistName: string, way?: RoleWay): Record<string, unknown> {
   // A number written as at home is read in the operator's country (PANT-2746, f16).
   const typed = text(answers[FORWARD_NUMBER_KEY]);
   const number = typed === '' ? '' : (internationalNumber(typed, homeCountry(answers)) ?? typed);
-  const greeting = text(answers[GREETING_KEY]);
+  const greeting = text(answers[GREETING_KEY]) || (way?.opensWithHelp ? teamGreeting(receptionistName) : '');
   const setup = parseScreeningConfig({
     receptionistName,
     fitCriteria: lines(answers[FIT_CRITERIA_KEY]),
     ...(greeting === '' ? {} : { greeting }),
+    ...(way?.questions === undefined ? {} : { questions: way.questions }),
     forwardTargets:
       number === ''
         ? []
