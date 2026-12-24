@@ -214,7 +214,11 @@ describe('the daily brief schedule', () => {
     expect(brief.body).not.toContain('Eve');
     expect(brief.outside).toContain('Message from: <b>Eve</b>');
     // No control, bidi, zero-width or line-break characters: each outside line is one plain line.
-    expect(brief.outside).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u202a-\u202e]/u);
+    const forbidden = [...(brief.outside ?? '')].filter((ch) => {
+      const code = ch.codePointAt(0) ?? 0;
+      return (code < 0x20 && code !== 0x0a) || code === 0x7f || code === 0x200b || (code >= 0x202a && code <= 0x202e);
+    });
+    expect(forbidden).toEqual([]);
     for (const line of brief.outside?.split('\n') ?? []) expect(line).toMatch(/^ {2}\[studio\] Message( from)?: /);
 
     await configure({ destination: CHANNEL, time: '08:00', zone: 'UTC', includeText: true });
