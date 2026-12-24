@@ -155,6 +155,7 @@ export interface MeetingRunnerDeps {
    * Called once when a text way in is in the meeting and its first conversation began (networking mode's
    * intro, PANT-2766). The media is shared: add listeners, never replace them.
    */
+  presence?: import('./cover/presence.js').OperatorPresence;
   onText?: (meetingId: string, media: TextMeetingMedia) => void;
   /**
    * Told each change of who allowed their own video into the room picture (s20-guest-allow), for the event
@@ -523,6 +524,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             over ??= signal;
             if (live !== undefined) noteLeaving(signal);
             leaveWith(signal);
+          } else if (signal === 'participant_left') {
+            // The new roster follows. A departure must never trigger arrival behaviour.
+            return;
           } else if (signal === 'alone') {
             aloneSince ??= deps.clock.now();
             behaviour.alone();

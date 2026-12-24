@@ -371,6 +371,14 @@ export function createMeetHostedJoiner(deps: MeetHostedDeps): MeetHostedJoiner {
         states.push(cb);
         if (alone) queueMicrotask(() => !over && alone && cb('alone'));
       },
+      onRoster(cb) {
+        const report = () => {
+          const names = hearing.names();
+          cb(names, names.length === hearing.guests());
+        };
+        counters.push(report);
+        report();
+      },
       onPeople(cb) {
         counters.push(cb);
         if (others !== undefined) cb(others);

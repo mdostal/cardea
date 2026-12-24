@@ -97,7 +97,12 @@ export type MeetingJoinTarget = z.infer<typeof MeetingJoinTargetSchema>;
 const fn = <T>() => z.custom<T>((value) => typeof value === 'function');
 
 /** What the joiner reports about the meeting once joined. */
-export const MeetingStateSignalSchema = z.enum(['participant_joined', 'alone', ...MeetingEndSchema.options]);
+export const MeetingStateSignalSchema = z.enum([
+  'participant_joined',
+  'participant_left',
+  'alone',
+  ...MeetingEndSchema.options,
+]);
 export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
 
 /**
@@ -151,6 +156,8 @@ export interface MeetingHearingSample {
 }
 
 const mediaBase = {
+  /** Outside labels for standing cover down only. Missing labels make a roster incomplete. */
+  onRoster: fn<(cb: (names: readonly string[], complete: boolean) => void) => void>().optional(),
   removePerson: fn<(name: string) => Promise<void>>().optional(),
   removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
   endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
