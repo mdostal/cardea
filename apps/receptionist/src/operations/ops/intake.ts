@@ -23,17 +23,17 @@ import {
 } from '../../intake/apply.js';
 import { BROWSER_VOICE_RUNTIME, INTAKE_WAYS, waysIn } from '../../intake/channels.js';
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
-import { INTAKE_NAME, INTAKE_NAME_RULE, type Interview } from '../../intake/store.js';
+import type { Interview } from '../../intake/store.js';
 import type { Slug } from '../../store/slug.js';
 import { LOCAL_VOICE_RULE } from '../../wizard/steps/reach.js';
 import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { blurbField, brandField, slugField } from './fields.js';
-import { afterApplyOutput } from './intake-test-call-output.js';
+import { intakeNameField } from './intake-name.js';
+import { afterApplyOutput, testCallsAfterApply } from './intake-test-calls.js';
 import { setupRequest } from './setup.js';
 
-export const intakeNameField = z.string().regex(INTAKE_NAME, INTAKE_NAME_RULE);
 /** The person's own words, or a value written from them. */
 const theirs = () => untrusted(z.string(), { source: 'party' });
 
@@ -444,7 +444,6 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
       ...one,
       next: one.connected ? null : nextOf(one.connection, first),
     }));
-    const { testCallsAfterApply } = await import('./intake-test-calls.js');
     const test_calls = await testCallsAfterApply(
       ctx,
       created.map(({ slug }) => slug as Slug),
