@@ -1,0 +1,31 @@
+id: s22-pantheon-run
+epic: cardea-s22-workspace-assistant
+title: 'One run against the operator''s own Pantheon on a test install, by the shepherd'
+status: pending
+complexity: low
+methodology: bdd
+depends_on:
+- s22-scripted-walk
+wave: S22-W5
+action_id: S22-09
+description: |
+  WHAT. The shepherd sets up a test install with the operator's Pantheon core-api `/mcp`, a credential for Cardea alone, and the tools the operator picks; asks one look-up, starts one harmless action after a yes, asks its status.
+  WHY. Acceptance 5. Settles the two things not verified yet: the tool names and the separate credential.
+
+  THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
+
+  SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network beyond the loopback fake MCP server in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S22.80: The run is recorded in docs/live-checks.yaml with date, install, tools used and outcome.'
+context:
+  key_files:
+  - docs/live-checks.yaml
+risks:
+- 'If core-api cannot mint a credential for Cardea alone, the run is blocked (the ticket forbids the operator token).'
+references:
+- .pHive/epics/cardea-s22-workspace-assistant/docs/plan.md
+- .pHive/epics/cardea-s22-workspace-assistant/docs/grill-record.md
+- docs/adapters.md (no-tools invariant, contact assurance)
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D16-D19, D22, D27, D38, D41, D58, D104, D108, D110)

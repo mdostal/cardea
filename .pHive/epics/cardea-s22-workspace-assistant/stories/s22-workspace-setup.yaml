@@ -1,0 +1,45 @@
+id: s22-workspace-setup
+epic: cardea-s22-workspace-assistant
+title: 'Set it up in the browser: address, credential, which tools, a test button'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s22-workspace-contract
+- s22-inside-gate
+wave: S22-W2
+action_id: S22-03
+description: |
+  WHAT. A Workspace section in Settings for an inside role, and the same at the terminal: the server address, its own credential, the tool list with look-up, action, status-for and off per tool, and **Test**.
+  WHY. Acceptance 4 of the ticket; the operator picks the tools, not the code.
+
+  IN SCOPE.
+  - Operations `workspace.show`, `workspace.set`, `workspace.tools`, `workspace.test` on the CLI, API and MCP (D27). `workspace.set` is protected: a terminal confirmation or a browser person approval; over the API or MCP it creates a pending approval (D41, D110).
+  - The credential is typed in a password box on the page or at the terminal, written to the secret store, tried once with a tool listing, never read back, never in an answer, log or audit (D110 key route).
+  - The tool list shows each tool's name and description as text, marks never-offered tools as not available with the reason, and defaults every tool to off.
+  - **Test** lists the tools and calls nothing else; it says connected, refused (credential), unreachable or changed tools.
+
+  OUT OF SCOPE. Using it in a conversation.
+
+  THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
+
+  SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network beyond the loopback fake MCP server in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S22.20: Given the settings page and the fake server, When the operator enters the address and credential and presses Test, Then the tools are listed as text and the key is in no response. Test: `apps/operator-ui/test/settings/workspace.test.tsx`'
+- 'S22.21: Given workspace.set over MCP, Then only a pending approval is stored. Test: `apps/receptionist/test/workspace/setup.test.ts`'
+- 'S22.22: Given a destructive tool on the server, Then it cannot be ticked. Test: `apps/operator-ui/test/settings/workspace.test.tsx`'
+context:
+  key_files:
+  - apps/operator-ui/src/settings
+  - apps/receptionist/src/control/ui/person-route.ts
+  - apps/receptionist/src/wizard/secret-fields.ts
+  - apps/receptionist/src/operations/index.ts
+risks:
+- 'Tool descriptions are server text shown to the operator; rendered as text only.'
+references:
+- .pHive/epics/cardea-s22-workspace-assistant/docs/plan.md
+- .pHive/epics/cardea-s22-workspace-assistant/docs/grill-record.md
+- docs/adapters.md (no-tools invariant, contact assurance)
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D16-D19, D22, D27, D38, D41, D58, D104, D108, D110)

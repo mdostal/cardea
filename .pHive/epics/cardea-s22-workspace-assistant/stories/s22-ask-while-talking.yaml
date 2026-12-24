@@ -1,0 +1,43 @@
+id: s22-ask-while-talking
+epic: cardea-s22-workspace-assistant
+title: 'Ask, keep talking, get the answer'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s22-inside-gate
+wave: S22-W2
+action_id: S22-04
+description: |
+  WHAT. The front model can ask for a look-up in its decision; code checks it, runs it in the background, and folds the answer in as data on a later turn, as the brain does (PANT-2904).
+  WHY. The heart of the ticket: back and forth, without the operator waiting in silence.
+
+  IN SCOPE.
+  - Engine: a generic `request` part of the decision (tool id from a closed list code supplies per turn, arguments), a request desk with ids, deadlines, order and budget, and ready answers as `origin: "tool"` parts. No MCP, Pantheon or role code in the engine.
+  - Application: the executor behind the desk, through the gate and the adapter.
+  - The tool list offered to the model is the allow list (labels the operator gave, not the server's descriptions).
+  - A deadline of 20 s gets one honest "still working on it"; 90 s ends it as a follow-up for the operator.
+  - Budgets: 8 look-ups per conversation, 2 open at once.
+
+  THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
+
+  SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network beyond the loopback fake MCP server in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S22.30: Given a scripted talk with the fake server, When the operator asks what is blocked and keeps talking, Then the next front turns do not wait and a later turn brings the answer in. Test: `apps/receptionist/test/workspace/ask-while-talking.test.ts`'
+- 'S22.31: Given a slow tool, Then the front says it is still working on it once and the request ends at the hard cap as a follow-up. Test: `apps/receptionist/test/workspace/ask-while-talking.test.ts`'
+- 'S22.32: Given a model that asks for a tool not on the allow list or with arguments outside the schema, Then nothing is called and it is audited as refused. Test: `apps/receptionist/test/workspace/ask-while-talking.test.ts`'
+context:
+  key_files:
+  - packages/conversation/src/loop/brain.ts
+  - packages/conversation/src/loop/actions.ts
+  - packages/conversation/src/loop/conversation.ts
+  - packages/conversation/src/parts.ts
+risks:
+- 'Two background desks (brain and workspace) share the front; the order rule must stay one oldest-first queue per desk and the notices must not contradict.'
+references:
+- .pHive/epics/cardea-s22-workspace-assistant/docs/plan.md
+- .pHive/epics/cardea-s22-workspace-assistant/docs/grill-record.md
+- docs/adapters.md (no-tools invariant, contact assurance)
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D16-D19, D22, D27, D38, D41, D58, D104, D108, D110)

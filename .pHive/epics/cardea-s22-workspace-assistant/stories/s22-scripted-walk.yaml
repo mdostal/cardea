@@ -1,0 +1,34 @@
+id: s22-scripted-walk
+epic: cardea-s22-workspace-assistant
+title: 'The ticket walk, end to end, against the fake server'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s22-start-after-yes
+- s22-answers-are-data
+- s22-audit-and-record
+- s22-workspace-setup
+wave: S22-W4
+action_id: S22-08
+description: |
+  WHAT. One scripted walk: set up the fake server in settings, ask in Talk, keep talking, get the answer; start work after a yes; ask its status later; then the guest, the meeting-with-guest and the planted-answer cases.
+  WHY. Acceptance 2 and 3 of the ticket in one place.
+
+  THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
+
+  SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network beyond the loopback fake MCP server in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S22.70: Given the walk script, Then every step passes with the fake server and the fake model. Test: `apps/receptionist/test/workspace/walk.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/test/calls/two-speed.test.ts
+risks:
+- 'none beyond the shared ones'
+references:
+- .pHive/epics/cardea-s22-workspace-assistant/docs/plan.md
+- .pHive/epics/cardea-s22-workspace-assistant/docs/grill-record.md
+- docs/adapters.md (no-tools invariant, contact assurance)
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D16-D19, D22, D27, D38, D41, D58, D104, D108, D110)

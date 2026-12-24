@@ -1,0 +1,48 @@
+id: s22-workspace-contract
+epic: cardea-s22-workspace-assistant
+title: 'A workspace capability with an MCP adapter, tested against a fake MCP server'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s17-assistants-and-roles
+wave: S22-W1
+action_id: S22-01
+description: |
+  WHAT. A new generic capability `workspace` (ask, start, status) with its contract in `contracts/workspace.ts` and a first adapter `workspace.mcp`: an MCP client over streamable HTTP to a server the operator names, with its own credential. A fake MCP server for tests.
+  WHY. Every later story calls the workspace through this contract; nothing in the core may know about Pantheon (D9).
+
+  IN SCOPE.
+  - `workspace` in the application capability list; descriptor, scope and secret (`workspace.mcp` key), `adapters list` and `adapters check` read it like any other.
+  - The adapter lists the server's tools (name, description, input schema, annotations), each description capped at 500 characters and kept as untrusted text, and calls one tool with arguments checked against its schema.
+  - Transport limits: `https://`, or `http://` on loopback only; no redirects; a 20 s default deadline per call and a 90 s hard cap; answers cut to 2,000 characters of text content; non-text content dropped and counted.
+  - The never-offered rule in code: a tool whose name or description names money, payment, merge, deploy, release, delete, remove, drop, approve or grant, or whose annotations say `destructiveHint: true`, is never callable, whatever is stored.
+  - The tool list is fingerprinted at setup; a tool whose schema or description changed since is not called until the operator looks at it again (G-rug-pull).
+  - A fake MCP server in `apps/receptionist/src/testing/fake-workspace.ts` on loopback: look-up, action, status, slow, huge, hostile-text and destructive tools.
+
+  OUT OF SCOPE. Setup pages (s22-workspace-setup), the conversation (s22-ask-while-talking), the gate (s22-inside-gate).
+
+  THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
+
+  SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network beyond the loopback fake MCP server in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S22.01: Given the fake server, When the adapter lists tools and calls a look-up, Then it returns the answer as untrusted text within the cap. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
+- 'S22.02: Given an http address that is not loopback, or a server that redirects, Then the adapter refuses before sending the credential. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
+- 'S22.03: Given a tool named delete_project, merge_pr or deploy, or with destructiveHint, Then it is never callable even when stored as allowed. Test: `apps/receptionist/test/workspace/never-offered.test.ts`'
+- 'S22.04: Given a slow tool, Then the call ends at its deadline and reports timeout; given a huge answer, Then it is cut and marked. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
+- 'S22.05: Given a tool whose description changed after setup, Then it is not called until it is looked at again. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/capabilities.ts
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/adapters/notes-source/circleback.ts
+  - apps/receptionist/package.json
+risks:
+- 'A word list for never-offered catches the obvious names only; the allow list chosen by the operator stays the main guard, and actions still need a yes.'
+references:
+- .pHive/epics/cardea-s22-workspace-assistant/docs/plan.md
+- .pHive/epics/cardea-s22-workspace-assistant/docs/grill-record.md
+- docs/adapters.md (no-tools invariant, contact assurance)
+- docs/deep-dive/02-decisions-and-open-questions.md (D9, D16-D19, D22, D27, D38, D41, D58, D104, D108, D110)
