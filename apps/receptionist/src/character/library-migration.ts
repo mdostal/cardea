@@ -10,7 +10,7 @@
 // pointers are in place, the registry changes commit together with the marker, and a receptionist without a
 // pointer still reads its old directory. Running it again after the marker changes nothing.
 import { existsSync, mkdirSync, renameSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
 import type { Store } from '../store/sqlite.js';
 import {
@@ -86,7 +86,7 @@ export async function migrateCharacterLibrary(
   // 3. The backup of the old layout, once nothing reads it any more.
   for (const slug of legacy) {
     const from = characterDirOf(home, slug);
-    const to = join(libraryRoot(home), LIBRARY_BACKUP_DIR, 'receptionists', slug, 'character');
+    const to = join(libraryRoot(home), LIBRARY_BACKUP_DIR, relative(home, from));
     if (!existsSync(from) || existsSync(to)) continue;
     mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
     renameSync(from, to);
