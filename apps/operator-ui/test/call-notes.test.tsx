@@ -75,6 +75,35 @@ describe('S7.24 call notes on the call page', () => {
     expect(items[2]?.textContent).toContain('Nobody yet');
   });
 
+  it('PANT-3400 shows each request with the words used and who said them', async () => {
+    setup(() =>
+      done(
+        {
+          state: 'written',
+          topics: [],
+          actions: [
+            { owner: 'operator', owner_name: null, kind: 'request', from: 'cardea' },
+            { owner: 'operator', owner_name: null, kind: 'complaint', words: null, said_by: null, from: 'circleback' },
+          ],
+        },
+        {
+          'actions[0].text': summary('Offer setup in the browser.'),
+          'actions[0].words': summary('set it up in the browser, not the terminal'),
+          'actions[0].said_by': summary('Caller (Alex)'),
+          'actions[1].text': summary('Send the notes after every call.'),
+        },
+      ),
+    );
+    const notes = await screen.findByRole('region', { name: 'Call notes' });
+    const items = within(within(notes).getByRole('list', { name: 'Action items' })).getAllByRole('listitem');
+    expect(items.map((li) => li.getAttribute('data-kind'))).toEqual(['request', 'complaint']);
+    expect(items[0]?.textContent).toContain('Asked for:');
+    expect(items[0]?.querySelector('blockquote')?.textContent).toContain('set it up in the browser, not the terminal');
+    expect(items[0]?.querySelector('blockquote')?.textContent).toContain('Caller (Alex)');
+    expect(items[1]?.querySelector('blockquote')).toBeNull();
+    expect(items[1]?.textContent).toContain('found by Circleback only');
+  });
+
   it('says when the notes are still being written, and shows nothing when there are none', async () => {
     setup(() => done({ state: 'waiting' }, {}));
     expect(await screen.findByText(/Writing notes/)).toBeTruthy();

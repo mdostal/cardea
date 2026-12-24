@@ -2,7 +2,7 @@
 // topics, and the action items with who owns each. Every line is model-written from caller words, so it
 // arrives under `untrusted` and is shown as text only.
 import { useEffect, useState } from 'react';
-import { type CallNotesOwner, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
+import { type CallNotesKind, type CallNotesOwner, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { useServices } from '../app/services';
 import { UntrustedText } from '../components/UntrustedText';
 
@@ -14,6 +14,8 @@ const OWNERS: Record<Exclude<CallNotesOwner, 'someone'>, string> = {
   receptionist: 'Receptionist',
   unassigned: 'Nobody yet',
 };
+
+const KINDS: Record<CallNotesKind, string> = { request: 'Asked for', complaint: 'Complaint', agreed: 'Agreed' };
 
 export function NotesPanel({ slug, id }: { slug: string; id: string }) {
   const { client } = useServices();
@@ -72,12 +74,22 @@ export function NotesPanel({ slug, id }: { slug: string; id: string }) {
             <ul aria-label="Action items">
               {actions.map((action, a) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: as above.
-                <li key={a} data-owner={action.owner}>
+                <li key={a} data-owner={action.owner} data-kind={action.kind ?? 'agreed'}>
+                  <span className="small">{KINDS[action.kind ?? 'agreed']}:</span>{' '}
                   {text(`actions[${a}].text`, 'Action item')}{' '}
                   <span className="small muted">
                     Owner:{' '}
                     {action.owner === 'someone' ? text(`actions[${a}].owner_name`, 'Owner') : OWNERS[action.owner]}
+                    {action.from === 'circleback' ? ' · found by Circleback only' : null}
                   </span>
+                  {untrustedAt(untrusted, `actions[${a}].words`)?.text ? (
+                    <blockquote className="small">
+                      {text(`actions[${a}].words`, 'Their words')}
+                      {untrustedAt(untrusted, `actions[${a}].said_by`)?.text ? (
+                        <> ({text(`actions[${a}].said_by`, 'Said by')})</>
+                      ) : null}
+                    </blockquote>
+                  ) : null}
                 </li>
               ))}
             </ul>
