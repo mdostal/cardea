@@ -166,7 +166,7 @@ describe('the findings a call may have (PANT-3342)', () => {
   it('keeps public https sources only, one line each, capped by depth and length', () => {
     const claims = [
       claim('first'),
-      claim('from a private address', 'http://10.0.0.1/'),
+      claim('from a private address', 'http://127.0.0.1/'),
       claim('not a link', 'notes'),
       claim('second\nline'),
       claim('x'.repeat(FINDING_CHARS + 50)),
