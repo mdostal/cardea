@@ -19,6 +19,13 @@ import {
   type DeskItem,
   type DeskScreenResolution,
 } from '../../desk/intake.js';
+import {
+  DESK_BACKLOG_MAX_LIMIT,
+  type DeskBacklogRow,
+  DeskCursorError,
+  deskBacklogReport,
+  listDeskBacklog,
+} from '../../desk/backlog.js';
 import { DESK_CATEGORIES, DESK_CLASSES, deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
 import { DESK_INDEPENDENT_CHECKS, DESK_SCREEN_FINDINGS, DESK_UNSURE_REASONS } from '../../desk/screener.js';
 import { applyDeskRules, checkDeskProposal, DeskRulesError, readDeskRules } from '../../desk/store.js';
@@ -432,6 +439,132 @@ export const deskScreenResolveOperation: Operation<typeof resolveInput, typeof i
   },
 };
 
+// S13.19 (PANT-3242, G5): the install backlog, one row per desk item folded from its own events, and the
+// install daily report from the same fold at a fixed cutoff. Install authority only: a paired browser or a
+// token limited to some receptionists sees neither the rows nor the counts (D10, D58). Every receptionist's
+// own daily report stays as it is; this rollup is never sent to anyone.
+const stepField = z.strictObject({
+  seq: z.number().int(),
+  type: z.enum(DESK_EVENT_TYPES),
+  actor: z.enum(['router', 'screener', 'operator']),
+  reason: z.string().nullable(),
+  at: z.string(),
+});
+const backlogRowField = z.strictObject({
+  id: z.string(),
+  source: z.literal('linkedin'),
+  rule: z.string().nullable(),
+  revision: z.number().int(),
+  category: z.enum(DESK_CATEGORIES).nullable(),
+  receptionist: z.string().nullable(),
+  outcome: z.enum(['scam', 'unsure', 'vetted_real']).nullable(),
+  status: z.enum(DESK_ITEM_STATES),
+  hold_reason: z.enum(DESK_HOLD_REASONS).nullable(),
+  waiting: z.boolean(),
+  failed: z.boolean(),
+  received_at: z.string(),
+  updated_at: z.string(),
+  timeline: z.array(stepField),
+});
+function backlogRow(row: DeskBacklogRow): z.infer<typeof backlogRowField> {
+  return {
+    id: row.id,
+    source: row.source,
+    rule: row.rule,
+    revision: row.revision,
+    category: row.category,
+    receptionist: row.receptionist,
+    outcome: row.outcome,
+    status: row.status,
+    hold_reason: row.holdReason,
+    waiting: row.waiting,
+    failed: row.failed,
+    received_at: row.receivedAt,
+    updated_at: row.updatedAt,
+    timeline: row.timeline,
+  };
+}
+const backlogFilter = {
+  /** Only items of this category. */
+  category: z.enum(DESK_CATEGORIES).optional(),
+  /** Only items waiting on you (true) or only the others (false). */
+  waiting: z.boolean().optional(),
+  /** The `next` cursor of the previous page. */
+  cursor: z.string().max(200).optional(),
+  limit: z.number().int().min(1).max(DESK_BACKLOG_MAX_LIMIT).optional(),
+};
+async function cursorSafe<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof DeskCursorError) throw new RefusedOperationError(error.message);
+    throw error;
+  }
+}
+
+const backlogListInput = z.strictObject(backlogFilter);
+const backlogListOutput = z.strictObject({ items: z.array(backlogRowField), next: z.string().nullable() });
+export const deskBacklogListOperation: Operation<typeof backlogListInput, typeof backlogListOutput> = {
+  name: 'desk.backlog.list',
+  description:
+    'List the install desk backlog in receipt order: one row per item with its source, id, fired rule and revision, category, current receptionist, outcome, status, whether it waits on you, and its timeline of who did what, why and when. Filter by category and, separately, by waiting; page with `next`. Needs install authority.',
+  input: backlogListInput,
+  output: backlogListOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, 'desk.backlog.list');
+    const found = await cursorSafe(() => listDeskBacklog(ctx.home, input));
+    return { items: found.items.map(backlogRow), next: found.next };
+  },
+};
+
+const dayField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const backlogReportInput = z.strictObject({ day: dayField.optional(), ...backlogFilter });
+const backlogReportOutput = z.strictObject({
+  day: z.string(),
+  start: z.string(),
+  cutoff: z.string(),
+  totals: z.strictObject({
+    items: z.number().int(),
+    categories: z.strictObject({
+      scam: z.number().int(),
+      lead: z.number().int(),
+      reverse_call_check: z.number().int(),
+      other: z.number().int(),
+      unrouted: z.number().int(),
+    }),
+    waiting: z.number().int(),
+  }),
+  items: z.array(backlogRowField),
+  next: z.string().nullable(),
+});
+export const deskBacklogReportOperation: Operation<typeof backlogReportInput, typeof backlogReportOutput> = {
+  name: 'desk.backlog.report',
+  description:
+    'The install desk report for one UTC date (default yesterday): every item that arrived or changed that day and every item still waiting at its end, once each, as the backlog shows them at that cutoff, with totals per category and a separate waiting count. Same filters and paging as desk.backlog.list. Needs install authority; no receptionist report changes.',
+  input: backlogReportInput,
+  output: backlogReportOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { day, ...filter }) {
+    requireInstallAuthority(ctx, 'desk.backlog.report');
+    const date = day ?? new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    let report: Awaited<ReturnType<typeof deskBacklogReport>>;
+    try {
+      report = await cursorSafe(() => deskBacklogReport(ctx.home, date, filter));
+    } catch (error) {
+      if (error instanceof RangeError) throw new RefusedOperationError('Give a real date as YYYY-MM-DD.');
+      throw error;
+    }
+    return { ...report, items: report.items.map(backlogRow) };
+  },
+};
+
 export const DESK_OPERATIONS = [
   deskRulesShowOperation,
   deskRulesSetOperation,
@@ -441,4 +574,6 @@ export const DESK_OPERATIONS = [
   deskPasteOperation,
   deskItemShowOperation,
   deskScreenResolveOperation,
+  deskBacklogListOperation,
+  deskBacklogReportOperation,
 ] as const;

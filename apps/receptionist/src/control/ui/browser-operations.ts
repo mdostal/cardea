@@ -110,6 +110,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // releasing a quarantine and handing a thread to another owner wait for the terminal (D41).
   'inbound.list': 'run',
   'inbound.report': 'run',
+  // The install desk backlog and its daily report on the Inbox page (S13.19). Both need install
+  // authority, so a session paired for some receptionists is refused them, counts included.
+  'desk.backlog.list': 'run',
+  'desk.backlog.report': 'run',
   'trust.list': 'run',
   'trust.demote': 'run',
   'quarantine.add': 'run',
