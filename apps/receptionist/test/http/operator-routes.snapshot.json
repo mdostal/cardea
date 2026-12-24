@@ -48,6 +48,7 @@
   { "method": "POST", "url": "/api/v1/operations/channels.list" },
   { "method": "POST", "url": "/api/v1/operations/character.gallery" },
   { "method": "POST", "url": "/api/v1/operations/character.import" },
+  { "method": "POST", "url": "/api/v1/operations/character.list" },
   { "method": "POST", "url": "/api/v1/operations/character.place" },
   { "method": "POST", "url": "/api/v1/operations/character.refresh" },
   { "method": "POST", "url": "/api/v1/operations/character.remove" },
