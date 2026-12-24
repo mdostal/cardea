@@ -218,7 +218,12 @@ describe('setting up in a meeting', () => {
 });
 
 describe('the run of a setup call', () => {
-  const turn = (text: string): Turn => ({ parts: [{ type: 'text', text, origin: 'party' }] }) as Turn;
+  const turn = (text: string): Turn => ({
+    sessionId: 's1',
+    contact: { contactId: 'contact-fixture-1', assurance: 'claimed' },
+    modality: 'text',
+    parts: [{ type: 'text', text, origin: 'party' }],
+  });
 
   async function setup() {
     const { h } = await installed();
