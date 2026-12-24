@@ -1,6 +1,6 @@
 name: cardea-s19-cover-when-late
 title: 'The note-taker covers the meeting when the operator is late or does not show up'
-status: planned   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 6
+status: in_progress   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 6
 ticket: PANT-3363
 target_codebase: .
 methodology: bdd
