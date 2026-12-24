@@ -39,9 +39,9 @@ describe('what a signed-in browser may call', () => {
     // The import runs after its confirmation; the server refuses any source but Flayr and any receptionist.
     expect(BROWSER_OPERATIONS['character.import']).toBe('run');
     expect(browserRefusal({ name: 'character.import' } as never, { flayr: 'two' })).toBeUndefined();
-    for (const input of [{ path: '/srv/characters/desk' }, { flayr: 'two', slug: SLUG }, { default: true }])
+    for (const input of [{ path: 'characters/desk' }, { flayr: 'two', slug: SLUG }, { default: true }])
       expect(browserRefusal({ name: 'character.import' } as never, input)).toBeDefined();
-    // A refresh stores a pending approval; one of a worn character is decided at the terminal.
+    // A refresh stores a pending approval.
     expect(BROWSER_OPERATIONS['character.refresh']).toBe('request');
   });
 

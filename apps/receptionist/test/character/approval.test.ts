@@ -68,7 +68,7 @@ describe('S9.05 character.import approval gate over API and MCP', () => {
       expect(op).toBeDefined();
       const check = { home, services: {} as never };
       expect(await op?.approvalRequiredWhen?.({ slug: 'front-desk', default: true }, check)).toBe(true);
-      expect(await op?.approvalRequiredWhen?.({ folder: '/srv/character' }, check)).toBe(true);
+      expect(await op?.approvalRequiredWhen?.({ folder: 'character' }, check)).toBe(true);
       // s20-flayr-pick-import, decision 6: a Flayr pick into the library is a confirmed operation.
       expect(await op?.approvalRequiredWhen?.({ flayr: 'two' }, check)).toBe(false);
     } finally {

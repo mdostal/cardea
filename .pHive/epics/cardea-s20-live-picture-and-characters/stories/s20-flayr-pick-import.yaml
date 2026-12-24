@@ -1,7 +1,11 @@
 id: s20-flayr-pick-import
 epic: cardea-s20-live-picture-and-characters
 title: 'Pick a Flayr character from a list, import it into the library, refresh it from the UI'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/character/flayr-import.test.ts
+- apps/receptionist/test/control/approval-surfaces.test.ts
+- apps/operator-ui/test/screens/flayr-characters.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:
