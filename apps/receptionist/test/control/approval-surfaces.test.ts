@@ -71,6 +71,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "character.flayr.unlink",
+          "when": "always",
+        },
+        {
           "operation": "character.import",
           "when": "always",
         },
