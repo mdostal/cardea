@@ -6,6 +6,7 @@ import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
 import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE, stackPiece } from '../../adapters/stack.js';
 import { readAssistantsIfAny } from '../../assistants/store.js';
+import { cardeaCommand } from '../../core/launcher.js';
 import { parseSlug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
 import {
@@ -159,7 +160,7 @@ function wizardServices(ctx: OperationContext): WizardServices {
 
 /** The terminal command that sets the protected values of one capability. */
 function secretCommand(slug: string | undefined, capability: string): string {
-  return `cardea settings wizard ${slug ?? '<slug>'} ${capability}`;
+  return `${cardeaCommand()} settings wizard ${slug ?? '<slug>'} ${capability}`;
 }
 
 /** The steps one capability's reconfiguration walks: its adapter choice, that adapter's steps, then review to verify. */
@@ -374,6 +375,10 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         kind: 'secret',
         required: true,
       });
+      // The account step's own walkthrough, which that deferral would leave out (PANT-3360).
+      const account = registry.byCapability('numbers').find((adapter) => adapter.id === 'numbers.plivo');
+      const guide = account?.wizardSteps.find((step) => step.id === 'account')?.help;
+      shown.help = [guide, shown.help].filter(Boolean).join('\n');
     }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
