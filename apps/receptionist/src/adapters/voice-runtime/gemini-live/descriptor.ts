@@ -13,6 +13,7 @@ import {
   unsafeRuntimeReason,
 } from '../../../safety/model-runs.js';
 import { LLM_KEY_SECRET } from '../../llm/descriptor-common.js';
+import { geminiLiveCost, googleKeyGuide } from '../../provider-guides.js';
 import { GATE_MODES } from './gate.js';
 import { createGeminiLiveRuntime, GEMINI_LIVE_RUNTIME_ID } from './runtime.js';
 import { DEFAULT_LIVE_VOICE, GEMINI_LIVE_VOICES, liveVoiceName, liveVoiceRefusal } from './voices.js';
@@ -146,6 +147,7 @@ export const geminiLiveDescriptor: AdapterDescriptor<'voice_runtime'> = {
   secrets: Object.freeze([
     { name: LLM_KEY_SECRET, purpose: 'Google API key used for this receptionist’s Gemini Live calls', required: true },
   ]),
+  guide: googleKeyGuide('API_KEY', geminiLiveCost),
   wizardSteps: GEMINI_LIVE_WIZARD_STEPS,
   async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
     if (await ctx.hasSecret(LLM_KEY_SECRET)) {

@@ -1,5 +1,6 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { BANDWIDTH_PRICES } from '../../channel/phone-bandwidth/protocol.js';
+import { bandwidthGuide } from '../../provider-guides.js';
 import { NUMBER_STEP, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { bandwidthNumbers } from './adapter.js';
 
@@ -20,6 +21,7 @@ export const numbersBandwidth: AdapterDescriptor<'numbers'> = {
   settingsVersion: 1,
   settingsSchema: TwilioNumbersSettingsSchema,
   secrets: fields.map(({ name, label }) => ({ name, purpose: label, required: true, receptionistOnly: true })),
+  guide: bandwidthGuide,
   wizardSteps: [
     {
       id: 'account',

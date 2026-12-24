@@ -1,0 +1,52 @@
+id: s20-room-picture
+epic: cardea-s20-live-picture-and-characters
+title: 'The seat sends the meeting picture, drawn only from tiles it may show'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s20-camera-mirror
+wave: S20-W2
+action_id: S20-03
+ticket: PANT-3375
+description: |
+  WHAT. The Meet page composes a picture of the meeting from participant tiles, drawing only the character's tile and allowed participants, and sends it like the camera copy.
+  WHY. The operator asked to see the meeting. What other people show must reach the operator only when they allow it; the page is the last place that can enforce that before any pixel leaves.
+
+  IN SCOPE.
+  - Composed from Meet's participant `video` elements and name labels, never from a window screenshot. At most 1 frame a second, at most 640x360, latest frame only, in memory.
+  - A tile is drawn only when its participant id is on the allowed list; every other tile is a grey card with the shown name. The character's own tile is always drawn.
+  - Unknown means not drawn: missing label, changed layout, two participants with one name.
+  - A screen share is drawn only when the sharer is allowed (decision 2).
+  - The allowed list is a page-side set keyed on Meet participant id; this story takes it as input (s20-guest-allow fills it).
+  - Setting `meetings.room_picture` = `off` (default) | `ask`; changing it to `ask` is approval-required (D41) and added to the pinned approval list.
+  - Route `GET /api/live/<session>/room` beside the camera route, same exclusion.
+
+  OUT OF SCOPE. How people allow (s20-guest-allow); the hosted bot and joinly (no tiles); storing pictures; reading them with a model.
+
+  THE ALLOW RULE (proposed D112). Nothing of another person leaves the browser unless their participant id is on the allowed list. The page enforces this, not the receptionist or the UI.
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.20: Given a fake Meet page with three tiles and an empty allowed list, Then the picture shows the character and two grey cards with the shown names, and no pixel of the other two videos. Test: `apps/receptionist/test/live/room-picture.test.ts`'
+- 'S20.21: Given the picture code, Then it reads only `video` elements and labels and never calls a tab or window capture. Test: `apps/receptionist/test/live/room-picture.test.ts`'
+- 'S20.22: Given two tiles with the same name, one allowed by id, Then both are grey cards. Test: `apps/receptionist/test/live/room-picture.test.ts`'
+- 'S20.23: Given `meetings.room_picture: ask` is set over the API, Then it returns a pending approval and the setting is unchanged until `cardea approve`. Test: `apps/receptionist/test/control/approval-surfaces.test.ts`'
+- 'S20.24: Given an allowed participant renames to another allowed name, Then their own tile is still the one drawn, and a new participant using the old name is a grey card. Test: `apps/receptionist/test/live/room-picture.test.ts`'
+- 'S20.25: Given `meetings.room_picture: off`, Then `media.available` says `room: false` and the room route answers 404. Test: `apps/receptionist/test/live/room-picture.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/observer.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/settings.ts
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/test/control/approval-surfaces.test.ts
+risks:
+- 'Meet''s DOM changes; the tile and participant-id selectors must fail closed (grey card), and the real Meet check in s20-rehearsal confirms them.'
+- 'Live guest video may carry legal duties where the operator works; it is off by default and the operator decides (G14).'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D38, D41, D53, proposed D112)

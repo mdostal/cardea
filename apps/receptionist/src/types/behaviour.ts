@@ -3,7 +3,7 @@
 // `TYPE_PRESETS` in src/settings/presets.ts continues to decide initial defaults only.
 
 /** The receptionist type ids; kept in sync with `TYPE_IDS` in `settings/schema.ts` (enforced by `test/types/table.test.ts`). */
-export type ReceptionistTypeId = 'incoming-calls' | 'full' | 'internal-call-centre';
+export type ReceptionistTypeId = 'incoming-calls' | 'full' | 'internal-call-centre' | 'cautious-screener';
 
 /** What kind of knowledge a receptionist type may bring into a conversation. */
 export type KnowledgeBehaviour = 'none' | 'public' | 'account';
@@ -22,6 +22,8 @@ export const TYPE_BEHAVIOUR: Readonly<Record<ReceptionistTypeId, TypeBehaviour>>
   'incoming-calls': Object.freeze({ type: 'incoming-calls', knowledge: 'none' }),
   full: Object.freeze({ type: 'full', knowledge: 'public' }),
   'internal-call-centre': Object.freeze({ type: 'internal-call-centre', knowledge: 'account' }),
+  // The install desk's screener for suspected scams (S13.18): it reads no knowledge at all.
+  'cautious-screener': Object.freeze({ type: 'cautious-screener', knowledge: 'none' }),
 });
 
 /** Returns the runtime behaviour for a receptionist type. */

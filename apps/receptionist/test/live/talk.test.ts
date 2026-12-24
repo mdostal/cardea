@@ -47,6 +47,7 @@ describe('a typed test conversation in the running service', () => {
     expect(during.events.map((e) => [e.type, e.type === 'character.state' ? e.data.state : e.data.turn])).toEqual([
       ['session.started', undefined],
       ['character.state', 'idle'],
+      ['media.available', undefined],
       ['reply.spoken', 0],
       ['character.state', 'speaking'],
       ['turn.heard', 1],
