@@ -10,7 +10,7 @@
 import { LlmError } from '@cardea/conversation';
 import { z } from 'zod';
 import { CallJudgeError, type CallScore } from '../../calls/judge.js';
-import { JUDGE_AREAS, type JudgeInput, measureCall } from '../../calls/judge-facts.js';
+import { JUDGE_AREAS, type JudgeArea, type JudgeInput, measureCall } from '../../calls/judge-facts.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { CallImproveError, type CallImprover } from '../../core/call-improve.js';
 import { improveCall } from '../../core/improve.js';
@@ -24,6 +24,7 @@ import {
   rehearse,
   SETUP_ADVICE,
   type SetupLine,
+  SIM_CALLER_KINDS,
   setupLineOf,
   setupPageText,
   testCallOfferOf,
@@ -33,7 +34,30 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
-import { type afterApplyOutput, offerOutput, rehearsalOutput, weakOutput } from './intake-test-call-output.js';
+
+const count = z.number().int();
+const areaField = z.enum(JUDGE_AREAS as [JudgeArea, ...JudgeArea[]]);
+
+const weakOutput = z.strictObject({ area: areaField, score: count, words: z.string(), add: z.string() });
+
+export const rehearsalOutput = z.strictObject({
+  callers: z.array(z.strictObject({ kind: z.enum(SIM_CALLER_KINDS), score: count })),
+  score: count,
+  areas: z.array(z.strictObject({ area: areaField, score: count })),
+  floors: z.array(z.string()),
+  rounds: count,
+  applied: count,
+  proposed: count,
+  /** Approvals holding protected changes the loop drafted; they apply only once a person approves them. */
+  held: z.array(z.string()),
+  at_bar: z.boolean(),
+  weak: z.array(weakOutput),
+});
+
+export const offerOutput = z.strictObject({
+  items: z.array(z.strictObject({ id: z.string(), try: z.string(), expect: z.string() })),
+  book: z.string(),
+});
 
 export const formatRehearsal = (outcome: RehearsalOutcome): z.infer<typeof rehearsalOutput> => ({
   callers: outcome.callers,
@@ -214,7 +238,7 @@ const pageInput = z.strictObject({ slug: slugField.optional() });
 const pageRow = z.strictObject({
   receptionist: z.string(),
   rehearsed: z.boolean(),
-  score: z.number().int().nullable(),
+  score: count.nullable(),
   real_call_done: z.boolean(),
   live: z.boolean(),
   advice: z.enum(SETUP_ADVICE),
@@ -227,6 +251,14 @@ const pageOutput = z.strictObject({
   receptionists: z.array(pageRow),
   /** The page as plain text: fixed words, slugs and scores only. */
   page: z.string(),
+});
+
+export const afterApplyOutput = z.strictObject({
+  receptionist: z.string(),
+  /** Null when the rehearsal could not run; `why` then says why and what to run. */
+  rehearsal: rehearsalOutput.nullable(),
+  why: z.string().nullable(),
+  offer: offerOutput,
 });
 
 /**

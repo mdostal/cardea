@@ -33,7 +33,6 @@ import { createIntakeStore, type IntakeStore } from '../intake/store.js';
 import { projectionIsCurrent, rebuildProjection } from '../knowledge/projection.js';
 import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { newOpaqueId } from '../log/audit.js';
-import { testCallsAfterApply } from '../operations/ops/intake-test-calls.js';
 import type {
   CreateResult,
   InitItem,
@@ -899,19 +898,12 @@ export const { publicKnowledgeFindings, publicKnowledge } = records;
  */
 export const coreServices: Pick<
   OperationServices,
-  | 'listReceptionists'
-  | 'callRecords'
-  | 'intakes'
-  | 'publicKnowledge'
-  | 'doctorFix'
-  | 'improveHistory'
-  | 'testCallsAfterApply'
+  'listReceptionists' | 'callRecords' | 'intakes' | 'publicKnowledge' | 'doctorFix' | 'improveHistory'
 > = {
   listReceptionists,
   callRecords: records.callRecords,
   intakes: records.intakes,
   improveHistory: records.improveHistory,
-  testCallsAfterApply,
   publicKnowledge: records.publicKnowledge,
   doctorFix: (home) => records.publicKnowledgeFindings(home, { fix: true }),
 };
