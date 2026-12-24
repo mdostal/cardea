@@ -15,6 +15,7 @@ import { closeRoom } from '../../../meetings/call-tools.js';
 import type { MeetCameraConfig } from './camera.js';
 import { words } from './ears.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
+import { installRoomPicture, roomPictureBytes } from './room-picture.js';
 import { readRooms } from './rooms.js';
 
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
@@ -187,6 +188,10 @@ export function installVoice(camera?: MeetCameraBoot) {
   const queued = new Set<AudioSource>();
   let generation = 0;
   let cameraStream: PageStream | undefined;
+  /** The camera's canvas: the room picture (s20-room-picture) draws the character's own cell from it. */
+  let cameraCanvas: unknown;
+  /** The ids of the camera tracks handed to Meet, so the room picture knows the receptionist's own tile. */
+  const ownTracks = new Set<string>();
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
   /** The operator's copy of the camera (s20-camera-mirror): 320x180 JPEG, twice a second. */
   let copyTimer: ReturnType<typeof setInterval> | undefined;
@@ -205,6 +210,7 @@ export function installVoice(camera?: MeetCameraBoot) {
       const stream = ctx && typeof canvas.captureStream === 'function' ? canvas.captureStream(15) : undefined;
       if (ctx && stream) {
         cameraStream = stream;
+        cameraCanvas = canvas;
         const images = new Map<string, PageImage>();
         const load = (key: string, uri: string | undefined) => {
           if (!uri || typeof Image !== 'function') return;
@@ -522,18 +528,25 @@ export function installVoice(camera?: MeetCameraBoot) {
     }
   }
 
+  const own = (stream: PageStream) => {
+    for (const track of stream.getTracks?.() ?? []) {
+      const id = (track as { id?: unknown }).id;
+      if (typeof id === 'string' && ownTracks.size < 64) ownTracks.add(id);
+    }
+    return stream;
+  };
   navigator.mediaDevices.getUserMedia = async (request) => {
     const wantAudio = Boolean(request?.audio);
     const wantVideo = Boolean(request?.video) && Boolean(cameraStream);
     if (wantAudio && wantVideo && cameraStream) {
       const audioClone = output.stream.clone();
-      const videoClone = cameraStream.clone();
+      const videoClone = own(cameraStream.clone());
       if (typeof MediaStream === 'function' && audioClone.getTracks && videoClone.getTracks) {
         return new MediaStream([...audioClone.getTracks(), ...videoClone.getTracks()]);
       }
       return audioClone;
     }
-    if (wantVideo && cameraStream) return cameraStream.clone();
+    if (wantVideo && cameraStream) return own(cameraStream.clone());
     if (wantAudio) return output.stream.clone();
     throw new DOMException('No camera', 'NotFoundError');
   };
@@ -834,6 +847,8 @@ export function installVoice(camera?: MeetCameraBoot) {
             loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
             copies: () => ({ ...copyStats }),
+            picture: cameraCanvas,
+            ownTracks: () => [...ownTracks],
           },
         }
       : {}),
@@ -877,9 +892,15 @@ interface MeetWindow {
     liveFace(): FrameBudgetStats | undefined;
     /** How many operator copies were made and what they cost the page, in milliseconds. */
     copies(): { count: number; maxMs: number; totalMs: number };
+    /** The camera's canvas, for the room picture's own cell. */
+    picture: unknown;
+    /** The ids of the camera tracks handed to Meet. */
+    ownTracks(): string[];
   };
   /** The page bridge for the operator's copy of the camera; present only when the receptionist asked for it. */
   cardeaCameraCopy?: (jpeg: string) => Promise<void> | void;
+  /** The room picture's allowed list, from `installRoomPicture`. */
+  cardeaRoom?: { allow(ids: unknown): void };
   cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -1079,6 +1100,11 @@ export function meetPage(page: Page, capture = false) {
       liveKit?: { client: string },
       /** Receives the operator's copy of the camera, a small JPEG twice a second (s20-camera-mirror). */
       onCameraCopy?: (jpeg: Uint8Array) => void,
+      /**
+       * Receives the room picture, a 640x360 JPEG at most once a second, only when `meetings.room_picture` is
+       * `ask` (s20-room-picture). Without it the composer is not installed at all.
+       */
+      onRoomPicture?: (jpeg: Uint8Array) => void,
     ): Promise<JoinRefusal | undefined> {
       const { liveFace, states, layers, background, ...small } = camera ?? {
         background: CHARACTER_DEFAULT_BACKGROUND,
@@ -1113,6 +1139,19 @@ export function meetPage(page: Page, capture = false) {
           .catch(() => {
             /* The meeting goes on without the operator's copy. */
           });
+      }
+      if (onRoomPicture) {
+        // The page draws only allowed tiles; the bridge still takes only Meet's top frame and a JPEG data URL.
+        try {
+          await page.addInitScript(installRoomPicture);
+          await page.exposeBinding('cardeaRoomPicture', ({ frame }, jpeg: unknown) => {
+            if (frame !== page.mainFrame() || new URL(frame.url()).origin !== 'https://meet.google.com') return;
+            const bytes = roomPictureBytes(jpeg);
+            if (bytes) onRoomPicture(bytes);
+          });
+        } catch {
+          /* The meeting goes on without the room picture. */
+        }
       }
       if (capture) {
         try {
@@ -1195,6 +1234,9 @@ export function meetPage(page: Page, capture = false) {
       page.evaluate((next) => window.cardeaVoice.liveKit(next), join),
     leaveLiveKit: () => page.evaluate(() => window.cardeaVoice.leaveLiveKit()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
+    /** Replaces the room picture's allowed list: Meet participant ids (s20-guest-allow fills it). */
+    setRoomAllowed: (ids: readonly string[]) =>
+      page.evaluate((next) => window.cardeaRoom?.allow(next), [...ids]).catch(() => {}),
     others: () => page.evaluate(others),
     /** Host controls are on the bar only for the host of the meeting. */
     hosts: () => button(/^host controls$/i).isVisible(),

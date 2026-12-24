@@ -1469,8 +1469,15 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
     },
-    cameraCopy(scope) {
-      return made.get(scope)?.live?.media?.openSeat(scope.id, 'channel.meet-browser');
+    async cameraCopy(scope) {
+      const origin = made.get(scope);
+      const media = origin?.live?.media;
+      if (!origin || !media) return;
+      // The room picture is off unless this receptionist's approved setting asks for it (s20-room-picture).
+      const room = await readReceptionistFile(origin.home, scope.id as Slug, readSettings)
+        .then(({ document }) => meetingsOf(document).room_picture === 'ask')
+        .catch(() => false);
+      return media.openSeat(scope.id, 'channel.meet-browser', { room });
     },
     liveKit(scope) {
       const origin = made.get(scope);

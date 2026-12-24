@@ -41,12 +41,15 @@ export interface GoogleMeetCameraOptions {
    * Where the operator's copy of the camera goes while the meeting lasts (s20-camera-mirror): the
    * receptionist's live media, in memory. Undefined leaves the page without the bridge.
    */
-  openCameraCopy?: () => GoogleMeetCameraCopy | undefined;
+  openCameraCopy?: () => Promise<GoogleMeetCameraCopy | undefined> | GoogleMeetCameraCopy | undefined;
 }
 
 /** One meeting's feed of camera copies; closed when the seat leaves. */
 export interface GoogleMeetCameraCopy {
   frame(jpeg: Uint8Array): unknown;
+  /** Set when `meetings.room_picture` is `ask` (s20-room-picture): the page composes the room picture. */
+  readonly takesRoom?: boolean;
+  room?(jpeg: Uint8Array): unknown;
   close(): void;
 }
 
@@ -458,8 +461,14 @@ export function googleMeet(
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
       page = meetPage(tab, !!stt && !heardBy);
-      cameraCopy = camera ? cameraOpts?.openCameraCopy?.() : undefined;
+      cameraCopy = camera ? await cameraOpts?.openCameraCopy?.() : undefined;
+      if (left.signal.aborted) {
+        cameraCopy?.close();
+        cameraCopy = undefined;
+        return stopped;
+      }
       const copies = cameraCopy;
+      const pictures = copies?.takesRoom === true ? copies.room?.bind(copies) : undefined;
       // Drop invitation query parameters including account selectors and redirect targets.
       const refusal = await page.enter(
         url.origin + url.pathname,
@@ -468,6 +477,7 @@ export function googleMeet(
         camera,
         heardBy && liveKit ? { client: liveKit.client } : undefined,
         copies && ((jpeg) => void copies.frame(jpeg)),
+        pictures && ((jpeg) => void pictures(jpeg)),
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
