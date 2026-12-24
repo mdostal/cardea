@@ -1461,6 +1461,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea settings wizard studio tts',
     },
   },
+  'character.flayr.unlink': {
+    input: {},
+    output: { unlinked: true, revoked: true, next: 'cardea character flayr link' },
+  },
   'character.remove': {
     input: { slug: 'studio' },
     output: { receptionist: 'studio', character: 'default', removed: true, next: 'cardea settings show studio' },
