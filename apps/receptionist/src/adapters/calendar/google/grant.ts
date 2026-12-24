@@ -3,7 +3,8 @@
 // The person opens one address, says yes, and their browser brings the answer back to a listener on this
 // machine: loopback only, a port of the system's choice, one request and it is gone. What comes back is
 // a code that is worth nothing without the verifier kept here (PKCE), and a reply without this
-// request's `state` is refused. Only the terminal wizard starts this.
+// request's `state` is refused. The terminal wizard starts this; the signed-in browser uses the same pieces
+// with the operator listener as the place the answer comes back to (control/ui/google-consent.ts, PANT-3413).
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -95,6 +96,79 @@ function oneReply(
   });
 }
 
+/** A fresh `state` and PKCE pair for one consent; each is used once. */
+export function consentSecrets(): { state: string; verifier: string; challenge: string } {
+  const state = randomBytes(32).toString('base64url');
+  const verifier = randomBytes(48).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  return { state, verifier, challenge };
+}
+
+/** Google's consent page for one grant, asking for a refresh token. */
+export function consentAddress(opts: {
+  clientId: string;
+  redirectUri: string;
+  scopes: readonly string[];
+  challenge: string;
+  state: string;
+}): string {
+  const address = new URL(GOOGLE_AUTHORIZE_URL);
+  address.search = new URLSearchParams({
+    client_id: opts.clientId,
+    redirect_uri: opts.redirectUri,
+    response_type: 'code',
+    scope: opts.scopes.join(' '),
+    code_challenge: opts.challenge,
+    code_challenge_method: 'S256',
+    state: opts.state,
+    // Reading goes on while nobody is there, and a second grant gives a token as the first did.
+    access_type: 'offline',
+    prompt: 'consent',
+  }).toString();
+  return address.href;
+}
+
+/** True when `given` equals `expected`, compared in constant time. */
+export const sameState = (given: string, expected: string): boolean => same(given, expected);
+
+/**
+ * Trades the code for the refresh token, with the verifier only this side holds. Refused unless every scope
+ * asked was given and, when `exact`, nothing more; the code and the tokens are in no error.
+ */
+export async function redeemGrant(opts: {
+  clientId: string;
+  clientSecret: Secret;
+  code: string;
+  verifier: string;
+  redirectUri: string;
+  scopes: readonly string[];
+  exact: boolean;
+  limits: GoogleLimits;
+  signal: AbortSignal;
+}): Promise<Secret> {
+  const answer = await askForToken(
+    {
+      client_id: opts.clientId,
+      client_secret: opts.clientSecret.reveal(),
+      code: opts.code,
+      code_verifier: opts.verifier,
+      grant_type: 'authorization_code',
+      redirect_uri: opts.redirectUri,
+    },
+    opts.limits,
+    opts.signal,
+  );
+  // The person can leave the box of a permission unticked; the answer says what was given.
+  const given = (answer.scope ?? opts.scopes.join(' ')).split(' ');
+  if (
+    opts.scopes.some((scope) => !given.includes(scope)) ||
+    (opts.exact && given.some((scope) => !opts.scopes.includes(scope))) ||
+    answer.refresh_token === undefined
+  )
+    throw new CalendarGrantError('not_enough');
+  return Secret.of(answer.refresh_token);
+}
+
 export async function requestGrant(
   opts: {
     scopes?: readonly string[];
@@ -106,51 +180,27 @@ export async function requestGrant(
   } & GrantSeams,
 ): Promise<Secret> {
   const scopes = opts.scopes ?? [GOOGLE_SCOPE];
-  const state = randomBytes(32).toString('base64url');
-  const verifier = randomBytes(48).toString('base64url');
-  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const { state, verifier, challenge } = consentSecrets();
 
   const { code, redirectUri } = await oneReply(
     state,
     (port) => {
-      const address = new URL(GOOGLE_AUTHORIZE_URL);
-      address.search = new URLSearchParams({
-        client_id: opts.clientId,
-        redirect_uri: `http://127.0.0.1:${port}`,
-        response_type: 'code',
-        scope: scopes.join(' '),
-        code_challenge: challenge,
-        code_challenge_method: 'S256',
-        state,
-        // Reading goes on while nobody is there, and a second grant gives a token as the first did.
-        access_type: 'offline',
-        prompt: 'consent',
-      }).toString();
-      opts.show(address.href, port);
+      const redirect = `http://127.0.0.1:${port}`;
+      opts.show(consentAddress({ clientId: opts.clientId, redirectUri: redirect, scopes, challenge, state }), port);
     },
     opts.waitMs ?? GRANT_WAIT_MS,
     opts.signal,
   );
 
-  const answer = await askForToken(
-    {
-      client_id: opts.clientId,
-      client_secret: opts.clientSecret.reveal(),
-      code,
-      code_verifier: verifier,
-      grant_type: 'authorization_code',
-      redirect_uri: redirectUri,
-    },
-    opts.limits,
-    opts.signal,
-  );
-  // The person can leave the box of a permission unticked; the answer says what was given.
-  const given = (answer.scope ?? scopes.join(' ')).split(' ');
-  if (
-    scopes.some((scope) => !given.includes(scope)) ||
-    (opts.scopes && given.some((scope) => !scopes.includes(scope))) ||
-    answer.refresh_token === undefined
-  )
-    throw new CalendarGrantError('not_enough');
-  return Secret.of(answer.refresh_token);
+  return redeemGrant({
+    clientId: opts.clientId,
+    clientSecret: opts.clientSecret,
+    code,
+    verifier,
+    redirectUri,
+    scopes,
+    exact: opts.scopes !== undefined,
+    limits: opts.limits,
+    signal: opts.signal,
+  });
 }
