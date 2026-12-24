@@ -15,11 +15,9 @@ import '../styles/tokens.css';
 import '../styles/base.css';
 import './demo.css';
 
-// The recording follows Step by step. The alternative chat needs a real model.
-if (!window.location.hash) window.history.replaceState(null, '', `#${SETUP_PATH}`);
-
 const client = createDemoClient({ delayMs: 150 });
 const services: Services = {
+  setupPath: SETUP_PATH,
   session: createMemorySession('demo'),
   client,
   openStream: () => ({ close() {} }),
