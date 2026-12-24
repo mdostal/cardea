@@ -1,4 +1,6 @@
-import type { AdapterDescriptor } from '@cardea/conversation';
+import type { AdapterDescriptor, AdapterGuide } from '@cardea/conversation';
+import { basic, probeKey } from '../../guide-probe.js';
+import { carrierPriceLine } from '../../prices.js';
 import { numberStep, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { plivoNumbers } from './adapter.js';
 
@@ -6,13 +8,51 @@ const fields = [
   { name: 'AUTH_ID', label: 'Plivo Auth ID' },
   { name: 'AUTH_TOKEN', label: 'Plivo Auth Token' },
 ];
-/** What to do at Plivo, in order (PANT-3360). A number needs credit on the account; the account page says what is left. */
-export const PLIVO_WALKTHROUGH = [
-  '1. Make a Plivo account, or sign in: https://cx.plivo.com/signup (Plivo refuses to sign up through a VPN or proxy; turn it off for this step)',
-  '2. Free credit is enough to try it. Add a payment card under Billing before the credit runs out, so calls do not stop: https://console.plivo.com/',
-  '3. The Auth ID and the Auth Token are at the top of the console’s home page. Copy each one into its box: https://console.plivo.com/dashboard/',
-  '4. Do not buy a number at Plivo. Cardea lists numbers with their monthly price after the review, buys the one you pick and points it here.',
-].join('\n');
+/** What to do at Plivo, in order, and the live check of the two values (PANT-3360). */
+export const plivoGuide: AdapterGuide = {
+  provider: 'Plivo',
+  cost: `${carrierPriceLine('plivo')} Signing up is free and comes with trial credit. A number and its calls are paid from credit; Cardea shows the monthly price of each number before it buys one.`,
+  steps: [
+    {
+      text: 'Make a Plivo account, or sign in (Plivo refuses to sign up through a VPN or proxy; turn it off for this step)',
+      url: 'https://cx.plivo.com/signup',
+    },
+    {
+      text: 'Free credit is enough to try it. Add a payment card under Billing before the credit runs out, so calls do not stop',
+      url: 'https://console.plivo.com/',
+    },
+    {
+      text: 'The Auth ID and the Auth Token are at the top of the console’s home page. Copy each one into its box',
+      url: 'https://console.plivo.com/dashboard/',
+    },
+    {
+      text: 'Do not buy a number at Plivo. Cardea lists numbers with their monthly price after the review, buys the one you pick and points it here.',
+    },
+  ],
+  values: [
+    {
+      field: 'AUTH_ID',
+      where: 'Auth ID on the console home page.',
+      looksLike: 'About 20 capital letters and digits, starting MA or SA.',
+    },
+    {
+      field: 'AUTH_TOKEN',
+      where: 'Auth Token beside it (press the eye to show it).',
+      looksLike: 'About 40 letters and digits.',
+    },
+  ],
+  checkFields: ['AUTH_ID', 'AUTH_TOKEN'],
+  check: (values, fetch) =>
+    probeKey(
+      {
+        provider: 'Plivo',
+        url: `https://api.plivo.com/v1/Account/${encodeURIComponent(values.AUTH_ID ?? '')}/`,
+        headers: { authorization: basic(values.AUTH_ID ?? '', values.AUTH_TOKEN ?? '') },
+        redo: 3,
+      },
+      fetch,
+    ),
+};
 
 export const numbersPlivo: AdapterDescriptor<'numbers'> = {
   descriptorVersion: 1,
@@ -28,11 +68,12 @@ export const numbersPlivo: AdapterDescriptor<'numbers'> = {
     {
       id: 'account',
       title: 'Plivo account',
-      help: PLIVO_WALKTHROUGH,
+      help: 'The Auth ID and Auth Token of your Plivo account.',
       fields: fields.map((f) => ({ ...f, kind: 'secret', required: true })),
     },
     numberStep('plivo'),
   ],
+  guide: plivoGuide,
   async doctor(ctx) {
     for (const { name } of fields)
       if (!(await ctx.hasSecret(name)))

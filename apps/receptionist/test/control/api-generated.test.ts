@@ -115,6 +115,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   expect(EXCLUSIONS.map((e) => e.name)).toEqual([
     'dm.intake',
     'desk.intake',
+    'desk.screen.resolve',
     'init',
     'start',
     'mcp',

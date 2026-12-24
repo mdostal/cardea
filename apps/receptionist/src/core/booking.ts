@@ -1,4 +1,5 @@
 // Composition root wiring for booking operations (d4-booking-contract, D4.16).
+import { refreshBrief, showBrief } from '../booking/brief.js';
 import { createBookingService, openBookingStore } from '../booking/index.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
@@ -50,7 +51,21 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
   }
 
   return {
-    list: (home, slug, limit) => withService(home, slug, (svc) => svc.list(limit)),
+    async brief(home, raw, id, refresh) {
+      const parsed = parseSlug(raw);
+      if (!parsed.ok) throw new Error(parsed.reason);
+      return withReceptionistFile(home, parsed.slug, (db) => (refresh ? refreshBrief(db, id) : showBrief(db, id)));
+    },
+    async list(home, raw, limit) {
+      const parsed = parseSlug(raw);
+      if (!parsed.ok) throw new Error(parsed.reason);
+      return withReceptionistFile(home, parsed.slug, async (db) => {
+        const bookings = await (await openBookingStore(db)).list(limit);
+        return Promise.all(
+          bookings.map(async (b) => ({ ...b, brief: b.state === 'booked' ? await showBrief(db, b.id) : null })),
+        );
+      });
+    },
     approve: (home, slug, id, email) => withService(home, slug, (svc) => svc.approve(id, email)),
     refuse: (home, slug, id) => withService(home, slug, (svc) => svc.refuse(id)),
     cancel: (home, slug, id) => withService(home, slug, (svc) => svc.cancel(id)),
