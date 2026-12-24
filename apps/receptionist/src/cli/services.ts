@@ -191,6 +191,7 @@ export function cliStartService(
       ...(seams.memory ? { memory: seams.memory } : {}),
       ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
       ...(seams.pushFetch ? { pushFetch: seams.pushFetch } : {}),
+      ...(seams.keyCheckFetch ? { keyCheckFetch: seams.keyCheckFetch } : {}),
     });
   };
 }

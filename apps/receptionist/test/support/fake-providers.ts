@@ -203,6 +203,8 @@ export interface FakeInstallOptions {
   calendarFetch?: FetchLike;
   /** How the running service's web pushes reach a fake push service. */
   pushFetch?: typeof fetch;
+  /** How keys typed at setup or in the browser are checked with their provider. */
+  keyCheckFetch?: typeof fetch;
   /** The operator listener's port, in place of any free one (a proxy in front of it needs to know it). */
   operatorPort?: number;
   /** Host names the test resolves to this machine itself; connections to them are not outbound. */
@@ -261,6 +263,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     ...(opts.channelsPollMs === undefined ? {} : { channelsPollMs: opts.channelsPollMs }),
     ...(opts.pushFetch === undefined ? {} : { pushFetch: opts.pushFetch }),
+    ...(opts.keyCheckFetch === undefined ? {} : { keyCheckFetch: opts.keyCheckFetch }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
       operator: { host: '127.0.0.1', port: opts.operatorPort ?? 0 },

@@ -241,6 +241,8 @@ export interface StartServiceOptions {
   channelsPollMs?: number;
   /** Test seam: how web pushes reach the push service (the fake push service of the phone path e2e). */
   pushFetch?: typeof fetch;
+  /** Test seam: how keys typed in the browser are checked with their provider (PANT-3412). */
+  keyCheckFetch?: typeof fetch;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -990,7 +992,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
-          person: { ops: operations, services, saveModel: saveInstallModel, saveKeys: saveAdapterKeys },
+          person: {
+            ops: operations,
+            services,
+            saveModel: saveInstallModel,
+            saveKeys: saveAdapterKeys,
+            ...(opts.keyCheckFetch === undefined ? {} : { fetch: opts.keyCheckFetch }),
+          },
           openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,
