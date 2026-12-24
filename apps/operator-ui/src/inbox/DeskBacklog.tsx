@@ -78,14 +78,21 @@ export function DeskBacklog() {
       ...(cursor === undefined ? {} : { cursor }),
     };
     try {
-      const res =
-        mode === 'now'
-          ? await client.call('desk.backlog.list', filter)
-          : await client.call('desk.backlog.report', { ...filter, day });
-      if (res.kind !== 'done') return;
-      setRows((current) => (cursor === undefined ? res.data.items : [...(current ?? []), ...res.data.items]));
-      setNext(res.data.next);
-      setTotals('totals' in res.data ? { day: res.data.day, totals: res.data.totals } : null);
+      let page: { items: DeskBacklogRow[]; next: string | null };
+      let report: { day: string; totals: Totals } | null = null;
+      if (mode === 'now') {
+        const res = await client.call('desk.backlog.list', filter);
+        if (res.kind !== 'done') return;
+        page = res.data;
+      } else {
+        const res = await client.call('desk.backlog.report', { ...filter, day });
+        if (res.kind !== 'done') return;
+        page = res.data;
+        report = { day: res.data.day, totals: res.data.totals };
+      }
+      setRows((current) => (cursor === undefined ? page.items : [...(current ?? []), ...page.items]));
+      setNext(page.next);
+      setTotals(report);
     } catch (e) {
       setRows(null);
       setNext(null);
