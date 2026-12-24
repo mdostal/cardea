@@ -2,6 +2,9 @@
 // change takes its own click. What is decided at a terminal only shows the command instead, and so does a change
 // this page cannot read. A change that takes a key (a new carrier, calendar or channel, PANT-3412) asks for it here,
 // in boxes the page never reads into its state; a wrong one is refused in plain words and typed again in place.
+// Connecting Gmail (PANT-3413) takes its client id and secret here, then sends the person to Google's consent page in
+// this browser; Cardea applies the change when Google sends them back. Away from http://127.0.0.1 the page says what
+// to register with Google first, and offers the terminal command as the other way.
 import { type FormEvent, useContext, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { WaitingChange } from '../api/person';
@@ -20,16 +23,28 @@ export interface ApproveHereProps {
   /** Runs once it was applied, with what the operation answered. */
   onApproved?(data: unknown): void;
   onRefused?(): void;
+  /** Goes to Google's consent page (Gmail); the whole page leaves Cardea, so it is replaceable only in tests. */
+  goTo?(url: string): void;
 }
 
 type State = 'open' | 'busy' | 'approved' | 'refused';
 
-export function ApproveHere({ id, label, brief = false, onApproved, onRefused }: ApproveHereProps) {
+const leaveForGoogle = (url: string) => window.location.assign(url);
+
+export function ApproveHere({
+  id,
+  label,
+  brief = false,
+  onApproved,
+  onRefused,
+  goTo = leaveForGoogle,
+}: ApproveHereProps) {
   const { person } = useServices();
   const approvals = useContext(ApprovalsContext);
   const [change, setChange] = useState<WaitingChange | null>(null);
   const [state, setState] = useState<State>('open');
   const [problem, setProblem] = useState<string | null>(null);
+  const [registered, setRegistered] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -43,11 +58,23 @@ export function ApproveHere({ id, label, brief = false, onApproved, onRefused }:
   }, [person, id]);
 
   const keys = change?.keys ?? [];
+  const google = change?.google_consent;
   const decide = async (yes: boolean, typed?: Record<string, string>) => {
     setState('busy');
     setProblem(null);
     try {
-      const data = yes ? (await person.approve(id, typed)).data : await person.refuse(id);
+      let data: unknown;
+      if (yes) {
+        const approved = await person.approve(id, typed, registered ? { registered: true } : undefined);
+        if (approved.consent_url !== undefined) {
+          // Nothing is applied yet: Google asks the person, then sends them back to Cardea, which applies it.
+          goTo(approved.consent_url);
+          return;
+        }
+        data = approved.data;
+      } else {
+        await person.refuse(id);
+      }
       setState(yes ? 'approved' : 'refused');
       approvals?.dismiss(id);
       approvals?.refresh();
@@ -88,8 +115,33 @@ export function ApproveHere({ id, label, brief = false, onApproved, onRefused }:
               <p className="small muted">{KEY_KEPT}</p>
             </div>
           ) : null}
+          {google ? (
+            <div className="google-consent">
+              <p className="small">
+                Approving sends you to Google to allow reading and drafting mail. Google then sends you back to Cardea,
+                which connects Gmail.
+              </p>
+              {google.ready ? null : (
+                <>
+                  <p className="small">{google.register}</p>
+                  <label className="small">
+                    <input
+                      type="checkbox"
+                      checked={registered}
+                      disabled={state === 'busy'}
+                      onChange={(event) => setRegistered(event.currentTarget.checked)}
+                    />{' '}
+                    I added {google.redirect_uri ?? 'this address'} to my Google client
+                  </label>
+                  <p className="small">
+                    Or at a terminal on the machine that runs Cardea: <code>{google.terminal}</code>
+                  </p>
+                </>
+              )}
+            </div>
+          ) : null}
           <Button type="submit" disabled={state === 'busy'} aria-label={named.yes}>
-            {state === 'busy' ? 'Working...' : 'Approve'}
+            {state === 'busy' ? 'Working...' : google ? 'Approve and go to Google' : 'Approve'}
           </Button>
           <Button
             variant="secondary"
