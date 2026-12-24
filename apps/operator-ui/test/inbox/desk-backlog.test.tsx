@@ -46,7 +46,7 @@ describe('S13.19 desk backlog in the Inbox', () => {
     const { client, calls } = createFakeClient({
       'desk.backlog.list': (input) =>
         input.cursor === undefined
-          ? { items: [row('dsk_one', { source: HOSTILE })], next: 'CURSOR-1' }
+          ? { items: [row('dsk_one', { hold_reason: HOSTILE })], next: 'CURSOR-1' }
           : { items: [row('dsk_two', { category: 'scam', waiting: true, status: 'screening' })], next: null },
     });
     const { container } = renderWithServices(<DeskBacklog />, fakeServices({ client }));
@@ -85,6 +85,8 @@ describe('S13.19 desk backlog in the Inbox', () => {
         day: input.day ?? '2026-01-01',
         items: [row('dsk_one'), row('dsk_wait', { category: 'scam', waiting: true })],
         next: null,
+        start: '2026-01-02T00:00:00.000Z',
+        cutoff: '2026-01-03T00:00:00.000Z',
         totals: TOTALS,
       }),
     });
