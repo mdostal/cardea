@@ -91,14 +91,17 @@ describe('S12.02 the service worker caches the shell only', () => {
     await worker.install();
     await worker.activate();
 
-    // Installed: the cache holds the shell, exactly the built files (the worker and its runtime aside).
+    // Installed: the cache holds the shell, exactly the built files (the worker and its runtime aside, and the
+    // live face's chunk, which loads only for a character with a 3D model).
     const shell = (await worker.caches.urls()).map((url) => {
       const parsed = new URL(url);
       expect(parsed.origin).toBe(ORIGIN);
       expect(parsed.pathname.startsWith(SCOPE)).toBe(true);
       return parsed.pathname.slice(SCOPE.length);
     });
-    const built = listFiles(dist).filter((file) => file !== 'sw.js' && !/^workbox-[\w-]+\.js$/.test(file));
+    const built = listFiles(dist).filter(
+      (file) => file !== 'sw.js' && !/^workbox-[\w-]+\.js$/.test(file) && !/^assets\/LiveFace-[\w-]+\.js$/.test(file),
+    );
     expect([...shell].sort()).toEqual([...built].sort());
     for (const file of shell) expect(file).not.toMatch(/api|health/i);
     const writesAfterInstall = worker.caches.writes.length;
