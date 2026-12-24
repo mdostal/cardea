@@ -1,7 +1,7 @@
 // "Add from Flayr" and "Refresh from Flayr" on the Characters screen (s20-flayr-pick-import). The linked account's
 // characters are listed with their stills, fetched by the receptionist, which checks the bytes; picking one imports
 // it into the library after a confirmation (decision 6), and wearing it still asks. A refresh first shows what would
-// change, then only asks: the person approves it here, or at the terminal when an assistant wears the character.
+// change, then only asks: the person can approve the previewed change here, including for characters in use.
 // Flayr's names and changes are outside text, shown only as text (D38, D47). Nothing here spends money on Flayr.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
@@ -194,25 +194,11 @@ export function RefreshFromFlayr({ id, name }: { id: string; name: string }) {
         </Button>
       ) : asked ? (
         <div className="stack">
-          {worn ? (
-            <p role="status">
-              Waiting for approval at the terminal: {changes.data.worn_by.join(', ')} wear this character, so the change
-              to what callers see and hear is approved there.
-            </p>
-          ) : (
-            <>
-              <p role="status">Waiting for approval.</p>
-              <ApproveHere
-                id={asked}
-                label="refresh"
-                onApproved={() => close('Refreshed.')}
-                onRefused={() => close()}
-              />
-            </>
+          <p role="status">Waiting for approval.</p>
+          {worn && (
+            <p>This changes what callers see and hear for these assistants: {changes.data.worn_by.join(', ')}.</p>
           )}
-          <p className="muted">
-            At a terminal on the machine that runs Cardea: <code>cardea approve {asked}</code>
-          </p>
+          <ApproveHere id={asked} label="refresh" onApproved={() => close('Refreshed.')} onRefused={() => close()} />
         </div>
       ) : (
         <div className="row">

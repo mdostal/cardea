@@ -1,6 +1,6 @@
 // s20-flayr-pick-import: "Add from Flayr" lists the linked account's characters with the stills the receptionist
 // checked, imports the picked one after the confirmation, and says plainly when Flayr will not export (S20.93).
-// "Refresh from Flayr" shows what would change, then asks; a worn character is approved at the terminal.
+// "Refresh from Flayr" shows what would change, then asks; the operator sees who wears it beside Approve.
 // The real operations client runs against a fake operator listener, so confirmations and errors go its way.
 import { fireEvent, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
@@ -121,17 +121,19 @@ function refreshRoutes(worn_by: string[]): Record<string, Route> {
   };
 }
 
-it('a refresh shows what changes, then waits for approval at the terminal when an assistant wears it', async () => {
-  const { client, requests } = listener(refreshRoutes(['studio']));
+it('a refresh shows what changes, then names affected assistants beside the browser approval', async () => {
+  const { client, requests } = listener(refreshRoutes(['studio', 'annex']));
   renderWithServices(<RefreshFromFlayr id="lib-two" name="Example Desk" />, fakeServices({ client }));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh from Flayr' }));
   const panel = await screen.findByRole('region', { name: 'Refresh Example Desk' });
   expect(within(panel).getByText('name: Example Desk → Example Desk Renamed')).toBeTruthy();
 
   fireEvent.click(within(panel).getByRole('button', { name: 'Ask for approval' }));
-  expect(await within(panel).findByText(/Waiting for approval at the terminal: studio/)).toBeTruthy();
-  expect(within(panel).getByText('cardea approve ap_refresh', { exact: false })).toBeTruthy();
-  expect(within(panel).queryByRole('button', { name: /approve/i })).toBeNull();
+  const approve = await within(panel).findByRole('button', { name: 'Approve: refresh' });
+  expect(within(panel).getByText(/studio, annex/)).toBeTruthy();
+  expect(within(panel).queryByText(/cardea approve/)).toBeNull();
+  fireEvent.click(approve);
+  expect(await screen.findByText('Refreshed.')).toBeTruthy();
   expect(requests.find((one) => one.name === 'character.refresh')?.input).toEqual({ id: 'lib-two', expect: 'fp-1' });
 });
 
