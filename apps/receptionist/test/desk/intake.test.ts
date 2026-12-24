@@ -138,6 +138,17 @@ async function heldReplies(h: FakeInstall, slug: string) {
   return JSON.parse(res.out).replies as { id: string; state: string }[];
 }
 
+/** Router deps of an install without a cautious screener (S13.18): its screener hooks are never reached. */
+const NO_SCREENER = {
+  targetType: async () => 'incoming-calls',
+  draftFixed: async (): Promise<string> => {
+    throw new Error('no screener here');
+  },
+  drafts: async () => true,
+  revoke: async () => {},
+  quarantine: async () => {},
+};
+
 type DeskInstall = Awaited<ReturnType<typeof install>>;
 let h: DeskInstall;
 let others: DeskInstall[] = [];
@@ -326,6 +337,8 @@ describe('S13.17 shared LinkedIn desk', () => {
         facts: async () => ({ verdict: 'clear', flags: [] }),
         classify: async () => 'lead',
         targetState: async () => 'ready',
+        ...NO_SCREENER,
+        ...NO_SCREENER,
         async deliver(_slug, _arrival, ref) {
           const existing = committed.get(ref);
           if (existing) return existing;
@@ -369,6 +382,7 @@ describe('S13.17 shared LinkedIn desk', () => {
       facts: async () => ({ verdict: 'clear' as const, flags: [] }),
       classify: async () => 'lead' as const,
       targetState: async () => 'ready',
+      ...NO_SCREENER,
       async deliver(_slug: string, _a: unknown, ref: string) {
         calls++;
         await gate;
@@ -395,6 +409,7 @@ describe('S13.17 shared LinkedIn desk', () => {
       facts: async () => ({ verdict: 'clear', flags: [] }),
       classify: async () => 'lead',
       targetState: async () => 'ready',
+      ...NO_SCREENER,
       async deliver() {
         throw new DeskHoldError('destination_refused');
       },

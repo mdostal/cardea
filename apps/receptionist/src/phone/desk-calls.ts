@@ -42,6 +42,14 @@ export function deskCallAnswer(
     deliver: async () => {
       throw new Error('a call is never delivered as text');
     },
+    // A call is never screened: the screener's question, thank-you and quarantine are text drafts.
+    targetType: async () => undefined,
+    drafts: async () => false,
+    draftFixed: async () => {
+      throw new Error('a call is never screened');
+    },
+    revoke: async () => {},
+    quarantine: async () => {},
   });
   return async (call) => {
     const connection = await activeDeskConnection(home, 'call');

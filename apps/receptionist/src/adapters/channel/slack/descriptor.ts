@@ -6,6 +6,7 @@ import type { DoctorFinding, RouteTemplate, Scope } from '@cardea/conversation';
 import { type ChannelContext, type MessageChannelDescriptor, resolveChannelSalt } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter, RoutedAdapterInstance } from '../../../contracts/index.js';
+import { slackGuide } from '../../provider-guides.js';
 import { type ChatSdkTimers, createChatSdkChannel, SLACK_IDENTITY, type SlackTransport } from '../chat-sdk/index.js';
 import { SLACK_CHANNEL_ID, SLACK_SECRETS, SlackSettingsSchema } from './settings.js';
 import { SLACK_WIZARD_STEP } from './wizard.js';
@@ -79,6 +80,7 @@ export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): Slack
         receptionistOnly: true,
       },
     ],
+    guide: slackGuide,
     wizardSteps: [SLACK_WIZARD_STEP],
     async doctor(ctx) {
       const findings: DoctorFinding[] = [];

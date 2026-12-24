@@ -18,7 +18,8 @@ description: |
   signature check, cap, recording announcement and conversation safeguards. With no call
   connection, or on any other receptionist, phone calls are answered exactly as before. The live
   shared-mailbox reader and mail delivery to a destination are a follow-up; the router path is
-  proven with a fake delivery.
+  proven with a fake delivery. The S13.18 screener drafts only into LinkedIn threads, so a mail item whose
+  rule names a screener is held for the operator (destination_refused), and a call is never screened.
 acceptance_criteria:
 - "A replayed mail page gives one decision per message and never moves the cursor back; a new UIDVALIDITY starts a new epoch."
 - "A delivery that crashed leaves the item pending with the cursor committed, and resume delivers it once."

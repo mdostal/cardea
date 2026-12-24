@@ -1,5 +1,6 @@
 // The `booking.calcom` adapter descriptor (d4-booking-contract, D16-D19, D45, D49).
 import type { AdapterDescriptor, Answers, WizardStep } from '@cardea/conversation';
+import { calcomGuide } from '../../provider-guides.js';
 import { type CalcomBookingLimits, createCalcomBookingAdapter } from './adapter.js';
 import {
   BOOKING_CALCOM_API_KEY_SECRET,
@@ -64,6 +65,7 @@ export function bookingCalcomDescriptor(options: CalcomBookingLimits = {}): Adap
     settingsVersion: 1,
     settingsSchema: BookingCalcomSettingsSchema,
     secrets: SECRETS,
+    guide: calcomGuide,
     wizardSteps: [ACCOUNT_STEP],
     async doctor(ctx) {
       const hasKey = await ctx.hasSecret(BOOKING_CALCOM_API_KEY_SECRET);

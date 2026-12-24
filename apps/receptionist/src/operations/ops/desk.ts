@@ -19,8 +19,10 @@ import {
   DESK_PROVIDERS,
   type DeskItem,
   type DeskProvider,
+  type DeskScreenResolution,
 } from '../../desk/intake.js';
 import { DESK_CATEGORIES, DESK_CLASSES, deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
+import { DESK_INDEPENDENT_CHECKS, DESK_SCREEN_FINDINGS, DESK_UNSURE_REASONS } from '../../desk/screener.js';
 import { applyDeskRules, checkDeskProposal, DeskRulesError, readDeskRules } from '../../desk/store.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -279,6 +281,13 @@ const itemField = z.strictObject({
   answer: z.string().nullable(),
   received_at: z.string(),
   updated_at: z.string(),
+  /** S13.18: the screener that took a suspected item, its outcome and its one hand-off. */
+  screener: z.string().nullable(),
+  outcome: z.enum(['scam', 'unsure', 'vetted_real']).nullable(),
+  handoffs: z.number().int().min(0).max(1),
+  clarifications: z.number().int().min(0),
+  question_id: z.string().nullable(),
+  notice_id: z.string().nullable(),
 });
 function itemRow(item: DeskItem): z.infer<typeof itemField> {
   return {
@@ -299,6 +308,12 @@ function itemRow(item: DeskItem): z.infer<typeof itemField> {
     answer: item.answer,
     received_at: item.receivedAt,
     updated_at: item.updatedAt,
+    screener: item.screener,
+    outcome: item.outcome,
+    handoffs: item.handoffs,
+    clarifications: item.clarifications,
+    question_id: item.questionId,
+    notice_id: item.noticeId,
   };
 }
 const arrivalOutput = z.strictObject({ item: itemField, duplicate: z.boolean() });
@@ -376,7 +391,7 @@ const itemShowOutput = z.strictObject({
     z.strictObject({
       seq: z.number().int(),
       type: z.enum(DESK_EVENT_TYPES),
-      actor: z.enum(['router', 'operator']),
+      actor: z.enum(['router', 'screener', 'operator']),
       reason: z.string().nullable(),
       at: z.string(),
     }),
@@ -403,6 +418,44 @@ export const deskItemShowOperation: Operation<typeof itemShowInput, typeof itemS
   },
 };
 
+const resolveInput = z.strictObject({
+  id: z.string().regex(/^di_[a-f0-9]{32}$/),
+  /** What your own check found. */
+  finding: z.enum(DESK_SCREEN_FINDINGS),
+  /** How you checked, for `confirmed`: never a number, address or link from the message itself. */
+  check: z.enum(DESK_INDEPENDENT_CHECKS).optional(),
+  /** Why it stays open, for `unconfirmed`. */
+  reason: z.enum(DESK_UNSURE_REASONS).optional(),
+});
+export const deskScreenResolveOperation: Operation<typeof resolveInput, typeof itemShowOutput> = {
+  name: 'desk.screen.resolve',
+  description:
+    'Record your own check of a suspected desk item. `impersonation` quarantines and reports it; `unconfirmed` keeps it held as unsure; `confirmed` with how you checked hands it once to the receptionist the approved rules give a clear item, with a private note, and drafts a thank-you for the sender. Nothing is sent: every reply waits for you to copy and send.',
+  input: resolveInput,
+  output: itemShowOutput,
+  surfaces: { cli: true, api: true, mcp: false },
+  installWide: true,
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, 'desk.screen.resolve');
+    if (input.finding === 'confirmed' && input.check === undefined)
+      throw new RefusedOperationError(
+        'Say how you checked: published_directory, contact_on_file or in_person. Details from the message never count.',
+      );
+    const resolution: DeskScreenResolution = {
+      finding: input.finding,
+      ...(input.check === undefined ? {} : { check: input.check }),
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+    };
+    const found = await deskService(ctx).resolve(ctx.home, input.id, resolution);
+    return {
+      item: itemRow(found.item),
+      events: found.events.map((e) => ({ seq: e.seq, type: e.type, actor: e.actor, reason: e.reason, at: e.at })),
+    };
+  },
+};
+
 export const DESK_OPERATIONS = [
   deskRulesShowOperation,
   deskRulesSetOperation,
@@ -411,4 +464,5 @@ export const DESK_OPERATIONS = [
   deskIntakeOperation,
   deskPasteOperation,
   deskItemShowOperation,
+  deskScreenResolveOperation,
 ] as const;

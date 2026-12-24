@@ -97,6 +97,13 @@ function rig(home: HomePath, over: Partial<DeskRouterDeps> = {}) {
       else delivered.set(ref, { slug, source, count: 1 });
       return `reply-${ref}`;
     },
+    targetType: async () => undefined,
+    drafts: async () => false,
+    draftFixed: async () => {
+      throw new Error('no screener here');
+    },
+    revoke: async () => {},
+    quarantine: async () => {},
     ...over,
   };
   return { router: createDeskRouter(home, deps), delivered };
@@ -184,6 +191,27 @@ describe('S13.20 shared mail through the desk', () => {
       expect((await readDeskItem(h.home, result.item.id))?.item.state).toBe('delivered');
       expect(healthy.delivered.get(deskReplyRef(result.item.id))?.count).toBe(1);
     }
+  });
+
+  it('holds a mail item whose rule names a screener for the operator; the screener drafts nothing', async () => {
+    await approveRules(h);
+    const connection = await enrollDeskConnection(h.home, 'shared-mail', undefined, 'mail');
+    const drafted: string[] = [];
+    const { router, delivered } = rig(h.home, {
+      targetType: async () => 'cautious-screener',
+      drafts: async () => true,
+      draftFixed: async (_slug, _arrival, ref) => {
+        drafted.push(ref);
+        return `draft-${ref}`;
+      },
+    });
+    const result = await router.acceptMailPage(page(connection.connectionId));
+    expect(result.results.map((r) => [r.item.state, r.item.holdReason, r.item.screener])).toEqual([
+      ['held', 'destination_refused', null],
+      ['held', 'destination_refused', null],
+    ]);
+    expect(drafted).toEqual([]);
+    expect(delivered.size).toBe(0);
   });
 
   it('refuses bad uids and a page on a connection of another provider', async () => {
