@@ -26,7 +26,8 @@ function expectTextOnly(root: HTMLElement) {
   for (const block of root.querySelectorAll('.untrusted')) {
     // The tag's own icon is the only element next to the text.
     expect(block.querySelectorAll('a, img, script')).toHaveLength(0);
-    expect(block.querySelector('.tag')?.textContent).toMatch(/untrusted data$/);
+    expect(block.querySelector('.tag')?.textContent).toBeTruthy();
+    expect(block.querySelector('.visually-hidden')?.textContent).toMatch(/(said|written|typed|translated) by/i);
   }
 }
 

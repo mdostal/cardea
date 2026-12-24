@@ -44,9 +44,7 @@ describe('a text conversation in the operator UI (C4.100)', () => {
   it('text sessions in the live view', async () => {
     const user = userEvent.setup();
     const { server, services, ref, container } = renderLiveCall({ events: SESSION });
-    expect(container.querySelector('.live-meta')?.textContent).toBe(
-      `call ${CALL} · Slack · monitor ok`,
-    );
+    expect(container.querySelector('.live-meta')?.textContent).toBe(`call ${CALL} · Slack · monitor ok`);
 
     // What they wrote, and the name their account shows, are text.
     expect(container.querySelectorAll(MARKUP)).toHaveLength(0);

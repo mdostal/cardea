@@ -129,6 +129,8 @@ describe('D4.22 booking requests in the operator UI', () => {
     });
 
     expect(card.id).toBe('front-desk/bk-1');
+    // The heading counts only what waits for a yes (PANT-3419).
+    expect(document.getElementById('bookings-heading')?.textContent).toBe('Bookings 1 waiting for your yes');
     // Clicking Approve without an email asks for an address instead of calling booking.approve yet.
     fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
     expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(0);
@@ -164,6 +166,8 @@ describe('D4.22 booking requests in the operator UI', () => {
       if (!el) throw new Error('waiting for uncertain booking card');
       return el;
     });
+    // A booked meeting and one being booked are not counted as waiting (PANT-3419).
+    expect(document.getElementById('bookings-heading')?.textContent?.trim()).toBe('Bookings');
 
     // Clear line for state `booking`, and caller text rendered as text, never HTML.
     expect(uncertainCard.textContent).toContain('not known whether the provider booked it');
@@ -181,12 +185,23 @@ describe('D4.22 booking requests in the operator UI', () => {
     expect(bookedCard?.textContent).toContain('https://studio.example/ builds <script>robots</script>');
     expect(bookedCard?.querySelector('script')).toBeNull();
     if (!bookedCard) throw new Error('missing booked card');
-    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel' }));
+    // Cancel asks once and says the guest is told (PANT-3419); keeping it changes nothing.
+    const cancelsBefore = server.calls.filter(({ op }) => op === 'booking.cancel').length;
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
+    const ask = within(bookedCard).getByRole('alertdialog');
+    expect(ask.textContent).toContain('The guest is told');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Keep the meeting' }));
+    expect(within(bookedCard).queryByRole('alertdialog')).toBeNull();
+    expect(server.calls.filter(({ op }) => op === 'booking.cancel')).toHaveLength(cancelsBefore);
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
+    fireEvent.click(
+      within(within(bookedCard).getByRole('alertdialog')).getByRole('button', { name: 'Cancel and tell the guest' }),
+    );
     await waitFor(() => {
       expect(document.querySelector<HTMLElement>('[data-booking="bk-booked"]')?.dataset.state).toBe('cancelled');
     });
 
-    expect(screen.getByText('Booking cancelled.')).toBeTruthy();
+    expect(screen.getByText('Booking cancelled. The guest was sent a cancellation.')).toBeTruthy();
   });
 
   it('creates a meeting from the New meeting form and shows it held with its title, attendees and invites', async () => {

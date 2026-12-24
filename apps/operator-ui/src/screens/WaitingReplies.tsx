@@ -244,7 +244,7 @@ export function WaitingReplies() {
                     const text = untrustedAt(detail.untrusted, `conversation[${i}].text`)?.text ?? line.text ?? '';
                     return (
                       <li key={`${line.at}-${line.speaker}-${text.slice(0, 16)}`}>
-                        <UntrustedText label={`${line.speaker}, untrusted data`} source="party" text={text} />
+                        <UntrustedText label={`${line.speaker}`} source="party" text={text} />
                       </li>
                     );
                   })}

@@ -211,7 +211,7 @@ export function ContactsOutbox() {
                       <dd>
                         <UntrustedText
                           source={field.summary ? 'summary' : 'party'}
-                          label={field.summary ? undefined : `${field.label}, untrusted data`}
+                          label={field.summary ? undefined : `${field.label}`}
                           text={field.value}
                         />
                       </dd>

@@ -87,7 +87,7 @@ function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number;
           text={item.untrustedSummary.text}
           source="summary"
           truncated={item.untrustedSummary.truncated}
-          label="Described change, untrusted data"
+          label="Described change"
         />
       ) : (
         <p className="approval-summary">{item.summary}</p>

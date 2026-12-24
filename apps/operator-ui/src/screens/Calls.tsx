@@ -14,6 +14,7 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
 import { channelText, clock } from '../live/text';
+import { channelName, outcomeWords } from '../records/plain';
 import {
   duration,
   isToday,
@@ -24,7 +25,6 @@ import {
   PAGE,
   when,
 } from '../records/text';
-import { channelName, outcomeWords } from '../records/plain';
 import { CallDetail } from './CallDetail';
 
 const systemNow = () => new Date();

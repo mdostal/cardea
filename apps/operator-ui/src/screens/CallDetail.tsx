@@ -25,8 +25,8 @@ import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
-import { channelName, outcomeWords, recordingWords } from '../records/plain';
 import { recordingOffset, usePlayback } from '../records/Playback';
+import { channelName, outcomeWords, recordingWords } from '../records/plain';
 import {
   counterLabel,
   duration,

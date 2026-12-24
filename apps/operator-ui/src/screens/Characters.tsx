@@ -589,12 +589,12 @@ function Details({
       <h2>Personality</h2>
       {lines.length === 0 && wearers.every((a) => !a.tone && !a.bio) && <p className="muted">No personality text.</p>}
       {lines.map(({ field, text }) => (
-        <UntrustedText key={field} {...text} label={`Character ${field}, untrusted data`} />
+        <UntrustedText key={field} {...text} label={`Character ${field}`} />
       ))}
       {wearers.map((a) => (
         <div className="stack" key={a.slug}>
-          {a.tone && <UntrustedText {...a.tone} label={`${a.slug}'s tone, untrusted data`} />}
-          {a.bio && <UntrustedText {...a.bio} label={`${a.slug}'s bio, untrusted data`} />}
+          {a.tone && <UntrustedText {...a.tone} label={`${a.slug}'s tone`} />}
+          {a.bio && <UntrustedText {...a.bio} label={`${a.slug}'s bio`} />}
         </div>
       ))}
       <h2>Background</h2>

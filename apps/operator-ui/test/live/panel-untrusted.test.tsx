@@ -50,13 +50,13 @@ describe('UI.36 untrusted text', () => {
     const [line] = within(transcript()).getAllByRole('listitem');
     const block = line?.querySelector('.untrusted');
     expect(block?.getAttribute('data-source')).toBe('party');
-    expect(block?.querySelector('.tag')?.textContent).toBe('Caller, untrusted data');
+    expect(block?.querySelector('.tag')?.textContent).toBe('Caller');
     expect(block?.textContent).toContain(HOSTILE);
     expect(block?.textContent).toContain('(shortened)');
 
     // The caller label in the header is marked too, in its one-line form.
     const label = container.querySelector('.live-h .untrusted.inline');
-    expect(label?.querySelector('.tag')?.textContent).toBe('Caller, untrusted data');
+    expect(label?.querySelector('.tag')?.textContent).toBe('Caller');
     expect(label?.textContent).toContain(`<b>${HOSTILE}</b>`);
   });
 });

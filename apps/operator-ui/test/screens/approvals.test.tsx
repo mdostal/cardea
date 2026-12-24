@@ -181,7 +181,7 @@ describe('UI.85 outside text in a summary', () => {
     expect(block).toBeTruthy();
     expect(block.dataset.source).toBe('summary');
     expect(block.textContent).toContain(markup);
-    expect(within(block).getByText('Described change, untrusted data')).toBeTruthy();
+    expect(within(block).getByText('Described change')).toBeTruthy();
     expect(row.querySelector('img, b, script')).toBeNull();
     expect((window as unknown as { hit?: number }).hit).toBeUndefined();
   });

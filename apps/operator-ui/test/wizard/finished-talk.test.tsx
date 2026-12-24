@@ -1,5 +1,5 @@
 // PANT-3411: on the finished page the test talk waits for the model key, and each reply is labelled with the
-// assistant's name instead of "Receptionist reply, untrusted data". The reply is still drawn as text, and other
+// assistant's name instead of "Receptionist reply". The reply is still drawn as text, and other
 // screens keep the generic label. Invented receptionist, assistant and text only.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

@@ -39,7 +39,7 @@ export function ComparisonPanel({ slug, id }: { slug: string; id: string }) {
   function field(path: string, label: string) {
     const value = untrustedAt(untrusted, path);
     return value?.text ? (
-      <UntrustedText {...value} label={`${label}, untrusted data`} />
+      <UntrustedText {...value} label={`${label}`} />
     ) : (
       <span>No {label.toLowerCase()} reported.</span>
     );

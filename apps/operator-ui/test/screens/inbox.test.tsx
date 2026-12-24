@@ -248,7 +248,7 @@ describe('the Inbox page', () => {
     // The hostile preview is text in a marked block, never markup.
     expect(container.querySelectorAll('img, script, iframe').length).toBe(0);
     const blocks = [...card('request_context_first').querySelectorAll('.untrusted')] as HTMLElement[];
-    const message = blocks.find((b) => b.querySelector('.tag')?.textContent === 'Message, untrusted data');
+    const message = blocks.find((b) => b.querySelector('.tag')?.textContent === 'Message');
     expect(message?.textContent).toContain(HOSTILE);
     expect(card('escalate_or_book').querySelector('.untrusted')?.textContent).toContain('Quinn Harper');
   });

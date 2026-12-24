@@ -78,11 +78,7 @@ describe('UI.63 call detail', () => {
     const blocks = within(transcript)
       .getAllByRole('listitem')
       .map((li) => li.querySelector('.untrusted') as HTMLElement);
-    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual([
-      'Cardea',
-      'Caller, untrusted data',
-      'Cardea',
-    ]);
+    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual(['Cardea', 'Caller', 'Cardea']);
     expect(blocks[1]?.dataset.source).toBe('party');
     expect(blocks[1]?.textContent).toContain(HOSTILE);
     expect(blocks[1]?.textContent).toContain('(shortened)');

@@ -164,13 +164,14 @@ code {
   color: var(--color-info);
 }
 
-/* outside text: the dashed untrusted block and its tag */
+/* outside text: a quiet marked block and its plain label (PANT-3419). The left rule and the label stay on every
+   block; the shield shows once per card (UntrustedCard) or once per loose block. */
 .untrusted {
   display: block;
   background: var(--color-raised);
   color: var(--color-text);
-  border: 1px dashed var(--color-info);
-  border-radius: var(--radius-medium);
+  border-left: 2px solid var(--color-info);
+  border-radius: var(--radius-small);
   padding: var(--space-2) var(--space-3);
   white-space: pre-wrap;
 }
@@ -179,10 +180,23 @@ code {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font: var(--weight-medium) var(--scale-xs) / var(--lh-snug) var(--font-mono);
-  color: var(--color-info);
+  font: var(--weight-medium) var(--scale-xs) / var(--lh-snug) var(--font-body);
+  color: var(--color-muted);
   margin-bottom: var(--space-1);
   white-space: normal;
+}
+
+.untrusted-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--scale-xs);
+  color: var(--color-muted);
+}
+
+.untrusted-mark svg {
+  width: 0.9em;
+  height: 0.9em;
 }
 
 /* wizard step */

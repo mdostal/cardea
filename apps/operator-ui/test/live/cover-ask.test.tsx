@@ -78,7 +78,7 @@ describe('S19 ask first on the live panel', () => {
     expect(bar().textContent).toContain('Handed back to you, as you asked.');
     const block = bar().querySelector('.meeting-cover-catch-up .untrusted');
     expect(block?.textContent).toContain(hostile);
-    expect(block?.textContent).toContain('Catch-up, untrusted data');
+    expect(block?.textContent).toContain('Catch-up');
     expect(bar().querySelector('img')).toBeNull();
 
     await userEvent.click(within(bar()).getByRole('button', { name: 'Carry on' }));

@@ -186,7 +186,7 @@ export function RefreshFromFlayr({ id, name }: { id: string; name: string }) {
   return (
     <section className="stack" aria-label={`Refresh ${name}`}>
       <h4>What a refresh changes</h4>
-      <UntrustedText {...changes.preview} label="Changes from Flayr, untrusted data" />
+      <UntrustedText {...changes.preview} label="Changes from Flayr" />
       {problem && <p role="alert">{problem}</p>}
       {changes.data.changed.length === 0 ? (
         <Button variant="secondary" onClick={() => close()}>

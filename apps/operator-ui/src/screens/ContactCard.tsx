@@ -235,7 +235,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                               text={nameText.text}
                               source={nameText.source}
                               truncated={nameText.truncated}
-                              label="Subject, untrusted data"
+                              label="Subject"
                             />
                           ) : null}
                         </div>
@@ -281,7 +281,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                           text={valueText.text}
                           source={valueText.source}
                           truncated={valueText.truncated}
-                          label="Card line, untrusted data"
+                          label="Card line"
                         />
                       ) : null}
 
@@ -292,7 +292,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                             text={byText.text}
                             source={byText.source}
                             truncated={byText.truncated}
-                            label="Said by, untrusted data"
+                            label="Said by"
                           />
                         ) : null}
                         <span>{line.at.slice(0, 10)}</span>
@@ -373,7 +373,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                           text={summary.text}
                           source={summary.source}
                           truncated={summary.truncated}
-                          label="Conversation summary, untrusted data"
+                          label="Conversation summary"
                         />
                       ) : null}
                     </li>
