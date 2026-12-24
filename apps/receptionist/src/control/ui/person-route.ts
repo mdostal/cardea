@@ -27,7 +27,6 @@ import { callerOf } from '../../http/auth.js';
 import { slugField } from '../../operations/ops/fields.js';
 import { assertReceptionistAllowed, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
-import type { SaveAdapterKeys } from '../../settings/adapter-keys.js';
 import { meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
 import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
@@ -165,6 +164,14 @@ export type SaveModel = (
   choice: InstallModel,
   keys: ReadonlyMap<string, string>,
   surface: 'api',
+) => Promise<void>;
+
+/** Stores one receptionist's keys for one adapter: every key or none (`settings/adapter-keys.ts`). */
+export type SaveAdapterKeys = (
+  home: HomePath,
+  slug: string,
+  adapterId: string,
+  keys: ReadonlyMap<string, string>,
 ) => Promise<void>;
 
 export interface PersonRouteDeps {

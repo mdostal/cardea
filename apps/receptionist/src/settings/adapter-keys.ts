@@ -6,17 +6,15 @@ import { assertSecretValue, secretKey } from '@cardea/conversation';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import type { HomePath } from '../home/resolve.js';
 
-export type SaveAdapterKeys = (
+/** Writes every key, or none: a key the store refuses stops the run before anything is written. */
+export async function saveAdapterKeys(
   home: HomePath,
   slug: string,
   adapterId: string,
   keys: ReadonlyMap<string, string>,
-) => Promise<void>;
-
-/** Writes every key, or none: a key the store refuses stops the run before anything is written. */
-export const saveAdapterKeys: SaveAdapterKeys = async (home, slug, adapterId, keys) => {
+): Promise<void> {
   const backend = createLocalSecretBackend({ home, env: {} });
   const named = [...keys].map(([name, value]) => [secretKey(slug, adapterId, name), value] as const);
   for (const [, value] of named) assertSecretValue(value);
   for (const [key, value] of named) await backend.write(key, value);
-};
+}
