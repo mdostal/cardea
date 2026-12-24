@@ -177,7 +177,7 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
       method: 'POST',
       url: '/api/v1/operations/receptionist.add',
       headers: bearer(TOKEN),
-      payload: { slug: 'front', ...front },
+      payload: { slug: 'front', ...front, 'recording.audio_default': false },
     });
     expect(pending.statusCode).toBe(202);
     expect(JSON.stringify(pending.json())).toContain('pending_approval');

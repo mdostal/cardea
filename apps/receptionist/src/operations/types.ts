@@ -1168,6 +1168,11 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * may name a question and its choices, never a value that was given.
    */
   precheck?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
+  /**
+   * What a person is about to approve, one line each, with the words that were given in quotes. Shown at the
+   * terminal only: an API or MCP answer never carries such words. Never a protected value.
+   */
+  approvalDetails?: (input: z.infer<I>) => readonly string[];
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

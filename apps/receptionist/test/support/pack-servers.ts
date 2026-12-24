@@ -143,6 +143,10 @@ export async function responsesModelServer(
   let refused = 0;
   const server = await listen(async (req, res) => {
     await readBody(req);
+    // The key check of the setup: a list of models for the right key.
+    if (req.method === 'GET' && req.headers.authorization === `Bearer ${key}`) {
+      return sendJson(res, 200, { object: 'list', data: [] });
+    }
     if (req.method !== 'POST' || !req.url?.endsWith('/responses')) return sendJson(res, 404, { error: {} });
     if (req.headers.authorization !== `Bearer ${key}`) {
       refused += 1;

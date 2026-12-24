@@ -32,7 +32,7 @@ function quoted(value: string): string {
  * What the person at the terminal approves: who is created, and every answer that made it wait for them.
  * The words given are quoted; nothing here is a protected value, which is never an answer.
  */
-function addSummary(answers: Answers): string {
+function addDetails(answers: Answers): string[] {
   const said = (key: string) => {
     const value = answers[key];
     return typeof value === 'string' && value.trim() !== '' ? quoted(value) : undefined;
@@ -57,7 +57,7 @@ function addSummary(answers: Answers): string {
     ].flatMap(([label, value]) => (value === undefined ? [] : [`${label} ${value}`])),
     ...(answers['recording.audio_default'] === true ? ['records call audio'] : []),
   ];
-  return `${parts.join('; ')}.`;
+  return parts;
 }
 
 /**
@@ -113,9 +113,8 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
       keysLater: true,
       by: { actor: 'operator', via: 'api' },
     }),
-  // The role and its wall first, then what is created and every answer that made it wait.
-  approvalSummary: async (answers, check) =>
-    [await roleInWords(answers, check?.home), addSummary(plainSetup.answers(answers))].filter(Boolean).join(' '),
+  approvalSummary: async (answers, check) => roleInWords(answers, check?.home),
+  approvalDetails: (answers) => addDetails(plainSetup.answers(answers)),
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {
