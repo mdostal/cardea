@@ -3524,9 +3524,7 @@
       "title": "Keys still needed",
       "lines": [
        "You can finish setup now and add keys later. Keys still needed: 1.",
-       "After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.",
-       "Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.",
-       "API key (Google): lets your assistants think and talk with the model you chose. Setup finishes without it; until it is given, your assistants cannot hold a conversation. Paste it in the browser once setup is done, or type it in the terminal: cardea setup model"
+       "API key (Google): lets your assistants think and talk with the model you chose. Setup finishes without it; until it is given, your assistants cannot hold a conversation. The next screen asks for it."
       ]
      },
      {
