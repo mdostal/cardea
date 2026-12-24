@@ -5,6 +5,7 @@ import { ADAPTERS } from '../../src/adapters/index.js';
 import { CAPABILITY_IDS } from '../../src/capabilities.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { readOperatorToken } from '../../src/home/token.js';
+import { machineTimeZone } from '../../src/meetings/chat/time.js';
 import { createSettingsServices } from '../../src/settings/service.js';
 import { slug } from '../store/fixtures.js';
 import { envName, readSecretsEnv, writeSecretsEnv } from '../support/adapter-home.js';
@@ -122,7 +123,8 @@ describe('R0.15 settings: show (B5.8)', () => {
         'booking.days_ahead                   14',
         'booking.daily_limit                  10',
         'booking.notice_hours                 4',
-        'booking.time_zone                    UTC',
+        // PANT-3418: with none given, the time zone of this machine.
+        `booking.time_zone                    ${machineTimeZone()}`,
         'booking.hold_in_meetings             true',
         'booking.meet_link                    true',
         'booking.create_mode                  hold',

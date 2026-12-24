@@ -1,5 +1,6 @@
 import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
 import type { BookingAdapter, BookingEventType } from '../contracts/booking.js';
+import { machineTimeZone } from '../meetings/chat/time.js';
 import type { CoreWizardStep } from './plan.js';
 import type { WizardPrompter } from './runner.js';
 import { withSharedAccount } from './shared-account.js';
@@ -27,7 +28,7 @@ export const bookingStep: CoreWizardStep = {
       label: 'Time zone (for example Europe/Paris)',
       kind: 'text',
       required: true,
-      suggested: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      suggested: machineTimeZone(),
     },
     {
       name: 'booking.event_type',
@@ -50,11 +51,25 @@ export const bookingStep: CoreWizardStep = {
   },
 };
 
+/**
+ * Booking on Google Calendar (PANT-3418): its one meeting type is the adapter's own, so only the time zone
+ * is asked.
+ */
+export const googleBookingStep: CoreWizardStep = {
+  ...bookingStep,
+  help: "A person approves each request. Choose the time zone for offering times; the meeting type is the calendar's own.",
+};
+
+/**
+ * What the booking step saves: the event chosen on Cal.com or Calendly, and for every booking calendar the
+ * time zone for offering times (this machine's when none was given, PANT-3418), so it is never UTC unasked.
+ */
 export function bookingChoice(answers: Answers) {
-  if (!answers['booking.event_type']) return undefined;
+  const google = answers['adapters.booking'] === 'booking.google';
+  if (!answers['booking.event_type'] && !google) return undefined;
   return {
-    event_type: String(answers['booking.event_type']),
-    time_zone: String(answers['booking.time_zone']),
+    ...(answers['booking.event_type'] ? { event_type: String(answers['booking.event_type']) } : {}),
+    time_zone: answers['booking.time_zone'] ? String(answers['booking.time_zone']) : machineTimeZone(),
     mode: 'hold' as const,
   };
 }

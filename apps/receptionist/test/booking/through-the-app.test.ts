@@ -11,6 +11,7 @@ import { BookingError } from '../../src/contracts/booking.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
 import { createBookingServices } from '../../src/core/booking.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
+import { machineTimeZone } from '../../src/meetings/chat/time.js';
 import { partyTurn } from '../calls/support.js';
 import { channelsHome } from '../channels/harness.js';
 import { baseInput } from '../screening/fixtures.js';
@@ -223,7 +224,7 @@ describe('booking through the app', () => {
     expect(said[3]).toContain('You are booked for Tuesday, December 15');
     const [booked, ...more] = [...server.state.bookings.values()];
     expect(more).toEqual([]);
-    expect(booked?.attendee).toEqual({ name: 'Alex Example', email: 'alex@example.com', timeZone: 'UTC' });
+    expect(booked?.attendee).toEqual({ name: 'Alex Example', email: 'alex@example.com', timeZone: machineTimeZone() });
     expect((await r.list()).map(({ state }) => state)).toEqual(['booked']);
   });
 

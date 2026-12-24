@@ -1,3 +1,4 @@
+export { NO_EVENT_TYPE, withDefaultEventType } from './event-type.js';
 export {
   formatBookedLine,
   formatEmailReadback,
@@ -29,4 +30,3 @@ export {
   openBookingStore,
   type StoredBooking,
 } from './store.js';
-export { NO_EVENT_TYPE, withDefaultEventType } from './event-type.js';

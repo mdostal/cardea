@@ -12,6 +12,7 @@ import { AUTONOMY_MODES } from '../channels/autonomy.js';
 import { accountLabel, connectionKey } from '../channels/connection.js';
 import type { PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
+import { machineTimeZone } from '../meetings/chat/time.js';
 
 export {
   ACCOUNT_LABEL,
@@ -1079,15 +1080,6 @@ export interface BookingSettings {
   /** `booking.create`: hold the meeting for approval, or book it straight away. */
   create_mode: BookingCreateMode;
   reschedule_mode: BookingCreateMode;
-}
-
-/**
- * The time zone of this machine, or UTC where it names none (PANT-3418): the default for offering times, so a
- * receptionist set up without one does not offer them in UTC.
- */
-export function machineTimeZone(): string {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return typeof zone === 'string' && zone.length > 0 && zone.length <= 80 ? zone : 'UTC';
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */

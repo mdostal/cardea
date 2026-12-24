@@ -50,7 +50,7 @@ function fakeCalendar(kind: 'slow' | 'failing' | 'quick', slots: readonly Bookin
     answer,
     adapter: {
       async eventTypes() {
-        return [{ id: 'google-secondary-30m', title: 'Meeting', lengthMinutes: 30 }];
+        return [{ id: 'google-secondary-30m', slug: 'meeting', title: 'Meeting', lengthMinutes: 30 }];
       },
       async slots() {
         if (kind === 'failing') throw new Error('calendar down');
