@@ -43,23 +43,21 @@ import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../adapters/ch
 import { CHARACTER_LOCAL_ID } from '../adapters/character/local.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
-import { type Assistant, wallCrossings, wallWarning } from '../assistants/model.js';
-import {
-  readAssistantsIfAny,
-  removeAssistant,
-  removePairing,
-  writeAssistant,
-  writePairing,
-} from '../assistants/store.js';
+import type { Assistant } from '../assistants/model.js';
+import { ROLE_WAYS } from '../assistants/role-ways.js';
+import { removeAssistant, removePairing, writeAssistant, writePairing } from '../assistants/store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
 import { importCharacterFromFolder } from '../character/store.js';
+import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import {
+  addProblem,
   createReceptionist,
   discardUnfinished,
   type FaultPoint,
   finishSetup,
   initInstance,
+  isInitialised,
   ProcessKilled,
   type ReceptionistInput,
   unfinishedSetups,
@@ -67,7 +65,7 @@ import {
 import type { HomePath } from '../home/resolve.js';
 import { buildJoinerKinds, joinerChoices } from '../meetings/joiners.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type { InitItem, SetupBy } from '../operations/types.js';
+import type { InitItem, MadeRole, SetupBy } from '../operations/types.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { saveInstallStorage } from '../settings/install.js';
 import {
@@ -94,7 +92,8 @@ import {
   SECRET_PROVIDED,
   setupAdapters,
 } from './plan.js';
-import type { WizardApplyInput, WizardScope } from './runner.js';
+import { readRolesOnFile } from './roles-on-file.js';
+import { runWizard, type WizardApplyInput, type WizardScope } from './runner.js';
 import { sharedCalendar, withSharedAccount } from './shared-account.js';
 import {
   ANSWERS_ENABLED_KEY,
@@ -117,6 +116,7 @@ import {
   CALENDAR_CAPABILITY,
   keysLeftForLater,
   LLM_CAPABILITY,
+  laterCommand,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   presetOf,
@@ -136,12 +136,19 @@ import {
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
 import {
-  knowledgeOf,
-  ROLE_KNOWLEDGE_KEY,
+  type AssistantSetup,
+  assistantsOf,
+  normalizeRoleAnswers,
+  pairingOf,
+  ROLES_KEY,
   type RoleChoice,
   type RolesOnFile,
   readsInside,
   roleChoiceOf,
+  roleChoicesOf,
+  roleKey,
+  roleWallCrossings,
+  wallRefusal,
 } from './steps/roles.js';
 import { roomSoundFromAnswers } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
@@ -149,11 +156,11 @@ import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/so
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
-export type ApplyFaultPoint = FaultPoint | 'after-commit' | 'at-secret-write' | 'after-secrets';
+export type ApplyFaultPoint = FaultPoint | 'after-commit' | 'at-secret-write' | 'after-secrets' | 'at-pairing';
 
 /** A hook apply calls at each fault point. A test fault throws at the point it names. */
 export interface ApplyFaults {
-  /** `field` is set at `at-secret-write`: the answers key of the value about to be written. */
+  /** `field` is set at `at-secret-write` (the answers key of the value) and at `at-pairing` (the role's slug). */
   hit(point: ApplyFaultPoint, field?: string): void | Promise<void>;
 }
 
@@ -185,6 +192,8 @@ export type ApplyResult =
       characterWarning?: string;
       /** The calendar a browser run chose: none of it was stored; it waits for a person's approval (D41). */
       calendar?: HeldCalendar;
+      /** Every role this run made, the main one first; set when it is more than one, or has named assistants. */
+      made?: readonly MadeRole[];
     }
   | { ok: false; reason: string };
 
@@ -221,8 +230,10 @@ interface PlannedSetup {
   characterImport?: CharacterImport;
   /** Set when the calendar waits for a person's approval instead of being set up by this run. */
   calendar?: HeldCalendar;
-  /** The role this run sets up and the assistant that holds it (PANT-3336). */
+  /** The role of this receptionist and who does it (PANT-3336). */
   role: RoleChoice;
+  /** The assistants these answers name, stored ones included (PANT-3395). */
+  assistants: AssistantSetup[];
 }
 
 /** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
@@ -253,6 +264,10 @@ export function isCalendarKey(key: string, adapterId: string | undefined): boole
     (adapterId !== undefined && key.startsWith(adapterFieldKey(adapterId, '')))
   );
 }
+
+/** A person read exactly this and said yes: at the prompt, or by approving this very request (D41). */
+const personConfirmed = (by: Pick<SetupBy, 'via' | 'confirmedVia' | 'approved'> | undefined): boolean =>
+  by?.via === 'cli' && (by.confirmedVia === 'prompt' || by.approved === true);
 
 /** The protected values planned for one adapter, by the name it gave them. */
 const secretsOf = (adapterId: string, secrets: readonly PlannedSecret[]): ReadonlyMap<string, Secret> =>
@@ -371,10 +386,6 @@ function spacesOption(
   };
 }
 
-/** A person took the role itself: at the prompt, or by approving this very request at the terminal (D41). */
-const roleByPerson = (by: SetupBy | undefined): boolean =>
-  by?.via === 'cli' && (by.confirmedVia === 'prompt' || by.approvedRole === true);
-
 /**
  * Works out, from complete answers, what to create. Pure: nothing is read or written. An answer that
  * is not a question of the plan, an incomplete plan or anything that cannot be stored is refused here.
@@ -385,7 +396,9 @@ export function planSetup(
   by?: SetupBy,
   roles?: RolesOnFile,
 ): ({ ok: true } & PlannedSetup) | { ok: false; reason: string } {
-  const { answers } = input;
+  const normalized = normalizeRoleAnswers(input.answers);
+  if (!normalized.ok) return refused(normalized.reason);
+  const { answers } = normalized;
   const preset = presetOf(answers);
   const plan = buildWizardPlan(registry, preset, answers, undefined, spacesOption(input, roles));
   if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
@@ -407,13 +420,18 @@ export function planSetup(
 
   // The role (PANT-3336, D108): its audience and knowledge are protected (D41). Public knowledge for people outside
   // may come from anywhere; an inside role or an internal level is taken from a person at the terminal only. Over
-  // the API and MCP, receptionist.add with one waits for a person's approval.
-  const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY]);
-  if (!knowledge.ok) return refused(knowledge.reason);
-  const role = roleChoiceOf(answers);
-  if (readsInside(role) && !roleByPerson(by)) {
+  // the API and MCP, receptionist.add with one waits for a person's approval, whose summary names it.
+  const role = roleChoiceOf(answers, roles);
+  const assistants = assistantsOf(answers, roles);
+  if (readsInside(role) && !personConfirmed(by)) {
     return refused(
       `a role for the team, or one that reads an internal knowledge level, is confirmed at the terminal: run cardea setup there, or cardea roles assign ${slug.slug} and cardea settings set ${slug.slug} knowledge.levels afterwards.`,
+    );
+  }
+
+  if (assistants.some((assistant) => assistant.ownWords) && by?.via !== 'cli') {
+    return refused(
+      `an assistant's manner in your own words is confirmed at the terminal: choose a ready-made manner here and run cardea assistants set afterwards.`,
     );
   }
 
@@ -434,9 +452,10 @@ export function planSetup(
       'A person must confirm brain.model at the terminal. Leave it blank and use cardea settings set afterwards.',
     );
   }
+  const way = ROLE_WAYS[role.template];
   let screening: Record<string, unknown>;
   try {
-    screening = screeningBlock(answers, brand.data);
+    screening = screeningBlock(answers, brand.data, way);
   } catch (error) {
     return refused(`the screening answers are not usable: ${text(error)}.`);
   }
@@ -661,10 +680,15 @@ export function planSetup(
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
         ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
-        role: { audience: role.audience, ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }) },
+        role: {
+          audience: role.audience,
+          ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }),
+          ...(way === undefined ? {} : { way: { purpose: way.purpose, playbook: way.playbook } }),
+        },
       },
     },
     role,
+    assistants,
     secrets,
     storage,
     ...(phone === undefined ? {} : { phone }),
@@ -673,29 +697,125 @@ export function planSetup(
   };
 }
 
+/** The answers every role of a run shares: the model, recording, how it sounds, and who the assistants are. */
+const SHARED_ANSWERS =
+  /^(assistant\.|adapters\.llm$|llm\.|where\.models$|recording\.|room_sound\.|persona\.sound$|type$|brand$)/;
+
 /**
- * Creates what complete answers describe: the receptionist first, then its protected values. On any
- * failure nothing of this run remains and the reason names the step that failed. See the file comment.
+ * The input of one role besides the main one (PANT-3395): the same business, assistants, model and recording
+ * choice under its own short name, with its own knowledge and assistants. The phone, the calendar and the
+ * other tools stay with the main role. Every default is filled as a scripted run fills it.
  */
-export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): Promise<ApplyResult> {
+async function extraRoleInput(
+  registry: Registry,
+  main: WizardApplyInput,
+  role: RoleChoice,
+  onFile: RolesOnFile,
+): Promise<{ ok: true; input: WizardApplyInput } | { ok: false; reason: string }> {
+  const shared = Object.entries(main.answers).filter(([key]) => SHARED_ANSWERS.test(key));
+  const usesModel = String(main.answers[adapterChoiceKey(LLM_CAPABILITY)] ?? NO_ADAPTER) !== NO_ADAPTER;
+  const secrets = new Map([...main.secrets].filter(([key]) => key.startsWith('llm.')));
+  const answers: Record<string, Answers[string]> = {
+    ...Object.fromEntries(shared.filter(([key, value]) => value !== SECRET_PROVIDED || !secrets.has(key))),
+    [SLUG_KEY]: role.slug,
+    [BLURB_KEY]: role.title,
+    [ROLES_KEY]: role.template,
+    ...Object.fromEntries(
+      (['knowledge', 'assistants', 'usual'] as const).flatMap((part) => {
+        const key = roleKey(role.template, part);
+        return main.answers[key] === undefined ? [] : [[key, main.answers[key]]];
+      }),
+    ),
+    // The answers this role was given while the main one was asked, whatever it would start with alone.
+    [roleKey(role.template, 'assistants')]: main.answers[roleKey(role.template, 'assistants')] ?? '',
+    'model.skip': !usesModel,
+    'phone.skip': true,
+    'where.skip': true,
+    'integrations.skip': true,
+    [`${CHARACTER_CAPABILITY}.skip`]: true,
+  };
+  let input: WizardApplyInput | undefined;
+  const run = await runWizard({
+    registry,
+    scripted: true,
+    keysLater: true,
+    answers,
+    secrets,
+    roles: onFile,
+    ...(main.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: main.mnemosyneSpaces }),
+    apply: async (complete) => {
+      input = complete;
+      return { ok: true };
+    },
+  });
+  if (!run.ok) return refused(`the ${role.title} role: ${run.reason}`);
+  if (input === undefined) return refused(`the ${role.title} role is not answered.`);
+  return { ok: true, input };
+}
+
+/** One receptionist of a run while it is applied: its plan, its input and what was written for it. */
+interface Part {
+  planned: PlannedSetup;
+  input: WizardApplyInput;
+  committed: boolean;
+}
+
+/** The commands that give the keys these answers leave for later, each once. */
+const keyCommandsOf = (answers: Answers, slug: string): string[] => [
+  ...new Set(
+    Object.entries(answers)
+      .filter(([, value]) => value === SECRET_LATER)
+      .map(([key]) => laterCommand(slug, key.slice(0, key.indexOf('.')))),
+  ),
+];
+
+/** Whether a role is stored with a pairing: not for one that answers under its own name for people outside. */
+const writesPairing = (role: RoleChoice): boolean =>
+  role.audience !== 'outside' || role.assistant !== role.slug || role.allowed.length > 0;
+
+/**
+ * Creates what complete answers describe: the main receptionist and every other role of the run, then their
+ * protected values, assistants and pairings. All of them become ready together at the end. On any failure
+ * nothing of this run remains and the reason names the step that failed. See the file comment.
+ */
+export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): Promise<ApplyResult> {
   const { home, faults } = ctx;
   // The assistants and pairings stored now: the pairing step offers them and the wall is checked against them.
   let onFile: RolesOnFile;
   try {
-    onFile = await readAssistantsIfAny(home);
+    onFile = await readRolesOnFile(home);
   } catch (error) {
     return refused(`reading the assistants and roles failed: ${text(error)} Nothing was created.`);
   }
+  const normalized = normalizeRoleAnswers(given.answers);
+  if (!normalized.ok) return refused(`${normalized.reason} Nothing was created.`);
+  const input: WizardApplyInput = { ...given, answers: normalized.answers };
   const planned = planSetup(ctx.registry, input, ctx.by, onFile);
   if (!planned.ok) return refused(`${planned.reason} Nothing was created.`);
   const { slug } = planned.receptionist;
+  const roles = roleChoicesOf(input.answers, onFile);
+
+  // The other roles of the run, each planned in full before anything is written.
+  const extras: Part[] = [];
+  for (const role of roles.slice(1)) {
+    const own = await extraRoleInput(ctx.registry, input, role, onFile);
+    if (!own.ok) return refused(`${own.reason} Nothing was created.`.replace(/( Nothing was created\.)+$/, '$1'));
+    const plan = planSetup(ctx.registry, own.input, ctx.by, onFile);
+    if (!plan.ok) return refused(`the ${role.title} role: ${plan.reason} Nothing was created.`);
+    const taken = isInitialised(home) ? await addProblem(home, plan.receptionist.slug) : undefined;
+    if (taken !== undefined) return refused(`the ${role.title} role: ${taken} Nothing was created.`);
+    extras.push({ planned: plan, input: own.input, committed: false });
+  }
+  const main: Part = { planned, input, committed: false };
+  const parts = [main, ...extras];
+  const allSecrets = parts.flatMap((part) => part.planned.secrets);
   // Only `secrets.env` is read and written here: a value in the environment is not this run's to keep or undo.
   const backend = createLocalSecretBackend({ home, env: {} });
 
   /** No value this run handles ever leaves in a reason, whatever message an error carries. */
   const scrub = (message: string): string => {
     let out = message;
-    for (const { value } of planned.secrets) {
+    for (const { value } of allSecrets) {
       const plain = value.reveal();
       if (plain.length >= SCRUB_MIN_LENGTH) out = out.split(plain).join(REDACTED);
     }
@@ -723,46 +843,45 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
   );
   if (!tried.ok) return refused(`${tried.reason} Nothing was created.`);
 
-  // The role's pairing (PANT-3336): one each, for people outside, is what a receptionist has without a stored
-  // pairing, so nothing is written for it. Any other pairing is written before the receptionist is marked ready,
-  // and one that puts an assistant on both sides of the wall is taken only from a person at the prompt (D41).
-  const role = planned.role;
-  const pairing = { role: slug, audience: role.audience, defaultAssistant: role.assistant, allowed: [] };
-  const writesRole = role.audience !== 'outside' || role.assistant !== slug;
-  if (writesRole) {
-    const crossings = wallCrossings({ ...pairing, derived: false }, onFile.pairings);
-    if (crossings.length > 0 && !roleByPerson(ctx.by)) {
-      return refused(
-        `${wallWarning(slug, crossings)} A person confirms this at the terminal; --yes does not apply (D41). Nothing was created.`,
-      );
-    }
+  // The pairings (PANT-3336): a role for people outside that answers under its own name is what a receptionist has
+  // without a stored pairing, so nothing is written for it. Any other pairing is written before anything is marked
+  // ready, and one that puts an assistant on both sides of the wall is taken only from a person (D41).
+  const wall = wallRefusal(roleWallCrossings(input.answers, onFile));
+  if (wall !== undefined && !personConfirmed(ctx.by)) {
+    return refused(`${wall} A person confirms this at the terminal; --yes does not apply (D41). Nothing was created.`);
   }
-  /** The shared assistant as it was before this run wrote it: undefined when it wrote none. */
-  let assistantBefore: { was: Assistant | undefined } | undefined;
-  let paired = false;
+  /** The assistants this run stores; one that is already stored under its name stays as it is. */
+  const newAssistants = planned.assistants.filter((assistant) => !assistant.stored);
+  const staged =
+    allSecrets.length > 0 ||
+    ctx.scripted !== undefined ||
+    extras.length > 0 ||
+    newAssistants.length > 0 ||
+    roles.some(writesPairing);
+  /** The assistants this run has written, each with what was stored under its slug before. */
+  const storedAssistants: { slug: string; was: Assistant | undefined }[] = [];
+  const paired: string[] = [];
 
   let stage = 'removing an unfinished setup';
-  let committed = false;
   /** The values this run has written, each with what `secrets.env` held under its name before. */
   const written: { secret: PlannedSecret; before: string | undefined }[] = [];
   try {
+    const own = new Set<string>(parts.map((part) => part.planned.receptionist.slug));
     for (const left of await unfinishedSetups(home)) {
-      if (ctx.mode === 'add' && left.slug !== slug) continue;
+      if (ctx.mode === 'add' && !own.has(left.slug)) continue;
       for (const entry of left.secrets) await backend.remove(parseSecretKey(`${left.slug}/${entry}`));
       await discardUnfinished(home, left.slug);
     }
 
     stage = 'reading secrets.env';
     const before = new Map<PlannedSecret, string | undefined>();
-    for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
+    for (const secret of allSecrets) before.set(secret, await backend.read(secret.key));
 
-    let characterWarning: string | undefined;
-    stage = 'creating the receptionist';
-    const receptionist: ReceptionistInput = {
-      ...planned.receptionist,
+    const receptionistOf = (part: Part): ReceptionistInput => ({
+      ...part.planned.receptionist,
       choices: {
-        ...planned.receptionist.choices,
-        ...(ctx.scripted ? { scripted: ctx.scripted } : {}),
+        ...part.planned.receptionist.choices,
+        ...(ctx.scripted && part === main ? { scripted: ctx.scripted } : {}),
         by: {
           actor: ctx.by.actor,
           surface: ctx.by.via,
@@ -771,14 +890,17 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
         },
       },
       // Only the values that are new are named: one that was there before is put back, never deleted.
-      ...(planned.secrets.length > 0 || ctx.scripted !== undefined || writesRole
-        ? { pendingSecrets: planned.secrets.filter((s) => before.get(s) === undefined).map((s) => s.entry) }
+      ...(staged
+        ? { pendingSecrets: part.planned.secrets.filter((s) => before.get(s) === undefined).map((s) => s.entry) }
         : {}),
-    };
+    });
+
+    let characterWarning: string | undefined;
+    stage = 'creating the receptionist';
     let created: readonly InitItem[] = ['receptionist'];
     let existed: readonly InitItem[] = [];
     if (ctx.mode === 'init') {
-      const made = await initInstance(home, receptionist, faults, QUIET);
+      const made = await initInstance(home, receptionistOf(main), faults, QUIET);
       if (!made.ok) return made;
       ({ created, existed } = made);
       // A receptionist that was already there is left exactly as it is: no setting and no value is written.
@@ -786,15 +908,24 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       // So is one adopted from a dead run: it keeps the settings it was built with.
       if (made.recovered !== undefined) return { ok: true, slug, created, existed, recovered: made.recovered };
     } else {
-      const made = await createReceptionist(home, receptionist, faults, QUIET);
+      const made = await createReceptionist(home, receptionistOf(main), faults, QUIET);
       if (!made.ok) return made;
       if (made.recovered) return { ok: true, slug, created: [], existed, recovered: ['receptionist'] };
     }
+    main.committed = staged;
+    for (const part of extras) {
+      stage = `creating the ${part.planned.role.title} role`;
+      const made = await createReceptionist(home, receptionistOf(part), faults, QUIET);
+      if (!made.ok) throw new Error(made.reason);
+      // Adopted from a dead run, not made by this one: it holds that run's answers, so this run stops.
+      if (made.recovered)
+        throw new Error(`${part.planned.receptionist.slug} was left by an earlier setup; run it again`);
+      part.committed = true;
+    }
 
-    if (planned.secrets.length > 0 || ctx.scripted !== undefined || writesRole) {
-      committed = true;
+    if (staged) {
       await faults?.hit('after-commit');
-      for (const secret of planned.secrets) {
+      for (const secret of allSecrets) {
         stage = `storing the protected value ${secret.field}`;
         await faults?.hit('at-secret-write', secret.field);
         await backend.write(secret.key, secret.value.reveal());
@@ -825,22 +956,26 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       }
     }
 
-    if (writesRole) {
-      const shared = role.shared;
-      const existing = shared === undefined ? undefined : onFile.assistants.find((a) => a.slug === shared.slug);
-      if (shared !== undefined && (existing === undefined || existing.derived || existing.name !== shared.name)) {
-        stage = `storing the assistant ${shared.slug}`;
-        await writeAssistant(home, {
-          slug: shared.slug,
-          name: shared.name,
-          personality: existing?.personality ?? {},
-          characterOf: existing?.characterOf ?? null,
-        });
-        assistantBefore = { was: existing?.derived === false ? existing : undefined };
-      }
-      stage = `pairing ${slug} with the assistant ${role.assistant}`;
-      await writePairing(home, pairing);
-      paired = true;
+    // The character chosen in this run is installed on the main receptionist; the assistant that usually answers it
+    // wears it, look and voice, or nobody would ever see or hear the choice.
+    const dressed = planned.characterImport !== undefined || input.answers[CHARACTER_MODE_KEY] === FLAYR;
+    for (const assistant of newAssistants) {
+      const existing = onFile.assistants.find((a) => a.slug === assistant.slug && !a.derived);
+      stage = `storing the assistant ${assistant.slug}`;
+      await writeAssistant(home, {
+        ...(existing ?? {}),
+        slug: assistant.slug,
+        name: assistant.name,
+        personality: assistant.personality,
+        characterOf: assistant.characterOf ?? (dressed && assistant.slug === roles[0]?.assistant ? slug : null),
+      });
+      storedAssistants.push({ slug: assistant.slug, was: existing });
+    }
+    for (const role of roles.filter(writesPairing)) {
+      stage = `pairing ${role.slug} with the assistant ${role.assistant}`;
+      await faults?.hit('at-pairing', role.slug);
+      await writePairing(home, pairingOf(role));
+      paired.push(role.slug);
     }
 
     if (planned.characterImport !== undefined) {
@@ -863,10 +998,20 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       osUser: (ctx.osUser ?? osUserName)(),
     });
 
-    if (committed) {
+    if (staged) {
       stage = 'marking the receptionist ready';
-      await finishSetup(home, slug);
+      await finishSetup(home, ...parts.map((part) => part.planned.receptionist.slug));
     }
+    const nameOf = (one: string) =>
+      planned.assistants.find((a) => a.slug === one)?.name ?? onFile.assistants.find((a) => a.slug === one)?.name;
+    const made = roles.map(
+      (role, index): MadeRole => ({
+        slug: parts[index]?.planned.receptionist.slug ?? slug,
+        role: role.title,
+        assistants: [role.assistant, ...role.allowed].flatMap((one) => nameOf(one) ?? []),
+        keyCommands: keyCommandsOf(parts[index]?.input.answers ?? {}, role.slug),
+      }),
+    );
     return {
       ok: true,
       slug,
@@ -875,6 +1020,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       ...(characterWarning ? { characterWarning } : {}),
       ...(planned.phone === undefined ? {} : { phone: planned.phone }),
       ...(planned.calendar === undefined ? {} : { calendar: planned.calendar }),
+      ...(made.length > 1 || roles.some(writesPairing) ? { made } : {}),
     };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.
@@ -888,26 +1034,26 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
         left.push(secret.field);
       }
     }
-    if (paired) {
+    for (const role of paired) {
       try {
-        await removePairing(home, slug);
+        await removePairing(home, role);
       } catch {
-        left.push(`the pairing of ${slug}`);
+        left.push(`the pairing of ${role}`);
       }
     }
-    if (assistantBefore !== undefined && role.shared !== undefined) {
+    for (const { slug: assistant, was } of storedAssistants.reverse()) {
       try {
-        if (assistantBefore.was === undefined) await removeAssistant(home, role.shared.slug);
-        else await writeAssistant(home, assistantBefore.was);
+        if (was === undefined) await removeAssistant(home, assistant);
+        else await writeAssistant(home, was);
       } catch {
-        left.push(`the assistant ${role.shared.slug}`);
+        left.push(`the assistant ${assistant}`);
       }
     }
-    if (committed) {
+    for (const part of parts.filter((one) => one.committed).reverse()) {
       try {
-        await discardUnfinished(home, slug);
+        await discardUnfinished(home, part.planned.receptionist.slug);
       } catch {
-        left.push(`the receptionist ${slug}`);
+        left.push(`the receptionist ${part.planned.receptionist.slug}`);
       }
     }
     const outcome =

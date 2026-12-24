@@ -31,8 +31,8 @@ function textAnswer(field: PlanField): string {
   if (typeof field.suggested === 'string') return field.suggested;
   const name = field.name.toLowerCase();
   if (name === 'slug') return 'example-desk';
-  if (name === 'assistant.slug') return 'example-assistant';
-  if (name === 'assistant.slug') return 'example-assistant';
+  const assistant = /^assistant\.(\d)\.name$/.exec(name);
+  if (assistant !== null) return `Example ${assistant[1]}`;
   if (/binary|folder|path|command/.test(name)) return '/var/lib/example';
   if (/url|server|feed/.test(name)) return 'https://desk.example.com';
   if (/number|existing|forward/.test(name)) return '+15555550100';
@@ -54,6 +54,7 @@ const STARTS: readonly Answers[] = [
   { 'where.skip': false, 'where.place': 'own-server' },
   { 'where.skip': false, 'where.place': 'this-machine', 'where.start_at_boot': true },
   { 'integrations.more': true, 'integrations.translation': true },
+  { type: 'full', 'answers.enabled': true },
 ];
 
 /** Every step a person can see, over many walks through the setup, each choice taken at random. */
@@ -64,7 +65,8 @@ function walkedSteps(): PlanStep[] {
   };
   for (let walk = 0; walk < 160; walk += 1) {
     const pick = sequence(walk + 1);
-    const answers: Record<string, AnswerValue> = { ...STARTS[walk % STARTS.length] };
+    // "Talk to it first" leaves the later pages out, so only some walks take it.
+    const answers: Record<string, AnswerValue> = { 'talk.first': walk % 10 === 9, ...STARTS[walk % STARTS.length] };
     for (let shown = 0; shown < 120; shown += 1) {
       const plan = buildWizardPlan(registry, presetOf(answers), answers);
       keep(plan.steps);
@@ -75,6 +77,8 @@ function walkedSteps(): PlanStep[] {
         // A silent field is not shown: it keeps its default, as in the browser and at the terminal.
         if (field.silent === true && field.default !== undefined) answers[field.name] = field.default;
         else if (field.kind === 'choice') answers[field.name] = field.choices?.[pick(field.choices.length)] ?? '';
+        else if (field.kind === 'multi')
+          answers[field.name] = (field.choices ?? []).filter((_, i) => i === 0 || pick(2) === 0).join(',');
         else if (field.kind === 'boolean') answers[field.name] = pick(2) === 0;
         else if (field.kind === 'secret') answers[field.name] = '[provided]';
         else answers[field.name] = textAnswer(field);
@@ -126,6 +130,9 @@ describe('PANT-2740: every wizard option by a plain label', () => {
     const ids = new Set(STEPS.map((step) => step.id));
     for (const id of [
       'type',
+      'roles',
+      'who_does_what',
+      'answers_rules',
       'public_address',
       'where.place',
       'where.service',
@@ -156,7 +163,7 @@ describe('PANT-2740: every wizard option by a plain label', () => {
 
   it('every choice of every step has a label that is not its raw id', () => {
     for (const step of STEPS) {
-      for (const field of step.fields.filter((one) => one.kind === 'choice')) {
+      for (const field of step.fields.filter((one) => one.kind === 'choice' || one.kind === 'multi')) {
         // The built options are the choices, in order; planned ones (PANT-3021) follow them and are no choice.
         const built = (field.options ?? []).filter((option) => option.planned === undefined);
         expect(
@@ -177,7 +184,9 @@ describe('PANT-2740: every wizard option by a plain label', () => {
     const problems: string[] = [];
     for (const step of STEPS) {
       const values = step.fields
-        .filter((field) => field.kind === 'choice' && !PROVIDER_NAMED_FIELD.test(field.name))
+        .filter(
+          (field) => (field.kind === 'choice' || field.kind === 'multi') && !PROVIDER_NAMED_FIELD.test(field.name),
+        )
         .flatMap((field) => field.choices ?? [])
         .filter(idShaped);
       for (const { where, text } of visibleText(step)) {

@@ -2,7 +2,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Approvals } from '../screens/Approvals';
 import { CallsScreen } from '../screens/Calls';
-import { Character } from '../screens/Character';
+import { Characters } from '../screens/Characters';
 import { ContactCardScreen } from '../screens/ContactCard';
 import { ContactsOutbox } from '../screens/ContactsOutbox';
 import { Inbox } from '../screens/Inbox';
@@ -44,7 +44,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },
   { path: '/meetings', label: 'Meetings', screen: <Meetings />, bar: true },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
-  { path: '/character', label: 'Character', screen: <Character /> },
+  { path: '/characters', pattern: '/characters/:id?', label: 'Characters', screen: <Characters /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
   { path: '/interviews', label: 'Interviews', screen: <Interviews /> },
   {
@@ -58,3 +58,6 @@ export const routes: readonly ScreenRoute[] = [
 ];
 
 export const HOME = '/live';
+
+/** The old per-receptionist Character screen (PANT-3379); it redirects to Characters for one release. */
+export const OLD_CHARACTER_PATH = '/character';

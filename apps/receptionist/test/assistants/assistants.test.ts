@@ -17,7 +17,8 @@ import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
 import { operations } from '../../src/operations/index.js';
-import type { OperationServices } from '../../src/operations/types.js';
+import { assistantsListOperation } from '../../src/operations/ops/assistants.js';
+import type { OperationContext, OperationServices } from '../../src/operations/types.js';
 import { defaultGreeting } from '../../src/screening/config.js';
 import { baseConfig } from '../screening/fixtures.js';
 import { settingsHome } from '../settings/helpers.js';
@@ -208,5 +209,27 @@ describe('the operations', () => {
 
     // A person confirming at the prompt applies it directly.
     expect((await h.run(['roles', 'assign', 'team', '--audience', 'inside', '--default', 'ada'], person)).err).toBe('');
+  });
+
+  it('lists for a token limited to some receptionists only the assistants their roles hold (PANT-3379)', async () => {
+    const h = await settingsHome();
+    await h.add('desk');
+    await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: {}, characterOf: 'studio' });
+    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: 'desk' });
+    await writePairing(h.home, { role: 'studio', audience: 'outside', defaultAssistant: 'ada', allowed: [] });
+    await writePairing(h.home, { role: 'desk', audience: 'outside', defaultAssistant: 'bo', allowed: ['ada'] });
+    const list = (receptionists?: string[]) =>
+      assistantsListOperation.handler({ home: h.home, receptionists } as unknown as OperationContext, {});
+
+    const all = await list();
+    expect(all.assistants.map((a) => a.slug)).toEqual(['ada', 'bo']);
+    const studio = await list(['studio']);
+    expect(studio.assistants.map((a) => [a.slug, a.roles.map((r) => r.role)])).toEqual([['ada', ['studio']]]);
+    const desk = await list(['desk']);
+    expect(desk.assistants.map((a) => [a.slug, a.roles.map((r) => r.role)])).toEqual([
+      ['ada', ['desk']],
+      ['bo', ['desk']],
+    ]);
+    expect((await list([])).assistants).toEqual([]);
   });
 });

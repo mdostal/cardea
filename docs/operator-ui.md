@@ -112,7 +112,7 @@ a computer, and a link to the install page. "Not now" puts it away in that brows
 The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
 offer into a "Add the Cardea app" button. Browsers install apps and allow notifications only in a secure
 context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
-install. For a phone, choose **Your phone** under **Where it runs** in setup.
+install. For a phone, choose **See Cardea on your phone** under **Where it runs** in setup.
 Use Tailscale or your own private HTTPS address with a certificate your phone trusts.
 Over plain http the page says so, shows no install button, and everything else works,
 including the in-page alert.
@@ -170,9 +170,11 @@ selected:
 | `handover` | `/live/<session>` (stays on screen until tapped) |
 | `booking` | `/calls/<id>` (until a bookings screen exists) |
 | `message` | `/messages/<id>` |
+| `notes` | `/calls/<id>` (the call's notes and action items are written) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`). On Live, a handover shows a note while the caller waits and another when nobody took
+`push.message`, `push.notes`). When a call's notes are written, the operator's own channels also get
+a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 
 ## Approvals

@@ -55,10 +55,10 @@ export const PLACE_STEP: CoreWizardStep = {
   id: WHERE_PLACE_KEY,
   title: 'Where Cardea runs',
   help: [
-    'This machine is the computer you are setting Cardea up on now, whether a laptop, a desk PC or',
-    'an office server. A server of yours is another computer you already log in to from here, such',
-    'as a rented server; Cardea is installed there and this receptionist is copied over without its',
-    'keys. Not sure? Keep this machine.',
+    'This machine is the computer you are using now. It can be a laptop, a desk PC or an office server.',
+    'A server of yours is another computer you already log in to from here. Cardea is installed there.',
+    'Your setup is copied over, but not your keys.',
+    'Not sure? Keep this machine.',
   ].join('\n'),
   fields: [
     {
@@ -76,7 +76,7 @@ export const PLACE_STEP: CoreWizardStep = {
 const RENT_STEP: CoreWizardStep = {
   id: 'where.provider',
   title: 'Rent a server for me',
-  help: 'Setup shows a monthly quote. No server is ordered until you approve it and enter your provider token at the terminal.',
+  help: 'You see the monthly price first. Nothing is ordered until you approve it at the terminal.',
   fields: [
     {
       name: 'where.provider',
@@ -108,9 +108,8 @@ export const BOOT_STEP: CoreWizardStep = {
   id: WHERE_BOOT_KEY,
   title: 'Start when the computer turns on',
   help: [
-    'Cardea can start by itself each time this computer is turned on, so you never start it by hand.',
-    'It costs nothing and needs no administrator password. Either way, calls are answered only while',
-    'this computer is on and awake.',
+    'Cardea can start by itself each time you turn this computer on. It costs nothing.',
+    'Either way, calls are answered only while this computer is on and awake.',
   ].join('\n'),
   fields: [
     {
@@ -119,7 +118,7 @@ export const BOOT_STEP: CoreWizardStep = {
       kind: 'boolean',
       required: true,
       default: false,
-      labels: { yes: 'start at boot', no: 'start it by hand' },
+      labels: { yes: 'start by itself', no: 'I start it by hand' },
     },
   ],
 };
@@ -127,7 +126,7 @@ export const BOOT_STEP: CoreWizardStep = {
 export const SERVICE_STEP: CoreWizardStep = {
   id: WHERE_SERVICE_KEY,
   title: 'How it starts',
-  help: 'Either way Cardea starts by itself when this computer does. Not sure? Keep the first; the second is only for people who already use containers.',
+  help: 'Not sure? Keep the first. The second is for people who already use containers.',
   fields: [
     {
       name: WHERE_SERVICE_KEY,
@@ -144,22 +143,21 @@ export const HOST_STEP: CoreWizardStep = {
   id: WHERE_HOST_KEY,
   title: 'Your server',
   help: [
-    'The SSH host, as you type it after ssh: a name from your SSH config or user@host.',
-    '"ssh <host> true" must already work without a password prompt. The server needs Node 24.15 or',
-    'newer with npm (or a container tool), and must let your user start services; the move checks before',
-    'it installs anything.',
+    'Type the name you use after "ssh" to log in there, for example me@my-server.',
+    'Logging in must already work without a password.',
+    'The server needs Node 24.15 or newer. This is checked before anything is installed.',
   ].join('\n'),
-  fields: [{ name: WHERE_HOST_KEY, label: 'SSH host', kind: 'text', required: true }],
+  fields: [{ name: WHERE_HOST_KEY, label: 'Server name', kind: 'text', required: true }],
   check(answers) {
     const host = answers[WHERE_HOST_KEY];
-    return typeof host === 'string' ? sshHostProblem(host.trim()) : 'Type the SSH host.';
+    return typeof host === 'string' ? sshHostProblem(host.trim()) : 'Type the server name.';
   },
 };
 
 export const MODELS_STEP: CoreWizardStep = {
   id: WHERE_MODELS_KEY,
   title: 'Where the model runs',
-  help: 'The model is the AI the receptionist thinks and talks with. After setup Cardea times one call to it and warns you when it is too slow for calls.',
+  help: 'Online is quick to set up and needs a key. On your own computer nothing is sent out, but the computer must be fast enough.\nAfter setup, Cardea tests the speed and tells you if it is too slow for calls.',
   fields: [
     {
       name: WHERE_MODELS_KEY,
@@ -185,12 +183,12 @@ export function wantsLocalModel(answers: Answers): boolean {
 }
 
 /**
- * True once "Where it runs" is set up with a model from a provider: the model choice then suggests the
+ * True once the model section is set up with a model from a provider: the model choice then suggests the
  * recommended model, since without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
  * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
  */
 export function setsUpHostedModel(answers: Answers): boolean {
-  return answers['where.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
+  return answers['model.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
 }
 
 /** True when the answers set up a phone number (the phone section is not skipped and the phone is chosen). */
@@ -205,7 +203,7 @@ function bootStep(answers: Answers): CoreWizardStep {
   return { ...BOOT_STEP, fields: BOOT_STEP.fields.map((field) => ({ ...field, suggested: true })) };
 }
 
-/** The "where it runs" questions that apply to these answers, before the model and memory choices. */
+/** The "where it runs" questions that apply to these answers, before the memory choice. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
   // Hetzner, IONOS and DigitalOcean prices need the account token, which only the terminal takes (D41), and
   // Vultr offers a plan per size and region, so setup stops at the choice and the quote and rental continue at
@@ -224,12 +222,16 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
         ),
         fields: RENT_STEP.fields.slice(0, 1),
       },
-      MODELS_STEP,
     ];
   if (wantsRental(answers))
-    return [PLACE_STEP, { ...RENT_STEP, help: [RENT_STEP.help, ...guideLines(ovhDescriptor)].join('\n') }, MODELS_STEP];
-  if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP, MODELS_STEP];
-  return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
+    return [PLACE_STEP, { ...RENT_STEP, help: [RENT_STEP.help, ...guideLines(ovhDescriptor)].join('\n') }];
+  if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP];
+  return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : [])];
+}
+
+/** The questions of the model section before the model choice itself (PANT-3395: a section of its own). */
+export function modelSteps(): CoreWizardStep[] {
+  return [MODELS_STEP];
 }
 
 /**
@@ -239,6 +241,8 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
 export function preferLocalModel(steps: readonly PlanStep[], answers: Answers): void {
   if (!wantsLocalModel(answers)) return;
   for (const step of steps) {
+    // The recommendation is for a hosted model; this person chose their own computer.
+    if (step.id === 'adapters.llm') step.help = 'You chose your own computer, so that one is ticked.';
     for (const field of step.fields) {
       if (field.name === 'adapters.llm' && field.choices?.includes(LOCAL_MODEL_ADAPTER)) {
         field.default = LOCAL_MODEL_ADAPTER;

@@ -60,7 +60,7 @@ function sessions(ctx: OperationContext): TalkSessions {
   if (talk === undefined) {
     throw new RefusedOperationError(
       'Talk sessions run in the operator service; start it with `cardea start` and use the talk page, ' +
-        'or talk in the terminal with `cardea talk <slug>`.',
+        'or talk in the terminal with `cardea talk <slug>`. `try.start` holds a test talk that stores nothing.',
     );
   }
   return talk;

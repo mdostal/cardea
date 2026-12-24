@@ -67,21 +67,30 @@ export function testRegistry(extra: readonly AdapterDescriptor<string>[] = []): 
 /** The three answers of the simplest path. */
 export const IDENTITY = { slug: 'studio', brand: 'Example Studio', blurb: 'Design consulting.' } satisfies Answers;
 
-/** What Enter answers to the assistants and roles steps (PANT-3336): one each, an external receptionist. */
+/** What a script that names no assistant answers to the assistants and roles pages (PANT-3395). */
 export const ROLE_DEFAULTS = {
-  'assistant.mode': 'each',
-  'role.template': 'external-receptionist',
-  'role.assistant': IDENTITY.slug,
-  'role.knowledge': 'public',
+  'assistant.1.name': '',
+  'assistant.1.manner': 'plain',
+  'assistant.1.slug': '',
+  'assistant.1.more': false,
+  roles: 'external-receptionist',
+  'role.external-receptionist.knowledge': 'public',
+  'role.external-receptionist.assistants': '',
+  'role.external-receptionist.usual': '',
 } satisfies Answers;
 
-/** What Enter answers to "Where it runs" (s11-where-it-runs): this machine, started by hand, a hosted model. */
+/** What a script answers to the model pages and "Talk to it first?": a hosted model, and on with the rest. */
+export const MODEL_DEFAULTS = { 'model.skip': false, 'where.models': 'hosted', 'talk.first': false } satisfies Answers;
+
+/** What Enter answers to "Where it runs" (s11-where-it-runs): this machine, started by hand. */
 export const WHERE_DEFAULTS = {
   'where.place': 'this-machine',
   'where.start_at_boot': false,
-  'where.models': 'hosted',
   'operator_address.provider': 'none',
 } satisfies Answers;
+
+/** The person every scripted prompter is: one assistant called Nora, and every part set up before the talk. */
+const PERSON = { 'assistant.1.name': 'Nora', 'talk.first': false };
 
 export interface ApplySpy {
   calls: WizardApplyInput[];
@@ -107,14 +116,15 @@ export interface ScriptedPrompter extends WizardPrompter {
 
 /**
  * A prompter that answers from `replies`, keyed by field; a list is used up one reply per time the
- * field is asked. A field with no reply takes what Enter would give: its suggestion, or its default.
+ * field is asked. A field with no reply takes what Enter would give: its suggestion, or its default. The
+ * assistant's name has no default for a person, so it is Nora unless a test says otherwise.
  */
 export function scriptedPrompter(
   replies: Record<string, string | boolean | (string | boolean)[]> = {},
   opts: { confirm?: boolean } = {},
 ): ScriptedPrompter {
   const queues = new Map(
-    Object.entries(replies).map(([key, value]) => [key, Array.isArray(value) ? [...value] : [value]]),
+    Object.entries({ ...PERSON, ...replies }).map(([key, value]) => [key, Array.isArray(value) ? [...value] : [value]]),
   );
   const reply = (field: PlanField): string | boolean | undefined => {
     const queue = queues.get(field.name);
@@ -127,7 +137,11 @@ export function scriptedPrompter(
     problems: [],
     step: (title, help) => void prompter.shown.push(title, ...(help === undefined ? [] : [help])),
     say: (lines) => void prompter.shown.push(...lines),
-    problem: (lines) => void prompter.problems.push(...lines),
+    problem(lines) {
+      prompter.problems.push(...lines);
+      // A step that keeps refusing the same script would be asked for ever.
+      if (prompter.problems.length > 50) throw new Error(`scripted prompter: ${lines.join(' ')}`);
+    },
     async ask(field, validate) {
       prompter.asked.push(field.name);
       const value = reply(field) ?? '';

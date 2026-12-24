@@ -1,0 +1,22 @@
+# Cardea
+
+> Cardea is an open-source AI receptionist that you run yourself. It answers phone calls and joins meetings, talks with the other party, then forwards the call, books a time or takes a message. AI agents set it up and run it over MCP (`cardea mcp`); a person approves the changes that matter.
+
+An agent starts with `cardea mcp --scope write` and the tool `setup.overview`, on an empty install too. It can ask for changes, never approve them, and it never handles keys or sign-in codes.
+
+## Guides for agents
+
+- [Connect](skills/cardea-setup/connect.md): configuration for Claude Code, Codex and any MCP client
+- [Set up](skills/cardea-setup/SKILL.md): from an empty install to a finished test talk
+- [Daily use](skills/cardea-operate/SKILL.md): calls, messages, meetings, bookings and replies
+- [Change settings](skills/cardea-settings/SKILL.md): knowledge, tone, answering and providers
+- [Move to a server](skills/cardea-move-to-server/SKILL.md): always on, here or on the operator's server
+- [Troubleshoot](skills/cardea-operate/troubleshooting.md): what an answer means and whose fix it is
+
+## Reference
+
+- [Install](https://github.com/mdostal/cardea/blob/main/README.md): one line, no developer tools
+- [Terminal, API and MCP](https://github.com/mdostal/cardea/blob/main/docs/control-surfaces.md): every operation, its scope and what needs approval
+- [First receptionist](https://github.com/mdostal/cardea/blob/main/docs/first-receptionist.md): the same setup for a person at a terminal
+- [Where it runs](https://github.com/mdostal/cardea/blob/main/docs/where-it-runs.md): this machine, your own server or a rented one
+- [Data handling](https://github.com/mdostal/cardea/blob/main/docs/data-handling.md): what is stored, for how long and how to erase it

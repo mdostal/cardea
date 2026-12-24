@@ -26,6 +26,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // credits on one capped line and changes no setting.
   'character.voices': 'run',
   'character.sample': 'run',
+  // The Characters screen (PANT-3379): each assistant with the character it wears, and the library with
+  // where each character came from, its licence and likeness consent. Reading only; a session sees the
+  // assistants of its own receptionists' roles.
+  'character.show': 'run',
+  'assistants.list': 'run',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
@@ -59,6 +64,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.show': 'run',
   'calls.compare': 'run',
   'calls.notes': 'run',
+  // PANT-3400: send a call's action items on to the dispatch webhook a person approved at the terminal.
+  'calls.actions.send': 'run',
   'calls.review': 'run',
   'calls.reviews': 'run',
   'calls.review.export': 'run',

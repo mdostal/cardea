@@ -1,6 +1,6 @@
 // S11.27: a piece that cannot run beside an earlier choice is refused with the reason, and the
-// earlier choice is kept. Three pairs: LiveKit voice beside a phone number, a voice key copied from a
-// model that is not the one chosen, and a model that a piece chosen earlier copies its key from.
+// earlier choice is kept. Three cases: LiveKit voice beside a phone number, a voice key copied from a
+// model that is not the one chosen, and one copied when the model was left for later.
 import { expect, it } from 'vitest';
 import type { OperationServices } from '../../src/operations/types.js';
 import { parseSlug } from '../../src/store/slug.js';
@@ -91,37 +91,30 @@ it('S11.27 a voice runtime that copies the key of another model than the chosen 
   expect(stored).toMatchObject({ llm: 'llm.openai-compatible', voice_runtime: 'voice_runtime.livekit' });
 });
 
-it('S11.27 a model is refused when a piece chosen earlier copies the key of another, and that piece is kept', async () => {
+it('S11.27 with the model left for later there is no key to copy, and LiveKit gets one of its own (PANT-3395)', async () => {
   const h = setupHome();
   const prompter = scriptedPrompter({
     ...IDENTITY,
-    // Browser voice only: LiveKit is chosen in the phone section and copies the OpenAI model key.
+    // The model comes before the phone, so by now it is known that none was chosen.
+    'model.skip': true,
+    // Browser voice only: LiveKit is chosen in the phone section.
     'phone.skip': false,
     'reach.phone': false,
     'reach.browser_voice': true,
-    'voice_runtime.livekit.reuse_model_for_speech': true,
+    'voice_runtime.livekit.reuse_model_for_speech': [true, false],
+    'voice_runtime.livekit.OPENAI_API_KEY': ['', 'placeholder-speech-key'],
     'voice_runtime.livekit.fetch_server': true,
     'where.skip': true,
     'integrations.skip': true,
     'character.skip': true,
-    'stack.recommended': false,
-    // A model that cannot give LiveKit the key is refused; the OpenAI model is then chosen.
-    'adapters.llm': ['llm.openai-compatible', 'llm.openai'],
-    'llm.openai.API_KEY': 'placeholder-model-key',
   });
   const result = await h.run(['setup'], (answers) =>
     collectAnswers({ registry: h.mechanism.registry, prompter, answers }),
   );
   expect(result.err).toBe('');
   expect(result.code).toBe(0);
-
   expect(prompter.problems).toEqual([
-    'adapters.llm: voice_runtime.livekit copies the key of llm.openai, so the conversation model must be llm.openai; llm.openai-compatible cannot run beside it. The earlier choice is kept.',
+    'voice_runtime.livekit.speech_key: voice_runtime.livekit copies the key of llm.openai, but the conversation model is not set: paste a key for voice_runtime.livekit instead, or choose llm.openai as the conversation model.',
   ]);
-  // The local model's own questions were never asked.
-  expect(prompter.asked.some((key) => key.startsWith('llm.openai-compatible.'))).toBe(false);
-  const stored = adapterIds(await h.settings('studio'));
-  expect(stored).toMatchObject({ llm: 'llm.openai' });
-  // The speech key is the model key, copied once both were set.
   expect(secretsEnv(h.home)).toContain('CARDEA_SECRET__STUDIO__VOICE_URUNTIME_PLIVEKIT__OPENAI_API_KEY=');
 });

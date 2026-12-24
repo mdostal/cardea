@@ -17,6 +17,7 @@ import {
   setupChatShowOperation,
   setupChatStartOperation,
 } from '../../operations/ops/setup-chat.js';
+import { setupOverviewOperation, setupPrepareOperation } from '../../operations/ops/setup-guide.js';
 import { formatError } from '../output.js';
 
 export function registerCommands(program: Command): void {
@@ -44,6 +45,8 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(setup, setupChromeOperation, { name: 'chrome' });
+  registerOperationCommand(setup, setupOverviewOperation, { name: 'overview' });
+  registerOperationCommand(setup, setupPrepareOperation, { name: 'prepare' });
   // PANT-3394: setting up by chatting; the browser's start page uses the same operations.
   const chatId = { flags: '--chat <id>', field: 'chat_id', description: 'the setup chat; the open one when left out' };
   const chat = setup.command('chat').description('Set up assistants and what they do by saying what you want.');

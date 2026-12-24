@@ -155,11 +155,12 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
   // Roles for people outside come first: they need no approval, and one of them can be tried right away.
   const inside = (role: DraftRole) => template(role.kind?.value as RoleKind).audience === 'inside';
   const roles = [...draft.roles].sort((a, b) => Number(inside(a)) - Number(inside(b)));
-  const brands = new Map(
+  // Each answers for the company under its plain name; only the short name says which role it is.
+  const names = new Map(
     roles.map((role, index) => [role.id, index === 0 ? company : `${company} ${SUFFIX[role.kind?.value as RoleKind]}`]),
   );
   for (const role of roles)
-    made[role.id] ??= { slug: await slugFor(brands.get(role.id) as string, 'front-desk'), ...by };
+    made[role.id] ??= { slug: await slugFor(names.get(role.id) as string, 'front-desk'), ...by };
   for (const one of draft.assistants)
     made[one.id] ??= { slug: await slugFor(one.name?.value ?? '', 'assistant'), ...by };
   await keep();
@@ -198,7 +199,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
       const kind = role.kind?.value as RoleKind;
       const answers = {
         slug,
-        brand: brands.get(role.id) as string,
+        brand: company,
         blurb: role.job?.value ?? template(kind).about,
         'assistant.mode': 'shared',
         'assistant.slug': slugOf(first),

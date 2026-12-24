@@ -59,7 +59,7 @@ describe('the contracts of the meetings epic (J3.122)', () => {
       .sort((a, b) => (a.name < b.name ? -1 : 1));
     await expect(text(shape)).toMatchFileSnapshot(frozen('meetings-operations.txt'));
 
-    // Off MCP are declining, answering an intro (PANT-2766), leaving and opening (D52), and starting a
+    // Off MCP are declining, posting an intro (PANT-2766; refusing one posts nothing, PANT-3396), leaving and opening (D52), and starting a
     // local capture, whose notice an AI client cannot claim (PANT-2762, D97).
     const kept = EXCLUSIONS.filter(({ name }) => name.startsWith('meetings.'));
     expect(kept.map(({ name, cli, api, mcp }) => ({ name, cli, api, mcp }))).toEqual(
@@ -67,7 +67,6 @@ describe('the contracts of the meetings epic (J3.122)', () => {
         'meetings.admit',
         'meetings.decline',
         'meetings.intro.approve',
-        'meetings.intro.decline',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',

@@ -86,10 +86,14 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
     event.preventDefault();
     const text = draft.trim();
     if (sessionId === null || text === '') return;
+    // Emptied now, not when the answer comes: what is typed while waiting stays.
+    setDraft('');
     return run(async () => {
-      const result = await client.call('try.say', { session_id: sessionId, text });
+      const result = await client.call('try.say', { session_id: sessionId, text }).catch((caught) => {
+        setDraft((now) => now || text);
+        throw caught;
+      });
       if (result.kind !== 'done') return;
-      setDraft('');
       const { tuned, refused, ended } = result.data;
       add([{ kind: 'you', text }]);
       if (refused !== null) add([{ kind: 'note', text: `Not changed: ${refused}` }]);
@@ -157,6 +161,7 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
           <label htmlFor="try-text">What you say{suggested ? ` (try "${suggested}")` : ''}</label>
           <input
             id="try-text"
+            className="field"
             type="text"
             autoComplete="off"
             maxLength={2000}

@@ -1,7 +1,7 @@
-// PANT-3336 (D108): setup walks the assistant, the role, which assistant holds it, the knowledge it reads by
-// level, then phone, calendar and where it runs: at the terminal and in the browser, once with one assistant
-// for all roles and once with one each (the default). A pairing across the wall is confirmed at the terminal;
-// from a browser it only creates the pending approval (D41).
+// PANT-3395 (D108): setup asks who answers, what they do, who they answer for, what each role may know and who does
+// what, at the terminal and in the browser, and makes every role of the run together or none. Answers files of
+// before (PANT-3336, one role a run) set up what they did. A role for the team, or an assistant on both sides of
+// the wall, is confirmed at the terminal; from a browser it only creates the pending approval (D41).
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Answers } from '@cardea/conversation';
@@ -18,220 +18,380 @@ import { apiClient } from '../support/control-clients.js';
 import { type SetupHome, setupHome } from './setup-support.js';
 import { scriptedPrompter } from './support.js';
 
-/** Each numbered choice skipped, so a run stops at what this test is about. */
+/** Each section skipped, so a run stops at what this test is about. */
 const SKIPPED = {
+  'model.skip': true,
   'phone.skip': true,
   'where.skip': true,
   'integrations.skip': true,
   'character.skip': true,
 } satisfies Answers;
 
+/** An answers file of before PANT-3395: one assistant for all roles. */
 const SHARED = { 'assistant.mode': 'shared', 'assistant.slug': 'desk', 'assistant.name': 'Front Desk' };
+
+/** Two assistants and three roles in one run: Nora outside, Ada selling and with the team. */
+const THREE_ROLES = {
+  'assistant.1.name': 'Nora',
+  'assistant.1.manner': 'warm',
+  'assistant.1.more': true,
+  'assistant.2.name': 'Ada',
+  'assistant.2.manner': 'brief',
+  roles: 'external-receptionist,sales,internal-assistant',
+  'role.external-receptionist.assistants': 'nora',
+  'role.sales.assistants': 'nora,ada',
+  'role.sales.usual': 'ada',
+  'role.internal-assistant.assistants': 'nora',
+} satisfies Answers;
+
+const collectorFor = (h: SetupHome, replies: Answers) => {
+  const prompter = scriptedPrompter({ brand: 'Example Studio', ...SKIPPED, ...replies });
+  return {
+    prompter,
+    collect: ((answers, scope) =>
+      collectAnswers({
+        registry: h.mechanism.registry,
+        prompter,
+        answers,
+        ...(scope ? { scope } : {}),
+      })) satisfies Parameters<SetupHome['run']>[1],
+  };
+};
 
 /** The terminal: `init` for the first receptionist, `receptionist add` after; Enter for anything not given. */
 async function atTerminal(h: SetupHome, slug: string, replies: Answers, first = false) {
-  const prompter = scriptedPrompter({
-    slug,
-    brand: 'Example Studio',
-    blurb: 'Design consulting.',
-    ...SKIPPED,
-    ...replies,
-  });
-  const result = await h.run(first ? ['init'] : ['receptionist', 'add', slug], (answers, scope) =>
-    collectAnswers({ registry: h.mechanism.registry, prompter, answers, ...(scope ? { scope } : {}) }),
-  );
+  const { prompter, collect } = collectorFor(h, { slug, ...replies });
+  const result = await h.run(first ? ['init'] : ['receptionist', 'add', slug], collect);
   return { ...result, prompter };
 }
 
-/** The questions from the type up to the first numbered choice, in the order they were asked. */
-const roleQuestions = (asked: readonly string[]) => asked.slice(asked.indexOf('type'), asked.indexOf('phone.skip') + 1);
+/** A run from an answers file, as a script gives it. */
+async function fromFile(h: SetupHome, argv: string[], answers: Answers) {
+  const file = join(h.home, '..', `answers-${argv.at(-1)}.yaml`);
+  writeFileSync(
+    file,
+    Object.entries({ 'recording.audio_default': false, ...answers })
+      .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+      .join('\n'),
+  );
+  return h.run([...argv, '--yes', '--answers', file]);
+}
 
-/** The steps the browser's wizard shows for these answers, from the type up to the phone. */
-async function browserSteps(h: SetupHome, answers: Answers): Promise<string[]> {
+/** A person who reads what an approval would change and types what it asks for. */
+const PERSON_AT_TERMINAL = {
+  confirm: async () => true,
+  isTerminal: true,
+  ask: async (text: string) => /^Type "(.+?)"/.exec(text)?.[1] ?? 'yes',
+};
+
+/** The questions up to the model section, in the order they were asked. */
+const roleQuestions = (asked: readonly string[]) => asked.slice(0, asked.indexOf('model.skip'));
+
+interface WizardReply {
+  next: { id: string; grid?: unknown; fields: { name: string; kind: string; default?: string | boolean }[] } | null;
+  steps: { id: string; title: string }[];
+  problems: { message: string }[];
+}
+
+async function wizardNext(h: SetupHome, answers: Answers): Promise<WizardReply> {
   const reply = await apiClient({ home: h.home, services: h.services }, { scopes: ['read'] }).post('wizard.next', {
     answers,
   });
   expect(reply.error).toBeUndefined();
-  const ids = (reply.data as { steps: { id: string }[] }).steps.map((step) => step.id);
-  return ids.slice(ids.indexOf('type'), ids.indexOf('choice.phone') + 1);
+  return reply.data as WizardReply;
 }
 
-/** The stored pairings, role by role: the assistant that holds it and whether it was written. */
+/** The stored pairings, role by role: the assistant that holds it, the others allowed, and whether it was written. */
 async function pairings(h: SetupHome) {
   const { pairings } = await readAssistants(h.home);
-  return Object.fromEntries(pairings.map((p) => [p.role, { assistant: p.defaultAssistant, stored: !p.derived }]));
+  return Object.fromEntries(
+    pairings.map((p) => [p.role, { assistant: p.defaultAssistant, allowed: p.allowed, stored: !p.derived }]),
+  );
+}
+
+/** The operator server over this home, as the browser reaches it. */
+async function browser(h: SetupHome) {
+  const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
+  const app = createOperatorServer({
+    version: 'test',
+    host: '127.0.0.1',
+    port: 0,
+    logger: captureLogger().log,
+    api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+    control: createApiPlugin(operations, { home: h.home, services: h.services, approvals }),
+  });
+  await app.ready();
+  onCleanup(() => app.close());
+  return async (operation: string, payload: Record<string, unknown>) => {
+    const reply = await app.inject({
+      method: 'POST',
+      url: `/api/v1/operations/${operation}`,
+      headers: bearer(TOKEN),
+      payload,
+    });
+    return { status: reply.statusCode, body: reply.json() as Record<string, unknown> };
+  };
 }
 
 // These tests build several databases each; a saturated host needs the headroom.
-describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, () => {
-  it('one each (the default): each role is locked to its own assistant, at the terminal and in the browser', async () => {
+describe('PANT-3395 setup: assistants, then roles, then who does what', { timeout: 120_000 }, () => {
+  it('one assistant and one role: a name and a manner, with no grid to fill in', async () => {
     const h = setupHome();
-    const studio = await atTerminal(h, 'studio', {}, true);
-    expect(studio.err).toBe('');
-    expect(studio.code).toBe(0);
-    // Its own assistant is the only choice, taken without asking.
-    expect(roleQuestions(studio.prompter.asked)).toEqual([
-      'type',
-      'assistant.mode',
-      'role.template',
-      'role.knowledge',
-      'phone.skip',
+    const made = await atTerminal(h, 'studio', { 'assistant.1.name': 'Nora', 'assistant.1.manner': 'warm' }, true);
+    expect(made.err).toBe('');
+    expect(made.code).toBe(0);
+    expect(roleQuestions(made.prompter.asked)).toEqual([
+      'assistant.1.name',
+      'assistant.1.manner',
+      'assistant.1.more',
+      'roles',
+      'brand',
+      'slug',
+      'role.external-receptionist.knowledge',
     ]);
-    const personal = await atTerminal(h, 'personal', { 'role.template': 'general-screener' });
-    expect(personal.err).toBe('');
-    expect(personal.code).toBe(0);
-    expect(personal.prompter.shown).toEqual(expect.arrayContaining(['Assistants: One each']));
-
-    expect(await pairings(h)).toEqual({
-      studio: { assistant: 'studio', stored: false },
-      personal: { assistant: 'personal', stored: false },
+    expect(await pairings(h)).toEqual({ studio: { assistant: 'nora', allowed: [], stored: true } });
+    const { assistants } = await readAssistants(h.home);
+    expect(assistants.find((a) => a.slug === 'nora')).toMatchObject({
+      name: 'Nora',
+      personality: { tone: expect.stringContaining('Warm and friendly') },
     });
-    // The role's knowledge, by level: the external receptionist reads public, the screener keeps the base.
     expect((await h.settings('studio')).knowledge).toEqual({ levels: ['public'] });
-    expect((await h.settings('personal')).knowledge).toBeUndefined();
-
-    // The browser shows the same steps in the same order; the pairing step is answered without asking.
-    expect(await browserSteps(h, { slug: 'remote', brand: 'Remote', blurb: 'r' })).toEqual([
-      'type',
-      'assistant',
-      'role',
-      'pairing',
-      'knowledge',
-      'choice.phone',
-    ]);
   });
 
-  it('one for all roles: every role is paired with the shared assistant, at the terminal and in the browser', async () => {
+  it('two assistants, three roles: all made in one run, each with its own walls', async () => {
     const h = setupHome();
-    const studio = await atTerminal(h, 'studio', SHARED, true);
-    expect(studio.err).toBe('');
-    expect(studio.code).toBe(0);
-    expect(roleQuestions(studio.prompter.asked)).toEqual([
-      'type',
-      'assistant.mode',
-      'assistant.slug',
-      'assistant.name',
-      'role.template',
-      'role.assistant',
-      'role.knowledge',
-      'phone.skip',
+    const made = await atTerminal(h, 'studio', THREE_ROLES, true);
+    expect(made.err).toBe('');
+    expect(made.code).toBe(0);
+    // The usual one is asked only for a role that several may do.
+    expect(roleQuestions(made.prompter.asked).filter((name) => name.endsWith('.usual'))).toEqual(['role.sales.usual']);
+    expect((await h.rows()).map((row) => [row.slug, row.state])).toEqual([
+      ['studio', 'ready'],
+      ['studio-sales', 'ready'],
+      ['studio-team', 'ready'],
     ]);
-    // The second run suggests the stored assistant; Enter takes it.
-    const personal = await atTerminal(h, 'personal', { 'assistant.mode': 'shared' });
-    expect(personal.err).toBe('');
-    expect(personal.code).toBe(0);
+    expect(await pairings(h)).toEqual({
+      studio: { assistant: 'nora', allowed: [], stored: true },
+      'studio-sales': { assistant: 'ada', allowed: ['nora'], stored: true },
+      'studio-team': { assistant: 'nora', allowed: [], stored: true },
+    });
+    // The same assistant, and still two walls: the outside roles read what anyone may hear and nothing above it.
+    expect((await h.settings('studio')).knowledge).toEqual({ levels: ['public'] });
+    expect((await h.settings('studio-sales')).knowledge).toEqual({ levels: ['public'] });
+    expect((await h.settings('studio-team')).knowledge).toMatchObject({
+      levels: expect.arrayContaining(['private']),
+    });
+    // The review says what is made, and warns about the assistant on both sides.
+    const review = made.prompter.shown.join('\n');
+    expect(review).toContain(
+      'This makes 3 roles: Front desk (studio), Sales (studio-sales) and Team assistant (studio-team)',
+    );
+    expect(review).toContain('assistant nora would answer both for people outside and for the team');
+  });
 
+  it('a failure while the roles are paired takes all of them back', async () => {
+    const h = setupHome();
+    h.faults.arm('at-pairing', () => {
+      throw new Error('disk full');
+    });
+    const failed = await atTerminal(h, 'studio', THREE_ROLES, true);
+    expect(failed.code).toBe(1);
+    expect(failed.err).toContain('No receptionist was created');
+    expect(await h.rows().catch(() => [])).toEqual([]);
+    expect((await readAssistants(h.home).catch(() => ({ pairings: [] }))).pairings).toEqual([]);
+
+    // The same answers work on the next try.
+    const again = await atTerminal(h, 'studio', THREE_ROLES, true);
+    expect(again.err).toBe('');
+    expect(await h.rows()).toHaveLength(3);
+  });
+
+  it('wizard.next gives the browser the same pages, with tick boxes and a table', async () => {
+    const h = setupHome();
+    expect((await atTerminal(h, 'first', {}, true)).code).toBe(0);
+    const first = await wizardNext(h, {});
+    expect(first.steps.slice(0, 5).map((step) => [step.id, step.title])).toEqual([
+      ['assistant.1', 'Who answers?'],
+      ['roles', 'What should they do?'],
+      ['identity', 'Who do they answer for?'],
+      ['knowledge', 'What may each one know?'],
+      ['who_does_what', 'Who does what?'],
+    ]);
+    // Answered page by page, as the browser does: each page's own answers, and its starting answer for the rest.
+    const answers: Record<string, string | boolean> = {};
+    const pages = new Map<string, NonNullable<WizardReply['next']>>();
+    for (let page = 0; page < 9; page += 1) {
+      const { next } = await wizardNext(h, answers);
+      if (next === null || next.id === 'choice.model') break;
+      pages.set(next.id, next);
+      for (const field of next.fields)
+        answers[field.name] =
+          { ...THREE_ROLES, brand: 'Example Studio', slug: 'studio' }[field.name] ?? field.default ?? '';
+    }
+    expect([...pages.keys()]).toEqual([
+      'assistant.1',
+      'assistant.2',
+      'roles',
+      'identity',
+      'knowledge',
+      'who_does_what',
+    ]);
+    expect(pages.get('roles')?.fields).toMatchObject([{ kind: 'multi' }]);
+    expect(pages.get('knowledge')?.fields.map((field) => field.kind)).toEqual(['multi', 'multi', 'multi']);
+    expect(pages.get('who_does_what')?.grid).toEqual({
+      rows: [
+        ['Front desk', 'external-receptionist'],
+        ['Sales', 'sales'],
+        ['Team assistant', 'internal-assistant'],
+      ].map(([label, id]) => ({ label, pick: `role.${id}.assistants`, usual: `role.${id}.usual` })),
+    });
+  });
+
+  it('the usual one has to be ticked, and private notes are not offered for people outside', async () => {
+    const h = setupHome();
+    const pair = { ...THREE_ROLES, 'role.sales.assistants': 'nora' };
+    const outside = await fromFile(h, ['init'], {
+      slug: 'studio',
+      brand: 'Example Studio',
+      'role.external-receptionist.knowledge': 'public,private',
+    });
+    expect(outside.code).toBe(1);
+    expect(outside.err).toContain('role.external-receptionist.knowledge must be one or more of: public');
+    const refused = await fromFile(h, ['init'], {
+      slug: 'studio',
+      brand: 'Example Studio',
+      ...pair,
+      roles: 'external-receptionist,sales',
+    });
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/usual/);
+    expect(await h.rows().catch(() => [])).toEqual([]);
+  });
+
+  it('a role for the team from a browser waits, and is made once a person approves it at the terminal', async () => {
+    const h = setupHome();
+    expect((await atTerminal(h, 'studio', {}, true)).code).toBe(0);
+    const post = await browser(h);
+    const answers = {
+      slug: 'office',
+      brand: 'Example Office',
+      ...SKIPPED,
+      'recording.audio_default': false,
+      'assistant.1.name': 'Ada',
+      roles: 'external-receptionist,internal-assistant',
+    };
+    const pending = await post('receptionist.add', answers);
+    expect(pending.status).toBe(202);
+    const id = /"(?:approval_id|id)":"([^"]+)"/.exec(JSON.stringify(pending.body))?.[1] ?? '';
+    expect(id).not.toBe('');
+    expect(await h.rows()).toHaveLength(1);
+
+    const approved = await h.run(['approve', id], undefined, PERSON_AT_TERMINAL);
+    expect(approved.err).toBe('');
+    expect(approved.code).toBe(0);
+    expect((await h.rows()).map((row) => row.slug).sort()).toEqual(['office', 'office-team', 'studio']);
+  });
+
+  it('receptionist.add asks for approval for the team, private notes, own words or a crossed wall, and nothing else', async () => {
+    const h = setupHome();
+    expect((await atTerminal(h, 'studio', { 'assistant.1.name': 'Nora' }, true)).code).toBe(0);
+    const op = operations.get('receptionist.add');
+    const needs = (answers: Answers) =>
+      op?.approvalRequiredWhen?.({ slug: 'other', brand: 'Other', ...answers }, { home: h.home } as never);
+    expect(await needs({})).toBe(false);
+    expect(await needs({ 'assistant.1.name': 'Nora', roles: 'external-receptionist,sales' })).toBe(false);
+    expect(await needs({ roles: 'sales,internal-assistant' })).toBe(true);
+    expect(await needs({ 'assistant.1.name': 'Ada', 'assistant.1.manner': 'own', 'assistant.1.words': 'Dry.' })).toBe(
+      true,
+    );
+    // The keys of older files are read the same way.
+    expect(await needs({ 'role.template': 'internal-assistant' })).toBe(true);
+    expect(await needs({ 'role.knowledge': 'public,role' })).toBe(true);
+    expect(await needs({ 'role.template': 'general-screener' })).toBe(false);
+  });
+});
+
+describe('answers files written before PANT-3395 set up what they did', { timeout: 120_000 }, () => {
+  it('one each: the role answers under its own name and no assistant is stored', async () => {
+    const h = setupHome();
+    const identity = { brand: 'Example Studio', blurb: 'Design consulting.' };
+    expect((await fromFile(h, ['init'], { slug: 'studio', ...identity })).err).toBe('');
+    const personal = await fromFile(h, ['receptionist', 'add', 'personal'], {
+      ...identity,
+      'assistant.mode': 'each',
+      'role.template': 'general-screener',
+      'role.assistant': 'personal',
+      'role.knowledge': 'base',
+    });
+    expect(personal.err).toBe('');
+    expect(await pairings(h)).toEqual({
+      studio: { assistant: 'studio', allowed: [], stored: false },
+      personal: { assistant: 'personal', allowed: [], stored: false },
+    });
+    expect((await h.settings('studio')).knowledge).toEqual({ levels: ['public'] });
+    expect((await h.settings('personal')).knowledge).toBeUndefined();
+  });
+
+  it('one for all roles: every role is paired with the shared assistant', async () => {
+    const h = setupHome();
+    const identity = { brand: 'Example Studio', blurb: 'Design consulting.', ...SHARED };
+    expect((await fromFile(h, ['init'], { slug: 'studio', ...identity })).err).toBe('');
+    const personal = await fromFile(h, ['receptionist', 'add', 'personal'], { ...identity, 'role.assistant': 'desk' });
+    expect(personal.err).toBe('');
     const { assistants } = await readAssistants(h.home);
     expect(assistants.find((a) => a.slug === 'desk')).toMatchObject({ name: 'Front Desk', derived: false });
     expect(await pairings(h)).toEqual({
-      studio: { assistant: 'desk', stored: true },
-      personal: { assistant: 'desk', stored: true },
+      studio: { assistant: 'desk', allowed: [], stored: true },
+      personal: { assistant: 'desk', allowed: [], stored: true },
     });
-
-    expect(await browserSteps(h, { slug: 'remote', brand: 'Remote', blurb: 'r', 'assistant.mode': 'shared' })).toEqual([
-      'type',
-      'assistant',
-      'assistant.shared',
-      'role',
-      'pairing',
-      'knowledge',
-      'choice.phone',
-    ]);
   });
 
-  it('a pairing across the wall is confirmed at the terminal; --yes and the browser do not take it', async () => {
+  it('a pairing across the wall is still confirmed at the terminal; --yes and the browser do not take it', async () => {
     const h = setupHome();
-    // The shared assistant holds a role for the team, confirmed by a person at the terminal.
-    const team = await atTerminal(h, 'team', { ...SHARED, 'role.template': 'internal-assistant' }, true);
+    const team = await atTerminal(h, 'team', { 'assistant.1.name': 'Nora', roles: 'internal-assistant' }, true);
     expect(team.err).toBe('');
-    expect(team.code).toBe(0);
-    // An outside role on the same assistant crosses the wall.
-    const front = { brand: 'Front Desk', blurb: 'For callers.', ...SHARED, 'role.assistant': 'desk' };
-
+    const front = {
+      brand: 'Front Desk',
+      'assistant.mode': 'shared',
+      'assistant.slug': 'nora',
+      'assistant.name': 'Nora',
+      'role.assistant': 'nora',
+    };
     // A script with --yes is refused, and nothing is created.
-    const file = join(h.home, 'front.answers');
-    writeFileSync(
-      file,
-      Object.entries({ ...front, 'recording.audio_default': false })
-        .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
-        .join('\n'),
-    );
-    const scripted = await h.run(['receptionist', 'add', 'front', '--yes', '--answers', file]);
+    const scripted = await fromFile(h, ['receptionist', 'add', 'front'], front);
     expect(scripted.code).toBe(1);
     expect(scripted.err).toContain('--yes does not apply (D41)');
     expect((await h.rows()).map((row) => row.slug)).toEqual(['team']);
 
     // From a browser, it waits as a pending approval; nothing is created.
-    const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
-    const app = createOperatorServer({
-      version: 'test',
-      host: '127.0.0.1',
-      port: 0,
-      logger: captureLogger().log,
-      api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
-      control: createApiPlugin(operations, { home: h.home, services: h.services, approvals }),
-    });
-    await app.ready();
-    onCleanup(() => app.close());
-    const pending = await app.inject({
-      method: 'POST',
-      url: '/api/v1/operations/receptionist.add',
-      headers: bearer(TOKEN),
-      payload: { slug: 'front', ...front },
-    });
-    expect(pending.statusCode).toBe(202);
-    expect(JSON.stringify(pending.json())).toContain('pending_approval');
+    const post = await browser(h);
+    // Answers that could not work are refused with the reason before a person is asked (PANT-3396).
+    const incomplete = await post('receptionist.add', { slug: 'front', ...front });
+    expect(incomplete.status).toBe(400);
+    expect(JSON.stringify(incomplete.body)).toContain('recording.audio_default has no answer');
+    const pending = await post('receptionist.add', { slug: 'front', ...front, 'recording.audio_default': false });
+    expect(pending.status).toBe(202);
+    expect(JSON.stringify(pending.body)).toContain('pending_approval');
     expect((await h.rows()).map((row) => row.slug)).toEqual(['team']);
 
     // A person at the terminal sees the warning on the review and confirms it.
-    const person = await atTerminal(h, 'front', front);
+    const person = await atTerminal(h, 'front', { 'assistant.1.name': 'Nora' });
     expect(person.err).toBe('');
-    expect(person.code).toBe(0);
     expect(person.prompter.shown.join('\n')).toContain(
-      'assistant desk would answer both for people outside and for the team',
+      'assistant nora would answer both for people outside and for the team',
     );
-    expect(await pairings(h)).toEqual({
-      team: { assistant: 'desk', stored: true },
-      front: { assistant: 'desk', stored: true },
-    });
+    expect((await pairings(h)).front).toEqual({ assistant: 'nora', allowed: [], stored: true });
   });
 
-  it('two assistants, three roles: one screens, the other sells and works with the team (PANT-3343)', async () => {
+  it('two keys that say different things are refused, naming both', async () => {
     const h = setupHome();
-    const screener = await atTerminal(h, 'screener', { 'role.template': 'general-screener' }, true);
-    expect(screener.err).toBe('');
-    const ada = { 'assistant.mode': 'shared', 'assistant.slug': 'ada', 'assistant.name': 'Ada' };
-    const sales = await atTerminal(h, 'sales', { ...ada, 'role.template': 'sales' });
-    expect(sales.err).toBe('');
-    // The same assistant for the team: a person at the terminal sees the warning and confirms.
-    const inside = await atTerminal(h, 'inside', { ...ada, 'role.template': 'internal-assistant' });
-    expect(inside.err).toBe('');
-    expect(inside.prompter.shown.join('\n')).toContain(
-      'assistant ada would answer both for people outside and for the team',
-    );
-
-    expect(await pairings(h)).toEqual({
-      screener: { assistant: 'screener', stored: false },
-      sales: { assistant: 'ada', stored: true },
-      inside: { assistant: 'ada', stored: true },
+    const clash = await fromFile(h, ['init'], {
+      slug: 'studio',
+      brand: 'Example Studio',
+      'role.template': 'sales',
+      roles: 'general-screener',
     });
-    // The same assistant, and still two walls: the sales role reads what a guest may hear and nothing above it.
-    expect((await h.settings('sales')).knowledge).toEqual({ levels: ['public'] });
-    expect((await h.settings('inside')).knowledge).toMatchObject({ levels: expect.arrayContaining(['private']) });
-  });
-
-  it('receptionist.add asks for approval for a role for the team, or a pairing across the wall', async () => {
-    const h = setupHome();
-    expect((await atTerminal(h, 'studio', SHARED, true)).code).toBe(0);
-    const op = operations.get('receptionist.add');
-    const check = { home: h.home } as never;
-    const base = { slug: 'other', brand: 'Other', blurb: 'o' };
-    expect(await op?.approvalRequiredWhen?.(base, check)).toBe(false);
-    // One for all roles, on the same side of the wall as what the assistant holds already.
-    expect(
-      await op?.approvalRequiredWhen?.({ ...base, 'assistant.mode': 'shared', 'role.assistant': 'desk' }, check),
-    ).toBe(false);
-    expect(await op?.approvalRequiredWhen?.({ ...base, 'role.template': 'internal-assistant' }, check)).toBe(true);
-    expect(await op?.approvalRequiredWhen?.({ ...base, 'role.knowledge': 'public,role' }, check)).toBe(true);
+    expect(clash.code).toBe(1);
+    expect(clash.err).toContain('role.template and roles are both given and differ');
   });
 });

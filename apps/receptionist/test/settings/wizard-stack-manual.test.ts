@@ -12,7 +12,8 @@ it('S11.26 choose each piece: LiveKit voice and a local model are set after thei
   const h = setupHome();
   const prompter = scriptedPrompter({
     ...IDENTITY,
-    // The four main choices are skipped, so every piece is chosen here.
+    // The main sections are skipped, so every piece is chosen here.
+    'model.skip': true,
     'phone.skip': true,
     'where.skip': true,
     'integrations.skip': true,
