@@ -10,7 +10,8 @@ export type JoinCaller = (
   disconnected: () => void,
 ) => Promise<(pcm16: Int16Array) => Promise<void>>;
 
-export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller {
+/** `agentRate` is the rate the agent's audio is delivered at: 8 kHz for a phone leg, 16 kHz for the Talk page. */
+export function rtcCaller(url: string, token: () => Promise<string>, agentRate = 8000): JoinCaller {
   return async (agent, signal, disconnected) => {
     const jwt = await token();
     signal.throwIfAborted();
@@ -18,7 +19,7 @@ export function rtcCaller(url: string, token: () => Promise<string>): JoinCaller
     room.on(rtc.RoomEvent.Disconnected, disconnected);
     room.on(rtc.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (!(track instanceof rtc.RemoteAudioTrack) || participant.kind !== rtc.ParticipantKind.AGENT) return;
-      const stream = new rtc.AudioStream(track, { sampleRate: 8000, numChannels: 1, frameSizeMs: 20 });
+      const stream = new rtc.AudioStream(track, { sampleRate: agentRate, numChannels: 1, frameSizeMs: 20 });
       void stream
         .pipeTo(
           new WritableStream({
