@@ -16,6 +16,7 @@ import {
   TALK_BY_VOICE,
   Talk,
   VOICE_ADAPTER,
+  VOICE_HEARD_BY,
   VOICE_LISTENING,
   VOICE_MISSING_LINE,
   VOICE_STOPPED,
@@ -154,6 +155,14 @@ describe('talk page', () => {
     expect(screen.getByRole('button', { name: 'Start another' })).toBeTruthy();
     // The conversation stays on the page after it ended.
     expect(screen.getByText(REPLIES[0] as string)).toBeTruthy();
+  });
+
+  it('says who hears the voice before the microphone is asked for (PANT-3420)', async () => {
+    const { client } = createFakeClient({ 'talk.voice': () => ({ configured: true, heard_by: 'google' }) });
+    renderScreen(<Talk />, { services: fakeServices({ client }) });
+    expect(await screen.findByText(VOICE_HEARD_BY.google)).toBeTruthy();
+    expect(screen.getByRole('button', { name: TALK_BY_VOICE })).toBeTruthy();
+    expect(voice.started).toHaveLength(0);
   });
 
   it('says why voice stopped before it started', async () => {

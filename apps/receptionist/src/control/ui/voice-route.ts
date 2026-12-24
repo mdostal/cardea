@@ -182,8 +182,11 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       timers.push(setTimeout(() => stop({ t: 'ended' }), maxMs));
       const pickup = setTimeout(() => stop({ t: 'unavailable' }), pickupMs);
       timers.push(pickup);
-      void leg.ended.then(() => stop({ t: 'ended' }));
+      // A conversation that never started was not ended: the page is told voice is not available.
+      let joined = false;
+      void leg.ended.then(() => stop({ t: joined ? 'ended' : 'unavailable' }));
       void leg.session.then((id) => {
+        joined = true;
         clearTimeout(pickup);
         notify({ t: 'session', id });
       });

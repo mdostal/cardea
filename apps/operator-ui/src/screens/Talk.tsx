@@ -31,6 +31,11 @@ import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const CALLER_NOTE = 'You are the caller in this test.';
 export const TALK_BY_VOICE = 'Talk by voice';
+/** Who hears the voice, said before the microphone is asked for (PANT-3420). */
+export const VOICE_HEARD_BY = {
+  google: 'By voice, what you say goes to Google to be written down.',
+  openai: 'By voice, what you say goes to OpenAI to be written down.',
+} as const;
 export const VOICE_ADAPTER = 'voice_runtime.livekit';
 export const VOICE_LISTENING = 'Speak when you are ready. Speak over the receptionist to interrupt it.';
 export const PLAIN_HTTP_NOTE =
@@ -83,7 +88,8 @@ type Phase =
   | { kind: 'voice'; sessionId: string }
   | { kind: 'ended'; sessionId: string | null };
 
-type VoiceState = { kind: 'unknown' } | { kind: 'ready' } | { kind: 'missing'; missing?: VoiceMissing };
+type VoiceState =
+  { kind: 'unknown' } | { kind: 'ready'; heardBy?: 'openai' | 'google' } | { kind: 'missing'; missing?: VoiceMissing };
 
 function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
@@ -97,8 +103,12 @@ function useVoiceState(slug: string | null): [VoiceState, () => void] {
     client.call('talk.voice', { slug }).then(
       (result) => {
         if (asked !== latest.current || result.kind !== 'done') return;
-        const { configured, missing } = result.data;
-        setState(configured ? { kind: 'ready' } : { kind: 'missing', ...(missing ? { missing } : {}) });
+        const { configured, missing, heard_by: heardBy } = result.data;
+        setState(
+          configured
+            ? { kind: 'ready', ...(heardBy ? { heardBy } : {}) }
+            : { kind: 'missing', ...(missing ? { missing } : {}) },
+        );
       },
       () => {
         // Not reachable or not allowed: say nothing about voice.
@@ -332,6 +342,9 @@ function TalkWith({ slug }: { slug: string | null }) {
               </div>
               {voice.kind === 'ready' && !microphoneAllowedHere() ? (
                 <p className="small muted talk-voice">{PLAIN_HTTP_NOTE}</p>
+              ) : null}
+              {voice.kind === 'ready' && voice.heardBy ? (
+                <p className="small muted talk-voice">{VOICE_HEARD_BY[voice.heardBy]}</p>
               ) : null}
               {voice.kind === 'missing' && voice.missing ? (
                 <VoiceSetup slug={slug} missing={voice.missing} onStored={askVoice} />

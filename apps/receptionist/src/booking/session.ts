@@ -294,7 +294,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       const lines = currentOffers.map((o) => `- ${o.optionId}: ${o.label}`);
       const tzNote = callerZoneKnown
         ? `Times are in the caller's time zone, ${spokenZone(displayTimeZone)}.`
-        : `Times are in ${spokenZone(displayTimeZone)}; say so once, in those words.`;
+        : `Name the time zone once, when you first offer a time: ${spokenZone(displayTimeZone)}.`;
       return [
         systemNotice(
           [

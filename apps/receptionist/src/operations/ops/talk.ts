@@ -5,7 +5,7 @@
 // `talk.voice` says only whether local voice runs and, when not, what it needs; the voice page's
 // link carries a one-time token, so no operation ever returns it.
 import { z } from 'zod';
-import { VOICE_MISSING } from '../../channels/local/types.js';
+import { VOICE_HEARD_BY, VOICE_MISSING } from '../../channels/local/types.js';
 import { untrusted } from '../../control/untrusted.js';
 import { RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type TalkOutcome, type TalkSessions } from '../types.js';
@@ -148,15 +148,18 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
 
 const voiceInput = z.strictObject({ slug: slugField });
 const voiceOutput = z.strictObject({
-  /** True when local voice runs for the receptionist: the Talk page talks to it by voice. */
+  /** True when the Talk page can talk to the receptionist by voice: its local voice runs, or it has a Google key. */
   configured: z.boolean(),
+  /** Whose service hears the voice, so the page can say it. */
+  heard_by: z.enum(VOICE_HEARD_BY).optional(),
   /** While it does not run, what it still needs: the voice runtime, a ready receptionist, the speech key, or a start. */
   missing: z.enum(VOICE_MISSING).optional(),
 });
 
 export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput> = {
   name: 'talk.voice',
-  description: 'Say whether local voice is set up for a receptionist; never returns a link or a token.',
+  description:
+    'Say whether the Talk page can talk to a receptionist by voice, and whose service hears it; never returns a link or a token.',
   input: voiceInput,
   output: voiceOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -166,7 +169,10 @@ export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput
   async handler(ctx, { slug }) {
     const talk = ctx.services.talk;
     if (talk === undefined) return { configured: false };
-    if (await talk.voiceConfigured(ctx.home, slug)) return { configured: true };
+    if (await talk.voiceConfigured(ctx.home, slug)) {
+      const heardBy = await talk.voiceHeardBy?.(ctx.home, slug);
+      return { configured: true, ...(heardBy === undefined ? {} : { heard_by: heardBy }) };
+    }
     const missing = await talk.voiceMissing?.(ctx.home, slug);
     return { configured: false, ...(missing === undefined ? {} : { missing }) };
   },

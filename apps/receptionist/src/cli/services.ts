@@ -15,6 +15,7 @@ import {
   createAdapterMechanism,
   instanceServices,
   type StartedService,
+  type StartServiceOptions,
   startService,
   type TalkVoiceSeam,
 } from '../core/main.js';
@@ -83,6 +84,7 @@ export interface CliSeams {
   keyCheckFetch?: typeof fetch;
   /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
   talkVoice?: TalkVoiceSeam;
+  talkGoogle?: StartServiceOptions['talkGoogle'];
 }
 
 const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
@@ -196,6 +198,7 @@ export function cliStartService(
       ...(seams.pushFetch ? { pushFetch: seams.pushFetch } : {}),
       ...(seams.keyCheckFetch ? { keyCheckFetch: seams.keyCheckFetch } : {}),
       ...(seams.talkVoice ? { talkVoice: seams.talkVoice } : {}),
+      ...(seams.talkGoogle ? { talkGoogle: seams.talkGoogle } : {}),
     });
   };
 }

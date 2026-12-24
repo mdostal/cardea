@@ -101,8 +101,11 @@ describe('talk operations', () => {
     expect(ended.data).toEqual({ session_id: sessionId, outcome: (last.data as { outcome: unknown }).outcome });
 
     // talk.voice: a yes or no and what is missing (PANT-3415), never a link, an address or a token.
-    expect(outputNames('talk.voice')).toEqual(['configured', 'missing']);
+    expect(outputNames('talk.voice')).toEqual(['configured', 'heard_by', 'missing']);
     expect((await api.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: true });
+    // Whose service hears the voice is said, so the page can say it before the microphone is asked for (PANT-3420).
+    Object.assign(deps.services.talk ?? {}, { voiceHeardBy: async () => 'google' });
+    expect((await api.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: true, heard_by: 'google' });
     const offServices = await talkServices(false);
     const off = apiClient({ home, services: offServices }, { scopes: ['read'] });
     expect((await off.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: false });

@@ -1442,7 +1442,10 @@ export interface Operations {
     output: { session_id: string; outcome: TalkOutcome | null };
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
-  'talk.voice': { input: { slug: string }; output: { configured: boolean; missing?: VoiceMissing } };
+  'talk.voice': {
+    input: { slug: string };
+    output: { configured: boolean; heard_by?: 'openai' | 'google'; missing?: VoiceMissing };
+  };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };

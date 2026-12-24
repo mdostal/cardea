@@ -213,6 +213,7 @@ import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions, voiceMissing } from './stored-voice.js';
+import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
 import { rotateOperatorToken } from './token.js';
 import { version } from './version.js';
 import { openSampleSpeaker } from './voice-sample.js';
@@ -246,6 +247,8 @@ export interface StartServiceOptions {
   keyCheckFetch?: typeof fetch;
   /** Test seam: the Talk page's voice legs, as if each named receptionist's local voice ran (PANT-3415). */
   talkVoice?: TalkVoiceSeam;
+  /** Test seam: the listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
+  talkGoogle?: Pick<TalkGoogleDeps, 'listening' | 'speech'>;
 }
 
 /** A stand-in for the local voice pair the Talk page talks to: which receptionists have it, and a new leg. */
@@ -680,11 +683,25 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   };
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
   const voiceReady = new Set<string>(opts.talkVoice?.ready ?? []);
+  // Without a local voice pair, the Talk page's voice runs on the receptionist's Google key (PANT-3420).
+  const talkGoogle =
+    mechanism.stored === undefined
+      ? undefined
+      : createTalkGoogle({
+          home,
+          runtime: openedHome,
+          registry: mechanism.registry,
+          settings: mechanism.stored,
+          live,
+          warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
+          ...opts.talkGoogle,
+        });
   const talk =
     mechanism.stored === undefined
       ? undefined
       : createStoredTalk({
           voiceReady,
+          ...(talkGoogle === undefined ? {} : { googleReady: talkGoogle.ready }),
           voiceMissing: (slug) =>
             voiceMissing({
               home,
@@ -1041,10 +1058,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           bindHost: config.operator.host,
           extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
-          // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair.
+          // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair, else
+          // one on its Google key (PANT-3420).
           voice: (slug) =>
             !voiceReady.has(slug)
-              ? undefined
+              ? talkGoogle?.leg(slug as Slug)
               : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
@@ -1113,6 +1131,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     }
   } catch (error) {
     streams.dispose();
+    await talkGoogle?.close().catch(() => undefined);
     await talk?.dispose().catch(() => undefined);
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
@@ -1246,6 +1265,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
+        await talkGoogle?.close();
         await talk?.dispose();
         // Try-it conversations keep nothing; they are only hung up.
         await tryIt?.dispose();
