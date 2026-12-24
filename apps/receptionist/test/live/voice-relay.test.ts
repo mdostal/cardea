@@ -64,7 +64,7 @@ function reader(body: ReadableStream<Uint8Array>) {
     for (;;) {
       const next = await read.read();
       if (next.done) return;
-      pieces.push({ at: performance.now(), bytes: next.value });
+      pieces.push({ at: performance.timeOrigin + performance.now(), bytes: next.value });
     }
   })();
   return { pieces, done, cancel: () => read.cancel().catch(() => {}) };
@@ -245,19 +245,24 @@ describe.skipIf(!browserPath)('the voice of a fake Meet page', () => {
       await until(() => body.pieces.length > 0, 10_000);
       expect([...(body.pieces[0]?.bytes.slice(0, 4) ?? [])]).toEqual(EBML);
       // Quiet first: the chunks the page makes while the character says nothing.
-      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      await until(() => body.pieces.length >= 3, 10_000);
       const quiet = Math.max(...body.pieces.slice(1).map((p) => p.bytes.byteLength), 1);
 
-      const from = performance.now();
       const seen = body.pieces.length;
-      await page.evaluate(
-        (data) => (globalThis as unknown as { cardeaVoice: { pcm(d: string): Promise<void> } }).cardeaVoice.pcm(data),
-        line(),
-      );
+      // Start at the page's PCM input, excluding fixture creation and Playwright transfer.
+      // Chromium and the Node reader have different performance time origins on the same host.
+      const from = await page.evaluate(async (data) => {
+        const { cardeaVoice } = globalThis as unknown as { cardeaVoice: { pcm(d: string): Promise<void> } };
+        const start = performance.timeOrigin + performance.now();
+        await cardeaVoice.pcm(data);
+        return start;
+      }, line());
       // The spoken line is much larger than quiet Opus: the first such chunk arrives within a second.
       await until(() => body.pieces.slice(seen).some((p) => p.bytes.byteLength > quiet * 3), 3_000);
       const first = body.pieces.slice(seen).find((p) => p.bytes.byteLength > quiet * 3);
-      expect((first?.at ?? Number.POSITIVE_INFINITY) - from).toBeLessThan(1_000);
+      const latency = (first?.at ?? Number.POSITIVE_INFINITY) - from;
+      expect(latency).toBeGreaterThanOrEqual(0);
+      expect(latency).toBeLessThan(1_000);
       body.cancel();
     } finally {
       await page.close().catch(() => {});
