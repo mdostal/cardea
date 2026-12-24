@@ -107,7 +107,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
   it('the same validation applies to a scripted and an interactive run', async () => {
     const cases: [Record<string, string>, string][] = [
       [{ slug: 'Not A Slug' }, 'identity: slug: '],
-      [{ type: 'call-center' }, 'type must be one of: incoming-calls, full, internal-call-centre.'],
+      [{ type: 'call-center' }, 'type must be one of: incoming-calls, full, internal-call-centre, cautious-screener.'],
       [
         { 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'local', 'numbers.alpha.region': 'New York' },
         'numbers.alpha.region: region is two letters, like "ny".',

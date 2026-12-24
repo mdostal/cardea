@@ -1,8 +1,9 @@
 // PANT-3358: renting at OVH with the three values its key page shows, and plain words when something is missing.
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
-import { missingRights, OVH_KEY_PAGE, OVH_WALKTHROUGH, ovhKeys, ovhSignature } from '../../src/adapters/host/ovh-us.js';
+import { missingRights, OVH_KEY_PAGE, ovhDescriptor, ovhKeys, ovhSignature } from '../../src/adapters/host/ovh-us.js';
 import { KeyProblem } from '../../src/contracts/host.js';
+import { guideLines } from '../../src/wizard/guide.js';
 import { fakeOvh, KEY_PAGE_RIGHTS, KEYS, SIGNED, service } from '../support/fake-ovh.js';
 
 const token = (value: string) => Secret.of(value);
@@ -51,7 +52,7 @@ describe('OVH keys (PANT-3358)', () => {
   });
 
   it('the walkthrough links the key page with only the rights renting needs', () => {
-    expect(OVH_WALKTHROUGH).toContain(OVH_KEY_PAGE);
+    expect(guideLines(ovhDescriptor).join('\n')).toContain(OVH_KEY_PAGE);
     const rights = OVH_KEY_PAGE.split('?')[1]?.split('&') ?? [];
     expect(rights).not.toContain('GET=/*');
     expect(

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
+import { ionosGuide } from '../provider-guides.js';
 
 export const IONOS = 'host.ionos';
 export const location = z.string().regex(/^[a-z]{2}\/[a-z]{3}$/);
@@ -188,6 +189,7 @@ export const ionosDescriptor: AdapterDescriptor<'host'> = {
   settingsVersion: 1,
   settingsSchema: z.strictObject({}),
   secrets: [],
+  guide: ionosGuide,
   wizardSteps: [
     {
       id: 'ionos',

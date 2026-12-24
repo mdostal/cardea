@@ -10,6 +10,7 @@ import type {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import { deepgramPriceLine } from '../prices.js';
+import { deepgramGuide } from '../provider-guides.js';
 import { createDeepgramListener, DEEPGRAM_KEY_SECRET, STT_DEEPGRAM_ID } from './deepgram-listener.js';
 
 export { DEEPGRAM_KEY_SECRET, STT_DEEPGRAM_ID } from './deepgram-listener.js';
@@ -48,6 +49,7 @@ export const deepgramListener: AdapterDescriptor<'stt'> = Object.freeze({
       receptionistOnly: true,
     },
   ]),
+  guide: deepgramGuide,
   wizardSteps: STEPS,
   async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
     if (await ctx.hasSecret(DEEPGRAM_KEY_SECRET))
