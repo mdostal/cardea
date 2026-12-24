@@ -60,7 +60,7 @@ function scrub(value: unknown, home: string): unknown {
   const launcher = cardeaCommand();
   return JSON.parse(
     JSON.stringify(value, (_key, item: unknown) =>
-      typeof item === 'string' ? item.split(launcher).join('cardea').split(home).join('~/.cardea') : item,
+      typeof item === 'string' ? item.split(launcher).join('cardea').split(home).join('<home>') : item,
     ),
   );
 }

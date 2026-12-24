@@ -10,7 +10,7 @@
 // run `npm run build` first; CARDEA_VIDEO_CLI names another command, such as
 // `node_modules/.bin/tsx apps/receptionist/src/cli/main.ts`. With ffmpeg on the PATH each video is
 // also written as an .mp4. Nothing is kept of the throwaway homes;
-// their paths are shown as `~/cardea`. Needs Chromium, like `npm run ui:e2e`
+// their paths are shown as `<home>`. Needs Chromium, like `npm run ui:e2e`
 // (CARDEA_UI_E2E_CHROMIUM names one), and `script`, which macOS and Linux have.
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
@@ -26,7 +26,7 @@ const SIZE = { width: 1280, height: 800 };
 const COLS = 100;
 const ROWS = 34;
 /** Where a throwaway home is said to be, in the videos. */
-const SHOWN_HOME = '~/cardea';
+const SHOWN_HOME = '<home>';
 
 function option(name: string): string | undefined {
   const at = process.argv.indexOf(name);

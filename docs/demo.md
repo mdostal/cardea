@@ -66,7 +66,7 @@ This writes two videos, as `.webm` and, with ffmpeg on the PATH, `.mp4`:
 
 Both use the same answers as the demo (`apps/operator-ui/e2e/setup-walk.ts`): the name Example
 Studio, a line on what it is for, who is put through, no phone number for now, and every other answer
-as offered. The throwaway homes are deleted afterwards and shown as `~/cardea`. The default folder is
+as offered. The throwaway homes are deleted afterwards and shown as `<home>`. The default folder is
 `apps/operator-ui/dist-videos`, which git ignores. It needs Chromium (`CARDEA_UI_E2E_CHROMIUM` names
 one) and `script`, which macOS and Linux have. `CARDEA_VIDEO_CLI` runs another `cardea` command
 instead of the built one, for example `node_modules/.bin/tsx apps/receptionist/src/cli/main.ts`.
