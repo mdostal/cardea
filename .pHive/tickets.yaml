@@ -386,3 +386,6 @@ tickets:
   PANT-3392:
     kind: fix
     why: "Before an OVH order the key's rights are read from OVH and each missing one named, a wrong key is told from an expired one, the checks run before the approval is used up so the same approval works once fixed, and the signature matches python-ovh's test vectors; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts and apps/receptionist/test/settings/where-own-server.test.ts."
+  PANT-3410:
+    kind: fix
+    why: "setup browser, when this home's own service already answers on the port, starts nothing and prints the start page address and a one-time code; a port held by anything else keeps the in-use error; the started service logs to setup-browser.log, not above the address; setup model --help says cardea setup model; proved by apps/receptionist/test/cli/setup-browser.test.ts and apps/receptionist/test/e2e/setup-browser-home.test.ts."

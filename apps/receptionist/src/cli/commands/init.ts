@@ -1,6 +1,6 @@
 // `cardea init`: a thin wrapper over the `init` operation; no logic here. The flags map to answers
 // of the setup wizard; without --yes the terminal asks for the rest.
-import type { Command } from 'commander';
+import { type Command, Help } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runSetupBrowser } from '../../operations/interactive/setup-browser.js';
 import { runSetupModel } from '../../operations/interactive/setup-model.js';
@@ -38,6 +38,14 @@ export function registerCommands(program: Command): void {
     // Once set up at the terminal, the wizard offers to try it (PANT-3007).
     after: tryAfterSetup,
   }).alias('setup');
+  // Its subcommands are typed as `cardea setup …`, so their help says so (PANT-3410); `init` keeps its own.
+  // Commands made under `setup` from here on inherit this.
+  setup.configureHelp({
+    commandUsage: (cmd) => {
+      const usage = new Help().commandUsage(cmd);
+      return cmd === setup ? usage : usage.replace(/^cardea init /, 'cardea setup ');
+    },
+  });
   registerOperationCommand(setup, setupApplyOperation, {
     name: 'apply',
     arguments: [

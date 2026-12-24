@@ -2,6 +2,7 @@
 // functions joined with the setup wizard's `init` and `receptionist add`, the adapter services and the
 // settings services (all built by the composition root over one adapter registry), the terminal front
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
+import { createWriteStream, constants as fsConstants, openSync } from 'node:fs';
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
@@ -31,7 +32,7 @@ import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
-import type { CliRuntime } from '../operations/commander.js';
+import type { CliRuntime, ServiceStartOptions } from '../operations/commander.js';
 import type { OperationServices } from '../operations/types.js';
 import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
 import { createSettingsChooser, readSettings } from '../settings/service.js';
@@ -157,6 +158,16 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
   return cliWiring(env).services;
 }
 
+/** An append-only private log file; a symlink in its place is refused. */
+function privateLogStream(path: string): NodeJS.WritableStream {
+  const fd = openSync(
+    path,
+    fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW,
+    0o600,
+  );
+  return createWriteStream('', { fd });
+}
+
 /**
  * Starts the service on the listeners the environment names, with every receptionist's adapters
  * taken from its stored settings; the caller stops it with `close()`.
@@ -164,9 +175,10 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
 export function cliStartService(
   env: NodeJS.ProcessEnv,
   seams: CliSeams = {},
-): (home: HomePath) => Promise<StartedService> {
-  return (home) => {
-    const logger = seams.logger ?? createLogger();
+): (home: HomePath, opts?: ServiceStartOptions) => Promise<StartedService> {
+  return (home, opts) => {
+    const logger =
+      seams.logger ?? createLogger(opts?.logFile === undefined ? {} : { destination: privateLogStream(opts.logFile) });
     return startService({
       home,
       env,
