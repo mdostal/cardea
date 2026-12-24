@@ -39,21 +39,25 @@ it('offers the test talk only once the model key is given', async () => {
   const user = userEvent.setup();
   const keys = [{ adapter: 'llm.example', command: 'cardea settings wizard studio llm' }];
   renderWithServices(<Finished slug="studio" browserVoice={false} next={null} keys={keys} />);
-  // Disabled at once, before the provider list has even come back.
+  // Disabled at once, before the provider list has even come back, and still after it names the model's key.
   const talk = screen.getByRole('button', { name: TALK_LABEL }) as HTMLButtonElement;
   expect(talk.disabled).toBe(true);
   expect(screen.getByText(TALK_NEEDS_KEY)).toBeTruthy();
 
   await user.type(await screen.findByLabelText('Example API key'), 'invented-key');
   await user.click(screen.getByRole('button', { name: SAVE_KEY }));
-  await waitFor(() => expect((screen.getByRole('button', { name: TALK_LABEL }) as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(() =>
+    expect((screen.getByRole('button', { name: TALK_LABEL }) as HTMLButtonElement).disabled).toBe(false),
+  );
   expect(screen.queryByText(TALK_NEEDS_KEY)).toBeNull();
 });
 
-it('is enabled straight away when no model key is missing', () => {
+it('is enabled once the provider list shows no model key is missing', async () => {
   const keys = [{ adapter: 'numbers.example', command: 'cardea settings wizard studio numbers' }];
   renderWithServices(<Finished slug="studio" browserVoice={false} next={null} keys={keys} />);
-  expect((screen.getByRole('button', { name: TALK_LABEL }) as HTMLButtonElement).disabled).toBe(false);
+  await waitFor(() =>
+    expect((screen.getByRole('button', { name: TALK_LABEL }) as HTMLButtonElement).disabled).toBe(false),
+  );
   expect(screen.queryByText(TALK_NEEDS_KEY)).toBeNull();
 });
 
@@ -92,4 +96,16 @@ it('keeps the generic reply label where no name is given', async () => {
   await user.click(screen.getByRole('button', { name: TRY_TITLE }));
   const conversation = await screen.findByRole('list', { name: 'Conversation' });
   expect(await within(conversation).findByText(UNTRUSTED_LABELS.assistant)).toBeTruthy();
+});
+
+it('does not wait on a key where none can be given, as in the demo', async () => {
+  const keys = [{ adapter: 'llm.example', command: 'cardea settings wizard studio llm' }];
+  const refuse = () => Promise.reject(new Error('The demo takes no approvals and no keys.'));
+  renderWithServices(
+    <Finished slug="studio" browserVoice={false} next={null} keys={keys} />,
+    fakeServices({ person: { providers: refuse } }),
+  );
+  await waitFor(() =>
+    expect((screen.getByRole('button', { name: TALK_LABEL }) as HTMLButtonElement).disabled).toBe(false),
+  );
 });

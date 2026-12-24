@@ -100,23 +100,28 @@ export function Finished({
   const [talking, setTalking] = useState(slug);
   const [modelReady, setModelReady] = useState(false);
   // One key serves the whole install: every role made here uses it.
-  const [modelAdapter, setModelAdapter] = useState<string | null>(null);
+  // `undefined` while the provider list is on its way; `null` when no key here is a model's, or it cannot be read.
+  const [checked, setChecked] = useState<string | null | undefined>(undefined);
+  const modelAdapter = checked ?? null;
   useEffect(() => {
     if (keys.length === 0) return;
     let live = true;
     person.providers().then(
       (found) =>
-        live && setModelAdapter(keys.find((key) => found.some((one) => one.adapter === key.adapter))?.adapter ?? null),
-      () => {},
+        live && setChecked(keys.find((key) => found.some((one) => one.adapter === key.adapter))?.adapter ?? null),
+      // The demo takes no keys and answers no provider list: nothing waits on a key there.
+      () => live && setChecked(null),
     );
     return () => {
       live = false;
     };
   }, [person, keys]);
   const needsModelKey = !modelReady && modelAdapter !== null;
-  // Known at once, before the provider list comes back: a model key is still missing, so there is nobody to talk to.
-  const modelKeyMissing = !modelReady && (modelAdapter !== null || keys.some((key) => key.adapter.startsWith('llm.')));
-  const talkName = made.find((one) => one.slug === talking)?.assistants[0] ?? (talking === slug ? assistant : undefined);
+  // Until the model key is given there is nobody to talk to (PANT-3411). While the provider list is on its way, any
+  // missing key may be the model's, so the talk waits for the answer.
+  const modelKeyMissing = !modelReady && (checked === undefined ? keys.length > 0 : checked !== null);
+  const talkName =
+    made.find((one) => one.slug === talking)?.assistants[0] ?? (talking === slug ? assistant : undefined);
   const keyCommands = [...new Set(keys.filter((key) => key.adapter !== modelAdapter).map((key) => key.command))];
   const needsKeys = needsModelKey || keyCommands.length > 0;
   const rest = later.filter((part) => part.command !== modelCommand);
