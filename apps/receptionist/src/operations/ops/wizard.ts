@@ -9,9 +9,11 @@ import { readAssistantsIfAny } from '../../assistants/store.js';
 import { cardeaCommand } from '../../core/launcher.js';
 import { parseSlug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
+import { guideLines, guideStepId } from '../../wizard/guide.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
+  adapterFieldKey,
   adapterTitles,
   buildWizardPlan,
   fieldWords,
@@ -156,6 +158,26 @@ function wizardServices(ctx: OperationContext): WizardServices {
   const wizard = ctx.services.wizard;
   if (wizard === undefined) throw new OperationError('The setup wizard is not available in this process.');
   return wizard;
+}
+
+/**
+ * The guide of the adapter a step belongs to, when its key step is not the step shown and that step's
+ * keys wait for the terminal: the browser never shows a key step, so the guide would otherwise be lost.
+ */
+function deferredGuide(
+  registry: Registry,
+  stepId: string,
+  held: ReadonlyMap<string, { after_apply: boolean }>,
+): string[] | undefined {
+  const adapter = registry.capabilities
+    .flatMap((capability) => registry.byCapability(capability))
+    .find((candidate) => stepId.startsWith(`${candidate.id}.`));
+  const keyStep = adapter === undefined ? undefined : guideStepId(adapter);
+  if (adapter === undefined || keyStep === undefined || stepId === adapterFieldKey(adapter.id, keyStep))
+    return undefined;
+  const keys = adapter.wizardSteps.find((step) => step.id === keyStep)?.fields.filter((f) => f.kind === 'secret') ?? [];
+  if (!keys.some((field) => held.get(adapterFieldKey(adapter.id, field.name))?.after_apply === true)) return undefined;
+  return guideLines(adapter);
 }
 
 /** The terminal command that sets the protected values of one capability. */
@@ -375,10 +397,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         kind: 'secret',
         required: true,
       });
-      // The account step's own walkthrough, which that deferral would leave out (PANT-3360).
-      const account = registry.byCapability('numbers').find((adapter) => adapter.id === 'numbers.plivo');
-      const guide = account?.wizardSteps.find((step) => step.id === 'account')?.help;
-      shown.help = [guide, shown.help].filter(Boolean).join('\n');
+    }
+    // A key step deferred to the terminal takes its guide with it; the adapter's next step shows the guide instead (PANT-3360).
+    if (shown !== null) {
+      const guided = deferredGuide(registry, shown.id, held);
+      if (guided !== undefined) shown.help = [...guided, shown.help].filter(Boolean).join('\n');
     }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =

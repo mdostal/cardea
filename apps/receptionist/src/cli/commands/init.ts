@@ -36,11 +36,7 @@ export function registerCommands(program: Command): void {
     ],
     // Once set up at the terminal, the wizard offers to try it (PANT-3007).
     after: tryAfterSetup,
-  })
-    .alias('setup')
-    // What follows `setup <command>` belongs to that command: without this `setup` itself took --home and --json,
-    // and the command under it worked on the default home.
-    .enablePositionalOptions();
+  }).alias('setup');
   registerOperationCommand(setup, setupApplyOperation, {
     name: 'apply',
     arguments: [

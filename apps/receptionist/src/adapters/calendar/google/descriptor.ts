@@ -6,6 +6,7 @@
 // the private calendar link, which reads the same Google calendar with no client.
 import type { AdapterDescriptor, Answers, WizardStep } from '@cardea/conversation';
 import { CALENDAR_GRANT_FIELD } from '../../../contracts/calendar.js';
+import { googleClientGuide } from '../../provider-guides.js';
 import type { GrantSeams } from './grant.js';
 import { createGoogleReader } from './reader.js';
 import {
@@ -89,6 +90,11 @@ export function calendarGoogleDescriptor(options: GoogleCalendarOptions = {}): A
     settingsVersion: 1,
     settingsSchema: GoogleCalendarSettingsSchema,
     secrets: SECRETS,
+    guide: googleClientGuide({
+      api: 'Google Calendar API',
+      secretField: GOOGLE_CLIENT_SECRET,
+      clientField: GOOGLE_CLIENT_FIELD,
+    }),
     wizardSteps: [CLIENT_STEP],
     // Offline only. A permission that ended is reported from the last read (meetings/sync-state.ts).
     async doctor(ctx) {

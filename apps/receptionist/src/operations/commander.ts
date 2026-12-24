@@ -9,7 +9,7 @@ import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import type { ConversationHost } from '../contracts/index.js';
-import { untrustedPaths } from '../control/untrusted.js';
+import { buildUntrustedEnvelope, untrustedPaths } from '../control/untrusted.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
@@ -64,8 +64,9 @@ export interface CliRuntime {
    * out and returns them with the protected values typed at the masked prompt. Without it, or with
    * `--yes`, a setup command asks nothing and takes its answers from the flags alone. `scope` is set
    * for `settings wizard`: the answers then name a receptionist of `home` and one capability of it.
+   * `home` is the home the command works on, where setup keeps its progress between runs (PANT-3360).
    */
-  collect?(answers: Answers, scope?: CollectScope): Promise<CollectedSetup>;
+  collect?(answers: Answers, scope?: CollectScope, home?: HomePath): Promise<CollectedSetup>;
   /**
    * Opens a stored receptionist for a terminal conversation (`cardea talk <slug>`); cli/main.ts
    * supplies it from the composition root. Absent, `talk` needs `--config`.
@@ -142,6 +143,8 @@ export interface CommandOptionSpec {
 }
 
 export interface CommandSpec {
+  /** Return the same marked data as API and MCP for commands that quote web pages. */
+  envelopeJson?: boolean;
   /** The command name under its parent, e.g. `add` under `receptionist`. */
   name: string;
   arguments?: readonly CommandArgumentSpec[];
@@ -316,8 +319,8 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       ) {
         const answers = operation.setup.answers(input);
         const collected = await (operation.setup.wizard === undefined
-          ? runtime.collect(answers)
-          : runtime.collect(answers, { wizard: operation.setup.wizard, home }));
+          ? runtime.collect(answers, undefined, home)
+          : runtime.collect(answers, { wizard: operation.setup.wizard, home }, home));
         if (!collected.ok) throw new OperationError(collected.reason);
         input = operation.setup.input(collected.answers);
         secrets = collected.secrets;
@@ -354,7 +357,9 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
           confirmed: confirmedVia !== undefined,
         });
         last = output;
-        runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        const printable =
+          opts.json === true && spec.envelopeJson ? buildUntrustedEnvelope(operation.output, output) : output;
+        runtime.stdout(formatOutput(printable, { json: opts.json === true, untrusted }));
         const code = spec.exitCode?.(output) ?? 0;
         if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;

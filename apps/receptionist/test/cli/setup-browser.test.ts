@@ -31,6 +31,15 @@ function pageHeaders(operatorUrl: string, token?: string): Record<string, string
 }
 
 describe('cardea setup browser', () => {
+  it('uses the home it is given and leaves the default one alone', async () => {
+    const given = join(testHomeRoot(), 'given') as HomePath;
+    const usual = join(testHomeRoot(), 'usual') as HomePath;
+    const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: usual }, 'setup', 'browser', '--home', given);
+    expect(run.exitCode, run.err).toBe(0);
+    expect(isInitialised(given)).toBe(true);
+    expect(existsSync(usual)).toBe(false);
+  });
+
   it('takes a fresh install to its first receptionist through the browser', async () => {
     const home = freshHome();
     const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: home }, 'setup', 'browser');
