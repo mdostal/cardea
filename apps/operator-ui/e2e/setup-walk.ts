@@ -66,6 +66,23 @@ export async function walkSetup(page: Page, options: WalkOptions = {}): Promise<
   throw new Error(`setup did not reach the review; steps: ${titles.join(', ')}`);
 }
 
+/** Enters the model's key on the finished screen and waits until the model answered. */
+export async function giveKey(page: Page, key: string, options: WalkOptions = {}): Promise<void> {
+  const form = page.locator('form.model-key');
+  const box = form.locator('input[type=password]').first();
+  await box.waitFor();
+  await box.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(options.pauseMs ?? 0);
+  // Playwright's own error would name the value it typed, so it is not passed on.
+  await box.fill(key).catch(() => {
+    throw new Error('the key could not be typed');
+  });
+  await page.waitForTimeout(options.pauseMs ?? 0);
+  await form.getByRole('button', { name: 'Save and check' }).click();
+  // The form goes once the model answered.
+  await form.waitFor({ state: 'detached', timeout: 60_000 });
+}
+
 /** Starts the try-it conversation on the finished screen, says each line and returns what came back. */
 export async function tryIt(page: Page, lines: string[], options: WalkOptions = {}): Promise<string[]> {
   const section = page.locator('section.try-it');

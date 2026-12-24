@@ -5,6 +5,8 @@
 //   prints, and the real browser wizard walked to the finished screen as `demo.spec.ts` walks the demo.
 // - `setup-terminal.webm`: `cardea setup` on a new, empty home in a terminal (a pty through `script`),
 //   the same answers typed, and its output played back in a small terminal on a page and recorded.
+//   With CARDEA_VIDEO_KEY_FILE naming a file that holds a key for the suggested model, the key is
+//   then entered on the finished screen and a short test talk is held (this calls the real model).
 //
 // Both run the built CLI (`apps/receptionist/dist/cli/main.js`) and UI (`apps/operator-ui/dist`), so
 // run `npm run build` first; CARDEA_VIDEO_CLI names another command, such as
@@ -14,13 +16,13 @@
 // (CARDEA_UI_E2E_CHROMIUM names one), and `script`, which macOS and Linux have.
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium } from 'playwright-core';
-import { EXAMPLE, walkSetup } from './setup-walk.ts';
+import { EXAMPLE, giveKey, tryIt, walkSetup } from './setup-walk.ts';
 
 const UI_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REPO = join(UI_ROOT, '..', '..');
@@ -48,6 +50,9 @@ function cardeaCommand(): string[] {
     throw new Error(`no built CLI at ${built}: run \`npm run build\` first, or set CARDEA_VIDEO_CLI`);
   return [process.execPath, built];
 }
+
+/** What the test talk says, one line at a time. */
+const TALK = ['Hi, what can you help me with?', 'I would like a quote for a new website. My name is Sam.'];
 
 const quote = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
 
@@ -186,6 +191,11 @@ async function recordBrowser(browser: Browser, cli: string[], out: string): Prom
       await page.getByRole('button', { name: 'Sign in' }).click();
       await page.getByRole('link', { name: /^Step by step/ }).click();
       await walkSetup(page, { pauseMs: 700, onStep: (title) => console.log(`videos: ${title}`) });
+      const keyFile = process.env.CARDEA_VIDEO_KEY_FILE?.trim();
+      if (keyFile) {
+        await giveKey(page, readFileSync(keyFile, 'utf8').trim(), { pauseMs: 700 });
+        await tryIt(page, TALK, { pauseMs: 1800 });
+      }
       await page.waitForTimeout(2500);
     });
   } finally {
