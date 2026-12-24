@@ -2,6 +2,7 @@
 // when a read is due, and settles the meetings whose time has come. A receptionist has its own loop over
 // its own calendar, file and joiners (D10). It needs no public address and no operator: choosing a
 // calendar is what turns it on, and settings are read again every time.
+import { pickMeetingAssistant } from '../assistants/meeting.js';
 import { openBookingStore } from '../booking/index.js';
 import { bookedEventsOf, withBookedEvents } from '../calendar/with-booked.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
@@ -90,6 +91,13 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
     },
     receptionist: slug,
     booked: () => bookings.bookedEventIds(),
+    // A role with several assistants picks the meeting's one as it is booked (PANT-3387); the person who booked
+    // it meets the assistant they met before.
+    async added(meeting, bookedEvent) {
+      const contactId = bookedEvent === undefined ? undefined : await bookings.contactOfBookedEvent(bookedEvent);
+      await pickMeetingAssistant(home, slug, store, meeting.id, contactId === undefined ? {} : { contactId });
+    },
+    warn,
     store: meetings,
     rules,
     publish,

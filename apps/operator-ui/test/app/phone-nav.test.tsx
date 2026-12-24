@@ -24,6 +24,8 @@ const MORE = [
   'LinkedIn',
   'Talk',
   'Characters',
+  'Roles',
+  'Compare assistants',
   'Settings',
   'Interviews',
 ];

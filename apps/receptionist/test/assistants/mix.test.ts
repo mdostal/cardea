@@ -91,7 +91,7 @@ describe('the weighted pick', () => {
 });
 
 describe('the store', () => {
-  it('refuses a mix with an assistant off the list, a bad weight or a different voice or look', async () => {
+  it('refuses a mix with an assistant off the list or a bad weight, and takes assistants that differ', async () => {
     const h = await settingsHome();
     await threeAssistants(h);
     const base = { role: 'studio', audience: 'outside' as const, defaultAssistant: 'ada', allowed: ['bo'] };
@@ -105,11 +105,14 @@ describe('the store', () => {
       adapter: 'default',
       source: 'default',
     });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, character: 'default' });
-    await expect(
-      writePairing(h.home, { ...base, mix: { weights: { ada: 1, bo: 1 }, keepPerContact: true } }),
-    ).rejects.toMatchObject({ code: 'bad_mix' });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, character: null });
+    // Each call greets and speaks as its own pick (PANT-3386), so a mix may hold another look and voice.
+    await writeAssistant(h.home, {
+      slug: 'bo',
+      name: 'Bo',
+      personality: {},
+      character: 'default',
+      voice: { provider: 'openai', voice: 'verse' },
+    });
     await writePairing(h.home, { ...base, mix: { weights: { ada: 3, bo: 1 }, keepPerContact: false } });
     expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'studio')?.mix).toEqual({
       weights: { ada: 3, bo: 1 },

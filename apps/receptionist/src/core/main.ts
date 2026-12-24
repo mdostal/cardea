@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import type { Scope } from '@cardea/conversation';
+import type { ContactRef, Scope } from '@cardea/conversation';
 import {
   type AdapterDescriptor,
   createRegistry,
@@ -51,7 +51,7 @@ import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-r
 import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
-import { pairedPresence } from '../assistants/presence.js';
+import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
@@ -61,8 +61,12 @@ import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import {
+  assistantVoiceChoose,
+  assistantVoiceScope,
+  isAssistantVoiceScope,
   meetingBotVoiceFrom,
   meetingBotVoiceOf,
+  roleOfVoiceScope,
   withCharacterVoice,
   writeMeetingBotEnvFile,
 } from '../character/voice.js';
@@ -1380,8 +1384,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredPlivo = plivoDescriptor(async (scope) => {
     const origin = made.get(scope);
     if (!origin) throw new Error('Unknown Plivo scope');
+    const wiring = await wirePhone(scope);
     return {
-      ...(await wirePhone(scope)),
+      ...wiring,
       outbound: (event) =>
         withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
           onCall(engine, store, event),
@@ -1393,9 +1398,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         const resolved = await origin.runtime.resolver.get(row.slug, 'channel');
         return resolved.ok && resolved.adapterId === PLIVO ? (resolved.instance as object) : undefined;
       },
-      // Read for each call, so a changed voice (or character) is heard on the next call (PANT-2785).
-      async tts() {
-        const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+      // Read for each call, so a changed voice (or character) is heard on the next call (PANT-2785), and a
+      // mixed role speaks in the voice of the assistant this call is recorded with (PANT-3386).
+      async tts(contact) {
+        const assistant = contact === undefined ? undefined : await wiring.callAssistant(contact);
+        const resolved = await origin.runtime.speech(scope.id, assistant);
         return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
       },
       // Read for each call too, so a changed listener is used on the next call (PANT-2932).
@@ -1551,13 +1558,16 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const desk = (carrier: string) => async (scope: Scope) => {
     const origin = made.get(scope);
     if (!origin) throw new Error(`Unknown ${carrier} scope`);
+    const wiring = await wirePhone(scope);
     return {
-      ...(await wirePhone(scope)),
+      ...wiring,
       async resolveLine() {
         return undefined;
       },
-      async tts() {
-        const resolved = await origin.runtime.resolver.get(scope.id, 'tts');
+      // The voice of the assistant this call is recorded with (PANT-3386).
+      async tts(contact?: ContactRef) {
+        const assistant = contact === undefined ? undefined : await wiring.callAssistant(contact);
+        const resolved = await origin.runtime.speech(scope.id, assistant);
         return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
       },
     };
@@ -1616,23 +1626,46 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     const chooser = opts.choose === undefined ? (stored?.chooser(home) ?? createSettingsChooser(home)) : undefined;
     const baseChoose = chooser === undefined ? fixed : withFixedSecrets(chooser.choose);
     const choose = withCharacterVoice(home, baseChoose);
+    const voiceChoose = assistantVoiceChoose(home, baseChoose);
+    // One resolver holds the role scopes and, beside them, one scope per role and assistant voice (PANT-3386):
+    // a mixed role's call speaks in the voice of the assistant it picked, and a call in one voice never retires
+    // the instance of a call in another. A voice scope uses its role's settings and secrets.
     const resolver = createResolver({
       registry,
-      choose,
+      choose: (scopeId, capability) =>
+        isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability),
       drainBeforeReplace: (capability) => capability === 'memory',
-      scopeFor: access.scopeFor,
-      onSelect: (scopeId, capability, sessionId, adapterId) =>
-        access.onSelect(scopeId, capability, sessionId, adapterId),
+      scopeFor: (scopeId, adapter) =>
+        access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter),
+      onSelect: (scopeId, capability, sessionId, adapterId) => {
+        if (!isAssistantVoiceScope(scopeId)) access.onSelect(scopeId, capability, sessionId, adapterId);
+      },
       onDisposeError: (adapterId, error) => opts.logger?.warn({ err: error, adapterId }, 'adapter dispose failed'),
     });
+    const voiceScopes = new Map<string, Set<string>>();
     const live = createLiveMemory(resolver);
     const runtime: HomeRuntime = {
       memory: live.memory,
       access,
       resolver,
       choose,
+      async speech(slug, assistant) {
+        if (assistant === undefined || assistant === ((await pairedPresence(home, slug))?.assistant ?? slug)) {
+          return resolver.get(slug, 'tts');
+        }
+        if ((await assistantPresence(home, slug, assistant)) === undefined) return resolver.get(slug, 'tts');
+        const scopeId = assistantVoiceScope(slug, assistant);
+        voiceScopes.set(slug, (voiceScopes.get(slug) ?? new Set()).add(scopeId));
+        const own = await resolver.get(scopeId, 'tts');
+        if (own.ok) return own;
+        // A voice the role's adapter cannot speak leaves the call in the role's own voice, not the carrier's.
+        opts.logger?.warn({ slug, assistant, reason: own.reason }, 'assistant voice unavailable; using the role voice');
+        return resolver.get(slug, 'tts');
+      },
       async release(slug) {
         await resolver.release(slug);
+        await Promise.all([...(voiceScopes.get(slug) ?? [])].map((scopeId) => resolver.release(scopeId)));
+        voiceScopes.delete(slug);
         await access.release(slug);
       },
       async close() {

@@ -29,6 +29,7 @@ import { checkSurfaceConfirm, extendInputWithConfirm } from '../confirm.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import {
+  browserAsksOnly,
   browserMayCall,
   heldCalendarLink,
   holdsProtectedValue,
@@ -176,6 +177,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   approvals,
                   check: { home: deps.home, services: deps.services },
                   ...(held !== undefined ? { held } : {}),
+                  ...(caller.kind === 'ui' && browserAsksOnly(op) ? { always: true } : {}),
                 });
               } catch (error) {
                 if (error instanceof RefusedOperationError) return apiError(reply, 'invalid_input', error.message);
