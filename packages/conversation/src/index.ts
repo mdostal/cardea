@@ -226,4 +226,13 @@ export type {
   TurnHandler,
 } from './turn.js';
 export { TERMINATE_DEADLINE_MS, type TerminateOptions, type VoiceRuntimeContract } from './voice-runtime.js';
-export type { Answers, WizardField, WizardStep } from './wizard-types.js';
+export type {
+  AdapterGuide,
+  Answers,
+  GuideCheckResult,
+  GuideFetch,
+  GuideStep,
+  GuideValue,
+  WizardField,
+  WizardStep,
+} from './wizard-types.js';

@@ -17,14 +17,15 @@ import type { SellersConfig } from '../contracts/index.js';
 import { activeDeskConnection, DeskHoldError } from '../desk/intake.js';
 import { noteInbound } from '../dispatch/service.js';
 import { RefusedOperationError } from '../operations/registry.js';
-import { getHeldReply, holdReply } from '../replies/store.js';
+import { dropHeldReply, getHeldReply, holdReply } from '../replies/store.js';
 import { newSellerTurnState } from '../screening/seller-turn.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { getThreadOwner } from '../threads/owners.js';
 import { recordInbound } from '../triage/inbound.js';
-import { threadQuarantined } from '../triage/quarantine.js';
+import { quarantineMessage, threadQuarantined } from '../triage/quarantine.js';
 import { decideTriage, recordTriage } from '../triage/service.js';
 import { createTriage } from '../triage/triage.js';
 import type { LiveSide } from './live-side.js';
@@ -194,6 +195,65 @@ export function linkedinService(
     /** The install desk's hand-off of one LinkedIn item to this receptionist; idempotent by `ref`. */
     deliver(home: HomePath, slug: Slug, { profile, name, text }: Paste, ref: string) {
       return draft(home, slug, { source: 'linkedin', sender: profile, name, text }, { ref });
+    },
+    /**
+     * A screener's fixed-text draft for the desk (S13.18): no model, no tools, held for manual sending in the
+     * screener's own file under the item's reference. Idempotent by `ref`; a quarantined thread gets none.
+     */
+    async fixed(home: HomePath, slug: Slug, { profile }: Paste, ref: string, text: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        const existing = await file.store.get<{ id: string }>(
+          'SELECT id FROM held_replies WHERE channel_id = ? AND in_reply_to = ?',
+          [LINKEDIN, ref],
+        );
+        if (existing) return existing.id;
+        const { expireDays } = await readPolicy(file.store);
+        const contactId = deriveContactId(await ensureContactSalt(file.store), 'linkedin', profile);
+        const result = await holdReply(file.store, {
+          sessionId: `desk:${ref}`,
+          channelId: LINKEDIN,
+          threadId: contactId,
+          inReplyTo: ref,
+          contactId,
+          draftText: text,
+          expireDays,
+        });
+        if (!result.ok) throw new DeskHoldError('destination_refused');
+        return result.reply.id;
+      } finally {
+        await file.close();
+      }
+    },
+    /** Drops a screener draft that may no longer be sent; one already sent or dropped stays as it is. */
+    async revoke(home: HomePath, slug: Slug, replyId: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        await dropHeldReply(file.store, replyId, { reason: 'desk_handed_off' });
+      } finally {
+        await file.close();
+      }
+    },
+    /** Quarantines a confirmed scam in the screener's file and reports it; its held drafts are dropped. */
+    async quarantine(home: HomePath, slug: Slug, { profile, name, text }: Paste, ref: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        const contactId = deriveContactId(await ensureContactSalt(file.store), 'linkedin', profile);
+        await quarantineMessage(
+          file.store,
+          {
+            channel: { id: LINKEDIN, kind: 'message' },
+            thread: contactId,
+            messageId: ref,
+            from: { address: profile, displayName: name },
+            body: text,
+            receivedAt: new Date().toISOString(),
+          },
+          { signals: [], notes: ['impersonation_confirmed'] },
+        );
+      } finally {
+        await file.close();
+      }
     },
     async configure(home: HomePath, slug: Slug, key: Secret | undefined, disable: boolean) {
       const runtime = mechanism.open(home);

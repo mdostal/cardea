@@ -1,4 +1,5 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
+import { telnyxGuide } from '../../provider-guides.js';
 import { NUMBER_STEP, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { telnyxNumbers } from './adapter.js';
 
@@ -12,6 +13,7 @@ export const numbersTelnyx: AdapterDescriptor<'numbers'> = {
   settingsVersion: 1,
   settingsSchema: TwilioNumbersSettingsSchema,
   secrets: [{ name: 'API_KEY', purpose: 'Telnyx API key', required: true, receptionistOnly: true }],
+  guide: telnyxGuide,
   wizardSteps: [
     {
       id: 'account',

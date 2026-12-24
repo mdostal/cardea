@@ -1,7 +1,8 @@
-// `cardea numbers search|buy|bind`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
+// `cardea numbers search|buy|bind|assistant`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
 // tunnel operations (s1-wizard-e2e); no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { numbersAssistantOperation } from '../../operations/ops/assistants.js';
 import {
   EXISTING_NUMBERS_COMMAND,
   existingNumbersAddOperation,
@@ -37,6 +38,15 @@ export function registerCommands(program: Command): void {
     options: [country],
   });
   registerOperationCommand(numbers, numbersBindOperation, { name: 'bind', arguments: [slugArg] });
+  // The assistant the line names for its calls (PANT-3337).
+  registerOperationCommand(numbers, numbersAssistantOperation, {
+    name: 'assistant',
+    arguments: [slugArg],
+    options: [
+      { flags: '--assistant <assistant>', field: 'assistant', description: 'an assistant the role allows' },
+      { flags: '--clear', field: 'clear', description: "back to the role's default assistant" },
+    ],
+  });
 
   // The operator's old lines, forwarded or ported to the receptionist's number (s11-one-phone).
   const existing = numbers

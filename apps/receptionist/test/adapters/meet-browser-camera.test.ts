@@ -87,6 +87,8 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
       getContext: vi.fn(() => ctx2d),
       captureStream: vi.fn(() => videoStream),
     };
+    // The quarter-size copy for the operator's live view (S20) is a canvas of its own.
+    const copyCanvas = { width: 0, height: 0, getContext: vi.fn(() => ctx2d), toDataURL: vi.fn(() => 'data:') };
     const analyser = {
       fftSize: 0,
       getByteTimeDomainData: vi.fn((arr: Uint8Array) => {
@@ -103,7 +105,7 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
     vi.stubGlobal('window', Object.assign(top, { top }));
     vi.stubGlobal('location', { origin: 'https://meet.google.com' });
     vi.stubGlobal('navigator', { mediaDevices });
-    vi.stubGlobal('document', { createElement: vi.fn(() => canvas) });
+    vi.stubGlobal('document', { createElement: vi.fn().mockReturnValueOnce(canvas).mockReturnValueOnce(copyCanvas) });
     vi.stubGlobal(
       'MediaStream',
       class {
@@ -149,6 +151,7 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
     expect(canvas.height).toBe(MEET_CAMERA_HEIGHT);
     expect(canvas.getContext).toHaveBeenCalledWith('2d', { alpha: false });
     expect(canvas.captureStream).toHaveBeenCalledWith(MEET_CAMERA_FPS);
+    expect([copyCanvas.width, copyCanvas.height]).toEqual([320, 180]);
 
     const combined = (await mediaDevices.getUserMedia({ audio: true, video: true })) as { getTracks(): unknown[] };
     expect(combined.getTracks()).toEqual([audioTrack, videoTrack]);

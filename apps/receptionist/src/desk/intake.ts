@@ -12,6 +12,12 @@
 //             finds the reply it already wrote instead of writing a second. Delivery stays manual: the
 //             assignment never sends anything.
 //
+//   screen    an item the desk suspects goes only to a `cautious-screener` receptionist of this install, which
+//             drafts one fixed neutral question; any other destination holds it for the operator. Only the
+//             operator's independent check ends the screening (S13.18, PANT-3241, desk/screener.ts): scam is
+//             quarantined, unsure is held, vetted real is handed off once to the follow-up receptionist the
+//             approved rules give for a clear item, and the sender's thank-you is drafted after that one has it.
+//
 // A worker claims an item with a short lease, so two arrivals of one item cannot both deliver it and an item
 // whose worker died is picked up again once its lease runs out. Events hold ids, enums and fixed reason codes
 // only, never the sender's text.
@@ -29,8 +35,22 @@ import {
   deskRulesSchema,
   matchDeskRule,
 } from './rules.js';
+import {
+  DESK_SCREEN_CLARIFICATIONS,
+  DESK_SCREEN_TIMEOUT_MS,
+  type DeskIndependentCheck,
+  type DeskScreenFinding,
+  type DeskUnsureReason,
+  SCAM_NOTE,
+  SCREENER_QUESTION,
+  SCREENER_SENDER_NOTICE,
+  SCREENER_TYPE,
+  screenerMay,
+  unsureNote,
+  vettedNote,
+} from './screener.js';
 
-export const DESK_ITEM_STATES = ['received', 'assigned', 'delivered', 'held'] as const;
+export const DESK_ITEM_STATES = ['received', 'assigned', 'screening', 'delivered', 'held', 'quarantined'] as const;
 export type DeskItemState = (typeof DESK_ITEM_STATES)[number];
 
 /** Why an item waits for the operator. Fixed codes; the operator's surfaces explain each. */
@@ -39,11 +59,31 @@ export const DESK_HOLD_REASONS = [
   'target_unavailable',
   'thread_owner_conflict',
   'destination_refused',
+  // S13.18: the screener could not settle it; a thread already in screening or quarantined; no safe follow-up.
+  'unsure',
+  'screening_open',
+  'quarantined',
+  'no_followup',
 ] as const;
 export type DeskHoldReason = (typeof DESK_HOLD_REASONS)[number];
 
-export const DESK_EVENT_TYPES = ['received', 'duplicate', 'assigned', 'held', 'delivered', 'retry'] as const;
+export const DESK_EVENT_TYPES = [
+  'received',
+  'duplicate',
+  'assigned',
+  'held',
+  'delivered',
+  'retry',
+  'screening',
+  'asked',
+  'clarification',
+  'unsure',
+  'quarantined',
+  'handed_off',
+  'notice',
+] as const;
 export type DeskEventType = (typeof DESK_EVENT_TYPES)[number];
+export type DeskActor = 'router' | 'screener' | 'operator';
 
 /** How long a worker owns an item it claimed. A crashed worker's claim runs out after this. */
 export const DESK_LEASE_MS = 60_000;
@@ -76,6 +116,15 @@ export interface DeskItem {
   senderFlags: string[];
   holdReason: DeskHoldReason | null;
   replyId: string | null;
+  /** The screener that took a suspected item, or null. */
+  screener: string | null;
+  /** Hand-offs from the screener so far: at most one. */
+  handoffs: number;
+  clarifications: number;
+  outcome: 'scam' | 'unsure' | 'vetted_real' | null;
+  /** The screener's drafted question and the sender's thank-you after a hand-off. */
+  questionId: string | null;
+  noticeId: string | null;
   receivedAt: string;
   updatedAt: string;
 }
@@ -83,7 +132,7 @@ export interface DeskItem {
 export interface DeskEvent {
   seq: number;
   type: DeskEventType;
-  actor: 'router' | 'operator';
+  actor: DeskActor;
   reason: string | null;
   data: Record<string, unknown>;
   at: string;
@@ -128,6 +177,19 @@ export interface DeskRouterDeps {
    * Throws DeskHoldError when the destination refuses for a reason the operator must decide.
    */
   deliver(slug: string, arrival: StagedArrival, ref: string): Promise<string>;
+  /** The settings type of a receptionist of this install, or undefined. */
+  targetType(slug: string): Promise<string | undefined>;
+  /**
+   * Files a fixed-text draft in the screener's own store for manual sending under `ref`; idempotent by `ref`.
+   * Returns the reply id. This is the only way the screener writes anything.
+   */
+  draftFixed(slug: string, arrival: StagedArrival, ref: string, text: string): Promise<string>;
+  /** Whether a receptionist drafts replies at all; false while it only observes (D88). */
+  drafts(slug: string): Promise<boolean>;
+  /** Drops a held draft of the screener so it can no longer be sent. Nothing when it is gone already. */
+  revoke(slug: string, replyId: string): Promise<void>;
+  /** Quarantines the sender's thread in the screener's store and drops its drafts. Idempotent. */
+  quarantine(slug: string, arrival: StagedArrival, ref: string): Promise<void>;
   now?: () => number;
 }
 
@@ -257,6 +319,13 @@ interface ItemRow {
   reply_id: string | null;
   staged_json: string | null;
   lease_until: number | null;
+  screener: string | null;
+  handoffs: number;
+  clarifications: number;
+  outcome: DeskItem['outcome'];
+  question_id: string | null;
+  notice_id: string | null;
+  asked_at: number | null;
   received_at: number;
   updated_at: number;
 }
@@ -276,6 +345,12 @@ const toItem = (row: ItemRow): DeskItem => ({
   senderFlags: JSON.parse(row.sender_flags_json) as string[],
   holdReason: row.hold_reason,
   replyId: row.reply_id,
+  screener: row.screener,
+  handoffs: Number(row.handoffs),
+  clarifications: Number(row.clarifications),
+  outcome: row.outcome,
+  questionId: row.question_id,
+  noticeId: row.notice_id,
   receivedAt: new Date(Number(row.received_at)).toISOString(),
   updatedAt: new Date(Number(row.updated_at)).toISOString(),
 });
@@ -291,7 +366,7 @@ async function addEvent(
   at: number,
   data: Record<string, unknown> = {},
   reason: string | null = null,
-  actor: 'router' | 'operator' = 'router',
+  actor: DeskActor = 'router',
 ): Promise<void> {
   await store.run(
     'insert into desk_item_events (item_id, type, actor, reason, data_json, at) values (?, ?, ?, ?, ?, ?)',
@@ -307,7 +382,7 @@ export function readDeskItem(home: HomePath, id: string): Promise<{ item: DeskIt
     const events = await store.all<{
       seq: number;
       type: DeskEventType;
-      actor: 'router' | 'operator';
+      actor: DeskActor;
       reason: string | null;
       data_json: string;
       at: number;
@@ -340,13 +415,27 @@ async function rulesAt(store: Store, revision: number): Promise<DeskRules | unde
   return row === undefined ? undefined : deskRulesSchema.parse(JSON.parse(row.rules_json));
 }
 
+/** Work left on an item: routing, delivery, the screener's question, the sender's notice after a hand-off. */
+const UNFINISHED = `(state in ('received', 'assigned')
+  or (state = 'screening' and question_id is null)
+  or (state = 'delivered' and handoffs = 1 and notice_id is null and staged_json is not null))`;
+
 /** Claims an unfinished item for this worker; false when it is finished or another worker holds it. */
 async function claim(store: Store, id: string, at: number): Promise<boolean> {
   const result = await store.run(
-    "update desk_items set lease_until = ? where id = ? and state in ('received', 'assigned') and (lease_until is null or lease_until <= ?)",
+    `update desk_items set lease_until = ? where id = ? and ${UNFINISHED} and (lease_until is null or lease_until <= ?)`,
     [at + DESK_LEASE_MS, id, at],
   );
   return result.changes === 1;
+}
+
+/** What the operator found when they checked a screened item themselves (S13.18). */
+export interface DeskScreenResolution {
+  finding: DeskScreenFinding;
+  /** For `confirmed`: how the operator checked, independently of anything the item says. */
+  check?: DeskIndependentCheck;
+  /** For `unconfirmed`: what is missing. */
+  reason?: DeskUnsureReason;
 }
 
 export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
@@ -412,7 +501,9 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     try {
       if (claimed) {
         await route(id);
+        await ask(id);
         await deliver(id);
+        await notice(id);
       }
     } finally {
       if (claimed) {
@@ -443,28 +534,47 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
       class: cls,
     };
     const match = matchDeskRule(rules, facts);
+    const thread = await withDeskRegistry(home, (store) =>
+      store.all<{ id: string; state: DeskItemState; destination: string | null; hold_reason: string | null }>(
+        `select id, state, destination, hold_reason from desk_items where connection_id = ? and thread_key = ?
+           and id != ? order by received_at`,
+        [row.connection_id, row.thread_key, id],
+      ),
+    );
+    // A later message of a thread under screening is the sender's clarification; it gets no route of its own.
+    const open = thread.find(
+      (t) =>
+        t.state === 'screening' || (t.state === 'held' && (t.hold_reason === 'unsure' || t.hold_reason === 'suspect')),
+    );
     let hold: DeskHoldReason | undefined;
-    if (evidence.verdict === 'suspect') hold = 'suspect';
-    else if ((await deps.targetState(match.to)) !== 'ready') hold = 'target_unavailable';
+    let screening = false;
+    if (thread.some((t) => t.state === 'quarantined')) hold = 'quarantined';
+    else if (open !== undefined) hold = 'screening_open';
     else {
-      const earlier = await withDeskRegistry(home, (store) =>
-        store.get<{ destination: string }>(
-          `select destination from desk_items where connection_id = ? and thread_key = ? and id != ?
-             and state in ('assigned', 'delivered') and destination is not null order by received_at limit 1`,
-          [row.connection_id, row.thread_key, id],
-        ),
-      );
-      if (earlier !== undefined && earlier.destination !== match.to) hold = 'thread_owner_conflict';
+      const ready = (await deps.targetState(match.to)) === 'ready';
+      // Suspected fraud goes only to a screener; a screener takes everything through screening, never a model.
+      if ((await deps.targetType(match.to)) === SCREENER_TYPE) {
+        if (ready) screening = true;
+        else hold = 'target_unavailable';
+      } else if (evidence.verdict === 'suspect') hold = 'suspect';
+      else if (!ready) hold = 'target_unavailable';
+      else {
+        const earlier = thread.find(
+          (t) => (t.state === 'assigned' || t.state === 'delivered') && t.destination !== null,
+        );
+        if (earlier !== undefined && earlier.destination !== match.to) hold = 'thread_owner_conflict';
+      }
     }
     const category = evidence.verdict === 'suspect' ? 'scam' : match.category;
+    const state: DeskItemState = hold !== undefined ? 'held' : screening ? 'screening' : 'assigned';
     await withDeskRegistry(home, (store) =>
       store.transaction(async (tx) => {
         const at = now();
         const changed = await tx.run(
           `update desk_items set state = ?, rule = ?, destination = ?, category = ?, class = ?, verdict = ?,
-             sender_flags_json = ?, hold_reason = ?, updated_at = ? where id = ? and state = 'received'`,
+             sender_flags_json = ?, hold_reason = ?, screener = ?, updated_at = ? where id = ? and state = 'received'`,
           [
-            hold === undefined ? 'assigned' : 'held',
+            state,
             match.rule,
             match.to,
             category,
@@ -472,6 +582,7 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
             evidence.verdict,
             JSON.stringify(evidence.flags),
             hold ?? null,
+            screening ? match.to : null,
             at,
             id,
           ],
@@ -485,18 +596,264 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
           verdict: evidence.verdict,
           revision: Number(row.revision),
         };
-        await addEvent(tx, id, hold === undefined ? 'assigned' : 'held', at, data, hold ?? null);
+        await addEvent(tx, id, state === 'assigned' ? 'assigned' : state, at, data, hold ?? null);
+        if (open?.state === 'screening') await clarify(tx, open.id, id, at);
       }),
     );
+  }
+
+  /** Records a clarification on a screening item; past the allowance the screener escalates it as unsure. */
+  async function clarify(tx: Store, screeningId: string, fromItem: string, at: number): Promise<void> {
+    screenerMay('record_clarification');
+    const changed = await tx.run(
+      "update desk_items set clarifications = clarifications + 1, updated_at = ? where id = ? and state = 'screening'",
+      [at, screeningId],
+    );
+    if (changed.changes !== 1) return;
+    await addEvent(tx, screeningId, 'clarification', at, { item: fromItem }, null, 'screener');
+    const row = await itemRow(tx, screeningId);
+    if (row !== undefined && Number(row.clarifications) > DESK_SCREEN_CLARIFICATIONS)
+      await escalate(tx, screeningId, 'ambiguous', at);
+  }
+
+  /** The screener gives up and the operator decides: held as unsure with the missing check explained. */
+  async function escalate(tx: Store, id: string, reason: DeskUnsureReason, at: number): Promise<void> {
+    screenerMay('hold_for_operator');
+    const changed = await tx.run(
+      "update desk_items set state = 'held', hold_reason = 'unsure', outcome = 'unsure', updated_at = ? where id = ? and state = 'screening'",
+      [at, id],
+    );
+    if (changed.changes === 1) await addEvent(tx, id, 'unsure', at, { note: unsureNote(reason) }, reason, 'screener');
+  }
+
+  /** The screener's one neutral question, drafted from fixed text for the operator to send by hand. */
+  async function ask(id: string): Promise<void> {
+    const row = await withDeskRegistry(home, (store) => itemRow(store, id));
+    if (row?.state !== 'screening' || row.question_id !== null || row.screener === null || row.staged_json === null)
+      return;
+    screenerMay('ask_question');
+    const staged = JSON.parse(row.staged_json) as StagedArrival;
+    const screener = row.screener;
+    // A screener that only observes drafts nothing (D88): the operator decides with no question asked.
+    if (!(await deps.drafts(screener))) {
+      await withDeskRegistry(home, (store) => store.transaction((tx) => escalate(tx, id, 'observe_only', now())));
+      return;
+    }
+    let questionId: string;
+    try {
+      questionId = await deps.draftFixed(screener, staged, `${deskReplyRef(id)}:question`, SCREENER_QUESTION);
+    } catch (error) {
+      if (!(error instanceof DeskHoldError)) {
+        await withDeskRegistry(home, (store) => addEvent(store, id, 'retry', now(), { to: screener }));
+        throw error;
+      }
+      await withDeskRegistry(home, (store) =>
+        store.transaction(async (tx) => {
+          const at = now();
+          const changed = await tx.run(
+            "update desk_items set state = 'held', hold_reason = ?, updated_at = ? where id = ? and state = 'screening'",
+            [error.reason, at, id],
+          );
+          if (changed.changes === 1) await addEvent(tx, id, 'held', at, { to: screener }, error.reason);
+        }),
+      );
+      return;
+    }
+    await withDeskRegistry(home, (store) =>
+      store.transaction(async (tx) => {
+        const at = now();
+        const changed = await tx.run(
+          "update desk_items set question_id = ?, asked_at = ?, updated_at = ? where id = ? and state = 'screening' and question_id is null",
+          [questionId, at, at, id],
+        );
+        if (changed.changes === 1) await addEvent(tx, id, 'asked', at, { reply: questionId }, null, 'screener');
+      }),
+    );
+  }
+
+  /** After a hand-off reached its receptionist: the sender's thank-you, a draft in the screener's thread. */
+  async function notice(id: string): Promise<void> {
+    const row = await withDeskRegistry(home, (store) => itemRow(store, id));
+    if (
+      row?.state !== 'delivered' ||
+      Number(row.handoffs) !== 1 ||
+      row.notice_id !== null ||
+      row.screener === null ||
+      row.staged_json === null
+    )
+      return;
+    const staged = JSON.parse(row.staged_json) as StagedArrival;
+    // A screener that only observes now drafts no thank-you either; the hand-off itself stands.
+    const noticeId = (await deps.drafts(row.screener))
+      ? await deps.draftFixed(row.screener, staged, `${deskReplyRef(id)}:notice`, SCREENER_SENDER_NOTICE)
+      : null;
+    await withDeskRegistry(home, (store) =>
+      store.transaction(async (tx) => {
+        const at = now();
+        // Both receptionists have what they need: the staged copy is dropped.
+        const changed = await tx.run(
+          'update desk_items set notice_id = ?, staged_json = null, updated_at = ? where id = ? and staged_json is not null',
+          [noticeId, at, id],
+        );
+        if (changed.changes === 1)
+          await addEvent(
+            tx,
+            id,
+            'notice',
+            at,
+            noticeId === null ? {} : { reply: noticeId },
+            noticeId === null ? 'observe_only' : null,
+            'screener',
+          );
+      }),
+    );
+  }
+
+  /**
+   * The operator's own check of a screened item (S13.18). Only this ends a screening: `impersonation`
+   * quarantines and reports, `unconfirmed` holds as unsure, `confirmed` with an independent check hands the
+   * item once to the receptionist the approved rules give for a clear item, then drafts the sender's thanks.
+   */
+  async function resolve(id: string, resolution: DeskScreenResolution): Promise<DeskItem> {
+    const row = await withDeskRegistry(home, (store) => itemRow(store, id));
+    if (row === undefined) throw new DeskRefusal('No desk item with that id.');
+    if (Number(row.handoffs) >= 1)
+      throw new DeskRefusal('This item was handed off once already; anything further is yours to do by hand.');
+    const waiting =
+      (row.state === 'screening' && row.question_id !== null) ||
+      (row.state === 'held' &&
+        (row.hold_reason === 'unsure' ||
+          row.hold_reason === 'suspect' ||
+          (row.outcome === 'vetted_real' && row.hold_reason === 'target_unavailable')));
+    if (!waiting || row.staged_json === null)
+      throw new DeskRefusal('This item is not waiting for a screening decision.');
+    const staged = JSON.parse(row.staged_json) as StagedArrival;
+    const guard = [id, row.state] as const;
+    if (resolution.finding === 'impersonation') {
+      if (row.screener !== null) await deps.quarantine(row.screener, staged, deskReplyRef(id));
+      await withDeskRegistry(home, (store) =>
+        store.transaction(async (tx) => {
+          const at = now();
+          const changed = await tx.run(
+            `update desk_items set state = 'quarantined', outcome = 'scam', hold_reason = null, staged_json = null,
+               updated_at = ? where id = ? and state = ? and handoffs = 0`,
+            [at, ...guard],
+          );
+          if (changed.changes === 1)
+            await addEvent(
+              tx,
+              id,
+              'quarantined',
+              at,
+              { report: true, screener: row.screener, note: SCAM_NOTE },
+              'impersonation_confirmed',
+              'operator',
+            );
+        }),
+      );
+    } else if (resolution.finding === 'unconfirmed') {
+      const reason = resolution.reason ?? 'proof_missing';
+      await withDeskRegistry(home, (store) =>
+        store.transaction(async (tx) => {
+          const at = now();
+          const changed = await tx.run(
+            `update desk_items set state = 'held', hold_reason = 'unsure', outcome = 'unsure', updated_at = ?
+               where id = ? and state = ? and handoffs = 0`,
+            [at, ...guard],
+          );
+          if (changed.changes === 1)
+            await addEvent(tx, id, 'unsure', at, { note: unsureNote(reason) }, reason, 'operator');
+        }),
+      );
+    } else {
+      const check = resolution.check;
+      if (check === undefined)
+        throw new DeskRefusal(
+          'Say how you checked: a published directory, a contact already on file or in person. Contact details from the message never count.',
+        );
+      const rules = await withDeskRegistry(home, (store) => rulesAt(store, Number(row.revision)));
+      if (rules === undefined) throw new Error(`desk rules revision ${row.revision} is missing`);
+      // The follow-up is what the approved rules give the same item once it is known to be real.
+      const follow = matchDeskRule(rules, {
+        source: 'linkedin',
+        senderFlags: JSON.parse(row.sender_flags_json) as string[],
+        verdict: 'clear',
+        levelId: 'unknown',
+        class: row.class ?? 'unknown',
+      });
+      let hold: DeskHoldReason | undefined;
+      // No routing recursion: one screener transfer, and never to a screener; then the operator.
+      if (follow.to === row.screener || (await deps.targetType(follow.to)) === SCREENER_TYPE) hold = 'no_followup';
+      else if ((await deps.targetState(follow.to)) !== 'ready') hold = 'target_unavailable';
+      if (hold !== undefined) {
+        await withDeskRegistry(home, (store) =>
+          store.transaction(async (tx) => {
+            const at = now();
+            const changed = await tx.run(
+              `update desk_items set state = 'held', hold_reason = ?, outcome = 'vetted_real', updated_at = ?
+                 where id = ? and state = ? and handoffs = 0`,
+              [hold, at, ...guard],
+            );
+            if (changed.changes === 1)
+              await addEvent(
+                tx,
+                id,
+                'held',
+                at,
+                { proposed: follow.to, rule: follow.rule, verdict: 'vetted_real', check },
+                hold,
+                'operator',
+              );
+          }),
+        );
+      } else {
+        // The screener's question can no longer be sent once the item belongs to someone else.
+        if (row.screener !== null && row.question_id !== null) await deps.revoke(row.screener, row.question_id);
+        await withDeskRegistry(home, (store) =>
+          store.transaction(async (tx) => {
+            const at = now();
+            const changed = await tx.run(
+              `update desk_items set state = 'assigned', destination = ?, handoffs = 1, outcome = 'vetted_real',
+                 hold_reason = null, updated_at = ? where id = ? and state = ? and handoffs = 0`,
+              [follow.to, at, ...guard],
+            );
+            if (changed.changes === 1)
+              await addEvent(
+                tx,
+                id,
+                'handed_off',
+                at,
+                {
+                  from: row.screener,
+                  to: follow.to,
+                  rule: follow.rule,
+                  verdict: 'vetted_real',
+                  check,
+                  generation: 1,
+                  note: vettedNote(check),
+                },
+                'independent_confirmation',
+                'operator',
+              );
+          }),
+        );
+        return advance(id);
+      }
+    }
+    const after = await withDeskRegistry(home, (store) => itemRow(store, id));
+    return toItem(after as ItemRow);
   }
 
   async function deliver(id: string): Promise<void> {
     const row = await withDeskRegistry(home, (store) => itemRow(store, id));
     if (row === undefined || row.state !== 'assigned' || row.destination === null || row.staged_json === null) return;
     const staged = JSON.parse(row.staged_json) as StagedArrival;
+    const destination = row.destination;
     let replyId: string;
     try {
-      replyId = await deps.deliver(row.destination, staged, deskReplyRef(id));
+      // A target revoked or paused since routing receives nothing.
+      if ((await deps.targetState(destination)) !== 'ready') throw new DeskHoldError('target_unavailable');
+      replyId = await deps.deliver(destination, staged, deskReplyRef(id));
     } catch (error) {
       if (!(error instanceof DeskHoldError)) {
         await withDeskRegistry(home, (store) => addEvent(store, id, 'retry', now(), { to: row.destination }));
@@ -518,9 +875,11 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     await withDeskRegistry(home, (store) =>
       store.transaction(async (tx) => {
         const at = now();
-        // The destination has the item: the staged copy is dropped.
+        // The destination has the item: the staged copy is dropped, unless a hand-off still owes the sender's notice.
         const changed = await tx.run(
-          "update desk_items set state = 'delivered', reply_id = ?, staged_json = null, updated_at = ? where id = ? and state = 'assigned'",
+          `update desk_items set state = 'delivered', reply_id = ?,
+             staged_json = case when handoffs = 1 then staged_json else null end, updated_at = ?
+             where id = ? and state = 'assigned'`,
           [replyId, at, id],
         );
         if (changed.changes === 1) await addEvent(tx, id, 'delivered', at, { to: row.destination, reply: replyId });
@@ -531,9 +890,19 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
   /** Picks up every unfinished item whose worker is gone (after a restart or crash). Returns their ids. */
   async function resume(): Promise<string[]> {
     const at = now();
+    // A question nobody answered in time goes to the operator as unsure.
+    await withDeskRegistry(home, (store) =>
+      store.transaction(async (tx) => {
+        const stale = await tx.all<{ id: string }>(
+          "select id from desk_items where state = 'screening' and asked_at is not null and asked_at <= ?",
+          [at - DESK_SCREEN_TIMEOUT_MS],
+        );
+        for (const { id } of stale) await escalate(tx, id, 'timeout', at);
+      }),
+    );
     const ids = await withDeskRegistry(home, (store) =>
       store.all<{ id: string }>(
-        "select id from desk_items where state in ('received', 'assigned') and (lease_until is null or lease_until <= ?) order by received_at",
+        `select id from desk_items where ${UNFINISHED} and (lease_until is null or lease_until <= ?) order by received_at`,
         [at],
       ),
     );
@@ -549,7 +918,7 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     return done;
   }
 
-  return { accept, advance, resume };
+  return { accept, advance, resume, resolve };
 }
 
 /** The reference a desk item's held reply is filed under at its destination. */

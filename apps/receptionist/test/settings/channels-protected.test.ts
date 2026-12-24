@@ -62,6 +62,7 @@ describe('C4.18 settings: channels and notices.include_summary are not set aroun
     // `notices.include_summary`: a script cannot change it, with or without --yes.
     const refusal = /A person must confirm this in an interactive terminal; --yes does not apply\.\n$/;
     for (const argv of [
+      ['settings', 'set', 'studio', 'notices.include_brief', 'true', '--yes'],
       ['settings', 'set', 'studio', 'notices.include_summary', 'true'],
       ['settings', 'set', 'studio', 'notices.include_summary', 'true', '--yes'],
     ]) {

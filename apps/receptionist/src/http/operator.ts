@@ -47,6 +47,11 @@ export interface OperatorServerOptions {
    */
   recordings?: OperatorRouteMount;
   /**
+   * The live camera route (s20-camera-mirror): the latest copy of the character's meeting camera, from
+   * memory, to the operator UI's live view. Only with `api`, behind the token, and never on the public listener.
+   */
+  liveMedia?: OperatorRouteMount;
+  /**
    * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
    * `authorize` defaults to the tokens of this listener: the operator token, token records and browser
    * sessions, each with the scopes and receptionists of its record.
@@ -149,11 +154,13 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   const ui = opts.api === undefined ? undefined : opts.ui;
   const addressCheck = opts.api === undefined ? undefined : opts.addressCheck;
   const recordings = opts.api === undefined ? undefined : opts.recordings;
+  const liveMedia = opts.api === undefined ? undefined : opts.liveMedia;
   const open = [
     ...OPEN_ROUTES,
     ...(ui?.openRoutes ?? []),
     ...(addressCheck?.openRoutes ?? []),
     ...(recordings?.openRoutes ?? []),
+    ...(liveMedia?.openRoutes ?? []),
   ];
   openLists.set(server, open);
   registerHealthRoute(server, opts.version);
@@ -183,5 +190,6 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   ui?.register(server);
   addressCheck?.register(server);
   recordings?.register(server);
+  liveMedia?.register(server);
   return server;
 }
