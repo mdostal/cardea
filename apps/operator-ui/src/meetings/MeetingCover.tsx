@@ -3,14 +3,21 @@
 // protected setting changed in the terminal; here a meeting can only follow it, take notes, or ask for
 // cover where its role allows it, and the server's sentence says why when it does not.
 import { useCallback, useEffect, useId, useState } from 'react';
-import type { CoverMode, CoverView } from '../api/operations';
+import type { CoverMode, CoverSay, CoverView } from '../api/operations';
 import { useServices } from '../app/services';
+import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { refusal } from './text';
 
 type Choice = CoverMode | 'unset';
 
 const DOES: Record<CoverMode, string> = { notes: 'it takes notes only', cover: 'it covers for you' };
+
+/** What the card says once the operator told it ahead of time (s19-ask-first). */
+const SAID: Record<CoverSay, string> = {
+  late: 'It starts without asking you once somebody is there.',
+  wait: 'It waits for you and takes notes only.',
+};
 
 /** What the card says the meeting does, from the effective values. */
 export function coverText(cover: CoverView): string {
@@ -22,6 +29,7 @@ export function MeetingCover({ slug, id }: { slug: string; id: string }) {
   const { client } = useServices();
   const [cover, setCover] = useState<CoverView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState<CoverSay | null>(null);
   const [busy, setBusy] = useState(false);
   const field = useId();
 
@@ -52,6 +60,19 @@ export function MeetingCover({ slug, id }: { slug: string; id: string }) {
     setBusy(false);
   };
 
+  const say = async (word: CoverSay) => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const result = await client.call('meetings.cover.say', { slug, id, say: word });
+      if (result.kind === 'done') setSaid(result.data.say);
+    } catch (error) {
+      setProblem(refusal(error));
+    }
+    setBusy(false);
+  };
+
   if (cover === null) return null;
   const chosen: Choice = cover.mode_from === 'meeting' ? cover.mode : 'unset';
   return (
@@ -69,6 +90,17 @@ export function MeetingCover({ slug, id }: { slug: string; id: string }) {
         <option value="notes">Notes only</option>
         <option value="cover">Cover for me</option>
       </select>
+      {cover.mode === 'cover' ? (
+        <div className="row">
+          <Button variant="secondary" disabled={busy} onClick={() => void say('late')}>
+            I'm running late, start without me
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void say('wait')}>
+            Wait for me
+          </Button>
+        </div>
+      ) : null}
+      {said ? <StatusLine tone="ok">{SAID[said]}</StatusLine> : null}
       {problem ? <StatusLine tone="warn">{problem}</StatusLine> : null}
     </div>
   );
