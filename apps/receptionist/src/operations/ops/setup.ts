@@ -14,7 +14,7 @@ export const NOT_RECORDED = Object.freeze({ 'recording.audio_default': false });
 /** The flags every setup command takes, each mapped to its key in the answers document. No flag takes a protected value. */
 export const SETUP_OPTIONS: readonly CommandOptionSpec[] = [
   { flags: '--brand <name>', field: 'brand', description: 'the name callers hear' },
-  { flags: '--blurb <text>', field: 'blurb', description: 'one line on what the receptionist is for' },
+  { flags: '--blurb <text>', field: 'blurb', description: 'a note for yourself on what the receptionist is for' },
   { flags: '--type <type>', field: 'type', description: 'the kind of receptionist (default: the first type)' },
   { flags: '--record-audio', field: 'recording.audio_default', description: 'record call audio; callers are told' },
   { flags: '--no-record-audio', field: 'recording.audio_default', description: 'do not record call audio' },
@@ -35,6 +35,17 @@ export const setupNotes = {
   // A calendar chosen in the browser: the pending approval it became (D41). Never its link.
   calendar_approval: z.string().optional(),
   calendar_notes: z.array(z.string()).optional(),
+  // Every role made in this run and who does it, the main one first (PANT-3395).
+  roles: z
+    .array(
+      z.strictObject({
+        slug: z.string(),
+        role: z.string(),
+        assistants: z.array(z.string()),
+        key_commands: z.array(z.string()),
+      }),
+    )
+    .optional(),
 };
 
 /** The notes of a result, as output fields. */
@@ -46,6 +57,7 @@ export function notesOf(result: SetupNotes): {
   where_notes?: string[];
   calendar_approval?: string;
   calendar_notes?: string[];
+  roles?: { slug: string; role: string; assistants: string[]; key_commands: string[] }[];
 } {
   return {
     ...(result.unavailable ? { unavailable: [...result.unavailable] } : {}),
@@ -56,6 +68,16 @@ export function notesOf(result: SetupNotes): {
       ? {
           ...(result.calendar.approval === undefined ? {} : { calendar_approval: result.calendar.approval }),
           calendar_notes: [...result.calendar.lines],
+        }
+      : {}),
+    ...(result.made
+      ? {
+          roles: result.made.map(({ slug, role, assistants, keyCommands }) => ({
+            slug,
+            role,
+            assistants: [...assistants],
+            key_commands: [...keyCommands],
+          })),
         }
       : {}),
   };
@@ -71,7 +93,7 @@ export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequ
       via: ctx.via,
       // Approving a request from the API or MCP is not reading the review: it does not count as one.
       ...(ctx.confirmedVia !== undefined && ctx.requestedVia === undefined ? { confirmedVia: ctx.confirmedVia } : {}),
-      ...(ctx.approvalId === undefined ? {} : { approvedRole: true as const }),
+      ...(ctx.approvalId === undefined ? {} : { approved: true }),
     },
     // An approved request ran without the keys, which were never part of it.
     ...(ctx.approvalId === undefined ? {} : { keysLater: true }),

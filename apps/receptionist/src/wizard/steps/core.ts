@@ -9,9 +9,10 @@ import { isCarrierKey } from '../../phone/carrier-keys.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
 import { monthlyCostLine } from '../costs.js';
-import { optionWords } from '../options.js';
+import { optionWords, pickedOf } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
+import { roleSlugProblem } from './roles.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const IDENTITY_STEP_ID = 'identity';
@@ -70,27 +71,36 @@ export const ASKED_LATER: readonly string[] = Object.freeze(['tts', CHARACTER_CA
 /** D75. One boolean per section also works as a dotted answers-file key. */
 export const SETUP_CHOICES = [
   {
+    id: 'model',
+    title: 'The AI model',
+    capability: LLM_CAPABILITY,
+    // What a model is and what skipping costs (PANT-2746, f25, f32).
+    help: [
+      'The model is the AI your assistants think and talk with. Without one they cannot talk.',
+      'You can use one from a company such as Google, which needs a key and costs a little per talk.',
+      'Or run one on your own computer.',
+    ].join('\n'),
+  },
+  {
     id: 'phone',
-    title: 'Phone provider',
+    title: 'Phone',
     capability: NUMBERS_CAPABILITY,
-    help: 'Set up phone calls, or voice in a browser to try it out first.',
+    help: 'Get a phone number people can call, or talk by voice in your browser. You can do this later.',
   },
   {
     id: 'where',
     title: 'Where it runs',
-    capability: LLM_CAPABILITY,
-    // What a model is and what skipping costs (PANT-2746, f25, f32).
+    capability: MEMORY_CAPABILITY,
     help: [
-      'Where Cardea runs, and the model: the AI the receptionist thinks and talks with, online or on',
-      'your own computer. Skip, and Cardea runs on this computer with its built-in memory but has no',
-      'model, so it cannot talk with callers until you choose one later.',
+      'Which computer Cardea runs on, and where it keeps what it remembers.',
+      'Skip this and it runs on this computer and keeps its memory here.',
     ].join('\n'),
   },
   {
     id: 'integrations',
-    title: 'Integrations',
+    title: 'Calendar and other tools',
     capability: CALENDAR_CAPABILITY,
-    help: 'Connect a calendar, booking service or other available integrations.',
+    help: 'Connect your calendar, a booking service, email and other tools you use.',
   },
   {
     id: CHARACTER_CAPABILITY,
@@ -98,7 +108,7 @@ export const SETUP_CHOICES = [
     capability: CHARACTER_CAPABILITY,
     // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
     // did not know why a phone receptionist would have one).
-    help: 'Optional. A character gives the receptionist a name, a voice and a manner, made in another tool and brought in here. Without one it answers in a plain, neutral manner. Skip it if you are not sure; you can add one later.',
+    help: 'A character gives it a picture for video meetings and a voice of its own. You make one in another tool and bring it in here. Most people skip this.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
@@ -113,10 +123,16 @@ export const SKIPPED_BY_DEFAULT: readonly SetupChoice[] = ['phone', 'where'];
 
 /**
  * The header of a section. `phoneSetUp`: the answers set up a phone number, so "Where it runs" is suggested
- * set up, not skipped: skipped, it leaves the receptionist no model to talk with callers (PANT-3162).
+ * set up, not skipped: a phone line needs Cardea to start by itself (PANT-3162).
  */
-export function choiceHeader(choice: (typeof SETUP_CHOICES)[number], phoneSetUp = false): CoreWizardStep {
-  const skipSuggested = SKIPPED_BY_DEFAULT.includes(choice.id) && !(choice.id === 'where' && phoneSetUp);
+export function choiceHeader(
+  choice: (typeof SETUP_CHOICES)[number],
+  context: { phoneSetUp?: boolean; answers?: Answers } = {},
+): CoreWizardStep {
+  const skipSuggested =
+    SKIPPED_BY_DEFAULT.includes(choice.id) && !(choice.id === 'where' && context.phoneSetUp === true);
+  // Until PANT-3395 the model was part of "Where it runs": an answers file that skips that one skips both.
+  const skipDefault = choice.id === 'model' && context.answers?.['where.skip'] === true;
   return {
     id: `choice.${choice.id}`,
     title: choice.title,
@@ -127,7 +143,7 @@ export function choiceHeader(choice: (typeof SETUP_CHOICES)[number], phoneSetUp 
         label: 'Skip for now?',
         kind: 'boolean',
         required: true,
-        default: false,
+        default: skipDefault,
         ...(skipSuggested ? { suggested: true } : {}),
         labels: { yes: 'skip for now', no: 'set up now' },
       },
@@ -141,8 +157,9 @@ export function setupGroup(capability: string): SetupChoice {
     case NUMBERS_CAPABILITY:
     case VOICE_RUNTIME_CAPABILITY:
       return 'phone';
-    case MEMORY_CAPABILITY:
     case LLM_CAPABILITY:
+      return 'model';
+    case MEMORY_CAPABILITY:
     case 'stt':
     case 'tts':
       return 'where';
@@ -155,17 +172,17 @@ export function setupGroup(capability: string): SetupChoice {
 
 /**
  * The integrations the checklist lists first (PANT-3161): a calendar, booking and email. Every other one
- * (translation, meeting notes, sales outreach, contact book) is under "More integrations", closed by default.
+ * (translation, meeting notes, sales outreach, contact book) is under "More tools", closed by default.
  */
 export const MAIN_INTEGRATIONS: readonly string[] = Object.freeze([CALENDAR_CAPABILITY, 'booking', 'email']);
 
 /**
  * The stack pieces (D75) a main choice asks while it is set up: the voice runtime with the phone, the
- * model and memory with where it runs. Every other piece is asked by "How it is built".
+ * model in its own section and memory with where it runs. Every other piece is asked by "How it is built".
  */
 export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.freeze({
   [VOICE_RUNTIME_CAPABILITY]: 'phone',
-  [LLM_CAPABILITY]: 'where',
+  [LLM_CAPABILITY]: 'model',
   [MEMORY_CAPABILITY]: 'where',
 });
 
@@ -224,38 +241,34 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
  * a terminal command slowed 13 of 19 simulated personas, most of them in the browser.
  */
 export const SHORT_NAME_HELP =
-  'Filled in from the name; most people keep it. Cardea uses it to tell your receptionists apart, in its settings and in its files on this machine. You can change it: lowercase letters, digits and "-".';
+  'Cardea uses it to tell things apart in its settings and files. We fill it in from the name, and most people keep it. Lowercase letters, digits and "-" only.';
 
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
-  title: 'Your receptionist',
+  title: 'Who do they answer for?',
   // The name callers hear comes first; the short name for commands (the slug) follows it, filled in
   // from that name (persona simulation, PANT-2702 f03: "slug" stopped two personas in three, then
   // turning the name into lowercase with dashes did; PANT-2741).
-  help: [
-    'First the name callers hear, usually your business name.',
-    'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
-    'Last, if you like, one line on what the receptionist is for: a note kept with it so you can tell your',
-    'receptionists apart. Callers do not hear it.',
-  ].join('\n'),
+  help: 'Your business name, or your own name. People hear it when they get in touch.',
   fields: [
-    { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
+    { name: BRAND_KEY, label: 'Business or personal name', kind: 'text', required: true },
     {
       name: SLUG_KEY,
-      label: 'Short name for commands',
+      label: 'Short name',
       kind: 'text',
       required: true,
       help: SHORT_NAME_HELP,
       suggestedFrom: BRAND_KEY,
     },
-    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false },
+    // A note to tell receptionists apart. The roles say that now (PANT-3395), so only a script gives it.
+    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false, silent: true, default: '' },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
   check(answers) {
     const problems = [
       [SLUG_KEY, firstIssue(slugField.safeParse(answers[SLUG_KEY]))],
       [BRAND_KEY, firstIssue(brandField.safeParse(answers[BRAND_KEY]))],
-      [BLURB_KEY, firstIssue(blurbField.safeParse(answers[BLURB_KEY]))],
+      [BLURB_KEY, firstIssue(blurbField.safeParse(answers[BLURB_KEY] ?? ''))],
     ].flatMap(([key, problem]) => (problem === undefined ? [] : [`${key}: ${problem}`]));
     return problems.length === 0 ? undefined : problems.join('; ');
   },
@@ -269,10 +282,13 @@ export const IDENTITY_STEP: CoreWizardStep = {
  */
 export function identityStep(answers: Answers, taken: readonly string[] = []): CoreWizardStep {
   const suggested = suggestShortName(answers[BRAND_KEY], taken);
-  if (suggested === undefined) return IDENTITY_STEP;
   return {
     ...IDENTITY_STEP,
-    fields: IDENTITY_STEP.fields.map((field) => (field.name === SLUG_KEY ? { ...field, suggested } : field)),
+    fields: IDENTITY_STEP.fields.map((field) =>
+      field.name === SLUG_KEY && suggested !== undefined ? { ...field, suggested } : field,
+    ),
+    // Every other role of the run is made under a short name of its own (steps/roles.ts).
+    check: (given) => IDENTITY_STEP.check?.(given) ?? roleSlugProblem(given, taken),
   };
 }
 
@@ -280,8 +296,8 @@ export function identityStep(answers: Answers, taken: readonly string[] = []): C
 // personas hesitated between the types when they were listed by level (PANT-2702, f02).
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
-  title: 'What kind of receptionist',
-  help: 'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
+  title: 'How much may it do on calls?',
+  help: 'You can try it first. It answers no one on its own until you switch that on after setup.',
   fields: [
     {
       name: TYPE_KEY,
@@ -296,20 +312,20 @@ export const TYPE_STEP: CoreWizardStep = {
 
 export const REVIEW_STEP: CoreWizardStep = {
   id: REVIEW_STEP_ID,
-  title: 'Review',
-  help: 'What will be created. Nothing is written before you confirm.',
+  title: 'Check your answers',
+  help: 'This is what will be made. Nothing is saved until you confirm.',
   fields: [],
 };
 
 export const APPLY_STEP: CoreWizardStep = {
   id: APPLY_STEP_ID,
-  title: 'Create the receptionist',
+  title: 'Make it',
   fields: [],
 };
 
 export const VERIFY_STEP: CoreWizardStep = {
   id: VERIFY_STEP_ID,
-  title: 'Check the result',
+  title: 'Check that it works',
   fields: [],
 };
 
@@ -379,6 +395,8 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
   const rows = steps.find((step) => step.stack !== undefined)?.stack;
   if (rows === undefined) return [];
   const how = answers['stack.recommended'] === false ? 'chosen piece by piece' : 'the recommended set';
+  // Making it now and talking first asked nothing about the parts, so the review does not list them (PANT-3395).
+  if (answers['talk.first'] === true && answers['stack.recommended'] !== false) return [`How it is built: ${how}`];
   return [
     `How it is built: ${how}`,
     ...rows.map(stackRowLine),
@@ -393,12 +411,16 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
  * gives it at a terminal (D41: a key is only ever typed there). A carrier key left for later
  * (PANT-2743) also says how the phone is finished.
  */
+/** A model's key that may stay empty: a model on your own computer usually has none (PANT-3395). */
+export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required'>): boolean =>
+  field.kind === 'secret' && !field.required && capabilityOf(field.name) === LLM_CAPABILITY;
+
 function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: string) => string): string[] {
   const missing = steps
     .filter((step) => !step.skipField)
     .flatMap((step) => step.fields)
     .filter((field) => {
-      if (field.kind !== 'secret') return false;
+      if (field.kind !== 'secret' || isOptionalKey(field)) return false;
       const value = answers[field.name];
       if (value === SECRET_LATER) return field.later !== undefined;
       return field.silent !== true && (value === undefined || value === '');
@@ -440,6 +462,8 @@ export const KEYS_SECTION_TITLE = 'Keys still needed';
 export const STACK_SECTION_TITLE = 'How it is built';
 /** The review's last card, in a full setup: what it costs a month (PANT-3164). Its line says what it is. */
 export const COST_SECTION_TITLE = 'What it costs';
+/** The browser review's last card: what the terminal prints under its review (PANT-3395). */
+export const NOTES_SECTION_TITLE = 'Good to know';
 /** Cards whose first line already names them: the terminal does not print their titles as well. */
 const SELF_NAMED: ReadonlySet<string> = new Set([KEYS_SECTION_TITLE, STACK_SECTION_TITLE, COST_SECTION_TITLE]);
 
@@ -457,6 +481,8 @@ function decided(field: PlanField, value: AnswerValue | undefined): boolean {
   if (field.name.startsWith('adapters.') && value === 'none') return false;
   // Meet's own captions are what a receptionist starts with; Google listening costs money and sends audio, so it is read back.
   if (field.name === 'meetings.hearing' && value === 'captions') return false;
+  // "Add another assistant" and "talk to it first" steer the wizard; they are not part of what is made.
+  if (/^assistant\.\d+\.more$/.test(field.name) || field.name === 'talk.first') return false;
   return field.silent !== true || field.default === undefined || String(value) !== String(field.default);
 }
 
@@ -480,6 +506,10 @@ export function reviewSections(
       : (titles.get(value) ?? TYPE_PRESETS.find((preset) => preset.id === value)?.title ?? value);
   const shown = (field: PlanField, value: AnswerValue): string => {
     if (typeof value === 'boolean') return (value ? field.labels?.yes : field.labels?.no) ?? (value ? 'yes' : 'no');
+    if (field.kind === 'multi')
+      return pickedOf(value)
+        .map((id) => field.options?.find((option) => option.value === id)?.label ?? id)
+        .join(', ');
     if (field.kind !== 'choice') return String(value);
     return (
       optionWords(field.name, String(value))?.label ??

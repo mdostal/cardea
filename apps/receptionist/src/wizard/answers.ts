@@ -45,7 +45,7 @@ import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
-import { ASSISTANT_MODE_KEY, roleSteps } from './steps/roles.js';
+import { normalizeRoleAnswers, roleAnswerFields } from './steps/roles.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
@@ -58,6 +58,7 @@ import {
   stackHeader,
 } from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
+import { TALK_FIRST_STEP } from './steps/talk-first.js';
 import { isTokenShaped } from './token-shape.js';
 
 export { isTokenShaped };
@@ -113,7 +114,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     joinMeetingsStep(false),
     IDENTITY_STEP,
     TYPE_STEP,
-    ...roleSteps({ [ASSISTANT_MODE_KEY]: 'shared' }),
+    TALK_FIRST_STEP,
     ...SETUP_CHOICES.map((choice) => choiceHeader(choice)),
     stackHeader([]),
     STORAGE_STEP,
@@ -135,6 +136,8 @@ function knownFields(registry: Registry): Map<string, PlanField> {
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
+  // The assistants and roles, and the keys older files name them by (PANT-3395).
+  for (const field of roleAnswerFields()) fields.set(field.name, field);
   // Protected values always go to the local secrets file: `secrets` is not a choice setup offers.
   for (const capability of registry.capabilities.filter(isSetupCapability)) {
     const adapters = setupAdapters(registry, capability);
@@ -236,8 +239,10 @@ export function parseAnswers(
   // `stack: recommended` and per-piece `stack.<piece>` keys become the wizard's own answers.
   const stack = normalizeStackAnswers(answers);
   if (!stack.ok) throw new AnswersFileError(source, stack.reason, { field: STACK_KEY });
+  const roles = normalizeRoleAnswers(stack.answers);
+  if (!roles.ok) throw new AnswersFileError(source, roles.reason);
   for (const key of Object.keys(answers)) delete answers[key];
-  Object.assign(answers, stack.answers);
+  Object.assign(answers, roles.answers);
 
   const secrets = new Map<string, Secret>();
   for (const { key, value, position } of references) {

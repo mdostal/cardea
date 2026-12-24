@@ -31,7 +31,7 @@ import {
   setupHome,
   snapshot,
 } from './setup-support.js';
-import { ROLE_DEFAULTS, scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
+import { MODEL_DEFAULTS, ROLE_DEFAULTS, scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 // Distinctive and not shaped like any provider's key, so the repository scan stays clean.
 const TYPED = 'sentinel-typed-7f3a9c2e-never-shown';
@@ -67,6 +67,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       slug: 'studio',
       brand: 'Example Studio',
       blurb: 'Design consulting.',
+      'model.skip': true,
       'phone.skip': false,
       'reach.phone': false,
       'adapters.numbers': 'numbers.alpha',
@@ -315,6 +316,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         ...plainAnswers('studio'),
         type: 'incoming-calls',
         ...ROLE_DEFAULTS,
+        ...MODEL_DEFAULTS,
         'phone.skip': false,
         'where.skip': false,
         ...WHERE_DEFAULTS,

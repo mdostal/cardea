@@ -84,6 +84,13 @@ export function choiceOption(fieldName: string, value: string, recommended?: str
   return option;
 }
 
+/** The ids of a `multi` answer (PANT-3395): comma-separated text, each id once, in the order given. */
+export function pickedOf(value: unknown): string[] {
+  if (typeof value !== 'string') return [];
+  const ids = value.split(',').map((id) => id.trim());
+  return [...new Set(ids.filter((id) => id !== ''))];
+}
+
 /** The options of a choice field, in the order of its choices. */
 export function choiceOptions(
   field: { name: string; choices?: readonly string[] },
@@ -113,14 +120,19 @@ export function optionLabel(fieldName: string, value: string): string {
 }
 
 /**
- * Gives every `choice` field that has none its options. A field whose options were set where it was
+ * Gives every `choice` and `multi` field that has none its options. A field whose options were set where it was
  * made (an adapter choice, which marks the recommended one) keeps them.
  */
 export function labelChoices(
   fields: { name: string; kind: string; choices?: readonly string[]; options?: ChoiceOption[] }[],
 ): void {
   for (const field of fields) {
-    if (field.kind !== 'choice' || field.options !== undefined || field.choices === undefined) continue;
+    if (
+      (field.kind !== 'choice' && field.kind !== 'multi') ||
+      field.options !== undefined ||
+      field.choices === undefined
+    )
+      continue;
     field.options = choiceOptions(field);
   }
 }

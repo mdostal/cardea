@@ -29,17 +29,17 @@ export function accountsStep(ask?: AccountsAsk): CoreWizardStep {
   const kept = ask?.rules;
   return {
     id: ACCOUNTS_STEP_ID,
-    title: 'Caller account records',
+    title: "What may it read from a caller's account?",
     help: [
-      'An internal call centre can answer a caller from their own account records stored in the chosen memory adapter.',
-      'When the phone company vouches for the number, it vouches for the calling number, not for who is holding the phone: list only keys you would give to anyone calling from that number.',
+      'It can answer a caller from their own account records, such as an order number. List only the parts it may read.',
+      'The phone company confirms the calling number, not who is holding the phone. List only what you would tell anyone calling from that number.',
       VERIFIED_FLOOR_NOTE,
-      'Load records with cardea memory account set or cardea memory account import.',
+      'To add records: cardea memory account set, or cardea memory account import.',
     ].join('\n'),
     fields: [
       {
         name: ACCOUNTS_MIN_ASSURANCE_KEY,
-        label: 'Minimum caller assurance',
+        label: 'How sure must it be of who is calling?',
         kind: 'choice',
         required: true,
         choices: [...ACCOUNT_ASSURANCES],
@@ -47,7 +47,7 @@ export function accountsStep(ask?: AccountsAsk): CoreWizardStep {
       },
       {
         name: ACCOUNTS_KEYS_KEY,
-        label: 'Allowed account keys (comma-separated, up to 20, or none)',
+        label: 'Parts it may read, with commas between them (up to 20, or none)',
         kind: 'text',
         required: false,
         default: kept && kept.keys.length > 0 ? kept.keys.join(', ') : 'none',

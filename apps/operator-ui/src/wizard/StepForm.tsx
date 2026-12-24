@@ -10,6 +10,7 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { Field } from './Field';
 import { HeldSecret } from './HeldSecret';
+import { PickGrid } from './PickGrid';
 import { waitsForProtectedValue } from './protected-values';
 import { SecretHandOff } from './SecretHandOff';
 import { StackList } from './StackList';
@@ -33,7 +34,7 @@ export interface StepFormProps {
   busy?: boolean;
 }
 
-/** Unwrap terminal prose while retaining paragraph and list boundaries. */
+/** Unwrap terminal prose; a line that ends a sentence stays a line of its own, as do paragraphs and lists. */
 function browserHelp(text: string, slug: string | boolean | undefined) {
   return text
     .replaceAll('`', '')
@@ -41,7 +42,7 @@ function browserHelp(text: string, slug: string | boolean | undefined) {
     .replace(/Press Enter for /gi, 'Choose ')
     .replace(/Press Enter to leave a line out/gi, 'Leave a line blank to omit it')
     .replace(/Press Enter to/gi, 'Choose No to')
-    .replace(/([^\n])\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
+    .replace(/([^\n])(?<![.!?:]["”)]?)\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
 }
 
 export function StepForm({
@@ -78,6 +79,8 @@ export function StepForm({
   // piece is the expert path (PANT-3162, walkthrough #12).
   const recommendedFirst = step.stack !== undefined && step.skipField !== undefined;
 
+  const inGrid = new Set((step.grid?.rows ?? []).flatMap((row) => [row.pick, row.usual]));
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onNext(recommendedFirst ? true : undefined);
@@ -92,8 +95,9 @@ export function StepForm({
         </p>
       ) : null}
       {step.stack ? <StackList rows={step.stack} /> : null}
+      {step.grid ? <PickGrid step={step} answers={answers} onChange={onChange} problemOf={problemOf} /> : null}
       {step.fields.map((field) => {
-        if (field.silent || field.name === step.skipField) return null;
+        if (field.silent || field.name === step.skipField || inGrid.has(field.name)) return null;
         if (field.kind === 'secret') {
           const held = protectedValues.find((value) => value.field === field.name);
           if (held?.held_for_approval && onHeldChange) {

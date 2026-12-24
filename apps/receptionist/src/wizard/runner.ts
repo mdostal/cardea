@@ -39,7 +39,7 @@ import {
   reviewLines,
   SLUG_KEY,
 } from './steps/core.js';
-import type { RolesOnFile } from './steps/roles.js';
+import { normalizeRoleAnswers, type RolesOnFile } from './steps/roles.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -79,7 +79,7 @@ export interface WizardPrompter {
   say(lines: readonly string[]): void;
   /** Shows why the last answers were not taken. */
   problem(lines: readonly string[]): void;
-  /** Asks one `text`, `choice` or `boolean` field. `validate` returns why a value is not usable. */
+  /** Asks one `text`, `choice`, `multi` or `boolean` field. `validate` returns why a value is not usable. */
   ask(field: PlanField, validate: (value: string | boolean) => string | undefined): Promise<string | boolean>;
   /** Asks one `secret` field without showing it. `undefined` means it was left empty. */
   askSecret(field: PlanField): Promise<Secret | undefined>;
@@ -188,10 +188,11 @@ function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
 
 /**
  * The field as the plan has it now: a suggestion made from an earlier answer of the same step (the
- * short name from the name callers hear) is only there once that answer is given.
+ * short name from the name callers hear) is only there once that answer is given, and so are choices
+ * that depend on one (the usual assistant among those ticked).
  */
 function currentField(opts: WizardRunOptions, stepId: string, field: PlanField, answers: Answers): PlanField {
-  if (field.suggestedFrom === undefined) return field;
+  if (field.suggestedFrom === undefined && field.dependsOn === undefined) return field;
   const step = planFor(opts, answers).steps.find((candidate) => candidate.id === stepId);
   return step?.fields.find((candidate) => candidate.name === field.name) ?? field;
 }
@@ -377,7 +378,8 @@ async function askStep(
   for (;;) {
     // One account's keys go together: once one is left for later, the others of the step wait with it.
     let later = false;
-    for (const field of step.fields) {
+    for (const planned of step.fields) {
+      const field = currentField(opts, step.id, planned, answers);
       // An answer given beforehand (a flag) stands when it is usable; a silent field is never asked.
       if (answers[field.name] !== undefined && fieldProblem(field, answers[field.name]) === undefined) continue;
       if (field.silent === true) {
@@ -408,8 +410,7 @@ async function askStep(
         );
         answers[field.name] = list[choices.indexOf(String(pick))]?.id ?? '';
       } else {
-        const asked = currentField(opts, step.id, field, answers);
-        answers[field.name] = await prompter.ask(asked, (value) => fieldProblem(asked, value));
+        answers[field.name] = await prompter.ask(field, (value) => fieldProblem(field, value));
       }
     }
     const problems = problemsFor(opts, step.id, answers);
@@ -496,7 +497,10 @@ export async function runWizard(given: WizardRunOptions): Promise<WizardRunResul
   // `stack: recommended` and per-piece `stack.<piece>` answers, from any caller, become the plan's own keys.
   const stack = normalizeStackAnswers(given.answers ?? {});
   if (!stack.ok) return { ok: false, reason: `${stack.reason} Nothing was created.` };
-  const opts: WizardRunOptions = { ...given, answers: stack.answers };
+  // So do the role answers of older files (PANT-3395).
+  const roles = normalizeRoleAnswers(stack.answers);
+  if (!roles.ok) return { ok: false, reason: `${roles.reason} Nothing was created.` };
+  const opts: WizardRunOptions = { ...given, answers: roles.answers };
   if (opts.scripted) return runScripted(opts);
   if (opts.prompter === undefined) throw new Error('runWizard: an interactive run needs a prompter');
   try {

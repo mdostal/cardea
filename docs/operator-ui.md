@@ -112,7 +112,7 @@ a computer, and a link to the install page. "Not now" puts it away in that brows
 The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
 offer into a "Add the Cardea app" button. Browsers install apps and allow notifications only in a secure
 context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
-install. For a phone, choose **Your phone** under **Where it runs** in setup.
+install. For a phone, choose **See Cardea on your phone** under **Where it runs** in setup.
 Use Tailscale or your own private HTTPS address with a certificate your phone trusts.
 Over plain http the page says so, shows no install button, and everything else works,
 including the in-page alert.

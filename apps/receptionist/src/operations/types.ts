@@ -90,6 +90,20 @@ export interface SetupNotes {
    * link it was given is never in here.
    */
   calendar?: CalendarSetupNote;
+  /** Every role this run made and who does it, the main one first; set when it is more than one, or named assistants. */
+  made?: readonly MadeRole[];
+}
+
+/** One role a setup run made (PANT-3395). */
+export interface MadeRole {
+  /** The receptionist's short name. */
+  slug: Slug;
+  /** What it does, in the wizard's words, for example "Front desk". */
+  role: string;
+  /** The usual assistant's name first, then the others that may do it; empty when it answers under its own name. */
+  assistants: readonly string[];
+  /** The terminal commands that give the keys it still needs, each once. */
+  keyCommands: readonly string[];
 }
 
 /**
@@ -179,12 +193,8 @@ export interface SetupBy {
   actor: AuditActor;
   via: OperationVia;
   confirmedVia?: ConfirmedVia;
-  /**
-   * This very setup was asked for from a browser, the API or MCP and a person approved it at the terminal
-   * (`cardea approve`, D41), with the role in the words they approved. It counts for the role's audience,
-   * knowledge and pairing, and for nothing else.
-   */
-  approvedRole?: true;
+  /** True when a person approved this very request at the terminal, with its summary in front of them (D41). */
+  approved?: boolean;
 }
 
 export interface SetupRequest {
@@ -1146,7 +1156,10 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   approvalRequiredWhen?: (input: z.infer<I>, check?: ApprovalCheck) => boolean | Promise<boolean>;
   /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
   approvalRequiredWhenLabel?: string;
-  /** What a person approves, in plain words, for an operation with no `confirm`; undefined for the usual line. */
+  /**
+   * What the pending approval says it does, in place of "Run <name> on <slug>"; undefined for that usual line.
+   * One line, control characters escaped.
+   */
   approvalSummary?: (input: z.infer<I>, check?: ApprovalCheck) => string | undefined | Promise<string | undefined>;
   /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */
   outputByteCap?: number;

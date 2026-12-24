@@ -108,12 +108,12 @@ describe('PANT-2703 Skip to review', () => {
     await user.click(screen.getByRole('button', { name: 'Skip to review' }));
     expect(await screen.findByText('Consent and retention reminder')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Skip to review' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Create the receptionist' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
     for (const call of calls.filter((entry) => entry.name === 'wizard.next'))
       expect((call.input as { answers: WizardAnswers }).answers).not.toHaveProperty('record');
     await user.click(screen.getByRole('radio', { name: 'No' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByRole('button', { name: 'Create the receptionist' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Create' })).toBeTruthy();
     expect(screen.getByText('type: calls')).toBeTruthy();
 
     // Each step was sent once, with exactly what Next or "Skip for now" would have sent.
@@ -169,7 +169,7 @@ describe('PANT-2703 Skip to review', () => {
     await user.click(screen.getByRole('button', { name: 'Skip to review' }));
     expect((await screen.findByRole('alert')).textContent).toBe('brand: has no answer');
     expect(screen.getByRole('heading', { level: 2, name: 'Your receptionist' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Create the receptionist' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
   });
 
   it('stops at a step that waits for a protected value, which only a terminal gives', async () => {

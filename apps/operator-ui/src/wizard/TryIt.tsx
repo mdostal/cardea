@@ -157,6 +157,7 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
           <label htmlFor="try-text">What you say{suggested ? ` (try "${suggested}")` : ''}</label>
           <input
             id="try-text"
+            className="field"
             type="text"
             autoComplete="off"
             maxLength={2000}
