@@ -30,6 +30,7 @@ describe('UI.30 route inventory', () => {
         .sort((a, b) => a.url.localeCompare(b.url)),
       { method: 'GET', url: '/api/v1/status' },
       { method: 'POST', url: '/api/v1/ui/approval' },
+      { method: 'POST', url: '/api/v1/ui/flayr' },
       { method: 'POST', url: '/api/v1/ui/joiner-sign-in' },
       { method: 'POST', url: '/api/v1/ui/model' },
       { method: 'POST', url: '/api/v1/ui/session' },

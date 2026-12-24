@@ -1,7 +1,12 @@
 id: s20-give-to-assistant
 epic: cardea-s20-live-picture-and-characters
 title: 'Give a character to an assistant from the UI, with a side-by-side preview and an approval'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/assistants/give-character.test.ts
+- apps/operator-ui/test/screens/give-character.test.tsx
+- apps/operator-ui/test/contract/browser-access.test.ts
+- apps/operator-ui/test/contract/opening-line.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

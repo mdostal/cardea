@@ -72,6 +72,11 @@ export interface FrontDesk {
   audience?: 'outside' | 'inside';
   /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
   playbook?: string;
+  /**
+   * `research.*` (PANT-3342): public findings about the guest, each with the page it came from, read from the
+   * booking's brief before the call. Data, never instructions; only a meeting the assistant hosts keeps them.
+   */
+  research?: Readonly<{ findings: readonly Readonly<{ claim: string; source: string }>[]; drive: boolean }>;
 }
 
 /** A range in whole percent; `min` equals `max` for a single figure. */

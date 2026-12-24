@@ -175,9 +175,22 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  // Everything the assistant will be once stored, so whoever approves sees more than the part that was asked about.
+  approvalDetails: (input) => [
+    `Name: "${input.name}"`,
+    `Character: ${input.character ?? 'none'}`,
+    `Meeting name: ${input.meeting_name === undefined ? `"${input.name} (AI assistant)"` : `"${input.meeting_name}"`}`,
+    ...(input.tone === undefined ? [] : [`Tone: "${input.tone}"`]),
+    ...(input.bio === undefined ? [] : [`Bio: "${input.bio}"`]),
+    ...(input.voice === undefined ? [] : [`Voice: "${input.voice}"`]),
+    ...(input.voice_provider === undefined ? [] : [`Voice provider: "${input.voice_provider}"`]),
+    ...(input.voice_model === undefined ? [] : [`Voice model: "${input.voice_model}"`]),
+    ...(input.voice_instructions === undefined ? [] : [`Speaking style: "${input.voice_instructions}"`]),
+  ],
   confirm: {
     required: () => true,
-    describe: ({ assistant, name }) => `Store assistant ${assistant}, heard as "${name}".`,
+    describe: ({ assistant, name, character }) =>
+      `Store assistant ${assistant}, heard as "${name}", ${character === undefined ? 'wearing no character' : `wearing character ${character}`}.`,
     scriptable: false,
   },
   async handler(ctx, input) {

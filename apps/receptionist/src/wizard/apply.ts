@@ -32,6 +32,7 @@ import {
   type AdapterDescriptor,
   type Answers,
   assertSecretValue,
+  INSTALL_SCOPE,
   parseSecretKey,
   type Registry,
   Secret,
@@ -69,6 +70,7 @@ import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, MadeRole, SetupBy } from '../operations/types.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { saveInstallStorage } from '../settings/install.js';
+import { researchForTemplate } from '../settings/research.js';
 import {
   type AdapterChoice,
   type InvitationsChoice,
@@ -313,7 +315,8 @@ function adapterSetup(
     }
     let key: SecretKey;
     try {
-      key = secretKey(slug, adapter.id, name);
+      // One linked Flayr account per install (S20): its key is the install's, not this receptionist's.
+      key = secretKey(adapter.id === FLAYR ? INSTALL_SCOPE : slug, adapter.id, name);
       assertSecretValue(value.reveal());
     } catch {
       // The engine's message is not passed on: the rule is stated here, and never the value.
@@ -685,6 +688,8 @@ export function planSetup(
           audience: role.audience,
           ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }),
           ...(way === undefined ? {} : { way: { purpose: way.purpose, playbook: way.playbook } }),
+          // No research question in setup (PANT-3342): each role takes its template's research defaults.
+          research: researchForTemplate(role.template),
         },
       },
     },

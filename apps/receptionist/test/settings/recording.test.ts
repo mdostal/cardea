@@ -169,6 +169,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // channel reads the `channels` block. The start warning about a missing Chrome reads the `meetings` block.
     // The improvement loop (PANT-3316) reads and writes the `improve` and `persona` keys through its service in
     // core/call-improve.ts and its operations; operations/types.ts imports only the type of its history store.
+    // The install's Flayr account (PANT-3381) reads the install-wide `flayr.base_url` setting.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -178,6 +179,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .map((file) => relative(appSrc, file))
       .sort();
     expect(importers).toEqual([
+      join('character', 'flayr-account.ts'),
       join('cli', 'services.ts'),
       join('core', 'account-memory.ts'),
       join('core', 'adapters.ts'),
@@ -239,6 +241,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'readiness.ts'),
+      // One meeting's research override (PANT-3342) is checked against the `research` block's values.
+      join('meetings', 'research.ts'),
       join('meetings', 'rules.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
@@ -248,6 +252,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
       join('operations', 'ops', 'meetings-cover.ts'),
+      // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
+      join('operations', 'ops', 'meetings-research.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.
       join('operations', 'ops', 'scenario.ts'),
       join('operations', 'ops', 'settings.ts'),

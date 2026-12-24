@@ -7,6 +7,7 @@ import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
+import type { FindingUse } from '../meetings/findings.js';
 import type { CallScore } from './judge.js';
 import type { CallUsage } from './usage.js';
 
@@ -141,6 +142,8 @@ export interface CallRecordsAccess {
   /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
+  /** The public findings a meeting call had and where the assistant mentioned each (PANT-3342). */
+  research?(id: string): Promise<FindingUse[]>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
   /** The newest finished calls and meetings with their usage facts, newest first (PANT-2889). */

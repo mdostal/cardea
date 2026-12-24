@@ -3,18 +3,25 @@
 //
 // Match wearers by library id. Keep the accessible receptionist alias for scoped browser calls.
 // Names, manner and licence text are operator text: they come back under `untrusted` and are shown only as
-// text (D38, D47). Placing an image stays a pending approval (D41); giving a character to an assistant
-// is its own story (s20-give-to-assistant).
+// text (D38, D47). Placing an image stays a pending approval (D41).
+//
+// "Change" on an assistant and "Wear this" on a character open one chooser (PANT-3380): the assistant's meeting name
+// and opening line with the character it wears now and the new one, side by side. Confirming only asks:
+// `assistants.set` waits for `cardea approve` (or Approve here, D110), and a call in progress keeps its character.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
-import type { OperationOutput, Untrusted, UntrustedText as UntrustedValue } from '../api/operations';
+import { OperationError } from '../api/client';
+import type { OperationInput, OperationOutput, Untrusted, UntrustedText as UntrustedValue } from '../api/operations';
 import { untrustedAt } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
+import { FlayrAccount } from './FlayrAccount';
+import { openingLine } from './opening-line';
 
 type Gallery = OperationOutput<'character.gallery'>;
 type Show = OperationOutput<'character.show'>;
@@ -31,6 +38,11 @@ interface AssistantRow {
   character: string | null;
   voice: OwnVoice | null;
   roles: { role: string; audience: string; default: boolean }[];
+  /**
+   * What `assistants.set` stores for it now, sent back unchanged with a new character. Undefined when a field came
+   * back cut short: sending it would store it cut short.
+   */
+  stored?: OperationInput<'assistants.set'>;
 }
 
 interface CharacterRow {
@@ -51,17 +63,34 @@ function assistantRows(data: OperationOutput<'assistants.list'>, untrusted: Untr
   return data.assistants.map((a, i) => {
     const at = (field: string, value: unknown) => textAt(untrusted, `assistants[${i}].${field}`, value);
     const voice = at('voice.voice', a.voice?.voice);
-    return {
-      slug: a.slug,
-      name: at('name', a.name),
-      meetingName: at('meeting_name', a.meeting_name),
+    const name = at('name', a.name);
+    const kept = {
       tone: at('tone', a.tone),
       bio: at('bio', a.bio),
+      meeting_name: at('meeting_name', a.meeting_name),
+      voice,
+      voice_provider: at('voice.provider', a.voice?.provider),
+      voice_model: at('voice.model', a.voice?.model),
+      voice_instructions: at('voice.instructions', a.voice?.instructions),
+    };
+    const whole = name !== undefined && [name, ...Object.values(kept)].every((field) => field?.truncated !== true);
+    const stored = whole
+      ? {
+          assistant: a.slug,
+          name: name.text,
+          ...Object.fromEntries(Object.entries(kept).flatMap(([key, field]) => (field ? [[key, field.text]] : []))),
+        }
+      : undefined;
+    return {
+      slug: a.slug,
+      name,
+      meetingName: kept.meeting_name,
+      tone: kept.tone,
+      bio: kept.bio,
       character: a.character,
-      voice: voice
-        ? { assistant: a.slug, voice: voice.text, provider: at('voice.provider', a.voice?.provider)?.text ?? null }
-        : null,
+      voice: voice ? { assistant: a.slug, voice: voice.text, provider: kept.voice_provider?.text ?? null } : null,
       roles: a.roles,
+      stored,
     };
   });
 }
@@ -88,6 +117,7 @@ function useCharacters() {
   const { client } = useServices();
   const [assistants, setAssistants] = useState<AssistantRow[]>();
   const [characters, setCharacters] = useState<CharacterRow[]>();
+  const [brands, setBrands] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -97,6 +127,12 @@ function useCharacters() {
       if (listed.kind === 'done' && !signal.aborted) setAssistants(assistantRows(listed.data, listed.untrusted));
       const receptionists = await client.call('receptionist.list', {}, { signal });
       if (receptionists.kind !== 'done') return;
+      // Whom each receptionist answers for, said in its opening line.
+      const named = receptionists.data.receptionists.flatMap(({ slug }, i) => {
+        const brand = untrustedAt(receptionists.untrusted, `receptionists[${i}].brand`)?.text;
+        return brand ? [[slug, brand] as const] : [];
+      });
+      if (!signal.aborted) setBrands(Object.fromEntries(named));
       const rows: CharacterRow[] = [];
       for (const { slug } of receptionists.data.receptionists) {
         const shown = await client.call('character.show', { slug }, { signal });
@@ -117,7 +153,7 @@ function useCharacters() {
     });
     return () => controller.abort();
   }, [client]);
-  return { assistants, characters, problem };
+  return { assistants, characters, brands, problem };
 }
 
 export function Characters() {
@@ -126,7 +162,8 @@ export function Characters() {
 }
 
 function Overview() {
-  const { assistants, characters, problem } = useCharacters();
+  const { assistants, characters, brands, problem } = useCharacters();
+  const [choosing, setChoosing] = useState<{ assistant?: string; character?: string }>();
 
   return (
     <section className="stack">
@@ -162,6 +199,11 @@ function Overview() {
                 ) : (
                   <p className="muted">Wears no character</p>
                 )}
+                {characters && characters.length > 0 && (
+                  <Button variant="secondary" onClick={() => setChoosing({ assistant: a.slug })}>
+                    Change
+                  </Button>
+                )}
               </article>
             );
           })}
@@ -191,11 +233,189 @@ function Overview() {
                   Worn by: {wearers.length === 0 ? 'nobody' : wearers.map((a) => a.name?.text ?? a.slug).join(', ')}
                 </p>
                 <Consent show={c.show} untrusted={c.untrusted} />
+                {c.show.id && assistants && assistants.length > 0 && (
+                  <Button variant="secondary" onClick={() => setChoosing({ character: c.show.id ?? undefined })}>
+                    Wear this
+                  </Button>
+                )}
               </article>
             );
           })}
         </div>
       </section>
+      <FlayrAccount />
+      {choosing && assistants && characters && (
+        <GiveCharacter
+          key={`${choosing.assistant ?? ''}/${choosing.character ?? ''}`}
+          assistants={assistants}
+          characters={characters}
+          brands={brands}
+          initial={choosing}
+          onClose={() => setChoosing(undefined)}
+        />
+      )}
+    </section>
+  );
+}
+
+/** The name a character goes by, or the receptionist it was read through. */
+function characterName(c: CharacterRow): string {
+  return textAt(c.untrusted, 'name', c.show.name)?.text ?? c.slug;
+}
+
+/**
+ * Gives an assistant a character: the assistant's meeting name and opening line with the character it wears now
+ * and the chosen one side by side, then a request that waits for approval (PANT-3380).
+ */
+function GiveCharacter({
+  assistants,
+  characters,
+  brands,
+  initial,
+  onClose,
+}: {
+  assistants: AssistantRow[];
+  characters: CharacterRow[];
+  brands: Record<string, string>;
+  initial: { assistant?: string; character?: string };
+  onClose(): void;
+}) {
+  const { client } = useServices();
+  const [slug, setSlug] = useState(initial.assistant ?? assistants[0]?.slug);
+  const assistant = assistants.find((a) => a.slug === slug);
+  const [chosen, setChosen] = useState(
+    initial.character ?? characters.find((c) => c.show.id && c.show.id !== assistant?.character)?.show.id ?? undefined,
+  );
+  const [line, setLine] = useState<unknown>();
+  const [asked, setAsked] = useState<{ id: string; character: string }>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+
+  // The opening line is the one of the receptionist the assistant answers for by default.
+  const role = assistant && (assistant.roles.find((r) => r.default) ?? assistant.roles[0])?.role;
+  useEffect(() => {
+    setLine(undefined);
+    if (!role) return;
+    const controller = new AbortController();
+    client
+      .call('settings.show', { slug: role }, { signal: controller.signal })
+      .then((shown) => {
+        if (shown.kind === 'done' && !controller.signal.aborted)
+          setLine(shown.data.settings.find((row) => row.setting === 'meetings.opening_line')?.value ?? 'default');
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [client, role]);
+
+  const now = assistant?.character ? characters.find((c) => c.show.id === assistant.character) : undefined;
+  const next = characters.find((c) => c.show.id === chosen);
+  const name = assistant?.name?.text ?? assistant?.slug ?? '';
+  const meetingName = assistant?.meetingName?.text ?? `${name} (AI assistant)`;
+  const opening = role && line !== undefined ? openingLine(line, name, brands[role] ?? role) : undefined;
+
+  async function ask() {
+    if (!assistant?.stored || !next?.show.id) return;
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      const result = await client.call('assistants.set', { ...assistant.stored, character: next.show.id });
+      if (result.kind === 'pending_approval') setAsked({ id: result.approval.id, character: characterName(next) });
+      else onClose();
+    } catch (error) {
+      setProblem(error instanceof OperationError ? error.message : 'Could not ask for the change. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const side = (title: string, c: CharacterRow | undefined, fallback: string) => (
+    <article className="character-card stack" aria-label={title}>
+      <h3>{title}</h3>
+      {c && <Still slug={c.slug} image={idleImage(c.gallery)} />}
+      <p>Character: {c ? characterName(c) : fallback}</p>
+      <p>
+        Meeting name: <UntrustedText inline text={meetingName} source="operator" label="Meeting name" />
+      </p>
+      <p>
+        Opening line:{' '}
+        {opening ? (
+          <UntrustedText inline text={opening} source="operator" label="Opening line" />
+        ) : role ? (
+          'Loading…'
+        ) : (
+          'none, it holds no role and joins no meeting'
+        )}
+      </p>
+    </article>
+  );
+
+  return (
+    <section className="stack" aria-label="Give a character">
+      <h2>Give a character</h2>
+      <label>
+        Assistant{' '}
+        <select value={slug} disabled={busy || !!asked} onChange={(e) => setSlug(e.target.value)}>
+          {assistants.map((a) => (
+            <option key={a.slug} value={a.slug}>
+              {a.name?.text ?? a.slug}
+            </option>
+          ))}
+        </select>
+      </label>
+      <fieldset disabled={busy || !!asked}>
+        <legend>Character</legend>
+        {characters.flatMap((c) =>
+          c.show.id
+            ? [
+                <label key={c.show.id}>
+                  <input
+                    type="radio"
+                    name="character"
+                    value={c.show.id}
+                    checked={chosen === c.show.id}
+                    onChange={() => setChosen(c.show.id ?? undefined)}
+                  />{' '}
+                  {characterName(c)}
+                </label>,
+              ]
+            : [],
+        )}
+      </fieldset>
+      <div className="character-grid">
+        {side('Now', now, assistant?.character ?? 'none')}
+        {side('New', next, 'none chosen')}
+      </div>
+      <p className="muted">
+        The new character applies to calls and meetings that start after the change is approved. One in progress keeps
+        the character it started with.
+      </p>
+      {problem && <p role="alert">{problem}</p>}
+      {asked ? (
+        <div className="stack">
+          <p role="status">
+            Waiting for approval: {name} keeps {now ? characterName(now) : 'no character'} until {asked.character} is
+            approved.
+          </p>
+          <ApproveHere id={asked.id} label="character" onApproved={onClose} onRefused={onClose} />
+          <p className="muted">
+            At a terminal on the machine that runs Cardea: <code>cardea approve {asked.id}</code>
+          </p>
+        </div>
+      ) : !assistant?.stored ? (
+        <p className="muted">
+          This assistant's text is too long to send back from here. Give it a character at a terminal with cardea
+          assistants set.
+        </p>
+      ) : (
+        <div className="row">
+          <Button disabled={busy || !next || next.show.id === assistant.character} onClick={() => void ask()}>
+            {busy ? 'Asking…' : 'Ask for approval'}
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

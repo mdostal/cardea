@@ -203,7 +203,6 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.show',
       // Assistants (PANT-3333): the Roles and Characters screens read them but do not store or remove one.
       'assistants.remove',
-      'assistants.set',
       'booking.reschedule',
       'brief.refresh',
       'brief.show',
@@ -296,6 +295,8 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.joiners.sign_in',
       'meetings.joiners.status',
       'meetings.mode',
+      // One meeting's research override (PANT-3342) is on the CLI, API and MCP.
+      'meetings.research',
       'meetings.test_call',
       'meetings.test_call.correct',
       'meetings.test_call.result',
