@@ -7,6 +7,7 @@ import type { AdapterDescriptor, DoctorFinding, WizardStep } from '@cardea/conve
 import { z } from 'zod';
 import type { NumbersAdapter } from '../../../contracts/numbers.js';
 import { CARRIER_PRICES, PRICES_AS_OF, usd } from '../../prices.js';
+import { twilioGuide } from '../../provider-guides.js';
 import { createTwilioNumbers } from './adapter.js';
 import { createTwilioClient, type TwilioHttpClient } from './client.js';
 
@@ -142,6 +143,7 @@ export function numbersTwilioDescriptor(opts: NumbersTwilioOptions = {}): Adapte
         receptionistOnly: true,
       },
     ],
+    guide: twilioGuide,
     wizardSteps: [ACCOUNT_STEP, numberStep('twilio')],
     async doctor(ctx) {
       const findings: DoctorFinding[] = [];

@@ -1546,6 +1546,56 @@ textarea.field {
   flex: 1;
   min-width: 0;
 }
+/* The media column (s20-live-layout): beside the transcript when wide, above it and collapsed when narrow. */
+.conversation-body.stacked {
+  flex-direction: column;
+}
+.media-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(32%, 18rem);
+  flex: 0 0 auto;
+}
+.conversation-body.stacked .media-column {
+  width: 100%;
+}
+.media-column > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.media-column .character-panel {
+  width: 100%;
+}
+.media-box {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-2);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.media-room img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--color-raised);
+}
+.media-note,
+.media-people {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.media-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.media-voice .voice-level {
+  flex: 1;
+  min-width: 4rem;
+}
 .character-panel {
   position: relative;
   width: min(30%, 16rem);
@@ -1590,8 +1640,20 @@ textarea.field {
   font-size: 0.8rem;
   font-weight: 600;
 }
+.character-panel .character-source {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+/* A camera copy replaces the last one twice a second; only the drawing fades in. */
 @media (prefers-reduced-motion: no-preference) {
-  .character-panel img:last-of-type {
+  .character-panel[data-source="drawing"] img:last-of-type {
     animation: character-appear 120ms ease-out;
   }
 }

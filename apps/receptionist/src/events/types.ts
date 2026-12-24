@@ -169,6 +169,29 @@ export const EVENT_SCHEMAS = {
     data: z.strictObject({ state: z.enum(CHARACTER_STATES) }),
     untrusted: untrusted({}),
   },
+  /**
+   * Which live pictures and sound the operator's live view can show for this conversation
+   * (s20-camera-mirror). It carries no picture: the camera frame is read from the operator listener's
+   * camera route (`http/live-media.ts`) and never enters the event stream, the store or a log.
+   */
+  'media.available': {
+    data: z.strictObject({ camera: z.boolean(), room: z.boolean(), voice: z.boolean() }),
+    untrusted: untrusted({}),
+  },
+  /**
+   * A person in the meeting allowed their own video to be shown to the operator (s20-guest-allow), by
+   * chat or by voice, and how many people in the meeting have not allowed theirs after it. No picture;
+   * the name is the one Meet shows, outside text.
+   */
+  'room.allowed': {
+    data: z.strictObject({ via: z.enum(['chat', 'voice']), notAllowed: count() }),
+    untrusted: untrusted({ name: untrustedSchema('party') }),
+  },
+  /** That person stopped it again; their tile is a grey card from the next picture on. */
+  'room.stopped': {
+    data: z.strictObject({ via: z.enum(['chat', 'voice']), notAllowed: count() }),
+    untrusted: untrusted({ name: untrustedSchema('party') }),
+  },
   'session.started': {
     data: z.strictObject({
       contactId: eventId(),

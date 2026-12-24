@@ -53,6 +53,7 @@ describe('persona simulation fixes (S11.20)', () => {
       ['incoming-calls', 'Take messages and put chosen callers through'],
       ['full', 'Screen my calls'],
       ['internal-call-centre', 'Answer for a team'],
+      ['cautious-screener', 'Screen suspected scams'],
     ]);
     expect(options[0]?.about).toContain('Takes messages');
     expect(options[1]?.about).toContain('public knowledge');

@@ -1,5 +1,6 @@
 import type { AdapterDescriptor, Scope } from '@cardea/conversation';
 import { z } from 'zod';
+import { telnyxCallsGuide } from '../../provider-guides.js';
 import { type PlivoWiring, plivoChannel, settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgram } from '../phone-plivo/media.js';
 import { TELNYX_CODECS, TELNYX_TIER, TELNYX_TRANSFER, telnyx } from './protocol.js';
@@ -31,6 +32,7 @@ export function telnyxDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>):
       { kind: 'ws', method: 'GET', pathSuffix: 'media' },
     ],
     secrets: fields.map(({ name, label }) => ({ name, purpose: label, required: true, receptionistOnly: true })),
+    guide: telnyxCallsGuide,
     wizardSteps: [
       {
         id: 'calls',
