@@ -161,6 +161,7 @@ it('terminal shows Plivo prices before typed confirmation', async () => {
       brand: 'Example Studio',
       blurb: 'Design consulting.',
       'where.skip': false,
+      'where.models': 'hosted',
       'adapters.llm': 'llm.openai',
       'llm.openai.API_KEY': MODEL_KEY,
       'screening.fit_criteria': FIT_CRITERIA,

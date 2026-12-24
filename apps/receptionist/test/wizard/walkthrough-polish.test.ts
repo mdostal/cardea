@@ -21,6 +21,7 @@ const BROWSER_VOICE = {
   'voice_runtime.livekit.OPENAI_API_KEY': 'placeholder-speech-key',
   'voice_runtime.livekit.fetch_server': true,
   'where.skip': false,
+  'where.models': 'hosted',
   'adapters.llm': 'llm.google',
   'llm.google.API_KEY': 'placeholder-model-key',
 } satisfies Answers;

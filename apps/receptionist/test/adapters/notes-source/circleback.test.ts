@@ -63,6 +63,7 @@ async function setup() {
   const prompter = scriptedPrompter({
     ...IDENTITY,
     'where.skip': false,
+    'where.models': 'hosted',
     'adapters.llm': 'llm.example',
     // The picker sits under "More integrations" and opens only when its box is ticked.
     'integrations.more': true,

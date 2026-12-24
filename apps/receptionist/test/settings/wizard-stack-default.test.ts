@@ -30,6 +30,7 @@ it('S11.25 Enter at "How it is built" sets the recommended adapter of every piec
     'phone.skip': false,
     'reach.phone': false,
     'where.skip': false,
+    'where.models': 'hosted',
     'adapters.llm': 'llm.google',
     'llm.google.API_KEY': 'placeholder-model-key',
   });
