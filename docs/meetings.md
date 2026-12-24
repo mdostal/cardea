@@ -230,6 +230,8 @@ When the bot that takes your notes is kept out of a meeting, removed from it, or
 
 When you are late to a meeting of your own, the receptionist can take notes until you arrive, or cover for you: say who it is, that you are on your way, and keep the meeting going (s19). Taking notes is the default. Cover is chosen per role, and a meeting can follow its role or take notes only.
 
+After a meeting it covered, open the call record or use `cardea calls show` to see who hosted when, what people agreed and what still needs your decision. Times use the booking time zone, or the machine time zone if unset. If the model fails, the record still shows hosting times and pending questions. The summary stays private to the operator.
+
 ```bash
 cardea settings set studio meetings.cover.mode cover            # a person confirms at the prompt
 cardea settings set studio meetings.cover.after_minutes 3
