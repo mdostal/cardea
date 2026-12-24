@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-demo/
+dist-videos/
 build/
 # The operator UI's build tests (named by the ui-shell-tokens story) are source, not output.
 !/apps/operator-ui/test/build/

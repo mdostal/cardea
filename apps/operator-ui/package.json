@@ -18,7 +18,8 @@
     "ui:e2e": "node e2e/smoke.spec.ts",
     "ui:e2e:service": "vitest run --config e2e/vitest.config.ts e2e/real-service.e2e.ts e2e/pwa-install.e2e.ts",
     "ui:e2e:phone": "node e2e/run-phone-path.mjs",
-    "ui:e2e:demo": "node e2e/demo.spec.ts"
+    "ui:e2e:demo": "node e2e/demo.spec.ts",
+    "videos": "node e2e/record-videos.ts"
   },
   "dependencies": {
     "@microsoft/fetch-event-source": "2.0.1",

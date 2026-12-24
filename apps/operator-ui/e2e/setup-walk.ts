@@ -1,8 +1,8 @@
 // The setup path a person takes in the browser (PANT-3399), shared by the demo check
 // (`demo.spec.ts`) and the video recorder (`record-videos.ts`): type the name, a line on what it
-// is for and who is put through, take every other answer as offered, review and create. The same
-// walk runs on the demo and on the real wizard of `cardea setup browser`, so both show what a
-// person sees. Placeholder values only.
+// is for and who is put through, answer no phone number for now, take every other answer as
+// offered, review and create. The same walk runs on the demo and on the real wizard of
+// `cardea setup browser`, so both show what a person sees. Placeholder values only.
 import type { Page } from 'playwright-core';
 
 export const EXAMPLE = {
@@ -17,6 +17,13 @@ const TYPED: [RegExp, keyof typeof EXAMPLE][] = [
   [/^What it is for, in one line/, 'blurb'],
   [/^Who should be put through/, 'fit'],
 ];
+
+/**
+ * The choices made other than as offered, by field and option: the demo's script makes the same
+ * (`SCRIPTED` in `apps/receptionist/test/demo/demo-script.test.ts`). No phone number, which needs a
+ * carrier account.
+ */
+const CHOSEN: [string, string][] = [['reach.phone', 'not now']];
 
 export interface WalkOptions {
   /** A pause after each typed value and step, so a recording can be followed. */
@@ -48,6 +55,13 @@ export async function walkSetup(page: Page, options: WalkOptions = {}): Promise<
       const box = form.getByLabel(label);
       if ((await box.count()) === 1 && (await box.inputValue()) === '') {
         await box.pressSequentially(EXAMPLE[key], { delay: options.pauseMs ? 40 : 0 });
+        await pause();
+      }
+    }
+    for (const [field, option] of CHOSEN) {
+      const choice = form.locator(`fieldset[data-field="${field}"]`).getByRole('radio', { name: option, exact: true });
+      if ((await choice.count()) === 1 && !(await choice.isChecked())) {
+        await choice.check();
         await pause();
       }
     }
