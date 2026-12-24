@@ -63,18 +63,7 @@ describe('S12.03 one pairing model', () => {
     expect(list?.surfaces).toEqual({ cli: true, api: true, mcp: true });
     const keys = propertyNames(jsonSchema(list?.output as z.ZodType));
     expect([...keys].sort()).toEqual(
-      [
-        'created_at',
-        'device',
-        'expires_at',
-        'id',
-        'install',
-        'installed',
-        'push',
-        'receptionists',
-        'scopes',
-        'sessions',
-      ].sort(),
+      ['created_at', 'device', 'expires_at', 'id', 'installed', 'push', 'receptionists', 'scopes', 'sessions'].sort(),
     );
   });
 });

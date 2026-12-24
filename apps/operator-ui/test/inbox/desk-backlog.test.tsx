@@ -117,7 +117,8 @@ describe('S13.19 desk backlog in the Inbox', () => {
     const { container } = renderWithServices(<DeskBacklog />, fakeServices({ client }));
     await user.click(screen.getByRole('button', { name: 'Show desk backlog' }));
     await waitFor(() => expect(screen.getByText(DESK_INSTALL_ONLY)).toBeTruthy());
-    expect(DESK_INSTALL_ONLY).toContain('cardea ui pair --whole-install');
+    expect(DESK_INSTALL_ONLY).toContain('every receptionist');
+    expect(DESK_INSTALL_ONLY).not.toMatch(/--whole-install/);
     expect(container.querySelector('[data-desk-item]')).toBeNull();
     expect(container.querySelector('[data-desk-totals]')).toBeNull();
   });

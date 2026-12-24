@@ -26,31 +26,22 @@ export function registerCommands(program: Command): void {
       '--approve-joiner-sign-in <slug>',
       'Approve one hidden Google sign-in for this receptionist instead of pairing a device.',
     )
-    .option(
-      '--whole-install',
-      'also allow install-wide views (the desk backlog and its daily report); not with --receptionist',
-    )
     .option('--name <label>', 'a label for the device, shown in `ui sessions list`')
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
-    .action(
-      async (
-        flags: { receptionist?: string[]; wholeInstall?: boolean; name?: string; home?: string },
-        self: Command,
-      ) => {
-        const runtime = cliRuntimeOf(self);
-        try {
-          await runUiPair(flags, {
-            env: runtime.env,
-            isTerminal: runtime.isTerminal === true,
-            services: runtime.services,
-            write: runtime.stdout,
-          });
-        } catch (error) {
-          runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
-          runtime.setExitCode(1);
-        }
-      },
-    );
+    .action(async (flags: { receptionist?: string[]; name?: string; home?: string }, self: Command) => {
+      const runtime = cliRuntimeOf(self);
+      try {
+        await runUiPair(flags, {
+          env: runtime.env,
+          isTerminal: runtime.isTerminal === true,
+          services: runtime.services,
+          write: runtime.stdout,
+        });
+      } catch (error) {
+        runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
+        runtime.setExitCode(1);
+      }
+    });
   const sessions = ui.command('sessions').description('List or revoke browser sessions.');
   registerOperationCommand(sessions, uiSessionsListOperation, { name: 'list' });
   registerOperationCommand(sessions, uiSessionsRevokeOperation, {

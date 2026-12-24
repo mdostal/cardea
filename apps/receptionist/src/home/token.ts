@@ -251,11 +251,6 @@ export interface UiSession {
   installed: boolean;
   /** Whether the session holds a push subscription; never the subscription itself. */
   push: boolean;
-  /**
-   * Paired with `ui pair --whole-install` (S13.19): install-wide operations, such as the desk
-   * backlog, are allowed. False for every other session, including one paired to every receptionist.
-   */
-  install: boolean;
   createdAt: string;
   expiresAt: string;
 }
@@ -269,10 +264,9 @@ export interface UiPushSubscription {
   keys: { p256dh: string; auth: string };
 }
 
-interface UiSessionRecord extends Omit<UiSession, 'installed' | 'push' | 'install'> {
+interface UiSessionRecord extends Omit<UiSession, 'installed' | 'push'> {
   tokenHash: string;
   installed?: boolean;
-  install?: boolean;
   push?: UiPushSubscription;
 }
 
@@ -305,14 +299,8 @@ function isLive(session: { expiresAt: string }, now: Date): boolean {
   return Date.parse(session.expiresAt) > now.getTime();
 }
 
-function publicView({ tokenHash: _hash, installed, push, install, ...session }: UiSessionRecord): UiSession {
-  return {
-    ...session,
-    scopes: [...UI_SCOPES],
-    installed: installed === true,
-    push: push !== undefined,
-    install: install === true,
-  };
+function publicView({ tokenHash: _hash, installed, push, ...session }: UiSessionRecord): UiSession {
+  return { ...session, scopes: [...UI_SCOPES], installed: installed === true, push: push !== undefined };
 }
 
 /**
@@ -321,13 +309,7 @@ function publicView({ tokenHash: _hash, installed, push, install, ...session }: 
  */
 export function createUiSession(
   home: HomePath,
-  input: {
-    receptionists: readonly string[];
-    device: string;
-    remember: boolean;
-    installed?: boolean;
-    install?: boolean;
-  },
+  input: { receptionists: readonly string[]; device: string; remember: boolean; installed?: boolean },
   now: Date = new Date(),
 ): { token: string; session: UiSession } {
   if (!UI_DEVICE_LABEL.test(input.device)) throw new Error('The device label must be 1 to 64 printable characters.');
@@ -339,7 +321,6 @@ export function createUiSession(
     receptionists: [...input.receptionists],
     device: input.device,
     ...(input.installed === true ? { installed: true } : {}),
-    ...(input.install === true ? { install: true } : {}),
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + (input.remember ? UI_REMEMBER_MS : UI_SESSION_MS)).toISOString(),
   };

@@ -232,10 +232,8 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
 
 - **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
   `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
-  limits the receptionists; `--name <label>` names the device; `--whole-install`, never with
-  `--receptionist`, also lets the device read install-wide views such as the desk backlog and its
-  daily report on the Inbox page, S13.19, which every other session is refused, counts included); it
-  prints the address and an eight-character code once. When an operator address is set (see "A phone on the network" below),
+  limits the receptionists; `--name <label>` names the device); it prints the address and an
+  eight-character code once. When an operator address is set (see "A phone on the network" below),
   it also prints that address for a phone and a QR code of the address only, never of the code: scan
   it, then type the code on the phone's sign-in screen. Without an address the printout is unchanged.
   On a brand-new install, `cardea setup browser` (PANT-3320) is the one command: it prepares the

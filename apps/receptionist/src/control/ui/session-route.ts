@@ -90,7 +90,6 @@ export function registerSessionRoute(app: FastifyInstance, deps: SessionRouteDep
           device: parsed.data.device ?? pending.name ?? DEFAULT_DEVICE,
           remember: parsed.data.remember === true,
           installed: parsed.data.installed === true,
-          install: pending.install === true,
         },
         now,
       );
@@ -101,7 +100,6 @@ export function registerSessionRoute(app: FastifyInstance, deps: SessionRouteDep
         expires_at: session.expiresAt,
         scopes: session.scopes,
         receptionists: session.receptionists,
-        ...(session.install ? { install: true } : {}),
       });
     },
   );

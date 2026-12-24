@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { normaliseCode, PAIRING_FILE } from '../../../src/control/ui/pairing.js';
 import type { HomePath } from '../../../src/home/resolve.js';
-import { listUiSessions } from '../../../src/home/token.js';
 import { openSystemStore } from '../../../src/store/system-store.js';
 import { cardeaWith } from '../../cli/helpers.js';
 import { captureLogger } from '../../http/support.js';
@@ -88,37 +87,5 @@ describe('UI.28 cardea ui pair', () => {
     }
     // Used once: the pending record is gone.
     expect(existsSync(join(home, PAIRING_FILE))).toBe(false);
-  });
-
-  it('install authority is explicit: only --whole-install grants it, never with --receptionist (S13.19)', async () => {
-    const home = await initialised();
-    const server = uiServer(home);
-    const mixed = await cardeaWith(
-      { isTerminal: true },
-      { CARDEA_HOME: home },
-      'ui',
-      'pair',
-      '--whole-install',
-      '--receptionist',
-      'studio',
-    );
-    expect(mixed.exitCode).toBe(1);
-    expect(mixed.err).toMatch(/cannot be combined with --receptionist/);
-    expect(existsSync(join(home, PAIRING_FILE))).toBe(false);
-
-    const plain = await pair(home);
-    expect(plain.out).not.toMatch(/install-wide/);
-    const plainBody = (await exchange(server, { code: plain.code, device: 'Plain' })).json() as Record<string, unknown>;
-    expect(plainBody.install).toBeUndefined();
-
-    const whole = await pair(home, '--whole-install');
-    expect(whole.out).toMatch(/install-wide views, such as the desk backlog/);
-    const wholeBody = (await exchange(server, { code: whole.code, device: 'Whole' })).json() as Record<string, unknown>;
-    expect(wholeBody.install).toBe(true);
-
-    expect(listUiSessions(home as HomePath).map((s) => [s.device, s.install])).toEqual([
-      ['Plain', false],
-      ['Whole', true],
-    ]);
   });
 });

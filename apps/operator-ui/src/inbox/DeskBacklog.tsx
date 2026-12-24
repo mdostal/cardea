@@ -3,8 +3,9 @@
 // events at the end of one UTC day, so both show the same item ids and timelines. Filters: one category
 // and, separately, waiting on you. Rows page with `next`. Expanding a row shows who did what, why and when.
 //
-// Both operations need install authority. A device paired for some receptionists is refused, and this
-// section then says so and shows no rows and no counts. Every value is shown as text.
+// Both operations are install-wide: a session that reaches every receptionist runs them (D110). A
+// device paired for some receptionists is refused, and this section then says so and shows no rows
+// and no counts. Every value is shown as text.
 import { useState } from 'react';
 import { OperationError } from '../api/client';
 import type { DeskBacklogFilter, DeskBacklogRow, DeskCategory, OperationOutput } from '../api/operations';
@@ -19,7 +20,7 @@ export const DESK_CATEGORY_TEXT: Record<DeskCategory, string> = {
 };
 const ACTOR_TEXT = { router: 'Router', screener: 'Screener', operator: 'You' } as const;
 export const DESK_INSTALL_ONLY =
-  'Only a device paired for the whole install sees the desk backlog. Pair one at the terminal with `cardea ui pair --whole-install`.';
+  'Only a device signed in for every receptionist sees the desk backlog. This one is signed in for some of them only.';
 const PAGE = 25;
 
 type Mode = 'now' | 'report';

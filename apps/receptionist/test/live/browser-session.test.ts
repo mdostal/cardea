@@ -533,16 +533,9 @@ describe('a browser signed in with a pairing code', () => {
     expect((await second.call('settings.show', { slug: 'third-desk' })).status).toBe(403);
   });
 
-  it('only a browser paired with --whole-install reads the install desk backlog and report (S13.19)', async () => {
+  it('a session that reaches every receptionist reads the install desk backlog and report; one for some does not (S13.19, D110)', async () => {
     const p = await service();
-    // Paired to every receptionist, but not to the install: still refused, counts included.
-    const everyone = await signInBrowser(p);
-    for (const name of ['desk.backlog.list', 'desk.backlog.report'] as const) {
-      const denied = await everyone.call(name, {});
-      expect(denied.status).toBe(403);
-      expect(JSON.stringify(denied.body)).not.toMatch(/items|totals|waiting/);
-    }
-    const browser = await signInBrowser(p, '--whole-install');
+    const browser = await signInBrowser(p);
     const list = await browser.call('desk.backlog.list', { limit: 10 });
     expect(list.status, JSON.stringify(list.body)).toBe(200);
     expect(list.body.data).toEqual({ items: [], next: null });
@@ -554,10 +547,12 @@ describe('a browser signed in with a pairing code', () => {
       waiting: 0,
     });
     const scoped = await signInBrowser(p, '--receptionist', SLUG);
-    const refused = await scoped.call('desk.backlog.list', {});
-    expect(refused.status).toBe(403);
-    expect(refused.body.error.code).toBe('forbidden');
-    expect(JSON.stringify(refused.body)).not.toMatch(/items|totals|waiting/);
+    for (const name of ['desk.backlog.list', 'desk.backlog.report'] as const) {
+      const refused = await scoped.call(name, {});
+      expect(refused.status, name).toBe(403);
+      expect(refused.body.error.code).toBe('forbidden');
+      expect(JSON.stringify(refused.body)).not.toMatch(/items|totals|waiting/);
+    }
   });
 
   it('adds a receptionist with a model and browser voice: no key can come from here, so each waits for the terminal', async () => {

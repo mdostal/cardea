@@ -38,14 +38,7 @@ export function bearerToken(header: string | string[] | undefined): string | und
 export type BearerCaller =
   | { kind: 'operator'; id?: string }
   | { kind: 'token'; id: string; scopes: readonly OperationScope[]; receptionists: 'all' | readonly string[] }
-  | {
-      kind: 'ui';
-      id: string;
-      scopes: readonly string[];
-      receptionists: readonly string[];
-      /** Paired with `ui pair --whole-install` (S13.19); only the operations binding reads it. */
-      install?: true;
-    };
+  | { kind: 'ui'; id: string; scopes: readonly string[]; receptionists: readonly string[] };
 
 const callers = new WeakMap<FastifyRequest, BearerCaller>();
 
