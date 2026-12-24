@@ -134,3 +134,19 @@ it('loads character bytes with the session bearer and refuses non-image response
   expect(seen[0]?.headers.get('accept')).toBe('image/*');
   await expect(load()).rejects.toMatchObject({ code: 'bad_response' });
 });
+
+it('S20 fetches the live camera copy with the bearer in the header, null when there is none', async () => {
+  const { fetch, seen } = fakeFetch([
+    new Response('jpg', { headers: { 'content-type': 'image/jpeg' } }),
+    json(404, { error: 'not_found' }),
+    new Response('<b>no</b>', { headers: { 'content-type': 'text/html' } }),
+  ]);
+  const client = createOperationsClient({ session: createMemorySession(TOKEN), fetch });
+  const load = () => client.liveCamera('meet-one', new AbortController().signal);
+  expect(await load()).toBe('data:image/jpeg;base64,anBn');
+  expect(seen[0]?.url).toBe('/api/live/meet-one/camera');
+  expect(seen[0]?.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(seen[0]?.url).not.toContain(TOKEN);
+  expect(await load()).toBeNull();
+  await expect(load()).rejects.toMatchObject({ code: 'bad_response' });
+});
