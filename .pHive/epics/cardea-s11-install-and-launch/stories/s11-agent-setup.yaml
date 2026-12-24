@@ -1,0 +1,25 @@
+id: s11-agent-setup
+epic: cardea-s11-install-and-launch
+title: 'An AI agent sets up, runs and moves Cardea over MCP, from an empty install'
+status: done
+proof:
+- apps/receptionist/test/e2e/agent-setup.test.ts
+- apps/receptionist/test/control/skills.test.ts
+- apps/receptionist/test/control/mcp-stdio.test.ts
+- apps/receptionist/test/operations/setup-guide.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+ticket: PANT-3396
+description: |
+  WHAT. `cardea mcp` starts on an empty home, prepares it and offers every other tool in the same session. `setup.overview` says what exists, the next step and what waits for a person with the exact command. Four skills, AGENTS.md and llms.txt say how, and are also MCP prompts and resources.
+  WHY. An agent that knows nothing about Cardea could not begin: the MCP server refused an empty home, a hosted model needed a key no client may send, and no text said how.
+
+  OUT OF SCOPE. The setup chat in the browser (PANT-3394); the skill has a marked place for it.
+
+  SHARED RULES. An AI client asks and never approves (D41, D93). Keys, tokens and sign-in codes never reach it. Leaving or declining a meeting stays with a person (D50).
+acceptance_criteria:
+- 'Given an empty home, When a client connects, Then it sees only the tools that need no instance and nothing is created; after `setup.prepare` the rest work in the same session. Test: `apps/receptionist/test/control/mcp-stdio.test.ts`'
+- 'Given an empty home, When a scripted client follows the next steps and a person approves and types the key at a terminal, Then a test talk is held and no protected value reached the client. Test: `apps/receptionist/test/e2e/agent-setup.test.ts`'
+- 'Given a guide that names an operation, argument, setting or command that does not exist, Then the test fails. Test: `apps/receptionist/test/control/skills.test.ts`'
+- 'Given a pending approval or a missing key, Then `setup.overview` names it with the command for this home, and never approves. Test: `apps/receptionist/test/operations/setup-guide.test.ts`'

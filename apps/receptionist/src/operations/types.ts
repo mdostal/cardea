@@ -34,6 +34,7 @@ import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
+import type { SetupChats } from '../setup-chat/service.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
@@ -89,6 +90,20 @@ export interface SetupNotes {
    * link it was given is never in here.
    */
   calendar?: CalendarSetupNote;
+  /** Every role this run made and who does it, the main one first; set when it is more than one, or named assistants. */
+  made?: readonly MadeRole[];
+}
+
+/** One role a setup run made (PANT-3395). */
+export interface MadeRole {
+  /** The receptionist's short name. */
+  slug: Slug;
+  /** What it does, in the wizard's words, for example "Front desk". */
+  role: string;
+  /** The usual assistant's name first, then the others that may do it; empty when it answers under its own name. */
+  assistants: readonly string[];
+  /** The terminal commands that give the keys it still needs, each once. */
+  keyCommands: readonly string[];
 }
 
 /**
@@ -178,6 +193,8 @@ export interface SetupBy {
   actor: AuditActor;
   via: OperationVia;
   confirmedVia?: ConfirmedVia;
+  /** True when a person approved this very request at the terminal, with its summary in front of them (D41). */
+  approved?: boolean;
 }
 
 export interface SetupRequest {
@@ -187,6 +204,11 @@ export interface SetupRequest {
    * of the answers, and an API or MCP call has none.
    */
   secrets?: ReadonlyMap<string, Secret>;
+  /**
+   * True when the request came over the API or MCP, also once a person approved it: no key can come with it,
+   * so a key the install holds stands in, and any other is left for later with the command that gives it (PANT-3396).
+   */
+  keysLater?: boolean;
   by: SetupBy;
 }
 
@@ -457,6 +479,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
   /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
   createReceptionist(home: HomePath, request: SetupRequest): Promise<CreateResult>;
+  /** Why these answers would not add a receptionist, or nothing when they would. Creates and changes nothing. */
+  receptionistProblem?(home: HomePath, request: SetupRequest): Promise<string | undefined>;
   /**
    * Runs the steps of one capability of an existing receptionist on the answers, with no terminal,
    * and applies them: that capability's adapter choice and settings, and its protected values.
@@ -481,6 +505,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * how it sounds. Absent in a process that holds no sessions (the CLI): `cardea try <slug>` runs one in the terminal.
    */
   tryIt?: TrySessions;
+  /** The setup chat of an install, before or after there is a receptionist (PANT-3394). */
+  setupChat?: SetupChats;
   /**
    * The live calls of one receptionist, from the process that runs them (ui-event-store-ops).
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
@@ -1153,6 +1179,11 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   approvalRequiredWhen?: (input: z.infer<I>, check?: ApprovalCheck) => boolean | Promise<boolean>;
   /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
   approvalRequiredWhenLabel?: string;
+  /**
+   * What the pending approval says it does, in place of "Run <name> on <slug>"; undefined for that usual line.
+   * One line, control characters escaped.
+   */
+  approvalSummary?: (input: z.infer<I>, check?: ApprovalCheck) => string | undefined | Promise<string | undefined>;
   /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */
   outputByteCap?: number;
   /** Optional override for the largest request body the operator API takes for it (default 64 KiB). */
@@ -1167,6 +1198,17 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * every surface, the API included, shows it, and no approval is created for what it refuses.
    */
   refuse?: (input: z.infer<I>) => string | undefined;
+  /**
+   * Why this call could not apply as it stands, found without changing anything. Asked before an API or MCP
+   * call becomes a pending approval, so a person is never asked to approve what then fails (PANT-3396). It
+   * may name a question and its choices, never a value that was given.
+   */
+  precheck?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
+  /**
+   * What a person is about to approve, one line each, with the words that were given in quotes. Shown at the
+   * terminal only: an API or MCP answer never carries such words. Never a protected value.
+   */
+  approvalDetails?: (input: z.infer<I>) => readonly string[];
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

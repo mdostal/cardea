@@ -202,7 +202,8 @@ export interface UiSessionSummary {
 export interface WizardFieldView {
   name: string;
   label: string;
-  kind: 'text' | 'secret' | 'choice' | 'boolean' | 'number';
+  /** `multi` is a set of tick boxes, answered as the ticked values in one comma-separated text. */
+  kind: 'text' | 'secret' | 'choice' | 'multi' | 'boolean' | 'number';
   required: boolean;
   choices?: string[];
   help?: string;
@@ -248,7 +249,7 @@ export interface WizardStackRow {
   recommendedLabel: string;
 }
 
-/** Where a step stands in its section: "Phone provider · step 3 of 9". */
+/** Where a step stands in its section: "Phone · step 3 of 9". */
 export interface WizardSectionProgress {
   title: string;
   step: number;
@@ -265,6 +266,17 @@ export interface WizardStepView {
   fields: WizardFieldView[];
   /** The stack, on the "How it is built" step only. */
   stack?: WizardStackRow[];
+  /** Set on a step drawn as one table: per row, the field with who may do it and the one with the usual one. */
+  grid?: { rows: { label: string; pick: string; usual: string }[] };
+}
+
+/** One role a setup made and the names of the assistants that do it, the usual one first. */
+export interface MadeRole {
+  slug: string;
+  role: string;
+  assistants: string[];
+  /** The commands that give the keys it still needs. */
+  key_commands: string[];
 }
 
 /** One answer of the wizard: text (numbers as text) or a yes/no. */
@@ -285,6 +297,8 @@ export interface WizardNext {
     command: string;
     /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
     held_for_approval?: true;
+    /** A key that may stay empty: nothing waits for it. */
+    optional?: true;
   }[];
   review: string[];
   /** The review, one card per section with only its decisions (PANT-3165). */
@@ -739,6 +753,8 @@ export interface InboxThreadRow {
 
 /** Who owns an action item in a call's notes (PANT-3308). */
 export type CallNotesOwner = 'operator' | 'caller' | 'receptionist' | 'someone' | 'unassigned';
+/** Why an action item exists (PANT-3400). */
+export type CallNotesKind = 'request' | 'complaint' | 'agreed';
 
 export type CallReviewRating = 'good' | 'needs_work';
 /** What a reviewed call should have ended in, for its exported test case (PANT-2790). */
@@ -815,7 +831,62 @@ export interface ContactLevelsListOutput {
   contacts: ContactLevelRow[];
 }
 
+/** Setting up by chatting (PANT-3394). `value`, `you` and `assistant` are marked text, read from `untrusted`. */
+export type SetupSource = 'said' | 'assumed' | 'edited';
+export type SetupRoleKind = 'external-receptionist' | 'general-screener' | 'sales' | 'internal-assistant';
+type SetupValue = { value: string; source: SetupSource } | null;
+export interface SetupChat {
+  chat_id: string;
+  state: 'open' | 'done' | 'dropped';
+  /** The person stepped away; nothing is asked until they write again. */
+  waiting: boolean;
+  lines: { you: string | null; assistant: string | null }[];
+  draft: {
+    company: SetupValue;
+    assistants: { id: string; name: SetupValue; manner: SetupValue; character: SetupValue }[];
+    roles: {
+      id: string;
+      kind: SetupRoleKind | null;
+      kind_source: SetupSource | null;
+      job: SetupValue;
+      assistants: string[];
+    }[];
+  };
+  missing: string[];
+  ready: boolean;
+  model: {
+    ready: boolean;
+    provider: string | null;
+    name: string | null;
+    command: string;
+    problem: string | null;
+  };
+  made: {
+    id: string;
+    what: 'assistant' | 'role';
+    slug: string;
+    state: 'made' | 'partly' | 'waiting' | 'not_made';
+    approve: string | null;
+  }[];
+}
+export interface SetupChatEdit {
+  what: 'company' | 'assistant' | 'role';
+  id?: string;
+  remove?: boolean;
+  name?: string;
+  manner?: string;
+  character?: string;
+  kind?: SetupRoleKind;
+  job?: string;
+  assistants?: string[];
+}
+
 export interface Operations {
+  'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
+  'setup.chat.say': { input: { chat_id?: string; text: string }; output: SetupChat };
+  'setup.chat.show': { input: { chat_id?: string }; output: SetupChat };
+  'setup.chat.edit': { input: SetupChatEdit & { chat_id?: string }; output: SetupChat };
+  'setup.chat.finish': { input: { chat_id?: string }; output: SetupChat };
   'character.gallery': {
     input: { slug: string; image?: string };
     output: {
@@ -871,6 +942,56 @@ export interface Operations {
     };
   };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
+  // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
+  // are absent from `data` unless null.
+  'character.show': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      installed: boolean;
+      name?: string | null;
+      adapter: string | null;
+      source?: string | null;
+      imported_at: string | null;
+      states: string[];
+      fallbacks: string[];
+      defaultBackground: string | null;
+      sheet: {
+        age: 'adult';
+        ai_labeled: true;
+        look?: string | null;
+        tagline?: string | null;
+        pronouns?: string | null;
+        licence: { holder?: string; live_agent_use: boolean } | null;
+        likeness: { real_person: boolean; consent_ref?: string | null } | null;
+      } | null;
+      wiki: { slug: string; title?: string }[];
+      hasLayers: boolean;
+      mouthShapes: string[];
+      models: { format: string; bytes: number }[];
+    };
+  };
+  'assistants.list': {
+    input: Record<string, never>;
+    output: {
+      assistants: {
+        slug: string;
+        name?: string;
+        tone?: string | null;
+        bio?: string | null;
+        character_of: string | null;
+        voice: {
+          provider?: string | null;
+          model?: string | null;
+          voice?: string | null;
+          instructions?: string | null;
+        } | null;
+        meeting_name?: string | null;
+        derived: boolean;
+        roles: { role: string; audience: string; default: boolean }[];
+      }[];
+    };
+  };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.review': {
@@ -909,8 +1030,18 @@ export interface Operations {
       state: 'unavailable' | 'waiting' | 'written' | 'failed';
       /** Titles and points are under `untrusted` (`topics[i].title`, `topics[i].points[j].text`). */
       topics?: { points: Record<string, never>[] }[];
-      /** Text and a named owner are under `untrusted` (`actions[i].text`, `actions[i].owner_name`). */
-      actions?: { owner: CallNotesOwner; owner_name?: null }[];
+      /**
+       * Text, a named owner, the speaker's words and who said them are under `untrusted`
+       * (`actions[i].text`, `actions[i].owner_name`, `actions[i].words`, `actions[i].said_by`).
+       */
+      actions?: {
+        owner: CallNotesOwner;
+        owner_name?: null;
+        kind?: CallNotesKind;
+        words?: null;
+        said_by?: null;
+        from?: 'cardea' | 'circleback';
+      }[];
     };
   };
   'calls.review': {
@@ -938,6 +1069,10 @@ export interface Operations {
       fixture?: string;
       replay: { met: boolean; failures: string[] };
     };
+  };
+  'calls.actions.send': {
+    input: { slug: string; id: string; actions?: number[] };
+    output: { call_id: string; sent: number; to: string; delivery: string };
   };
   'calls.judge': { input: { slug: string; id: string }; output: { call_id: string; score: CallScoreRow } };
   'calls.score': {
@@ -1113,6 +1248,8 @@ export interface Operations {
       /** The calendar's pending approval, when a calendar was chosen; and what to run for it. */
       calendar_approval?: string;
       calendar_notes?: string[];
+      /** Every role made and who does it, the main one first; left out for a plain receptionist. */
+      roles?: MadeRole[];
     };
   };
   /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */

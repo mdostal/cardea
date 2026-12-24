@@ -50,14 +50,14 @@ export function normalisedNumber(value: string, country?: CountryCode): string |
 // that empty means "pick from a list"), and saying that nothing is bought or charged here (f14).
 export const PHONE_NUMBER_STEP: CoreWizardStep = {
   id: PHONE_NUMBER_STEP_ID,
-  title: 'Which number',
+  title: 'Which number?',
   help: [
-    'Leave this empty to pick a new number from a list after the review. The list shows each',
-    'number’s monthly price, and nothing is bought until you pick one and type it back.',
     'Already have a number with this phone company? Type it here.',
+    'Leave it empty to pick a new one from a list later. The list shows the monthly price of each.',
+    'Nothing is bought until you pick one and type it back.',
   ].join('\n'),
   fields: [
-    { name: PHONE_NUMBER_KEY, label: 'Number (empty: pick one from a list later)', kind: 'text', required: false },
+    { name: PHONE_NUMBER_KEY, label: 'Phone number (optional)', kind: 'text', required: false },
     {
       name: PHONE_BUY_KEY,
       label: 'How a script buys',
@@ -123,15 +123,14 @@ export function existingNumbersStep(country?: CountryCode): CoreWizardStep {
     id: EXISTING_NUMBERS_STEP_ID,
     // Not "Your existing numbers": right after "Use a number the account already has" it read as the same
     // question (PANT-3162, walkthrough #9).
-    title: 'Keep your current number? (optional)',
+    title: 'Keep a number people already call?',
     help: [
-      "For example, send your office line's calls on to the receptionist.",
-      'Numbers people already call you on, like an old mobile or your office line. Separate several with',
-      `commas, or leave this empty if there are none; you can add them later. ${numberFormatHint(country)}`,
-      'After setup, Cardea shows for each one how to send its calls on to the receptionist, and a test',
-      'call that proves it works. The numbers stay with your current phone company.',
+      'You can send the calls of an old mobile or your office line on to the assistant.',
+      `Type those numbers here, with commas between them. ${numberFormatHint(country)}`,
+      'After setup, Cardea shows you how to do it and makes a test call. The numbers stay with your phone company.',
+      'Leave it empty if you have none.',
     ].join('\n'),
-    fields: [{ name: EXISTING_NUMBERS_KEY, label: 'Existing numbers (empty: none)', kind: 'text', required: false }],
+    fields: [{ name: EXISTING_NUMBERS_KEY, label: 'Your current numbers (optional)', kind: 'text', required: false }],
     check(answers) {
       const home = homeCountry(answers);
       const parsed = existingNumbersFrom(answers[EXISTING_NUMBERS_KEY], home);
@@ -150,15 +149,14 @@ export const EXISTING_NUMBERS_STEP: CoreWizardStep = existingNumbersStep();
 
 export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   id: PUBLIC_ADDRESS_STEP_ID,
-  title: 'Public address',
+  title: 'How calls reach this computer',
   // In plain words (PANT-2702, f06: fourteen of thirty simulated personas stopped at "https", "wss" and
   // "reverse proxy"); each option reads by its label (PANT-2740), the ids only on request.
   help: [
-    'Your phone company has to reach Cardea over the internet, and this machine has no public internet',
-    'address of its own. With the free link, Cardea points your number at the new link each time it',
-    'starts; Cloudflare does not promise it is always up. Not sure? Keep the free link.',
-    'If calls must never be missed, move later to your own web address; whoever runs your network can',
-    'set one up.',
+    'Your phone company has to reach Cardea over the internet, so this computer needs a link.',
+    'The free link changes each time Cardea starts. Cardea points your number at the new link each time it starts.',
+    'Cloudflare does not promise it is always up. Not sure? Keep the free link.',
+    'If calls must never be missed, move later to your own web address. Whoever runs your network can set one up.',
   ].join('\n'),
   fields: [
     {

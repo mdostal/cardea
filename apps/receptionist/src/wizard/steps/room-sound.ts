@@ -24,9 +24,9 @@ const KINDS_RULE = `${ROOM_SOUND_KINDS_KEY} must be one or more of ${ROOM_SOUND_
 const LEVEL_RULE = `${ROOM_SOUND_LEVEL_KEY} must be a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}.`;
 
 export const ROOM_SOUND_HELP = [
-  'Room sound plays quietly behind the receptionist’s voice and stops when a person takes over.',
-  'The receptionist still says it is not a person when sincerely asked.',
-  'You can change the sound later in settings.',
+  'You can play a quiet sound behind the voice, such as a room or a street.',
+  'It stops when a person takes over.',
+  'The assistant still says it is not a person when someone sincerely asks.',
 ].join(' ');
 
 function levelOf(value: unknown): number | undefined {
@@ -38,12 +38,12 @@ function levelOf(value: unknown): number | undefined {
 
 export const ROOM_SOUND_STEP: CoreWizardStep = {
   id: ROOM_SOUND_STEP_ID,
-  title: 'Room sound',
+  title: 'Sound in the background',
   help: ROOM_SOUND_HELP,
   fields: [
     {
       name: ROOM_SOUND_CHOICE_KEY,
-      label: 'Room sound on calls and in meetings',
+      label: 'Background sound',
       kind: 'choice',
       required: false,
       choices: [...ROOM_SOUND_CHOICES],

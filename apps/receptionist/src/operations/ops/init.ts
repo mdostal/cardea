@@ -5,7 +5,9 @@ import { blurbField, brandField, slugField } from './fields.js';
 import { answerValue, notesOf, renamedSetup, setupNotes, setupRequest } from './setup.js';
 
 // The setup answers document, with the slug under the name `receptionist`.
-const input = z.object({ receptionist: slugField, brand: brandField, blurb: blurbField }).catchall(answerValue);
+const input = z
+  .object({ receptionist: slugField, brand: brandField, blurb: blurbField.default('') })
+  .catchall(answerValue);
 
 const initItem = z.enum(['home', 'registry', 'operator token', 'receptionist']);
 

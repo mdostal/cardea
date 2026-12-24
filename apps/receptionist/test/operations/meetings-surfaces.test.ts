@@ -44,7 +44,7 @@ const PLAN = [
   // Networking mode (PANT-2766).
   ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
   ['meetings.intro.approve', 'plain', 'write', false, ONE],
-  ['meetings.intro.decline', 'plain', 'write', false, ONE],
+  ['meetings.intro.decline', 'plain', 'write', true, ONE],
   // Cover for me (s19): a meeting's own cover; cover for the role is the protected setting.
   ['meetings.cover', 'plain', 'write', true, { ...ONE, mode: 'notes' }],
   ['meetings.cover.status', 'read', 'read', true, ONE],
@@ -127,7 +127,6 @@ describe('meetings operations (J3.38)', () => {
         'meetings.admit',
         'meetings.decline',
         'meetings.intro.approve',
-        'meetings.intro.decline',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',

@@ -372,9 +372,9 @@ describe('cardea receptionist add and list', () => {
   it('every error names the fix and changes nothing', async () => {
     // A home that was never initialised: nothing is created by add or list.
     const empty = testHomeRoot();
-    const noInitAdd = await cardea({ CARDEA_HOME: empty }, 'receptionist', 'add', 'studio', '--brand', 'B');
+    const noInitAdd = await cardea({ CARDEA_HOME: empty }, 'receptionist', 'add', 'studio', '--blurb', 'b');
     expect(noInitAdd.exitCode).toBe(1);
-    expect(noInitAdd.err).toMatch(/^error: --blurb: /);
+    expect(noInitAdd.err).toMatch(/^error: --brand: /);
     const addFirst = await cardea(
       { CARDEA_HOME: empty },
       'receptionist',

@@ -3,7 +3,7 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
-import { ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
+import { ACTION_KINDS, ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
@@ -229,13 +229,25 @@ const notesOutput = z.strictObject({
     .array(z.strictObject({ title: summaryText(), points: z.array(z.strictObject({ text: summaryText() })) }))
     .optional(),
   actions: z
-    .array(z.strictObject({ owner: z.enum(ACTION_OWNERS), owner_name: summaryText().nullable(), text: summaryText() }))
+    .array(
+      z.strictObject({
+        owner: z.enum(ACTION_OWNERS),
+        owner_name: summaryText().nullable(),
+        text: summaryText(),
+        // PANT-3400: why the item exists, and the speaker's own words when it is their request or complaint.
+        kind: z.enum(ACTION_KINDS),
+        words: summaryText().nullable(),
+        said_by: summaryText().nullable(),
+        from: z.enum(['cardea', 'circleback']),
+      }),
+    )
     .optional(),
 });
 
 export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutput> = {
   name: 'calls.notes',
-  description: 'Notes of a recorded call by topic, with action items and who owns each. Requires read_sensitive.',
+  description:
+    'Notes of a recorded call by topic, with action items, who owns each, and the words of every request and complaint. Requires read_sensitive.',
   input: notesInput,
   output: notesOutput,
   slugArg: 'slug',
@@ -261,7 +273,15 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
     return {
       state: 'written',
       topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
-      actions: notes.actions.map((a) => ({ owner: a.owner, owner_name: a.ownerName, text: a.text })),
+      actions: notes.actions.map((a) => ({
+        owner: a.owner,
+        owner_name: a.ownerName,
+        text: a.text,
+        kind: a.kind ?? 'agreed',
+        words: a.words ?? null,
+        said_by: a.saidBy ?? null,
+        from: a.from ?? 'cardea',
+      })),
     };
   },
 };

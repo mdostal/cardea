@@ -17,8 +17,8 @@ import { type HomePath, resolveHome } from '../../home/resolve.js';
 import type { RunningService } from '../commander.js';
 import type { OperationServices } from '../types.js';
 
-/** Where the browser wizard sets up a new receptionist, under the operator UI. */
-export const SETUP_WIZARD_PATH = '/ui/settings/setup';
+/** The start page of a new install, under the operator UI: set up by chatting or step by step (PANT-3394). */
+export const SETUP_WIZARD_PATH = '/ui/start';
 
 export interface SetupBrowserIo {
   env: NodeJS.ProcessEnv;
@@ -62,7 +62,7 @@ export async function runSetupBrowser(opts: { home?: string }, io: SetupBrowserI
   const service = await io.startService(home);
   io.write(
     service.receptionists.length === 0
-      ? `Cardea is running at ${service.operatorUrl}\nNo receptionist yet: the setup wizard in your browser creates the first one.\n`
+      ? `Cardea is running at ${service.operatorUrl}\nNo receptionist yet: the page in your browser sets up the first one.\n`
       : formatStarted(service),
   );
 
@@ -76,7 +76,7 @@ export async function runSetupBrowser(opts: { home?: string }, io: SetupBrowserI
       (everyAddress
         ? "The operator listener answers on every address: from another device, use this machine's network address instead of 127.0.0.1.\n"
         : '') +
-      'Where the wizard needs a key, it shows the command to type; run it in another terminal window.\n' +
+      'Where the page needs a key, it shows the command to type; run it in another terminal window.\n' +
       'Keep this window open while you use Cardea: it runs here. Ctrl-C stops it; `cardea start` runs it again.\n',
   );
 }

@@ -50,6 +50,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'owns the process like start and prints a pairing code like ui pair; API: a session must be granted at the terminal, ' +
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
   },
+  // PANT-3394: the model key of an install with no receptionist yet, typed at a masked prompt.
+  {
+    command: 'init model',
+    reason:
+      'asks a person for a model key at a masked prompt and stores it; a key is entered at the terminal only, never over API or MCP (D41)',
+  },
   // c4-a2a-exposure: the token of another agent, made and shown once.
   {
     command: 'a2a peers token',
