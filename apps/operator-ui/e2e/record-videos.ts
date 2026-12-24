@@ -104,7 +104,8 @@ async function recordPage(
   name: string,
   work: (page: import('playwright-core').Page) => Promise<void>,
 ) {
-  const dir = mkdtempSync(join(tmpdir(), 'cardea-video-'));
+  // Keep the recording and its final name on the same filesystem for the atomic rename.
+  const dir = mkdtempSync(join(out, '.cardea-video-'));
   const context = await browser.newContext({ viewport: SIZE, recordVideo: { dir, size: SIZE } });
   const page = await context.newPage();
   try {
