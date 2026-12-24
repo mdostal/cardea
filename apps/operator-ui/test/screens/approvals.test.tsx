@@ -1,6 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OperationError } from '../../src/api/client';
 import type { PendingApprovalEntry, Untrusted } from '../../src/api/operations';
 import { REFRESH_MS } from '../../src/app/approvals';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
@@ -118,36 +119,51 @@ describe('UI.81 approvals list', () => {
   });
 });
 
-describe('UI.82 terminal command only', () => {
-  it('the command is shown; nothing approves here', async () => {
-    const user = userEvent.setup();
-    const { calls } = approvalsApp(() => [
-      { id: 'apr-0004', summary: 'Raise front-desk to responding', surface: 'api', expires_at: at(1e12) },
-    ]);
-    const command = await screen.findByTestId('approve-command');
-    expect(command.textContent).toBe('cardea approve apr-0004');
-    expect(screen.getByText('To approve, at a terminal on the machine that runs Cardea:')).toBeTruthy();
+describe('UI.82 deciding a change (PANT-3397)', () => {
+  const one = [{ id: 'apr-0004', summary: 'Raise front-desk to responding', surface: 'api', expires_at: at(1e12) }];
 
+  it('shows what changes, and nothing is decided before a click', async () => {
+    const user = userEvent.setup();
+    const decided: string[] = [];
+    let waiting = one;
+    const fake = createFakeClient({ ...defaultHandlers(), 'approvals.list': () => ({ approvals: waiting }) });
+    const services = fakeServices({
+      client: fake.client,
+      person: {
+        look: async () => ({ summary: 'Raise', details: ['level: answer -> respond'], terminal_only: false }),
+        approve: async (id) => {
+          decided.push(id);
+          waiting = [];
+          return { data: {}, untrusted: {} };
+        },
+      },
+    });
+    renderApp({ path: '/approvals', services });
+    expect(await screen.findByText('level: answer -> respond')).toBeTruthy();
+    expect(decided).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Approve: apr-0004' }));
+    expect(decided).toEqual(['apr-0004']);
+    expect(await screen.findByText('Nothing waits for approval')).toBeTruthy();
+  });
+
+  it('a change for the terminal shows its command and no button; so does a session that may not', async () => {
+    const user = userEvent.setup();
+    const { client } = createFakeClient({ ...defaultHandlers(), 'approvals.list': () => ({ approvals: one }) });
+    const look = async () => ({ summary: 'Rotate', details: [], terminal_only: true });
+    const view = renderApp({ path: '/approvals', services: fakeServices({ client, person: { look } }) });
+    expect((await screen.findByTestId('approve-command')).textContent).toBe('cardea approve apr-0004');
+    expect(await screen.findByText(/^At a terminal on the machine/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Copy the command' }));
     expect(await navigator.clipboard.readText()).toBe('cardea approve apr-0004');
-    expect(screen.getByText('Copied')).toBeTruthy();
+    view.unmount();
 
-    // No control in the document approves or rejects.
-    const controls = [
-      ...screen.queryAllByRole('button'),
-      ...screen.queryAllByRole('link'),
-      ...screen.queryAllByRole('menuitem'),
-      ...screen.queryAllByRole('checkbox'),
-      ...document.querySelectorAll('input, form, select, textarea'),
-    ];
-    for (const control of controls) {
-      const text = `${control.textContent ?? ''} ${control.getAttribute('aria-label') ?? ''} ${control.getAttribute('title') ?? ''} ${control.getAttribute('value') ?? ''}`;
-      expect(text, 'control text').not.toMatch(/approve|reject|accept|deny/i);
-    }
-    // And the screen made no call except reading.
-    expect(new Set(calls.map((call) => call.name))).toEqual(
-      new Set(['approvals.list', 'messages.list', 'receptionist.list']),
-    );
+    const refused = async () => {
+      throw new OperationError('forbidden', 'This session is not allowed to do that.', 403);
+    };
+    renderApp({ path: '/approvals', services: fakeServices({ client, person: { look: refused } }) });
+    expect(await screen.findByText('This session is not allowed to do that.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
   });
 });
 

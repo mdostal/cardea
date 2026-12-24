@@ -1,17 +1,17 @@
-// The approvals queue (D41): what waits for approval, when it expires and the exact terminal command
-// that approves it. This screen is read-only. It has no approve or reject control and makes no call
-// that approves: approval happens only at a terminal on the machine that runs Cardea.
+// The approvals queue (D41, D110): what waits, when it expires, and Approve or Turn it down for each. What is decided
+// at a terminal only shows its command (`ApproveHere`).
 //
 // `/approvals/:id` marks that approval and scrolls to it: an approval push lands here (s12-push).
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
+import { ApproveHere } from '../app/ApproveHere';
 import { type ApprovalItem, useApprovals } from '../app/approvals';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 
-export const TERMINAL_HINT = 'To approve, at a terminal on the machine that runs Cardea:';
+export const TERMINAL_HINT = 'Or at a terminal on the machine that runs Cardea:';
 
 /** The exact command shown and copied for an approval. */
 export function approveCommand(id: string): string {
@@ -98,8 +98,11 @@ function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number;
           {left}
         </time>
       </p>
-      <p className="small">{TERMINAL_HINT}</p>
-      <CopyCommand command={approveCommand(item.id)} />
+      <ApproveHere id={item.id} brief label={item.operation ?? item.id} />
+      <details>
+        <summary className="small">{TERMINAL_HINT}</summary>
+        <CopyCommand command={approveCommand(item.id)} />
+      </details>
     </li>
   );
 }
@@ -111,9 +114,8 @@ export function Approvals() {
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Approvals</h1>
       <p className="small muted">
-        Some changes (turning on responding, raising the level, adapters, tokens, the fixed rules, the recording
-        default, secrets) take effect only after a person approves them at a terminal. This page shows what waits; it
-        cannot approve.
+        Bigger changes (switching answering on, raising the level, adapters, the fixed rules, recording) wait here until
+        you approve them. A few, such as tokens and updates, are approved at a terminal only.
       </p>
       {failed ? <StatusLine tone="warn">Approvals unavailable; trying again shortly</StatusLine> : null}
       <h2>

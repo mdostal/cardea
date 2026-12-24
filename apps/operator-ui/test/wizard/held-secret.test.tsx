@@ -41,8 +41,8 @@ describe('a calendar link chosen in the browser', () => {
         ok({
           slug: 'front-desk',
           recovered: false,
-          calendar_approval: 'ap-0003',
-          calendar_notes: ['calendar waits for your approval at the terminal: cardea approve ap-0003'],
+          calendar_approval: 'ap-0000000000003',
+          calendar_notes: ['calendar waits for your approval at the terminal: cardea approve ap-0000000000003'],
           next: 'cardea receptionist list',
         }),
     });
@@ -62,13 +62,12 @@ describe('a calendar link chosen in the browser', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
     const changes = within(await screen.findByRole('region', { name: 'Changes' })).getAllByRole('listitem');
-    expect(changes.map((item) => item.textContent)).toContain(
-      'Access value: kept secret until approved at the terminal',
-    );
+    expect(changes.map((item) => item.textContent)).toContain('Access value: kept secret until approved');
     expect(document.body.textContent).not.toContain(LINK);
 
     await user.click(screen.getByRole('button', { name: 'Create' }));
-    expect(await screen.findByText(/cardea approve ap-0003/)).toBeTruthy();
+    expect(await screen.findByText('A change that waits')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
     expect(document.body.textContent).not.toContain(LINK);
 
     // The link went once, in the setup itself; no plan request carried it.
@@ -101,7 +100,7 @@ describe('a calendar link chosen in the browser', () => {
     await user.type(await screen.findByRole('textbox', { name: /Short name/ }), 'front-desk');
     await user.click(screen.getByRole('button', { name: 'Next' }));
     const box = await screen.findByRole('region', { name: 'Access value' });
-    expect(within(box).getByText(/set up at the terminal later/)).toBeTruthy();
+    expect(within(box).getByText(/is set up later/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(await screen.findByRole('button', { name: 'Create' }));
     expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();

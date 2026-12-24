@@ -1,6 +1,7 @@
-// What Create made (PANT-3394), part by part, exactly as the operations report it: made, waiting for a person at the
-// terminal with the command that lets it through, or not made yet. Below it, a short test talk with what is there.
+// What Create made (PANT-3394), part by part, exactly as the operations report it: made, waiting for the person with
+// Approve beside it, or not made yet. Below it, a short test talk with what is there.
 import { useState } from 'react';
+import { ApproveHere } from '../app/ApproveHere';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { TryIt } from '../wizard/TryIt';
@@ -9,7 +10,18 @@ import type { ChatView } from './view';
 
 type Made = ChatView['made'][number];
 
-export function Created({ chat, busy, onFinish }: { chat: ChatView; busy: boolean; onFinish(): void }) {
+export interface CreatedProps {
+  chat: ChatView;
+  busy: boolean;
+  onFinish(): void;
+  /** A waiting part was approved or turned down here. */
+  onDecided(): void;
+}
+
+/** The id in `cardea approve <id>`. */
+export const approvalId = (command: string) => command.split(' ').at(-1) ?? '';
+
+export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
   const [talkTo, setTalkTo] = useState<string | null>(null);
   const role = (id: string) => chat.roles.find((one) => one.id === id);
   const nameOf = (id: string | undefined) =>
@@ -34,9 +46,16 @@ export function Created({ chat, busy, onFinish }: { chat: ChatView; busy: boolea
               <>
                 <StatusLine tone="warn" still>
                   {one.what === 'assistant' ? `${label(one)}, how it comes across` : label(one)}: waits for your
-                  approval. Type this in a terminal:
+                  approval
                 </StatusLine>
-                {one.approve ? <code>{one.approve}</code> : null}
+                {one.approve ? (
+                  <ApproveHere
+                    id={approvalId(one.approve)}
+                    label={label(one)}
+                    onApproved={onDecided}
+                    onRefused={onDecided}
+                  />
+                ) : null}
               </>
             ) : (
               <StatusLine tone={one.state === 'made' ? 'ok' : 'info'} still>

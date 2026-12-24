@@ -83,11 +83,7 @@ describe('try it now', () => {
     await user.click(screen.getByRole('button', { name: 'Finish' }));
     expect(await screen.findByText('You tried: persona.fillers false.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Keep it' }));
-    expect(
-      (await screen.findByText(/Waiting for approval: approve it at a terminal/)).textContent?.includes(
-        'cardea approve ap-0007',
-      ),
-    ).toBe(true);
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
 
     // The screen's own polling (messages.list) aside, only these calls were made.
     const calls = seen.filter((request) => request.name.startsWith('try.') || request.name === 'settings.set');

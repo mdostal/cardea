@@ -980,6 +980,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          person: { ops: operations, services },
           openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,

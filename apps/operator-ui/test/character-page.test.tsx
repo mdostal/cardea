@@ -34,7 +34,7 @@ it('S9.32 previews six unassigned images, then shows approved placements and idl
     const card = select.closest('article');
     if (!card) throw new Error('missing state');
     fireEvent.click(within(card).getByText('Request change'));
-    await screen.findByText(`cardea approve ${state}`);
+    await screen.findByRole('button', { name: `Approve: ${state}` });
   }
   expect(Object.keys(pending)).toHaveLength(6);
   fireEvent.click(screen.getByText('Reload images'));

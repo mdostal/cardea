@@ -11,6 +11,7 @@ import {
   createScopedSecrets,
   INSTALL_SCOPE,
   type LlmAdapter,
+  LlmError,
   type Registry,
   type SecretBackend,
   secretKey,
@@ -136,4 +137,98 @@ export function modelAnswers(registry: Registry, choice: InstallModel): Answers 
     if (typeof value === 'string' || typeof value === 'boolean') answers[`${choice.adapter}.${name}`] = value;
   }
   return answers;
+}
+
+/** One provider a person can pick, with what to ask for it. Names and labels only. */
+export interface ModelChoice {
+  adapter: string;
+  title: string;
+  recommended: boolean;
+  fields: { name: string; label: string; usual?: string }[];
+  keys: { name: string; label: string; required: boolean }[];
+}
+
+/** The providers in the order they are offered, the recommended one first (`cardea setup model`, the browser). */
+export function modelChoices(registry: Registry): ModelChoice[] {
+  const best = recommendedAdapter('llm', false);
+  return llms(registry).map((adapter) => {
+    const fields = adapter.wizardSteps.flatMap((step) => step.fields);
+    return {
+      adapter: adapter.id,
+      title: adapter.title,
+      recommended: adapter.id === best,
+      fields: fields
+        .filter((field) => field.kind !== 'secret' && field.name !== 'model_other')
+        .map((field) => {
+          const usual = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
+          return { name: field.name, label: field.label, ...(usual === undefined ? {} : { usual: String(usual) }) };
+        }),
+      keys: fields
+        .filter((field) => field.kind === 'secret')
+        .map((field) => ({ name: field.name, label: field.label, required: field.required === true })),
+    };
+  });
+}
+
+/** Checks a pick: a provider of this version, its settings (empty ones take the usual value) and its keys. */
+export function chooseModel(
+  registry: Registry,
+  id: string,
+  typed: Readonly<Record<string, string | boolean>>,
+  given: ReadonlySet<string>,
+): { ok: true; choice: InstallModel } | { ok: false; message: string } {
+  const adapter = llms(registry).find((one) => one.id === id);
+  const offered = modelChoices(registry).find((one) => one.adapter === id);
+  if (adapter === undefined || offered === undefined) {
+    return { ok: false, message: 'That provider is not in this version.' };
+  }
+  const settings: Record<string, unknown> = {};
+  for (const { name } of offered.fields) {
+    const value = typed[name];
+    settings[name] = value === undefined || value === '' ? ADAPTER_FIELD_DEFAULTS[id]?.[name] : value;
+  }
+  const parsed = adapter.settingsSchema.safeParse(settings);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues.map((issue) => issue.message).join('; ') };
+  if ([...given].some((name) => !offered.keys.some((key) => key.name === name))) {
+    return { ok: false, message: 'That provider takes no such key.' };
+  }
+  if (offered.keys.some((key) => key.required && !given.has(key.name))) {
+    return { ok: false, message: 'A key is needed for this provider.' };
+  }
+  return { ok: true, choice: { adapter: id, settings: parsed.data as InstallModel['settings'] } };
+}
+
+/**
+ * Stores the choice and, when one was typed, the key. Called by the terminal command and by the browser's own
+ * route for a signed-in person (D110); no operation reaches it.
+ */
+export async function saveInstallModel(
+  home: HomePath,
+  choice: InstallModel,
+  secrets: ReadonlyMap<string, string>,
+  surface: 'cli' | 'api' = 'cli',
+): Promise<void> {
+  const backend = createLocalSecretBackend({ home, env: {} });
+  for (const [name, value] of secrets) await backend.write(secretKey(INSTALL_SCOPE, choice.adapter, name), value);
+  const store = await openSystemStore(home);
+  try {
+    await store.setInstallSetting(SETUP_MODEL_KEY, JSON.stringify(choice), { surface });
+  } finally {
+    await store.close();
+  }
+}
+
+/** One short call, so that a wrong key is said at once; why it got no answer, or `undefined` when it did. */
+export async function tryInstallModel(
+  home: HomePath,
+  registry: Registry,
+  env: Env,
+  choice: InstallModel,
+): Promise<string | undefined> {
+  try {
+    await checkModel(await openInstallModel(home, registry, env, choice));
+    return undefined;
+  } catch (error) {
+    return error instanceof LlmError ? error.message : 'the model could not be opened';
+  }
 }

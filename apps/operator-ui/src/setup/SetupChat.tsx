@@ -16,7 +16,7 @@ import { Plan } from './Plan';
 import { type ChatView, viewOf } from './view';
 
 export const JUST_DO_IT = 'Just set it up';
-/** How often the page looks whether what waits was approved at the terminal. */
+/** How often the page looks whether what waits was approved, here or at a terminal. */
 export const LOOK_AGAIN_MS = 4000;
 
 const failure = (error: unknown): string =>
@@ -129,7 +129,7 @@ export function SetupChat() {
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
       <div className="setup-chat">
         <div className="setup-talk">
-          {started ? <Created chat={chat} busy={busy} onFinish={finish} /> : null}
+          {started ? <Created chat={chat} busy={busy} onFinish={finish} onDecided={check} /> : null}
           {chat.model.ready || started ? null : <ModelKeyStep model={chat.model} busy={busy} onCheck={check} />}
           <section className="card" aria-label="Setup chat">
             <div className="setup-lines" role="log" aria-label="Conversation">

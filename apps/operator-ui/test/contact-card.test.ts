@@ -53,6 +53,7 @@ describe('M6.61 contact card page', () => {
         },
       },
       session: { current: async () => null, signOut: async () => undefined },
+      person: {},
       openStream: () => ({ close: () => undefined }),
     };
 

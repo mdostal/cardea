@@ -5,6 +5,8 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SetupChat as Answer } from '../../src/api/operations';
+import type { PersonClient } from '../../src/api/person';
+import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { JUST_DO_IT, LOOK_AGAIN_MS } from '../../src/setup/SetupChat';
 import { Start } from '../../src/setup/Start';
 import { fakeServices } from '../support/render';
@@ -127,6 +129,42 @@ describe('the setup chat', () => {
     expect((screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('takes the key once, in a password box that is emptied, and goes on (PANT-3397)', async () => {
+    const user = userEvent.setup();
+    const none = { ...drafted, model: { ...base.model, ready: false } };
+    const { client, seen } = clientOver({
+      'setup.chat.start': () => envelope(none),
+      'setup.chat.show': () => envelope(drafted),
+    });
+    const given: unknown[] = [];
+    let answers = false;
+    const giveModel: PersonClient['giveModel'] = async (one) => {
+      given.push(one);
+      return answers ? { answers } : { answers, problem: 'the key was refused' };
+    };
+    renderScreen(<Start />, { services: fakeServices({ client, person: { giveModel } }), path: '/start/chat' });
+    const box = (await screen.findByLabelText('Example API key')) as HTMLInputElement;
+    expect([box.type, box.autocomplete]).toEqual(['password', 'off']);
+    await user.type(box, 'invented-key-1');
+    await user.click(screen.getByRole('button', { name: SAVE_KEY }));
+    expect(await screen.findByText(/did not answer: the key was refused/)).toBeTruthy();
+    expect(box.value).toBe('');
+    expect(document.documentElement.outerHTML).not.toContain('invented-key-1');
+    answers = true;
+    await user.type(box, 'invented-key-2');
+    await user.click(screen.getByRole('button', { name: SAVE_KEY }));
+    await waitFor(() => expect(screen.queryByLabelText('Example API key')).toBeNull());
+    expect(given).toEqual(
+      ['invented-key-1', 'invented-key-2'].map((key) => ({
+        adapter: 'llm.example',
+        settings: { model: 'example-1' },
+        keys: { API_KEY: key },
+      })),
+    );
+    // No operation, and no storage, ever held it.
+    expect(JSON.stringify([seen, { ...localStorage }, { ...sessionStorage }])).not.toContain('invented-key');
+  });
+
   it('keeps the words when they could not be sent, and says so', async () => {
     const user = userEvent.setup();
     open({
@@ -174,7 +212,7 @@ describe('the setup chat', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Create' }));
     const list = await screen.findByRole('list', { name: 'What was made' });
-    expect(within(list).getByText('cardea approve ap-1')).toBeTruthy();
+    expect(await within(list).findByRole('button', { name: 'Approve: Nova' })).toBeTruthy();
     expect(within(list).getByText(/Talks with possible customers, with Nova: made/)).toBeTruthy();
     // What was made is no longer changed here.
     expect((screen.getAllByLabelText('Name')[0] as HTMLInputElement).disabled).toBe(true);

@@ -80,6 +80,7 @@ export function uiServer(
   home: HomePath,
   opts: {
     openSignIn?: OperatorUiOptions['openSignIn'];
+    services?: ReturnType<typeof cliServices>;
     log?: Logger;
     dist?: string;
     clock?: () => number;
@@ -95,6 +96,7 @@ export function uiServer(
       api: { readToken: createTokenReader(secretsPath(home)), listReceptionists: async () => [] },
       control: createApiPlugin(operations, { home, services: cliServices() }),
       ui: createOperatorUi({
+        person: { ops: operations, services: opts.services ?? cliServices() },
         openSignIn:
           opts.openSignIn ??
           (async () => {
