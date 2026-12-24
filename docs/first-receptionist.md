@@ -24,6 +24,8 @@ The instance home is `cardea` under your XDG data directory, or wherever `CARDEA
 cardea init
 ```
 
+Rather set up in your browser? Run `cardea setup browser`. It is one command for both cases: when Cardea already runs in the background, as it does after a normal install, it starts nothing and prints the address of the start page with a one-time sign-in code (what `cardea ui pair` does); when it does not run, it starts Cardea in that window first and keeps its log in `setup-browser.log` in the instance home. Only a port held by another program stops it, with the reason.
+
 Setup starts with who answers and what they do: name one or more assistants, tick their roles, give your business name, tick what each role may know, and choose who does what ([assistants-and-roles.md](assistants-and-roles.md#in-the-setup-wizard)).
 
 Next comes **The AI model**: a hosted model or a local model server (`llm.openai-compatible`). The wizard shows where to create a key and masks it as you type. A local server usually needs no key.
