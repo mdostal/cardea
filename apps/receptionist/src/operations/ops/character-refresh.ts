@@ -2,8 +2,7 @@
 // character, shown before it applies. The changes are Flayr's own text, so they are quoted and `untrusted` to API
 // and MCP clients (D47). At the terminal the preview is confirmed at the prompt; over the API, MCP and the browser
 // a refresh only asks (D41), carrying the fingerprint of the changes the asker saw, and applies only if Flayr still
-// gives the same. A character an assistant wears changes what callers see and hear: its refresh is approved at the
-// terminal only (`terminalOnlyWhen`).
+// gives the same. D110 lets a signed-in person approve a previewed library refresh in the browser.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -134,7 +133,7 @@ const changesOutput = z.strictObject({
   preview: untrusted(z.string(), { source: 'operator' }),
   /** Pass it as `expect` to `character.refresh`, so what applies is what was shown. */
   expect: z.string(),
-  /** The assistants that wear it: a refresh of a worn character is approved at the terminal only. */
+  /** Show the assistants affected alongside the approval. */
   worn_by: z.array(z.string()),
 });
 
@@ -168,7 +167,7 @@ export const characterFlayrChangesOperation: Operation<z.ZodObject<typeof charac
 export const characterRefreshOperation: Operation<typeof input, typeof output> = {
   name: 'character.refresh',
   description:
-    "Preview and approve a fresh copy of a Flayr character: by its library id, or by --slug <receptionist> for the one that receptionist's own assistant wears. Over the API, MCP and the browser it only asks; pass `expect` from `character.flayr.changes`. A character an assistant wears is refreshed with approval at the terminal.",
+    "Preview and approve a fresh copy of a Flayr character: by its library id, or by --slug <receptionist> for the one that receptionist's own assistant wears. Over the API, MCP and the browser it only asks; pass `expect` from `character.flayr.changes`. A signed-in person with access to all receptionists can approve a previewed library refresh in the browser, even for a character in use. Other refreshes require terminal approval.",
   input,
   output,
   surfaces: { cli: true, api: true, mcp: true },
@@ -176,10 +175,7 @@ export const characterRefreshOperation: Operation<typeof input, typeof output> =
   scopes: ['write'],
   mutates: true,
   class: 'approval_required',
-  // A browser approves only a library character nobody wears, asked for with the changes the asker saw.
-  async terminalOnlyWhen({ id, slug, expect }, { home }) {
-    return slug !== undefined || id === undefined || expect === undefined || (await wearersOf(home, id)).length > 0;
-  },
+  terminalOnlyWhen: ({ id, slug, expect }) => slug !== undefined || id === undefined || expect === undefined,
   confirm: {
     required: () => true,
     scriptable: false,

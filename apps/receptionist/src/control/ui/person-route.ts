@@ -61,23 +61,11 @@ export function terminalOnly(op: AnyOperation | undefined, input: unknown, servi
     return true;
   }
   const parsed = op.input.safeParse(input);
-  return !parsed.success || (op.terminalSecrets?.(parsed.data, services) ?? []).length > 0;
-}
-
-/** `terminalOnly`, and what the operation itself says for this input (`terminalOnlyWhen`); a throw counts as yes. */
-async function decidedAtTerminal(
-  op: AnyOperation,
-  input: unknown,
-  services: OperationServices,
-  home: HomePath,
-): Promise<boolean> {
-  if (terminalOnly(op, input, services)) return true;
-  if (op.terminalOnlyWhen === undefined) return false;
-  try {
-    return await op.terminalOnlyWhen(op.input.parse(input), { home, services });
-  } catch {
-    return true;
-  }
+  return (
+    !parsed.success ||
+    (op.terminalSecrets?.(parsed.data, services) ?? []).length > 0 ||
+    (op.terminalOnlyWhen?.(parsed.data) ?? false)
+  );
 }
 
 const approvalBody = z.strictObject({
@@ -192,7 +180,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (op !== undefined && !mayDecide(caller, pending, op, input, slugs)) return apiError(reply, 'forbidden');
     if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
     if (decision === 'show') {
-      const only = await decidedAtTerminal(op, input, services, home);
+      const only = terminalOnly(op, input, services);
       return {
         summary: pending.summary,
         details: only ? [] : (op.approvalDetails?.(op.input.parse(input) as never) ?? []),
@@ -206,7 +194,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         const refused = await port.refuse(id, caller.id);
         return refused.ok ? { refused: true } : apiError(reply, 'invalid_input', refused.message);
       }
-      if (await decidedAtTerminal(op, input, services, home)) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
+      if (terminalOnly(op, input, services)) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
       const result = await port.approve(id, caller.id);
       if (!result.ok) return apiError(reply, 'invalid_input', result.message);
       // Somebody who reached the whole install goes on to what they just made.
