@@ -315,6 +315,8 @@ checks:
       - livekit sip
 
   - id: meeting-cover-live
+    tickets: [PANT-3371]
+    where: apps/receptionist/test/e2e/meeting-cover.test.ts (scripted scenarios only)
     title: Cover for a late operator in Google Meet
     criterion: >-
       After meeting-live-check (L1) passes, use the operator's own Google Meet with one
