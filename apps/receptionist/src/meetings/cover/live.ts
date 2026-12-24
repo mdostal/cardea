@@ -6,12 +6,17 @@
 //   notice that fails changes nothing: the start at N stands, and the live view is the record;
 // - a start is its event, then `stepIn`: the meeting hosts for the operator (s19-step-in). Somebody in the
 //   room can stop that (`stopHosting`), which is published as `stopped` with `room_stop`;
-// - cancel says one fixed line in the room, then leaves. The calendar is never touched.
+// - cancel says one fixed line in the room, then leaves. The calendar is never touched;
+// - the operator arriving while it hosts (seen, or a button) is a hand-back (s19-hand-back): an event that
+//   carries the catch-up as untrusted text for the live view, only "catch-up ready" and a link on a notice
+//   channel (decision 6 (a)), and `handBack`, which lets the turn play out and says the status line. `carry_on`
+//   from the operator's surfaces hosts again with no new opening.
 //
 // Answers come only from the operator's surfaces (G2): `meetings.cover.reply` on the CLI, API, MCP, the
 // live view and a push. Nothing here reads text written back to a notice, or anything said in the room.
-import type { MeetingCoverEvent } from '../../events/types.js';
+import { type MeetingCoverEvent, untrustedText } from '../../events/types.js';
 import { type CoverAsk, type CoverClock, type CoverSay, coverAskLine, coverCancelLine, createCoverAsk } from './ask.js';
+import { catchUpNotice, type HandBackBy } from './hand-back.js';
 import type { OperatorPresence } from './presence.js';
 
 export interface CoverLiveDeps {
@@ -27,7 +32,7 @@ export interface CoverLiveDeps {
   spokenName: string;
   clock: CoverClock;
   /** The live view's event, published for the receptionist. */
-  publish(event: Pick<MeetingCoverEvent, 'meetingId' | 'type' | 'data'>): void;
+  publish(event: Pick<MeetingCoverEvent, 'meetingId' | 'type' | 'data' | 'untrusted'>): void;
   /** A push of kind `cover` with the meeting id; may reject, which changes nothing. */
   push?(meetingId: string): Promise<void>;
   /** One line on the operator's notice channels; may reject, which changes nothing. */
@@ -40,6 +45,13 @@ export interface CoverLiveDeps {
   leave(): Promise<void>;
   /** It stands in now (s19-step-in): the meeting hosts for the operator and says its opening. */
   stepIn?(): void;
+  /**
+   * It hands back (s19-hand-back): the meeting lets the turn play out, says the status line and goes back to
+   * notes. Returns the catch-up for the live view; undefined where there is none.
+   */
+  handBack?(by: HandBackBy): string | undefined;
+  /** It carries on hosting after a hand-back, with no new opening. */
+  carryOn?(): void;
   /** Receives failures, never anything that was said. */
   warn(error: unknown, message: string): void;
 }
@@ -52,9 +64,9 @@ export function waitingForOperator(others: number, presence: Pick<OperatorPresen
 export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
   const { meetingId } = deps;
   let ask: CoverAsk | undefined;
-  const event = (data: MeetingCoverEvent['data']): void => {
+  const event = (data: MeetingCoverEvent['data'], untrusted?: MeetingCoverEvent['untrusted']): void => {
     try {
-      deps.publish({ meetingId, type: 'meeting.cover', data });
+      deps.publish({ meetingId, type: 'meeting.cover', data, ...(untrusted === undefined ? {} : { untrusted }) });
     } catch (error) {
       deps.warn(error, 'a cover event could not be published');
     }
@@ -102,6 +114,31 @@ export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
         case 'notes':
           event({ step: 'stopped', ...counts(), why: decision.why });
           return;
+        case 'handed_back': {
+          let catchUp: string | undefined;
+          try {
+            catchUp = deps.handBack?.(decision.by);
+          } catch (error) {
+            deps.warn(error, 'it could not hand back');
+          }
+          event(
+            { step: 'handed_back', ...counts(), why: 'hand_back', by: decision.by, atMs: Math.max(0, Math.round(decision.at)) },
+            catchUp === undefined || catchUp === '' ? undefined : { catchUp: untrustedText(catchUp, 'summary') },
+          );
+          // A notice channel gets no meeting content: only that the catch-up is ready, and the link to it.
+          deps
+            .notify?.(catchUpNotice(deps.link?.(meetingId)))
+            .catch((error: unknown) => deps.warn(error, 'the catch-up notice could not be sent'));
+          return;
+        }
+        case 'carried_on':
+          event({ step: 'carried_on', ...counts(), why: 'carry_on', atMs: Math.max(0, Math.round(decision.at)) });
+          try {
+            deps.carryOn?.();
+          } catch (error) {
+            deps.warn(error, 'it could not carry on');
+          }
+          return;
         case 'cancelled': {
           event({ step: 'stopped', ...counts(), why: 'cancel' });
           if (cancelled) return;
@@ -132,6 +169,8 @@ export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
     },
     status: () => attached.status(),
     stopHosting: () => attached.stopHosting(),
+    handBack: (by) => attached.handBack(by),
+    handedBack: () => attached.handedBack(),
     close: () => attached.close(),
   };
 }

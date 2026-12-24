@@ -190,6 +190,8 @@ export const MEETING_ACTIONS = [
   'cover_reply_wait_5',
   'cover_reply_notes_only',
   'cover_reply_cancel',
+  'cover_reply_hand_back',
+  'cover_reply_carry_on',
   'cover_say_late',
   'cover_say_wait',
 ] as const;

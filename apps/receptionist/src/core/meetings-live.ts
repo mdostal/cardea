@@ -30,6 +30,7 @@ import { permissions, type ToolRequest, type ToolResult } from '../meetings/call
 import { machineTimeZone } from '../meetings/chat/time.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
+import { catchUp, handBackLine, waitForPause } from '../meetings/cover/hand-back.js';
 import { attachCoverAsk, waitingForOperator } from '../meetings/cover/live.js';
 import { type OperatorPresence, operatorPresence } from '../meetings/cover/presence.js';
 import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
@@ -106,6 +107,11 @@ export interface LiveMeetingsDeps {
   push?(slug: Slug, meetingId: string): Promise<void>;
   /** The operator UI's link to a meeting's live view, for the ask's notice; undefined without an address. */
   coverLink?(slug: Slug, meetingId: string): string | undefined;
+  /**
+   * The meeting's agenda items, for the hand-back status line and catch-up (s19-hand-back); none until the brief
+   * and agenda story fills them. Operator text: never read from the room.
+   */
+  coverAgenda?(slug: Slug, meetingId: string): readonly string[];
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -588,6 +594,9 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             publish({ state, reason, name }) {
               // The operator is there: nobody waits for them, so it neither asks nor stands in.
               if (state === 'present') asking?.people(0);
+              // Seen while it hosts, or "I am here" pressed: it hands back (s19-hand-back). A name only narrows (G1).
+              if (state === 'present' && asking?.status().phase === 'hosting')
+                asking.handBack(reason === 'operator' ? 'button' : 'seen');
               const session = sessionId && live.bus.session(sessionId);
               if (session)
                 emitSafely(live.bus, {
@@ -776,6 +785,35 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 if (sessionId !== undefined) held?.noteSaid(sessionId, line);
               }
             })().catch((error: unknown) => warn(error, 'the cover opening could not be said'));
+          },
+          // The operator is here (s19-hand-back): the turn being answered plays out, then one status line after a
+          // pause in the room, dropped when nobody pauses in 5 seconds. Then notes, as before it covered.
+          handBack() {
+            const handed = behaviour.handBack();
+            if (handed === undefined) return undefined;
+            const agenda = (() => {
+              try {
+                return deps.coverAgenda?.(slug, id) ?? [];
+              } catch (error) {
+                warn(error, 'the agenda could not be read');
+                return [];
+              }
+            })();
+            void (async () => {
+              try {
+                await handed.done;
+                if (!(await waitForPause(clock, () => behaviour.lastHeardAt()))) return;
+                const line = handBackLine(coverSpoken, agenda, handed.heard.room);
+                await run.output.speak(id, line);
+                if (sessionId !== undefined) held?.noteSaid(sessionId, line);
+              } finally {
+                behaviour.handedBackSaid();
+              }
+            })().catch((error: unknown) => warn(error, 'the hand-back line could not be said'));
+            return catchUp(coverSpoken, agenda, handed.heard);
+          },
+          carryOn() {
+            behaviour.carryOn();
           },
           warn,
         });

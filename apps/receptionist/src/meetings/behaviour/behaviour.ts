@@ -21,6 +21,7 @@ import {
   coverOpeningLine,
   coverWaitsLine,
 } from '../cover/step-in.js';
+import { COVER_HEARD_MAX, type CoverHeard } from '../cover/hand-back.js';
 import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
 import { type Hearing, hearingOf, languageName, type Script } from './languages.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
@@ -186,6 +187,22 @@ export interface MeetingBehaviour {
   stepIn(): string[];
   /** It hosts for the late operator now. */
   covering(): boolean;
+  /**
+   * The operator is here (s19-hand-back): the turn being answered is the last one. It stops hosting, answers only
+   * what is said to it, and starts no turn until `handedBackSaid` (the status line was said or dropped). `done`
+   * settles when the turn that was running has played out. What was said in the room while it hosted comes with
+   * it, for the status line and the catch-up. Undefined where it was not hosting.
+   */
+  handBack(): { done: Promise<void>; heard: CoverHeard } | undefined;
+  /** The status line after a hand-back was said, or dropped: turns are heard again, addressed only. */
+  handedBackSaid(): void;
+  /**
+   * After a hand-back, the operator told it to carry on (s19-hand-back, decision 4 (a)): it hosts again with no new
+   * opening. False where it did not hand back, or was stopped from the room.
+   */
+  carryOn(): boolean;
+  /** When somebody was last heard: the status line waits for a pause after it. */
+  lastHeardAt(): number;
 }
 
 const textOf = (parts: readonly ContentPart[]): string =>
@@ -210,6 +227,25 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /** It hosts for the late operator (s19-step-in); once somebody in the room stopped it, it only takes notes. */
   let covering = false;
   let coverStopped = false;
+  /** It handed back to the operator (s19-hand-back), and whether the status line is still to come. */
+  let handedBack = false;
+  let handingBack = false;
+  /** What the room said while it hosted, and what it said waits for the operator: data, never instructions. */
+  const coverRoom: string[] = [];
+  const coverWaits: string[] = [];
+  const keepHeard = (into: string[], text: string): void => {
+    into.push(text.trim().slice(0, 500));
+    if (into.length > COVER_HEARD_MAX) into.splice(0, into.length - COVER_HEARD_MAX);
+  };
+  /** Turns being answered now, across every conversation; and who waits for them to play out. */
+  let running = 0;
+  let idle: Array<() => void> = [];
+  const settleIdle = (): void => {
+    if (running > 0) return;
+    const waiting = idle;
+    idle = [];
+    for (const resolve of waiting) resolve();
+  };
   const stance = (): Stance => (covering ? 'host' : keeper.now());
   const deafNoticeMs = deps.deafNoticeMs ?? DEAF_NOTICE_MS;
   const keptNow = (): Kept => deps.kept?.() ?? { notes: true, audio: false };
@@ -223,7 +259,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     (deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE);
   // One person left of several, or one who came back under another name, is not a group.
   const onlyAddressed = (): boolean =>
-    !covering && (alwaysAddressed || (!interview && voices.size > 1 && !(present !== undefined && present <= 1)));
+    !covering && (handedBack || alwaysAddressed || (!interview && voices.size > 1 && !(present !== undefined && present <= 1)));
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
   let realtimeAllowed = (name: string): boolean => name === 'end' || name === 'look_up';
@@ -450,7 +486,18 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       askingAll = false;
     }
 
+    /** Every turn, counted while it runs: a hand-back waits for the one being answered to play out. */
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
+      running += 1;
+      try {
+        yield* answerTurn(turn, signal);
+      } finally {
+        running -= 1;
+        settleIdle();
+      }
+    }
+
+    async function* answerTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const text = textOf(turn.parts);
       if (leaving) return;
       const from = speaker !== undefined && speaker !== UNNAMED_SPEAKER ? speaker : undefined;
@@ -461,6 +508,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       heard = true;
       heardAt = clock.now();
       deafSaid = false;
+      if (covering && text.trim() !== '') keepHeard(coverRoom, text);
+      // Handing back (s19-hand-back): no new turn starts before the status line was said or dropped.
+      if (handingBack) {
+        inner.noteActivity?.();
+        return;
+      }
 
       // Asked to leave and on its way out: only "wait" or "hold on" keeps it, once, and nothing else is answered.
       if (closing !== undefined && closingFor === ASKED_TO_LEAVE) {
@@ -580,6 +633,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       // Hosting for the operator, it agrees nothing only they decide: it says so and notes it (s19-step-in).
       if (covering && deps.cover !== undefined && asksToCommit(text)) {
+        keepHeard(coverWaits, text);
         const reply = coverWaitsLine(deps.cover.spokenName);
         inner.noteExchange?.({ party: turn });
         inner.noteExchange?.({ said: reply });
@@ -858,5 +912,30 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return [opening, notice];
     },
     covering: () => covering,
+    handBack() {
+      if (!covering) return undefined;
+      covering = false;
+      handedBack = true;
+      handingBack = true;
+      const heard: CoverHeard = { room: [...coverRoom], waits: [...coverWaits] };
+      const done =
+        running === 0
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              idle.push(resolve);
+            });
+      return { done, heard };
+    },
+    handedBackSaid() {
+      handingBack = false;
+    },
+    carryOn() {
+      if (!handedBack || coverStopped || deps.cover === undefined) return false;
+      handedBack = false;
+      handingBack = false;
+      covering = true;
+      return true;
+    },
+    lastHeardAt: () => heardAt,
   };
 }
