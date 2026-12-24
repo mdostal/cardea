@@ -1,7 +1,13 @@
 id: s20-camera-mirror
 epic: cardea-s20-live-picture-and-characters
 title: 'The live view shows the character as it is on camera now'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/live/camera-mirror.test.ts
+- apps/operator-ui/test/screens/character-panel.test.tsx
+- apps/receptionist/test/boundary/live-media-imports.test.ts
+- apps/operator-ui/test/api/client.test.ts
+- apps/receptionist/test/control/parity.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []
