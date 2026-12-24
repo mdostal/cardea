@@ -133,8 +133,8 @@ describe('the review as short decision cards', () => {
     expect(keys.filter((line) => line.includes('Cal.com API key'))).toHaveLength(1);
 
     // About a third of the walkthrough's 95 lines, nearly all of them the keys still to type. The assistants
-    // and roles card (PANT-3336) adds four.
-    expect(reply.review.length).toBeLessThan(72);
+    // and roles card (PANT-3336) adds four, the research questions on it (PANT-3342) three.
+    expect(reply.review.length).toBeLessThan(75);
   });
 
   it('reads back Google listening, which costs money, and not the captions it starts with', async () => {

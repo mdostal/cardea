@@ -294,6 +294,8 @@ describe('the interview somebody held with a real model, replayed', () => {
     });
     expect(answers.call_kinds?.value).toContain('sales people');
     expect(heard).not.toContain('Calls it takes: tell');
+    // Turning sales calls down is no selling job: the research suggested is the defaults (PANT-3342).
+    expect(file.suggested_research).toEqual({ in_calls: 'when_hosting', depth: 'basic', drive: false });
 
     // 5. Both halves.
     expect(answers.levels?.value).toBe('mostly outside callers; if one of us calls it can just take a message');

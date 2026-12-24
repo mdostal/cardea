@@ -5,8 +5,8 @@
 import { type PublicClaim, readPublicResearch } from '../booking/brief.js';
 import { plainLine } from '../knowledge/page-lines.js';
 import { isPublicHttps } from '../net/public-get.js';
-import { type ResearchOverride, type ResearchSettings, researchFor, researchInCall } from '../settings/research.js';
 import type { Store } from '../store/sqlite.js';
+import { type ResearchOverride, type ResearchSettings, researchFor, researchInCall } from './research-policy.js';
 
 /** The findings a hosted call may use, and whether it may steer towards a next step from them. */
 export interface CallResearch {

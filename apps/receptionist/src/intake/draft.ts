@@ -4,6 +4,7 @@
 // here, and nothing that widens what callers hear is ever filled in: those are listed, to be approved at
 // the terminal (D41).
 import { stringify } from 'yaml';
+import { type ResearchSettings, researchForTemplate, researchRaises } from '../settings/research.js';
 import { freeShortName, shortNameFrom } from '../wizard/short-name.js';
 import { SOUND_KEY } from '../wizard/steps/sound.js';
 import { type Answer, active, answerOf, type Checklist, type Draftee, given } from './checklist.js';
@@ -29,6 +30,12 @@ export interface DraftView {
   levels: string[];
   /** Every item that applies to it, as said or assumed. */
   items: { item: ItemId; state: Answer['state']; value: string; quote?: string }[];
+  /**
+   * What it could do with the research brief in calls it hosts (PANT-3342), drafted from its job: a receptionist whose
+   * job is selling looks deeper and may suggest work. Only suggested: more than the defaults is approved at the
+   * terminal (D41), so it is never in `setup`.
+   */
+  research: ResearchSettings;
   open: string[];
 }
 
@@ -40,6 +47,15 @@ export const NEEDS_A_PERSON = [
   'Enter the number to forward to in the setup wizard.',
   'Enter keys and passwords in the setup wizard.',
 ] as const;
+
+/** A job that is about selling, in the words of `purpose`. Not `call_kinds`: "turn sales calls down" is not a job. */
+const SELLING = /\b(sales?|sell(s|ing)?|prospects?|leads?|new business|deals?)\b/i;
+
+/** The research a receptionist's job suggests (PANT-3342): the sales template's when it sells, else the defaults. */
+function researchOfJob(list: Checklist, one: Draftee): ResearchSettings {
+  const purpose = answerOf(list, one, 'purpose');
+  return researchForTemplate(purpose?.state === 'known' && SELLING.test(purpose.value) ? 'sales' : 'default');
+}
 
 const cut = (text: string, max: number): string => (text.length <= max ? text : text.slice(0, max).trimEnd());
 
@@ -120,6 +136,7 @@ export function draftsOf(list: Checklist, taken: Iterable<string> = []): DraftVi
       },
       levels: inside ? ['public', 'receptionist'] : ['public'],
       items,
+      research: researchOfJob(list, one),
       open: openOf(list, one),
     };
   });
@@ -128,14 +145,18 @@ export function draftsOf(list: Checklist, taken: Iterable<string> = []): DraftVi
 /** The draft file of one receptionist, as YAML. */
 export function draftFile(list: Checklist, draft: DraftView): string {
   const wantsBook = list.company.booking?.choice === 'book';
+  const { research } = draft;
+  const raises = researchRaises.depth('basic', research.depth) || researchRaises.drive(false, research.drive);
   return `# Draft from a setup interview. Nothing here is applied. "said" is in the person's own words.\n${stringify({
     setup: draft.setup,
     ...(draft.receptionistName === undefined ? {} : { receptionist_name: draft.receptionistName }),
     needs_a_person: [
       ...NEEDS_A_PERSON,
       ...(wantsBook ? ['They asked for bookings straight into the calendar; the draft holds each for a person.'] : []),
+      ...(raises ? ['Its job is selling: approve the suggested research at the terminal, or the defaults stay.'] : []),
     ],
     suggested_knowledge_levels: draft.levels,
+    suggested_research: research,
     answers: Object.fromEntries(
       draft.items.map(({ item, state, value, quote }) => [item, { state, value, ...(quote ? { said: quote } : {}) }]),
     ),

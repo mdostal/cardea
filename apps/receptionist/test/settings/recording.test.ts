@@ -142,6 +142,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // They write the block; none reads it.
     const WRITERS = [
       join('intake', 'apply.ts'),
+      // A setup interview's draft suggests research settings from the template's start (PANT-3342); it applies none.
+      join('intake', 'draft.ts'),
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
@@ -234,12 +236,16 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'readiness.ts'),
+      // One meeting's research override (PANT-3342) is checked against the `research` block's values.
+      join('meetings', 'research.ts'),
       join('meetings', 'rules.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
       join('operations', 'ops', 'calls-improve.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
+      // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
+      join('operations', 'ops', 'meetings-research.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.
       join('operations', 'ops', 'scenario.ts'),
       join('operations', 'ops', 'settings.ts'),
@@ -261,6 +267,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // The wizard step that writes the `context_asks` lines (PANT-2946, D16).
       join('wizard', 'steps', 'context-asks.ts'),
       join('wizard', 'steps', 'core.ts'),
+      // The roles step asks the research questions and starts them from the template (PANT-3342).
+      join('wizard', 'steps', 'roles.ts'),
       join('wizard', 'steps', 'screening.ts'),
       // How it sounds reads the persona caps and the offer format (PANT-3007).
       join('wizard', 'steps', 'sound.ts'),

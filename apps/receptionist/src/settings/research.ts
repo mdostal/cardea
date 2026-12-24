@@ -4,26 +4,26 @@
 // protected change (D41): only a person at the terminal makes it.
 import { z } from 'zod';
 
-/** When the brief reaches the conversation: never, only in a call the assistant runs without the operator, or always. */
-export const RESEARCH_IN_CALLS = ['off', 'when_hosting', 'always'] as const;
-export type ResearchInCalls = (typeof RESEARCH_IN_CALLS)[number];
+import {
+  DEFAULT_RESEARCH,
+  RESEARCH_DEPTHS,
+  RESEARCH_IN_CALLS,
+  type ResearchDepth,
+  type ResearchInCalls,
+  type ResearchSettings,
+} from '../meetings/research-policy.js';
 
-/** `basic`: who they are and why they booked. `deep`: also their site and public pages, likely issues, ideas, questions. */
-export const RESEARCH_DEPTHS = ['basic', 'deep'] as const;
-export type ResearchDepth = (typeof RESEARCH_DEPTHS)[number];
-
-export interface ResearchSettings {
-  in_calls: ResearchInCalls;
-  depth: ResearchDepth;
-  /** Whether it may suggest work and steer towards a next step. */
-  drive: boolean;
-}
-
-export const DEFAULT_RESEARCH: Readonly<ResearchSettings> = Object.freeze({
-  in_calls: 'when_hosting',
-  depth: 'basic',
-  drive: false,
-});
+export {
+  DEFAULT_RESEARCH,
+  RESEARCH_DEPTHS,
+  RESEARCH_IN_CALLS,
+  type ResearchDepth,
+  type ResearchInCalls,
+  type ResearchOverride,
+  type ResearchSettings,
+  researchFor,
+  researchInCall,
+} from '../meetings/research-policy.js';
 
 export const researchBlock = z.strictObject({
   in_calls: z
@@ -43,23 +43,6 @@ export function researchOf(document: object): ResearchSettings {
     depth: stored?.depth ?? DEFAULT_RESEARCH.depth,
     drive: stored?.drive ?? DEFAULT_RESEARCH.drive,
   };
-}
-
-/** One meeting's override, as the operator set it; each field left out is the role's. */
-export type ResearchOverride = Partial<ResearchSettings>;
-
-/** The role's settings with one meeting's override on top. */
-export function researchFor(role: ResearchSettings, override?: ResearchOverride): ResearchSettings {
-  return { ...role, ...(override ?? {}) };
-}
-
-/**
- * Whether the brief reaches this call's conversation: `always`, or `when_hosting` with the operator not in it.
- * Only a call the assistant hosts asks; elsewhere nothing of the brief is read.
- */
-export function researchInCall(settings: ResearchSettings, operatorAttends: boolean): boolean {
-  if (settings.in_calls === 'always') return true;
-  return settings.in_calls === 'when_hosting' && !operatorAttends;
 }
 
 const IN_CALLS_RANK: Readonly<Record<ResearchInCalls, number>> = { off: 0, when_hosting: 1, always: 2 };
