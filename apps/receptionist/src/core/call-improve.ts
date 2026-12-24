@@ -62,6 +62,11 @@ export interface CallImprover {
   draft(request: DraftRequest): Promise<readonly DraftedChange[]>;
   simulate(copy: ImproveSettings, lines: readonly JudgeLine[]): Promise<Simulated>;
   adversarial(copy: ImproveSettings): Promise<{ failed: readonly string[] }>;
+  /**
+   * Plays a simulated caller's `lines` to the receptionist as it is now (S16-12): a try-it host over the live
+   * settings, nothing written or recorded. What was said and the judge's score of it.
+   */
+  play(lines: readonly string[]): Promise<{ call: JudgeInput; score: CallScore }>;
   /** The drafter and judge: `llm.<adapter>/<model>`. */
   modelId: string;
   close(): Promise<void>;
@@ -352,6 +357,11 @@ export async function openCallImprover(
           floors: Math.max(0, tried.floors - baseline.floors),
           costCents: Math.ceil((units - from) / UNITS_PER_CENT),
         };
+      },
+
+      async play(lines) {
+        const played = await replay(improveSettingsIn(await liveDocument()), lines);
+        return { call: played, score: await judgeCall({ llm: judgeLlm }, played) };
       },
 
       async adversarial(copy) {

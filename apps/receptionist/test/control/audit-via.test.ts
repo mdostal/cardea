@@ -201,7 +201,40 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'intake.apply': {
     input: { slug: 'studio', name: 'first-interview' },
-    output: { created: [{ id: 'one', slug: 'front-desk' }], skipped: [], connections: [], next: 'cardea start' },
+    output: {
+      created: [{ id: 'one', slug: 'front-desk' }],
+      skipped: [],
+      connections: [],
+      test_calls: [
+        {
+          receptionist: 'front-desk',
+          rehearsal: null,
+          why: 'Choose a judge model first.',
+          offer: { items: [], book: 'cardea meetings test-call front-desk' },
+        },
+      ],
+      next: 'cardea start',
+    },
+  },
+  'intake.rehearse': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      rehearsal: {
+        callers: [{ kind: 'good_fit', score: 80 }],
+        score: 80,
+        areas: [{ area: 'answering', score: 80 }],
+        floors: [],
+        rounds: 0,
+        applied: 0,
+        proposed: 0,
+        held: [],
+        at_bar: true,
+        weak: [],
+      },
+      offer: { items: [], book: 'cardea meetings test-call studio' },
+      next: 'cardea meetings test-call studio',
+    },
   },
   'intake.remove': {
     input: { slug: 'studio', name: 'first-interview' },

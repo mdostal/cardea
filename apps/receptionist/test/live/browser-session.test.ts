@@ -265,8 +265,11 @@ describe('a browser signed in with a pairing code', () => {
       'inbound.cheatsheet',
       // The setup interview (PANT-3289) is on the CLI, API and MCP; the review screen comes with S16-10.
       'intake.draft',
+      // The rehearsal and the setup page lines (PANT-3292) are on the CLI, API and MCP; no screen shows them yet.
+      'intake.rehearse',
       'intake.remove',
       'intake.show',
+      'intake.test_calls',
       'intake.ways',
       'knowledge.add',
       'knowledge.approve',
