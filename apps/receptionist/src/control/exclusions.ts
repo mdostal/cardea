@@ -147,7 +147,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     mcp: false,
     why_not_cli_or_api:
       "a live picture is kept in memory for the operator's live view only; it has no place in the operator API's JSON envelope or a terminal, and the operator listener's camera route serves it behind the token and read_sensitive",
-    why_not_mcp: 'a picture of a live conversation must not pass into a model or an MCP client\'s context',
+    why_not_mcp: "a picture of a live conversation must not pass into a model or an MCP client's context",
   },
   {
     // s20-room-picture: the operator UI shows it through GET /api/live/:session/room beside the camera route;
