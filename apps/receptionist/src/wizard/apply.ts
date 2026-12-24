@@ -135,14 +135,7 @@ import {
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
-import {
-  knowledgeOf,
-  ROLE_KNOWLEDGE_KEY,
-  type RoleChoice,
-  type RolesOnFile,
-  readsInside,
-  roleChoiceOf,
-} from './steps/roles.js';
+import { type RoleChoice, type RolesOnFile, readsInside, roleChoiceOf } from './steps/roles.js';
 import { roomSoundFromAnswers } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
@@ -404,8 +397,6 @@ export function planSetup(
   // The role (PANT-3336, D108): its audience and knowledge are protected (D41). Public knowledge for people outside
   // may come from anywhere; an inside role or an internal level is taken from a person at the terminal only. Over
   // the API and MCP, receptionist.add with one waits for a person's approval.
-  const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY]);
-  if (!knowledge.ok) return refused(knowledge.reason);
   const role = roleChoiceOf(answers);
   if (readsInside(role) && !(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
     return refused(
