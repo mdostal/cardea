@@ -445,6 +445,8 @@ What reaches the conversation:
 
 How it may use them is in the fixed host rules above. It speaks of a finding as a possibility and gives the source when asked. It accepts corrections and never invents a finding, past work or a specialist. It gives no price, estimate or commitment that you did not set. Asked what else it knows, it names the public findings only.
 
+After the call, `cardea calls show <slug> <id>` lists under `research` the findings the call had, each with its source. `used` says whether the assistant mentioned it, and `reply` gives the guest's next words after that. The match is rough: a turn of the assistant's that names the source's site or shares two of the finding's own words. `reply` is withheld like the transcript. The claim, the source and the reply are marked as outside text.
+
 
 ## Joining by phone
 
