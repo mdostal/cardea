@@ -12,6 +12,11 @@ export const BOOKING_GOOGLE_ACCOUNT_FIELD = 'account';
 export const BOOKING_GOOGLE_CLIENT_SECRET = 'CLIENT_SECRET';
 /** The permission to manage calendars, given in the browser during setup. */
 export const BOOKING_GOOGLE_GRANT_FIELD = 'REFRESH_TOKEN';
+/**
+ * The calendar Cardea made in the concierge account after Google's consent in the browser (PANT-3414), under its
+ * key in the answers. An approval's answers are fixed when it is asked, so it comes beside the protected values.
+ */
+export const BOOKING_GOOGLE_MADE_CALENDAR = `${BOOKING_GOOGLE_ID}.${BOOKING_GOOGLE_CALENDAR_FIELD}`;
 
 export const BOOKING_GOOGLE_DEFAULT_SLOT_MINUTES = 30;
 

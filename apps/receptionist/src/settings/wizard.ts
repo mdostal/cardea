@@ -2,7 +2,8 @@ import { BOOKING_CAPABILITY } from '../capabilities.js';
 // The wizard plans a capability change. Only this settings service applies the choice
 // and rolls back staged secrets if the audited adapter change fails.
 
-import type { Answers, Registry } from '@cardea/conversation';
+import type { Answers, Registry, Secret } from '@cardea/conversation';
+import { BOOKING_GOOGLE_MADE_CALENDAR, isSecondaryCalendarId } from '../adapters/booking/google/index.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
@@ -41,6 +42,22 @@ async function scopeOf(
   return capabilityScope(core.registry, read.settings.document, capability, [], slug);
 }
 
+/** Moves the made calendar into the answers: only for a booking change that named no calendar itself. */
+function withMadeCalendar(
+  request: SettingsWizardRequest,
+): { ok: true; answers: Answers; secrets?: ReadonlyMap<string, Secret> } | { ok: false; reason: string } {
+  const made = request.secrets?.get(BOOKING_GOOGLE_MADE_CALENDAR);
+  if (request.secrets === undefined || made === undefined)
+    return { ok: true, answers: request.answers, ...(request.secrets ? { secrets: request.secrets } : {}) };
+  const secrets = new Map(request.secrets);
+  secrets.delete(BOOKING_GOOGLE_MADE_CALENDAR);
+  const id = made.reveal();
+  const named = String(request.answers[BOOKING_GOOGLE_MADE_CALENDAR] ?? '').trim();
+  if (request.capability !== BOOKING_CAPABILITY || named !== '' || !isSecondaryCalendarId(id))
+    return refused('The calendar Cardea made does not fit this change. Nothing was changed.');
+  return { ok: true, answers: { ...request.answers, [BOOKING_GOOGLE_MADE_CALENDAR]: id }, secrets };
+}
+
 export function createSettingsWizard(core: SetupCore): OperationServices['settingsWizard'] {
   const settings = createSettingsServices({
     registry: core.registry,
@@ -50,14 +67,16 @@ export function createSettingsWizard(core: SetupCore): OperationServices['settin
     const scoped = await scopeOf(core, home, request.slug, request.capability);
     if (!scoped.ok) return scoped;
     const { scope } = scoped;
+    const given = withMadeCalendar(request);
+    if (!given.ok) return given;
     let applied: SettingsWizardResult | undefined;
     const result = await runWizard({
       registry: core.registry,
       scope,
       scripted: true,
-      answers: request.answers,
+      answers: given.answers,
       mnemosyneSpaces: (await core.mnemosyneSpaces?.()) === true,
-      ...(request.secrets ? { secrets: request.secrets } : {}),
+      ...(given.secrets ? { secrets: given.secrets } : {}),
       apply: async (input) => {
         if (scope.capability === ANSWERS_SECTION) {
           applied = await applyAnswers(settings, home, request, input.answers);

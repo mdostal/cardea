@@ -2,8 +2,9 @@
 // change takes its own click. What is decided at a terminal only shows the command instead, and so does a change
 // this page cannot read. A change that takes a key (a new carrier, calendar or channel, PANT-3412) asks for it here,
 // in boxes the page never reads into its state; a wrong one is refused in plain words and typed again in place.
-// Connecting Gmail (PANT-3413) takes its client id and secret here, then sends the person to Google's consent page in
-// this browser; Cardea applies the change when Google sends them back. Away from http://127.0.0.1 the page says what
+// Connecting Gmail (PANT-3413), or choosing Google as the read or booking calendar (PANT-3414), takes the client
+// secret here, then sends the person to Google's consent page in this browser; Cardea applies the change when Google
+// sends them back. Away from http://127.0.0.1 the page says what
 // to register with Google first, and offers the terminal command as the other way.
 import { type FormEvent, useContext, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
@@ -23,7 +24,7 @@ export interface ApproveHereProps {
   /** Runs once it was applied, with what the operation answered. */
   onApproved?(data: unknown): void;
   onRefused?(): void;
-  /** Goes to Google's consent page (Gmail); the whole page leaves Cardea, so it is replaceable only in tests. */
+  /** Goes to Google's consent page (Gmail or Google Calendar); the whole page leaves Cardea, so it is replaceable only in tests. */
   goTo?(url: string): void;
 }
 
@@ -117,10 +118,7 @@ export function ApproveHere({
           ) : null}
           {google ? (
             <div className="google-consent">
-              <p className="small">
-                Approving sends you to Google to allow reading and drafting mail. Google then sends you back to Cardea,
-                which connects Gmail.
-              </p>
+              <p className="small">{google.purpose} Google then sends you back to Cardea, which applies the change.</p>
               {google.ready ? null : (
                 <>
                   <p className="small">{google.register}</p>
