@@ -68,6 +68,8 @@ export function answersPhone(answers: Answers): boolean {
 export type PieceHome = 'section' | 'stack' | 'deferred';
 
 export function pieceHome(capability: string, answers: Answers): PieceHome {
+  if (capability === LLM_CAPABILITY && answers['where.models'] !== undefined)
+    return answers['where.models'] === 'later' ? 'deferred' : 'section';
   const section = SECTION_PIECES[capability];
   if (section !== undefined && answers[`${section}.skip`] !== true) return 'section';
   if (choosesEachPiece(answers)) return 'stack';

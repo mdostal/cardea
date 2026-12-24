@@ -310,6 +310,7 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     own_url: { label: 'My own private address', about: 'Use an HTTPS address on your network.' },
   },
   'where.models': {
+    later: { label: 'Choose later', about: 'Practise with sample replies for now.' },
     hosted: {
       label: 'Online, from a model provider (recommended)',
       about: 'Fast enough for calls. You need a key from the provider; each call costs a little.',

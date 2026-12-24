@@ -80,6 +80,7 @@ import {
   reachStep,
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
+import { rehearsal } from './steps/rehearsal.js';
 import { type RolesOnFile, roleSteps, roleWallNote } from './steps/roles.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
@@ -100,7 +101,7 @@ import {
   withCurrent,
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
-import { preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
+import { MODELS_STEP, preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
 export type AnswerValue = Answers[string];
@@ -608,6 +609,7 @@ function resolve(
   };
   const settings = only !== undefined || opts?.settings === true;
   const reach = groups.phone;
+  const model = emptyGroup();
   /** The pieces "How it is built" asks, by capability: each choice followed by its adapter's steps. */
   const stack = emptyGroup();
   const stackSteps = new Map<string, ResolvedStep[]>();
@@ -687,7 +689,7 @@ function resolve(
             return aBuiltin - bBuiltin;
           })
         : offered;
-    const group = inStack ? stack : groups[groupId];
+    const group = inStack ? stack : only === undefined && ask.capability === LLM_CAPABILITY ? model : groups[groupId];
     // In settings there is no reach question to choose the carrier on the operator's behalf.
     const phoneAdapter = only === undefined && !inStack ? phonePath[ask.capability] : undefined;
     const choice = choiceStep(
@@ -880,7 +882,9 @@ function resolve(
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
     where: [
-      ...whereSteps(answers).map(coreStep),
+      ...whereSteps(answers)
+        .filter((step) => step.id !== MODELS_STEP.id)
+        .map(coreStep),
       coreStep(ADDRESS_STEP),
       ...(answers['operator_address.provider'] === 'own_url' ? [coreStep(ADDRESS_URL_STEP)] : []),
       ...details(groups.where),
@@ -904,8 +908,10 @@ function resolve(
   };
   const characterNote = characterReviewNote(answers, joins);
   if (characterNote !== undefined) notes.push(characterNote);
+  const modelSteps =
+    skipped('where') && answers['where.models'] === undefined ? [] : [coreStep(MODELS_STEP), ...details(model)];
   preferLocalModel(
-    sections.where.map((step) => step.view),
+    modelSteps.map((step) => step.view),
     answers,
   );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
@@ -914,7 +920,7 @@ function resolve(
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
     for (const step of section) step.view.choiceIndex = index;
     numberSection(section, choice.title);
-    return section;
+    return [section];
   });
   // The fifth choice, after the four (D75): the recommended set unless each piece is chosen by hand.
   const rows = stackRows(answers, (capability) =>
@@ -942,9 +948,14 @@ function resolve(
   return {
     steps: [
       coreStep(identityStep(answers, opts?.takenSlugs)),
+      ...roles.filter((step) => step.view.id.startsWith('assistant')),
+      coreStep(soundStep(answers)),
+      ...(choices[0] ?? []),
       coreStep(TYPE_STEP),
-      ...roles,
-      ...choices,
+      ...roles.filter((step) => !step.view.id.startsWith('assistant')),
+      ...modelSteps,
+      ...rehearsal(answers, opts?.roles).map(coreStep),
+      ...choices.slice(1).flat(),
       coreStep(ROOM_SOUND_STEP),
       ...stackSection,
       coreStep(
@@ -960,8 +971,7 @@ function resolve(
           answers['adapters.channel'] === 'channel.phone-telnyx' ? TELNYX_TRANSFER : undefined,
         ),
       ),
-      // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
-      coreStep(soundStep(answers)),
+
       // Asking for context first (PANT-2946): one question, Enter for later; the lines only when written now.
       coreStep(CONTEXT_ASKS_NOW_STEP),
       ...(writesContextAsksNow(answers) ? [coreStep(CONTEXT_ASKS_STEP)] : []),

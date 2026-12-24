@@ -105,15 +105,14 @@ export function soundIsDefault(answers: Answers): boolean {
 
 /** The step, titled with the name callers hear. */
 export function soundStep(answers: Answers): CoreWizardStep {
-  const name = text(answers[BRAND_KEY]) || 'it';
+  const name = text(answers['assistant.name']) || text(answers[BRAND_KEY]) || 'it';
   return {
     id: SOUND_STEP_ID,
     title: `How should ${name} sound?`,
     help: [
-      'Press Enter for casual and human: it says a small "uh" or "so" now and then on calls.',
+      'A casual assistant sometimes says "uh" or "so". A polished one skips those words. A brief one also skips small talk.',
       'Anything it should always offer when asked what it can do? Separate several with ";".',
-      'Left empty, it offers what is turned on. You can change both later in settings, and try it',
-      'out once it is set up.',
+      'Leave this blank to offer only the services you turn on.',
     ].join('\n'),
     fields: [
       {
@@ -126,7 +125,7 @@ export function soundStep(answers: Answers): CoreWizardStep {
       },
       {
         name: ALWAYS_OFFER_KEY,
-        label: 'Anything it should always offer? (Enter: what is turned on)',
+        label: 'What should it always offer? (optional)',
         kind: 'text',
         required: false,
       },

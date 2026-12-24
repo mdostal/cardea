@@ -208,8 +208,8 @@ export function pairingStep(answers: Answers, onFile?: RolesOnFile): CoreWizardS
         })),
       },
       ...(choices.length > 1 ? choices : []).map((slug) => ({
-        name: 'role.allow.' + slug,
-        label: 'Allow ' + assistantLabel(slug, answers, onFile) + ' as a backup',
+        name: `role.allow.${slug}`,
+        label: `Allow ${assistantLabel(slug, answers, onFile)} as a backup`,
         kind: 'boolean' as const,
         display: 'checkbox' as const,
         required: true,
@@ -266,7 +266,7 @@ const descriptions: Record<string, [string, string]> = {
 function knowledgeAnswer(answers: Answers) {
   if (answers[ROLE_KNOWLEDGE_KEY] !== undefined) return answers[ROLE_KNOWLEDGE_KEY];
   const start = startingKnowledge(answers);
-  const selected = DEFAULT_LEVELS.filter(({ id }) => answers['knowledge.' + id] ?? start.split(',').includes(id));
+  const selected = DEFAULT_LEVELS.filter(({ id }) => answers[`knowledge.${id}`] ?? start.split(',').includes(id));
   return selected.map((l) => l.id).join(',') || (start === BASE_KNOWLEDGE ? start : 'none');
 }
 
@@ -284,7 +284,7 @@ export function knowledgeStep(answers: Answers): CoreWizardStep {
       answers[ROLE_KNOWLEDGE_KEY] !== undefined
         ? [{ name: ROLE_KNOWLEDGE_KEY, label: 'Saved knowledge choices', kind: 'text', required: true, silent: true }]
         : DEFAULT_LEVELS.filter((l) => template.audience === 'inside' || isOutsideLevel(l)).map(({ id }) => ({
-            name: 'knowledge.' + id,
+            name: `knowledge.${id}`,
             label: descriptions[id]?.[0] ?? id,
             help: descriptions[id]?.[1] ?? '',
             kind: 'boolean',
@@ -376,7 +376,7 @@ export function roleSteps(answers: Answers, onFile?: RolesOnFile): CoreWizardSte
     assistantStep(),
     ...(sharesAssistant(answers) ? [sharedAssistantStep(answers, onFile)] : []),
     roleStep(),
-    pairingStep(answers, onFile),
     knowledgeStep(answers),
+    pairingStep(answers, onFile),
   ];
 }

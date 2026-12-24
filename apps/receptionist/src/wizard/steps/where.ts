@@ -26,7 +26,7 @@ export const WHERE_MODELS_KEY = 'where.models';
 export const THIS_MACHINE = 'this-machine';
 export const OWN_SERVER = 'own-server';
 export const PLACES = [THIS_MACHINE, OWN_SERVER, 'rent-server'] as const;
-export const MODEL_PLACES = ['hosted', 'local'] as const;
+export const MODEL_PLACES = ['hosted', 'local', 'later'] as const;
 
 /** The adapter a local model server is reached through. */
 export const LOCAL_MODEL_ADAPTER = 'llm.openai-compatible';
@@ -143,7 +143,7 @@ export const HOST_STEP: CoreWizardStep = {
 export const MODELS_STEP: CoreWizardStep = {
   id: WHERE_MODELS_KEY,
   title: 'Where the model runs',
-  help: 'The model is the AI the receptionist thinks and talks with. After setup Cardea times one call to it and warns you when it is too slow for calls.',
+  help: 'The model is the AI that writes replies. Choose one now or add it before taking calls.',
   fields: [
     {
       name: WHERE_MODELS_KEY,
@@ -151,6 +151,7 @@ export const MODELS_STEP: CoreWizardStep = {
       kind: 'choice',
       required: true,
       choices: [...MODEL_PLACES],
+      suggested: 'later',
       default: 'hosted',
     },
   ],
@@ -174,7 +175,7 @@ export function wantsLocalModel(answers: Answers): boolean {
  * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
  */
 export function setsUpHostedModel(answers: Answers): boolean {
-  return answers['where.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
+  return answers[WHERE_MODELS_KEY] === 'hosted';
 }
 
 /** True when the answers set up a phone number (the phone section is not skipped and the phone is chosen). */

@@ -70,6 +70,14 @@ export const ASKED_LATER: readonly string[] = Object.freeze(['tts', CHARACTER_CA
 /** D75. One boolean per section also works as a dotted answers-file key. */
 export const SETUP_CHOICES = [
   {
+    id: CHARACTER_CAPABILITY,
+    title: 'Character',
+    capability: CHARACTER_CAPABILITY,
+    // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
+    // did not know why a phone receptionist would have one).
+    help: 'Choose how your assistant looks and sounds. A character can bring its own voice and picture. You can add one later.',
+  },
+  {
     id: 'phone',
     title: 'Phone provider',
     capability: NUMBERS_CAPABILITY,
@@ -79,26 +87,13 @@ export const SETUP_CHOICES = [
     id: 'where',
     title: 'Where it runs',
     capability: LLM_CAPABILITY,
-    // What a model is and what skipping costs (PANT-2746, f25, f32).
-    help: [
-      'Where Cardea runs, and the model: the AI the receptionist thinks and talks with, online or on',
-      'your own computer. Skip, and Cardea runs on this computer with its built-in memory but has no',
-      'model, so it cannot talk with callers until you choose one later.',
-    ].join('\n'),
+    help: 'Choose this computer or a server. If you skip this, Cardea runs here and remembers callers on this computer.',
   },
   {
     id: 'integrations',
     title: 'Integrations',
     capability: CALENDAR_CAPABILITY,
-    help: 'Connect a calendar, booking service or other available integrations.',
-  },
-  {
-    id: CHARACTER_CAPABILITY,
-    title: 'Character',
-    capability: CHARACTER_CAPABILITY,
-    // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
-    // did not know why a phone receptionist would have one).
-    help: 'Optional. A character gives the receptionist a name, a voice and a manner, made in another tool and brought in here. Without one it answers in a plain, neutral manner. Skip it if you are not sure; you can add one later.',
+    help: 'Connect a calendar or booking service. You can add more services later.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
