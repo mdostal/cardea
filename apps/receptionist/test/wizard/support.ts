@@ -72,7 +72,8 @@ export const ROLE_DEFAULTS = {
   'assistant.mode': 'each',
   'role.template': 'external-receptionist',
   'role.assistant': IDENTITY.slug,
-  'role.knowledge': 'public',
+  'knowledge.public': true,
+  'practice.caller': 'later',
 } satisfies Answers;
 
 /** What Enter answers to "Where it runs" (s11-where-it-runs): this machine, started by hand, a hosted model. */

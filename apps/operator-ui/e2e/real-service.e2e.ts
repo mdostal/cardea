@@ -289,7 +289,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
   // Phone setup passes the assistant, the role and its knowledge (PANT-3336), one press each with the default kept.
   for (const [path, limit] of [
     ['all-skip', 10],
-    ['phone', 12],
+    ['phone', 17],
   ] as const) {
     it(`walks ${path} setup on ${size} in at most ${limit} presses plus recording consent`, async () => {
       const page = await signIn({ viewport });
@@ -307,11 +307,19 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       await page.getByLabel('Name callers hear', { exact: true }).fill('Front Desk');
       if (path === 'phone') {
         await press('button', 'Next');
-        await page.getByRole('heading', { name: 'What kind of receptionist' }).waitFor();
-        await press('button', 'Next');
-        for (const title of ['Assistants', 'Role', 'What this role knows']) {
+        for (const title of [
+          'Assistants',
+          'How should Front Desk sound?',
+          'Character',
+          'What kind of receptionist',
+          'Role',
+          'What this role knows',
+          'Who can do this job?',
+          'Where the model runs',
+          'Try a call',
+        ]) {
           await page.getByRole('heading', { name: title, exact: true }).waitFor();
-          await press('button', 'Next');
+          await press('button', title === 'Character' ? 'Skip for now' : 'Next');
         }
         await press('button', 'Set up now');
         const phone = page.getByRole('radio', { name: 'yes, set up a phone number' });
@@ -455,4 +463,60 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   step(`axe color-contrast: ${paths.size} routes plus sign-in × 2 themes × 2 sizes`);
   expect(failures).toEqual([]);
   await page.context().close();
+});
+
+it('walks the assistant setup and rehearses a message before connecting services', async () => {
+  const page = await signIn({ viewport: DESKTOP });
+  try {
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByRole('link', { name: 'Set up another receptionist' }).click();
+    await page.getByLabel('Name callers hear', { exact: true }).fill('Robin');
+    await page.getByLabel('Short name for commands', { exact: true }).fill('robin');
+    const seen: string[] = [];
+    const capture = async (title: string) => {
+      seen.push(title);
+      if (shots)
+        await page.screenshot({
+          fullPage: true,
+          path: join(shots, `setup-${String(seen.length).padStart(2, '0')}.png`),
+        });
+    };
+    for (let i = 0; i < 40; i++) {
+      const heading = page.locator('#step-title');
+      const title = await heading.innerText();
+      step(title);
+      if (title === 'What this role knows') {
+        expect(await page.getByRole('checkbox', { name: 'Public information' }).isChecked()).toBe(true);
+        expect(await page.locator('.step-form input[type=text]').count()).toBe(0);
+      }
+      if (title === 'Try a call') await page.getByRole('radio', { name: /Can I leave a message/ }).check();
+      if (title === 'Your assistant replies')
+        expect(await page.locator('.step-help').innerText()).toContain('What message');
+      await capture(title);
+      if (['Phone provider', 'Where it runs', 'Integrations'].includes(title))
+        await page.getByRole('button', { name: 'Skip for now', exact: true }).click();
+      else await page.locator('.step-form button[type=submit]').click();
+      await page.waitForFunction((previous) => document.querySelector('#step-title')?.textContent !== previous, title);
+      if (await page.getByRole('button', { name: 'Create the receptionist' }).count()) break;
+    }
+    await page.getByRole('button', { name: 'Create the receptionist' }).waitFor();
+    await capture('Review');
+    expect(seen.slice(0, 13)).toEqual([
+      'Your receptionist',
+      'Assistants',
+      'How should Robin sound?',
+      'Character',
+      'Choose a look and voice',
+      'What kind of receptionist',
+      'Role',
+      'What this role knows',
+      'Who can do this job?',
+      'Where the model runs',
+      'Try a call',
+      'Your assistant replies',
+      'Phone provider',
+    ]);
+  } finally {
+    await page.context().close();
+  }
 });

@@ -33,29 +33,30 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const first = buildWizardPlan(registry, incoming, {});
     expect(ids(first.steps)).toEqual([
       'identity',
-      'type',
       'assistant',
+      'sound',
+      'choice.character',
+      'character',
+      'type',
       'role',
-      'pairing',
       'knowledge',
+      'pairing',
+      'where.models',
+      'practice',
       'choice.phone',
       'reach',
       'adapters.numbers',
       'choice.where',
       'where.place',
       'where.start_at_boot',
-      'where.models',
       'operator_address.provider',
       'adapters.memory',
       'choice.integrations',
-      'choice.character',
-      'character',
       'room_sound',
       'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
-      'sound',
       'context_asks_now',
       'recording',
       'review',
@@ -63,16 +64,21 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'verify',
     ]);
     expect(first.next?.id).toBe('identity');
-    expect(first.next?.fields.map((f) => f.name)).toEqual(['brand', 'slug', 'blurb']);
+    expect(first.next?.fields.map((f) => f.name)).toEqual(['brand', 'slug']);
 
     const full = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
     expect(ids(full.steps)).toEqual([
       'identity',
-      'type',
       'assistant',
+      'sound',
+      'choice.character',
+      'character',
+      'type',
       'role',
-      'pairing',
       'knowledge',
+      'pairing',
+      'where.models',
+      'practice',
       'choice.phone',
       'reach',
       'adapters.numbers',
@@ -81,19 +87,15 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'choice.where',
       'where.place',
       'where.start_at_boot',
-      'where.models',
       'operator_address.provider',
       'adapters.memory',
       'memory.builtin.info',
       'choice.integrations',
-      'choice.character',
-      'character',
       'room_sound',
       'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
-      'sound',
       'context_asks_now',
       'recording',
       'review',
@@ -108,18 +110,26 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
 
     // `next` walks that order as answers arrive, and is null once nothing is left to answer.
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
-    expect(walk(IDENTITY)).toBe('type');
-    const typed = { ...IDENTITY, type: 'incoming-calls' };
-    expect(walk(typed)).toBe('assistant');
-    const each = { ...typed, 'assistant.mode': 'each' };
-    expect(walk(each)).toBe('role');
-    const role = { ...each, 'role.template': 'external-receptionist' };
-    expect(walk(role)).toBe('pairing');
-    const paired = { ...role, 'role.assistant': 'studio' };
-    expect(walk(paired)).toBe('knowledge');
-    const knows = { ...paired, 'role.knowledge': 'public' };
-    expect(walk(knows)).toBe('choice.phone');
-    const phone = { ...knows, 'phone.skip': false };
+    expect(walk(IDENTITY)).toBe('assistant');
+    const each = { ...IDENTITY, 'assistant.mode': 'each' };
+    expect(walk(each)).toBe('sound');
+    const style = { ...each, 'persona.sound': 'casual', 'persona.offers': '' };
+    expect(walk(style)).toBe('choice.character');
+    const look = { ...style, 'character.skip': false, 'character.mode': 'none' };
+    expect(walk(look)).toBe('type');
+    const typed = { ...look, type: 'incoming-calls' };
+    expect(walk(typed)).toBe('role');
+    const role = { ...typed, 'role.template': 'external-receptionist' };
+    expect(walk(role)).toBe('knowledge');
+    const knows = { ...role, 'knowledge.public': true };
+    expect(walk(knows)).toBe('pairing');
+    const paired = { ...knows, 'role.assistant': 'studio' };
+    expect(walk(paired)).toBe('where.models');
+    const models = { ...paired, 'where.models': 'hosted' };
+    expect(walk(models)).toBe('practice');
+    const tried = { ...models, 'practice.caller': 'later' };
+    expect(walk(tried)).toBe('choice.phone');
+    const phone = { ...tried, 'phone.skip': false };
     expect(walk(phone)).toBe('reach');
     const reached = { ...phone, 'reach.browser_voice': false, 'reach.phone': false };
     expect(walk(reached)).toBe('adapters.numbers');
@@ -134,17 +144,13 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const place = { ...where, 'where.place': 'this-machine' };
     expect(walk(place)).toBe('where.start_at_boot');
     const boot = { ...place, 'where.start_at_boot': false };
-    expect(walk(boot)).toBe('where.models');
-    const models = { ...boot, 'where.models': 'hosted' };
-    expect(walk(models)).toBe('operator_address.provider');
-    const memory = { ...models, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
+    expect(walk(boot)).toBe('operator_address.provider');
+    const memory = { ...boot, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
-    expect(walk(integrations)).toBe('choice.character');
-    const character = { ...integrations, 'character.skip': false, 'character.mode': 'none' };
-    expect(walk(character)).toBe('room_sound');
+    expect(walk(integrations)).toBe('room_sound');
     const sound = {
-      ...character,
+      ...integrations,
       'room_sound.choice': 'none',
       'room_sound.kinds': 'home',
       'room_sound.level_dbfs': '-30',
@@ -158,9 +164,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');
     const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
-    expect(walk(forwarded)).toBe('sound');
-    // How it sounds (PANT-3007): Enter takes casual and human, and no offers of its own.
-    const sounded = { ...forwarded, 'persona.sound': 'casual', 'persona.offers': '' };
+    const sounded = forwarded;
     expect(walk(sounded)).toBe('context_asks_now');
     // Asking for context first (PANT-2946): yes asks the lines, each optional; Enter (no) asks nothing more.
     const writes = { ...sounded, 'context_asks.now': true };
@@ -283,6 +287,9 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       ...IDENTITY,
       type: 'internal-call-centre',
       ...ROLE_DEFAULTS,
+      'persona.sound': 'casual',
+      'persona.offers': '',
+      'character.skip': true,
       'phone.skip': true,
       'where.skip': false,
       ...WHERE_DEFAULTS,

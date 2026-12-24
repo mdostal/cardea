@@ -52,7 +52,7 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[], jo
 
   return {
     id: CHARACTER_STEP_ID,
-    title: 'Character',
+    title: 'Choose a look and voice',
     help: CHARACTER_ONE_LINE_HELP,
     fields: [
       {

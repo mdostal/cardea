@@ -44,7 +44,8 @@ async function atTerminal(h: SetupHome, slug: string, replies: Answers, first = 
 }
 
 /** The questions from the type up to the first numbered choice, in the order they were asked. */
-const roleQuestions = (asked: readonly string[]) => asked.slice(asked.indexOf('type'), asked.indexOf('phone.skip') + 1);
+const roleQuestions = (asked: readonly string[]) =>
+  asked.slice(asked.indexOf('assistant.mode'), asked.indexOf('phone.skip') + 1);
 
 /** The steps the browser's wizard shows for these answers, from the type up to the phone. */
 async function browserSteps(h: SetupHome, answers: Answers): Promise<string[]> {
@@ -53,7 +54,7 @@ async function browserSteps(h: SetupHome, answers: Answers): Promise<string[]> {
   });
   expect(reply.error).toBeUndefined();
   const ids = (reply.data as { steps: { id: string }[] }).steps.map((step) => step.id);
-  return ids.slice(ids.indexOf('type'), ids.indexOf('choice.phone') + 1);
+  return ids.slice(ids.indexOf('assistant'), ids.indexOf('choice.phone') + 1);
 }
 
 /** The stored pairings, role by role: the assistant that holds it and whether it was written. */
@@ -69,12 +70,19 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     const studio = await atTerminal(h, 'studio', {}, true);
     expect(studio.err).toBe('');
     expect(studio.code).toBe(0);
-    // Its own assistant is the only choice, taken without asking.
+    // The pairing is visible even when only one assistant is available.
     expect(roleQuestions(studio.prompter.asked)).toEqual([
-      'type',
       'assistant.mode',
+      'persona.sound',
+      'persona.offers',
+      'character.skip',
+      'type',
       'role.template',
-      'role.knowledge',
+      'blurb',
+      'knowledge.public',
+      'role.assistant',
+      'where.models',
+      'practice.caller',
       'phone.skip',
     ]);
     const personal = await atTerminal(h, 'personal', { 'role.template': 'general-screener' });
@@ -92,11 +100,16 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
 
     // The browser shows the same steps in the same order; the pairing step is answered without asking.
     expect(await browserSteps(h, { slug: 'remote', brand: 'Remote', blurb: 'r' })).toEqual([
-      'type',
       'assistant',
+      'sound',
+      'choice.character',
+      'character',
+      'type',
       'role',
-      'pairing',
       'knowledge',
+      'pairing',
+      'where.models',
+      'practice',
       'choice.phone',
     ]);
   });
@@ -107,13 +120,21 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     expect(studio.err).toBe('');
     expect(studio.code).toBe(0);
     expect(roleQuestions(studio.prompter.asked)).toEqual([
-      'type',
       'assistant.mode',
       'assistant.slug',
       'assistant.name',
+      'persona.sound',
+      'persona.offers',
+      'character.skip',
+      'type',
       'role.template',
+      'blurb',
+      'knowledge.public',
       'role.assistant',
-      'role.knowledge',
+      'role.allow.desk',
+      'role.allow.studio',
+      'where.models',
+      'practice.caller',
       'phone.skip',
     ]);
     // The second run suggests the stored assistant; Enter takes it.
@@ -129,12 +150,17 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     });
 
     expect(await browserSteps(h, { slug: 'remote', brand: 'Remote', blurb: 'r', 'assistant.mode': 'shared' })).toEqual([
-      'type',
       'assistant',
       'assistant.shared',
+      'sound',
+      'choice.character',
+      'character',
+      'type',
       'role',
-      'pairing',
       'knowledge',
+      'pairing',
+      'where.models',
+      'practice',
       'choice.phone',
     ]);
   });
@@ -218,6 +244,34 @@ describe('PANT-3336 setup: assistants, roles, pairing', { timeout: 120_000 }, ()
     // The same assistant, and still two walls: the sales role reads what a guest may hear and nothing above it.
     expect((await h.settings('sales')).knowledge).toEqual({ levels: ['public'] });
     expect((await h.settings('inside')).knowledge).toMatchObject({ levels: expect.arrayContaining(['private']) });
+  });
+
+  it('stores backup assistants and checks their audience even when the default is local', async () => {
+    const h = setupHome();
+    expect(
+      (
+        await atTerminal(
+          h,
+          'team',
+          { ...SHARED, 'role.template': 'internal-assistant', 'knowledge.private': false },
+          true,
+        )
+      ).err,
+    ).toBe('');
+    expect((await h.settings('team')).knowledge).toEqual({ levels: ['public', 'role', 'receptionist'] });
+    const backup = { ...SHARED, 'role.assistant': 'front', 'role.allow.desk': true, 'knowledge.public': false };
+    const op = operations.get('receptionist.add');
+    expect(
+      await op?.approvalRequiredWhen?.({ ...backup, slug: 'front', brand: 'Front', blurb: '' }, {
+        home: h.home,
+      } as never),
+    ).toBe(true);
+    expect((await atTerminal(h, 'front', backup)).err).toBe('');
+    expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'front')).toMatchObject({
+      defaultAssistant: 'front',
+      allowed: ['desk'],
+    });
+    expect((await h.settings('front')).knowledge).toEqual({ levels: [] });
   });
 
   it('receptionist.add asks for approval for a role for the team, or a pairing across the wall', async () => {
