@@ -6,9 +6,17 @@
 // - an approval is applied through the same port as `cardea approve`, with the session as the approver;
 // - what `terminalOnly` names still waits for the terminal, whoever asks;
 // - a key arrives in the request body, goes to the secret store, and is in no answer, log line or audit row.
+import { randomBytes } from 'node:crypto';
 import type { Registry } from '@cardea/conversation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import {
+  type FlayrLinkClock,
+  type FlayrLinkEnd,
+  FlayrLinkError,
+  pollFlayrLink,
+  startFlayrLink,
+} from '../../character/flayr-link.js';
 import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
@@ -25,6 +33,8 @@ import { BROWSER_OPERATIONS } from './browser-operations.js';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
+/** Links the install's Flayr account with a device code (s20-flayr-link, D112). */
+export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 
 /** Admin operations no screen asks for by name, but whose approvals a person meets while setting up. */
 const ALSO_IN_THE_BROWSER = new Set([
@@ -69,6 +79,31 @@ const modelBody = z.union([
   }),
 ]);
 
+/** `{}` starts a link, `{ id }` reads how the started one stands. */
+const flayrBody = z.union([z.strictObject({}), z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/) })]);
+
+type FlayrLinkState = 'waiting' | FlayrLinkEnd | 'failed';
+
+/** Waits like a timer that never holds the process open and ends at once when the link is stopped. */
+function stoppableClock(signal: AbortSignal): FlayrLinkClock {
+  return {
+    now: () => Date.now(),
+    sleep: (ms) =>
+      new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        timer.unref();
+        signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          { once: true },
+        );
+      }),
+  };
+}
+
 export type SaveModel = (
   home: HomePath,
   choice: InstallModel,
@@ -91,6 +126,9 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   const port = createTerminalApprovals({ home, ops, services });
   /** Approvals being decided now: a second click while the first still runs applies nothing twice. */
   const deciding = new Set<string>();
+  /** The install's one Flayr link in progress; a new start stops the one before. Holds no key. */
+  let flayrLink: { id: string; state: FlayrLinkState; stop: AbortController } | undefined;
+  app.addHook('onClose', async () => flayrLink?.stop.abort());
 
   /** The signed-in browser session that may change things, or `undefined` once the refusal was sent. */
   function person(request: FastifyRequest, reply: FastifyReply) {
@@ -186,5 +224,50 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     await deps.saveModel(home, chosen.choice, new Map(Object.entries(body.data.keys)), 'api');
     const failure = await tryInstallModel(home, registry, deps.env, chosen.choice);
     return failure === undefined ? { stored: true, answers: true } : { stored: true, answers: false, problem: failure };
+  });
+
+  // The key goes from Flayr to the install's secret store inside the poll; no answer here holds it.
+  app.post(FLAYR_ROUTE, { bodyLimit: 1024 }, async (request, reply) => {
+    const caller = person(request, reply);
+    if (caller === undefined) return reply;
+    const body = flayrBody.safeParse(request.body);
+    if (!body.success) return apiError(reply, 'invalid_input');
+    // One account for the whole install: only for somebody who reaches all of it.
+    const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
+    if (!reachesAll(caller.receptionists, slugs)) return apiError(reply, 'forbidden');
+    if ('id' in body.data) {
+      if (flayrLink?.id !== body.data.id) return apiError(reply, 'invalid_input', 'This link ended. Start again.');
+      return { state: flayrLink.state };
+    }
+    flayrLink?.stop.abort();
+    flayrLink = undefined;
+    let grant: Awaited<ReturnType<typeof startFlayrLink>>;
+    try {
+      grant = await startFlayrLink(home);
+    } catch (error) {
+      if (error instanceof FlayrLinkError) return apiError(reply, 'invalid_input', error.message);
+      throw error;
+    }
+    const link = {
+      id: randomBytes(18).toString('base64url'),
+      state: 'waiting' as FlayrLinkState,
+      stop: new AbortController(),
+    };
+    flayrLink = link;
+    pollFlayrLink(home, grant, stoppableClock(link.stop.signal), link.stop.signal).then(
+      (end) => {
+        link.state = end;
+      },
+      () => {
+        link.state = 'failed';
+      },
+    );
+    return {
+      id: link.id,
+      user_code: grant.code.user_code,
+      verification_uri: grant.code.verification_uri,
+      verification_uri_complete: grant.code.verification_uri_complete,
+      expires_at: new Date(grant.code.expires_at).toISOString(),
+    };
   });
 }

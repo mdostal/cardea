@@ -355,5 +355,13 @@ export function createDemoPerson(): PersonClient {
   const refuse = async (): Promise<never> => {
     throw new OperationError('unsupported_surface', 'The demo takes no approvals and no keys.', 0);
   };
-  return { look: refuse, approve: refuse, refuse, providers: refuse, giveModel: refuse };
+  return {
+    look: refuse,
+    approve: refuse,
+    refuse,
+    providers: refuse,
+    giveModel: refuse,
+    startFlayrLink: refuse,
+    flayrLinkState: refuse,
+  };
 }

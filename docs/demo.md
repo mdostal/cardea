@@ -60,7 +60,9 @@ npm run videos -w @cardea/operator-ui -- --out <folder outside the repository>
 This writes two videos, as `.webm` and, with ffmpeg on the PATH, `.mp4`:
 
 - `setup-browser`: `cardea setup browser` on a new, empty home, signed in with the code it prints,
-  and the real browser wizard walked to the finished screen.
+  and the real browser wizard walked to the finished screen. With `CARDEA_VIDEO_KEY_FILE` naming a
+  file that holds a key for the suggested model, the key is then entered (it shows as dots) and a
+  short test talk is held with the real model.
 - `setup-terminal`: `cardea setup` on a new, empty home in a terminal, the same answers typed, played
   back in a small terminal on a page.
 

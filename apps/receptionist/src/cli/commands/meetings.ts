@@ -51,6 +51,7 @@ import {
   meetingsIntroDeclineOperation,
   meetingsModeOperation,
 } from '../../operations/ops/meetings-networking.js';
+import { meetingsResearchOperation } from '../../operations/ops/meetings-research.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 import {
   meetingsTestCallCorrectOperation,
@@ -351,6 +352,22 @@ export function registerCommands(program: Command): void {
     options: [
       { flags: '--assistant <assistant>', field: 'assistant', description: 'an assistant the role allows' },
       { flags: '--clear', field: 'clear', description: "back to the role's default assistant" },
+    ],
+  });
+  // What it found out about a guest, in this one meeting (PANT-3342).
+  registerOperationCommand(meetings, meetingsResearchOperation, {
+    name: 'research',
+    arguments: [slug, id],
+    options: [
+      { flags: '--in-calls <when>', field: 'in_calls', description: 'off, when_hosting or always' },
+      { flags: '--depth <depth>', field: 'depth', description: 'basic or deep' },
+      {
+        flags: '--drive <yes|no>',
+        field: 'drive',
+        description: 'yes: it may suggest work and steer to a next step; no: it only listens and answers',
+        parse: (value: string) => (value === 'yes' ? true : value === 'no' ? false : value),
+      },
+      { flags: '--clear', field: 'clear', description: "back to the role's research settings" },
     ],
   });
   const followup = meetings

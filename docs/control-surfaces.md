@@ -90,13 +90,13 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
-| Character | `character.gallery`, `character.voices`, `character.sample`; `character.place` as a request only |
+| Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`; `character.place` and `character.flayr.unlink` as requests only |
 | Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
 | Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
-What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`) and give the install's model its key (`POST /api/v1/ui/model`). Both take a `ui` token from the listener's own origin only.
+What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`) and link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link). All three take a `ui` token from the listener's own origin only.
 
 What a browser session can never do:
 

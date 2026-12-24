@@ -88,6 +88,7 @@ const RECORD = {
   runtime_id: 'console',
   path: 'terminal' as const,
   vouched_by: 'terminal' as const,
+  research: [],
 };
 const CALL_UNTRUSTED: Untrusted = {
   'call.transcript[0].text': { text: 'Front desk.', source: 'assistant', truncated: false },

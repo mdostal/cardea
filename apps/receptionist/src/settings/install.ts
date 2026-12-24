@@ -4,10 +4,12 @@
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
+import { DEFAULT_FLAYR_BASE_URL } from '../adapters/character/flayr-http.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import { checkResticRepository } from '../adapters/storage/restic.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue } from '../knowledge/catalogue.js';
+import { isPublicHttps } from '../net/public-get.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
 import { SettingsError } from './schema.js';
@@ -24,6 +26,7 @@ export const INSTALL_KEYS = [
   'concierge.google.account',
   'concierge.google.client_id',
   'concierge.google.poll_seconds',
+  'flayr.base_url',
 ] as const;
 export type InstallKey = (typeof INSTALL_KEYS)[number];
 
@@ -159,7 +162,30 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
     }
     return { key, value: String(n) };
   }
+  if (key === 'flayr.base_url') {
+    let url: URL | undefined;
+    try {
+      url = new URL(value.trim());
+    } catch {
+      url = undefined;
+    }
+    if (url === undefined || !isPublicHttps(url) || url.port !== '' || url.href !== `${url.origin}/`) {
+      throw new SettingsError('flayr.base_url must be a public https address with no path, port, query or credentials');
+    }
+    return { key, value: url.origin };
+  }
   throw new SettingsError(`that is not an install-level setting; choose one of: ${INSTALL_KEYS.join(', ')}`);
+}
+
+/** Reads `flayr.base_url` from stored install settings, defaulting to Flayr itself. */
+export function installFlayrBaseUrl(stored: Readonly<Record<string, string>>): string {
+  const raw = stored['flayr.base_url'];
+  if (raw === undefined) return DEFAULT_FLAYR_BASE_URL;
+  try {
+    return parseInstallSetting('flayr.base_url', raw).value;
+  } catch {
+    return DEFAULT_FLAYR_BASE_URL;
+  }
 }
 
 /** Reads `callers.shared_memory` from stored install settings (default true per D58). */

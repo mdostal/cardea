@@ -81,6 +81,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       'books a real meeting and joins it with signed-in browser profiles after one approval at a TTY; never exposed over API or MCP (D27)',
   },
+  // s20-flayr-link: a person links the install's Flayr account; the key it brings is stored, never shown.
+  {
+    command: 'character flayr link',
+    reason:
+      'a person starts a Flayr link at a TTY and approves it on Flayr; the key goes to the secrets, never to an API or MCP caller (written exclusion character.flayr.link)',
+  },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
   // PANT-3007: the try-it conversation in the terminal; try.start, try.say and try.end are its API and MCP form.
   { command: 'try', reason: 'interactive terminal session, not a request/response operation' },

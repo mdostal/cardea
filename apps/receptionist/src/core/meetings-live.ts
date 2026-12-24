@@ -31,11 +31,13 @@ import type { MeetingSource } from '../meetings/contact.js';
 import { type OperatorPresence, operatorPresence } from '../meetings/cover/presence.js';
 import { effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore } from '../meetings/cover/store.js';
+import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import { organisedByAccount } from '../meetings/people.js';
 import { missingText } from '../meetings/readiness.js';
+import { readMeetingResearch } from '../meetings/research.js';
 import {
   createMeetingRunner,
   type MeetingRun,
@@ -52,6 +54,7 @@ import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntro
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
+import { researchOf } from '../settings/research.js';
 import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
@@ -588,6 +591,27 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       languages: meetingLanguages(translationOf(document)),
     });
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
+    let findings: Promise<CallResearch | undefined> | undefined;
+    // What the call record lists after the call: the findings read for it, once they are in.
+    let read: CallResearch | undefined;
+    const researchOfMeeting = async (): Promise<CallResearch | undefined> => {
+      const occurrence = target.link === undefined ? undefined : await meetings.get(id).catch(() => undefined);
+      return meetingResearch(store, {
+        role: researchOf(document),
+        override: await readMeetingResearch(store, id),
+        operatorAttends: expected?.operatorAttends === true,
+        ...(target.link === undefined ? {} : { link: target.link }),
+        ...(occurrence === undefined ? {} : { startsAt: occurrence.startsAt }),
+      })
+        .then((research) => {
+          read = research;
+          return research;
+        })
+        .catch((error: unknown) => {
+          warn(error, 'the research for a meeting could not be read; the call goes on without it');
+          return undefined;
+        });
+    };
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
       async begin(init) {
@@ -621,7 +645,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 else offers.delete(tool);
               },
               allowed,
-              facts: () => ({ id, leaveReason }),
+              facts: () => ({ id, leaveReason, ...(read === undefined ? {} : { research: read.findings }) }),
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
               mayForward: !presence && expected?.operatorAttends !== true,
@@ -637,6 +661,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
+              // The booking's public findings (PANT-3342), read once; never in a setup interview.
+              ...(intake === undefined ? { research: () => (findings ??= researchOfMeeting()) } : {}),
             },
           },
           ...(recorder === undefined ? {} : { recorder }),

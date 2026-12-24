@@ -60,6 +60,8 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.capture.start',
   'meetings.leave',
   'meetings.open',
+  // s20-flayr-link: a person starts a Flayr link at the terminal or in the browser; never the API or MCP.
+  'character.flayr.link',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);
@@ -210,6 +212,29 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
       api: false,
       mcp: false,
     });
+  });
+
+  // S20.82 (s20-flayr-link): a link stores a Flayr key at once (D112), so it is no operation; an MCP client that calls
+  // it is refused by the written exclusion, and status and unlink are the operations around it.
+  it('S20.82: an MCP client calling the Flayr link is refused by the written exclusion', async () => {
+    expect(operations.get('character.flayr.link')).toBeUndefined();
+    expect(EXCLUSIONS.find((e) => e.name === 'character.flayr.link')).toMatchObject({
+      cli: true,
+      api: false,
+      mcp: false,
+    });
+    expect(COMMAND_EXCLUSIONS.some((e) => e.command === 'character flayr link')).toBe(true);
+    const mcp = createMcpServer(
+      operations,
+      { home: join(tmpdir(), 'cardea-parity-stub') as HomePath, services: {} as never },
+      { scope: 'full' },
+    );
+    expect(mcp.operations.map((op) => op.name)).not.toContain('character.flayr.link');
+    const call = await mcp.callTool('character.flayr.link', {});
+    expect(call.isError).toBe(true);
+    expect(JSON.parse(call.content[0]?.text ?? '{}').error.code).toBe('unsupported_surface');
+    expect(operations.get('character.flayr.status')?.surfaces).toEqual({ cli: true, api: true, mcp: true });
+    expect(operations.get('character.flayr.unlink')?.class).toBe('approval_required');
   });
 
   // S20 (s20-camera-mirror): the live camera is a route of the operator listener and no operation. It is

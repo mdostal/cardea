@@ -1465,6 +1465,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea settings wizard studio tts',
     },
   },
+  'character.flayr.unlink': {
+    input: {},
+    output: { unlinked: true, revoked: true, next: 'cardea character flayr link' },
+  },
   'character.remove': {
     input: { slug: 'studio' },
     output: { receptionist: 'studio', character: 'default', removed: true, next: 'cardea settings show studio' },
@@ -1597,6 +1601,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.assistant': {
     input: { slug: 'studio', id: 'meeting-1', assistant: 'front' },
     output: { receptionist: 'studio', id: 'meeting-1', assistant: 'front' },
+  },
+  'meetings.research': {
+    input: { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
+    output: { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } },
   },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },

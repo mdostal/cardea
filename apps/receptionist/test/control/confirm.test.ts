@@ -24,6 +24,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'roles.assign': { role: 'studio', audience: 'outside', default_assistant: 'front' },
   'numbers.assistant': { slug: 'studio', assistant: 'front' },
   'meetings.assistant': { slug: 'studio', id: 'meeting-1', assistant: 'front' },
+  'meetings.research': { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
   'update.mode': { mode: 'notify' },
   'update.window': { minutes: 90 },
@@ -202,6 +203,8 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'assistants.remove') return { slug: 'front', status: 'removed' };
       if (op.name === 'numbers.assistant') return { receptionist: 'studio', assistant: 'front' };
       if (op.name === 'meetings.assistant') return { receptionist: 'studio', id: 'meeting-1', assistant: 'front' };
+      if (op.name === 'meetings.research')
+        return { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } };
       if (op.name === 'roles.assign') {
         return {
           status: 'stored',

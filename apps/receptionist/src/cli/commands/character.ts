@@ -3,7 +3,8 @@
 // that receptionist's own assistant wears (PANT-3378); the positional takes either, `--slug` only the latter.
 
 import type { Command } from 'commander';
-import { registerOperationCommand } from '../../operations/commander.js';
+import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
+import { openInBrowser, runFlayrLink } from '../../operations/interactive/flayr-link.js';
 import {
   characterImportOperation,
   characterListOperation,
@@ -12,9 +13,11 @@ import {
   characterShowOperation,
   characterValidateOperation,
 } from '../../operations/ops/character.js';
+import { characterFlayrStatusOperation, characterFlayrUnlinkOperation } from '../../operations/ops/character-flayr.js';
 import { characterGalleryOperation, characterPlaceOperation } from '../../operations/ops/character-images.js';
 import { characterRefField } from '../../operations/ops/character-ref.js';
 import { characterSampleOperation, characterVoicesOperation } from '../../operations/ops/character-voice.js';
+import { formatError } from '../output.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const characterArg = {
@@ -101,4 +104,28 @@ export function registerCommands(program: Command): void {
       },
     ],
   });
+  // s20-flayr-link: the install's one Flayr account. `link` wraps no operation (operations/exclusions.ts).
+  const flayr = character.command('flayr').description("Link, check or unlink this install's Flayr account.");
+  flayr
+    .command('link')
+    .description('Link a Flayr account with a device code, at a terminal only. The key is stored, never shown.')
+    .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
+    .action(async (flags: { home?: string }, self: Command) => {
+      const runtime = cliRuntimeOf(self);
+      try {
+        const end = await runFlayrLink(flags, {
+          env: runtime.env,
+          isTerminal: runtime.isTerminal === true,
+          write: runtime.stdout,
+          // Tests open no window.
+          ...(runtime.env.CARDEA_TEST === '1' ? {} : { open: openInBrowser }),
+        });
+        if (end !== 'linked') runtime.setExitCode(1);
+      } catch (error) {
+        runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
+        runtime.setExitCode(1);
+      }
+    });
+  registerOperationCommand(flayr, characterFlayrStatusOperation, { name: 'status' });
+  registerOperationCommand(flayr, characterFlayrUnlinkOperation, { name: 'unlink' });
 }
