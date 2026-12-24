@@ -119,7 +119,8 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
       const id = ctx.approvalId;
       const words = await addSummary(answers, ctx.home);
       const approved = await withApprovalsStore(ctx.home, (store) => store.get(id));
-      if (approved?.summary !== words) {
+      // A scenario or another approved operation that makes receptionists was approved under its own words.
+      if (approved === undefined || (approved.operation === 'receptionist.add' && approved.summary !== words)) {
         throw new RejectedApprovalError(
           'stale',
           'The assistants and roles changed since this was asked for, so it was not applied. Ask for it again.',

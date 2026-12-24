@@ -950,6 +950,9 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       }
     }
 
+    // The character chosen in this run is installed on the main receptionist; the assistant that usually answers it
+    // wears it, look and voice, or nobody would ever see or hear the choice.
+    const dressed = planned.characterImport !== undefined || input.answers[CHARACTER_MODE_KEY] === FLAYR;
     for (const assistant of newAssistants) {
       const existing = onFile.assistants.find((a) => a.slug === assistant.slug && !a.derived);
       stage = `storing the assistant ${assistant.slug}`;
@@ -958,7 +961,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
         slug: assistant.slug,
         name: assistant.name,
         personality: assistant.personality,
-        characterOf: assistant.characterOf,
+        characterOf: assistant.characterOf ?? (dressed && assistant.slug === roles[0]?.assistant ? slug : null),
       });
       storedAssistants.push({ slug: assistant.slug, was: existing });
     }
