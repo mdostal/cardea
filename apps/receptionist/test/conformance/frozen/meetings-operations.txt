@@ -2308,6 +2308,71 @@
     }
   },
   {
+    "name": "meetings.here",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.intro.approve",
     "surfaces": {
       "cli": true,
