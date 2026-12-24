@@ -203,7 +203,8 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'assistants.remove') return { slug: 'front', status: 'removed' };
       if (op.name === 'numbers.assistant') return { receptionist: 'studio', assistant: 'front' };
       if (op.name === 'meetings.assistant') return { receptionist: 'studio', id: 'meeting-1', assistant: 'front' };
-      if (op.name === 'meetings.research') return { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } };
+      if (op.name === 'meetings.research')
+        return { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } };
       if (op.name === 'roles.assign') {
         return {
           status: 'stored',
