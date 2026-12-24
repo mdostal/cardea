@@ -16,15 +16,10 @@ import type { OperationServices } from '../../src/operations/types.js';
 
 const SCRIPT_PATH = fileURLToPath(new URL('../../../operator-ui/src/demo/wizard-script.json', import.meta.url));
 
-/**
- * What the demo visitor is shown as typed, and the one choice the demo makes for them: no phone number,
- * which needs a carrier account. Every other step is answered the way the browser's main button answers it.
- */
+// Type the two names and take the choices offered by the wizard.
 const SCRIPTED: Record<string, string | boolean> = {
   brand: 'Example Studio',
-  blurb: 'Answers the phone for a small design studio',
-  'screening.fit_criteria': 'existing clients; new project enquiries',
-  'reach.phone': false,
+  'assistant.1.name': 'Nora',
 };
 
 interface NextReply {

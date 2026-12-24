@@ -1,8 +1,8 @@
 // The demo's operations client (PANT-3399): the real screens, with no install behind them. The setup
 // wizard replays `wizard.next` as the current build answered it along a scripted path
 // (`wizard-script.json`, checked against the build by `apps/receptionist/test/demo`), so the steps,
-// help and review are the real ones. What the visitor types for the name, short name and the two
-// lines stands in for the scripted values in every reply; other choices follow the scripted path.
+// help and review are the real ones. The visitor’s assistant, business and short names replace the
+// examples in each reply. Other choices follow the scripted path.
 // The rest is example data and scripted replies. Nothing leaves the page: no key, no network.
 import type { CallOptions, CallResult, OperationsClient } from '../api/client';
 import { OperationError } from '../api/client';
@@ -34,7 +34,7 @@ export interface WizardScript {
 const SCRIPT = recorded as unknown as WizardScript;
 
 /** The answers whose typed value stands in for the scripted one in the replies. */
-const TYPED_KEYS = ['brand', 'slug', 'blurb', 'screening.fit_criteria'] as const;
+const TYPED_KEYS = ['assistant.1.name', 'brand', 'slug'] as const;
 
 /** A short name made from a name, as the wizard suggests one: lowercase words joined by "-". */
 export function shortNameOf(name: string): string {
@@ -112,21 +112,7 @@ export function replayWizard(script: WizardScript, answers: WizardAnswers): Wiza
   }
   const turn = turns[reached];
   if (turn === undefined) throw new OperationError('internal_error', 'The demo has no recorded setup.', 500);
-  return withScriptedStarts(script, substitute(turn.reply as WizardNext, swaps(script, answers)));
-}
-
-/**
- * A choice the demo makes for the visitor (no phone number: that needs a carrier account) is what the
- * step starts from, so the main button stays on the scripted path.
- */
-function withScriptedStarts(script: WizardScript, reply: WizardNext): WizardNext {
-  const final = script.turns.at(-1)?.answers ?? {};
-  for (const field of reply.next?.fields ?? []) {
-    const value = script.scripted[field.name];
-    if ((field.kind === 'boolean' || field.kind === 'choice') && value !== undefined && final[field.name] === value)
-      field.suggested = value;
-  }
-  return reply;
+  return substitute(turn.reply as WizardNext, swaps(script, answers));
 }
 
 const untrusted = (text: string, source: UntrustedText['source'] = 'assistant'): UntrustedText => ({

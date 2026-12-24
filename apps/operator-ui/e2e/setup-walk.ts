@@ -1,29 +1,18 @@
 // The setup path a person takes in the browser (PANT-3399), shared by the demo check
-// (`demo.spec.ts`) and the video recorder (`record-videos.ts`): type the name, a line on what it
-// is for and who is put through, answer no phone number for now, take every other answer as
-// offered, review and create. The same walk runs on the demo and on the real wizard of
-// `cardea setup browser`, so both show what a person sees. Placeholder values only.
+// (`demo.spec.ts`) and the video recorder (`record-videos.ts`): type the assistant and business names,
+// take the suggested answers, review and create. Placeholder values only.
 import type { Page } from 'playwright-core';
 
 export const EXAMPLE = {
   brand: 'Example Studio',
-  blurb: 'Answers the phone for a small design studio',
-  fit: 'existing clients; new project enquiries',
+  assistant: 'Nora',
 };
 
 /** What is typed, by the start of the field's label; every other field keeps what it offers. */
 const TYPED: [RegExp, keyof typeof EXAMPLE][] = [
-  [/^Name callers hear/, 'brand'],
-  [/^What it is for, in one line/, 'blurb'],
-  [/^Who should be put through/, 'fit'],
+  [/^Assistant's name/, 'assistant'],
+  [/^Business or personal name/, 'brand'],
 ];
-
-/**
- * The choices made other than as offered, by field and option: the demo's script makes the same
- * (`SCRIPTED` in `apps/receptionist/test/demo/demo-script.test.ts`). No phone number, which needs a
- * carrier account.
- */
-const CHOSEN: [string, string][] = [['reach.phone', 'not now']];
 
 export interface WalkOptions {
   /** A pause after each typed value and step, so a recording can be followed. */
@@ -57,20 +46,11 @@ export async function walkSetup(page: Page, options: WalkOptions = {}): Promise<
         await pause();
       }
     }
-    for (const [field, option] of CHOSEN) {
-      const choice = form.locator(`fieldset[data-field="${field}"]`).getByRole('radio', { name: option, exact: true });
-      if ((await choice.count()) === 1 && !(await choice.isChecked())) {
-        await choice.check();
-        await pause();
-      }
-    }
     // The short name is filled in from the name by the wizard; wait for it before going on.
-    const slug = form.getByLabel(/^Short name for commands/);
+    const slug = form.getByLabel(/^Short name/);
     if ((await slug.count()) === 1)
       await page.waitForFunction(() => {
-        const box = [...document.querySelectorAll('label')].find((l) =>
-          l.textContent?.startsWith('Short name for commands'),
-        );
+        const box = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Short name'));
         const input = box?.htmlFor ? (document.getElementById(box.htmlFor) as HTMLInputElement | null) : null;
         return input !== null && input.value !== '';
       });

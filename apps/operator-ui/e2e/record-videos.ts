@@ -182,9 +182,8 @@ interface Frame {
 
 /** What is typed at a prompt, by its label; Enter takes what every other prompt offers. */
 const TYPED: [RegExp, string][] = [
-  [/Name callers hear/, EXAMPLE.brand],
-  [/What it is for, in one line/, EXAMPLE.blurb],
-  [/Who should be put through/, EXAMPLE.fit],
+  [/Assistant's name/, EXAMPLE.assistant],
+  [/Business or personal name/, EXAMPLE.brand],
 ];
 
 /**
