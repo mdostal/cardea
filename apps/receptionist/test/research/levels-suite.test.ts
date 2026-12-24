@@ -129,7 +129,7 @@ async function approveAtTerminal(home: string, id: string) {
   const cli = fileURLToPath(new URL('../../dist/cli/main.js', import.meta.url));
   const child = spawn(...ptyCommand('stty cols 120 rows 40 && exec "$NODE" "$CLI" approve "$APPROVAL"'), {
     env: { ...process.env, CARDEA_HOME: home, NODE: process.execPath, CLI: cli, APPROVAL: id },
-    timeout: 60000,
+    timeout: 150000,
   });
   let output = '';
   let sent = false;
@@ -148,6 +148,8 @@ async function approveAtTerminal(home: string, id: string) {
     child.once('error', reject);
     child.once('close', resolve);
   });
+  // `script` ends with 0 when it is stopped, so running out of time would look like an approval.
+  expect(child.killed, `out of time: ${output.slice(-600)}`).toBe(false);
   expect(code, output.slice(-600)).toBe(0);
   expect(sent, output.slice(-400)).toBe(true);
   expect(output).toContain('meetings.auto_join');

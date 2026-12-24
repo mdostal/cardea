@@ -10,20 +10,29 @@
 // `wizard.next`, and goes only with `receptionist.add`, which holds it for approval. Applying runs the
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
-import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
+import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { Finished } from './Finished';
+import { Finished, laterParts, type MissingKey } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 
-/** The commands of the keys the new receptionist still lacks, each once; a calendar link has its own note. */
-function missingKeyCommands(values: WizardNext['protected_values']): string[] {
-  return [...new Set(values.filter((v) => !v.present && !v.held_for_approval).map((v) => v.command))];
+/** The keys the new receptionists still lack; a calendar link has its own note. */
+function missingKeys(values: WizardNext['protected_values'], slug: string, made: readonly MadeRole[]): MissingKey[] {
+  const own = values
+    .filter((v) => !v.present && !v.held_for_approval && !v.optional)
+    .map((v) => ({ adapter: v.field.replace(/\.[^.]+$/, ''), command: v.command }));
+  // The other roles name the same keys, each with its own short name in the command (PANT-3395).
+  const adapterOf = (command: string, other: string) =>
+    own.find((key) => key.command.replace(` ${slug} `, ` ${other} `) === command)?.adapter ?? '';
+  const others = made
+    .filter((one) => one.slug !== slug)
+    .flatMap((one) => one.key_commands.map((command) => ({ adapter: adapterOf(command, one.slug), command })));
+  return [...own, ...others];
 }
 
 export interface WizardProps {
@@ -86,6 +95,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
   /** What `receptionist.add` said about the calendar, for the finished page (PANT-3321). */
   const [calendarNotes, setCalendarNotes] = useState<readonly string[]>([]);
+  /** Every role `receptionist.add` made and who does it, for the finished page (PANT-3395). */
+  const [made, setMade] = useState<readonly MadeRole[]>([]);
   /** The label each held value was typed under, so the review names it in words. */
   const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
@@ -309,6 +320,16 @@ export function Wizard({ slug, capability }: WizardProps) {
       .map((value) => [value.field, heldValues[value.field] ?? '']),
   );
 
+  /** What `receptionist.add` answered, at once or after the approval: the roles, the calendar's notes, what is next. */
+  const taken = (data: { next?: string; roles?: MadeRole[]; calendar_notes?: string[] }): string => {
+    const next = data.next ?? '';
+    if (data.roles) setMade(data.roles);
+    if (!data.calendar_notes?.length) return next;
+    if (slug) return [next, ...data.calendar_notes].join(' ');
+    setCalendarNotes(data.calendar_notes);
+    return next;
+  };
+
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
     if (slug && capability) return client.call('settings.wizard', { ...answers, slug, capability }, { confirm });
     const result = await client.call(
@@ -324,28 +345,34 @@ export function Wizard({ slug, capability }: WizardProps) {
     );
     // The calendar's pending approval is part of what comes next: on the finished page of a new
     // receptionist, in its own lines.
-    if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
-    if (!slug) {
-      setCalendarNotes(result.data.calendar_notes);
-      return result;
-    }
-    return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
+    if (result.kind !== 'done') return result;
+    return { ...result, data: { ...result.data, next: taken(result.data) } };
   };
   // One card per section, as the server reads the answers; the values held for approval get their own.
-  const held = Object.keys(heldToSend).map(
-    (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
-  );
+  const held = Object.keys(heldToSend).map((field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()}`);
   const reviewCards: ReviewCard[] = [
     ...(plan?.review_sections ?? (plan?.review.length ? [{ title: 'Changes', lines: plan.review }] : [])),
     ...(held.length ? [{ title: HELD_CARD_TITLE, lines: held }] : []),
   ];
 
   const all = plan?.steps ?? [];
+  // Left for later, the model's own section names the command that sets it up.
+  const modelTitle = all.find((step) => step.skipField === 'model.skip')?.title;
+  const modelCommand =
+    answers['model.skip'] === true
+      ? laterParts(reviewCards).find((part) => part.title === modelTitle)?.command
+      : undefined;
+  const stillMissing = useMemo(
+    () => missingKeys(plan?.protected_values ?? [], text(answers.slug), made),
+    [plan, answers.slug, made],
+  );
   const choices = all.filter((step) => step.skipField);
   const steps = choices.length ? choices : all;
   const current = plan?.progress.index ?? 0;
+  /** The sections already passed. A page that is in none sits after them: before the first, between two, or last. */
+  const passedChoices = all.slice(0, current).filter((step) => step.skipField).length;
   const at = choices.length
-    ? (shown?.choiceIndex ?? (all.slice(0, current).some((step) => step.skipField) ? choices.length : -1))
+    ? (shown?.choiceIndex ?? (passedChoices === choices.length ? choices.length : passedChoices - 1))
     : current;
   const section = shown?.section;
   const progressLabel =
@@ -353,11 +380,14 @@ export function Wizard({ slug, capability }: WizardProps) {
       ? 'Review'
       : section !== undefined
         ? `${section.title} · step ${section.step} of ${section.of}`
-        : at < 0
-          ? 'Name and type'
+        : choices.length > 0 && shown.choiceIndex === undefined && passedChoices < choices.length
+          ? // After the first section (the model) comes the test talk; the pages between later ones are settings.
+            passedChoices <= 1
+            ? 'Try it first'
+            : 'A few settings'
           : (steps[at]?.title ?? 'Final settings');
   const total = plan?.progress.total ?? 0;
-  const title = capability ? `Reconfigure ${capability}` : 'Set up a receptionist';
+  const title = capability ? `Reconfigure ${capability}` : 'Set up your assistants';
 
   return (
     <section aria-labelledby="screen-title" className="wizard">
@@ -413,8 +443,9 @@ export function Wizard({ slug, capability }: WizardProps) {
       {plan && shown === null ? (
         <Review
           cards={reviewCards}
-          label={slug ? 'Apply' : 'Create the receptionist'}
+          label={slug ? 'Apply' : 'Create'}
           apply={apply}
+          taken={(data) => taken(data) || null}
           onBack={history.length > 0 ? back : undefined}
           // A new receptionist gets a finished page with its commands and a way to talk to it (PANT-3007, PANT-3321).
           {...(slug
@@ -426,7 +457,10 @@ export function Wizard({ slug, capability }: WizardProps) {
                     browserVoice={answers['reach.browser_voice'] === true}
                     next={next}
                     notes={calendarNotes}
-                    keyCommands={missingKeyCommands(plan?.protected_values ?? [])}
+                    made={made}
+                    later={laterParts(reviewCards)}
+                    modelCommand={modelCommand}
+                    keys={stillMissing}
                   />
                 ),
               })}

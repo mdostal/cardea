@@ -15,6 +15,7 @@ import { Link, useParams } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { SettingsView } from '../api/operations';
 import { installFields } from '../api/setting-values';
+import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -54,11 +55,14 @@ function SettingRow({
   value,
   locked,
   save,
+  changed,
 }: {
   name: string;
   value: Value | null;
   locked: boolean;
   save(value: string, confirm: Confirm): Promise<CallResult<unknown>>;
+  /** The change was approved here and took effect. */
+  changed(): void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
@@ -117,13 +121,8 @@ function SettingRow({
       {saved.kind === 'saved' ? <StatusLine tone="ok">Saved</StatusLine> : null}
       {saved.kind === 'pending' ? (
         <div className="pending-approval" data-approval={saved.approval.id}>
-          <StatusLine tone="warn">
-            {WAITING}: {saved.approval.id}
-          </StatusLine>
-          <p className="small">
-            Approve it at a terminal with <code>cardea approve {saved.approval.id}</code>.{' '}
-            <Link href={APPROVALS_PATH}>See approvals</Link>
-          </p>
+          <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
+          <ApproveHere id={saved.approval.id} onApproved={changed} />
         </div>
       ) : null}
       {saved.kind === 'failed' ? <StatusLine tone="bad">{saved.message}</StatusLine> : null}
@@ -180,6 +179,8 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     load().catch(() => setLoaded({ kind: 'failed' }));
   }, [load]);
 
+  const reload = () => void load().catch(() => {});
+
   /** After a change that took effect the values are read again; a pending one changes nothing. */
   const saving =
     (send: (value: string, confirm: Confirm) => Promise<CallResult<unknown>>) =>
@@ -222,6 +223,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
                 <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
               ) : (
                 <SettingRow
+                  changed={reload}
                   key={row.setting}
                   name={row.setting}
                   value={row.value}
@@ -241,7 +243,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
       <section className="card settings-group" aria-label="adapters" data-group="adapters">
         <h2>adapters</h2>
         <p className="small muted">
-          <Lock /> Changing an adapter {PROTECTED_NOTE}; keys are typed at the terminal.
+          <Lock /> Changing an adapter {PROTECTED_NOTE}; keys other than the model's are typed at the terminal.
         </p>
         <ul className="settings">
           {settings.adapters.map((row) => (
@@ -264,6 +266,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
           <ul className="settings">
             {Object.entries(install).map(([key, value]) => (
               <SettingRow
+                changed={reload}
                 key={key}
                 name={key}
                 value={value}

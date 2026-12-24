@@ -1,7 +1,6 @@
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { MEET_BROWSER_ID, MeetBrowserSettingsSchema } from '../../adapters/index.js';
-import { readAssistantsIfAny } from '../../assistants/store.js';
 import { isInitialised, listReceptionists } from '../../core/init.js';
 import { DEFAULT_STORAGE_ADAPTER } from '../../settings/install.js';
 import { defaultSettings } from '../../settings/presets.js';
@@ -9,8 +8,10 @@ import { type ScriptedChoices, settingsDocument } from '../../settings/schema.js
 import { withChoices } from '../../settings/service.js';
 import { isTokenShaped } from '../../wizard/answers.js';
 import { applyWizard, planSetup } from '../../wizard/apply.js';
+import { readRolesOnFile } from '../../wizard/roles-on-file.js';
 import { runWizard, type WizardApplyInput } from '../../wizard/runner.js';
 import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
+import { roleChoicesOf } from '../../wizard/steps/roles.js';
 import { RefusedOperationError } from '../registry.js';
 import type { ApprovalCheck, Operation, SetupBy } from '../types.js';
 import { slugField } from './fields.js';
@@ -87,13 +88,14 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
         }
       : {}),
   };
+  const onFile = await readRolesOnFile(home);
   // Only planSetup sees placeholders. Never pass one to the writer.
   let run: WizardApplyInput | undefined;
   const result = await runWizard({
     registry,
     scripted: true,
     answers,
-    roles: await readAssistantsIfAny(home),
+    roles: onFile,
     secrets: typed ?? new Map(names.map((name) => [name, Secret.of('pending-terminal-entry')])),
     apply: async (candidate) => {
       run = candidate;
@@ -102,7 +104,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
   });
   if (!result.ok || !run || run.secrets.size !== names.length)
     return refuse('Invalid or incomplete wizard answers or secret names. Nothing changed.');
-  const plan = planSetup(registry, run, by);
+  const plan = planSetup(registry, run, by, onFile);
   if (!plan.ok) return refuse(plan.reason);
   if (plan.storage.adapter !== DEFAULT_STORAGE_ADAPTER) refuse('Configure install storage separately.');
   if (plan.phone) refuse('Set up a phone line separately.');
@@ -145,7 +147,17 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
   }
   add('chattiness', document.chattiness, true);
   add('knowledge.levels', document.knowledge?.levels, true);
+  // Every role of the run and who does it, and each assistant it stores (PANT-3395): all of it is reviewed here.
+  for (const assistant of plan.assistants.filter((one) => !one.stored))
+    add(`assistant.${assistant.slug}`, { name: assistant.name, ...assistant.personality }, true);
   if (plan.role.assistant !== data.slug) add('role.assistant', plan.role.assistant, true);
+  if (plan.role.allowed.length > 0) add('role.allowed', plan.role.allowed, true);
+  for (const role of roleChoicesOf(run.answers, onFile).slice(1))
+    add(
+      `role.${role.slug}`,
+      { audience: role.audience, assistant: role.assistant, allowed: role.allowed, knowledge: role.knowledge ?? 'own' },
+      true,
+    );
   add('character', plan.characterImport, true);
   for (const secret of plan.secrets) if (!names.includes(secret.field)) add(secret.field, 'copy from wizard key', true);
   for (const name of names) add(name, 'enter at terminal', true);

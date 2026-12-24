@@ -6,10 +6,11 @@
 // The receptionist's lines are model text: they come only from the envelope's `untrusted` part and are drawn as
 // text through UntrustedText. A line about how it sounds ("fewer fillers") changes it for the rest of the try; the
 // words saying so are Cardea's own. Keeping a change is `settings.set` on a protected key (D41): here it only
-// creates a pending approval, which a person approves at a terminal.
+// creates a pending approval, which the person decides below (D110).
 import { type FormEvent, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { TryChange, Untrusted } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
@@ -86,10 +87,14 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
     event.preventDefault();
     const text = draft.trim();
     if (sessionId === null || text === '') return;
+    // Emptied now, not when the answer comes: what is typed while waiting stays.
+    setDraft('');
     return run(async () => {
-      const result = await client.call('try.say', { session_id: sessionId, text });
+      const result = await client.call('try.say', { session_id: sessionId, text }).catch((caught) => {
+        setDraft((now) => now || text);
+        throw caught;
+      });
       if (result.kind !== 'done') return;
-      setDraft('');
       const { tuned, refused, ended } = result.data;
       add([{ kind: 'you', text }]);
       if (refused !== null) add([{ kind: 'note', text: `Not changed: ${refused}` }]);
@@ -157,6 +162,7 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
           <label htmlFor="try-text">What you say{suggested ? ` (try "${suggested}")` : ''}</label>
           <input
             id="try-text"
+            className="field"
             type="text"
             autoComplete="off"
             maxLength={2000}
@@ -181,9 +187,12 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
       ) : null}
       {toKeep !== null && toKeep.length === 0 ? <StatusLine tone="info">Finished. Nothing changed.</StatusLine> : null}
       {waiting.length > 0 ? (
-        <StatusLine tone="warn">
-          Waiting for approval: approve it at a terminal with {waiting.map((id) => `cardea approve ${id}`).join(', ')}.
-        </StatusLine>
+        <>
+          <StatusLine tone="warn">Waiting for approval</StatusLine>
+          {waiting.map((id) => (
+            <ApproveHere key={id} id={id} />
+          ))}
+        </>
       ) : null}
     </section>
   );

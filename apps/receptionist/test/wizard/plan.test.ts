@@ -10,7 +10,7 @@ import {
   type TypePreset,
 } from '../../src/wizard/plan.js';
 import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
-import { IDENTITY, ROLE_DEFAULTS, testAdapter, testRegistry, WHERE_DEFAULTS } from './support.js';
+import { IDENTITY, MODEL_DEFAULTS, ROLE_DEFAULTS, testAdapter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 const ids = (steps: readonly PlanStep[]) => steps.map((step) => step.id);
 const preset = (id: string): TypePreset => presetOf({ type: id });
@@ -32,24 +32,26 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     // Before anything is answered: the fixed steps and one adapter choice per served capability.
     const first = buildWizardPlan(registry, incoming, {});
     expect(ids(first.steps)).toEqual([
+      'assistant.1',
+      'roles',
       'identity',
-      'type',
-      'assistant',
-      'role',
-      'pairing',
       'knowledge',
+      'who_does_what',
+      'choice.model',
+      'where.models',
+      'talk_first',
       'choice.phone',
       'reach',
       'adapters.numbers',
       'choice.where',
       'where.place',
       'where.start_at_boot',
-      'where.models',
       'operator_address.provider',
       'adapters.memory',
       'choice.integrations',
       'choice.character',
       'character',
+      'type',
       'room_sound',
       'choice.stack',
       'storage_destination',
@@ -62,17 +64,23 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'apply',
       'verify',
     ]);
-    expect(first.next?.id).toBe('identity');
-    expect(first.next?.fields.map((f) => f.name)).toEqual(['brand', 'slug', 'blurb']);
+    expect(first.next?.id).toBe('assistant.1');
+    expect(first.steps.find((step) => step.id === 'identity')?.fields.map((f) => f.name)).toEqual([
+      'brand',
+      'slug',
+      'blurb',
+    ]);
 
     const full = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
     expect(ids(full.steps)).toEqual([
+      'assistant.1',
+      'roles',
       'identity',
-      'type',
-      'assistant',
-      'role',
-      'pairing',
       'knowledge',
+      'who_does_what',
+      'choice.model',
+      'where.models',
+      'talk_first',
       'choice.phone',
       'reach',
       'adapters.numbers',
@@ -81,13 +89,13 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'choice.where',
       'where.place',
       'where.start_at_boot',
-      'where.models',
       'operator_address.provider',
       'adapters.memory',
       'memory.builtin.info',
       'choice.integrations',
       'choice.character',
       'character',
+      'type',
       'room_sound',
       'choice.stack',
       'storage_destination',
@@ -108,18 +116,32 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
 
     // `next` walks that order as answers arrive, and is null once nothing is left to answer.
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
-    expect(walk(IDENTITY)).toBe('type');
-    const typed = { ...IDENTITY, type: 'incoming-calls' };
-    expect(walk(typed)).toBe('assistant');
-    const each = { ...typed, 'assistant.mode': 'each' };
-    expect(walk(each)).toBe('role');
-    const role = { ...each, 'role.template': 'external-receptionist' };
-    expect(walk(role)).toBe('pairing');
-    const paired = { ...role, 'role.assistant': 'studio' };
-    expect(walk(paired)).toBe('knowledge');
-    const knows = { ...paired, 'role.knowledge': 'public' };
-    expect(walk(knows)).toBe('choice.phone');
-    const phone = { ...knows, 'phone.skip': false };
+    const named = {
+      'assistant.1.name': 'Nora',
+      'assistant.1.manner': 'warm',
+      'assistant.1.slug': '',
+      'assistant.1.more': false,
+    };
+    expect(walk(named)).toBe('roles');
+    const role = { ...named, roles: 'external-receptionist' };
+    expect(walk(role)).toBe('identity');
+    const who = { ...role, ...IDENTITY };
+    expect(walk(who)).toBe('knowledge');
+    const knows = { ...who, 'role.external-receptionist.knowledge': 'public' };
+    expect(walk(knows)).toBe('who_does_what');
+    const paired = {
+      ...knows,
+      'role.external-receptionist.assistants': 'nora',
+      'role.external-receptionist.usual': 'nora',
+    };
+    expect(walk(paired)).toBe('choice.model');
+    const model = { ...paired, 'model.skip': false };
+    expect(walk(model)).toBe('where.models');
+    const hosted = { ...model, 'where.models': 'hosted' };
+    expect(walk(hosted)).toBe('talk_first');
+    const typed = { ...hosted, 'talk.first': false, type: 'incoming-calls' };
+    expect(walk(typed)).toBe('choice.phone');
+    const phone = { ...typed, 'phone.skip': false };
     expect(walk(phone)).toBe('reach');
     const reached = { ...phone, 'reach.browser_voice': false, 'reach.phone': false };
     expect(walk(reached)).toBe('adapters.numbers');
@@ -134,10 +156,8 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const place = { ...where, 'where.place': 'this-machine' };
     expect(walk(place)).toBe('where.start_at_boot');
     const boot = { ...place, 'where.start_at_boot': false };
-    expect(walk(boot)).toBe('where.models');
-    const models = { ...boot, 'where.models': 'hosted' };
-    expect(walk(models)).toBe('operator_address.provider');
-    const memory = { ...models, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
+    expect(walk(boot)).toBe('operator_address.provider');
+    const memory = { ...boot, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');
@@ -284,6 +304,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       ...IDENTITY,
       type: 'internal-call-centre',
       ...ROLE_DEFAULTS,
+      ...MODEL_DEFAULTS,
       'phone.skip': true,
       'where.skip': false,
       ...WHERE_DEFAULTS,

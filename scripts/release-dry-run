@@ -89,6 +89,15 @@ check_tarball() {
 check_tarball "@cardea/conversation" "$conv_tgz" 0
 check_tarball "@cardea/receptionist" "$rec_tgz" 1
 
+# The guides `cardea mcp` serves to AI agents ship in the package (PANT-3396).
+rec_files="$(tar -tzf "$rec_tgz")"
+while IFS= read -r guide; do
+  if ! grep -qxF "package/dist/$guide" <<<"$rec_files"; then
+    echo "release-dry-run: $guide is not in the @cardea/receptionist package" >&2
+    exit 1
+  fi
+done < <(git ls-files AGENTS.md llms.txt skills)
+
 (
   cd "$install_dir"
   npm init -y >/dev/null 2>&1

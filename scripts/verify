@@ -105,6 +105,9 @@ npm run acceptance:new-operator
 step acceptance-callers
 npm run acceptance:callers
 
+step acceptance-agent
+npm run acceptance:agent
+
 step acceptance-inbound
 npm run acceptance:inbound
 

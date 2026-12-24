@@ -3,7 +3,7 @@
 // Each card can approve or edit its draft (`replies.approve`, `replies.edit`), take the thread over or
 // hand it back (`threads.owner.set`), quarantine it (`quarantine.add`, with its confirmation) or release
 // it (`quarantine.release`). Taking over, handing back and releasing wait for a person at a terminal
-// (D41): here they only create a pending approval and show its command. What a card shows afterwards is
+// (D41): they create a pending approval, which the person decides on the card (D110). What a card shows afterwards is
 // what `inbound.list` says, read again after each action and whenever the event stream reports triage,
 // an owner change or a channel note for this receptionist. Below them, the install desk backlog
 // (S13.19) needs a device paired for the whole install.
@@ -196,6 +196,10 @@ export function Inbox() {
                           untrusted={loaded.untrusted}
                           busy={busy === key}
                           pending={pending[key] ?? null}
+                          onDecided={() => {
+                            setPending(({ [key]: _gone, ...rest }) => rest);
+                            void reload(slug, true);
+                          }}
                           outcome={outcomes[key] ?? null}
                           act={(what) => run(row, thread, what)}
                         />

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInMemoryStorage, createTestMemory } from '@cardea/conversation/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { NOTES_RULES_TEXT } from '../../src/calls/notes.js';
+import { type CallNotes, NOTES_RULES_TEXT, notesNotice } from '../../src/calls/notes.js';
 import { type CallFacts, createCallRecordsAccess, recordCall } from '../../src/calls/sqlite-store.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
@@ -29,12 +29,14 @@ const ANSWER = {
     { title: 'Timing', points: ['Needs it before March.'] },
   ],
   actions: [
-    { text: 'Send a quote by Friday.', owner: 'operator', owner_name: null },
-    { text: 'Email the measurements.', owner: 'caller', owner_name: null },
-    { text: 'Check the wood supplier.', owner: 'someone', owner_name: 'Sam Example' },
-    { text: 'Book a site visit.', owner: 'someone', owner_name: null },
+    { text: 'Send a quote by Friday.', owner: 'operator', owner_name: null, kind: 'agreed', words: null },
+    { text: 'Email the measurements.', owner: 'caller', owner_name: null, kind: 'agreed', words: null },
+    { text: 'Check the wood supplier.', owner: 'someone', owner_name: 'Sam Example', kind: 'agreed', words: null },
+    { text: 'Book a site visit.', owner: 'someone', owner_name: null, kind: 'agreed', words: null },
   ],
 };
+
+const AGREED = { kind: 'agreed', words: null, said_by: null, from: 'cardea' } as const;
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -99,11 +101,11 @@ describe('call notes (s7-call-notes)', () => {
         { title: 'Timing', points: [{ text: 'Needs it before March.' }] },
       ],
       actions: [
-        { owner: 'operator', owner_name: null, text: 'Send a quote by Friday.' },
-        { owner: 'caller', owner_name: null, text: 'Email the measurements.' },
-        { owner: 'someone', owner_name: 'Sam Example', text: 'Check the wood supplier.' },
+        { ...AGREED, owner: 'operator', owner_name: null, text: 'Send a quote by Friday.' },
+        { ...AGREED, owner: 'caller', owner_name: null, text: 'Email the measurements.' },
+        { ...AGREED, owner: 'someone', owner_name: 'Sam Example', text: 'Check the wood supplier.' },
         // A `someone` without a name is nobody the operator could ask.
-        { owner: 'unassigned', owner_name: null, text: 'Book a site visit.' },
+        { ...AGREED, owner: 'unassigned', owner_name: null, text: 'Book a site visit.' },
       ],
     });
     const envelope = buildUntrustedEnvelope(callsNotesOperation.output, notes);
@@ -156,6 +158,109 @@ describe('call notes (s7-call-notes)', () => {
     expect(request?.history).toEqual([]);
     expect(request?.input.context.map((part) => part.origin)).toEqual(['system_notice', 'party', 'system_notice']);
     expect(JSON.stringify(request?.input.context)).toContain(attack);
+  });
+
+  it('PANT-3400 keeps every request and complaint as its own action with the words found in the call', async () => {
+    const t = await rig();
+    await t.record('setup', {
+      turns: [
+        { idx: 0, role: 'assistant', text: 'Hello, how can I help?' },
+        { idx: 1, role: 'party', speaker: 'Alex', text: 'Please set it up in the browser, not the terminal.' },
+        { idx: 2, role: 'assistant', text: 'I will note that.' },
+        { idx: 3, role: 'party', speaker: 'Alex', text: 'Nobody told me the notes existed. That is a problem!' },
+      ],
+    });
+    const model = fakeLlm({
+      topics: [{ title: 'Setup', points: ['Set up by talking failed.'] }],
+      actions: [
+        {
+          text: 'Offer setup in the browser.',
+          owner: 'operator',
+          owner_name: null,
+          kind: 'request',
+          words: 'set it up in the browser,  NOT the terminal',
+        },
+        {
+          text: 'Send the notes after every call.',
+          owner: 'operator',
+          owner_name: null,
+          kind: 'complaint',
+          words: 'Nobody told me the notes existed.',
+        },
+        // A quote that is not in the call, or only in the receptionist's own words, is dropped; the action stays.
+        { text: 'Make it faster.', owner: 'operator', owner_name: null, kind: 'request', words: 'make it faster' },
+        { text: 'Note it.', owner: 'receptionist', owner_name: null, kind: 'request', words: 'I will note that' },
+      ],
+    });
+    await writeWaitingNotes(t.store, { model: async () => model, signal: new AbortController().signal });
+    const notes = await t.read('setup');
+    expect(notes.actions).toEqual([
+      {
+        owner: 'operator',
+        owner_name: null,
+        text: 'Offer setup in the browser.',
+        kind: 'request',
+        words: 'set it up in the browser, NOT the terminal',
+        said_by: 'Caller (Alex)',
+        from: 'cardea',
+      },
+      {
+        owner: 'operator',
+        owner_name: null,
+        text: 'Send the notes after every call.',
+        kind: 'complaint',
+        words: 'Nobody told me the notes existed.',
+        said_by: 'Caller (Alex)',
+        from: 'cardea',
+      },
+      { ...AGREED, kind: 'request', owner: 'operator', owner_name: null, text: 'Make it faster.' },
+      { ...AGREED, kind: 'request', owner: 'receptionist', owner_name: null, text: 'Note it.' },
+    ]);
+    const envelope = buildUntrustedEnvelope(callsNotesOperation.output, notes);
+    expect(envelope.untrusted['actions[0].words']?.text).toBe('set it up in the browser, NOT the terminal');
+    expect(JSON.stringify(envelope.data)).not.toContain('browser');
+    expect(model.requests[0]?.input.rules.text).toContain('Every request and every complaint');
+  });
+
+  it('PANT-3400 reads notes written before kinds and words as agreed actions', async () => {
+    const t = await rig();
+    await t.record('old');
+    await t.store.run("update call_notes set state = 'written', result = ? where call_id = 'old'", [
+      JSON.stringify({ topics: [], actions: [{ text: 'Call back.', owner: 'operator', ownerName: null }] }),
+    ]);
+    expect((await t.read('old')).actions).toEqual([
+      { ...AGREED, owner: 'operator', owner_name: null, text: 'Call back.' },
+    ]);
+  });
+
+  it('PANT-3400 tells the operator once when the notes are written, with counts and a link only', async () => {
+    const t = await rig();
+    await t.record('told');
+    const model = fakeLlm({
+      topics: [{ title: attack, points: [attack] }],
+      actions: [
+        { text: attack, owner: 'operator', owner_name: null, kind: 'request', words: null },
+        { text: 'Call back.', owner: 'operator', owner_name: null, kind: 'complaint', words: null },
+        { text: 'Send it.', owner: 'caller', owner_name: null, kind: 'agreed', words: null },
+      ],
+    });
+    const told: Array<{ id: string; notes: CallNotes }> = [];
+    const deps = {
+      model: async () => model,
+      signal: new AbortController().signal,
+      written: (id: string, notes: CallNotes) => told.push({ id, notes }),
+    };
+    await writeWaitingNotes(t.store, deps);
+    await writeWaitingNotes(t.store, deps);
+    expect(told.map((x) => x.id)).toEqual(['told']);
+    const text = notesNotice(told[0]?.notes ?? { topics: [], actions: [] }, 'https://operator.example/ui/calls/told');
+    expect(text).toBe(
+      'Notes of a call are ready: 1 topic, 3 action items (1 request, 1 complaint).\nhttps://operator.example/ui/calls/told',
+    );
+    expect(text).not.toContain('Call back');
+    expect(notesNotice({ topics: [], actions: [] }, undefined)).toBe(
+      'Notes of a call are ready: 0 topics, 0 action items.',
+    );
   });
 
   it('S7.23 retention past the transcript period removes the notes', async () => {

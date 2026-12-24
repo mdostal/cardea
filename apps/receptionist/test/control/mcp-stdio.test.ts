@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -69,30 +69,83 @@ async function setupHome(): Promise<HomePath> {
 }
 
 describe('R0.18 MCP over stdio (B6b.13, B6b.23)', () => {
-  it('refuses to start without an initialized home', async () => {
-    const emptyHome = mkdtempSync(join(tmpdir(), 'cardea-mcp-uninit-')) as HomePath;
-    dirs.push(emptyHome);
-    const services = instanceServices(process.env);
+  /** A client on `home`, over in-memory streams, with what the server wrote to stderr. */
+  async function connected(home: HomePath, scope: McpScope) {
+    const toServer = new PassThrough();
+    const fromServer = new PassThrough();
+    const started = await startMcpStdio({
+      home,
+      ops: operations,
+      services: instanceServices(process.env),
+      scope,
+      stdin: toServer,
+      stdout: fromServer,
+      stderr: () => {},
+    });
+    if (!started.ok) throw new Error(started.message);
+    const client = new Client({ name: 'test-client', version: '1.0.0' });
+    await client.connect(createInMemoryStdioClientTransport(toServer, fromServer));
+    const names = async () => (await client.listTools()).tools.map((tool) => tool.name).sort();
+    return { client, names, close: async () => (await client.close(), await started.close()) };
+  }
+
+  it('serves an empty home with only what needs no instance, and creates nothing by starting (PANT-3396)', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cardea-mcp-empty-')) as HomePath;
+    dirs.push(home);
+    const reading = await connected(home, 'read');
+    expect(await reading.names()).toEqual(['setup.overview', 'wizard.next', 'wizard.stack']);
+    const overview = await reading.client.callTool({ name: 'setup.overview', arguments: {} });
+    expect(overview.structuredContent).toMatchObject({ data: { prepared: false, next: { tool: 'setup.prepare' } } });
+    // A tool that needs an instance is refused by name even when a client calls it unseen.
+    const refused = await reading.client.callTool({ name: 'setup.prepare', arguments: {} }).catch((error) => error);
+    expect(JSON.stringify(refused)).not.toContain('"created"');
+    expect(readdirSync(home)).toEqual([]);
+    await reading.close();
+  });
+
+  it('prepares an empty home once, and the other tools work in the same session (PANT-3396)', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cardea-mcp-prepare-')) as HomePath;
+    dirs.push(home);
+    const { client, names, close } = await connected(home, 'write');
+    expect(await names()).toEqual(['setup.overview', 'setup.prepare', 'wizard.next', 'wizard.stack']);
+    const first = await client.callTool({ name: 'setup.prepare', arguments: {} });
+    expect(first.structuredContent).toMatchObject({ data: { created: ['registry', 'operator token'] } });
+    const secrets = readFileSync(join(home, 'secrets.env'), 'utf8');
+    const token = /=["']?([\w.-]{20,})/.exec(secrets)?.[1] as string;
+    expect(token).toBeDefined();
+    expect(JSON.stringify(first)).not.toContain(token);
+    expect(await names()).toContain('receptionist.add');
+    const list = await client.callTool({ name: 'receptionist.list', arguments: {} });
+    expect(list.isError).not.toBe(true);
+    // Again changes nothing: the token stays the same one.
+    const again = await client.callTool({ name: 'setup.prepare', arguments: {} });
+    expect(again.structuredContent).toMatchObject({ data: { created: [] } });
+    expect(readFileSync(join(home, 'secrets.env'), 'utf8')).toBe(secrets);
+    await close();
+  });
+
+  it('refuses a home that can never hold an instance, before reading stdin', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cardea-mcp-file-'));
+    dirs.push(dir);
+    const home = join(dir, 'home') as HomePath;
+    writeFileSync(home, 'a file');
     let stderr = '';
     let stdout = '';
     const outStream = new PassThrough();
     outStream.on('data', (chunk) => {
       stdout += String(chunk);
     });
-
     const result = await startMcpStdio({
-      home: emptyHome,
+      home,
       ops: operations,
-      services,
+      services: instanceServices(process.env),
       stdout: outStream,
       stderr: (text) => {
         stderr += text;
       },
     });
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.exitCode).not.toBe(0);
-    expect(stderr).toContain('cardea init');
+    expect(result).toMatchObject({ ok: false, exitCode: 1 });
+    expect(stderr).toContain(home);
     expect(stdout).toBe('');
   });
 

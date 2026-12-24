@@ -1,5 +1,5 @@
 // One wizard field, drawn from its kind alone: `text` and `number` are inputs, `choice` is a set of
-// options, `boolean` is two options. Labels, help, choices and the yes/no wording all come from the
+// options, `multi` is a set of tick boxes and `boolean` is two options. Labels, help, choices and the yes/no wording all come from the
 // step `wizard.next` returned; this file knows no field, capability or adapter by name. A `secret`
 // field is never drawn here: StepForm hands it to SecretHandOff, which has no input.
 //
@@ -46,6 +46,16 @@ function choiceOptions(field: WizardFieldView): WizardChoiceOption[] {
   return choices.map((choice) => ({ value: choice, label: choice }));
 }
 
+/** The ticked values of a `multi` answer. */
+export function pickedOf(value: FieldValue): string[] {
+  return typeof value === 'string' ? value.split(',').filter((id) => id !== '') : [];
+}
+
+/** The answer after one box changed, in the order of the choices. */
+export function withPick(choices: readonly string[], picked: readonly string[], value: string, on: boolean): string {
+  return choices.filter((choice) => (choice === value ? on : picked.includes(choice))).join(',');
+}
+
 export function Field({ field, value, onChange, problem }: FieldProps) {
   const id = useId();
   const helpId = `${id}-help`;
@@ -78,6 +88,33 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
     );
   }
 
+  if (field.kind === 'multi') {
+    const picked = pickedOf(value);
+    return (
+      <fieldset data-field={field.name} data-kind={field.kind} aria-describedby={described}>
+        <legend>{field.label}</legend>
+        <Help id={helpId} text={field.help} />
+        {choiceOptions(field).map((option) => (
+          <label key={option.value} className="opt">
+            <input
+              type="checkbox"
+              checked={picked.includes(option.value)}
+              onChange={(event) =>
+                onChange(withPick(field.choices ?? [], picked, option.value, event.currentTarget.checked))
+              }
+              aria-invalid={problem ? true : undefined}
+            />
+            <span className="opt-text">
+              <span>{option.label}</span>
+              {option.about ? <span className="small muted opt-about">{option.about}</span> : null}
+            </span>
+          </label>
+        ))}
+        <Problem id={problemId} text={problem} />
+      </fieldset>
+    );
+  }
+
   if (field.kind === 'choice' || field.kind === 'boolean') {
     const options: {
       value: string | boolean;
@@ -95,6 +132,8 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
     const technical = options.filter(
       (option): option is WizardChoiceOption =>
         typeof option.value === 'string' &&
+        // Only an id is worth showing: "warm" under "Warm and friendly" tells nobody anything (PANT-3395).
+        /[._-]/.test(option.value) &&
         option.planned === undefined &&
         option.value.toLowerCase() !== option.label.toLowerCase(),
     );

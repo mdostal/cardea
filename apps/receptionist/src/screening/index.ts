@@ -49,6 +49,7 @@ export {
   PITCH_CLOSING_LINE,
   PITCH_COUNTER_OFFER_LINE,
   PITCH_DECLINE_LINE,
+  PITCH_NOTED_LINE,
   type PitchController,
   type PitchReplyDecision,
 } from './pitch.js';

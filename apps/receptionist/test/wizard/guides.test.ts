@@ -33,15 +33,15 @@ const GUIDE: AdapterGuide = {
       : { ok: false, reason: 'Alpha did not accept the key.', redo: 3 },
 };
 
-const guided = () => ({ ...testAdapter('numbers.alpha', NUMBERS_ALPHA_STEPS), guide: GUIDE });
+const guided = (guide = GUIDE) => ({ ...testAdapter('numbers.alpha', NUMBERS_ALPHA_STEPS), guide });
 /** The test registry with numbers.alpha carrying the guide. */
-const registry = () => {
+const registry = (guide = GUIDE) => {
   const base = testRegistry();
   return {
     ...base,
     byCapability: (capability: string) =>
-      base.byCapability(capability).map((adapter) => (adapter.id === 'numbers.alpha' ? guided() : adapter)),
-    get: (id: string) => (id === 'numbers.alpha' ? guided() : base.get(id)),
+      base.byCapability(capability).map((adapter) => (adapter.id === 'numbers.alpha' ? guided(guide) : adapter)),
+    get: (id: string) => (id === 'numbers.alpha' ? guided(guide) : base.get(id)),
   };
 };
 
@@ -130,6 +130,28 @@ describe('PANT-3360 guides', () => {
     ]);
     expect(prompter.shown).toContain('Alpha accepted the key.');
     expect(prompter.asked.filter((field) => field === 'numbers.alpha.ACCOUNT_KEY')).toHaveLength(2);
+    expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(GOOD);
+  });
+
+  it('a key that could not be checked is kept and said so, and is not asked for again', async () => {
+    const offline: AdapterGuide = {
+      ...GUIDE,
+      check: async () => {
+        throw new TypeError('fetch failed');
+      },
+    };
+    const spy = applySpy();
+    const prompter = scriptedPrompter({ ...ALPHA, 'numbers.alpha.ACCOUNT_KEY': GOOD });
+    const result = await runWizard({
+      registry: registry(offline),
+      scripted: false,
+      prompter,
+      apply: spy.apply,
+      checkKeys: globalThis.fetch,
+    });
+    expect(result.ok).toBe(true);
+    expect(prompter.problems).toEqual([]);
+    expect(prompter.shown).toContain('It is kept as you typed it.');
     expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(GOOD);
   });
 
