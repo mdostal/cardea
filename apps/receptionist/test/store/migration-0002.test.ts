@@ -300,6 +300,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0013_line_assistants.sql',
       '0014_desk_screening.sql',
       '0015_character_library.sql',
+      '0020_setup_chats.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -335,6 +336,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'role_assistants',
       'route_bindings',
       'schema_migrations',
+      'setup_chats',
       'system_audit',
     ]);
     expect(upgraded.receptionists).toEqual(before.receptionists);

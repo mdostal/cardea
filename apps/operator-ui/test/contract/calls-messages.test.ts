@@ -116,7 +116,10 @@ function recordingHandlers(log: Exchange[]): Handlers {
         {
           state: 'written',
           topics: [{ points: [{}] }],
-          actions: [{ owner: 'someone' }, { owner: 'caller', owner_name: null }],
+          actions: [
+            { owner: 'someone', kind: 'request', from: 'cardea' },
+            { owner: 'caller', owner_name: null, kind: 'agreed', words: null, said_by: null, from: 'circleback' },
+          ],
         },
         Object.fromEntries(
           [
@@ -124,6 +127,8 @@ function recordingHandlers(log: Exchange[]): Handlers {
             'topics[0].points[0].text',
             'actions[0].text',
             'actions[0].owner_name',
+            'actions[0].words',
+            'actions[0].said_by',
             'actions[1].text',
           ].map((path) => [path, { source: 'summary' as const, text: 'Example data', truncated: false }]),
         ),

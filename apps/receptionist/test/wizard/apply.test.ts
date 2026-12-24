@@ -31,7 +31,7 @@ import {
   setupHome,
   snapshot,
 } from './setup-support.js';
-import { ROLE_DEFAULTS, scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
+import { MODEL_DEFAULTS, ROLE_DEFAULTS, scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 // Distinctive and not shaped like any provider's key, so the repository scan stays clean.
 const TYPED = 'sentinel-typed-7f3a9c2e-never-shown';
@@ -67,6 +67,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       slug: 'studio',
       brand: 'Example Studio',
       blurb: 'Design consulting.',
+      'model.skip': true,
       'phone.skip': false,
       'reach.phone': false,
       'adapters.numbers': 'numbers.alpha',
@@ -286,8 +287,6 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     expect(inline).toContain(`${ACCOUNT_KEY} is a protected value`);
     expect(inline).toContain('It is never given inline.');
     expect(inline).not.toContain(HANDED);
-    // A call with no terminal has no way to hand one over: a required one stops the run.
-    expect(await add(alphaAnswers('personal'))).toContain(`${ACCOUNT_KEY} has no answer`);
     // Setup never turns responding on, and takes no answer that is not one of its questions.
     expect(await add({ ...plainAnswers('personal'), 'response_rules.may_respond': true })).toContain(
       'response_rules.may_respond cannot be set during setup',
@@ -302,6 +301,15 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
 
     expect(snapshot(h.home)).toEqual(before);
     expect(await h.rows()).toEqual(rows);
+
+    // A call with no terminal hands no key over: a required one is left for later, as a scripted run may
+    // (PANT-2743, PANT-3163), and given by a person at the terminal (PANT-3396). No value comes with it.
+    const later = await operations.invoke(ctx, 'receptionist.add', alphaAnswers('personal'));
+    expect(later).toMatchObject({ slug: 'personal', recovered: false });
+    const problems = (later as { problems?: string[] }).problems?.join('\n') ?? '';
+    expect(problems).toContain('Give ACCOUNT_KEY at a terminal: cardea settings wizard personal numbers');
+    expect(problems).toContain('personal answers no phone calls');
+    expect(JSON.stringify(later)).not.toContain(HANDED);
   });
 
   it('an answer the chosen adapter has no setting for is refused, never dropped', () => {
@@ -311,6 +319,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         ...plainAnswers('studio'),
         type: 'incoming-calls',
         ...ROLE_DEFAULTS,
+        ...MODEL_DEFAULTS,
         'phone.skip': false,
         'where.skip': false,
         ...WHERE_DEFAULTS,

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { buildWizardPlan } from '../../src/wizard/plan.js';
-import { IDENTITY_STEP, presetOf, SETUP_CHOICES, TYPE_STEP } from '../../src/wizard/steps/core.js';
+import { IDENTITY_STEP, identityStep, presetOf, SETUP_CHOICES, TYPE_STEP } from '../../src/wizard/steps/core.js';
 import { PUBLIC_ADDRESS_STEP } from '../../src/wizard/steps/phone.js';
 import { REACH_STEP } from '../../src/wizard/steps/reach.js';
 
@@ -32,12 +32,14 @@ describe('persona simulation fixes (S11.20)', () => {
 
   it('f03: the name callers hear comes first, then a short name for commands with an example', () => {
     expect(IDENTITY_STEP.fields.map((field) => [field.name, field.label])).toEqual([
-      ['brand', 'Name callers hear'],
-      ['slug', 'Short name for commands'],
+      ['brand', 'Business or personal name'],
+      ['slug', 'Short name'],
       ['blurb', 'What it is for, in one line'],
     ]);
-    expect(IDENTITY_STEP.help).toContain('for "Example Tax Desk", example-tax-desk');
-    expect(IDENTITY_STEP.help).not.toContain('slug');
+    // The short name is filled in from the name, and the help never says "slug".
+    expect(identityStep({ brand: 'Example Tax Desk' }).fields[1]?.suggested).toBe('example-tax-desk');
+    for (const words of [IDENTITY_STEP.help, ...IDENTITY_STEP.fields.map((field) => field.help)])
+      expect(words ?? '').not.toContain('slug');
     // The example in the help is itself a usable answer.
     expect(IDENTITY_STEP.check?.({ slug: 'example-tax-desk', brand: 'Example Tax Desk', blurb: '' })).toBeUndefined();
     expect(stepOf({}, 'identity')?.fields[0]?.name).toBe('brand');
@@ -82,7 +84,7 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(llm?.title).toBe('Choose the conversation model');
     expect(llm?.fields[0]?.label).toBe('Conversation model');
     const llmHelp = llm?.help?.split('\n') ?? [];
-    expect(llmHelp[0]).toMatch(/^The AI model the receptionist thinks and talks with/);
+    expect(llmHelp[0]).toMatch(/^The AI your assistant thinks and talks with/);
     expect(llmHelp[1]).toMatch(/^Not sure\? Google Gemini is recommended: /);
     const outreach = stepOf(answers, 'adapters.outreach_check');
     expect(outreach?.title).toBe('Choose the sales outreach tool');
@@ -90,7 +92,7 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(outreach?.help).toContain('Optional: leave it on None if you do not need it.');
     expect(stepOf(answers, 'adapters.notes_source')?.title).toBe('Choose the meeting notes service');
     expect(stepOf(answers, 'adapters.memory')?.help?.split('\n')[0]).toBe(
-      'Where the receptionist keeps what it learns about each caller.',
+      'Where Cardea keeps what it learns about each caller.',
     );
     // No adapter step of the plan is titled by a raw capability id any more.
     const all = buildWizardPlan(registry, presetOf(answers), answers).steps;
@@ -113,8 +115,8 @@ describe('persona simulation fixes (S11.20)', () => {
 
   it('f07: the character choice says what a character is and that it is optional', () => {
     const help = SETUP_CHOICES.find((choice) => choice.id === 'character')?.help ?? '';
-    expect(help).toMatch(/^Optional\. A character gives the receptionist a name, a voice and a manner/);
-    expect(help).toContain('Skip it if you are not sure');
+    expect(help).toMatch(/^A character gives it a picture for video meetings and a voice of its own/);
+    expect(help).toContain('Most people skip this');
     expect(help).not.toContain('Flayr');
   });
 });

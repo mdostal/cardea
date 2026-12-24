@@ -3,7 +3,7 @@
 // the audience its search runs with) is left exactly as the role has it.
 import { sameName } from '../character/meeting-name.js';
 import type { CharacterPersonaConfig } from '../contracts/index.js';
-import { defaultGreeting, type ScreeningSetup } from '../screening/config.js';
+import { defaultGreeting, type ScreeningSetup, teamGreeting } from '../screening/config.js';
 import type { Assistant } from './model.js';
 
 /**
@@ -35,13 +35,11 @@ export function wearAssistant(
       : { ...(roleJob === undefined ? {} : { role: roleJob }), ...(roleTone === undefined ? {} : { tone: roleTone }) };
   const { persona: _rolePersona, characterPersona: _roleCharacter, ...rest } = setup;
   const assistantName = sameName(assistant.name, setup.receptionistName) ? undefined : assistant.name;
+  const unwritten = [defaultGreeting, teamGreeting].find((of) => setup.greeting === of(setup.receptionistName));
   return {
     ...rest,
     ...(assistantName === undefined ? {} : { assistantName }),
-    greeting:
-      setup.greeting === defaultGreeting(setup.receptionistName)
-        ? defaultGreeting(setup.receptionistName, assistantName)
-        : setup.greeting,
+    greeting: unwritten?.(setup.receptionistName, assistantName) ?? setup.greeting,
     ...(persona === undefined ? {} : { persona }),
     ...(characterPersona === undefined ? {} : { characterPersona }),
   };

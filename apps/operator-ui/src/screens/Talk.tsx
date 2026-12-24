@@ -133,11 +133,13 @@ function TalkWith({ slug }: { slug: string | null }) {
     if (!text) return;
     setBusy(true);
     setError(null);
+    // Emptied now, not when the answer comes: what is typed while waiting stays.
+    setDraft('');
     try {
       const result = await client.call('talk.say', { session_id: phase.sessionId, text });
-      setDraft('');
       if (result.kind === 'done' && result.data.outcome) finish(phase.sessionId, result.data.outcome);
     } catch (caught) {
+      setDraft((now) => now || text);
       setError(failure(caught));
     } finally {
       setBusy(false);

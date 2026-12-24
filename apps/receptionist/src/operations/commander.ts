@@ -304,7 +304,11 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       }
       // A setup command without --yes asks a person for what the flags left out; the operation
       // then checks and applies those answers exactly as it does a script's.
-      const home = resolveHome({ flag: opts.home, env: runtime.env });
+      const home = resolveHome({
+        // A home given before the command name, `cardea setup --home <path> chat start`, counts as well.
+        flag: opts.home ?? self.optsWithGlobals<{ home?: string }>().home,
+        env: runtime.env,
+      });
       let secrets: ReadonlyMap<string, Secret> | undefined;
       let reviewed = false;
       if (operation.setup !== undefined && opts.answers !== undefined) {

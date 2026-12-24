@@ -159,3 +159,43 @@ export function unfiledIn(text: string, notes: readonly Note[]): string[] {
 }
 /** Whether a sentence kept earlier is covered by now. */
 export const filedBy = (sentence: string, notes: readonly Note[]): boolean => unfiledIn(sentence, notes).length === 0;
+
+/** Few enough words that the whole answer is the request; a longer one also tells something, so the model hears it. */
+const SHORT = 14;
+const short = (said: string): boolean => said.split(' ').length <= SHORT;
+
+const WAIT =
+  /\b(?:be (?:right |straight )?back|brb|back in (?:a|one|two|five|a few) (?:sec|secs|second|seconds|minute|minutes|min|mins|moment|tick)|bear with me|give me (?:(?:a|one|two|five|a few|a couple of) )?(?:sec|secs|second|seconds|minute|minutes|min|mins|moment|tick)|(?:hold|hang) on|one (?:sec|second|moment|minute|min)|just a (?:sec|second|moment|minute|min)|wait a (?:sec|second|moment|minute|min|bit)|(?:can|could) you (?:wait|hold)|please wait)\b/;
+/** "Hang on, I will be right back": they step away and the call stays open (PANT-3398). */
+export const asksToWait = (text: string): boolean => {
+  const said = plain(text);
+  return short(said) && WAIT.test(said);
+};
+/** "I am back", "OK, I'm here again". */
+export const saysBack = (text: string): boolean =>
+  /^(?:(?:um|uh|oh|ok|okay|right|so|sorry|hi|hello|hey|all right|alright) )*(?:(?:i am|im|i m) (?:back|here)(?: again| now)?|back(?: again| now)?|here(?: again)?|sorry about that|ok go on|go on|where were we)(?: sorry(?: about that)?)?$/.test(
+    plain(text),
+  );
+/** "How do I start?", "What do I do next?": how setting up goes. */
+export const asksHowToStart = (text: string): boolean => {
+  const said = plain(text);
+  return (
+    short(said) &&
+    /\b(?:how (?:do|can|should) (?:i|we) (?:start|begin|get started|set (?:it|this|that|everything|you) up)|where (?:do|should) (?:i|we) (?:start|begin)|what (?:do|should) (?:i|we) do (?:first|next|now|after this|afterwards)|whats the (?:first|next) step|what (?:is|are) the (?:first|next) steps?|how does (?:this|it|setting up|the setup) work)\b/.test(
+      said,
+    )
+  );
+};
+/** "Can you switch it on?", "Just set it up for me": something the call cannot do. */
+export const asksForAChange = (text: string): boolean => {
+  const said = plain(text);
+  return (
+    short(said) &&
+    (/\b(?:can|could|will|would) you (?:please )?(?:switch|turn|set|change|create|make|add|enter|put|connect|book|call|start|open|show|send|type|fill|save|apply|install|activate|enable)\b/.test(
+      said,
+    ) ||
+      /\b(?:(?:switch|turn) (?:it|that|this|them|answering|everything) on|set (?:it|this|that|everything) up for me|do it for me|enter (?:it|the key|my key) for me)\b/.test(
+        said,
+      ))
+  );
+};

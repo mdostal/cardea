@@ -131,6 +131,14 @@ export function defaultGreeting(receptionistName: string, assistantName?: string
   return `Hello, this is ${who} automated assistant for ${receptionistName}. Who am I speaking with?`;
 }
 
+/** The greeting of a role for the team: it offers help and does not ask who is there. */
+export function teamGreeting(receptionistName: string, assistantName?: string): string {
+  return defaultGreeting(receptionistName, assistantName).replace(
+    /Who am I speaking with\?$/,
+    'What can I do for you?',
+  );
+}
+
 /** Strict schema for the operator's screening configuration; parses to a `ScreeningSetup`. */
 export const ScreeningConfigSchema = z
   .strictObject({

@@ -3,8 +3,10 @@
 // `src/` to the same place under `dist/`; `npm run build` runs it after `tsc -b`.
 // A `.sql` file under `dist/` whose source is gone is removed, so a renamed migration does not ship
 // twice and run twice (PANT-3076). Other files in `dist/` are left alone: a bundler may write them.
+// The receptionist package also gets the guides for AI agents from the root of the repository: `skills/`, AGENTS.md
+// and llms.txt, which `cardea mcp` serves as prompts and resources (PANT-3396). `dist/skills` is written afresh.
 // Usage: node scripts/copy-assets.mjs [package-dir ...]   (default: every apps/* and packages/* package)
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +14,7 @@ const ASSET = /(?:\.(?:sql|yaml|png|wav)|^NOTICE)$/;
 /** The assets only this script writes into dist, so a stale one is safe to remove. */
 const PRUNED = /\.sql$/;
 const root = fileURLToPath(new URL('..', import.meta.url));
+const GUIDES = ['skills', 'AGENTS.md', 'llms.txt'];
 
 function packageDirs() {
   return ['apps', 'packages'].flatMap((group) => {
@@ -44,6 +47,15 @@ for (const dir of dirs) {
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(file, target);
     copied += 1;
+  }
+  if (dir === join(root, 'apps', 'receptionist')) {
+    for (const guide of GUIDES) {
+      const target = join(dist, guide);
+      rmSync(target, { recursive: true, force: true });
+      mkdirSync(dist, { recursive: true });
+      cpSync(join(root, guide), target, { recursive: true });
+      copied += 1;
+    }
   }
   if (!existsSync(dist)) continue;
   for (const file of [...assets(dist, PRUNED)]) {

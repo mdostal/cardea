@@ -8,8 +8,8 @@ import type { CoreWizardStep } from '../plan.js';
 
 export const ADDRESS_STEP: CoreWizardStep = {
   id: OPERATOR_PROVIDER_KEY,
-  title: 'Your phone',
-  help: 'Open Cardea privately on your phone. Tailscale uses your tailnet only. The ts.net name appears in public certificate logs. The listener stays private. Funnel must be off.',
+  title: 'See Cardea on your phone',
+  help: 'This opens the Cardea screens on your own phone. Nobody else can reach them.\nTailscale is a free app that links your own devices. Its name for this computer appears in a public list, but only your devices can open it. Its Funnel feature must be off.\nNot sure? Keep this computer only.',
   fields: [
     {
       name: OPERATOR_PROVIDER_KEY,
@@ -24,8 +24,8 @@ export const ADDRESS_STEP: CoreWizardStep = {
 export const ADDRESS_URL_STEP: CoreWizardStep = {
   id: OPERATOR_URL_KEY,
   title: 'Your private address',
-  help: 'Use a private HTTPS address with a certificate your phone trusts. Forward the original Host header to the operator listener.',
-  fields: [{ name: OPERATOR_URL_KEY, label: 'Private HTTPS address', kind: 'text', required: true }],
+  help: 'It must start with https:// and your phone must trust it. Whoever runs your network can set it up. They must pass on the original Host header.',
+  fields: [{ name: OPERATOR_URL_KEY, label: 'Private web address', kind: 'text', required: true }],
 };
 
 export async function settleAddress(

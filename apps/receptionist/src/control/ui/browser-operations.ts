@@ -33,6 +33,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'assistants.list': 'run',
   'receptionist.list': 'run',
   'approvals.list': 'run',
+  // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
+  // create; what needs a person at the terminal is only asked for.
+  'setup.chat.start': 'run',
+  'setup.chat.say': 'run',
+  'setup.chat.show': 'run',
+  'setup.chat.edit': 'run',
+  'setup.chat.finish': 'run',
   'ui.sessions.list': 'run',
   'ui.sessions.revoke': 'run',
   // Web push on the devices page (s12-push): the browser's own session only.
@@ -57,6 +64,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.show': 'run',
   'calls.compare': 'run',
   'calls.notes': 'run',
+  // PANT-3400: send a call's action items on to the dispatch webhook a person approved at the terminal.
+  'calls.actions.send': 'run',
   'calls.review': 'run',
   'calls.reviews': 'run',
   'calls.review.export': 'run',
