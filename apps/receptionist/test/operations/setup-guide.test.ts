@@ -103,8 +103,8 @@ it('leaves CARDEA_HOME out of a command for the usual home', () => {
   const data = scratch();
   const usual = join(data, 'cardea') as HomePath;
   expect(personCommand(usual, 'approve a1', { XDG_DATA_HOME: data })).not.toContain('CARDEA_HOME');
-  expect(personCommand('/srv/other home' as HomePath, 'approve a1', { XDG_DATA_HOME: data })).toMatch(
-    /^CARDEA_HOME='\/srv\/other home' .* approve a1$/,
+  expect(personCommand(join(data, 'other home') as HomePath, 'approve a1', { XDG_DATA_HOME: data })).toMatch(
+    /^CARDEA_HOME='[^']*\/other home' .* approve a1$/,
   );
 });
 
