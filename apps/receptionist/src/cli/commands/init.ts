@@ -9,6 +9,7 @@ import { initOperation } from '../../operations/ops/init.js';
 import { scenarioApplyOperation } from '../../operations/ops/scenario.js';
 import { SETUP_OPTIONS } from '../../operations/ops/setup.js';
 import { setupApplyOperation } from '../../operations/ops/setup-apply.js';
+import { setupOverviewOperation, setupPrepareOperation } from '../../operations/ops/setup-guide.js';
 import { formatError } from '../output.js';
 
 export function registerCommands(program: Command): void {
@@ -36,6 +37,8 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(setup, setupChromeOperation, { name: 'chrome' });
+  registerOperationCommand(setup, setupOverviewOperation, { name: 'overview' });
+  registerOperationCommand(setup, setupPrepareOperation, { name: 'prepare' });
   // PANT-3320: the first setup in the browser. It owns the process and prints a pairing code, so it
   // wraps no operation and is listed in operations/exclusions.ts.
   setup

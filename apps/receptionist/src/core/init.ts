@@ -122,7 +122,7 @@ function lstatOrUndefined(path: string): Stats | undefined {
 }
 
 /** Why `home` cannot be an instance home, or undefined when it is a real directory or does not exist yet. */
-function homeProblem(home: HomePath): string | undefined {
+export function homeProblem(home: HomePath): string | undefined {
   const stat = lstatOrUndefined(home);
   if (stat === undefined || (stat.isDirectory() && !stat.isSymbolicLink())) return undefined;
   return `${home} is not a directory. Move it aside or choose another home with --home or CARDEA_HOME.`;
