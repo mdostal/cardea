@@ -24,7 +24,7 @@ export const SOUNDS = ['casual', 'polished', 'brief'] as const;
 export type Sound = (typeof SOUNDS)[number];
 export const DEFAULT_SOUND: Sound = 'casual';
 
-/** What one sound stores: whether it says "uhh" now and then, and how much small talk it makes. */
+/** What one sound stores: whether it says "hmm" now and then, and how much small talk it makes. */
 export const SOUND_SETTINGS: Readonly<Record<Sound, { fillers: boolean; chattiness: Chattiness }>> = Object.freeze({
   casual: { fillers: FILLERS_DEFAULT, chattiness: 'normal' },
   polished: { fillers: false, chattiness: 'normal' },

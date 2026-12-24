@@ -13,6 +13,8 @@ export const FINISHED_TITLE = 'Ready to talk';
 export const KEYS_TITLE = 'Made. It still needs a key';
 export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
 export const TALK_LABEL = 'Start a test talk';
+/** Shown by the disabled talk button while the model key is still missing (PANT-3411). */
+export const TALK_NEEDS_KEY = 'Enter the key first';
 
 export interface FinishedCommand {
   command: string;
@@ -78,6 +80,8 @@ export interface FinishedProps {
   later?: readonly LaterPart[];
   /** The command that sets up the AI model, when that was left for later: without one there is nobody to talk to. */
   modelCommand?: string | undefined;
+  /** The main assistant's name from the answers, used for a plain setup whose `made` list is empty. */
+  assistant?: string | undefined;
 }
 
 export function Finished({
@@ -89,26 +93,35 @@ export function Finished({
   made = [],
   later = [],
   modelCommand,
+  assistant,
 }: FinishedProps) {
   const { person } = useServices();
   const { select } = useSelection();
   const [talking, setTalking] = useState(slug);
   const [modelReady, setModelReady] = useState(false);
   // One key serves the whole install: every role made here uses it.
-  const [modelAdapter, setModelAdapter] = useState<string | null>(null);
+  // `undefined` while the provider list is on its way; `null` when no key here is a model's, or it cannot be read.
+  const [checked, setChecked] = useState<string | null | undefined>(undefined);
+  const modelAdapter = checked ?? null;
   useEffect(() => {
     if (keys.length === 0) return;
     let live = true;
     person.providers().then(
       (found) =>
-        live && setModelAdapter(keys.find((key) => found.some((one) => one.adapter === key.adapter))?.adapter ?? null),
-      () => {},
+        live && setChecked(keys.find((key) => found.some((one) => one.adapter === key.adapter))?.adapter ?? null),
+      // The demo takes no keys and answers no provider list: nothing waits on a key there.
+      () => live && setChecked(null),
     );
     return () => {
       live = false;
     };
   }, [person, keys]);
   const needsModelKey = !modelReady && modelAdapter !== null;
+  // Until the model key is given there is nobody to talk to (PANT-3411). While the provider list is on its way, any
+  // missing key may be the model's, so the talk waits for the answer.
+  const modelKeyMissing = !modelReady && (checked === undefined ? keys.length > 0 : checked !== null);
+  const talkName =
+    made.find((one) => one.slug === talking)?.assistants[0] ?? (talking === slug ? assistant : undefined);
   const keyCommands = [...new Set(keys.filter((key) => key.adapter !== modelAdapter).map((key) => key.command))];
   const needsKeys = needsModelKey || keyCommands.length > 0;
   const rest = later.filter((part) => part.command !== modelCommand);
@@ -177,7 +190,15 @@ export function Finished({
           ))}
         </fieldset>
       ) : null}
-      {modelCommand === undefined ? <TryIt key={talking} slug={talking} startLabel={TALK_LABEL} /> : null}
+      {modelCommand === undefined ? (
+        <TryIt
+          key={talking}
+          slug={talking}
+          startLabel={TALK_LABEL}
+          name={talkName}
+          disabledReason={modelKeyMissing ? TALK_NEEDS_KEY : undefined}
+        />
+      ) : null}
       {rest.length > 0 ? (
         <>
           <h3>What you left for later</h3>

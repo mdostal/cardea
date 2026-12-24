@@ -417,7 +417,22 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
 export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required'>): boolean =>
   field.kind === 'secret' && !field.required && capabilityOf(field.name) === LLM_CAPABILITY;
 
-function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: string) => string): string[] {
+/**
+ * Where the review is read (PANT-3411). The terminal wizard gives every key at a terminal; the browser wizard's
+ * next screen asks for the model's key itself (D110), so its review only says so and keeps the terminal words
+ * for the keys that are still given there.
+ */
+export type ReviewSurface = 'terminal' | 'browser';
+
+/** What the browser's review says about the model's key: the finished page asks for it next. */
+export const BROWSER_MODEL_KEY_LINE = 'The next screen asks for it.';
+
+function keyLines(
+  steps: readonly PlanStep[],
+  answers: Answers,
+  named: (value: string) => string,
+  surface: ReviewSurface = 'terminal',
+): string[] {
   const missing = steps
     .filter((step) => !step.skipField)
     .flatMap((step) => step.fields)
@@ -440,13 +455,27 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
       adapter === 'numbers.twilio' || adapter === 'numbers.plivo'
         ? ' Find the account ID and secret token on your phone provider’s dashboard.'
         : '';
-    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${capability === LLM_CAPABILITY ? 'your assistants' : String(slug)} ${purpose.without}. ${capability === LLM_CAPABILITY ? 'Paste it in the browser once setup is done, or type' : 'Type'} it in the terminal: ${laterCommand(slug, capability)}`;
+    const model = capability === LLM_CAPABILITY;
+    const head = `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${model ? 'your assistants' : String(slug)} ${purpose.without}.`;
+    if (model && surface === 'browser') return `${head} ${BROWSER_MODEL_KEY_LINE}`;
+    return `${head} ${model ? 'Paste it in the browser once setup is done, or type' : 'Type'} it in the terminal: ${laterCommand(slug, capability)}`;
   });
   const later = keysLeftForLater(answers);
+  // In the browser, the terminal words are only for the keys still given at a terminal.
+  const atTerminal =
+    surface === 'terminal' ||
+    later ||
+    missing.some((field) => (field.later ?? capabilityOf(field.name)) !== LLM_CAPABILITY);
   return [
     `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`,
-    'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
-    'Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.',
+    ...(atTerminal
+      ? [
+          'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
+          surface === 'browser'
+            ? 'Copy each different command below once, press Enter and follow the questions. Enter those keys only when the terminal asks, never as part of a command.'
+            : 'Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.',
+        ]
+      : []),
     ...lines,
     ...(later ? [`Then finish the phone: cardea settings wizard ${String(slug)} phone`] : []),
   ];
@@ -501,6 +530,7 @@ export function reviewSections(
   steps: readonly PlanStep[],
   answers: Answers,
   titles: ReadonlyMap<string, string> = new Map(),
+  surface: ReviewSurface = 'terminal',
 ): ReviewSection[] {
   const named = (value: string) =>
     value === 'none'
@@ -521,7 +551,7 @@ export function reviewSections(
   };
   const stackIndex = SETUP_CHOICES.length;
   const asksMode = steps.some((step) => step.fields.some((field) => field.name === CHARACTER_MODE_KEY));
-  const keys = keyLines(steps, answers, named);
+  const keys = keyLines(steps, answers, named, surface);
   const sections: ReviewSection[] = keys.length === 0 ? [] : [{ title: KEYS_SECTION_TITLE, lines: keys }];
   const under = (title: string): string[] => {
     const last = sections.at(-1);
