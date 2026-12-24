@@ -5,7 +5,7 @@ import { COMPARE_MIN_CALLS, compareAssistants } from '../../src/assistants/compa
 import { pickAssistant, pickByWeight, type RolePairing, seededRandom } from '../../src/assistants/model.js';
 import { assistantForCall, readAssistants, writeAssistant, writePairing } from '../../src/assistants/store.js';
 import { recordCall } from '../../src/calls/sqlite-store.js';
-import type { ScreeningOutcome } from '../../src/contracts/index.js';
+import type { CallOutcome } from '../../src/contracts/index.js';
 import { assistantsCompareOperation } from '../../src/operations/ops/assistants.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
@@ -204,7 +204,7 @@ describe('the comparison', () => {
       const call = async (
         assistant: string,
         from: 'mix' | 'requested',
-        outcome: ScreeningOutcome,
+        outcome: CallOutcome,
         seconds: number,
         score?: number,
       ) => {
@@ -237,7 +237,7 @@ describe('the comparison', () => {
         }
       };
       await call('ada', 'mix', { kind: 'forwarded', targetId: 'desk', mode: 'cold', reached: 'yes' }, 60, 80);
-      await call('ada', 'mix', { kind: 'message_taken', why: 'no_fit' }, 120, 90);
+      await call('ada', 'mix', { kind: 'message_taken', messageId: 'm-1', why: 'no_fit' }, 120, 90);
       await call('ada', 'requested', { kind: 'ended', why: 'caller_hung_up' }, 30);
       await call('bo', 'mix', { kind: 'ended', why: 'caller_hung_up' }, 10, 40);
 
