@@ -8,6 +8,7 @@ import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
 import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
+import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
@@ -23,6 +24,11 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
     url: SESSION_ROUTE,
     reason:
       'the pairing exchange: a one-time code from `cardea ui pair` is the credential; same origin, JSON and rate limited',
+  },
+  {
+    url: GOOGLE_RETURN_ROUTE,
+    reason:
+      "Google's consent answer for Gmail (PANT-3413): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
   },
 ];
 

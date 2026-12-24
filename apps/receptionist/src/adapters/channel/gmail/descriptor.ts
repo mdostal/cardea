@@ -25,7 +25,12 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
   settingsSchema: GmailSettings,
   secrets: [
     { name: GOOGLE_CLIENT_SECRET, purpose: 'Google Desktop client secret', required: true, receptionistOnly: true },
-    { name: GMAIL_GRANT, purpose: 'Gmail permission granted in the terminal', required: true, receptionistOnly: true },
+    {
+      name: GMAIL_GRANT,
+      purpose: "Gmail permission granted on Google's consent page",
+      required: true,
+      receptionistOnly: true,
+    },
   ],
   guide: googleClientGuide({ api: 'Gmail API', secretField: GOOGLE_CLIENT_SECRET }),
   wizardSteps: [gmailStep],
@@ -33,7 +38,13 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
     const ready = (await ctx.hasSecret(GOOGLE_CLIENT_SECRET)) && (await ctx.hasSecret(GMAIL_GRANT));
     return ready
       ? [{ level: 'ok', message: 'Gmail credentials present.' }]
-      : [{ level: 'fail', message: 'Gmail credentials missing.', fix: 'Connect Gmail at the terminal.' }];
+      : [
+          {
+            level: 'fail',
+            message: 'Gmail credentials missing.',
+            fix: 'Connect Gmail again: approve it under Approvals in the browser, or at the terminal.',
+          },
+        ];
   },
   create: createGmail,
 };
