@@ -78,7 +78,7 @@ export function rankedHelp(study: StudyResults | null, providerId: LlmProviderId
 /** The model choice and, when the operator picks "other", the free-text model name. */
 export function modelSteps(
   providerId: LlmProviderId,
-  providerName: string,
+  _providerName: string,
   study: StudyResults | null = STUDY_SNAPSHOT,
   profile: ProfileId = DEFAULT_PROFILE,
 ): WizardStep[] {
@@ -92,19 +92,18 @@ export function modelSteps(
   return [
     {
       id: 'model',
-      title: `${providerName} model`,
+      title: 'Which model?',
       help: [
-        `Which ${providerName} model answers for this receptionist. The first one, ${models.default}, is the`,
-        'default: the best fit for live calls that the study found. A larger model reasons better and answers more',
-        `slowly. Choose "${OTHER_MODEL}" to type any other model name; you can change it later in settings.`,
+        `Not sure? Keep the first one, ${models.default}. It did best on live calls in our tests.`,
+        'A larger model thinks better but answers more slowly. You can change it later.',
         ...rankedHelp(study, providerId, profile),
       ].join('\n'),
       fields: [{ name: 'model', label: 'Model', kind: 'choice', required: true, choices: [...accepted, OTHER_MODEL] }],
     },
     {
       id: 'model_other',
-      title: `${providerName} model name`,
-      help: `Type the model name exactly as ${providerName} lists it.`,
+      title: 'Name of the model',
+      help: 'Type the name exactly as the company or your server writes it.',
       fields: [{ name: 'model_other', label: 'Model name', kind: 'text', required: true }],
       when: (answers) => answers.model === OTHER_MODEL,
       check: (answers) => (nonEmpty(answers.model_other) ? undefined : 'Type a model name.'),
@@ -116,12 +115,12 @@ export function modelSteps(
 export function keyStep(spec: { providerName: string; keyPage?: string; required: boolean }): WizardStep {
   const where = spec.keyPage
     ? `Create a key at ${spec.keyPage} and paste it here.`
-    : 'Paste the key for this endpoint.';
-  const optional = spec.required ? '' : ' Leave it empty when the endpoint needs no key, as most local servers do.';
+    : 'Paste the key of your model server.';
+  const optional = spec.required ? '' : ' Leave it empty when the server needs none, as Ollama does.';
   return {
     id: 'api_key',
     title: `${spec.providerName} API key`,
-    help: `${where}${optional} It is stored in this receptionist's secrets, never in settings, and is not shown again.`,
+    help: `${where}${optional} It is kept apart from the settings and is not shown again.`,
     fields: [{ name: LLM_KEY_SECRET, label: 'API key', kind: 'secret', required: spec.required }],
   };
 }

@@ -9,6 +9,10 @@
 # make the receptionist respond on its own (may_respond is not an answer of setup).
 
 # --- Your receptionist ---
+# Who answers and what they do (docs/assistants-and-roles.md). Left out, one front desk answers under its own name.
+# assistant.1.name: Nora
+# assistant.1.manner: warm
+# roles: external-receptionist,sales
 slug: example-studio
 brand: "Example Studio"
 blurb: "Design consulting for example.com clients."

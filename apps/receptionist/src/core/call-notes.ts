@@ -2,7 +2,7 @@
 // queued in `call_notes`, off the call, and keeps the answer for the operator. A failed try is
 // counted and tried again next round; the third failure gives up and the row says so.
 import type { LlmAdapter } from '@cardea/conversation';
-import { writeNotes } from '../calls/notes.js';
+import { type CallNotes, writeNotes } from '../calls/notes.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 
@@ -12,6 +12,8 @@ export const NOTES_MAX_FAILURES = 3;
 interface Dependencies {
   model(): Promise<LlmAdapter>;
   signal: AbortSignal;
+  /** Called once a call's notes are stored, to tell the operator (PANT-3400); never awaited for long. */
+  written?(callId: string, notes: CallNotes): void;
 }
 
 export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependencies): Promise<void> {
@@ -25,10 +27,11 @@ export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependen
     if (!found) continue;
     try {
       const notes = await writeNotes(await deps.model(), found.turns, deps.signal);
-      await store.run("update call_notes set state = 'written', result = ? where call_id = ? and state = 'waiting'", [
-        JSON.stringify(notes),
-        id,
-      ]);
+      const stored = await store.run(
+        "update call_notes set state = 'written', result = ? where call_id = ? and state = 'waiting'",
+        [JSON.stringify(notes), id],
+      );
+      if (stored.changes) deps.written?.(id, notes);
     } catch {
       // Never log provider errors: the count is the record of what went wrong.
       if (deps.signal.aborted) return;

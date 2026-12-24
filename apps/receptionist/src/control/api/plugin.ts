@@ -166,14 +166,21 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
               const refused = op.refuse?.(bodyWithoutConfirm as never);
               if (refused !== undefined) return apiError(reply, 'invalid_input', refused);
-              const gated = await gateApprovalRequired({
-                op,
-                input: bodyWithoutConfirm,
-                surface: 'api',
-                approvals,
-                check: { home: deps.home, services: deps.services },
-                ...(held !== undefined ? { held } : {}),
-              });
+              // Answers that could not work are refused with the reason, before a person is asked (PANT-3396).
+              let gated: Awaited<ReturnType<typeof gateApprovalRequired>>;
+              try {
+                gated = await gateApprovalRequired({
+                  op,
+                  input: bodyWithoutConfirm,
+                  surface: 'api',
+                  approvals,
+                  check: { home: deps.home, services: deps.services },
+                  ...(held !== undefined ? { held } : {}),
+                });
+              } catch (error) {
+                if (error instanceof RefusedOperationError) return apiError(reply, 'invalid_input', error.message);
+                throw error;
+              }
               if (gated.gated) {
                 return (reply as FastifyReply).code(202).send(gated.payload);
               }

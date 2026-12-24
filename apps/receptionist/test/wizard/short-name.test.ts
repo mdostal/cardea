@@ -58,8 +58,8 @@ describe('the short name from the name callers hear (PANT-2741)', () => {
     expect(before?.suggested).toBeUndefined();
     expect(before?.suggestedFrom).toBe('brand');
     expect(before?.help).toBe(SHORT_NAME_HELP);
-    expect(SHORT_NAME_HELP).toContain('to tell your receptionists apart, in its settings and in its files');
-    expect(SHORT_NAME_HELP).toContain('You can change it');
+    expect(SHORT_NAME_HELP).toContain('to tell things apart in its settings and files');
+    expect(SHORT_NAME_HELP).toContain('most people keep it');
     // Plain words: no terminal command in the browser (the first wording slowed 13 of 19 personas).
     expect(SHORT_NAME_HELP).not.toMatch(/cardea |slug/);
 
@@ -67,7 +67,9 @@ describe('the short name from the name callers hear (PANT-2741)', () => {
     expect(slugField({ brand: 'Example Tax Desk' }, ['example-tax-desk'])?.suggested).toBe('example-tax-desk-2');
     expect(slugField({ brand: '   ' })?.suggested).toBeUndefined();
     // The step's rules are the same with or without a suggestion.
-    expect(identityStep({ brand: 'Example Tax Desk' }).check).toBe(identityStep({}).check);
+    const given = { brand: 'Example Tax Desk', slug: 'Not A Slug' };
+    expect(identityStep(given).check?.(given)).toBe(identityStep({}).check?.(given));
+    expect(identityStep(given).check?.(given)).toMatch(/^slug: /);
   });
 
   it('at the terminal the short name is preselected from the name, and Enter takes it', async () => {
@@ -75,7 +77,7 @@ describe('the short name from the name callers hear (PANT-2741)', () => {
     const prompter = scriptedPrompter({ brand: 'Example Tax Desk', ...RECORD });
     const result = await runWizard({ registry: testRegistry(), scripted: false, prompter, apply: spy.apply });
     expect(result.ok).toBe(true);
-    expect(prompter.asked.slice(0, 3)).toEqual(['brand', 'slug', 'blurb']);
+    expect(prompter.asked.slice(4, 6)).toEqual(['brand', 'slug']);
     expect(spy.calls[0]?.answers).toMatchObject({ brand: 'Example Tax Desk', slug: 'example-tax-desk' });
   });
 
@@ -114,7 +116,7 @@ describe('the short name from the name callers hear (PANT-2741)', () => {
     });
     expect(missing).toEqual({
       ok: false,
-      reason: 'Setup stopped at identity: slug has no answer (Short name for commands). Nothing was created.',
+      reason: 'Setup stopped at identity: slug has no answer (Short name). Nothing was created.',
     });
     expect(spy.calls).toEqual([]);
 

@@ -13,7 +13,7 @@ import { StatusLine } from '../components/StatusLine';
 import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
-import { SETUP_PATH } from '../screens/Settings';
+import { START_PATH, Start } from '../setup/Start';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
@@ -68,8 +68,8 @@ function Switcher() {
   const [list, setList] = useState<readonly ReceptionistSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [location, navigate] = useLocation();
-  // A new install has no receptionist yet (PANT-3320): Live sends the operator to the setup wizard once,
-  // and the list is read again on every move until the wizard has created the first one.
+  // A new install has no receptionist yet (PANT-3320): Live sends the operator to the start page once
+  // (PANT-3394), and the list is read again on every move until the first one was created.
   const none = list?.length === 0;
   const reread = none ? location : null;
   const sentToSetup = useRef(false);
@@ -77,7 +77,7 @@ function Switcher() {
   useEffect(() => {
     if (!none || location !== HOME || sentToSetup.current) return;
     sentToSetup.current = true;
-    navigate(SETUP_PATH, { replace: true });
+    navigate(START_PATH, { replace: true });
   }, [none, location, navigate]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reread` changes only to read the list again.
@@ -168,6 +168,9 @@ export function Shell() {
             {screen}
           </Route>
         ))}
+        <Route path={`${START_PATH}/:page?`}>
+          <Start />
+        </Route>
         <Route path={INSTALL_PATH}>
           <InstallHint />
         </Route>

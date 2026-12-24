@@ -2,6 +2,7 @@
 // Any operation in the `approval_required` class (or matching `approvalRequiredWhen`) never runs
 // directly over API or MCP: it stores or reuses a pending approval and returns the 202 payload.
 import type { Secret } from '@cardea/conversation';
+import { RefusedOperationError } from '../../operations/registry.js';
 import type { AnyOperation, ApprovalCheck, OperationVia } from '../../operations/types.js';
 import type { ApprovalsPort } from './port.js';
 
@@ -72,7 +73,11 @@ export async function gateApprovalRequired(opts: {
   held?: ReadonlyMap<string, Secret>;
 }): Promise<ApprovalGateResult> {
   if (!(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
-  let summary = buildApprovalSummary(opts.op, opts.input);
+  if (opts.check !== undefined && opts.op.precheck !== undefined) {
+    const problem = await opts.op.precheck(opts.check, opts.op.input.parse(opts.input) as never);
+    if (problem !== undefined) throw new RefusedOperationError(problem);
+  }
+  let summary = (await opts.op.approvalSummary?.(opts.input, opts.check)) ?? buildApprovalSummary(opts.op, opts.input);
   if (opts.op.confirm?.batch) {
     if (!opts.check) throw new Error('Setup needs the wizard services.');
     summary = (await opts.op.confirm.batch(opts.check, opts.op.input.parse(opts.input))).summary;

@@ -46,7 +46,8 @@ export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: Sell
           answer.say = PITCH_CLOSING_LINE;
           answer.action = { type: 'end', reason: 'no_fit' };
         } else {
-          answer.say = createPitchController(config).evaluateReply(answer.say).say;
+          const first = state.kept === 0;
+          answer.say = createPitchController(config, state.kept).evaluateReply(answer.say).say;
           const action = ActionSchema.safeParse(answer.action);
           if (
             action.success &&
@@ -55,6 +56,10 @@ export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: Sell
               action.data.type === 'booking_reschedule' ||
               action.data.type === 'send_link')
           ) {
+            answer.action = null;
+          }
+          // They were just asked what to pass on: the conversation is not closed over their answer.
+          if (first && config.standingOffer === undefined && action.success && action.data.type === 'take_message') {
             answer.action = null;
           }
           if (countedAt !== request.history.length) {

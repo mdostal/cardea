@@ -13,8 +13,15 @@ import { stripControl } from './config.js';
 export const PITCH_CLOSING_LINE =
   'Thank you for reaching out. We are not able to take this further right now, so I will close our conversation here. Goodbye.';
 
+/**
+ * Said to a seller when no standing offer is set. It claims nothing about what the operator is or is not looking for,
+ * because nobody told us, and it lets the person leave their message.
+ */
 export const PITCH_DECLINE_LINE =
-  'Thank you for reaching out. We are not looking for new vendors or services at the moment, so I have to decline.';
+  'Thank you for telling me. I cannot say yes to an offer here, but I can pass on a short message. What should I say, and how can they reach you?';
+
+/** Said later in place of a reply that names a figure. */
+export const PITCH_NOTED_LINE = 'Thank you, I will pass that on. It is up to them whether they get back to you.';
 
 export const PITCH_COUNTER_OFFER_LINE =
   'I cannot agree to different terms or name new figures, but I have noted your request and will pass it on to the operator.';
@@ -54,9 +61,9 @@ export interface PitchController {
   evaluateReply(reply: string, opts?: { counterOfferRequest?: string }): PitchReplyDecision;
 }
 
-/** Creates a per-conversation pitch controller enforcing `sellers.keep_limit` and standing-offer number rules in code. */
-export function createPitchController(config: SellersConfig): PitchController {
-  let repliesKept = 0;
+/** Creates a per-conversation pitch controller enforcing `sellers.keep_limit` and standing-offer number rules in code; `kept` replies were kept before. */
+export function createPitchController(config: SellersConfig, kept = 0): PitchController {
+  let repliesKept = kept;
   let ended = false;
   let outcome: CallOutcome | undefined;
 
@@ -90,7 +97,9 @@ export function createPitchController(config: SellersConfig): PitchController {
 
       if (!config.standingOffer) {
         repliesKept += 1;
-        return { kind: 'reply', say: PITCH_DECLINE_LINE, repliesKept };
+        // After that the model answers in its own words, held to the rule that it invents no offer; a figure never passes.
+        const say = repliesKept === 1 ? PITCH_DECLINE_LINE : isPitchReplyAllowed(reply) ? reply : PITCH_NOTED_LINE;
+        return { kind: 'reply', say, repliesKept };
       }
 
       const extraNumbers = extraNumbersInPitchReply(reply, config.standingOffer);

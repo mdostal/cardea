@@ -25,7 +25,7 @@ import { bookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
 import { guideStepId, withGuide } from './guide.js';
 import { homeCountry } from './number-format.js';
-import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, plannedOptions } from './options.js';
+import { type ChoiceOption, choiceOptions, labelChoices, optionLabel, pickedOf, plannedOptions } from './options.js';
 import { sharedCalendar } from './shared-account.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
@@ -81,7 +81,7 @@ import {
   reachStep,
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
-import { type RolesOnFile, roleSteps, roleWallNote } from './steps/roles.js';
+import { assistantSteps, ROLES_SECTION_TITLE, type RolesOnFile, roleNotes, roleSteps, rolesOf } from './steps/roles.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
@@ -101,7 +101,8 @@ import {
   withCurrent,
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
-import { preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
+import { quieted, TALK_FIRST_STEP, talksFirst } from './steps/talk-first.js';
+import { modelSteps, preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
 export type AnswerValue = Answers[string];
@@ -110,7 +111,12 @@ export type AnswerValue = Answers[string];
  * A field as the application's wizard asks it: the engine's field plus what only the application's
  * own steps use. An adapter's field carries none of the extras.
  */
-export interface PlanField extends WizardField {
+export interface PlanField extends Omit<WizardField, 'kind'> {
+  /**
+   * `multi` is a set of tick boxes (PANT-3395): any number of `choices`, answered as their ids in one
+   * comma-separated text, '' for none. Only the application's own steps use it.
+   */
+  kind: WizardField['kind'] | 'multi';
   help?: string;
   /** Taken when nothing else is given: Enter at the prompt, or a scripted run that leaves the field out. */
   default?: string | boolean;
@@ -125,6 +131,13 @@ export interface PlanField extends WizardField {
    * changed it; the terminal asks the two in order, so the suggestion is ready when this one is asked.
    */
   suggestedFrom?: string;
+  /**
+   * The field of the same step whose answer decides this one's choices or default. A front end that asks
+   * one field at a time reads the step again before asking this one.
+   */
+  dependsOn?: string;
+  /** Words a `multi` field also takes from an answers document, besides its choices. */
+  accepts?: readonly string[];
   /** Never asked at the prompt; it takes its default unless an answers document sets it. */
   silent?: boolean;
   /** How the two answers of a `boolean` field read at the prompt. */
@@ -148,6 +161,16 @@ export interface PlanField extends WizardField {
 /** A step the application defines itself (identity, type, recording, review, apply, verify). */
 export interface CoreWizardStep extends Omit<WizardStep, 'fields'> {
   fields: readonly PlanField[];
+  grid?: StepGrid;
+}
+
+/**
+ * A step whose fields read best as one table (PANT-3395): one row per role, one tick per assistant and
+ * which of them is the usual one. `pick` and `usual` name fields of the step; a front end without tables
+ * asks the fields one by one.
+ */
+export interface StepGrid {
+  rows: { label: string; pick: string; usual: string }[];
 }
 
 /**
@@ -180,8 +203,10 @@ export interface PlanStep {
   fields: PlanField[];
   /** The stack, on the "How it is built" step only. */
   stack?: StackRow[];
+  /** Set on a step a front end may draw as one table. */
+  grid?: StepGrid;
   /**
-   * Where the step stands in its section (PANT-3161): "Phone provider · step 3 of 9". Counts the steps
+   * Where the step stands in its section (PANT-3161): "Phone · step 3 of 9". Counts the steps
    * the section shows with these answers; a step answered without a question is not counted.
    */
   section?: SectionProgress;
@@ -297,6 +322,7 @@ interface ResolvedStep {
 function coreStep(step: CoreWizardStep): ResolvedStep {
   const view: PlanStep = { id: step.id, title: step.title, fields: step.fields.map((field) => ({ ...field })) };
   if (step.help !== undefined) view.help = step.help;
+  if (step.grid !== undefined) view.grid = { rows: step.grid.rows.map((row) => ({ ...row })) };
   return step.check === undefined ? { view } : { view, check: (answers) => step.check?.(answers) };
 }
 
@@ -604,6 +630,7 @@ function resolve(
 ): { steps: ResolvedStep[]; unavailable: string[]; notes: string[] } {
   const emptyGroup = (): StepGroup => ({ choices: [], adapterSteps: [] });
   const groups: Record<SetupChoice, StepGroup> = {
+    model: emptyGroup(),
     phone: emptyGroup(),
     where: emptyGroup(),
     integrations: emptyGroup(),
@@ -800,7 +827,7 @@ function resolve(
     preset.level !== 'responding' || preset.id === 'incoming-calls'
       ? []
       : [
-          coreStep(answersStep(preset.answers)),
+          coreStep(talksFirst(answers) ? quieted(answersStep(preset.answers)) : answersStep(preset.answers)),
           ...(answeringEnabled(answers) ? [coreStep(answersRulesStep(preset.answers))] : []),
         ];
   const chosenChannel = answers[adapterChoiceKey(CHANNEL_CAPABILITY)];
@@ -841,6 +868,7 @@ function resolve(
           .map((step) => adapterStep(browserVoice, step, undefined, only === undefined));
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
+    model: [...modelSteps().map(coreStep), ...details(groups.model)],
     phone: [
       coreStep(reachStep(answers)),
       ...(byPhone && hasPlivo
@@ -908,24 +936,31 @@ function resolve(
   const characterNote = characterReviewNote(answers, joins);
   if (characterNote !== undefined) notes.push(characterNote);
   preferLocalModel(
-    sections.where.map((step) => step.view),
+    sections.model.map((step) => step.view),
     answers,
   );
-  const choices = SETUP_CHOICES.flatMap((choice, index) => {
-    const header = coreStep(choiceHeader(choice, byPhone));
+  /** A new receptionist for the team has no phone line: callers from outside must not reach it (PANT-3339). */
+  const teamOnly = rolesOf(answers)[0]?.audience === 'inside' && answers['reach.phone'] === undefined;
+  const talkFirst = talksFirst(answers);
+  const sectionOf = (choice: (typeof SETUP_CHOICES)[number]) => {
+    const settled = choice.id !== 'model' && (talkFirst || (choice.id === 'phone' && teamOnly));
+    const head = choiceHeader(choice, { phoneSetUp: byPhone, answers });
+    const header = coreStep(settled ? quieted(head, true) : head);
     header.view.skipField = `${choice.id}.skip`;
     const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
-    for (const step of section) step.view.choiceIndex = index;
+    for (const step of section) step.view.choiceIndex = SETUP_CHOICES.indexOf(choice);
     numberSection(section, choice.title);
     return section;
-  });
+  };
+  const model = SETUP_CHOICES.filter((choice) => choice.id === 'model').flatMap(sectionOf);
+  const choices = SETUP_CHOICES.filter((choice) => choice.id !== 'model').flatMap(sectionOf);
   // The fifth choice, after the four (D75): the recommended set unless each piece is chosen by hand.
   const rows = stackRows(answers, (capability) =>
     capability === STORAGE_PIECE
       ? STORAGE_ADAPTER_CHOICES
       : setupAdapters(registry, capability).map((adapter) => adapter.id),
   );
-  const stackHead = coreStep(stackHeader(rows));
+  const stackHead = coreStep(talkFirst ? quieted(stackHeader(rows)) : stackHeader(rows));
   stackHead.view.skipField = STACK_RECOMMENDED_KEY;
   stackHead.view.stack = rows;
   const storage = coreStep(storageStep(answers));
@@ -937,36 +972,43 @@ function resolve(
   ];
   for (const step of stackSection) step.view.choiceIndex = SETUP_CHOICES.length;
   numberSection(stackSection, stackHead.view.title);
-  // Assistants, the role, which assistant holds it, and its knowledge, before phone, calendar and where (PANT-3336).
-  const roles = roleSteps(answers, opts?.roles).map(coreStep);
-  numberSection(roles, 'Assistants and roles');
-  const wallNote = roleWallNote(answers, opts?.roles);
-  if (wallNote !== undefined) notes.push(wallNote);
+  // Who answers and for what, before anything technical (PANT-3395): the assistants, their roles, the
+  // business they answer for, what each role may know, and which assistant does which role.
+  const roles = [
+    ...assistantSteps(answers, opts?.roles),
+    identityStep(answers, opts?.takenSlugs),
+    ...roleSteps(answers, opts?.roles),
+  ].map(coreStep);
+  numberSection(roles, ROLES_SECTION_TITLE);
+  notes.push(...roleNotes(answers, opts?.roles));
+  /** A step after the model. "Talk to it first" answers it with its defaults and leaves it for later. */
+  const rest = (step: CoreWizardStep) => coreStep(talkFirst ? quieted(step) : step);
   return {
     steps: [
-      coreStep(identityStep(answers, opts?.takenSlugs)),
-      coreStep(TYPE_STEP),
       ...roles,
+      ...model,
+      coreStep(TALK_FIRST_STEP),
       ...choices,
-      coreStep(ROOM_SOUND_STEP),
+      rest(TYPE_STEP),
+      rest(ROOM_SOUND_STEP),
       ...stackSection,
-      coreStep(
+      rest(
         (choosesEachPiece(answers) || answers[BRAIN_MODEL_KEY] !== undefined) &&
           answers[adapterChoiceKey(LLM_CAPABILITY)] &&
           answers[adapterChoiceKey(LLM_CAPABILITY)] !== NO_ADAPTER
           ? screeningWithBrain()
           : SCREENING_STEP,
       ),
-      coreStep(
+      rest(
         forwardTargetStep(
           homeCountry(answers),
           answers['adapters.channel'] === 'channel.phone-telnyx' ? TELNYX_TRANSFER : undefined,
         ),
       ),
       // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
-      coreStep(soundStep(answers)),
+      rest(soundStep(answers)),
       // Asking for context first (PANT-2946): one question, Enter for later; the lines only when written now.
-      coreStep(CONTEXT_ASKS_NOW_STEP),
+      rest(CONTEXT_ASKS_NOW_STEP),
       ...(writesContextAsksNow(answers) ? [coreStep(CONTEXT_ASKS_STEP)] : []),
       ...answering,
       ...accounts,
@@ -1012,6 +1054,13 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
         ? undefined
         : `${field.name} must be one of: ${choices.join(', ')}.${otherHint(field.name, choices)}`;
     }
+    case 'multi': {
+      const choices = field.choices ?? [];
+      if (typeof value === 'string' && field.accepts?.includes(value.trim())) return undefined;
+      return typeof value === 'string' && pickedOf(value).every((id) => choices.includes(id))
+        ? undefined
+        : `${field.name} must be one or more of: ${choices.join(', ')}, separated by commas.`;
+    }
     default:
       return typeof value === 'string' ? undefined : `${field.name} must be text.`;
   }
@@ -1035,7 +1084,8 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
 }
 
 /**
- * Identity and type, four skippable groups, short follow-ups, then review, apply and verify.
+ * The assistants and their roles, the model, whether to talk to it first, then the phone, where it runs
+ * and the rest, each skippable, short follow-ups, and review, apply and verify (PANT-3395).
  * With `only`, the plan reconfigures that one capability of an existing receptionist (B6.8): its
  * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
  */
