@@ -2,6 +2,10 @@
 // see: the title on the invitation of this meeting and the guest's own email domain. Nothing from any other
 // calendar entry, Rolodex, vetting or a dossier is a parameter here, so none of it can reach the opening.
 //
+// The opening is fixed text and uses no research. Once the call is going, a call the assistant hosts can use the
+// public findings of the booking's brief (PANT-3342, `research.*`). They go to the model as data below the fixed
+// rules (`meetings/findings.ts`), never to this file, and Rolodex, memories and vetting stay out there too.
+//
 // Both are text from outside. The title is said only when it reads as a plain meeting title: short, one line, no
 // link, address, number or words that talk about rules or instructions. Otherwise the opening says "this meeting".
 // The company is a name made from the organiser's domain, and only when the organiser is not the operator's side
