@@ -1,0 +1,33 @@
+id: s11-browser-google-calendar-grant
+epic: cardea-s11-install-and-launch
+title: "Browser setup: Google booking and read calendar grant through Google's consent page, no terminal"
+status: done
+ticket: PANT-3414
+proof:
+- apps/receptionist/test/control/ui/google-calendar-consent.test.ts
+- apps/receptionist/test/control/ui/gmail-consent.test.ts
+- apps/receptionist/test/control/ui/route-inventory.test.ts
+- apps/operator-ui/test/app/approve-google-calendar.test.tsx
+- apps/operator-ui/test/app/approve-gmail.test.tsx
+- apps/operator-ui/e2e/google-calendar-connect.e2e.ts
+description: |
+  After PANT-3413 Gmail's grant came from Google's consent page in the browser, but choosing Google as the read
+  calendar (`calendar.google`) or the booking calendar (`booking.google`) still needed
+  `cardea settings wizard <slug> <calendar|booking>` at a terminal, and the key form showed a "Permission to manage
+  calendars" box nobody could fill. Now (D110):
+  1. Approving the Settings change takes the client secret in the page and sends the browser to Google's consent
+     page (read events for the read calendar; manage calendars for booking). The operator listener takes the code
+     at `GET /api/v1/ui/google/return`, checks the single-use state and the PKCE verifier, and stores the grant.
+     For booking with no calendar named, it makes the receptionist's own calendar in the concierge account.
+  2. At `http://127.0.0.1:<port>` the return address works as is; from another address the page says which return
+     address to register and offers `cardea settings wizard <slug> <calendar|booking>` second.
+  3. The code and tokens are in no answer, log line, audit row or approval text; API tokens, MCP and the setup chat
+     can still only ask.
+  4. A refused or cancelled consent shows a plain page and the approval can be tried again.
+  5. The grant box is gone from the approval and from the receptionist's key form.
+acceptance_criteria:
+- "Approve the calendar or booking change, type the client secret, go to Google, come back: the grant is stored and, for booking, the calendar is made (google-calendar-consent.test.ts, approve-google-calendar.test.tsx, google-calendar-connect.e2e.ts)."
+- "Loopback return works; another address says what to register or offers the terminal (google-calendar-consent.test.ts)."
+- "State and PKCE checked; code and tokens in no answer, log, home file or approval text; an operator token cannot start it (google-calendar-consent.test.ts, google-calendar-connect.e2e.ts)."
+- "Refused or cancelled consent is plain and can be retried (google-calendar-consent.test.ts, google-calendar-connect.e2e.ts)."
+- "A headless browser walk with a fake Google covers it (google-calendar-connect.e2e.ts)."
