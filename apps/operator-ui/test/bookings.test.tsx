@@ -34,7 +34,7 @@ function bookingRow(id: string, state: BookingRow['state'] = 'requested'): Booki
   };
 }
 
-function fakeBookingServer(initial: FakeBooking[]) {
+function fakeBookingServer(initial: FakeBooking[], cannotBook: string | null = null) {
   const bookings = initial.map((b) => ({ ...b, row: { ...b.row } }));
   const calls: Array<{ op: string; input: Record<string, unknown> }> = [];
   const outside = (text: string) => ({ text, source: 'party' as const, truncated: false });
@@ -64,7 +64,11 @@ function fakeBookingServer(initial: FakeBooking[]) {
           untrusted[`bookings[${i}].guests[${j}].email`] = outside(g.email);
         });
       });
-      return json(200, { ok: true, data: { bookings: bookings.map((b) => b.row) }, untrusted });
+      return json(200, {
+        ok: true,
+        data: { bookings: bookings.map((b) => b.row), cannot_book: cannotBook },
+        untrusted,
+      });
     }
     if (op === 'booking.create') {
       const attendees = body.attendees as Array<{ name: string; email: string }>;
@@ -242,5 +246,23 @@ describe('D4.22 booking requests in the operator UI', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('just a name');
     expect(server.calls.filter((c) => c.op === 'booking.create')).toHaveLength(0);
+  });
+
+  // PANT-3418 — Given a booking calendar with no meeting type, Then the screen says it cannot book yet
+  // and links to the booking setting; with a type, it says nothing.
+  it('says it cannot book yet, with a link to the booking setting', async () => {
+    const line = 'It cannot book yet: no meeting type is chosen.';
+    const server = fakeBookingServer([], line);
+    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    const status = await screen.findByText(line, { exact: false });
+    const link = within(status).getByRole('link', { name: 'Choose the booking settings' });
+    expect(link.getAttribute('href')).toBe('/settings/reconfigure/booking');
+  });
+
+  it('says nothing about booking when it can book', async () => {
+    const server = fakeBookingServer([]);
+    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    await screen.findByRole('heading', { name: /Booking requests/ });
+    expect(screen.queryByText(/cannot book yet/)).toBeNull();
   });
 });
