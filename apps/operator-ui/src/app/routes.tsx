@@ -112,9 +112,7 @@ export const sections: readonly Section[] = [
   {
     path: '/settings',
     label: 'Settings',
-    screens: [
-      { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
-    ],
+    screens: [{ path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> }],
   },
 ];
 

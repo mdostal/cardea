@@ -69,7 +69,12 @@ const press = (page: Page, name: string) => controls(page).getByRole('button', {
 const line = (page: Page, text: string) => page.getByRole('log').getByText(text);
 
 /** The screens that sit as a tab under one of the seven menu entries (PANT-3419), by the entry that holds them. */
-const UNDER: Record<string, string> = { Live: 'Conversations', Calls: 'Conversations', Messages: 'Conversations', Approvals: 'Home' };
+const UNDER: Record<string, string> = {
+  Live: 'Conversations',
+  Calls: 'Conversations',
+  Messages: 'Conversations',
+  Approvals: 'Home',
+};
 
 /**
  * Opens a screen from the navigation: its entry in the bottom bar, or More and then the entry in the sheet
@@ -85,7 +90,10 @@ async function openScreen(page: Page, name: string): Promise<void> {
     await page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: entry }).click();
   }
   if (entry !== name)
-    await page.getByRole('navigation', { name: `${entry} screens` }).getByRole('link', { name: new RegExp(`^${name}\\b`) }).click();
+    await page
+      .getByRole('navigation', { name: `${entry} screens` })
+      .getByRole('link', { name: new RegExp(`^${name}\\b`) })
+      .click();
 }
 
 async function shoot(page: Page, name: string): Promise<void> {

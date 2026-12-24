@@ -271,7 +271,7 @@ describe('D4.22 booking requests in the operator UI', () => {
   it('says it cannot book yet, with a link to the booking setting', async () => {
     const line = 'It cannot book yet: no meeting type is chosen.';
     const server = fakeBookingServer([], line);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
     const status = await screen.findByText(line, { exact: false });
     const link = within(status).getByRole('link', { name: 'Choose the booking settings' });
     expect(link.getAttribute('href')).toBe('/settings/reconfigure/booking');
@@ -279,8 +279,8 @@ describe('D4.22 booking requests in the operator UI', () => {
 
   it('says nothing about booking when it can book', async () => {
     const server = fakeBookingServer([]);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
-    await screen.findByRole('heading', { name: /Booking requests/ });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    await screen.findByRole('heading', { name: 'Bookings' });
     expect(screen.queryByText(/cannot book yet/)).toBeNull();
   });
 });

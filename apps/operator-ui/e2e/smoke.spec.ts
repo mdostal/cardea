@@ -189,7 +189,10 @@ async function main() {
     if (links.join() !== expected.join()) problems.push(`navigation is ${links.join(', ')}`);
     await checkThePhoneBar(page, problems, measured);
     // The live panel is the Live tab under Conversations.
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Conversations/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: /^Conversations/ })
+      .click();
     await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'Live' }).click();
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
 
@@ -207,7 +210,8 @@ async function main() {
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
     const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
-    if ((await side.getByRole('link').count()) !== 7) problems.push('the side navigation does not hold the seven entries');
+    if ((await side.getByRole('link').count()) !== 7)
+      problems.push('the side navigation does not hold the seven entries');
     if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));
