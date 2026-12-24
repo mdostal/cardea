@@ -523,17 +523,30 @@ export async function unfinishedSetups(home: HomePath): Promise<UnfinishedSetup[
   }
 }
 
-/** Marks an unfinished setup as finished: the receptionist becomes `ready`, then its `setup.pending` goes. */
-export async function finishSetup(home: HomePath, slug: Slug): Promise<void> {
+/**
+ * Marks unfinished setups as finished: every receptionist named becomes `ready`, then each `setup.pending`
+ * goes. When one cannot be marked, those already marked are put back as unfinished before it throws, so a run
+ * that made several can still take all of them back (PANT-3395).
+ */
+export async function finishSetup(home: HomePath, ...slugs: readonly Slug[]): Promise<void> {
   const registry = await openSystemStore(home);
+  const done: ReceptionistRow[] = [];
   try {
-    const row = await registry.getReceptionist(slug);
-    if (row === undefined || !isUnfinished(row)) return;
-    await registry.setReceptionistState(row.id, 'ready', null);
+    for (const slug of slugs) {
+      const row = await registry.getReceptionist(slug);
+      if (row === undefined || !isUnfinished(row)) continue;
+      await registry.setReceptionistState(row.id, 'ready', null);
+      done.push(row);
+    }
+  } catch (error) {
+    for (const row of done) await registry.setReceptionistState(row.id, 'blocked', SETUP_INCOMPLETE);
+    await registry.close();
+    throw error;
+  }
+  await registry.close();
+  for (const { slug } of done) {
     const dir = containedReceptionistDir(home, slug, { mustExist: true });
     if (dir.ok) rmSync(join(dir.dir, SETUP_PENDING), { force: true });
-  } finally {
-    await registry.close();
   }
 }
 

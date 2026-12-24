@@ -89,12 +89,12 @@ describe('a new receptionist', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('textbox', { name: /Account name/ });
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(await screen.findByRole('button', { name: 'Create the receptionist' }));
+    await user.click(await screen.findByRole('button', { name: 'Create' }));
 
     // PANT-3321: the review gives way to a finished page with the key commands and a button to talk.
     expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();
     expect(screen.queryByText(/Applied\./)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Create the receptionist' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
     const commands = within(screen.getByRole('list', { name: 'Commands' }));
     expect(commands.getAllByRole('listitem').map((item) => item.querySelector('code')?.textContent)).toEqual([
       'cardea start',

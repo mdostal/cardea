@@ -236,7 +236,7 @@ async function waitForStepChange(page: Page, title: string) {
   await expect
     .poll(
       async () => {
-        if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return true;
+        if (await page.getByRole('button', { name: /^Create/ }).count()) return true;
         const [next] = await page.locator('form.step-form #step-title').allTextContents();
         return next !== undefined && next.trim() !== title;
       },
@@ -272,7 +272,7 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     async open(page) {
       await fillIdentity(page);
       for (let i = 0; i < 40; i += 1) {
-        if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
+        if (await page.getByRole('button', { name: /^Create/ }).count()) return;
         const title = ((await page.locator('form.step-form #step-title').textContent()) ?? '').trim();
         await (await onward(page)).click({ timeout: 10_000 });
         await waitForStepChange(page, title);
@@ -487,7 +487,7 @@ async function measureStarts(
  * the press that found a step but not what was typed before it, and the first step needs a name). From the
  * live panel: Settings, Set up another receptionist, fill in the identity, then on each step the
  * quickest way on (Skip to review where there is one, else the step's own skip button, else its main button) until
- * the review's Create the receptionist, which is counted and not pressed. Counted as Ariadne counts a flow: steps
+ * the review's Create, which is counted and not pressed. Counted as Ariadne counts a flow: steps
  * are the presses plus the final one, typing the fields filled, screens the distinct addresses.
  */
 async function walkTheWizard(browser: Browser, origin: string, statePath: string): Promise<Walk[]> {
@@ -528,9 +528,9 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         typed += 1;
       }
       for (let i = 0; i < 40 && reason === null; i += 1) {
-        const create = page.getByRole('button', { name: /^Create the receptionist/ });
+        const create = page.getByRole('button', { name: /^Create/ });
         if (await create.count()) {
-          path.push('click button "Create the receptionist" (not pressed)');
+          path.push('click button "Create" (not pressed)');
           break;
         }
         const form = page.locator('form.step-form');
@@ -547,7 +547,7 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       reason = (error as Error).message.split('\n')[0] ?? 'failed';
     }
     await context.close();
-    const found = reason === null && path.at(-1)?.startsWith('click button "Create the receptionist"') === true;
+    const found = reason === null && path.at(-1)?.startsWith('click button "Create"') === true;
     const clicks = path.filter((step) => step.startsWith('click ')).length;
     walks.push({
       name: 'finish the wizard',

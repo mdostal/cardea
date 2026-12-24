@@ -16,9 +16,9 @@
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { Secret } from '@cardea/conversation';
-import { confirm, isCancel, log, note, password, select, text } from '@clack/prompts';
+import { confirm, isCancel, log, multiselect, note, password, select, text } from '@clack/prompts';
 import { plannedRefusal } from '../adapters/planned.js';
-import { answerFor, type ChoiceOption, choiceOptions, pickableOptions } from '../wizard/options.js';
+import { answerFor, type ChoiceOption, choiceOptions, pickableOptions, pickedOf } from '../wizard/options.js';
 import type { PlanField } from '../wizard/plan.js';
 import { WizardCancelled, type WizardPrompter } from '../wizard/runner.js';
 import { inert } from './output.js';
@@ -176,6 +176,40 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
     }
   };
 
+  /** Tick boxes over plain lines (PANT-3395): the options numbered, answered by their numbers. */
+  const askMulti = async (
+    field: PlanField,
+    initial: string | boolean | undefined,
+    validate: (value: string | boolean) => string | undefined,
+  ): Promise<string> => {
+    const options = pickableOptions(optionsOf(field));
+    const ticked = pickedOf(initial).filter((id) => options.some((option) => option.value === id));
+    write(`${label(field)}\n`);
+    options.forEach((option, index) => {
+      const more = detail(option);
+      const box = ticked.includes(option.value) ? '[x]' : '[ ]';
+      write(`  ${index + 1}. ${box} ${inert(option.label)}${more === '' ? '' : `: ${inert(more)}`}\n`);
+    });
+    const start = ticked.map((id) => options.findIndex((option) => option.value === id) + 1).join(',');
+    for (;;) {
+      write(
+        `Type the numbers you want, such as 1,2${field.required ? '' : ', or 0 for none'} [${start === '' ? '0' : start}]: `,
+      );
+      const line = await read();
+      const typed = line === '' ? undefined : pickedOf(line);
+      const picked =
+        typed === undefined
+          ? ticked
+          : typed.length === 1 && typed[0] === '0'
+            ? []
+            : typed.map((one) => answerFor(options, one));
+      const value = picked.every((id) => id !== undefined) ? picked.join(',') : undefined;
+      const problem = value === undefined ? `Type numbers from 1 to ${options.length}.` : validate(value);
+      if (problem === undefined && value !== undefined) return value;
+      write(`${plain([problem ?? ''])}\n`);
+    }
+  };
+
   return {
     step(title, help) {
       write(`\n${inert(title)}\n${help === undefined ? '' : `${plain([help])}\n`}`);
@@ -193,6 +227,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
         return yesNo(label(field), typeof initial === 'boolean' ? initial : true, field.labels?.yes, field.labels?.no);
       }
       if (field.kind === 'choice') return askChoice(field, initial, validate);
+      if (field.kind === 'multi') return askMulti(field, initial, validate);
       const preselected = typeof initial === 'string' ? initial : '';
       for (;;) {
         write(`${label(field)}${preselected === '' ? '' : ` [${inert(preselected)}]`}: `);
@@ -283,6 +318,23 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
             initialValue: options.some((option) => option.value === initial) ? String(initial) : options[0]?.value,
           }),
         );
+      }
+      if (field.kind === 'multi') {
+        const options = pickableOptions(optionsOf(field));
+        const picked = answered(
+          await multiselect<string>({
+            ...io,
+            message: label(field),
+            // What each box means is part of the box: a person ticks before moving the cursor over all of them.
+            options: options.map((option) => {
+              const more = detail(option);
+              return { value: option.value, label: inert(`${option.label}${more === '' ? '' : ` - ${more}`}`) };
+            }),
+            initialValues: pickedOf(initial).filter((id) => options.some((option) => option.value === id)),
+            required: field.required,
+          }),
+        );
+        return picked.join(',');
       }
       const offered = typeof initial === 'string' ? initial : undefined;
       return answered(

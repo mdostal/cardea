@@ -12,18 +12,21 @@
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
-import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
+import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { Finished } from './Finished';
+import { Finished, laterParts } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 
 /** The commands of the keys the new receptionist still lacks, each once; a calendar link has its own note. */
-function missingKeyCommands(values: WizardNext['protected_values']): string[] {
-  return [...new Set(values.filter((v) => !v.present && !v.held_for_approval).map((v) => v.command))];
+function missingKeyCommands(values: WizardNext['protected_values'], slug: string, made: readonly MadeRole[]): string[] {
+  const own = values.filter((v) => !v.present && !v.held_for_approval).map((v) => v.command);
+  // Every role keeps its own copy of the model's key, so each other one brings its own commands (PANT-3395).
+  const others = made.filter((one) => one.slug !== slug).flatMap((one) => one.key_commands);
+  return [...new Set([...own, ...others])];
 }
 
 export interface WizardProps {
@@ -86,6 +89,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
   /** What `receptionist.add` said about the calendar, for the finished page (PANT-3321). */
   const [calendarNotes, setCalendarNotes] = useState<readonly string[]>([]);
+  /** Every role `receptionist.add` made and who does it, for the finished page (PANT-3395). */
+  const [made, setMade] = useState<readonly MadeRole[]>([]);
   /** The label each held value was typed under, so the review names it in words. */
   const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<WizardNext | null>(null);
@@ -324,6 +329,7 @@ export function Wizard({ slug, capability }: WizardProps) {
     );
     // The calendar's pending approval is part of what comes next: on the finished page of a new
     // receptionist, in its own lines.
+    if (result.kind === 'done' && result.data.roles) setMade(result.data.roles);
     if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
     if (!slug) {
       setCalendarNotes(result.data.calendar_notes);
@@ -354,10 +360,10 @@ export function Wizard({ slug, capability }: WizardProps) {
       : section !== undefined
         ? `${section.title} · step ${section.step} of ${section.of}`
         : at < 0
-          ? 'Name and type'
+          ? 'Try it first'
           : (steps[at]?.title ?? 'Final settings');
   const total = plan?.progress.total ?? 0;
-  const title = capability ? `Reconfigure ${capability}` : 'Set up a receptionist';
+  const title = capability ? `Reconfigure ${capability}` : 'Set up your assistants';
 
   return (
     <section aria-labelledby="screen-title" className="wizard">
@@ -413,7 +419,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       {plan && shown === null ? (
         <Review
           cards={reviewCards}
-          label={slug ? 'Apply' : 'Create the receptionist'}
+          label={slug ? 'Apply' : 'Create'}
           apply={apply}
           onBack={history.length > 0 ? back : undefined}
           // A new receptionist gets a finished page with its commands and a way to talk to it (PANT-3007, PANT-3321).
@@ -426,7 +432,9 @@ export function Wizard({ slug, capability }: WizardProps) {
                     browserVoice={answers['reach.browser_voice'] === true}
                     next={next}
                     notes={calendarNotes}
-                    keyCommands={missingKeyCommands(plan?.protected_values ?? [])}
+                    made={made}
+                    later={laterParts(reviewCards)}
+                    keyCommands={missingKeyCommands(plan?.protected_values ?? [], text(answers.slug), made)}
                   />
                 ),
               })}

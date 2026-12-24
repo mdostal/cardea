@@ -202,7 +202,8 @@ export interface UiSessionSummary {
 export interface WizardFieldView {
   name: string;
   label: string;
-  kind: 'text' | 'secret' | 'choice' | 'boolean' | 'number';
+  /** `multi` is a set of tick boxes, answered as the ticked values in one comma-separated text. */
+  kind: 'text' | 'secret' | 'choice' | 'multi' | 'boolean' | 'number';
   required: boolean;
   choices?: string[];
   help?: string;
@@ -265,6 +266,17 @@ export interface WizardStepView {
   fields: WizardFieldView[];
   /** The stack, on the "How it is built" step only. */
   stack?: WizardStackRow[];
+  /** Set on a step drawn as one table: per row, the field with who may do it and the one with the usual one. */
+  grid?: { rows: { label: string; pick: string; usual: string }[] };
+}
+
+/** One role a setup made and the names of the assistants that do it, the usual one first. */
+export interface MadeRole {
+  slug: string;
+  role: string;
+  assistants: string[];
+  /** The commands that give the keys it still needs. */
+  key_commands: string[];
 }
 
 /** One answer of the wizard: text (numbers as text) or a yes/no. */
@@ -1098,6 +1110,8 @@ export interface Operations {
       /** The calendar's pending approval, when a calendar was chosen; and what to run for it. */
       calendar_approval?: string;
       calendar_notes?: string[];
+      /** Every role made and who does it, the main one first; left out for a plain receptionist. */
+      roles?: MadeRole[];
     };
   };
   /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */

@@ -11,7 +11,6 @@ import { CALENDAR_CALCOM_ID } from '../adapters/calendar/calcom/index.js';
 import { CALENDAR_CALDAV_ID } from '../adapters/calendar/caldav/index.js';
 import { CALENDAR_CALENDLY_ID } from '../adapters/calendar/calendly/settings.js';
 import { CALENDAR_ICS_FEED_ID } from '../adapters/calendar/ics-feed/index.js';
-import { readAssistantsIfAny } from '../assistants/store.js';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -30,6 +29,7 @@ import type {
   CalendarSetupNote,
   CreateResult,
   InitResult,
+  MadeRole,
   OperationServices,
   SetupRequest,
 } from '../operations/types.js';
@@ -56,6 +56,7 @@ import { settleBooking } from './booking-google.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { choiceWords } from './choice-words.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan, NO_ADAPTER } from './plan.js';
+import { readRolesOnFile } from './roles-on-file.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
@@ -103,6 +104,8 @@ interface SetupNotes {
   where?: string[];
   /** The calendar chosen away from the terminal, waiting for a person's approval (D41). */
   calendar?: CalendarSetupNote;
+  /** Every role this run made and who does it, the main one first (PANT-3395). */
+  made?: readonly MadeRole[];
 }
 
 function text(error: unknown): string {
@@ -315,6 +318,10 @@ async function runSetup(
     },
     verify: async () => {
       problems = await checkReceptionist(core, home, slug);
+      for (const one of (applied?.ok === true ? applied.made : undefined) ?? []) {
+        if (one.slug === slug) continue;
+        for (const problem of await checkReceptionist(core, home, one.slug)) problems.push(`${one.slug}: ${problem}`);
+      }
       return { ok: problems.length === 0, lines: problems };
     },
   });
@@ -332,6 +339,7 @@ async function runSetup(
       ...(phone === undefined ? {} : { phone }),
       ...(where.length === 0 ? {} : { where }),
       ...(calendar === undefined ? {} : { calendar }),
+      ...(applied.made === undefined ? {} : { made: applied.made }),
     },
   };
 }
@@ -530,7 +538,7 @@ async function takenSlugs(home: HomePath): Promise<string[]> {
 /** The assistants and pairings stored in `home`, so the role steps offer them; none when it cannot be read. */
 async function rolesOnFile(home: HomePath): Promise<RolesOnFile | undefined> {
   try {
-    return await readAssistantsIfAny(home);
+    return await readRolesOnFile(home);
   } catch {
     return undefined;
   }

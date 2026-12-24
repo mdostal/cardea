@@ -169,12 +169,12 @@ export function wantsLocalModel(answers: Answers): boolean {
 }
 
 /**
- * True once "Where it runs" is set up with a model from a provider: the model choice then suggests the
+ * True once the model section is set up with a model from a provider: the model choice then suggests the
  * recommended model, since without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
  * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
  */
 export function setsUpHostedModel(answers: Answers): boolean {
-  return answers['where.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
+  return answers['model.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
 }
 
 /** True when the answers set up a phone number (the phone section is not skipped and the phone is chosen). */
@@ -189,7 +189,7 @@ function bootStep(answers: Answers): CoreWizardStep {
   return { ...BOOT_STEP, fields: BOOT_STEP.fields.map((field) => ({ ...field, suggested: true })) };
 }
 
-/** The "where it runs" questions that apply to these answers, before the model and memory choices. */
+/** The "where it runs" questions that apply to these answers, before the memory choice. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
   // Hetzner, IONOS and DigitalOcean prices need the account token, which only the terminal takes (D41), and
   // Vultr offers a plan per size and region, so setup stops at the choice and the quote and rental continue at
@@ -206,12 +206,15 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
         help: `Continue with cardea host quote --provider ${provider} at the terminal.`,
         fields: RENT_STEP.fields.slice(0, 1),
       },
-      MODELS_STEP,
     ];
-  if (wantsRental(answers))
-    return [PLACE_STEP, { ...RENT_STEP, help: `${RENT_STEP.help}\n${OVH_WALKTHROUGH}` }, MODELS_STEP];
-  if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP, MODELS_STEP];
-  return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : []), MODELS_STEP];
+  if (wantsRental(answers)) return [PLACE_STEP, { ...RENT_STEP, help: `${RENT_STEP.help}\n${OVH_WALKTHROUGH}` }];
+  if (wantsOwnServer(answers)) return [PLACE_STEP, HOST_STEP];
+  return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : [])];
+}
+
+/** The questions of the model section before the model choice itself (PANT-3395: a section of its own). */
+export function modelSteps(): CoreWizardStep[] {
+  return [MODELS_STEP];
 }
 
 /**

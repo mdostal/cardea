@@ -332,7 +332,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       expect(reminder).toContain('Consent: some places require that callers agree to a recording');
       expect(reminder).toContain('Retention: transcripts stay on this machine');
       await page.getByRole('button', { name: 'Next', exact: true }).click();
-      const create = page.getByRole('button', { name: 'Create the receptionist' });
+      const create = page.getByRole('button', { name: 'Create' });
       await create.waitFor();
       expect(await create.isEnabled()).toBe(true);
       presses.push('Create');

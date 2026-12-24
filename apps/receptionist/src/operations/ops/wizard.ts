@@ -5,7 +5,6 @@
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
 import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE, stackPiece } from '../../adapters/stack.js';
-import { readAssistantsIfAny } from '../../assistants/store.js';
 import { cardeaCommand } from '../../core/launcher.js';
 import { parseSlug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
@@ -20,11 +19,13 @@ import {
   SECRET_PROVIDED,
   stepProblems,
 } from '../../wizard/plan.js';
+import { readRolesOnFile } from '../../wizard/roles-on-file.js';
 import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 import {
   APPLY_STEP_ID,
   BRAND_KEY,
   CALENDAR_CAPABILITY,
+  NOTES_SECTION_TITLE,
   presetOf,
   REVIEW_STEP_ID,
   reviewSections,
@@ -33,7 +34,7 @@ import {
   TYPE_PRESETS,
   VERIFY_STEP_ID,
 } from '../../wizard/steps/core.js';
-import type { RolesOnFile } from '../../wizard/steps/roles.js';
+import { normalizeRoleAnswers, type RolesOnFile } from '../../wizard/steps/roles.js';
 import { normalizeStackAnswers } from '../../wizard/steps/stack.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type WizardServices } from '../types.js';
@@ -54,7 +55,8 @@ const nextInput = z.strictObject({
 const fieldOutput = z.strictObject({
   name: z.string(),
   label: z.string(),
-  kind: z.enum(['text', 'secret', 'choice', 'boolean', 'number']),
+  /** `multi` is a set of tick boxes: any of `choices`, answered as their ids in one comma-separated text. */
+  kind: z.enum(['text', 'secret', 'choice', 'multi', 'boolean', 'number']),
   required: z.boolean(),
   choices: z.array(z.string()).optional(),
   help: z.string().optional(),
@@ -112,6 +114,13 @@ const stepOutput = z.strictObject({
   help: z.string().optional(),
   fields: z.array(fieldOutput),
   stack: z.array(stackRowOutput).optional(),
+  /**
+   * Set on a step that reads best as one table (PANT-3395): per row, the `multi` field with who may do it and
+   * the `choice` field with the usual one. Both are ordinary fields of the step too.
+   */
+  grid: z
+    .strictObject({ rows: z.array(z.strictObject({ label: z.string(), pick: z.string(), usual: z.string() })) })
+    .optional(),
 });
 
 const nextOutput = z.strictObject({
@@ -216,6 +225,7 @@ function stepView(step: PlanStep): z.infer<typeof stepOutput> {
     ...(step.help === undefined ? {} : { help: step.help }),
     fields: step.fields.map(fieldView),
     ...(step.stack === undefined ? {} : { stack: step.stack.map((row) => ({ ...row })) }),
+    ...(step.grid === undefined ? {} : { grid: { rows: step.grid.rows.map((row) => ({ ...row })) } }),
   };
 }
 
@@ -238,7 +248,7 @@ async function reachableSlugs(
 
 async function storedRoles(ctx: OperationContext): Promise<{ roles?: RolesOnFile }> {
   try {
-    return { roles: await readAssistantsIfAny(ctx.home) };
+    return { roles: await readRolesOnFile(ctx.home) };
   } catch {
     return {};
   }
@@ -291,7 +301,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
 
     const normalized = normalizeStackAnswers(input.answers);
     if (!normalized.ok) throw new OperationError(normalized.reason);
-    const answers: Record<string, AnswerValue> = { ...normalized.answers };
+    const withRoles = normalizeRoleAnswers(normalized.answers);
+    if (!withRoles.ok) throw new OperationError(withRoles.reason);
+    const answers: Record<string, AnswerValue> = { ...withRoles.answers };
     if (input.preset !== undefined && answers[TYPE_KEY] === undefined) answers[TYPE_KEY] = input.preset;
     if (input.slug !== undefined) answers.slug = input.slug;
     const slug = typeof answers.slug === 'string' && answers.slug !== '' ? answers.slug : undefined;
@@ -390,6 +402,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
     const sections =
       next === null ? reviewSections(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [];
+    // What the terminal says under its review: what else is made, what waits for a person (PANT-3395).
+    if (next === null && input.capability === undefined && plan.notes !== undefined)
+      sections.push({ title: NOTES_SECTION_TITLE, lines: [...plan.notes] });
 
     return {
       next: shown,

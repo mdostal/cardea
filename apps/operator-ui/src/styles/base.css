@@ -1727,6 +1727,73 @@ textarea.field {
   margin-top: var(--space-4);
 }
 
+/* Who does what in the setup wizard (PANT-3395): a table, and one card per role on a narrow screen. */
+.pick-grid {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--space-4) 0;
+}
+
+.pick-grid th,
+.pick-grid td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.pick-grid .pick {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch);
+  cursor: pointer;
+}
+
+.pick-grid .pick input {
+  accent-color: var(--color-primary);
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  flex: none;
+}
+
+.pick-grid .pick-name {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .pick-grid thead {
+    display: none;
+  }
+
+  .pick-grid tr,
+  .pick-grid th,
+  .pick-grid td {
+    display: block;
+  }
+
+  .pick-grid tr {
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-medium);
+    margin-bottom: var(--space-3);
+  }
+
+  .pick-grid td {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 0;
+  }
+
+  .pick-grid tr td:last-child {
+    border-bottom: 0;
+  }
+
+  .pick-grid .pick-name {
+    display: inline;
+  }
+}
+
 /* The finished page after the browser wizard created a receptionist (PANT-3321). */
 .finished-commands {
   list-style: none;

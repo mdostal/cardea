@@ -4,7 +4,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
-import { readsInside, roleChoiceOf, roleWallCrossings } from '../../wizard/steps/roles.js';
+import { normalizeRoleAnswers, roleApprovalSummary, rolesNeedPerson } from '../../wizard/steps/roles.js';
 import { soundIsDefault } from '../../wizard/steps/sound.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
@@ -34,16 +34,19 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   // So are the context-first ask lines (PANT-2946): any context_asks line given waits for that approval too.
   // A role for the team only, or one that reads internal levels, waits too (PANT-3336, D41), as does a pairing that
   // puts an assistant on both sides of the wall; that one reads the stored pairings, and a failed read counts.
+  // And so does an assistant's manner in someone's own words (PANT-3395); the ready-made ones are our own text.
   approvalRequiredWhen: async (answers, check) => {
     const given = plainSetup.answers(answers);
     if (!soundIsDefault(given) || !contextAsksAreEmpty(given)) return true;
-    const role = roleChoiceOf(given);
-    if (readsInside(role)) return true;
-    if (role.assistant === given.slug || check === undefined) return false;
-    return roleWallCrossings(given, (await readAssistantsIfAny(check.home)).pairings).length > 0;
+    const roles = normalizeRoleAnswers(given);
+    // Answers the plan refuses anyway: the setup says why, and nothing is created.
+    if (!roles.ok) return false;
+    return rolesNeedPerson(roles.answers, check === undefined ? undefined : await readAssistantsIfAny(check.home));
   },
+  // The roles and assistants in words: what a person approves is on the approval itself (PANT-3395).
+  approvalSummary: (answers) => roleApprovalSummary(plainSetup.answers(answers)),
   approvalRequiredWhenLabel:
-    'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, or a pairing across the wall',
+    'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words',
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {
@@ -57,7 +60,9 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
       throw new OperationError(result.reason);
     }
     if (ctx.receptionists !== undefined && ctx.tokenId !== undefined) {
-      extendUiSession(ctx.home, ctx.tokenId, result.slug);
+      for (const slug of new Set([result.slug, ...(result.made ?? []).map((one) => one.slug)])) {
+        extendUiSession(ctx.home, ctx.tokenId, slug);
+      }
     }
     return {
       slug: result.slug,
