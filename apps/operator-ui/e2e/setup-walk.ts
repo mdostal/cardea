@@ -36,14 +36,13 @@ export interface WalkOptions {
 export async function walkSetup(page: Page, options: WalkOptions = {}): Promise<string[]> {
   const pause = () => page.waitForTimeout(options.pauseMs ?? 0);
   const form = page.locator('form.step-form');
-  const create = page.getByRole('button', { name: 'Create the receptionist' });
+  const create = page.getByRole('button', { name: 'Create' });
   const titles: string[] = [];
   for (let turn = 0; turn < 60; turn += 1) {
     await Promise.race([form.waitFor(), create.waitFor()]);
     if (await create.isVisible()) {
       await pause();
       await create.click();
-      // "Your receptionist is ready", or "needs its keys" when the model chosen takes one.
       await page.locator('#finished-title').waitFor();
       await pause();
       return titles;
@@ -90,7 +89,7 @@ export async function walkSetup(page: Page, options: WalkOptions = {}): Promise<
 /** Starts the try-it conversation on the finished screen, says each line and returns what came back. */
 export async function tryIt(page: Page, lines: string[], options: WalkOptions = {}): Promise<string[]> {
   const section = page.locator('section.try-it');
-  await section.getByRole('button', { name: 'Talk to the receptionist' }).click();
+  await section.getByRole('button', { name: 'Start a test talk' }).click();
   const said = section.locator('ol.try-lines > li[data-kind="receptionist"]');
   await said.first().waitFor();
   for (const line of lines) {

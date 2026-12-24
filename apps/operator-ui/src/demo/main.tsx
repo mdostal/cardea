@@ -8,11 +8,15 @@ import { useHashLocation } from 'wouter/use-hash-location';
 import { createMemorySession } from '../api/session';
 import { App } from '../app/App';
 import type { Services } from '../app/services';
+import { SETUP_PATH } from '../screens/Settings';
 import { createDemoClient } from './client';
 import { DemoBanner } from './DemoBanner';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import './demo.css';
+
+// The recording follows Step by step. The alternative chat needs a real model.
+if (!window.location.hash) window.history.replaceState(null, '', `#${SETUP_PATH}`);
 
 const client = createDemoClient({ delayMs: 150 });
 const services: Services = {

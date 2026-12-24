@@ -90,7 +90,7 @@ try {
   await page.goto(url);
   const banner = page.getByRole('complementary', { name: 'Demo' });
   await banner.getByText('Demo: example data and scripted replies').waitFor();
-  // A new visitor has no receptionist, so the app opens the setup wizard, as on a new install.
+  // A new visitor has no receptionist, so the demo opens the step-by-step wizard.
   const titles = await walkSetup(page);
   if (titles.length < 20) fail(`the walk took only ${titles.length} steps: ${titles.join(', ')}`);
   if ((await banner.textContent())?.includes('follows one set of choices')) fail('the walk left the script');

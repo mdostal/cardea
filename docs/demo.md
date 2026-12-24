@@ -9,8 +9,8 @@ and videos of the real set-up. Both are made from the current build, so they sho
 The demo is the operator UI's real screens on a client that answers in the page: example calls and
 messages, and the setup wizard replaying replies recorded from the real wizard. It needs
 no home, no token and no key, sends nothing anywhere, and says on every screen that it is a demo
-("Demo: example data and scripted replies"). A new visitor lands on the setup wizard, as on a new
-install, and can try the receptionist they set up. The script follows one set of choices; when a
+("Demo: example data and scripted replies"). A new visitor lands on the step-by-step
+wizard and can try the receptionist they set up. The script follows one set of choices; when a
 visitor makes another, the banner says that the steps after it are the usual ones.
 
 ```sh

@@ -164,6 +164,7 @@ async function recordBrowser(browser: Browser, cli: string[], out: string): Prom
       await page.getByLabel('Pairing code').pressSequentially(code, { delay: 60 });
       await page.waitForTimeout(400);
       await page.getByRole('button', { name: 'Sign in' }).click();
+      await page.getByRole('link', { name: /^Step by step/ }).click();
       await walkSetup(page, { pauseMs: 700, onStep: (title) => console.log(`videos: ${title}`) });
       await page.waitForTimeout(2500);
     });
