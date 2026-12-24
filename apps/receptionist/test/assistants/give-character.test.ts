@@ -39,7 +39,7 @@ persona: {tone: Bright and quick}
 `,
   );
   const imported = importCharacterFromFolder(h.home, 'annex', dir, { adapter: 'character.local', source: 'local' });
-  if (!imported.ok) throw new Error('fixture failed');
+  if (!imported.ok || imported.character.id === null) throw new Error('fixture failed');
   await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: {}, character: 'default' });
   await writePairing(h.home, { role: 'studio', audience: 'outside', defaultAssistant: 'ada', allowed: [] });
   return { h, example: imported.character.id };
