@@ -93,7 +93,12 @@ export async function beginIntake(
     sessionId: live.sessionId,
     handler: recording ? recording.handler(handler) : handler,
     signal: live.signal,
-    tick: () => live.tick(),
+    // Asked to wait: silence is not counted, the duration limit is.
+    tick: () => {
+      if (session.waitingUntil() !== undefined) live.noteActivity?.();
+      return live.tick();
+    },
+    waitingUntil: () => session.waitingUntil(),
     outcome: () => live.outcome(),
     noteInterrupted: (heard: string) => live.noteInterrupted?.(heard),
     noteActivity: () => live.noteActivity?.(),
