@@ -19,7 +19,7 @@ import {
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { CharacterSourceMeta } from '../contracts/character.js';
 import type { HomePath } from '../home/resolve.js';
-import { containedReceptionistDir, parseSlug, RESERVED_SLUG_PREFIX } from '../store/slug.js';
+import { containedReceptionistDir, parseSlug, RESERVED_SLUG_PREFIX, receptionistsEntries } from '../store/slug.js';
 import {
   CHARACTER_DEFAULT_BACKGROUND,
   CHARACTER_STATES,
@@ -367,12 +367,9 @@ export function setReceptionistCharacter(home: HomePath, slug: string, id: strin
 
 /** The receptionist directories of this install, by slug (work directories left out). */
 export function receptionistSlugs(home: HomePath): string[] {
-  const root = join(home, 'receptionists');
-  if (!existsSync(root)) return [];
-  return readdirSync(root, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !e.name.startsWith(RESERVED_SLUG_PREFIX) && parseSlug(e.name).ok)
-    .map((e) => e.name)
-    .sort();
+  return receptionistsEntries(home)
+    .filter(({ name, stat }) => stat.isDirectory() && !name.startsWith(RESERVED_SLUG_PREFIX) && parseSlug(name).ok)
+    .map(({ name }) => name);
 }
 
 /** The receptionists whose own (derived) assistant wears `id`. */
