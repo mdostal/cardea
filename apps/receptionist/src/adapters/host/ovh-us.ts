@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { AdapterDescriptor, Secret } from '@cardea/conversation';
+import type { AdapterDescriptor, AdapterGuide, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { type HostAdapter, OrderNotPlaced } from '../../contracts/host.js';
+import { type HostAdapter, KeyProblem, OrderNotPlaced } from '../../contracts/host.js';
 
 export const OVH = 'host.ovh-us';
 export const regions = ['US-EAST-VA', 'US-WEST-OR'] as const;
@@ -10,6 +10,7 @@ const planCode = 'vps-2027-model2';
 const api = 'https://api.us.ovhcloud.com/1.0';
 /** OVH's own page for making keys, with the rights Cardea needs filled in; it offers a validity of one day by itself. */
 export const OVH_KEY_PAGE = `https://api.us.ovhcloud.com/createToken/?${[
+  'GET=/auth/currentCredential',
   'GET=/me',
   'GET=/me/*',
   'GET=/order/cart/*',
@@ -19,13 +20,34 @@ export const OVH_KEY_PAGE = `https://api.us.ovhcloud.com/createToken/?${[
   'POST=/vps/*',
 ].join('&')}`;
 
-/** What to do at OVH, in order; shown by setup and again where the keys are typed (PANT-3358). */
-export const OVH_WALKTHROUGH = [
-  '1. Make an OVHcloud US account, or sign in: https://us.ovhcloud.com/auth/',
-  '2. Add a card or another payment method in the control panel, under Billing: https://us.ovhcloud.com/manager/',
-  `3. Open the key page, name the application Cardea, leave the validity at one day and make the keys: ${OVH_KEY_PAGE}`,
-  '4. The page shows three values once: application key, application secret and consumer key. Type them at the terminal when asked. Cardea uses them for this one step and does not save them.',
-].join('\n');
+/**
+ * What to do at OVH, in order (PANT-3358, PANT-3360); setup shows it where renting is chosen and again
+ * where the keys are typed. The keys are typed at the terminal for one order and never saved, so there
+ * is nothing to check ahead of it.
+ */
+export const ovhGuide: AdapterGuide = {
+  provider: 'OVHcloud US',
+  cost: 'An account is free. The server is billed monthly to your card; setup shows the plan and its monthly price before anything is ordered.',
+  steps: [
+    { text: 'Make an OVHcloud US account, or sign in', url: 'https://us.ovhcloud.com/auth/' },
+    {
+      text: 'Add a card or another payment method in the control panel, under Billing',
+      url: 'https://us.ovhcloud.com/manager/',
+    },
+    {
+      text: 'Open the key page, name the application Cardea, leave the validity at one day and make the keys',
+      url: OVH_KEY_PAGE,
+    },
+    {
+      text: 'The page shows three values once: application key, application secret and consumer key. Type them at the terminal when asked. Cardea uses them for this one step and does not save them.',
+    },
+  ],
+  values: [
+    { field: 'Application key', where: 'first line of the key page.', looksLike: 'A run of letters and digits.' },
+    { field: 'Application secret', where: 'second line.', looksLike: 'A run of letters and digits.' },
+    { field: 'Consumer key', where: 'third line.', looksLike: 'A run of letters and digits.' },
+  ],
+};
 
 /** The three values of the key page as one credential. An OAuth access token has no colon in it. */
 export const ovhKeys = (application: string, secret: string, consumer: string): string =>
@@ -45,11 +67,64 @@ export function ovhSignature(
     .digest('hex')}`;
 }
 
+/** An OVH answer that was not a success. Only its status and OVH's fixed error code are kept, never its message. */
 class Refused extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
     super(`OVH US request failed (HTTP ${status}).`);
   }
 }
+
+export type OvhNeed = 'rent' | 'inspect' | 'release';
+/** Each call an operation makes, with `*` where an id goes; the key's rules must allow every one (PANT-3392). */
+const needed: Record<OvhNeed, readonly string[]> = {
+  rent: [
+    'GET /me/payment/method',
+    'POST /order/cart',
+    'POST /order/cart/*/assign',
+    'POST /order/cart/*/vps',
+    'POST /order/cart/*/item/*/configuration',
+    'GET /order/cart/*/checkout',
+    'POST /order/cart/*/checkout',
+    'GET /me/order/*/details',
+    'GET /me/order/*/details/*',
+  ],
+  inspect: ['GET /vps/*'],
+  release: ['POST /vps/*/terminate', 'POST /vps/*/confirmTermination'],
+};
+const credentialInfo = z.object({
+  status: z.string(),
+  rules: z.array(z.object({ method: z.string(), path: z.string() })).max(500),
+});
+
+/** The calls `need` makes that `rules` (from GET /auth/currentCredential) do not allow, as "METHOD /path". */
+export function missingRights(rules: readonly { method: string; path: string }[], need: OvhNeed): string[] {
+  return needed[need].filter((call) => {
+    const [method, path = ''] = call.split(' ');
+    return !rules.some((rule) => {
+      if (rule.method !== method) return false;
+      // In an OVH rule "*" stands for any run of characters, slashes included.
+      const pattern = rule.path
+        .split('*')
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*');
+      return new RegExp(`^${pattern}$`).test(path);
+    });
+  });
+}
+
+/** What to redo, in Cardea's own words; never OVH's (PANT-3392). */
+const REDO = {
+  keys: `OVH did not accept the keys. Make new ones (step 3) and type the three values again: ${OVH_KEY_PAGE}`,
+  expired: `These OVH keys have expired or were never confirmed on the key page. Make new ones (step 3) and type the three values again: ${OVH_KEY_PAGE}`,
+  rights: (missing: readonly string[]) =>
+    `These OVH keys lack rights Cardea needs: ${missing.join(', ')}. Make new ones from the key page link, which fills them in (step 3), and type the three values again: ${OVH_KEY_PAGE}`,
+  payment:
+    'Your OVH account has no payment method yet. Add one under Billing (step 2), then try again: https://us.ovhcloud.com/manager/',
+  silent: 'OVH did not answer. Try again in a few minutes.',
+} as const;
 
 const id = z.number().int().positive();
 const catalog = z.object({
@@ -103,7 +178,11 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
       },
       ...(body ? { body: text } : {}),
     });
-    if (!response.ok) throw new Refused(response.status);
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => undefined);
+      const code = z.object({ errorCode: z.string().regex(/^[A-Z_]{1,40}$/) }).safeParse(body);
+      throw new Refused(response.status, code.success ? code.data.errorCode : undefined);
+    }
     return response.status === 204 ? null : response.json();
   }
   async function quote(region: string) {
@@ -128,25 +207,35 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     // Catalog amounts are hundred-millionths of a currency unit.
     return { provider: OVH, plan: 'VPS-2', region, monthlyUsd: (rate.price / 100000000).toFixed(2) };
   }
-  /** Before anything is ordered: the keys work, and there is something to pay with. */
-  async function ready(token: Secret): Promise<void> {
-    let methods: unknown;
-    try {
-      methods = await request('/me/payment/method?status=VALID', token);
-    } catch (error) {
-      const status = error instanceof Refused ? error.status : 0;
-      if (status === 400 || status === 401 || status === 403)
-        throw new OrderNotPlaced(
-          'Keys refused.',
-          `OVH did not accept the keys. Make new ones (step 3) and type the three values again: ${OVH_KEY_PAGE}`,
-        );
-      throw new OrderNotPlaced('OVH did not answer.', 'OVH did not answer. Try again in a few minutes.');
+  /**
+   * Before anything is ordered or changed: the keys are OVH's, still valid, allow every call `need` makes, and
+   * (to rent) the account has something to pay with. Throws `KeyProblem` naming the step to redo (PANT-3392).
+   */
+  async function check(need: OvhNeed, token: Secret): Promise<void> {
+    const ask = (path: string) =>
+      request(path, token).catch((error: unknown) => {
+        const status = error instanceof Refused ? error.status : 0;
+        const code = error instanceof Refused ? error.code : undefined;
+        if (code === 'INVALID_CREDENTIAL') throw new KeyProblem('Keys expired.', REDO.expired);
+        if (code === 'NOT_GRANTED_CALL')
+          throw new KeyProblem('Keys lack rights.', REDO.rights([`GET ${path.split('?')[0]}`]));
+        if (status === 400 || status === 401 || status === 403) throw new KeyProblem('Keys refused.', REDO.keys);
+        throw new OrderNotPlaced('OVH did not answer.', REDO.silent);
+      });
+    if (token.reveal().includes(':')) {
+      // The key page's three values: OVH says what the key may do, so a missing right is named before ordering.
+      const parsed = credentialInfo.safeParse(await ask('/auth/currentCredential'));
+      if (!parsed.success) throw new OrderNotPlaced('OVH did not answer.', REDO.silent);
+      if (parsed.data.status !== 'validated') throw new KeyProblem('Keys expired.', REDO.expired);
+      const missing = missingRights(parsed.data.rules, need);
+      if (missing.length > 0) throw new KeyProblem('Keys lack rights.', REDO.rights(missing));
+    } else {
+      // An OAuth access token's rights cannot be read; one call shows whether OVH takes it at all.
+      await ask('/me');
     }
-    if (Array.isArray(methods) && methods.length === 0)
-      throw new OrderNotPlaced(
-        'No payment method.',
-        'Your OVH account has no payment method yet. Add one under Billing (step 2), then try again: https://us.ovhcloud.com/manager/',
-      );
+    if (need !== 'rent') return;
+    const methods = await ask('/me/payment/method?status=VALID');
+    if (Array.isArray(methods) && methods.length === 0) throw new KeyProblem('No payment method.', REDO.payment);
   }
   async function delivered(order: number, token: Secret) {
     const deadline = Date.now() + 150000;
@@ -166,12 +255,13 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     return undefined;
   }
   return {
+    check,
     quote,
     async rent(offer, token) {
       const current = await quote(offer.region);
       if (offer.provider !== OVH || offer.plan !== current.plan || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
-      await ready(token);
+      await check('rent', token);
       const { cartId } = z
         .object({ cartId: z.string().regex(/^[a-zA-Z0-9-]+$/) })
         .parse(await request('/order/cart', token, { ovhSubsidiary: 'US' }));
@@ -235,6 +325,7 @@ export const ovhDescriptor: AdapterDescriptor<'host'> = {
       fields: [],
     },
   ],
+  guide: ovhGuide,
   async doctor() {
     return [{ level: 'ok', message: 'OVH US uses a terminal token per operation. No saved credentials.' }];
   },

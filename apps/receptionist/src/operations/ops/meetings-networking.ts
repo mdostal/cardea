@@ -5,8 +5,9 @@
 //   posts the operator's intro (`meetings.networking.*`, protected settings) once per room when the
 //   room is invited to introduce itself, and harvests contacts after it.
 // - `meetings.intro.approve` and `meetings.intro.decline` answer an intro waiting under
-//   `meetings.networking.intro_post` = ask. They need the running service and are not MCP tools
-//   (src/control/exclusions.ts): posting into a meeting is the operator's word, never an AI client's.
+//   `meetings.networking.intro_post` = ask. They need the running service. Approving is
+//   not an MCP tool (src/control/exclusions.ts): posting into a meeting is the operator's word, never an
+//   AI client's. Declining is one (PANT-3396): it posts nothing.
 import { z } from 'zod';
 import { MEETING_MODES } from '../../meetings/networking/store.js';
 import { RefusedOperationError } from '../registry.js';
@@ -51,11 +52,11 @@ const answered = (result: MeetingIntroResult) => {
   return { id: result.id, posted: result.posted };
 };
 
-const answering = (answer: IntroAnswer) =>
+const answering = (answer: IntroAnswer, mcp: boolean) =>
   ({
     input: introInput,
     output: introOutput,
-    surfaces: { cli: true, api: true, mcp: false },
+    surfaces: { cli: true, api: true, mcp },
     slugArg: 'slug',
     scopes: ['write'],
     mutates: true,
@@ -67,7 +68,7 @@ const answering = (answer: IntroAnswer) =>
 
 /** Posts the intro waiting in a meeting the receptionist is in now. */
 export const meetingsIntroApproveOperation: Operation<typeof introInput, typeof introOutput> = {
-  ...answering('approve'),
+  ...answering('approve', false),
   name: 'meetings.intro.approve',
   description:
     'Post your approved intro in the meeting chat, where the receptionist was invited to and is waiting for your word. It needs the running service. The ask lapses after 10 minutes or when the receptionist changes room.',
@@ -75,7 +76,7 @@ export const meetingsIntroApproveOperation: Operation<typeof introInput, typeof 
 
 /** Lets the intro waiting in a meeting go unposted. */
 export const meetingsIntroDeclineOperation: Operation<typeof introInput, typeof introOutput> = {
-  ...answering('decline'),
+  ...answering('decline', true),
   name: 'meetings.intro.decline',
   description:
     'Do not post your intro where the receptionist was invited to; it is not asked again in that room. It needs the running service.',

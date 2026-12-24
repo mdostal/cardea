@@ -47,7 +47,7 @@ it('unwraps terminal prose, fills the short name and marks optional fields once'
     />,
   );
   expect(screen.getByText(/The next steps/).textContent).toBe(
-    'The next steps use cardea talk studio. Choose casual.\n- One\n- Two',
+    'The next steps use cardea talk studio.\nChoose casual.\n- One\n- Two',
   );
   expect(screen.getByText(/Area code/).textContent).toBe('Area code (optional)');
   expect(screen.queryByText('Plivo account')).toBeNull();

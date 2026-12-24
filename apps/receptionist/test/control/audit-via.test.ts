@@ -83,6 +83,18 @@ const TEST_CALL_BRIEF = {
   result: null,
 };
 
+const SETUP_CHAT = {
+  chat_id: 'setup-000000000000000001',
+  state: 'open',
+  waiting: false,
+  lines: [],
+  draft: { company: null, assistants: [], roles: [] },
+  missing: ['an assistant'],
+  ready: false,
+  model: { ready: false, provider: null, name: null, command: 'cardea setup model', problem: null },
+  made: [],
+};
+
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
@@ -145,6 +157,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { key: 'public_base_url', value: 'https://calls.example.com' },
     output: { setting: 'public_base_url', changed: true, next: 'cardea settings install show' },
   },
+  'setup.prepare': {
+    input: {},
+    output: { home: 'home', created: ['registry'], existed: ['home'], next: 'cardea setup overview' },
+  },
+  'setup.chat.start': { input: {}, output: SETUP_CHAT },
+  'setup.chat.say': { input: { text: 'Call it Nova' }, output: SETUP_CHAT },
+  'setup.chat.edit': { input: { what: 'assistant', name: 'Nova' }, output: SETUP_CHAT },
+  'setup.chat.finish': { input: {}, output: SETUP_CHAT },
   'setup.chrome': { input: {}, output: { message: 'Installed Google Chrome Stable.' } },
   'doctor.fix': {
     input: {},
@@ -274,6 +294,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       settings: ['persona.purpose'],
       next: 'cardea calls improve-undo v1',
     },
+  },
+  'calls.actions.send': {
+    input: { slug: 'studio', id: 'call-1' },
+    output: { call_id: 'call-1', sent: 2, to: 'https://pipeline.example', delivery: 'call-actions-0123' },
   },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
@@ -1008,6 +1032,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', brief: 'tc_000000000001', item: 'human', mark: 'passed' },
     output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
+  'brief.refresh': { input: { slug: 'studio', id: 'bk_000000000001' }, output: { brief: 'Example' } },
   'booking.approve': {
     input: { slug: 'studio', id: 'bk_000000000001' },
     output: {
@@ -1462,6 +1487,12 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         reply_id: 'reply-1',
         received_at: '2026-12-14T10:00:00.000Z',
         updated_at: '2026-12-14T10:00:00.000Z',
+        screener: null,
+        outcome: null,
+        handoffs: 0,
+        clarifications: 0,
+        question_id: null,
+        notice_id: null,
       },
       duplicate: false,
     },
@@ -1486,8 +1517,44 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         reply_id: 'reply-1',
         received_at: '2026-12-14T10:00:00.000Z',
         updated_at: '2026-12-14T10:00:00.000Z',
+        screener: null,
+        outcome: null,
+        handoffs: 0,
+        clarifications: 0,
+        question_id: null,
+        notice_id: null,
       },
       duplicate: false,
+    },
+  },
+  'desk.screen.resolve': {
+    input: { id: `di_${'0'.repeat(32)}`, finding: 'unconfirmed' as const, reason: 'proof_missing' as const },
+    output: {
+      item: {
+        id: `di_${'0'.repeat(32)}`,
+        connection_id: `dc_${'0'.repeat(32)}`,
+        generation: 1,
+        source: 'linkedin' as const,
+        revision: 1,
+        state: 'held' as const,
+        rule: 'scams',
+        destination: null,
+        category: 'scam' as const,
+        class: 'lead' as const,
+        verdict: 'suspect' as const,
+        sender_flags: [],
+        hold_reason: 'unsure',
+        reply_id: null,
+        received_at: '2026-12-14T10:00:00.000Z',
+        updated_at: '2026-12-14T10:00:00.000Z',
+        screener: 'screen',
+        outcome: 'unsure' as const,
+        handoffs: 0,
+        clarifications: 0,
+        question_id: 'reply-1',
+        notice_id: null,
+      },
+      events: [],
     },
   },
   'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
@@ -1499,6 +1566,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       role: { role: 'studio', audience: 'outside', default_assistant: 'front', allowed: [], derived: false },
       warning: null,
     },
+  },
+  'numbers.assistant': {
+    input: { slug: 'studio', assistant: 'front' },
+    output: { receptionist: 'studio', assistant: 'front' },
+  },
+  'meetings.assistant': {
+    input: { slug: 'studio', id: 'meeting-1', assistant: 'front' },
+    output: { receptionist: 'studio', id: 'meeting-1', assistant: 'front' },
   },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },

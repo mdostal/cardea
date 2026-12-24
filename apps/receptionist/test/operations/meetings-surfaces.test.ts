@@ -44,7 +44,7 @@ const PLAN = [
   // Networking mode (PANT-2766).
   ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
   ['meetings.intro.approve', 'plain', 'write', false, ONE],
-  ['meetings.intro.decline', 'plain', 'write', false, ONE],
+  ['meetings.intro.decline', 'plain', 'write', true, ONE],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -68,6 +68,8 @@ const PLAN = [
   ['meetings.followup.build', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.followup.show', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
+  // The assistant a meeting names (PANT-3337).
+  ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
 ] as const;
 
 const classOf = (name: string, input: Record<string, unknown>): string => {
@@ -121,7 +123,6 @@ describe('meetings operations (J3.38)', () => {
         'meetings.admit',
         'meetings.decline',
         'meetings.intro.approve',
-        'meetings.intro.decline',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',

@@ -1,6 +1,6 @@
 import type { ZodObject } from 'zod';
 import type { DoctorContext, DoctorFinding } from '../doctor-types.js';
-import type { WizardStep } from '../wizard-types.js';
+import type { AdapterGuide, WizardStep } from '../wizard-types.js';
 import type { Scope } from './scope.js';
 
 /**
@@ -45,6 +45,8 @@ export interface AdapterDescriptor<C extends string> {
   settingsSchema: ZodObject<any>;
   secrets: readonly SecretDeclaration[];
   wizardSteps: readonly WizardStep[];
+  /** How to get the account and keys this adapter needs (PANT-3360); every adapter with an account carries one. */
+  guide?: AdapterGuide;
   doctor(ctx: DoctorContext): Promise<DoctorFinding[]>;
   /** Called once per receptionist and settings revision; the result is that receptionist's singleton instance. */
   create(scope: Scope, settings: unknown): Promise<unknown>;

@@ -47,7 +47,7 @@ it('S11.25 Enter at "How it is built" sets the recommended adapter of every piec
   // The step lists each piece with the recommended adapter marked, in the four groups.
   expect(prompter.shown.some((line) => /^How it is built · step 1 of \d+$/.test(line))).toBe(true);
   expect(prompter.shown.join('\n')).toMatch(/Voice · Text to speech: Not needed \(recommended\)/);
-  expect(prompter.shown.join('\n')).toMatch(/Storing · Storage: This machine \(recommended\) — Cost: none/);
+  expect(prompter.shown.join('\n')).toMatch(/Storing · Storage: This machine \(recommended\) \(Cost: none/);
 
   // The review lists the whole stack, one line per piece.
   for (const line of REVIEW) expect(prompter.shown).toContain(line);
@@ -84,7 +84,7 @@ it('S11.25 a receptionist that answers a phone number is recommended the carrier
     adapter: 'voice_runtime.carrier_speech',
     recommended: 'voice_runtime.carrier_speech',
     state: 'recommended',
-    from: 'Phone provider',
+    from: 'Phone',
   });
   expect(reviewLines(plan.steps, { ...answers, 'stack.recommended': true })).toContain(
     'Voice · Listening and speaking: The phone company does the listening and speaking (recommended)',

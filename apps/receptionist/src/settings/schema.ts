@@ -76,7 +76,7 @@ export const SAFETY_RULES_VERSION = 1;
 export const LEVELS = ['basic', 'responding'] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre'] as const;
+export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre', 'cautious-screener'] as const;
 export type TypeId = (typeof TYPE_IDS)[number];
 
 /** A failure the operator can fix. The message names the problem and never holds a setting value. */
@@ -280,7 +280,10 @@ const text = z.strictObject({
 });
 
 /** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
-const notices = z.strictObject({ include_summary: flag('notices.include_summary') });
+const notices = z.strictObject({
+  include_summary: flag('notices.include_summary').optional(),
+  include_brief: flag('notices.include_brief').optional(),
+});
 
 /**
  * What a receptionist's contact book does without asking (PANT-2881, D81). `auto_send` is off unless an
@@ -297,6 +300,8 @@ const push = z.strictObject({
   handover: flag('push.handover').optional(),
   booking: flag('push.booking').optional(),
   message: flag('push.message').optional(),
+  // PANT-3400: a call's notes and action items are written.
+  notes: flag('push.notes').optional(),
 });
 
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */

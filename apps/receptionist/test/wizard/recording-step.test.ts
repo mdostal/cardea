@@ -32,7 +32,7 @@ describe('R0.16 wizard recording step (B6.19)', () => {
       // The consent and retention reminder is the step's help.
       expect(step?.help).toBe(RECORDING_REMINDER);
       expect(step?.help).toMatch(/Consent:/);
-      expect(step?.help).toMatch(/Retention:/);
+      expect(step?.help).toMatch(/Where it stays:/);
       audio = step?.fields.find((field) => field.name === 'recording.audio_default');
       // "record" is the suggestion, shown preselected; it is not a default a run can fall back on.
       expect(audio).toMatchObject({ kind: 'boolean', required: true, suggested: true });

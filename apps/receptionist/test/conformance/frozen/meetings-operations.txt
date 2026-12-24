@@ -142,6 +142,68 @@
     }
   },
   {
+    "name": "meetings.assistant",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "admin"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "assistant": {
+          "type": "string"
+        },
+        "clear": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "assistant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receptionist",
+        "assistant",
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.capture.start",
     "surfaces": {
       "cli": true,
@@ -2109,7 +2171,7 @@
     "surfaces": {
       "cli": true,
       "api": true,
-      "mcp": false
+      "mcp": true
     },
     "scopes": [
       "write"

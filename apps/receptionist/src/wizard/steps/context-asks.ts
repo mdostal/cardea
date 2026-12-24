@@ -29,14 +29,14 @@ export function writesContextAsksNow(answers: Answers): boolean {
 export const contextAskAnswerKey = (key: ContextAskKey): string => `context_asks.${key}`;
 
 const LABELS: Readonly<Record<ContextAskKey, string>> = {
-  opening: 'Opening line of every ask',
+  opening: 'First line of the reply',
   compensation: 'When a message does not say what it pays',
   scope: 'When a message does not say what the work is',
-  role: 'When the role does not match what you do',
-  general: 'For any other reason to ask first',
-  async_video: 'Offering a short recorded video instead of a call',
-  screener_call: 'Offering a short screener call (its earliest date follows)',
-  closing: 'Closing line of every ask',
+  role: 'When the job does not match what you do',
+  general: 'For anything else that is missing',
+  async_video: 'To offer a short recorded video instead of a call',
+  screener_call: 'To offer a short first call (the earliest date is added)',
+  closing: 'Last line of the reply',
 };
 
 const text = (value: Answers[string]): string => (typeof value === 'string' ? value.trim() : '');
@@ -65,36 +65,34 @@ export function contextAsksAreEmpty(answers: Answers): boolean {
 
 export const CONTEXT_ASKS_NOW_STEP: CoreWizardStep = {
   id: CONTEXT_ASKS_NOW_STEP_ID,
-  title: 'Asking for context first',
+  title: 'Asking for more details',
   help: [
-    'When a message is promising but leaves out what it pays, what the work is, or who is asking,',
-    'the receptionist can draft a reply that asks first, made only of lines you write. Press Enter to',
-    'write them later with cardea settings set <slug> context_asks.<line> "...". Until then the receptionist drafts that reply itself.',
+    'Some messages leave out what the work is, what it pays or who is asking.',
+    'The assistant can then draft a reply that asks for it. You can write the lines of that reply yourself.',
+    'Most people leave this for later.',
   ].join('\n'),
   fields: [
     {
       name: CONTEXT_ASKS_NOW_KEY,
-      label: 'Write the lines of a context-first ask now?',
+      label: 'Write those lines now?',
       kind: 'boolean',
       required: true,
       default: false,
-      labels: { yes: 'yes, write them now', no: 'later, in settings' },
+      labels: { yes: 'yes, write them now', no: 'later' },
     },
   ],
 };
 
 export const CONTEXT_ASKS_STEP: CoreWizardStep = {
   id: CONTEXT_ASKS_STEP_ID,
-  title: 'The lines of a context-first ask',
+  title: 'Your lines when details are missing',
   help: [
-    'The reply that asks first is made only of the lines you write',
-    `here (each one line, at most ${CONTEXT_ASK_LINE_MAX} characters); it never adds a figure you did not write.`,
-    'Press Enter to leave a line out. With none written, the receptionist drafts that reply itself. You can change',
-    'them later in settings.',
+    'The reply uses only what you write here. It never adds a price you did not write.',
+    `Each line has at most ${CONTEXT_ASK_LINE_MAX} characters. Leave a line empty to leave it out.`,
   ].join('\n'),
   fields: CONTEXT_ASK_KEYS.map((key) => ({
     name: contextAskAnswerKey(key),
-    label: `${LABELS[key]} (Enter: none)`,
+    label: LABELS[key],
     kind: 'text' as const,
     required: false,
   })),

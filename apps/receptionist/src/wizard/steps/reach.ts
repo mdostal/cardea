@@ -63,13 +63,11 @@ export function reachesByPhone(answers: Answers): boolean {
 // "Answer a phone number?" on its preselected no when it was the second question (PANT-2702, f05).
 export const REACH_STEP: CoreWizardStep = {
   id: REACH_STEP_ID,
-  title: 'How people reach it',
+  title: 'How do people reach it?',
   help: [
-    'By phone: Cardea connects your phone carrier account, finds or buys a number and answers it. The next',
-    'steps ask for the account, the number and the public address the carrier reaches this machine at.',
-    'By voice in a browser on this machine, to try it out: `cardea talk <slug> --voice`. The next steps ask',
-    'for the speech provider, its key and the local voice server. Transcript only, no audio; a forward there is simulated.',
-    'Typing to it in the terminal always works: `cardea talk <slug>`.',
+    'By phone: you connect an account at a phone company and choose a number. Cardea answers it.',
+    'By voice in your browser: for trying it out on this computer. Nothing is recorded.',
+    'You can always type to it too.',
   ].join('\n'),
   fields: [
     {
@@ -82,7 +80,7 @@ export const REACH_STEP: CoreWizardStep = {
     },
     {
       name: REACH_BROWSER_VOICE_KEY,
-      label: 'Also talk to it by voice in a browser on this machine?',
+      label: 'Talk to it by voice in your browser?',
       kind: 'boolean',
       required: true,
       default: false,

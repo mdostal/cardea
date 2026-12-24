@@ -9,6 +9,7 @@ import { instanceServices, type StartedService, startService } from '../../src/c
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, secretsPath } from '../../src/home/token.js';
 import { startListeners } from '../../src/http/listeners.js';
+import { liveMediaMount } from '../../src/http/live-media.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import { createPublicServer, PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
 import { recordingPlaybackMount } from '../../src/http/recording-playback.js';
@@ -55,6 +56,7 @@ describe('R0.7 listeners and trust boundary', () => {
         control,
         events: { streams },
         recordings: recordingPlaybackMount({ home, play: async () => ({ kind: 'no_call' }) }),
+        liveMedia: liveMediaMount({ media: { camera: () => undefined } }),
       });
       server.addHook('onClose', async () => streams.close());
       return track(server);

@@ -99,7 +99,7 @@ it('applies the protected seller rules and declines a pitch without a standing o
   const pitch = { say: 'We agree to pay 9000.', action: null, pitch: true };
   h.script([pitch]);
   const reply = await linkedin.paste(h.home, studio, { profile, name, text: 'Please buy our services.' });
-  expect(reply.draftText).toContain('have to decline');
+  expect(reply.draftText).toContain('cannot say yes to an offer');
   expect(JSON.stringify(h.asked[0]?.input.rules)).toContain('pitch signs');
 });
 

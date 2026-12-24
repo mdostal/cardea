@@ -18,7 +18,7 @@ const LABELS = [
   'LinkedIn',
   'Meetings',
   'Talk',
-  'Character',
+  'Characters',
   'Settings',
   'Interviews',
   'Approvals',
@@ -107,15 +107,15 @@ describe('UI.24 shell layout', () => {
     open.mockRestore();
   });
 
-  it('a new install with no receptionist opens the setup wizard, and the switcher appears once one exists', async () => {
+  it('a new install with no receptionist opens the start page, and the switcher appears once one exists', async () => {
     const user = userEvent.setup();
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     const { location } = renderApp({ services: fakeServices({ client }) });
-    await waitFor(() => expect(location.history.at(-1)).toBe('/settings/setup'));
+    await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
     expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
 
-    // The wizard created the first receptionist; the next move reads the list again and Live stays.
+    // Setup created the first receptionist; the next move reads the list again and Live stays.
     receptionists = [{ slug: 'studio', level: 'screening' }];
     await user.click(screen.getByRole('link', { name: 'Live' }));
     const select = await screen.findByRole('combobox', { name: 'Receptionist' });
