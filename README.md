@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
 
 It puts everything Cardea needs in a folder of its own, including Node, so there is nothing else to install first. It asks for no administrator password and buys nothing. The first time, it takes a few minutes. Then the setup wizard starts in the same window: it asks one question at a time and, where it needs a key or a phone number, says where to get it. When it is done, open a new Terminal window: there `cardea start` runs your receptionist and `cardea ui pair` lets you use it in your browser. To update later, paste the same line again; your receptionists and keys are kept.
 
-Rather set up in your browser? Paste the line with `--browser` at the end (`... | bash -s -- --browser`), or run `cardea setup browser` after an install with `--no-setup`. It starts Cardea and prints the address of the setup wizard and a sign-in code; open the address, type the code, and the wizard creates your first receptionist. Where it needs a key, it shows the command to type in another Terminal window. Keep the first window open while you use Cardea; Ctrl-C stops it and `cardea start` runs it again.
+Rather set up in your browser? Paste the line with `--browser` at the end (`... | bash -s -- --browser`), or run `cardea setup browser` after an install with `--no-setup`. It starts Cardea and prints an address and a sign-in code; open the address, type the code, and either [say what you want](docs/setup-chat.md) or go step by step. Where it needs a key, it shows the command to type in another Terminal window. Keep the first window open while you use Cardea; Ctrl-C stops it and `cardea start` runs it again.
 
 ### From a clone (developers)
 

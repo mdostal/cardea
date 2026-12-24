@@ -38,7 +38,6 @@ export async function isApprovalRequired(op: AnyOperation, input: unknown, check
  * operation name and typed fields (never outside text).
  */
 export function buildApprovalSummary(op: AnyOperation, input: unknown): string {
-  if (op.approvalSummary !== undefined) return op.approvalSummary(op.input.parse(input) as never);
   if (op.confirm !== undefined) return op.confirm.describe(input);
   if (input !== null && typeof input === 'object') {
     const obj = input as Record<string, unknown>;
@@ -78,7 +77,7 @@ export async function gateApprovalRequired(opts: {
     const problem = await opts.op.precheck(opts.check, opts.op.input.parse(opts.input) as never);
     if (problem !== undefined) throw new RefusedOperationError(problem);
   }
-  let summary = buildApprovalSummary(opts.op, opts.input);
+  let summary = (await opts.op.approvalSummary?.(opts.input, opts.check)) ?? buildApprovalSummary(opts.op, opts.input);
   if (opts.op.confirm?.batch) {
     if (!opts.check) throw new Error('Setup needs the wizard services.');
     summary = (await opts.op.confirm.batch(opts.check, opts.op.input.parse(opts.input))).summary;

@@ -93,6 +93,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Character | `character.gallery`, `character.voices`, `character.sample`; `character.place` as a request only |
 | Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
+| Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
 What a browser session can never do:

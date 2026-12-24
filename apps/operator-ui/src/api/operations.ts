@@ -807,7 +807,62 @@ export interface ContactLevelsListOutput {
   contacts: ContactLevelRow[];
 }
 
+/** Setting up by chatting (PANT-3394). `value`, `you` and `assistant` are marked text, read from `untrusted`. */
+export type SetupSource = 'said' | 'assumed' | 'edited';
+export type SetupRoleKind = 'external-receptionist' | 'general-screener' | 'sales' | 'internal-assistant';
+type SetupValue = { value: string; source: SetupSource } | null;
+export interface SetupChat {
+  chat_id: string;
+  state: 'open' | 'done' | 'dropped';
+  /** The person stepped away; nothing is asked until they write again. */
+  waiting: boolean;
+  lines: { you: string | null; assistant: string | null }[];
+  draft: {
+    company: SetupValue;
+    assistants: { id: string; name: SetupValue; manner: SetupValue; character: SetupValue }[];
+    roles: {
+      id: string;
+      kind: SetupRoleKind | null;
+      kind_source: SetupSource | null;
+      job: SetupValue;
+      assistants: string[];
+    }[];
+  };
+  missing: string[];
+  ready: boolean;
+  model: {
+    ready: boolean;
+    provider: string | null;
+    name: string | null;
+    command: string;
+    problem: string | null;
+  };
+  made: {
+    id: string;
+    what: 'assistant' | 'role';
+    slug: string;
+    state: 'made' | 'partly' | 'waiting' | 'not_made';
+    approve: string | null;
+  }[];
+}
+export interface SetupChatEdit {
+  what: 'company' | 'assistant' | 'role';
+  id?: string;
+  remove?: boolean;
+  name?: string;
+  manner?: string;
+  character?: string;
+  kind?: SetupRoleKind;
+  job?: string;
+  assistants?: string[];
+}
+
 export interface Operations {
+  'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
+  'setup.chat.say': { input: { chat_id?: string; text: string }; output: SetupChat };
+  'setup.chat.show': { input: { chat_id?: string }; output: SetupChat };
+  'setup.chat.edit': { input: SetupChatEdit & { chat_id?: string }; output: SetupChat };
+  'setup.chat.finish': { input: { chat_id?: string }; output: SetupChat };
   'character.gallery': {
     input: { slug: string; image?: string };
     output: {

@@ -83,6 +83,18 @@ const TEST_CALL_BRIEF = {
   result: null,
 };
 
+const SETUP_CHAT = {
+  chat_id: 'setup-000000000000000001',
+  state: 'open',
+  waiting: false,
+  lines: [],
+  draft: { company: null, assistants: [], roles: [] },
+  missing: ['an assistant'],
+  ready: false,
+  model: { ready: false, provider: null, name: null, command: 'cardea setup model', problem: null },
+  made: [],
+};
+
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
@@ -149,6 +161,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: {},
     output: { home: 'home', created: ['registry'], existed: ['home'], next: 'cardea setup overview' },
   },
+  'setup.chat.start': { input: {}, output: SETUP_CHAT },
+  'setup.chat.say': { input: { text: 'Call it Nova' }, output: SETUP_CHAT },
+  'setup.chat.edit': { input: { what: 'assistant', name: 'Nova' }, output: SETUP_CHAT },
+  'setup.chat.finish': { input: {}, output: SETUP_CHAT },
   'setup.chrome': { input: {}, output: { message: 'Installed Google Chrome Stable.' } },
   'doctor.fix': {
     input: {},
