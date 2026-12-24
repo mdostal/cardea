@@ -24,6 +24,7 @@ import { createLocalSecretBackend } from '../../../src/adapters/secrets-local.js
 import { cliWiring } from '../../../src/cli/services.js';
 import { createTerminalApprovals } from '../../../src/control/approvals/terminal.js';
 import { GOOGLE_RETURN_ROUTE } from '../../../src/control/ui/google-consent.js';
+import { KEY_ROUTE } from '../../../src/control/ui/person-route.js';
 import type { HomePath } from '../../../src/home/resolve.js';
 import { operations } from '../../../src/operations/index.js';
 import { receptionistSettings } from '../../../src/settings/service.js';
@@ -209,7 +210,10 @@ it('choosing Google as the read calendar in the browser takes the grant from Goo
 });
 
 it('choosing Google for booking takes the grant and makes the receptionist its own calendar', async () => {
-  const { home, app, port, pending, approval, consent, google, lines, stored } = await setUp('booking', BOOKING_CHANGE);
+  const { home, app, token, port, pending, approval, consent, google, lines, stored } = await setUp(
+    'booking',
+    BOOKING_CHANGE,
+  );
 
   const shown = await approval({ id: pending.id, decision: 'show' });
   expect(shown.statusCode, shown.body).toBe(200);
@@ -232,6 +236,15 @@ it('choosing Google for booking takes the grant and makes the receptionist its o
     id: 'booking.google',
     settings: expect.objectContaining({ clientId: CLIENT_ID, calendar: MADE }),
   });
+  // The receptionist's key form asks for the client secret only: the permission is never a box to fill.
+  const form = await app.inject({
+    method: 'POST',
+    url: KEY_ROUTE,
+    headers: { ...SAME_ORIGIN, authorization: `Bearer ${token}` },
+    payload: { receptionist: 'studio', adapter: 'booking.google' },
+  });
+  expect(form.statusCode, form.body).toBe(200);
+  expect((form.json().keys as { name: string }[]).map((one) => one.name)).toEqual(['CLIENT_SECRET']);
   await noSecretUnder(home, [shown.body, started, done.body, JSON.stringify(lines)]);
 });
 
