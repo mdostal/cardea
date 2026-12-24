@@ -87,7 +87,10 @@ async function post(base: string, path: string, body: unknown, bearer?: string) 
   } catch {
     json = undefined;
   }
-  return { status: reply.status, json: (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown> };
+  return {
+    status: reply.status,
+    json: (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>,
+  };
 }
 
 /** True when `uri` is an https address on Flayr's own host, so the page opened is Flayr's. */
@@ -124,7 +127,9 @@ export async function startFlayrLink(home: HomePath, opts: { base?: string; now?
       ? verification_uri_complete
       : `${verification_uri}?code=${encodeURIComponent(user_code)}`;
   const seconds =
-    typeof expires_in === 'number' && expires_in > 0 ? Math.min(expires_in, FLAYR_LINK_MAX_SECONDS) : FLAYR_LINK_MAX_SECONDS;
+    typeof expires_in === 'number' && expires_in > 0
+      ? Math.min(expires_in, FLAYR_LINK_MAX_SECONDS)
+      : FLAYR_LINK_MAX_SECONDS;
   const every = typeof interval === 'number' && interval >= 1 ? Math.min(Math.ceil(interval), 60) : 5;
   const grant: FlayrLinkGrant = {
     code: {

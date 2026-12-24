@@ -3,8 +3,8 @@
 // variable CARDEA_PUBLIC_BASE_URL stays as the fallback for an install that has stored none.
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { DEFAULT_FLAYR_BASE_URL } from '../adapters/character/flayr-http.js';
 import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
+import { DEFAULT_FLAYR_BASE_URL } from '../adapters/character/flayr-http.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import { checkResticRepository } from '../adapters/storage/restic.js';
 import type { HomePath } from '../home/resolve.js';

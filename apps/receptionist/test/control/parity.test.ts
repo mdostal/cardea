@@ -60,6 +60,8 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.capture.start',
   'meetings.leave',
   'meetings.open',
+  // s20-flayr-link: a person starts a Flayr link at the terminal or in the browser; never the API or MCP.
+  'character.flayr.link',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);

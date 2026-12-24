@@ -36,7 +36,9 @@ async function refresh(ctx: OperationContext, slug: string, apply: boolean) {
   if (initial?.source.adapter !== FLAYR) throw new OperationError('This receptionist has no Flayr character.');
   const key = await readFlayrKeyFor(ctx.home, slug);
   if (!key) throw new OperationError('Missing Flayr API key. Link Flayr: cardea character flayr link');
-  const prepared = await createFlayrAdapter(Secret.of(key), await flayrBaseUrl(ctx.home)).prepareFolder({ [FLAYR_PICK]: initial.source.source });
+  const prepared = await createFlayrAdapter(Secret.of(key), await flayrBaseUrl(ctx.home)).prepareFolder({
+    [FLAYR_PICK]: initial.source.source,
+  });
   try {
     const valid = prepared.validation;
     if (!valid.ok) throw new OperationError('Flayr character failed validation.');
