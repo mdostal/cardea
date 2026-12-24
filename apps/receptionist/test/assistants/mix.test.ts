@@ -5,7 +5,7 @@ import { COMPARE_MIN_CALLS, compareAssistants } from '../../src/assistants/compa
 import { pickAssistant, pickByWeight, type RolePairing, seededRandom } from '../../src/assistants/model.js';
 import { assistantForCall, readAssistants, writeAssistant, writePairing } from '../../src/assistants/store.js';
 import { recordCall } from '../../src/calls/sqlite-store.js';
-import type { ScreeningOutcome } from '../../src/contracts/index.js';
+import type { CallOutcome } from '../../src/contracts/index.js';
 import { assistantsCompareOperation } from '../../src/operations/ops/assistants.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
@@ -88,7 +88,7 @@ describe('the weighted pick', () => {
 });
 
 describe('the store', () => {
-  it('refuses a mix with an assistant off the list, a bad weight or a different voice or look', async () => {
+  it('refuses a mix with an assistant off the list or a bad weight, and takes assistants that differ', async () => {
     const h = await settingsHome();
     await threeAssistants(h);
     const base = { role: 'studio', audience: 'outside' as const, defaultAssistant: 'ada', allowed: ['bo'] };
@@ -98,11 +98,14 @@ describe('the store', () => {
     await expect(
       writePairing(h.home, { ...base, mix: { weights: { ada: 1, bo: 101 }, keepPerContact: true } }),
     ).rejects.toMatchObject({ code: 'bad_mix' });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: 'studio' });
-    await expect(
-      writePairing(h.home, { ...base, mix: { weights: { ada: 1, bo: 1 }, keepPerContact: true } }),
-    ).rejects.toMatchObject({ code: 'bad_mix' });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: null });
+    // Each call greets and speaks as its own pick (PANT-3386), so a mix may hold another look and voice.
+    await writeAssistant(h.home, {
+      slug: 'bo',
+      name: 'Bo',
+      personality: {},
+      characterOf: 'studio',
+      voice: { provider: 'openai', voice: 'verse' },
+    });
     await writePairing(h.home, { ...base, mix: { weights: { ada: 3, bo: 1 }, keepPerContact: false } });
     expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'studio')?.mix).toEqual({
       weights: { ada: 3, bo: 1 },
@@ -204,7 +207,7 @@ describe('the comparison', () => {
       const call = async (
         assistant: string,
         from: 'mix' | 'requested',
-        outcome: ScreeningOutcome,
+        outcome: CallOutcome,
         seconds: number,
         score?: number,
       ) => {
@@ -237,7 +240,7 @@ describe('the comparison', () => {
         }
       };
       await call('ada', 'mix', { kind: 'forwarded', targetId: 'desk', mode: 'cold', reached: 'yes' }, 60, 80);
-      await call('ada', 'mix', { kind: 'message_taken', why: 'no_fit' }, 120, 90);
+      await call('ada', 'mix', { kind: 'message_taken', messageId: 'm-2', why: 'no_fit' }, 120, 90);
       await call('ada', 'requested', { kind: 'ended', why: 'caller_hung_up' }, 30);
       await call('bo', 'mix', { kind: 'ended', why: 'caller_hung_up' }, 10, 40);
 
