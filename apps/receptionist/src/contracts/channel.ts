@@ -110,6 +110,12 @@ export interface LiveConversation {
    */
   noteActivity?(): void;
   /**
+   * Until when the other party asked it to wait (PANT-3398, a setup interview's "I will be right back"):
+   * the channel does not count silence before then, nor leave a meeting for it. Undefined when it is not
+   * waiting. Optional; absent means it never waits.
+   */
+  waitingUntil?(): number | undefined;
+  /**
    * The caller's name and reason as the conversation kept them so far (s11-one-phone): untrusted
    * data, spoken in the operator's whisper and nowhere else. Optional; absent means none known.
    */

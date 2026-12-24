@@ -50,6 +50,9 @@ export function createProgram(runtime: CliRuntime): Command {
   const program = new Command('cardea')
     .description('Cardea, the AI receptionist.')
     .version(version, '-V, --version', 'Print the Cardea version.')
+    // An option belongs to the command it is typed after: without this, `setup browser --home X` gave X to
+    // `setup`, and the default home was used (PANT-3393). Inherited by every command made below.
+    .enablePositionalOptions()
     .configureOutput({
       writeOut: (text) => runtime.stdout(text),
       writeErr: (text) => runtime.stderr(text),

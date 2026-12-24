@@ -870,6 +870,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const look = (): void => {
           // The operator's phone rings, or they are in the meeting on this way in: it lasts as long as they stay.
           if (leavingFor !== undefined || fetching === 'ringing') return;
+          // They asked it to wait (PANT-3398): the quiet while they are away is not a reason to leave.
+          if ((fallback ?? live)?.waitingUntil?.() !== undefined) quietSince = deps.clock.now();
           const rule = leaveRule(
             {
               joinedAt,

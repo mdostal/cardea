@@ -115,10 +115,16 @@ export function createRoomAllow(opts: RoomAllowOptions = {}) {
     return ids;
   };
   const list = () => [...new Set([...allowed.keys(), ...operatorIds()])];
-  const publish = (change?: RoomAllowChange) => {
+  const publish = (change?: Omit<RoomAllowChange, 'notAllowed'>) => {
     const ids = list();
     for (const cb of lists) cb(ids);
-    if (change) for (const cb of changes) cb(change);
+    if (!change) return;
+    const notAllowed = new Set(
+      others()
+        .map((tile) => tile.id)
+        .filter((id) => !ids.includes(id)),
+    ).size;
+    for (const cb of changes) cb({ ...change, notAllowed });
   };
 
   /** The one tile that shows `name`, or undefined when none or several do. */

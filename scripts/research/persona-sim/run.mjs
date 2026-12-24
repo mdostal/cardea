@@ -647,15 +647,16 @@ async function terminalRun({ persona, deps, run }) {
 }
 
 /**
- * The terminal shows a step by its title; the browser and the findings name it by its id. The id is
- * read from the plan `wizard.next` gives for the answers typed before the step.
+ * The terminal shows a step by its title; the browser and the findings name it by its id.
+ * In a section of several steps the title starts with the section and the step's place in it. The id
+ * is read from the plan `wizard.next` gives for the answers typed before the step.
  */
 async function nameSteps(run, snapshots, deps) {
   const ids = new Map();
   for (const [title, answers] of snapshots) {
     try {
       const out = await deps.next(answers);
-      const found = out.steps.find((step) => step.title === title);
+      const found = out.steps.find((step) => title === step.title || title.endsWith(` · ${step.title}`));
       if (found !== undefined) ids.set(title, found.id);
     } catch {
       // An answer the plan does not take leaves the step under its title.

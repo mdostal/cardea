@@ -32,7 +32,9 @@ const TOKEN = 'parity-test-token-placeholder';
 const EXPECTED_EXCLUSIONS = [
   'dm.intake',
   'desk.intake',
+  'desk.screen.resolve',
   'init',
+  'setup.prepare',
   'start',
   'mcp',
   'token show',
@@ -53,7 +55,6 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.admit',
   'meetings.decline',
   'meetings.intro.approve',
-  'meetings.intro.decline',
   'meetings.capture.start',
   'meetings.leave',
   'meetings.open',

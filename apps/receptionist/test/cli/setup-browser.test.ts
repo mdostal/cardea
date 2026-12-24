@@ -31,6 +31,15 @@ function pageHeaders(operatorUrl: string, token?: string): Record<string, string
 }
 
 describe('cardea setup browser', () => {
+  it('uses the home it is given and leaves the default one alone', async () => {
+    const given = join(testHomeRoot(), 'given') as HomePath;
+    const usual = join(testHomeRoot(), 'usual') as HomePath;
+    const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: usual }, 'setup', 'browser', '--home', given);
+    expect(run.exitCode, run.err).toBe(0);
+    expect(isInitialised(given)).toBe(true);
+    expect(existsSync(usual)).toBe(false);
+  });
+
   it('takes a fresh install to its first receptionist through the browser', async () => {
     const home = freshHome();
     const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: home }, 'setup', 'browser');
@@ -41,7 +50,7 @@ describe('cardea setup browser', () => {
     const operatorUrl = String(service?.operatorUrl);
     expect(run.out).toContain(`Cardea is running at ${operatorUrl}`);
     expect(run.out).toContain('No receptionist yet');
-    expect(run.out).toContain(`Open ${operatorUrl}/ui/settings/setup and sign in with this code:`);
+    expect(run.out).toContain(`Open ${operatorUrl}/ui/start and sign in with this code:`);
     expect(run.out).toMatch(/cardea ui pair/);
     const code = CODE.exec(run.out)?.[1];
     expect(code).toBeDefined();
@@ -127,18 +136,18 @@ describe('cardea setup browser', () => {
 describe('wizardAddress', () => {
   it('points at the setup wizard on the operator listener', () => {
     expect(wizardAddress('http://127.0.0.1:8752')).toEqual({
-      url: 'http://127.0.0.1:8752/ui/settings/setup',
+      url: 'http://127.0.0.1:8752/ui/start',
       everyAddress: false,
     });
   });
 
   it('opens a listener on every address at 127.0.0.1 and says so', () => {
     expect(wizardAddress('http://0.0.0.0:8752')).toEqual({
-      url: 'http://127.0.0.1:8752/ui/settings/setup',
+      url: 'http://127.0.0.1:8752/ui/start',
       everyAddress: true,
     });
     expect(wizardAddress('http://[::]:8752')).toEqual({
-      url: 'http://127.0.0.1:8752/ui/settings/setup',
+      url: 'http://127.0.0.1:8752/ui/start',
       everyAddress: true,
     });
   });

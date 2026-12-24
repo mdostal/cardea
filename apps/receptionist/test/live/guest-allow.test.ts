@@ -160,7 +160,7 @@ describe('the allowed list', () => {
     allow.present(TILES);
     allow.chat([{ author: AVERY, text: 'show my video' }]);
     expect(allow.allowed()).toEqual(['p-a']);
-    expect(changes).toEqual([{ kind: 'allowed', by: 'chat', name: AVERY }]);
+    expect(changes).toEqual([{ kind: 'allowed', by: 'chat', notAllowed: 2, name: AVERY }]);
     // Renaming oneself to an allowed name does not get a second tile in: the list is of ids.
     allow.present([...TILES, { id: 'p-d', name: 'Dana Example' }]);
     expect(allow.allowed()).toEqual(['p-a']);
@@ -232,7 +232,7 @@ describe('the seat reads the page', () => {
     ];
     await s.pass(1_000);
     expect(s.allow.allowed()).toEqual(['p-b']);
-    expect(s.changes).toEqual([{ kind: 'allowed', by: 'voice', name: BLAKE }]);
+    expect(s.changes).toEqual([{ kind: 'allowed', by: 'voice', notAllowed: 2, name: BLAKE }]);
     expect(s.lists.at(-1)).toEqual(['p-b']);
     await s.close();
   });
@@ -246,7 +246,7 @@ describe('the seat reads the page', () => {
     // The next page read, well inside one picture (one a second).
     await s.pass(200);
     expect(s.lists.at(-1)).toEqual([]);
-    expect(s.changes.at(-1)).toEqual({ kind: 'stopped', by: 'voice', name: AVERY });
+    expect(s.changes.at(-1)).toEqual({ kind: 'stopped', by: 'voice', notAllowed: 3, name: AVERY });
     // The same caption, still on screen and growing, does not stop again, nor stop an allow after it.
     s.allow.chat([{ author: AVERY, text: 'show my video' }]);
     s.page.captions = [{ id: 7, speaker: AVERY, text: 'stop show me now' }];
@@ -265,7 +265,7 @@ describe('the seat reads the page', () => {
     expect(s.allow.allowed()).toEqual(['p-a']);
     await s.pass(600);
     expect(s.allow.allowed()).toEqual([]);
-    expect(s.changes.at(-1)).toEqual({ kind: 'stopped', by: 'left', name: AVERY });
+    expect(s.changes.at(-1)).toEqual({ kind: 'stopped', by: 'left', notAllowed: 2, name: AVERY });
     // Back with the same participant id, and with a new one: not allowed either way.
     s.page.tiles = [...TILES];
     await s.pass(400);
@@ -349,9 +349,9 @@ describe('the receptionist confirms (S20.30, S20.31, S20.35)', () => {
     // room.allowed and room.stopped: who, when, chat or voice; the name only under untrusted.
     const room = h.conversation.filter((event) => event.type.startsWith('room.'));
     expect(room.map((event) => [event.type, event.data])).toEqual([
-      ['room.allowed', { by: 'chat' }],
-      ['room.allowed', { by: 'voice' }],
-      ['room.stopped', { by: 'voice' }],
+      ['room.allowed', { notAllowed: 2, via: 'chat' }],
+      ['room.allowed', { notAllowed: 1, via: 'voice' }],
+      ['room.stopped', { notAllowed: 2, via: 'voice' }],
     ]);
     expect(room.map((event) => (event.untrusted as { name?: unknown } | undefined)?.name)).toEqual([
       { text: AVERY, source: 'party', truncated: false },

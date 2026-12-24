@@ -135,6 +135,7 @@ export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: numb
 export interface MeetingRoomAllowChange {
   kind: 'allowed' | 'stopped';
   by: 'chat' | 'voice' | 'left';
+  notAllowed: number;
   name: string;
 }
 

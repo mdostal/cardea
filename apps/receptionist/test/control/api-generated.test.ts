@@ -115,7 +115,9 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   expect(EXCLUSIONS.map((e) => e.name)).toEqual([
     'dm.intake',
     'desk.intake',
+    'desk.screen.resolve',
     'init',
+    'setup.prepare',
     'start',
     'mcp',
     'token show',
@@ -133,7 +135,6 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'meetings.admit',
     'meetings.decline',
     'meetings.intro.approve',
-    'meetings.intro.decline',
     'meetings.capture.start',
     'meetings.leave',
     'meetings.open',

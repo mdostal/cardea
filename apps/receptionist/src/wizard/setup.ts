@@ -11,7 +11,6 @@ import { CALENDAR_CALCOM_ID } from '../adapters/calendar/calcom/index.js';
 import { CALENDAR_CALDAV_ID } from '../adapters/calendar/caldav/index.js';
 import { CALENDAR_CALENDLY_ID } from '../adapters/calendar/calendly/settings.js';
 import { CALENDAR_ICS_FEED_ID } from '../adapters/calendar/ics-feed/index.js';
-import { readAssistantsIfAny } from '../assistants/store.js';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import { withApprovalsStore } from '../control/approvals/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
@@ -30,6 +29,7 @@ import type {
   CalendarSetupNote,
   CreateResult,
   InitResult,
+  MadeRole,
   OperationServices,
   SetupRequest,
 } from '../operations/types.js';
@@ -56,7 +56,14 @@ import { settleBooking } from './booking-google.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { choiceWords } from './choice-words.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan, NO_ADAPTER } from './plan.js';
-import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
+import { readRolesOnFile } from './roles-on-file.js';
+import {
+  runWizard,
+  type SetupProgress,
+  type WizardApplyInput,
+  WizardCancelled,
+  type WizardPrompter,
+} from './runner.js';
 import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
 import {
@@ -103,6 +110,8 @@ interface SetupNotes {
   where?: string[];
   /** The calendar chosen away from the terminal, waiting for a person's approval (D41). */
   calendar?: CalendarSetupNote;
+  /** Every role this run made and who does it, the main one first (PANT-3395). */
+  made?: readonly MadeRole[];
 }
 
 function text(error: unknown): string {
@@ -248,8 +257,8 @@ async function runSetup(
   const result = await runWizard({
     registry: core.registry,
     scripted: true,
-    // The browser setup: its review lists each key still needed with the command that gives it.
-    keysLater: request.by.via === 'api',
+    // From the browser or an AI client: each key still needed is listed with the command that gives it.
+    keysLater: request.keysLater ?? request.by.via === 'api',
     answers: leftEmpty?.answers ?? request.answers,
     mnemosyneSpaces,
     ...(await rolesOption(home)),
@@ -315,6 +324,10 @@ async function runSetup(
     },
     verify: async () => {
       problems = await checkReceptionist(core, home, slug);
+      for (const one of (applied?.ok === true ? applied.made : undefined) ?? []) {
+        if (one.slug === slug) continue;
+        for (const problem of await checkReceptionist(core, home, one.slug)) problems.push(`${one.slug}: ${problem}`);
+      }
       return { ok: problems.length === 0, lines: problems };
     },
   });
@@ -332,6 +345,7 @@ async function runSetup(
       ...(phone === undefined ? {} : { phone }),
       ...(where.length === 0 ? {} : { where }),
       ...(calendar === undefined ? {} : { calendar }),
+      ...(applied.made === undefined ? {} : { made: applied.made }),
     },
   };
 }
@@ -343,7 +357,7 @@ function slugOf(answers: Answers): { ok: true; slug: Slug } | { ok: false; reaso
 /** The `init`, `receptionist.add` and `settings.wizard` functions of `ctx.services`, over the wizard's plan and apply. */
 export function createSetupServices(
   core: SetupCore,
-): Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'settingsWizard'> {
+): Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'receptionistProblem' | 'settingsWizard'> {
   return {
     settingsWizard: createSettingsWizard(core),
     async initInstance(home, request): Promise<InitResult> {
@@ -379,6 +393,26 @@ export function createSetupServices(
       if (!run.ok) return run;
       return { ok: true, slug: slug.slug, recovered: run.applied.recovered !== undefined, ...run.notes };
     },
+
+    async receptionistProblem(home, request): Promise<string | undefined> {
+      const slug = slugOf(request.answers);
+      if (!slug.ok) return slug.reason;
+      const problem = await addProblem(home, slug.slug);
+      if (problem !== undefined) return problem;
+      const mnemosyneSpaces = (await core.mnemosyneSpaces?.()) === true;
+      // The same questions the real run answers, with nothing applied at the end.
+      const result = await runWizard({
+        registry: core.registry,
+        scripted: true,
+        keysLater: request.keysLater ?? request.by.via === 'api',
+        answers: calendarLeftEmpty(core.registry, request, mnemosyneSpaces)?.answers ?? request.answers,
+        mnemosyneSpaces,
+        ...(await rolesOption(home)),
+        ...(request.secrets ? { secrets: request.secrets } : {}),
+        apply: async () => ({ ok: true }),
+      });
+      return result.ok ? undefined : result.reason;
+    },
   };
 }
 
@@ -408,8 +442,19 @@ export async function collectAnswers(opts: {
   scope?: CollectScope;
   /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
   mnemosyneSpaces?: () => Promise<boolean>;
+  /** Set at a real terminal: typed keys are checked live against their provider (PANT-3360). */
+  checkKeys?: typeof globalThis.fetch;
+  /** Where the answers are kept between runs, so setup left part way picks up at the same step (PANT-3360). */
+  progress?: SetupProgress;
 }): Promise<CollectedAnswers> {
   if (opts.scope?.wizard === 'capability') return collectCapability(opts, opts.scope);
+  const collected = await collectSetup(opts);
+  // Setup ended: kept progress is for a run that stopped part way, and a finished one starts afresh.
+  if (collected.ok) opts.progress?.clear();
+  return collected;
+}
+
+async function collectSetup(opts: Parameters<typeof collectAnswers>[0]): Promise<CollectedAnswers> {
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({
     registry: opts.registry,
@@ -419,6 +464,8 @@ export async function collectAnswers(opts: {
       ? {}
       : { takenSlugs: await takenSlugs(opts.scope.home), ...(await rolesOption(opts.scope.home)) }),
     mnemosyneSpaces: (await opts.mnemosyneSpaces?.()) === true,
+    ...(opts.checkKeys === undefined ? {} : { checkKeys: opts.checkKeys }),
+    ...(opts.progress === undefined ? {} : { progress: opts.progress }),
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;
@@ -530,7 +577,7 @@ async function takenSlugs(home: HomePath): Promise<string[]> {
 /** The assistants and pairings stored in `home`, so the role steps offer them; none when it cannot be read. */
 async function rolesOnFile(home: HomePath): Promise<RolesOnFile | undefined> {
   try {
-    return await readAssistantsIfAny(home);
+    return await readRolesOnFile(home);
   } catch {
     return undefined;
   }
@@ -550,7 +597,13 @@ const CAPABILITY_KEY = 'capability';
  * change at the review, which the returned `confirmed` records.
  */
 async function collectCapability(
-  opts: { registry: Registry; prompter: WizardPrompter; answers: Answers; mnemosyneSpaces?: () => Promise<boolean> },
+  opts: {
+    registry: Registry;
+    prompter: WizardPrompter;
+    answers: Answers;
+    mnemosyneSpaces?: () => Promise<boolean>;
+    checkKeys?: typeof globalThis.fetch;
+  },
   scope: CollectScope,
 ): Promise<CollectedAnswers> {
   const { [SLUG_KEY]: slugAnswer, [CAPABILITY_KEY]: named, ...rest } = opts.answers;
@@ -599,6 +652,7 @@ async function collectCapability(
     scripted: false,
     answers: rest,
     mnemosyneSpaces: (await opts.mnemosyneSpaces?.()) === true,
+    ...(opts.checkKeys === undefined ? {} : { checkKeys: opts.checkKeys }),
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;

@@ -13,6 +13,7 @@ import type { RoutedAdapterInstance } from '../../../contracts/public-routes.js'
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { checkReachable } from '../../../tunnel/check.js';
+import { recallGuide } from '../../provider-guides.js';
 import type { HostedBots } from './bots.js';
 import { type JoinerClock, realClock } from './clock.js';
 import { canSpeak, createMeetHostedJoiner, EVENTS_SUFFIX, type MeetHostedJoiner, ONLY_MEETINGS } from './joiner.js';
@@ -96,6 +97,7 @@ export function meetHostedDescriptor(
         receptionistOnly: true,
       },
     ],
+    guide: recallGuide,
     wizardSteps: [STEP],
     async doctor(ctx) {
       const held = await Promise.all(Object.values(HOSTED_SECRETS).map((name) => ctx.hasSecret(name)));

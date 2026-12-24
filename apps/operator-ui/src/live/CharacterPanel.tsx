@@ -41,7 +41,7 @@ function SourceLabel({ live }: { live: boolean }) {
  * The latest copy of the meeting camera while `camera` says there is one (s20-camera-mirror); undefined
  * otherwise. Held in state only: it is replaced by the next copy and never stored.
  */
-function useLiveCamera(sessionId: string | undefined, camera: boolean): string | undefined {
+function useLiveCamera(sessionId: string | undefined, camera: boolean, every: number): string | undefined {
   const { client } = useServices();
   const [frame, setFrame] = useState<string>();
   useEffect(() => {
@@ -60,14 +60,14 @@ function useLiveCamera(sessionId: string | undefined, camera: boolean): string |
         if (!signal.aborted) setFrame(undefined);
         return;
       }
-      timer = setTimeout(next, LIVE_CAMERA_POLL_MS);
+      timer = setTimeout(next, every);
     }
     void next();
     return () => {
       controller.abort();
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [client, sessionId, camera]);
+  }, [client, sessionId, camera, every]);
   return frame;
 }
 
@@ -76,6 +76,7 @@ export function CharacterPanel({
   state,
   sessionId,
   camera = null,
+  pollMs = LIVE_CAMERA_POLL_MS,
 }: {
   slug: string;
   state: string;
@@ -83,11 +84,13 @@ export function CharacterPanel({
   sessionId?: string;
   /** From the stream's `media.available`: whether the conversation has a camera copy now. */
   camera?: boolean | null;
+  /** How often the camera copy is asked for; the live view slows it under reduced motion. */
+  pollMs?: number;
 }) {
   const { client } = useServices();
   const [gallery, setGallery] = useState<Gallery>();
   const [images, setImages] = useState(new Map<string, string>());
-  const live = useLiveCamera(sessionId, camera === true);
+  const live = useLiveCamera(sessionId, camera === true, pollMs);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;

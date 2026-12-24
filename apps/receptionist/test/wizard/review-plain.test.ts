@@ -114,8 +114,9 @@ it('the review names no field by its key, and every key not set has its purpose 
     const label = keyLabel(value.field);
     const line = review.find((l) => l.startsWith(`${label.replace(/[?:]\s*$/, '')} (`) && l.endsWith(value.command));
     expect(line, value.field).toBeDefined();
-    expect(line).toContain('Setup finishes without it; until it is given, studio ');
-    expect(line).toContain('Type it in the terminal: cardea settings wizard studio ');
+    expect(line).toContain('Setup finishes without it; until it is given, ');
+
+    expect(line).toMatch(/Type it in the terminal: cardea (?:setup model$|settings wizard studio )/);
   }
   // The keys come first, with how many there are and where they are typed.
   expect(review[0]).toBe(`You can finish setup now and add keys later. Keys still needed: ${missing.length}.`);
@@ -124,11 +125,17 @@ it('the review names no field by its key, and every key not set has its purpose 
   expect(review[2]).toContain('Enter keys only when asked, never in the browser or as part of a command');
 
   // Answers are grouped under the choice that asked them, by label.
-  for (const heading of ['Your receptionist', 'Phone provider', 'Where it runs', 'Integrations']) {
+  for (const heading of [
+    'Assistants and roles',
+    'The AI model',
+    'Phone',
+    'Where it runs',
+    'Calendar and other tools',
+  ]) {
     expect(review).toContain(heading);
   }
   expect(review).toContain('How it is built: the recommended set');
-  expect(review).toContain('Name callers hear: Example Studio');
+  expect(review).toContain('Business or personal name: Example Studio');
   expect(review).toContain('Conversation model: Google Gemini');
   expect(review.join('\n')).not.toMatch(/: (full|plivo|search_and_buy|this-machine|cloudflared)$/m);
 });

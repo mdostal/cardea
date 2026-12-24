@@ -41,6 +41,14 @@ export const TYPE_PRESETS: Readonly<Record<TypeId, TypePreset>> = Object.freeze(
     level: 'responding',
     memory: null,
   },
+  // S13.18 (PANT-3241): takes the arrivals the install desk suspects. It never responds on its own; the
+  // desk drafts its one neutral question from fixed text and only the operator's own check clears anyone.
+  'cautious-screener': {
+    type: 'cautious-screener',
+    title: 'Screens suspected scams from the desk; only your own check clears a sender',
+    level: 'basic',
+    memory: DEFAULT_MEMORY_ADAPTER,
+  },
 });
 
 /** The type of a receptionist created without one, and of a home that predates settings. */

@@ -42,7 +42,7 @@ describe('calls.live.* (UI.49)', () => {
         api: true,
         mcp: false,
         why_not_cli_or_api: expect.any(String),
-        why_not_mcp: 'a live call is steered by a person; an AI client can be misled by caller text',
+        why_not_mcp: expect.stringContaining('a live call is steered by a person'),
       })),
     );
     const protectedOps = approvalRequiredList(operations).map((entry) => entry.operation);

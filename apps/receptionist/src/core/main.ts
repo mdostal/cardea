@@ -52,6 +52,7 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { pairedPresence } from '../assistants/presence.js';
+import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
@@ -130,6 +131,7 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -153,6 +155,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
+import { startBriefs } from './briefs.js';
 import { createCalendarBusy } from './calendar-busy.js';
 import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
@@ -358,6 +361,12 @@ export function instanceServices(
   });
   return {
     ...coreServices,
+    // Setting up by chat (PANT-3394): what lasts of it is in the registry, so any process of this home can hold it.
+    setupChat: createSetupChats({
+      registry: mechanism.registry,
+      env,
+      warn: (error, message) => logger?.warn({ err: error }, message),
+    }),
     receptionistStatus,
     rotateOperatorToken,
     ...createSetupServices({
@@ -1096,8 +1105,32 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     mechanism,
     home,
     receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    {
+      // The notes of a call reach the operator by themselves (PANT-3400): a push and a notice on their channels.
+      notesWritten(slug, callId, notes) {
+        void push.notifier.notify('notes', callId, slug);
+        const link =
+          operatorUrl === undefined
+            ? undefined
+            : `${operatorUrl.replace(/\/$/, '')}/ui/calls/${encodeURIComponent(callId)}`;
+        void notices?.tell(slug, notesNotice(notes, link));
+      },
+    },
   );
   // The notetaker adapter's signal (PANT-2763): asked only where the notes source says whether its bot is in.
+  const briefs = startBriefs(
+    home,
+    receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    operatorUrl,
+    (slug) =>
+      connected
+        ?.get(slug)
+        ?.running('operator_only')
+        .some((c) => typeof c.instance.notify === 'function')
+        ? notices
+        : undefined,
+    (slug) => logger.warn({ receptionist: slug }, 'booking research unavailable'),
+  );
   const notetakers = startNotetakerWatch({
     home,
     slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
@@ -1146,6 +1179,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           cardRetries.stop(),
           comparisons.stop(),
           notetakers.stop(),
+          briefs.stop(),
           dispatches.stop(),
         ]);
         await stopHooks();

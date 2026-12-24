@@ -117,6 +117,26 @@ Notes and the thread id are untrusted text.
 
 Headers: `x-cardea-timestamp` (seconds), `x-cardea-signature` (`v1=` + hex HMAC-SHA256 of `"<timestamp>.<body>"` with the secret), `x-cardea-delivery` (outcome id). Verify the signature over the raw body, reject a timestamp more than five minutes old, and treat `x-cardea-delivery` as an idempotency key. A non-2xx answer or a redirect is a failure: Cardea retries with a growing pause (up to eight attempts) and keeps outcomes in order. Text from the pipeline inside the body is under `untrusted`.
 
+## Action items of a call (PANT-3400)
+
+The action items of a call's notes (what was agreed, and each request and complaint in the words used) can be sent on to the same webhook, where a pipeline can make tickets of them: `cardea calls send-actions <id> [--slug <slug>] [--actions 0,2]`, the `calls.actions.send` operation, or **Send to dispatch** under the notes in the operator UI. It needs a webhook set as above and `read_sensitive`. It is one signed `POST`, with the same headers:
+
+```json
+{
+  "id": "call-actions-…",
+  "kind": "call.actions",
+  "at": "2026-12-23T10:00:00.000Z",
+  "receptionist": "front",
+  "call": "call-123",
+  "actions": [{ "index": 0, "kind": "request", "owner": "operator", "from": "cardea" }],
+  "untrusted": {
+    "actions": [{ "index": 0, "text": "Offer setup in the browser.", "owner_name": null, "words": "set it up in the browser", "said_by": "Caller (Alex)" }]
+  }
+}
+```
+
+`kind` is `request`, `complaint` or `agreed`; `from` is `circleback` for an item only the Circleback notes of the same call had. The `id` (and `x-cardea-delivery`) is the same for the same items of the same call, so a receiver that keys on it makes each ticket once. A failure is not retried: the command says so and the operator sends again.
+
 ## What builds on this
 
 - **Pipeline products (S13.12 and later)** read `outcomes.list --after <cursor>` or the webhook; they never need the receptionist's memory or contacts.

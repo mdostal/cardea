@@ -67,7 +67,7 @@ describe('a calendar link chosen in the browser', () => {
     );
     expect(document.body.textContent).not.toContain(LINK);
 
-    await user.click(screen.getByRole('button', { name: 'Create the receptionist' }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByText(/cardea approve ap-0003/)).toBeTruthy();
     expect(document.body.textContent).not.toContain(LINK);
 
@@ -103,7 +103,7 @@ describe('a calendar link chosen in the browser', () => {
     const box = await screen.findByRole('region', { name: 'Access value' });
     expect(within(box).getByText(/set up at the terminal later/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(await screen.findByRole('button', { name: 'Create the receptionist' }));
+    await user.click(await screen.findByRole('button', { name: 'Create' }));
     expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();
     expect(
       screen.getByText('calendar: not set up. Set it up at the terminal: cardea settings wizard front-desk calendar'),
