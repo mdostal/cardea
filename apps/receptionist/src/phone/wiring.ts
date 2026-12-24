@@ -2,7 +2,7 @@
 // (f5-settings-model) is not on `dev` yet, so the channel reaches settings only through
 // `PhoneSettingsPort` below: three reads, no write. The development launcher implements it over a
 // config file and the environment; the wizard story implements it over the settings documents.
-import type { Clock } from '@cardea/conversation';
+import type { Clock, ContactRef } from '@cardea/conversation';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { CarrierSpeechRuntime } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayLog, RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
@@ -16,8 +16,11 @@ export interface PhoneSettingsPort {
   publicBaseUrl(): Promise<string | undefined>;
   /** The receptionist's contact-id salt. */
   contactSalt(): Promise<string>;
-  /** The receptionist's screening setup: the greeting, and the forward targets with their numbers. */
-  screening(): Promise<ScreeningSetup>;
+  /**
+   * The receptionist's screening setup: the greeting, and the forward targets with their numbers. With the
+   * caller, it is the setup of the assistant that answers this call (PANT-3386).
+   */
+  screening(contact?: ContactRef): Promise<ScreeningSetup>;
 }
 
 export interface PhoneWiringDeps<R = CarrierSpeechRuntime> {
@@ -49,8 +52,8 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
     publicBaseUrl: () => settings.publicBaseUrl(),
     contactSalt: () => settings.contactSalt(),
     forwardTargets: forwardTargetsFrom(() => settings.screening()),
-    async openingLine(mode) {
-      const setup = await settings.screening();
+    async openingLine(mode, contact) {
+      const setup = await settings.screening(contact);
       if (mode === 'message_only') return forwardFailedLine(setup);
       return deps.greet === false ? undefined : setup.greeting;
     },

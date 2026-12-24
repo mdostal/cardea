@@ -252,8 +252,17 @@ export interface ReceptionistRuntime {
   readonly host: HostedConversationHost;
   /** The receptionist's contact-id salt. */
   readonly salt: string;
-  /** The screening setup as stored now: greeting, questions and the forward targets with their numbers. */
-  screening(): Promise<ScreeningSetup>;
+  /**
+   * The screening setup as stored now: greeting, questions and the forward targets with their numbers. With
+   * `call`, a mixed role makes (or reads back) that caller's pick first, so the carrier's first line names the
+   * assistant the call is recorded with (PANT-3386); without it, the role's own name.
+   */
+  screening(call?: { contactId: string }): Promise<ScreeningSetup>;
+  /**
+   * The assistant that answers this caller's call (PANT-3386): the same open pick `screening(call)` and the
+   * conversation read, so the speech voice follows it. Undefined when the role answers as its own receptionist.
+   */
+  assistantFor(call: { contactId: string }): Promise<string | undefined>;
   readonly recording: HostRecording;
   /** The operator's stop and start of a live session's recording. */
   readonly operatorRecording: RecordingAccess;
@@ -1135,9 +1144,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     return {
       host,
       salt,
-      async screening() {
-        lastConfig = await screening();
+      async screening(call) {
+        lastConfig = await screening(call);
         return lastConfig;
+      },
+      async assistantFor(call) {
+        return (await screening(call)).assistantPick?.assistant;
       },
       recording,
       operatorRecording,
