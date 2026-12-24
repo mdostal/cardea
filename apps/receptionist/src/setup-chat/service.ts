@@ -37,9 +37,13 @@ export interface SetupChats {
   start(home: HomePath, input: { fresh: boolean }): Promise<SetupChat>;
   /** The chat with this id, else the open one. */
   get(home: HomePath, id: string | undefined): Promise<SetupChat>;
+  /**
+   * One line of the person, and the reply. `llm` is the model of the conversation the line was heard in, such as a
+   * receptionist's on a call (PANT-3398); the install's own model when left out.
+   */
   say(
     home: HomePath,
-    input: { id: string | undefined; text: string },
+    input: { id: string | undefined; text: string; llm?: LlmAdapter },
   ): Promise<{ chat: SetupChat; failed?: LlmErrorKind }>;
   /** One change by hand. `frozen` are the parts Create already made or asked for. */
   edit(
@@ -158,7 +162,7 @@ export function createSetupChats(deps: SetupChatsDeps): SetupChats {
       });
     },
 
-    async say(home, { id, text: typed }) {
+    async say(home, { id, text: typed, llm: given }) {
       const chat = stillOpen(await get(home, id));
       if (busy.has(home)) throw new SetupChatError('The last message is still being answered. Wait for the reply.');
       if (chat.lines.length >= CHAT_LINES_MAX) {
@@ -175,16 +179,17 @@ export function createSetupChats(deps: SetupChatsDeps): SetupChats {
           }),
         };
       }
-      const choice = onlyWantsItDone(text) ? undefined : await installModel(home, deps.registry, deps.env);
-      if (choice === undefined && !onlyWantsItDone(text)) {
+      const choice =
+        onlyWantsItDone(text) || given !== undefined ? undefined : await installModel(home, deps.registry, deps.env);
+      if (choice === undefined && given === undefined && !onlyWantsItDone(text)) {
         throw new SetupChatError(
           `The chat needs a model before it can answer. Run ${SETUP_MODEL_COMMAND} at the terminal, or fill in the draft by hand.`,
         );
       }
       busy.add(home);
       try {
-        let llm = none;
-        if (choice !== undefined) {
+        let llm = given ?? none;
+        if (given === undefined && choice !== undefined) {
           try {
             llm = await openInstallModel(home, deps.registry, deps.env, choice);
           } catch (error) {
