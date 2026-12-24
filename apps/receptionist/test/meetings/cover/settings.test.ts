@@ -59,6 +59,7 @@ async function rig() {
   const approveCover = async () => {
     const asked = await call('settings.set', { slug: 'studio', key: 'meetings.cover.mode', value: 'cover' });
     const pending = (asked.data?.pending_approval as { id: string } | undefined)?.id;
+    if (pending === undefined) throw new Error('turning cover on did not create a pending approval');
     const done = await approvals.approve(pending, 'operator-example');
     expect(done.ok).toBe(true);
   };
