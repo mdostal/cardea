@@ -214,6 +214,29 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
     });
   });
 
+  // S20.82 (s20-flayr-link): a link stores a Flayr key at once (D112), so it is no operation; an MCP client that calls
+  // it is refused by the written exclusion, and status and unlink are the operations around it.
+  it('S20.82: an MCP client calling the Flayr link is refused by the written exclusion', async () => {
+    expect(operations.get('character.flayr.link')).toBeUndefined();
+    expect(EXCLUSIONS.find((e) => e.name === 'character.flayr.link')).toMatchObject({
+      cli: true,
+      api: false,
+      mcp: false,
+    });
+    expect(COMMAND_EXCLUSIONS.some((e) => e.command === 'character flayr link')).toBe(true);
+    const mcp = createMcpServer(
+      operations,
+      { home: join(tmpdir(), 'cardea-parity-stub') as HomePath, services: {} as never },
+      { scope: 'full' },
+    );
+    expect(mcp.operations.map((op) => op.name)).not.toContain('character.flayr.link');
+    const call = await mcp.callTool('character.flayr.link', {});
+    expect(call.isError).toBe(true);
+    expect(JSON.parse(call.content[0]?.text ?? '{}').error.code).toBe('unsupported_surface');
+    expect(operations.get('character.flayr.status')?.surfaces).toEqual({ cli: true, api: true, mcp: true });
+    expect(operations.get('character.flayr.unlink')?.class).toBe('approval_required');
+  });
+
   // S20 (s20-camera-mirror): the live camera is a route of the operator listener and no operation. It is
   // accepted because its exclusion is written down, on every surface, and for no other reason.
   it('the live camera, voice and room routes are no operations and have the written exclusion on every surface', async () => {
