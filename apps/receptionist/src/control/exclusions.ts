@@ -179,6 +179,17 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "the sound of a live conversation must not pass into a model or an MCP client's context",
   },
   {
+    // s20-room-picture: the operator UI shows it through GET /api/live/:session/room beside the camera route;
+    // it is a route, not an operation, on no surface.
+    name: 'calls.live.room',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a picture of a meeting room is kept in memory for the operator's live view only; it has no place in the operator API's JSON envelope or a terminal, and the operator listener's room route serves it behind the token and read_sensitive",
+    why_not_mcp: "a picture of the people in a live meeting must not pass into a model or an MCP client's context",
+  },
+  {
     name: 'receptionist.release',
     cli: false,
     api: true,

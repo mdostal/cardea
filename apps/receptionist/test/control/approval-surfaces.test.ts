@@ -2,12 +2,17 @@ import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { approvalRequiredList, createOperationRegistry } from '../../src/operations/registry.js';
 import type { OperationServices } from '../../src/operations/types.js';
+import { meetingsOf, type SettingsDocument } from '../../src/settings/schema.js';
+import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { settingsHome } from '../settings/helpers.js';
 
 const stubDeps = {
   home: '/tmp/cardea-surface-test' as HomePath,
@@ -235,7 +240,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | meetings.cover.mode=cover | sellers.* | speech.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | autonomy.<connection>=<a more autonomous mode>",
+          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | sellers.* | speech.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | autonomy.<connection>=<a more autonomous mode>",
         },
         {
           "operation": "settings.wizard",
@@ -362,5 +367,40 @@ describe('R0.18 approval-required surfaces', () => {
     });
     expect(directRes.json().error.code).toBe('unsupported_surface');
     await app.close();
+  });
+
+  it('S20.23: meetings.room_picture=ask over the API waits for `cardea approve`', async () => {
+    const h = await settingsHome();
+    const roomPicture = async () => meetingsOf((await h.stored('studio')).document as SettingsDocument).room_picture;
+    expect(await roomPicture()).toBe('off');
+    const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.service as never });
+    const app = createOperatorServer({
+      version: 'test',
+      host: '127.0.0.1',
+      port: 0,
+      logger: captureLogger().log,
+      api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+      control: createApiPlugin(operations, { home: h.home, services: h.service as never, approvals }),
+    });
+    await app.ready();
+    const set = await app.inject({
+      method: 'POST',
+      url: '/api/v1/operations/settings.set',
+      headers: bearer(TOKEN),
+      payload: { slug: 'studio', key: 'meetings.room_picture', value: 'ask' },
+    });
+    await app.close();
+    expect(set.statusCode, set.body).toBe(202);
+    const id = set.json().data.pending_approval.id as string;
+    expect(id).toEqual(expect.any(String));
+    expect(await roomPicture()).toBe('off');
+
+    const approved = await h.run(['approve', id], {
+      isTerminal: true,
+      ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
+      confirm: async () => true,
+    });
+    expect(approved.code, approved.err).toBe(0);
+    expect(await roomPicture()).toBe('ask');
   });
 });

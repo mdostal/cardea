@@ -423,6 +423,8 @@ export const MEETING_STANCE = STANCE_SETTINGS;
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
+/** Whether the seat sends the operator a picture of the meeting room (PANT-3375): never, or on the operator's ask. */
+export const ROOM_PICTURE = ['off', 'ask'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
@@ -576,6 +578,7 @@ const meetings = z.strictObject({
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
   wait_for_people: flag('meetings.wait_for_people').optional(),
+  room_picture: meetingChoice('room_picture', ROOM_PICTURE),
   networking: z
     .strictObject({
       intro_text: z
@@ -954,6 +957,8 @@ export interface MeetingSettings {
   few_entries_ok: boolean;
   greet_arrivals: boolean;
   wait_for_people: boolean;
+  /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
+  room_picture: (typeof ROOM_PICTURE)[number];
   /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
@@ -1024,6 +1029,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     few_entries_ok: stored.few_entries_ok ?? false,
     greet_arrivals: stored.greet_arrivals ?? true,
     wait_for_people: stored.wait_for_people ?? true,
+    room_picture: stored.room_picture ?? 'off',
     networking: {
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],

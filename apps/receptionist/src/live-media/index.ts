@@ -14,6 +14,9 @@
 // recording's header and the cluster in progress to decode at all, so only those are held, in memory,
 // up to `VOICE_BACKLOG_MAX_BYTES`, and dropped with the conversation. The voice route of the same
 // file is the only listener.
+// The room picture (s20-room-picture) follows the same rules. The page draws it only from the tiles it
+// may show (`adapters/channel/meet-browser/room-picture.ts`); a seat takes room pictures only when its
+// receptionist's `meetings.room_picture` is `ask`, and the room route is their only reader.
 import type { Clock } from '@cardea/conversation';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import type { SessionRef } from '../events/types.js';
@@ -27,6 +30,15 @@ export const CAMERA_COPY_FPS = 2;
 export const CAMERA_COPY_MAX_BYTES = 64 * 1024;
 /** Copies closer together than this are dropped: 2 fps with room for timer jitter. */
 const MIN_GAP_MS = Math.floor(1000 / CAMERA_COPY_FPS) - 100;
+
+/** The largest room picture: the meeting as a 640x360 grid of tiles and grey cards. */
+export const ROOM_PICTURE_WIDTH = 640;
+export const ROOM_PICTURE_HEIGHT = 360;
+/** At most one room picture a second reaches the module; faster ones are dropped. */
+export const ROOM_PICTURE_FPS = 1;
+/** A 640x360 JPEG at the page's quality is well under this; anything larger is not a room picture. */
+export const ROOM_PICTURE_MAX_BYTES = 192 * 1024;
+const ROOM_MIN_GAP_MS = Math.floor(1000 / ROOM_PICTURE_FPS) - 100;
 
 /** The voice route's type: what the meeting page's recorder makes. */
 export const VOICE_CONTENT_TYPE = 'audio/webm;codecs=opus';
@@ -52,6 +64,10 @@ export interface CameraFrame {
 export interface CameraSeat {
   /** Hands over a copy; refused (false) when it is not a small JPEG or comes too soon after the last. */
   frame(jpeg: Uint8Array): boolean;
+  /** Hands over a room picture; refused (false) when the seat takes none, or like a copy. */
+  room(jpeg: Uint8Array): boolean;
+  /** The seat was opened with `room`: the page should compose room pictures for it. */
+  readonly takesRoom: boolean;
   /** The seat has no camera any more: its conversation's frame is dropped. */
   close(): void;
 }
@@ -71,12 +87,17 @@ export interface VoiceListener {
 }
 
 export interface LiveMedia {
-  /** A seat of receptionist `scopeId` that draws the camera of the conversations of channel `channelId`. */
-  openSeat(scopeId: string, channelId: string): CameraSeat;
+  /**
+   * A seat of receptionist `scopeId` that draws the camera of the conversations of channel `channelId`.
+   * With `room`, set only when that receptionist's `meetings.room_picture` is `ask`, it takes room pictures too.
+   */
+  openSeat(scopeId: string, channelId: string, options?: { room?: boolean }): CameraSeat;
   /** A seat of receptionist `scopeId` that relays the voice of the conversations of channel `channelId`. */
   openVoice(scopeId: string, channelId: string): VoiceSeat;
   /** The latest frame of a live conversation and its receptionist; undefined when there is none. */
   camera(sessionId: string): { scopeId: string; frame: CameraFrame } | undefined;
+  /** The latest room picture of a live conversation and its receptionist; undefined when there is none. */
+  room(sessionId: string): { scopeId: string; frame: CameraFrame } | undefined;
   /**
    * The voice of a live conversation and its receptionist; undefined when it has none. `listen` starts
    * relaying (header first, then whole clusters) and returns the function that stops it.
@@ -137,6 +158,10 @@ interface Seat {
   sessionId?: string;
   frame?: CameraFrame;
   last?: number;
+  /** Whether a camera seat takes room pictures at all. */
+  readonly takesRoom?: boolean;
+  roomFrame?: CameraFrame;
+  roomLast?: number;
   voice?: VoiceRelay;
 }
 
@@ -255,7 +280,8 @@ export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock 
     queueMicrotask(() => {
       const ref = bus.session(sessionId);
       if (ref === undefined || !live.has(sessionId)) return;
-      const data = { camera: has(sessionId, 'camera'), room: false, voice: has(sessionId, 'voice') };
+      const room = [...seats].some((seat) => seat.takesRoom === true && seat.sessionId === sessionId);
+      const data = { camera: has(sessionId, 'camera'), room, voice: has(sessionId, 'voice') };
       const key = JSON.stringify(data);
       if (told.get(sessionId) === key) return;
       told.set(sessionId, key);
@@ -274,7 +300,22 @@ export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock 
   const release = (seat: Seat) => {
     delete seat.sessionId;
     delete seat.frame;
+    delete seat.roomFrame;
     if (seat.voice) endListeners(seat.voice);
+  };
+
+  /** A JPEG no larger than `width` by `height`, or undefined. */
+  const picture = (jpeg: Uint8Array, maxBytes: number, width: number, height: number) => {
+    if (jpeg.byteLength > maxBytes) return undefined;
+    const size = jpegSize(jpeg);
+    return size === undefined || size.width > width || size.height > height ? undefined : size;
+  };
+  const latest = (sessionId: string, of: (seat: Seat) => CameraFrame | undefined) => {
+    for (const seat of seats) {
+      const frame = of(seat);
+      if (seat.sessionId === sessionId && frame !== undefined) return { scopeId: seat.scopeId, frame };
+    }
+    return undefined;
   };
 
   const unsubscribe = bus.subscribeAll((event) => {
@@ -293,8 +334,8 @@ export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock 
     }
   });
 
-  const open = (kind: Seat['kind'], scopeId: string, channelId: string): Seat => {
-    const seat: Seat = { kind, scopeId, channelId, ...(kind === 'voice' ? { voice: newRelay() } : {}) };
+  const open = (kind: Seat['kind'], scopeId: string, channelId: string, takesRoom = false): Seat => {
+    const seat: Seat = { kind, scopeId, channelId, takesRoom, ...(kind === 'voice' ? { voice: newRelay() } : {}) };
     // A conversation of that channel may already be live: a meeting starts before its camera does.
     const waiting = [...live.values()].findLast(
       (ref) => ref.scopeId === scopeId && ref.channel.id === channelId && !has(ref.sessionId, kind),
@@ -312,18 +353,29 @@ export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock 
   };
 
   return {
-    openSeat(scopeId, channelId) {
-      const seat = open('camera', scopeId, channelId);
+    openSeat(scopeId, channelId, options) {
+      const takesRoom = options?.room === true;
+      const seat = open('camera', scopeId, channelId, takesRoom);
       return {
+        takesRoom,
         frame(jpeg) {
           if (!seats.has(seat) || seat.sessionId === undefined) return false;
-          if (jpeg.byteLength > CAMERA_COPY_MAX_BYTES) return false;
           const now = clock.now();
           if (seat.last !== undefined && now - seat.last < MIN_GAP_MS) return false;
-          const size = jpegSize(jpeg);
-          if (size === undefined || size.width > CAMERA_COPY_WIDTH || size.height > CAMERA_COPY_HEIGHT) return false;
+          const size = picture(jpeg, CAMERA_COPY_MAX_BYTES, CAMERA_COPY_WIDTH, CAMERA_COPY_HEIGHT);
+          if (size === undefined) return false;
           seat.last = now;
           seat.frame = { jpeg: Uint8Array.from(jpeg), ...size, at: now };
+          return true;
+        },
+        room(jpeg) {
+          if (!seat.takesRoom || !seats.has(seat) || seat.sessionId === undefined) return false;
+          const now = clock.now();
+          if (seat.roomLast !== undefined && now - seat.roomLast < ROOM_MIN_GAP_MS) return false;
+          const size = picture(jpeg, ROOM_PICTURE_MAX_BYTES, ROOM_PICTURE_WIDTH, ROOM_PICTURE_HEIGHT);
+          if (size === undefined) return false;
+          seat.roomLast = now;
+          seat.roomFrame = { jpeg: Uint8Array.from(jpeg), ...size, at: now };
           return true;
         },
         close: () => close(seat),
@@ -349,12 +401,10 @@ export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock 
       };
     },
     camera(sessionId) {
-      for (const seat of seats) {
-        if (seat.kind === 'camera' && seat.sessionId === sessionId && seat.frame !== undefined) {
-          return { scopeId: seat.scopeId, frame: seat.frame };
-        }
-      }
-      return undefined;
+      return latest(sessionId, (seat) => seat.frame);
+    },
+    room(sessionId) {
+      return latest(sessionId, (seat) => (seat.takesRoom ? seat.roomFrame : undefined));
     },
     voice(sessionId) {
       const seat = [...seats].find((one) => one.kind === 'voice' && one.sessionId === sessionId);

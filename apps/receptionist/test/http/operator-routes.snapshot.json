@@ -1,5 +1,6 @@
 [
   { "method": "GET", "url": "/api/live/:session/camera" },
+  { "method": "GET", "url": "/api/live/:session/room" },
   { "method": "GET", "url": "/api/live/:session/voice" },
   { "method": "GET", "url": "/api/v1/calls/:slug/:id/recording" },
   { "method": "GET", "url": "/api/v1/events/stream" },

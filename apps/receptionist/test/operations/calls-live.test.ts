@@ -31,9 +31,9 @@ describe('calls.live.* (UI.49)', () => {
       'calls.live.forward',
       'calls.live.end',
     ]);
-    // The camera picture and the voice (S20) are no operations at all; their exclusions are checked in
+    // The camera and room pictures and the voice (S20) are no operations at all; their exclusions are checked in
     // control/parity.test.ts.
-    const media = ['calls.live.camera', 'calls.live.voice'];
+    const media = ['calls.live.camera', 'calls.live.voice', 'calls.live.room'];
     const steering = EXCLUSIONS.filter((e) => e.name.startsWith('calls.live.') && !media.includes(e.name));
     expect(steering).toEqual(
       ['say', 'take', 'forward'].map((name) => ({

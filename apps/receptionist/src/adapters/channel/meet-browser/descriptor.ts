@@ -70,8 +70,11 @@ export interface MeetBrowserOptions {
   camera?: (scope: Scope, mode: MeetCameraMode) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   /** Optional hook that subscribes to `character.state` events for this receptionist. */
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
-  /** Optional hook that takes the operator's copy of the meeting camera, in memory (s20-camera-mirror). */
-  cameraCopy?: (scope: Scope) => GoogleMeetCameraCopy | undefined;
+  /**
+   * Optional hook that takes the operator's copy of the meeting camera, in memory (s20-camera-mirror), and
+   * the room picture too when the receptionist's `meetings.room_picture` is `ask` (s20-room-picture).
+   */
+  cameraCopy?: (scope: Scope) => Promise<GoogleMeetCameraCopy | undefined> | GoogleMeetCameraCopy | undefined;
   /** Optional hook that takes the operator's copy of the character's voice, in memory (s20-voice-listen). */
   voiceCopy?: (scope: Scope) => GoogleMeetVoiceCopy | undefined;
   /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */

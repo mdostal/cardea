@@ -24,6 +24,7 @@ import { meetingEars } from './ears.js';
 import { describeJoinError, type JoinErrorInfo, joinFailureOf } from './join-error.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
+import { createRoomAllow, type RoomAllow } from './room-allow.js';
 import { roomTracker } from './rooms.js';
 import { createEchoGuard } from './speech.js';
 
@@ -41,7 +42,7 @@ export interface GoogleMeetCameraOptions {
    * Where the operator's copy of the camera goes while the meeting lasts (s20-camera-mirror): the
    * receptionist's live media, in memory. Undefined leaves the page without the bridge.
    */
-  openCameraCopy?: () => GoogleMeetCameraCopy | undefined;
+  openCameraCopy?: () => Promise<GoogleMeetCameraCopy | undefined> | GoogleMeetCameraCopy | undefined;
   /**
    * Where the operator's copy of the character's voice goes while the meeting lasts (s20-voice-listen):
    * the receptionist's live media, in memory. Undefined leaves the page without the bridge.
@@ -58,6 +59,9 @@ export interface GoogleMeetVoiceCopy {
 /** One meeting's feed of camera copies; closed when the seat leaves. */
 export interface GoogleMeetCameraCopy {
   frame(jpeg: Uint8Array): unknown;
+  /** Set when `meetings.room_picture` is `ask` (s20-room-picture): the page composes the room picture. */
+  readonly takesRoom?: boolean;
+  room?(jpeg: Uint8Array): unknown;
   close(): void;
 }
 
@@ -111,6 +115,8 @@ export function mediaFor(
   stt?: StreamingStt | 'realtime',
   configured = false,
   initialCount?: number,
+  /** Who may be shown in the room picture (s20-guest-allow); only when the seat takes room pictures. */
+  allow?: RoomAllow,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const counters = new Set<(others: number) => void>();
@@ -179,6 +185,7 @@ export function mediaFor(
         theirs.clear();
         people = undefined;
         roster = undefined;
+        allow?.clear();
         await page.ensureCaptions().catch(() => {});
       }
       moved(signal);
@@ -219,7 +226,13 @@ export function mediaFor(
         people = count;
         for (const cb of counters) cb(people - 1);
       }
-      ears.captions(read(sample.captions, clock.now()));
+      // Allowing and stopping are matched in fixed code before anything else reads the captions: a stop
+      // acts on the caption still being written, an allow only on a finished line (s20-guest-allow).
+      allow?.present(sample.tiles);
+      allow?.captionRows(sample.captions);
+      const said = read(sample.captions, clock.now());
+      allow?.speech(said);
+      ears.captions(said);
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
         if (listening && sample.unreadable && !unreadable) report({ fallback: 'no_utterance' });
@@ -318,6 +331,7 @@ export function mediaFor(
     onHearing(cb) {
       hearingListeners.add(cb);
     },
+    ...(allow ? { onRoomAllow: (cb: Parameters<RoomAllow['onChange']>[0]) => void allow.onChange(cb) } : {}),
     async sendChat(text) {
       if (left.aborted) throw new Error('Meet chat unavailable');
       await chat(text);
@@ -472,10 +486,16 @@ export function googleMeet(
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
       page = meetPage(tab, !!stt && !heardBy);
-      cameraCopy = camera ? cameraOpts?.openCameraCopy?.() : undefined;
+      cameraCopy = camera ? await cameraOpts?.openCameraCopy?.() : undefined;
+      if (left.signal.aborted) {
+        cameraCopy?.close();
+        cameraCopy = undefined;
+        return stopped;
+      }
       const copies = cameraCopy;
       voiceCopy = cameraOpts?.openVoiceCopy?.();
       const voiceCopies = voiceCopy;
+      const pictures = copies?.takesRoom === true ? copies.room?.bind(copies) : undefined;
       // Drop invitation query parameters including account selectors and redirect targets.
       const refusal = await page.enter(
         url.origin + url.pathname,
@@ -485,6 +505,7 @@ export function googleMeet(
         heardBy && liveKit ? { client: liveKit.client } : undefined,
         copies && ((jpeg) => void copies.frame(jpeg)),
         voiceCopies && ((bytes) => void voiceCopies.chunk(bytes)),
+        pictures && ((jpeg) => void pictures(jpeg)),
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
@@ -501,9 +522,25 @@ export function googleMeet(
         let timer = clock.setTimeout(poll, 0);
         left.signal.addEventListener('abort', () => clock.clearTimeout(timer), { once: true });
       }
+      // Who may be shown in the room picture: nobody, until each person allows their own video.
+      const allow = pictures ? createRoomAllow() : undefined;
+      if (allow) {
+        const joinedPage = page;
+        allow.onList((ids) => {
+          if (!left.signal.aborted) void joinedPage.setRoomAllowed(ids);
+        });
+      }
       const onChat = cameraOpts?.onChat;
-      if (onChat) {
-        const read = panelReader(tab, url.pathname.split('/')[1] ?? '', (lines) => onChat(meetingId, lines), true);
+      if (onChat || allow) {
+        const read = panelReader(
+          tab,
+          url.pathname.split('/')[1] ?? '',
+          async (lines) => {
+            allow?.chat(lines);
+            await onChat?.(meetingId, lines);
+          },
+          true,
+        );
         // A failed chat read or store must never interrupt the caption loop.
         const poll = async () => {
           await read(left.signal).catch(() => {});
@@ -551,6 +588,7 @@ export function googleMeet(
         heardBy ? undefined : stt,
         !heardBy && unavailable,
         initialCount,
+        allow,
       );
       const media: MeetingMedia = heardBy ? liveKitMedia(text, heardBy) : text;
       if (bed !== undefined && !left.signal.aborted) {

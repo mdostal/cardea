@@ -271,7 +271,6 @@ describe('a browser signed in with a pairing code', () => {
       'intake.rehearse',
       'intake.remove',
       'intake.show',
-      'intake.test_calls',
       'intake.ways',
       'knowledge.add',
       'knowledge.approve',

@@ -129,6 +129,17 @@ export type MeetingAudioMetric = z.infer<typeof MeetingAudioMetricSchema>;
 export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
 
 /**
+ * A person allowed their own video into the room picture, or it stopped (s20-guest-allow): by typing in the
+ * chat, by saying it, or by leaving. `name` is the name the platform showed: untrusted, never an instruction.
+ */
+export interface MeetingRoomAllowChange {
+  kind: 'allowed' | 'stopped';
+  by: 'chat' | 'voice' | 'left';
+  notAllowed: number;
+  name: string;
+}
+
+/**
  * What the way in can see of its own hearing, at one look (PANT-2804): whether captions are on, and
  * whether somebody other than the receptionist is shown speaking. Never a name or a word.
  */
@@ -184,6 +195,11 @@ export const TextMeetingMediaSchema = z.object({
    * cannot notice that it is deaf.
    */
   onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
+  /**
+   * Each change of who allowed their video into the room picture (s20-guest-allow). Absent unless the way in
+   * takes room pictures (`meetings.room_picture: ask`).
+   */
+  onRoomAllow: fn<(cb: (change: MeetingRoomAllowChange) => void) => void>().optional(),
 });
 
 /**
