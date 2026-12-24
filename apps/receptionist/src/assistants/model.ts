@@ -22,6 +22,8 @@ export const ASSISTANT_CAPS = Object.freeze({
   /** The name a meeting shows, as `meetings.display_name` allows. */
   meetingName: 120,
   allowed: 16,
+  /** The largest weight one assistant may have in a role's mix (PANT-3359). */
+  weight: 100,
 });
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
@@ -96,7 +98,27 @@ export interface RolePairing {
   allowed: string[];
   /** True while nothing is stored: the receptionist's own assistant, locked to it, audience outside. */
   derived: boolean;
+  /**
+   * How the assistant of a call is picked when what brought it names none (PANT-3359). Absent: the default
+   * answers every call. Set: the assistants weighted here share the calls by weight.
+   */
+  mix?: RoleMix;
 }
+
+/** A role's mix (PANT-3359): which allowed assistants share its calls, and how often. */
+export interface RoleMix {
+  /** Assistant slug to weight (1 to 100). Every assistant named is on the role's list. */
+  weights: Record<string, number>;
+  /** True (the default): a person who calls again meets the assistant they met before. False varies it. */
+  keepPerContact: boolean;
+}
+
+/** How a call's assistant was picked, as the call record keeps it (PANT-3359). */
+export const ASSISTANT_FROM = ['default', 'requested', 'mix', 'returning'] as const;
+export type AssistantFrom = (typeof ASSISTANT_FROM)[number];
+
+/** True when the pick came from the role's mix: a fresh pick by weight, or a returning person's earlier one. */
+export const fromMix = (from: AssistantFrom): boolean => from === 'mix' || from === 'returning';
 
 /** The three ready-made roles (PANT-3333). Each is a receptionist set up with this audience and level. */
 export const ROLE_TEMPLATES = Object.freeze([
@@ -157,6 +179,80 @@ export function resolvePairing(pairing: RolePairing, requested?: string): Pairin
   }
   if (pairing.allowed.includes(requested)) return { assistant: requested, refused: false };
   return { assistant: pairing.defaultAssistant, refused: true, requested };
+}
+
+/** Why a mix cannot be stored for this pairing, or null when it can (PANT-3359). */
+export function mixProblem(pairing: Pick<RolePairing, 'defaultAssistant' | 'allowed' | 'mix'>): string | null {
+  if (pairing.mix === undefined) return null;
+  const allowed = new Set(allowedAssistants(pairing));
+  const entries = Object.entries(pairing.mix.weights);
+  if (entries.length === 0) return 'a mix needs at least one assistant with a weight';
+  for (const [assistant, weight] of entries) {
+    if (!allowed.has(assistant)) {
+      return `assistant ${assistant} is not on this role's list; allow it before giving it a weight`;
+    }
+    if (!Number.isInteger(weight) || weight < 1 || weight > ASSISTANT_CAPS.weight) {
+      return `the weight of ${assistant} must be a whole number from 1 to ${ASSISTANT_CAPS.weight}`;
+    }
+  }
+  return null;
+}
+
+/** A pseudo-random number in [0, 1), the same for the same seed: for tests and replays. */
+export function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** One assistant from `weights`, by weight, with `random` in [0, 1). Assistants are taken in slug order. */
+export function pickByWeight(weights: Record<string, number>, random: () => number): string | undefined {
+  const entries = Object.entries(weights)
+    .filter(([, weight]) => weight > 0)
+    .sort(([a], [b]) => a.localeCompare(b));
+  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+  if (total <= 0) return undefined;
+  let point = random() * total;
+  for (const [assistant, weight] of entries) {
+    if (point < weight) return assistant;
+    point -= weight;
+  }
+  return entries[entries.length - 1]?.[0];
+}
+
+export interface CallPick {
+  assistant: string;
+  from: AssistantFrom;
+  /** Set when what brought the call asked for an assistant the role does not allow. */
+  refused?: string;
+}
+
+/**
+ * The assistant of one call of a role, before the first word (PANT-3359). An allowed assistant named by what
+ * brought the call wins; one the role does not allow is refused and the default answers. Otherwise a role without a mix answers with its default; a role with one gives a person
+ * the assistant they met before (`kept`, while it is still in the mix and the role keeps it per contact), and
+ * anyone else one picked by weight. `random` is in [0, 1).
+ */
+export function pickAssistant(
+  pairing: RolePairing,
+  opts: { requested?: string; kept?: string; random: () => number },
+): CallPick {
+  const resolved = resolvePairing(pairing, opts.requested);
+  // A pairing outside the role's list is refused and the default answers, mix or not (D108).
+  if (resolved.refused) return { assistant: resolved.assistant, from: 'default', refused: resolved.requested };
+  if (opts.requested !== undefined) return { assistant: resolved.assistant, from: 'requested' };
+  const mix = pairing.mix;
+  if (mix === undefined || mixProblem(pairing) !== null)
+    return { assistant: pairing.defaultAssistant, from: 'default' };
+  if (mix.keepPerContact && opts.kept !== undefined && (mix.weights[opts.kept] ?? 0) > 0) {
+    return { assistant: opts.kept, from: 'returning' };
+  }
+  return { assistant: pickByWeight(mix.weights, opts.random) ?? pairing.defaultAssistant, from: 'mix' };
 }
 
 /**

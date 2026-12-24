@@ -59,6 +59,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0010_desk_intake.sql',
       '0011_assistants.sql',
       '0012_assistant_presence.sql',
+      '0014_role_mix.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
@@ -155,6 +156,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0051',
       '0052',
       '0053',
+      '0056',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));

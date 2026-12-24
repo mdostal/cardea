@@ -53,6 +53,11 @@ export interface CallFacts {
   audioLeadMs?: number;
   /** The meeting the conversation was held in, and why the receptionist left it. */
   meeting?: { id: string; leaveReason: LeaveReason };
+  /**
+   * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
+   * pick is closed when the call is recorded, so that person's next call is a new one.
+   */
+  assistant?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning'; contactId: string };
   turns: readonly StoredTurn[];
 }
 
@@ -193,6 +198,15 @@ export async function recordCall(
         facts.meeting.leaveReason,
         call.callId,
       ]);
+    }
+    // Columns of migration 0056; null for a call that wore no stored assistant.
+    if (facts.assistant !== undefined) {
+      await tx.run('update calls set assistant = ?, assistant_from = ? where id = ?', [
+        facts.assistant.assistant,
+        facts.assistant.from,
+        call.callId,
+      ]);
+      await tx.run('update assistant_picks set open = 0 where contact_id = ?', [facts.assistant.contactId]);
     }
     for (const turn of turns) {
       await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [

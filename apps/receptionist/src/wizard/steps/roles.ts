@@ -93,6 +93,7 @@ export function assistantStep(): CoreWizardStep {
     help: [
       'An assistant is who answers: the name callers hear and a manner. A role is what is answered: the audience, the knowledge and the rules.',
       'One each keeps every role locked to its own assistant. One for all roles lets the same assistant answer each role you set up; the walls between roles stay where they are.',
+      'Several assistants can share one role later, mixed by weight and compared: `cardea roles assign <role> --pick mix`, then `cardea assistants compare`.',
     ].join('\n'),
     fields: [
       {

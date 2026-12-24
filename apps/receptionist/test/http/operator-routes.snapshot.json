@@ -10,6 +10,7 @@
   { "method": "POST", "url": "/api/v1/operations/adapters.list" },
   { "method": "POST", "url": "/api/v1/operations/adapters.show" },
   { "method": "POST", "url": "/api/v1/operations/approvals.list" },
+  { "method": "POST", "url": "/api/v1/operations/assistants.compare" },
   { "method": "POST", "url": "/api/v1/operations/assistants.list" },
   { "method": "POST", "url": "/api/v1/operations/assistants.remove" },
   { "method": "POST", "url": "/api/v1/operations/assistants.set" },

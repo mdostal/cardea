@@ -131,6 +131,11 @@ export interface ScreeningConfig {
    * `receptionistName`. A name only; what may be said and done is the role's.
    */
   assistantName?: string;
+  /**
+   * Which assistant answers this call and how it was picked (PANT-3359): the default, named by what brought the
+   * call, by weight from the role's mix, or the one this person met before. Kept on the call record.
+   */
+  assistantPick?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning' };
   persona?: ReceptionistPersona;
   /** Character persona imported from `<home>/receptionists/<slug>/character/`; receptionist's own role and tone win. */
   characterPersona?: CharacterPersonaConfig;

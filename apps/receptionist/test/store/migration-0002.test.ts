@@ -130,10 +130,12 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0051',
       '0052',
       '0053',
+      '0056',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
       'adapter_kv',
+      'assistant_picks',
       'audit_log',
       'booking_requests',
       'call_comparisons',
@@ -294,6 +296,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0010_desk_intake.sql',
       '0011_assistants.sql',
       '0012_assistant_presence.sql',
+      '0014_role_mix.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
