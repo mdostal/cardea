@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import type { ResolverChoice, Secret } from '@cardea/conversation';
 import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
-import { pairedPresence } from '../assistants/presence.js';
+import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import type { HomePath } from '../home/resolve.js';
 import { stripControl } from '../screening/config.js';
 import { containedReceptionistDir, parseSlug } from '../store/slug.js';
@@ -107,6 +107,33 @@ export function withCharacterVoice<
     const voice = paired === undefined ? readInstalledCharacter(home, parsed.slug)?.manifest.voice : paired.voice;
     return applyCharacterVoiceToTtsChoice(base, voice);
   }) as TChoose;
+}
+
+/** The scope of one assistant's voice on one role (PANT-3386): a resolver key, never a receptionist slug. */
+export function assistantVoiceScope(role: string, assistant: string): string {
+  return JSON.stringify([role, assistant]);
+}
+
+/** The role of an `assistantVoiceScope`, whose own settings and secrets the voice uses. */
+export function roleOfVoiceScope(scopeId: string): string {
+  return (JSON.parse(scopeId) as [string, string])[0];
+}
+
+/**
+ * The `tts` choice of a role spoken in one assistant's voice (PANT-3386): a mixed role whose call picked an
+ * assistant other than its default speaks that call with the picked one's voice. Scope ids are
+ * `assistantVoiceScope`; an assistant the role does not allow, or one without a voice, keeps the role's choice.
+ */
+export function assistantVoiceChoose<
+  TChoose extends (scopeId: string, capability: string) => ResolverChoice | null | Promise<ResolverChoice | null>,
+>(home: HomePath, inner: TChoose): (scopeId: string, capability: string) => Promise<ResolverChoice | null> {
+  return async (scopeId, capability) => {
+    if (capability !== 'tts') return null;
+    const [role, assistant] = JSON.parse(scopeId) as [string, string];
+    const base = await inner(role, capability);
+    const presence = await assistantPresence(home, role, assistant);
+    return applyCharacterVoiceToTtsChoice(base, presence?.voice);
+  };
 }
 
 /** Resolved voice settings for the joinly meeting bot (`--tts google --tts-arg ...`). */

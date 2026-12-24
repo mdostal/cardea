@@ -12,7 +12,7 @@ import { type InstalledCharacter, readInstalledCharacter } from '../character/st
 import type { HomePath } from '../home/resolve.js';
 import { INSTANCE_DB } from '../store/system-store.js';
 import type { Assistant } from './model.js';
-import { assistantForCall } from './store.js';
+import { assistantForCall, readRole } from './store.js';
 
 export interface AssistantPresence {
   /** The assistant's slug. */
@@ -59,6 +59,21 @@ export async function pairedPresence(
   const paired = await assistantForCall(home, role, requested);
   if (paired === undefined) return undefined;
   return presenceOf(paired.assistant, (slug) => readInstalledCharacter(home, slug));
+}
+
+/**
+ * The presence of one named assistant when it answers for `role` (PANT-3386): the assistant a mixed role
+ * picked for a call. Undefined when the role does not allow it, or it is the role's own derived assistant.
+ */
+export async function assistantPresence(
+  home: HomePath,
+  role: string,
+  assistant: string,
+): Promise<AssistantPresence | undefined> {
+  if (!existsSync(join(home, INSTANCE_DB))) return undefined;
+  const found = (await readRole(home, role))?.assistants.find((a) => a.slug === assistant);
+  if (found === undefined || (found.derived && found.slug === role)) return undefined;
+  return presenceOf(found, (slug) => readInstalledCharacter(home, slug));
 }
 
 /** The names a role goes by in a meeting: the one it speaks by, and the one shown when it is not the default. */
