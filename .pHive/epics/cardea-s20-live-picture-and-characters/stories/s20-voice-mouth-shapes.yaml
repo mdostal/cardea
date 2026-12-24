@@ -1,0 +1,39 @@
+id: s20-voice-mouth-shapes
+epic: cardea-s20-live-picture-and-characters
+title: 'The live face reads mouth shapes from the voice itself, with gaze and natural expression changes'
+status: done
+proof:
+- apps/receptionist/test/character/live-face-voice.test.ts
+- apps/receptionist/test/character/live-face.test.ts
+- apps/receptionist/test/adapters/meet-browser-camera.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S20-W2
+ticket: PANT-3422
+description: |
+  WHAT. The Meet camera's live face (`apps/receptionist/src/character/live-face/`) reads the played voice's PCM and picks aa / ih / ou / ee / oh / closed mouth shapes, blends expressions, moves gaze and blinks at phrase ends, all from a seed.
+  WHY. A mouth driven only by loudness opens and closes; reading the vowels makes the character visibly say the words.
+
+  IN SCOPE.
+  - `live-face/voice.ts`: a dependency-free analyser (pitch by autocorrelation, formants from an LPC envelope); silence closes the mouth within 80 ms; breath and noise do not chatter.
+  - `driver.ts`: eases shapes, blends expressions over 200-400 ms, adds gaze saccades and phrase-end blinks; the same seed gives the same poses.
+  - Shapes bind to VRM 1.0 and 0.x presets, VRoid, VRChat, ARKit and OpenXR names; a jaw-only model keeps its jaw controls.
+  - `meet-page.ts` feeds the driver every 33 ms; the camera frame budget and fallback to stills are unchanged.
+
+  OUT OF SCOPE. Speaker normalisation and eye-bone gaze (follow-ups named in the reuse brief).
+
+  Story written after merge (PR #546 merged without one); recorded with PANT-3421's pull request so `story-status` passes.
+acceptance_criteria:
+- 'Synthetic vowels pick the right shape at 48/24/16 kHz and two pitches; silence closes the mouth within 80 ms; noise does not chatter. Test: `apps/receptionist/test/character/live-face-voice.test.ts`'
+- 'Expressions blend in 200-400 ms and a recorded sequence gives the same poses with the same seed. Test: `apps/receptionist/test/character/live-face-voice.test.ts`'
+- 'Existing live-face and camera tests still pass. Test: `apps/receptionist/test/character/live-face.test.ts`, `apps/receptionist/test/adapters/meet-browser-camera.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/character/live-face/voice.ts
+  - apps/receptionist/src/character/live-face/driver.ts
+  - apps/receptionist/src/character/live-face/controls.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+references:
+- docs/research/live-face.md
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
