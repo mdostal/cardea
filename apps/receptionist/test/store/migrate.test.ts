@@ -62,6 +62,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0013_line_assistants.sql',
       '0014_desk_screening.sql',
       '0015_role_mix.sql',
+      '0016_desk_mail_calls.sql',
       '0020_setup_chats.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');

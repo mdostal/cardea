@@ -38,12 +38,26 @@ export function registerCommands(program: Command): void {
   });
   const connection = desk
     .command('connection')
-    .description("This install's one shared LinkedIn connection; enrolling it asks for its signing key here.");
-  registerOperationCommand(connection, deskConnectionShowOperation, { name: 'show' });
+    .description(
+      "This install's shared connections: one LinkedIn connection (enrolling it asks for its signing key here) and one call line.",
+    );
+  const provider = {
+    flags: '--provider <provider>',
+    field: 'provider',
+    description: 'linkedin (the default) or call',
+  };
+  registerOperationCommand(connection, deskConnectionShowOperation, { name: 'show', options: [provider] });
   registerOperationCommand(connection, deskConnectionConfigureOperation, {
     name: 'configure',
     arguments: [{ name: 'mode', field: 'mode', description: 'connect or disconnect' }],
-    options: [{ flags: '--account <label>', field: 'account', description: 'your own label for the LinkedIn account' }],
+    options: [
+      {
+        flags: '--account <label>',
+        field: 'account',
+        description: 'your own label for the LinkedIn account, or the receptionist whose number is the call line',
+      },
+      provider,
+    ],
   });
   registerOperationCommand(desk, deskPasteOperation, {
     name: 'paste',
