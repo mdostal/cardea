@@ -88,7 +88,7 @@ it('runs a new phone desk through the built CLI', async () => {
   await step('phone wizard', async () => {
     await terminal(env, 'setup', {
       'Name callers hear': 'Studio',
-      'What it is for, in one line': 'Design consulting',
+      'Private note to tell this job apart (optional)': 'Design consulting',
       Type: down,
       // Enter skips the phone section, the first one asked; this person sets it up (PANT-3162). With a phone,
       // Enter then sets up "Where it runs".
@@ -100,7 +100,7 @@ it('runs a new phone desk through the built CLI', async () => {
       'Area code': '415',
       // Suggested with a phone; this machine has no service manager to start it.
       'Start Cardea when this computer turns on?': 'n',
-      'Where the model runs': down,
+      'Where the model runs': '\x1b[A',
       'Endpoint address': `\x15${model.url}/v1`,
       'Who should be put through (separate with ";")': 'Has a project starting within three months',
       'Number to forward to (empty: messages only)': forward,

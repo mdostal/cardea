@@ -75,7 +75,7 @@ describe('the short name from the name callers hear (PANT-2741)', () => {
     const prompter = scriptedPrompter({ brand: 'Example Tax Desk', ...RECORD });
     const result = await runWizard({ registry: testRegistry(), scripted: false, prompter, apply: spy.apply });
     expect(result.ok).toBe(true);
-    expect(prompter.asked.slice(0, 3)).toEqual(['brand', 'slug', 'blurb']);
+    expect(prompter.asked.slice(0, 3)).toEqual(['brand', 'slug', 'assistant.mode']);
     expect(spy.calls[0]?.answers).toMatchObject({ brand: 'Example Tax Desk', slug: 'example-tax-desk' });
   });
 

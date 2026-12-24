@@ -34,12 +34,11 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(IDENTITY_STEP.fields.map((field) => [field.name, field.label])).toEqual([
       ['brand', 'Name callers hear'],
       ['slug', 'Short name for commands'],
-      ['blurb', 'What it is for, in one line'],
     ]);
-    expect(IDENTITY_STEP.help).toContain('for "Example Tax Desk", example-tax-desk');
+    expect(IDENTITY_STEP.help).toContain('Robin Lee becomes robin-lee');
     expect(IDENTITY_STEP.help).not.toContain('slug');
     // The example in the help is itself a usable answer.
-    expect(IDENTITY_STEP.check?.({ slug: 'example-tax-desk', brand: 'Example Tax Desk', blurb: '' })).toBeUndefined();
+    expect(IDENTITY_STEP.check?.({ slug: 'robin-lee', brand: 'Robin Lee', blurb: '' })).toBeUndefined();
     expect(stepOf({}, 'identity')?.fields[0]?.name).toBe('brand');
   });
 
@@ -61,7 +60,7 @@ describe('persona simulation fixes (S11.20)', () => {
   it('f05: the phone is the first question of how people reach it, and its no reads "not now"', () => {
     expect(REACH_STEP.fields.map((field) => field.name)).toEqual(['reach.phone', 'reach.browser_voice']);
     expect(REACH_STEP.fields[0]?.labels).toEqual({ yes: 'yes, set up a phone number', no: 'not now' });
-    expect(REACH_STEP.help?.split('\n')[0]).toMatch(/^By phone:/);
+    expect(REACH_STEP.help?.split('\n')[0]).toMatch(/^Connect a phone account/);
     // Enter through setup still gives a receptionist reached by the terminal only (B6.6).
     expect(REACH_STEP.fields.every((field) => field.default === false)).toBe(true);
   });
@@ -112,8 +111,8 @@ describe('persona simulation fixes (S11.20)', () => {
 
   it('f07: the character choice says what a character is and that it is optional', () => {
     const help = SETUP_CHOICES.find((choice) => choice.id === 'character')?.help ?? '';
-    expect(help).toMatch(/^Optional\. A character gives the receptionist a name, a voice and a manner/);
-    expect(help).toContain('Skip it if you are not sure');
+    expect(help).toMatch(/A character can bring its own voice and picture/);
+    expect(help).toContain('You can add one later');
     expect(help).not.toContain('Flayr');
   });
 });

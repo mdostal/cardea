@@ -224,7 +224,7 @@ export const SHORT_NAME_HELP =
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
   title: 'Your receptionist',
-  help: 'Give your assistant a name, such as Robin. Cardea suggests a short name for commands and folders. You can change it.',
+  help: 'Give your assistant a name, such as Robin. Cardea suggests a short name for commands and folders. For example, Robin Lee becomes robin-lee. You can change it.',
   fields: [
     { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
     {
