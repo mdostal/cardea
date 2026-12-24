@@ -232,14 +232,25 @@ export function createFaceDriver(seed = 1): FaceDriver {
         roll: blend(from.roll, goal.roll),
       };
 
-      // The mouth: the voice's shapes when a reading is fresh, otherwise the loudness opening the jaw.
+      // The mouth: the voice's shapes when a reading is fresh, otherwise the loudness opening the jaw. Both
+      // ways fill both sets of mouth controls; the model's payload keeps the shapes when it can make them,
+      // or jawOpen, mouthRound and mouthWide when it cannot.
       const fromVoice = voice !== undefined && now - voiceAt <= VOICE_STALE_MS * 2;
-      for (const shape of SHAPES) weights[shape] = shapes[shape] ?? 0;
       const level = fromVoice ? 0 : Math.min(loudness * 1.4, 1);
       jaw = approach(jaw, level, dt, level > jaw ? 45 : 90);
-      weights.jawOpen = jaw * 0.85;
-      weights.mouthRound = 0;
-      weights.mouthWide = 0;
+      const aa = shapes.aa ?? 0;
+      const ih = shapes.ih ?? 0;
+      const ou = shapes.ou ?? 0;
+      const ee = shapes.ee ?? 0;
+      const oh = shapes.oh ?? 0;
+      weights.aa = Math.min(1, aa + jaw * 0.85);
+      weights.ih = ih;
+      weights.ou = ou;
+      weights.ee = ee;
+      weights.oh = oh;
+      weights.jawOpen = Math.min(1, jaw * 0.85 + aa * 0.85 + oh * 0.5 + ee * 0.35 + ih * 0.2 + ou * 0.15);
+      weights.mouthRound = Math.min(1, ou * 0.9 + oh * 0.6);
+      weights.mouthWide = Math.min(1, ih * 0.8 + ee * 0.6);
       const mouth = Math.max(open, jaw);
 
       // The end of a phrase (the voice quiet for 180 ms after half a second or more of speech) brings a
