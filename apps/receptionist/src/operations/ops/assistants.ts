@@ -12,8 +12,10 @@
 //                      over the API and MCP it only creates a pending approval (D41). A role is not made
 //                      inside while it has a phone number or serves guests on a text channel (PANT-3339).
 //
-// All need install authority: a token limited to some receptionists is refused (D10, D58). The role's walls do
-// not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
+// All but assistants.list need install authority: a token limited to some receptionists is refused (D10, D58).
+// assistants.list answers such a token (the operator UI's Characters screen, PANT-3379) with only the
+// assistants its receptionists' roles hold, and only those roles. The role's walls do not move with any of
+// this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
 import { publicReachRefusal } from '../../assistants/audience.js';
 import {
@@ -40,7 +42,7 @@ import { CharacterVoiceSchema } from '../../character/format.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
-import type { Operation, OperationContext } from '../types.js';
+import { mayReach, type Operation, type OperationContext } from '../types.js';
 
 export const ROLES_ASSIGN = 'roles.assign';
 
@@ -84,16 +86,18 @@ const listOutput = z.strictObject({ assistants: z.array(assistantOut) });
 export const assistantsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'assistants.list',
   description:
-    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears (its look), its own voice, the name a meeting shows, whether it is a receptionist's own derived one, and which roles use it by default or allow it. Names and manner come back under untrusted.",
+    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears (its look), its own voice, the name a meeting shows, whether it is a receptionist's own derived one, and which roles use it by default or allow it. A token limited to some receptionists sees only the assistants their roles hold, and only those roles. Names and manner come back under untrusted.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
   scopes: ['read'],
   mutates: false,
   async handler(ctx) {
-    requireInstallAuthority(ctx, 'assistants.list');
-    const { assistants, pairings } = await readAssistants(ctx.home);
+    const read = await readAssistants(ctx.home);
+    // A limited token reads no further than its own receptionists' roles (D10).
+    const pairings = read.pairings.filter((p) => mayReach(ctx, p.role));
+    const held = (slug: string) => pairings.some((p) => p.defaultAssistant === slug || p.allowed.includes(slug));
+    const assistants = ctx.receptionists === undefined ? read.assistants : read.assistants.filter((a) => held(a.slug));
     return {
       assistants: assistants.map((a) => ({
         slug: a.slug,
