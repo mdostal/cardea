@@ -17,6 +17,14 @@ import {
   wallWarning,
 } from '../../assistants/model.js';
 import { defaults as DEFAULT_LEVELS, isOutsideLevel } from '../../knowledge/catalogue.js';
+import {
+  DEFAULT_RESEARCH,
+  RESEARCH_DEPTHS,
+  RESEARCH_IN_CALLS,
+  type ResearchSettings,
+  researchForTemplate,
+  researchRaises,
+} from '../../settings/research.js';
 import { parseSlug } from '../../store/slug.js';
 import type { CoreWizardStep } from '../plan.js';
 
@@ -26,6 +34,9 @@ export const ASSISTANT_NAME_KEY = 'assistant.name';
 export const ROLE_TEMPLATE_KEY = 'role.template';
 export const ROLE_ASSISTANT_KEY = 'role.assistant';
 export const ROLE_KNOWLEDGE_KEY = 'role.knowledge';
+export const RESEARCH_IN_CALLS_KEY = 'research.in_calls';
+export const RESEARCH_DEPTH_KEY = 'research.depth';
+export const RESEARCH_DRIVE_KEY = 'research.drive';
 
 export const ASSISTANT_MODES = ['each', 'shared'] as const;
 export type AssistantMode = (typeof ASSISTANT_MODES)[number];
@@ -250,6 +261,7 @@ export function knowledgeStep(answers: Answers): CoreWizardStep {
         required: true,
         default: startingKnowledge(answers),
       },
+      ...researchFields(template.id),
     ],
     check(given) {
       const knowledge = knowledgeOf(given[ROLE_KNOWLEDGE_KEY]);
@@ -260,6 +272,79 @@ export function knowledgeStep(answers: Answers): CoreWizardStep {
         : `a role for people outside reads no internal level (${internal.join(', ')}); choose public levels or the internal assistant role.`;
     },
   };
+}
+
+/**
+ * The research questions (PANT-3342), in plain words, filled in from the template: a sales role looks deeper and may
+ * suggest work, the others stay with who the guest is and why they booked. Only public pages are ever used.
+ */
+function researchFields(template: string): CoreWizardStep['fields'] {
+  const start = researchForTemplate(template);
+  return [
+    {
+      name: RESEARCH_IN_CALLS_KEY,
+      label: 'Use what it found out about a guest in calls it hosts?',
+      kind: 'choice',
+      required: true,
+      choices: [...RESEARCH_IN_CALLS],
+      default: start.in_calls,
+      options: [
+        { value: 'off', label: 'Never', about: 'It uses nothing it looked up.' },
+        {
+          value: 'when_hosting',
+          label: 'When it runs the call without you',
+          about: 'On when you are not in the call, off when you are.',
+        },
+        { value: 'always', label: 'Always', about: 'Also in calls you attend.' },
+      ],
+    },
+    {
+      name: RESEARCH_DEPTH_KEY,
+      label: 'How much should it look into?',
+      kind: 'choice',
+      required: true,
+      choices: [...RESEARCH_DEPTHS],
+      default: start.depth,
+      options: [
+        { value: 'basic', label: 'Basics', about: 'Who they are and why they booked.' },
+        {
+          value: 'deep',
+          label: 'In depth',
+          about: 'Their site and public pages: likely issues, ideas of value, questions to ask.',
+        },
+      ],
+    },
+    {
+      name: RESEARCH_DRIVE_KEY,
+      label: 'May it suggest work and steer towards a next step?',
+      kind: 'boolean',
+      required: true,
+      default: start.drive,
+      labels: { yes: 'yes, it may suggest work', no: 'no, it only listens and answers' },
+    },
+  ];
+}
+
+/** The research answers (PANT-3342), each one or the template's. */
+export function researchChoiceOf(answers: Answers): ResearchSettings {
+  const start = researchForTemplate(templateOf(answers).id);
+  const inCalls = RESEARCH_IN_CALLS.find((value) => value === answers[RESEARCH_IN_CALLS_KEY]);
+  const depth = RESEARCH_DEPTHS.find((value) => value === answers[RESEARCH_DEPTH_KEY]);
+  const drive = answers[RESEARCH_DRIVE_KEY];
+  return {
+    in_calls: inCalls ?? start.in_calls,
+    depth: depth ?? start.depth,
+    drive: typeof drive === 'boolean' ? drive : start.drive,
+  };
+}
+
+/** True when the research answers give more than the defaults: a person confirms that (D41). */
+export function researchRaised(choice: ResearchSettings): boolean {
+  return (
+    researchRaises.in_calls(DEFAULT_RESEARCH.in_calls, choice.in_calls) ||
+    researchRaises.depth(DEFAULT_RESEARCH.depth, choice.depth) ||
+    researchRaises.drive(DEFAULT_RESEARCH.drive, choice.drive)
+  );
 }
 
 /** What the role answers set up, read from complete answers. */

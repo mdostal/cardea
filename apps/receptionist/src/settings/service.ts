@@ -127,6 +127,14 @@ import {
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
 import { isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
 import {
+  RESEARCH_DEPTHS,
+  RESEARCH_IN_CALLS,
+  type ResearchDepth,
+  type ResearchInCalls,
+  researchOf,
+  researchRaises,
+} from './research.js';
+import {
   fixedRulesFor,
   rulesHashOf,
   type SafetyBlock,
@@ -1093,6 +1101,28 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string | undefined>,
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
+  // The research brief in calls it hosts (PANT-3342). Protected: raising one widens what a guest hears (D41).
+  'research.in_calls': {
+    allowed: RESEARCH_IN_CALLS.join(', '),
+    parse: oneOf(RESEARCH_IN_CALLS),
+    read: (document) => researchOf(document).in_calls,
+    write: (document, value) => ({ ...document, research: { ...document.research, in_calls: value } }),
+    raises: researchRaises.in_calls,
+  } satisfies Settable<ResearchInCalls>,
+  'research.depth': {
+    allowed: RESEARCH_DEPTHS.join(', '),
+    parse: oneOf(RESEARCH_DEPTHS),
+    read: (document) => researchOf(document).depth,
+    write: (document, value) => ({ ...document, research: { ...document.research, depth: value } }),
+    raises: researchRaises.depth,
+  } satisfies Settable<ResearchDepth>,
+  'research.drive': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => researchOf(document).drive,
+    write: (document, value) => ({ ...document, research: { ...document.research, drive: value } }),
+    raises: researchRaises.drive,
+  } satisfies Settable<boolean>,
   // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
   // The improvement loop (PANT-3316, D106): which kinds apply by themselves, the bar and the money limit of a run.
   ...Object.fromEntries(AUTO_KINDS.map((kind) => [`improve.auto.${kind}`, improveAuto(kind)])),
@@ -1737,6 +1767,7 @@ function view(
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
+    ...Object.entries(researchOf(document)).map(([key, value]) => ({ setting: `research.${key}`, value })),
     ...improveRows(document),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.

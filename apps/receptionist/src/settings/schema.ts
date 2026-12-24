@@ -50,6 +50,7 @@ import {
 import { contextAsksBlock } from './context-asks.js';
 import { improveBlock } from './improve.js';
 import { personaBlock } from './persona.js';
+import { researchBlock } from './research.js';
 
 export {
   CHATTINESS,
@@ -763,6 +764,11 @@ export const settingsDocument = z.strictObject({
   context_asks: contextAsksBlock.optional(),
   /** The improvement loop (PANT-3316, D106). `improve.auto.*` are protected keys (D41). */
   improve: improveBlock.optional(),
+  /**
+   * The research brief in calls it hosts (PANT-3342): when the public part reaches the conversation, how much,
+   * and whether it may steer. Absent: `when_hosting`, `basic`, no steering. `research.*` are protected keys (D41).
+   */
+  research: researchBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;

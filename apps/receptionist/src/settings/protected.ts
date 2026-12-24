@@ -22,7 +22,8 @@ export type ProtectedBlock =
   | 'context_asks'
   | 'brain'
   | 'judge'
-  | 'improve';
+  | 'improve'
+  | 'research';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -128,6 +129,11 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // raising the budget widens what the person agreed to, so an API or MCP client only asks (D41).
   'improve.bar': 'improve',
   'improve.budget_cents': 'improve',
+  // How much of a booking's public research reaches a call it hosts, and whether it may suggest work from it
+  // (PANT-3342): raising one widens what a guest hears, so an API or MCP client only asks (D41).
+  'research.in_calls': 'research',
+  'research.depth': 'research',
+  'research.drive': 'research',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
