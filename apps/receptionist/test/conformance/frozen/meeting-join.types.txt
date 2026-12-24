@@ -5,6 +5,12 @@ export interface MeetingUtterance {
   kind?: 'speech' | 'chat';
 }
 
+export interface MeetingRoomAllowChange {
+  kind: 'allowed' | 'stopped';
+  by: 'chat' | 'voice' | 'left';
+  name: string;
+}
+
 export interface MeetingHearingSample {
   captionsOn: boolean;
   othersSpeaking: boolean;
@@ -78,6 +84,8 @@ onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
 sendChat: fn<(text: string) => Promise<void>>().optional(),
 
 onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
+
+onRoomAllow: fn<(cb: (change: MeetingRoomAllowChange) => void) => void>().optional(),
 
 welcomeMedia: fn<() => TextMeetingMedia>().optional(),
 
