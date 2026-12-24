@@ -2,10 +2,12 @@
 // Approvals sat off its right edge with nothing to show there was more (found by the Ariadne judge, PANT-2703). Now
 // the bar holds the screens where the daily flows start and More opens a sheet with the rest: every screen is at most
 // two taps from every screen, each target is at least 44 px, and from 900 px the navigation is as it was.
+// PANT-3419: the menu has seven entries; the bar holds Home, Talk, Conversations and Calendar, More the other three,
+// and a screen under an entry with several is one tab further.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { routes } from '../../src/app/routes';
+import { routes, sections } from '../../src/app/routes';
 import { declared, tokens } from '../support/contrast';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { messageRow, messagesUntrusted, messageText } from '../support/records';
@@ -13,22 +15,8 @@ import { fakeServices, renderApp } from '../support/render';
 
 /** The phone the Ariadne judge measures with (390 × 844); only the width reaches the layout. */
 const PHONE = 390;
-const BAR = ['Live', 'Messages', 'Meetings', 'Approvals', 'More'];
-const MORE = [
-  'Inbox',
-  'Calls',
-  'Contacts',
-  'Contacts outbox',
-  'Levels',
-  'Waiting replies',
-  'LinkedIn',
-  'Talk',
-  'Characters',
-  'Roles',
-  'Compare assistants',
-  'Settings',
-  'Interviews',
-];
+const BAR = ['Home', 'Talk', 'Conversations', 'Calendar', 'More'];
+const MORE = ['Contacts', 'Assistants', 'Settings'];
 
 /** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
 const named = (label: string) => (name: string) =>
@@ -70,34 +58,44 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     expect(barItems().map((item) => item.tagName)).toEqual(['A', 'A', 'A', 'A', 'BUTTON']);
     // Five items in 390 px: 78 px each if shared out evenly, far more than a touch target.
     expect(PHONE / BAR.length).toBeGreaterThanOrEqual(44);
-    // The bar and the sheet together hold every screen, once each.
-    expect([...BAR.slice(0, -1), ...MORE].sort()).toEqual(routes.map((route) => route.label).sort());
+    // The bar and the sheet together hold every entry, once each.
+    expect([...BAR.slice(0, -1), ...MORE]).toEqual(sections.map((section) => section.label));
     // Nothing of the sheet is in the page until More is pressed.
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(mainNav()).getByRole('button', { name: 'More' }).getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('every screen is at most two taps from every screen', async () => {
+  it('every entry is at most two taps from every screen, and every screen one tab further', async () => {
     const user = userEvent.setup();
     const { location } = renderApp({ width: PHONE });
     let most = 0;
     for (const start of routes) {
-      for (const target of routes) {
+      for (const section of sections) {
         act(() => location.navigate(start.path));
         await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(start.label));
-        const taps = await tapTo(user, target.label);
+        const taps = await tapTo(user, section.label);
         most = Math.max(most, taps);
-        expect(taps, `${start.label} to ${target.label}`).toBeLessThanOrEqual(2);
-        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(target.label);
-        expect(location.history.at(-1)).toBe(target.path);
+        expect(taps, `${start.label} to ${section.label}`).toBeLessThanOrEqual(2);
+        expect(location.history.at(-1)).toBe(section.path);
         // The sheet closes behind the choice.
         expect(screen.queryByRole('dialog')).toBeNull();
       }
     }
     expect(most).toBe(2);
+    for (const section of sections) {
+      for (const target of section.screens) {
+        act(() => location.navigate(section.path));
+        if (section.screens.length > 1) {
+          const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });
+          await user.click(within(tabs).getByRole('link', { name: named(target.label) }));
+        }
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(target.label);
+        expect(location.history.at(-1)).toBe(target.path);
+      }
+    }
   });
 
-  it('More opens a sheet with the other screens; Close, Escape and a tap outside close it', async () => {
+  it('More opens a sheet with the other entries; Close, Escape and a tap outside close it', async () => {
     const user = userEvent.setup();
     renderApp({ width: PHONE });
     const more = within(mainNav()).getByRole('button', { name: 'More' });
@@ -149,8 +147,8 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     await user.click(more);
     const sheet = screen.getByRole('dialog', { name: 'More' });
     expect(within(sheet).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
-    expect(within(sheet).getByRole('link', { name: 'Calls' }).getAttribute('aria-current')).toBeNull();
-    await user.click(within(sheet).getByRole('link', { name: 'Calls' }));
+    expect(within(sheet).getByRole('link', { name: 'Contacts' }).getAttribute('aria-current')).toBeNull();
+    await user.click(within(sheet).getByRole('link', { name: 'Contacts' }));
     expect(more.dataset.current).toBe('true');
 
     await user.click(barItems()[0] as HTMLElement);
@@ -175,7 +173,9 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
       }),
     });
     renderApp({ width: PHONE, services: fakeServices({ client: fake.client }) });
-    await waitFor(() => expect(within(mainNav()).getByRole('link', { name: /^Messages\W*2 unread$/ })).toBeTruthy());
+    await waitFor(() =>
+      expect(within(mainNav()).getByRole('link', { name: /^Conversations\W*2 unread$/ })).toBeTruthy(),
+    );
     await waitFor(() => expect(within(mainNav()).getByTestId('approvals-badge').textContent).toContain('1'));
     const bar = barItems();
     expect(bar.some((item) => item.contains(screen.getByTestId('approvals-badge')))).toBe(true);
@@ -195,18 +195,20 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     expect(declared('.nav-sheet-list a')['min-height']).toBe('var(--touch)');
     expect(declared('.btn')['min-height']).toBe('var(--touch)');
     expect(declared('.btn')['min-width']).toBe('var(--touch)');
+    expect(declared('.section-tabs a')['min-height']).toBe('var(--touch)');
   });
 });
 
-describe('PANT-2739 the navigation from 900 px is as it was', () => {
-  it.each([900, 1440])('at %i px: every screen in the side navigation, in order, and no More', (width) => {
+describe('PANT-2739 the navigation from 900 px', () => {
+  it.each([900, 1440])('at %i px: every entry in the side navigation, in order, and no More', (width) => {
     renderApp({ width });
     const nav = within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' });
     expect(
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(routes.map((route) => route.label));
+    ).toEqual(sections.map((section) => section.label));
+    expect(sections.length).toBeLessThanOrEqual(7);
     expect(within(nav).queryByRole('button')).toBeNull();
   });
 });

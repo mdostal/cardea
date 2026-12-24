@@ -13,17 +13,17 @@ import { useUnread } from '../app/unread';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { shortId } from '../live/text';
 import { MAX_PAGE, WITHHELD, when } from '../records/text';
 import { SUMMARY_LABEL } from './CallDetail';
 
 /** The caller fields, in the order they are shown, with the label of each block. */
 export const FIELDS = [
-  ['caller_name', 'Name, caller, untrusted data'],
-  ['callback_number', 'Call back, caller, untrusted data'],
-  ['reason', 'Reason, caller, untrusted data'],
-  ['note', 'Note, caller, untrusted data'],
+  ['caller_name', 'Name'],
+  ['callback_number', 'Call back'],
+  ['reason', 'Reason'],
+  ['note', 'Note'],
 ] as const;
 
 interface Item {
@@ -91,12 +91,14 @@ function MessageCard({
         ) : null}
       </p>
       <div className="message-fields">
-        {FIELDS.map(([field, label]) => {
-          const value = text(field);
-          return value ? (
-            <UntrustedText key={field} text={value.text} source="party" truncated={value.truncated} label={label} />
-          ) : null;
-        })}
+        <UntrustedCard>
+          {FIELDS.map(([field, label]) => {
+            const value = text(field);
+            return value ? (
+              <UntrustedText key={field} text={value.text} source="party" truncated={value.truncated} label={label} />
+            ) : null;
+          })}
+        </UntrustedCard>
       </div>
       {summary ? (
         <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />

@@ -8,7 +8,7 @@ import { untrustedAt } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { bookingsChanged, useHeldRequests } from '../meetings/held';
 import { refusal } from '../meetings/text';
 import { when } from '../records/text';
@@ -97,33 +97,23 @@ export function HeldBookings({ slug }: { slug: string }) {
                 <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
                 <span className="small muted">{booking.attendee_time_zone}</span>
               </p>
-              {name ? (
-                <UntrustedText
-                  inline
-                  text={name.text}
-                  source="party"
-                  truncated={name.truncated}
-                  label="Who asked, untrusted data"
-                />
-              ) : null}
-              {address ? (
-                <UntrustedText
-                  inline
-                  text={address.text}
-                  source="party"
-                  truncated={address.truncated}
-                  label="Their email, untrusted data"
-                />
-              ) : null}
-              {note ? (
-                <UntrustedText
-                  inline
-                  text={note.text}
-                  source="party"
-                  truncated={note.truncated}
-                  label="Note, untrusted data"
-                />
-              ) : null}
+              <UntrustedCard mark="Shown as text, from the guest">
+                {name ? (
+                  <UntrustedText inline text={name.text} source="party" truncated={name.truncated} label="Who asked" />
+                ) : null}
+                {address ? (
+                  <UntrustedText
+                    inline
+                    text={address.text}
+                    source="party"
+                    truncated={address.truncated}
+                    label="Their email"
+                  />
+                ) : null}
+                {note ? (
+                  <UntrustedText inline text={note.text} source="party" truncated={note.truncated} label="Note" />
+                ) : null}
+              </UntrustedCard>
               <p className="small muted">
                 {hasEmail
                   ? 'Approving books it and sends the invitation.'

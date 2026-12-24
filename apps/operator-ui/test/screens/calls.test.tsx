@@ -43,11 +43,11 @@ describe('UI.62 call list', () => {
       'message_taken',
     ]);
     const first = rows()[0] as HTMLElement;
-    expect(first.querySelector('.badge')?.textContent).toBe('forwarded, reached');
+    expect(first.querySelector('.badge')?.textContent).toBe('Put through to front-desk');
     expect(first.querySelector('.badge')?.classList.contains('ok')).toBe(true);
     expect(first.querySelector('.duration')?.textContent).toBe('01:01');
     expect(rows()[2]?.querySelector('.badge')?.classList.contains('info')).toBe(true);
-    expect(rows()[3]?.querySelector('.badge')?.textContent).toBe('ended (limit reached)');
+    expect(rows()[3]?.querySelector('.badge')?.textContent).toBe('Ended: limit reached');
     expect(rows()[3]?.querySelector('.duration')?.textContent).toBe('05:00');
     expect(calls.find((c) => c.name === 'calls.list')?.input).toEqual({ slug: 'front-desk', limit: 50 });
 

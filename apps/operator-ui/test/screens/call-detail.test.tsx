@@ -78,11 +78,7 @@ describe('UI.63 call detail', () => {
     const blocks = within(transcript)
       .getAllByRole('listitem')
       .map((li) => li.querySelector('.untrusted') as HTMLElement);
-    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual([
-      'Cardea',
-      'Caller, untrusted data',
-      'Cardea',
-    ]);
+    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual(['Cardea', 'Caller', 'Cardea']);
     expect(blocks[1]?.dataset.source).toBe('party');
     expect(blocks[1]?.textContent).toContain(HOSTILE);
     expect(blocks[1]?.textContent).toContain('(shortened)');
@@ -100,10 +96,15 @@ describe('UI.63 call detail', () => {
     expect(summary?.getAttribute('data-source')).toBe('summary');
 
     // Outcome, short rules hash, counters, where it ran and the recording state.
-    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByRole('heading').textContent).toMatch(
-      /^Outcome: /,
+    // Plain words up front (PANT-3419); codes, ids and the hash sit in a closed "Technical details" part.
+    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByRole('heading').textContent).toBe(
+      'Put through to front-desk',
     );
-    const facts = container.querySelector('.call-facts') as HTMLElement;
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Phone call/);
+    const technical = screen.getByTestId('technical-details') as HTMLDetailsElement;
+    expect(technical.open).toBe(false);
+    expect(technical.querySelector('summary')?.textContent).toBe('Technical details');
+    const facts = technical.querySelector('.call-facts') as HTMLElement;
     expect(facts.textContent).toContain('3f9a1c7e…');
     expect(facts.textContent).not.toContain('3f9a1c7e5b2d4a60');
     expect(facts.textContent).toContain('phone');

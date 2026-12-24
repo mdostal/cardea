@@ -53,23 +53,47 @@ generated file is excluded from Biome so formatting never changes it. Styles use
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with every screen
-in the navigation on the left.
+switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with the menu on
+the left.
 
-The bottom bar (PANT-2739) holds the screens where the daily flows start: Live, Messages, Meetings and
-Approvals, the two with a count among them. Each is marked `bar: true` in `src/app/routes.tsx`. The fifth
-item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with every other
-screen in route order, including Inbox. A shortcut to "Set up another receptionist" lets the operator
-reach setup in two taps, just as through Settings on desktop. With the bar and sheet together,
-every screen is at most two taps from any screen, and nothing scrolls sideways. Choosing a screen closes the
-sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is one of the sheet's.
-Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way every time.
-Every control of the bar and the sheet is at least 44 px (`--touch`). At 390 px the bar's five items measure
-57 to 91 px wide (`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints them). `test/app/phone-nav.test.tsx`
-walks from every screen to every screen at 390 px. The switcher lists receptionists with
+The menu (PANT-3419) has seven entries, in plain words: Home, Talk, Conversations, Calendar, Contacts,
+Assistants and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
+
+| Entry | Screens (tabs) |
+| --- | --- |
+| Home | Home, Approvals |
+| Talk | Talk |
+| Conversations | Calls, Live, Messages, Meetings, Mail threads, Waiting replies, LinkedIn |
+| Calendar | Calendar (today's meetings and the bookings) |
+| Contacts | Contacts, Contacts outbox, Levels |
+| Assistants | Roles, Characters, Compare assistants, Interviews |
+| Settings | Settings |
+
+An entry with more than one screen shows them as tabs under the top bar (`nav` named "<entry> screens"). Every
+address that worked before still opens its screen (`/live`, `/messages`, `/meetings`, `/approvals`, `/inbox`,
+`/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
+what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
+meetings, and the last conversations with a one-line summary. Its entry carries the approvals and bookings
+counts; Conversations carries the unread messages.
+
+The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
+item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
+Assistants and Settings. A shortcut to "Set up another receptionist" lets the operator
+reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
+every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
+sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the
+sheet's entries. Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way
+every time. Every control of the bar, the sheet and the tabs is at least 44 px (`--touch`).
+`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints the bar's measures. `test/app/phone-nav.test.tsx`
+walks from every screen to every entry and its tabs at 390 px. The switcher lists receptionists with
 `receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
 phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
 the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
+
+Caller text keeps its marking: one quiet mark per card, read to a screen reader as "Said by the caller", and
+always rendered as text (D46-D48). Channels and outcomes are in plain words ("Test talk", "Finished"); the
+technical details of a call (channel and adapter ids, the runtime text, models, rule hashes) sit in a closed
+"Technical details" part of the call.
 
 A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`. The install
 page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reached from "Install".

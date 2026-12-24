@@ -20,7 +20,7 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { approveCommand, TERMINAL_HINT } from './Approvals';
 
-const SAID = 'Said in the interview, untrusted data';
+const SAID = 'Said in the interview';
 
 interface Review {
   data: OperationOutput<'intake.review'>;

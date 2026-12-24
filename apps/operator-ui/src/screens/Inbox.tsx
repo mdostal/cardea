@@ -155,7 +155,7 @@ export function Inbox() {
   return (
     <section aria-label="Inbox" className="inbox">
       <header className="screen-head">
-        <h1>Inbox</h1>
+        <h1>Mail threads</h1>
         <p className="muted">
           Every inbound thread with the route triage picked and why. Sender text and drafts are shown as text, never
           followed.

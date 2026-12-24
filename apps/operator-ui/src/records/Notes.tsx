@@ -52,7 +52,7 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
   const { data, untrusted } = result;
   const text = (path: string, label: string) => {
     const value = untrustedAt(untrusted, path);
-    return value?.text ? <UntrustedText {...value} label={`${label}, untrusted data`} inline /> : null;
+    return value?.text ? <UntrustedText {...value} label={`${label}`} inline /> : null;
   };
   const topics = data.topics ?? [];
   const actions = data.actions ?? [];

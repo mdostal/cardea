@@ -1,0 +1,34 @@
+id: s12-home-and-plain-menu
+epic: cardea-s12-app
+title: "A Home screen and a seven-entry menu a person can follow, in plain words"
+status: done
+ticket: PANT-3419
+proof:
+- apps/operator-ui/test/screens/home.test.tsx
+- apps/operator-ui/test/app/shell.test.tsx
+- apps/operator-ui/test/app/phone-nav.test.tsx
+- apps/operator-ui/test/bookings.test.tsx
+- apps/operator-ui/test/screens/call-detail.test.tsx
+description: |
+  Found in the shepherd's rehearsal on 24 Dec (0.1.0-dev.15). The menu had 17 entries; a held booking
+  showed neither in the Inbox nor under Approvals, only half way down Meetings; every caller field said
+  "untrusted data" in code type; internal words (`channel.local`, `ended (completed)`, the runtime text,
+  model ids, rule hashes) were on the call screens; Cancel on a booking acted on one click; and the
+  bookings heading counted bookings that were already booked.
+
+  Home (`/home`) is now the first screen after sign-in: what waits for you with the action in place
+  (held booking requests, approvals, held replies, new messages), today's meetings, and the last
+  conversations with a one-line summary. The menu has seven entries (Home, Talk, Conversations, Calendar,
+  Contacts, Assistants, Settings); an entry with several screens shows them as tabs, and every old address
+  still opens its screen. Calendar holds today's meetings and the bookings. A held booking also shows on
+  Approvals. Caller text keeps one quiet mark per card and is read as "Said by the caller"; it is still
+  rendered as text only (D46-D48). Channels and outcomes are in plain words ("Test talk", "Finished") and the
+  technical details sit in a closed "Technical details" part. Cancelling a booking asks once and says the
+  guest is told. Builds on PANT-3416's held count and Inbox card.
+acceptance_criteria:
+- "Home comes first after sign-in with what waits (actions in place), today's meetings and the last conversations with a one-line summary (home.test.tsx, shell.test.tsx)."
+- "At most seven menu entries; every screen stays reachable and old addresses still work (shell.test.tsx, phone-nav.test.tsx)."
+- "Caller text has one quiet mark per card, 'Said by the caller' for a screen reader, rendered as text only (home.test.tsx, call-detail.test.tsx)."
+- "Plain words for channel and outcome; technical details in a closed part (call-detail.test.tsx)."
+- "Cancelling a booking asks once and says the guest is told; the heading counts only waiting bookings (bookings.test.tsx)."
+- "Works at phone width with 44 px touch targets; walks and docs name the new menu (phone-nav.test.tsx, e2e/smoke.spec.ts, docs/operator-ui.md)."

@@ -6,10 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
 import { type ApprovalItem, useApprovals } from '../app/approvals';
+import { useSelection } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
+import { HeldBookings } from '../inbox/HeldBookings';
+import { useHeldRequests } from '../meetings/held';
 
 export const TERMINAL_HINT = 'Or at a terminal on the machine that runs Cardea:';
 
@@ -65,7 +68,7 @@ function CopyCommand({ command }: { command: string }) {
   );
 }
 
-function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number; selected: boolean }) {
+export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number; selected: boolean }) {
   const left = countdown(item.expiresAt, now);
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -87,7 +90,7 @@ function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number;
           text={item.untrustedSummary.text}
           source="summary"
           truncated={item.untrustedSummary.truncated}
-          label="Described change, untrusted data"
+          label="Described change"
         />
       ) : (
         <p className="approval-summary">{item.summary}</p>
@@ -110,6 +113,10 @@ function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number;
 export function Approvals() {
   const { items, now, loaded, failed } = useApprovals();
   const { id } = useParams<{ id?: string }>();
+  const { slug } = useSelection();
+  const held = useHeldRequests(slug);
+  // A held booking waits for a yes too (PANT-3419): it shows here as well as on Home and in Mail threads.
+  const nothing = loaded && items.length === 0 && held.loaded && held.held.length === 0;
   return (
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Approvals</h1>
@@ -118,11 +125,12 @@ export function Approvals() {
         you approve them. A few, such as tokens and updates, are approved at a terminal only.
       </p>
       {failed ? <StatusLine tone="warn">Approvals unavailable; trying again shortly</StatusLine> : null}
+      {slug ? <HeldBookings slug={slug} /> : null}
       <h2>
         Waiting for approval <span className="muted">({items.length})</span>
       </h2>
       {items.length === 0 ? (
-        loaded ? (
+        nothing ? (
           <EmptyState title="Nothing waits for approval" />
         ) : null
       ) : (

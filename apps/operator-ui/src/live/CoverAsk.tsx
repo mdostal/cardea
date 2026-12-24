@@ -107,7 +107,7 @@ export function CoverAsk({ slug, meetingId, events }: CoverAskProps) {
         <StatusLine tone="info">{HANDED_BACK[String(by)] ?? 'Handed back to you.'}</StatusLine>
         {catchUp ? (
           <div className="meeting-cover-catch-up" style={{ whiteSpace: 'pre-line' }}>
-            <UntrustedText {...catchUp} label="Catch-up, untrusted data" />
+            <UntrustedText {...catchUp} label="Catch-up" />
           </div>
         ) : null}
         {one('carry_on', 'Carry on')}

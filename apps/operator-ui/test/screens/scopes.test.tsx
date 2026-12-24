@@ -38,7 +38,9 @@ describe('UI.66 read-only device', () => {
     expect(WITHHELD).toBe('This device may not read transcripts');
     const outcome = screen.getByRole('region', { name: 'Outcome' });
     expect(outcome.textContent).toMatch(/message/i);
-    expect(detail.container.querySelector('.call-facts')?.textContent).toContain('carrier-speech');
+    expect(detail.container.querySelector('[data-testid="technical-details"]')?.textContent).toContain(
+      'carrier-speech',
+    );
     expect(detail.container.querySelectorAll('.untrusted')).toHaveLength(0);
     expect(screen.queryByRole('list', { name: 'Transcript' })).toBeNull();
     // The caller's message is not asked for.

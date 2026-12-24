@@ -9,7 +9,7 @@ import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
 import { HeldBookings } from '../src/inbox/HeldBookings';
 import { MeetingsBadge } from '../src/meetings/held';
-import { MEETINGS_PATH, Meetings } from '../src/screens/Meetings';
+import { CALENDAR_PATH, Calendar } from '../src/screens/Calendar';
 import { fakeServices } from './support/render';
 import { renderScreen } from './support/screens';
 
@@ -124,7 +124,7 @@ describe('D4.22 booking requests in the operator UI', () => {
       { row: bookingRow('bk-1', 'requested'), name: 'Alex Example', note: 'Website redesign' },
     ]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     const card = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-1"]');
@@ -133,6 +133,8 @@ describe('D4.22 booking requests in the operator UI', () => {
     });
 
     expect(card.id).toBe('front-desk/bk-1');
+    // The heading counts only what waits for a yes (PANT-3419).
+    expect(document.getElementById('bookings-heading')?.textContent).toBe('Bookings 1 waiting for your yes');
     // Clicking Approve without an email asks for an address instead of calling booking.approve yet.
     fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
     expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(0);
@@ -161,13 +163,15 @@ describe('D4.22 booking requests in the operator UI', () => {
       },
     ]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     const uncertainCard = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-uncertain"]');
       if (!el) throw new Error('waiting for uncertain booking card');
       return el;
     });
+    // A booked meeting and one being booked are not counted as waiting (PANT-3419).
+    expect(document.getElementById('bookings-heading')?.textContent?.trim()).toBe('Bookings');
 
     // Clear line for state `booking`, and caller text rendered as text, never HTML.
     expect(uncertainCard.textContent).toContain('not known whether the provider booked it');
@@ -185,18 +189,29 @@ describe('D4.22 booking requests in the operator UI', () => {
     expect(bookedCard?.textContent).toContain('https://studio.example/ builds <script>robots</script>');
     expect(bookedCard?.querySelector('script')).toBeNull();
     if (!bookedCard) throw new Error('missing booked card');
-    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel' }));
+    // Cancel asks once and says the guest is told (PANT-3419); keeping it changes nothing.
+    const cancelsBefore = server.calls.filter(({ op }) => op === 'booking.cancel').length;
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
+    const ask = within(bookedCard).getByRole('alertdialog');
+    expect(ask.textContent).toContain('The guest is told');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Keep the meeting' }));
+    expect(within(bookedCard).queryByRole('alertdialog')).toBeNull();
+    expect(server.calls.filter(({ op }) => op === 'booking.cancel')).toHaveLength(cancelsBefore);
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
+    fireEvent.click(
+      within(within(bookedCard).getByRole('alertdialog')).getByRole('button', { name: 'Cancel and tell the guest' }),
+    );
     await waitFor(() => {
       expect(document.querySelector<HTMLElement>('[data-booking="bk-booked"]')?.dataset.state).toBe('cancelled');
     });
 
-    expect(screen.getByText('Booking cancelled.')).toBeTruthy();
+    expect(screen.getByText('Booking cancelled. The guest was sent a cancellation.')).toBeTruthy();
   });
 
   it('creates a meeting from the New meeting form and shows it held with its title, attendees and invites', async () => {
     const server = fakeBookingServer([]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
     const form = screen.getByRole('form', { name: 'New meeting' });
@@ -238,7 +253,7 @@ describe('D4.22 booking requests in the operator UI', () => {
 
   it('refuses an attendee line it cannot read without calling booking.create', async () => {
     const server = fakeBookingServer([]);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
 
     fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
     const form = screen.getByRole('form', { name: 'New meeting' });
@@ -270,7 +285,7 @@ describe('D4.22 booking requests in the operator UI', () => {
   });
 });
 
-// PANT-3416 — a held request is impossible to miss: a count on Meetings in the menu and first in the Inbox,
+// PANT-3416 — a held request is impossible to miss: a count on Home in the menu and first in the Inbox,
 // with Approve and Turn it down; the result shows its time, who, the invitation and the video link.
 describe('PANT-3416 held requests', () => {
   const held = () => [
@@ -279,7 +294,7 @@ describe('PANT-3416 held requests', () => {
     { row: bookingRow('bk-3', 'expired'), name: 'Old Request' },
   ];
 
-  it('counts the requests waiting for a yes on Meetings, and nothing when none waits', async () => {
+  it('counts the requests waiting for a yes on Home, and nothing when none waits', async () => {
     const server = fakeBookingServer(held());
     renderScreen(<MeetingsBadge />, { services: fakeServices({ client: server.client }) });
     const badge = await screen.findByTestId('meetings-badge');
@@ -332,7 +347,7 @@ describe('PANT-3416 held requests', () => {
   it('shows an expired request in words and a booked one with its video link', async () => {
     const booked = { ...bookingRow('bk-v', 'booked'), invites_go_out: true, meeting_url: 'https://meet.example/abc' };
     const server = fakeBookingServer([...held(), { row: booked, name: 'Riley', email: 'riley@example.com' }]);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
     const expired = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-3"]');
       if (!el) throw new Error('waiting');

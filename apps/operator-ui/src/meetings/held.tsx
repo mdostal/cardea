@@ -69,7 +69,7 @@ export function useHeldRequests(slug: string | null | undefined): HeldRequests {
   return { held, untrusted: state?.untrusted ?? {}, loaded: state !== null, reload };
 }
 
-/** The count on Meetings in the menu; nothing when no request waits. */
+/** The count on Home in the menu; nothing when no request waits. */
 export function MeetingsBadge() {
   const { slug } = useSelection();
   const { held } = useHeldRequests(slug);

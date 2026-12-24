@@ -1,0 +1,160 @@
+// PANT-3419: Home is the first screen after sign-in. It shows what waits for you with the action in place (held
+// booking requests, approvals, held replies, new messages), today's meetings, and the last conversations with a
+// one-line summary. Caller text stays marked and is rendered as text only. A held booking also shows on Approvals.
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { BookingRow, MeetingRow } from '../../src/api/operations';
+import { createFakeClient, defaultHandlers, type Handlers } from '../support/fake-client';
+import { callRecord, callRow, done, ENDED, FORWARDED, messageRow, messagesUntrusted, messageText } from '../support/records';
+import { fakeServices, renderApp } from '../support/render';
+
+const outside = (text: string) => ({ text, source: 'party' as const, truncated: false });
+
+function booking(id: string, state: BookingRow['state']): BookingRow {
+  return {
+    id,
+    event_type_id: '101',
+    slot_start: '2999-01-01T14:00:00.000Z',
+    slot_end: '2999-01-01T14:30:00.000Z',
+    state,
+    provider_booking_id: null,
+    attendee_time_zone: 'UTC',
+    created_at: '2026-12-15T10:00:00.000Z',
+    updated_at: '2026-12-15T10:00:00.000Z',
+  };
+}
+
+function todayAt(hour: number): string {
+  const at = new Date();
+  at.setHours(hour, 0, 0, 0);
+  return at.toISOString();
+}
+
+function meeting(id: string, starts: string): MeetingRow {
+  return {
+    id,
+    origin: 'invitation',
+    starts_at: starts,
+    ends_at: starts,
+    state: 'scheduled',
+    reason: null,
+    platform: 'google_meet',
+    way_in: 'link',
+    joiner: null,
+  };
+}
+
+function handlers(extra: Partial<Handlers> = {}): Handlers {
+  const one = callRow(1, FORWARDED, 5);
+  const two = callRow(2, ENDED, 50);
+  return {
+    ...defaultHandlers(),
+    'calls.list': () => ({ calls: [one, two] }),
+    'calls.show': ({ id }) =>
+      done(
+        { call: callRecord(id === one.id ? one : two, 2) },
+        id === one.id ? { 'call.summary': { text: '<b>Wants</b> a quote for the roof', source: 'summary', truncated: false } } : {},
+      ),
+    'replies.list': () => ({ replies: [] }),
+    'messages.list': () => ({ messages: [] }),
+    'approvals.list': () => ({ approvals: [] }),
+    'booking.list': () => done({ bookings: [] }, {}),
+    'meetings.list': () => done({ meetings: [] }, {}),
+    ...extra,
+  } as Handlers;
+}
+
+describe('PANT-3419 Home', () => {
+  it('is where an unknown address and a fresh start land', async () => {
+    const { location } = renderApp({ path: '/', services: fakeServices({ client: createFakeClient(handlers()).client }) });
+    await waitFor(() => expect(location.history.at(-1)).toBe('/home'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home');
+  });
+
+  it('shows what waits, with the action in place, and the counts in plain words', async () => {
+    const texts = [1].map(messageText);
+    const fake = createFakeClient(
+      handlers({
+        'booking.list': () =>
+          done(
+            { bookings: [booking('bk-1', 'requested'), booking('bk-2', 'booked')] },
+            { 'bookings[0].attendee_name': outside('Alex Example'), 'bookings[1].attendee_name': outside('Sam') },
+          ),
+        'approvals.list': () => ({
+          approvals: [{ id: 'apr-0001', summary: 'Raise front-desk to responding', surface: 'api', expires_at: '2999-01-01T00:00:00Z' }],
+        }),
+        'replies.list': () => ({ replies: [{ id: 'r-1' }, { id: 'r-2' }] }),
+        'messages.list': () => done({ messages: [messageRow(1, false, 10)] }, messagesUntrusted(texts)),
+      } as Partial<Handlers>),
+    );
+    renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
+    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
+    // The held booking with its buttons; the booked one is not waiting.
+    await waitFor(() => expect(within(waiting).getByRole('button', { name: 'Approve' })).toBeTruthy());
+    expect(within(waiting).getByRole('button', { name: 'Turn it down' })).toBeTruthy();
+    expect(waiting.textContent).toContain('Alex Example');
+    expect(waiting.textContent).not.toContain('Sam');
+    // The approval, decided here.
+    await waitFor(() => expect(waiting.querySelector('[data-approval-id="apr-0001"]')).toBeTruthy());
+    await waitFor(() => expect(within(waiting).getByRole('link', { name: '2 replies wait for your yes' })).toBeTruthy());
+    await waitFor(() => expect(within(waiting).getByRole('link', { name: '1 new message' })).toBeTruthy());
+    expect(within(waiting).queryByText('Nothing waits for you')).toBeNull();
+    // Home's menu entry carries the counts.
+    const home = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Home/ });
+    await waitFor(() => expect(within(home).getByTestId('approvals-badge')).toBeTruthy());
+    expect(within(home).getByTestId('meetings-badge').textContent).toContain('1 booking waits for your yes');
+  });
+
+  it('says so when nothing waits', async () => {
+    renderApp({ path: '/home', services: fakeServices({ client: createFakeClient(handlers()).client }) });
+    await screen.findByText('Nothing waits for you');
+  });
+
+  it("lists today's meetings, and the last conversations in plain words with a one-line summary as text", async () => {
+    const fake = createFakeClient(
+      handlers({
+        'meetings.list': () =>
+          done(
+            { meetings: [meeting('m-1', todayAt(15)), meeting('m-2', '2999-01-01T09:00:00.000Z')] },
+            { 'meetings[0].title': outside('Roof quote') },
+          ),
+      } as Partial<Handlers>),
+    );
+    renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
+    const today = await screen.findByRole('region', { name: "Today's meetings" });
+    await waitFor(() => expect(today.querySelector('[data-meeting="m-1"]')).toBeTruthy());
+    expect(today.querySelector('[data-meeting="m-2"]')).toBeNull();
+    expect(today.textContent).toContain('Roof quote');
+
+    const last = screen.getByRole('region', { name: 'Last conversations' });
+    await waitFor(() => expect(last.querySelectorAll('[data-call]')).toHaveLength(2));
+    const first = last.querySelector('[data-call="c-0001"]') as HTMLElement;
+    expect(first.textContent).toContain('Phone call');
+    expect(first.textContent).toContain('Put through to front-desk');
+    expect(first.textContent).not.toMatch(/carrier-speech|m-1|channel\./);
+    await waitFor(() => expect(first.textContent).toContain('<b>Wants</b> a quote for the roof'));
+    // The summary is text, never markup, and keeps its quiet mark for a screen reader.
+    expect(first.querySelector('b')).toBeNull();
+    expect(first.querySelector('.untrusted .visually-hidden')?.textContent).toMatch(/written by the model/i);
+    expect(within(first).getByRole('link').getAttribute('href')).toBe('/calls/c-0001');
+    expect(last.querySelector('[data-call="c-0002"]')?.textContent).toContain('Ended: limit reached');
+  });
+});
+
+describe('PANT-3419 a held booking shows on Approvals', () => {
+  it('lists it with its buttons, and "Nothing waits for approval" only when nothing waits', async () => {
+    const fake = createFakeClient(
+      handlers({
+        'booking.list': () =>
+          done({ bookings: [booking('bk-1', 'requested')] }, { 'bookings[0].attendee_name': outside('Alex Example') }),
+      } as Partial<Handlers>),
+    );
+    const app = renderApp({ path: '/approvals', services: fakeServices({ client: fake.client }) });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy());
+    expect(screen.queryByText('Nothing waits for approval')).toBeNull();
+    app.unmount();
+
+    renderApp({ path: '/approvals', services: fakeServices({ client: createFakeClient(handlers()).client }) });
+    await screen.findByText('Nothing waits for approval');
+  });
+});

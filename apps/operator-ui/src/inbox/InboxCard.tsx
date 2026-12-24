@@ -77,20 +77,11 @@ export function InboxCard({ row, index, untrusted, busy, pending, onDecided, out
       </StatusLine>
 
       <div className="inbox-from">
-        {senderName ? (
-          <UntrustedText inline label="Sender name, untrusted data" source="party" text={senderName.text} />
-        ) : null}
-        {sender ? (
-          <UntrustedText inline label="Sender address, untrusted data" source="party" text={sender.text} />
-        ) : null}
-        {subject ? <UntrustedText inline label="Subject, untrusted data" source="party" text={subject.text} /> : null}
+        {senderName ? <UntrustedText inline label="Sender name" source="party" text={senderName.text} /> : null}
+        {sender ? <UntrustedText inline label="Sender address" source="party" text={sender.text} /> : null}
+        {subject ? <UntrustedText inline label="Subject" source="party" text={subject.text} /> : null}
         {preview ? (
-          <UntrustedText
-            label="Message, untrusted data"
-            source="party"
-            text={preview.text}
-            truncated={preview.truncated}
-          />
+          <UntrustedText label="Message" source="party" text={preview.text} truncated={preview.truncated} />
         ) : null}
       </div>
 
@@ -129,7 +120,7 @@ export function InboxCard({ row, index, untrusted, busy, pending, onDecided, out
             </label>
           ) : (
             <UntrustedText
-              label={reply.state === 'sent' ? 'Sent reply, untrusted data' : 'Draft reply, untrusted data'}
+              label={reply.state === 'sent' ? 'Sent reply' : 'Draft reply'}
               source="assistant"
               text={draft.text}
               truncated={draft.truncated}

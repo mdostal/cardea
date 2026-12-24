@@ -25,8 +25,8 @@ import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
 import { refusal } from './text';
 
-export const CAPTURE_NAME_LABEL = 'Speaker, as the meeting names them, untrusted data';
-export const CAPTURE_TEXT_LABEL = 'What was said, untrusted data';
+export const CAPTURE_NAME_LABEL = 'Speaker, as the meeting names them';
+export const CAPTURE_TEXT_LABEL = 'What was said';
 
 const NOTICES: Record<CaptureNotice, string> = {
   chat: 'I posted it in the meeting chat',

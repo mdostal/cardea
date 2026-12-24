@@ -49,7 +49,7 @@ function measured({ facts }: CallScoreRow): string[] {
 function Scorecard({ score, untrusted }: { score: CallScoreRow; untrusted: Untrusted }) {
   const outside = (path: string, label: string) => {
     const value = untrustedAt(untrusted, path);
-    return value ? <UntrustedText {...value} label={`${label}, untrusted data`} /> : null;
+    return value ? <UntrustedText {...value} label={`${label}`} /> : null;
   };
   return (
     <>
@@ -140,7 +140,7 @@ export function CallScorePanel({ slug, id }: { slug: string; id: string }) {
       <h2>Score</h2>
       {data.score ? <Scorecard score={data.score} untrusted={untrusted} /> : <p className="muted">Not scored yet.</p>}
       {data.review ? <p>Your review: {data.review.rating === 'good' ? 'good' : 'needs work'}</p> : null}
-      {notes ? <UntrustedText {...notes} label="The other note-taker's notes, untrusted data" /> : null}
+      {notes ? <UntrustedText {...notes} label="The other note-taker's notes" /> : null}
       <p className="small muted">Scoring sends the transcript and notes to the judge model.</p>
       <Button variant="secondary" disabled={judging} onClick={() => void judge()}>
         {judging ? 'Scoring…' : data.score ? 'Score again' : 'Score this call'}

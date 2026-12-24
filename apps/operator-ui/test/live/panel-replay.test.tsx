@@ -21,7 +21,7 @@ describe('UI.35 replay', () => {
 
     // The caller's lines are marked; the receptionist's are not.
     const items = within(screen.getByRole('log')).getAllByRole('listitem');
-    for (const index of [0, 2, 4]) expect(items[index]?.textContent).toMatch(/^Caller, untrusted data/);
+    for (const index of [0, 2, 4]) expect(items[index]?.textContent).toMatch(/^Caller/);
     for (const index of [1, 3, 5]) expect(items[index]?.querySelector('.untrusted')).toBeNull();
 
     // The outcome card comes last, after the transcript, in the controls' place.
