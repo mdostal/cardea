@@ -335,6 +335,9 @@ tickets:
   PANT-3344:
     kind: plan
     why: "Planned rating emails and bookings by likely value and assigning who takes the call in cardea-s21-value-and-who-takes-the-call (stories PANT-3402 to PANT-3408) and proposed D113."
+  PANT-3417:
+    kind: plan
+    why: "Planned the internal assistant that looks things up and starts work in the operator's workspace over MCP while they talk in cardea-s22-workspace-assistant (ten stories, trust boundary grilled twice) and proposed D114."
   PANT-3363:
     kind: plan
     why: "Planned covering the meeting when the operator is late in cardea-s19-cover-when-late and proposed D111."
