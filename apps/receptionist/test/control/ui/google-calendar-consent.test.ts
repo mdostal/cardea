@@ -37,7 +37,7 @@ const CLIENT_SECRET = 'GOCSPX-SENTINEL0CLIENT0SECRET0000';
 const CODE = '4/SENTINEL0CODE0000000000000000000';
 const REFRESH = '1//SENTINEL0REFRESH000000000000000';
 const ACCESS = 'ya29.SENTINEL0ACCESS0000000000000000';
-const MADE = 'cardea-studio-0001@group.calendar.google.com';
+const MADE = 'cardea-studio-0001@group.calendar.example.com';
 
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
