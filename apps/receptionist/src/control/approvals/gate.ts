@@ -38,7 +38,6 @@ export async function isApprovalRequired(op: AnyOperation, input: unknown, check
  * operation name and typed fields (never outside text).
  */
 export function buildApprovalSummary(op: AnyOperation, input: unknown): string {
-  if (op.approvalSummary !== undefined) return op.approvalSummary(op.input.parse(input) as never);
   if (op.confirm !== undefined) return op.confirm.describe(input);
   if (input !== null && typeof input === 'object') {
     const obj = input as Record<string, unknown>;

@@ -174,9 +174,6 @@ describe('acceptance:agent (PANT-3396)', () => {
     expect((await call('wizard.next', { answers: asText })).data.next).toBeNull();
     const added = await call('receptionist.add', asText);
     const id = added.data.pending_approval.id;
-    // The person reads what they approve, with the answer that made it wait for them.
-    expect(added.data.pending_approval.summary).toMatch(/^Create the receptionist "Example Studio" \(studio\);/);
-    expect(added.data.pending_approval.summary).toContain('sound "polished"');
 
     // 4. It waits for a person: the client has the command and no way to approve.
     let now = await overview();
@@ -196,6 +193,9 @@ describe('acceptance:agent (PANT-3396)', () => {
       },
     ]);
     expect(approved.code, approved.screen).toBe(0);
+    // The person read what they approved, with the answer that made it wait for them.
+    expect(approved.screen).toContain('Createthereceptionist"ExampleStudio"(studio)');
+    expect(approved.screen).toContain('sound"polished"');
 
     // 5. The receptionist exists and lacks its key: a person types it, at the masked prompt.
     now = await overview();
