@@ -714,6 +714,11 @@ export interface RepliesServices {
 }
 
 export interface BookingServices {
+  /**
+   * Why the receptionist cannot book although a booking calendar is connected (PANT-3418), or null:
+   * no meeting type is chosen and the calendar has none of its own.
+   */
+  cannotBook?(home: HomePath, slug: string): Promise<string | null>;
   brief?(home: HomePath, slug: string, id: string, refresh: boolean): Promise<string | null>;
   list(
     home: HomePath,

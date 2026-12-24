@@ -18,7 +18,6 @@ import {
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/index.js';
 import { createBookingService, NO_EVENT_TYPE } from '../../src/booking/index.js';
 import type { BookingAdapter } from '../../src/contracts/booking.js';
-import { homeAdapterFindings } from '../../src/core/adapters.js';
 import { machineTimeZone } from '../../src/meetings/chat/time.js';
 import { ADAPTER_ANSWERS } from '../../src/wizard/adapter-answers.js';
 import { bookingDb } from '../support/booking-store.js';
@@ -245,7 +244,7 @@ describe('PANT-3418 booking.google: meeting type and time zone', () => {
   });
 
   const bookingFindings = async (rig: Awaited<ReturnType<typeof rigWith>>['rig']) =>
-    (await homeAdapterFindings(rig.setup.mechanism, rig.setup.home)).filter((f) => f.adapter === BOOKING_GOOGLE_ID);
+    (await rig.setup.mechanism.doctor(rig.setup.home)).filter((f) => f.adapter === BOOKING_GOOGLE_ID);
 
   it('saves the machine time zone and no meeting type, shows the zone, and doctor probes the one type', async () => {
     const google = fakeConcierge();
@@ -279,8 +278,9 @@ describe('PANT-3418 booking.google: meeting type and time zone', () => {
     const noDefault = {
       ...descriptor,
       async create(...args: Parameters<typeof descriptor.create>) {
-        const { defaultEventType: _none, ...adapter } = await descriptor.create(...args);
-        return adapter;
+        const adapter = (await descriptor.create(...args)) as BookingAdapter;
+        const { defaultEventType: _none, ...rest } = adapter;
+        return rest;
       },
     } as typeof descriptor;
     const rig = await calendarRig([noDefault]);
