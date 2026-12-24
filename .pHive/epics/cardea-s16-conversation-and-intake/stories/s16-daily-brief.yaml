@@ -2,7 +2,7 @@ id: s16-daily-brief
 epic: cardea-s16-conversation-and-intake
 ticket: PANT-3340
 title: Daily morning brief to the operator by email or channel
-status: in_review
+status: done
 description: |
   One brief a day per install, with a section per receptionist, at a local time and zone the
   operator sets. Reuses the desk report window (PANT-3242) and links research briefs (PANT-3324).
