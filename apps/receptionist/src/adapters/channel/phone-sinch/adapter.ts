@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  type ContactRef,
   type ForwardResult,
   type LiveChannelAdapter,
   NEVER_SILENT_LINES,
@@ -10,6 +11,7 @@ import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import {
   type Call,
+  callerOf,
   connect,
   type Desk,
   failed,
@@ -146,7 +148,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       current.settle(result);
       let line: string | undefined;
       try {
-        line = await wiring.openingLine('message_only');
+        line = await wiring.openingLine('message_only', current.contact);
       } catch {
         line = undefined;
       }
@@ -203,13 +205,16 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       if (test) return svaml({ commands: [{ command: 'answer' }, say(FORWARD_TEST_LINE), hangup()] });
     }
     let greeting: string | undefined;
+    let contact: ContactRef;
     try {
       if (await wiring.recordingAnnouncement?.()) return busy;
-      greeting = await wiring.openingLine('screen');
+      // The caller's assistant is picked before the greeting, and the call's voice is that assistant's (PANT-3386).
+      contact = await callerOf(self, from, id);
+      greeting = await wiring.openingLine('screen', contact);
     } catch {
       return busy;
     }
-    const voice = await speechOf(self);
+    const voice = await speechOf(self, contact);
     if (full(self) || calls.has(id)) return busy;
     const ticket = randomBytes(24).toString('hex');
     let settle!: Call['settle'];
@@ -220,6 +225,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     const call: SinchCall = {
       id,
       from,
+      contact,
       desk: self,
       owner: self,
       // Sinch has nothing to say a greeting before a stream; the call's voice says it on the stream.

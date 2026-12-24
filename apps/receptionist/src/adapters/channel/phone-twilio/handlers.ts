@@ -178,8 +178,11 @@ export interface PhoneCallDeps {
   /** The contact a caller's derived id belongs to (knowledge/contact-links.ts); absent, itself. */
   resolveContact?(contactId: string): Promise<string>;
   forwardTargets: ForwardTargetResolver;
-  /** The line the carrier speaks as the relay opens; `undefined` for a silent start. */
-  openingLine(mode: RelayMode): Promise<string | undefined>;
+  /**
+   * The line the carrier speaks as the relay opens; `undefined` for a silent start. `contact` is the caller, so
+   * a role with several assistants greets with the one this call is picked for (PANT-3386).
+   */
+  openingLine(mode: RelayMode, contact?: ContactRef): Promise<string | undefined>;
   /**
    * What must be said before the greeting of a new call (s1-recording-minimum): the recording
    * announcement while audio is recorded, `undefined` otherwise. A rejection means the
@@ -447,9 +450,10 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     base: string,
     routeId: string,
     mode: RelayMode,
+    contact: ContactRef,
     recordingAnnouncement?: string,
   ): Promise<string> => {
-    const greeting = await deps.openingLine(mode);
+    const greeting = await deps.openingLine(mode, contact);
     return connectRelay({
       relayUrl: relayUrl(base, routeId),
       actionUrl: hookUrl(base, routeId, PHONE_ROUTES.action),
@@ -510,7 +514,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       warn(error, 'a call was refused: the recording choice could not be read');
       return xml(busyAndHangup());
     }
-    const body = await relayTwiml(auth.base, req.routeId, 'screen', announcement);
+    const body = await relayTwiml(auth.base, req.routeId, 'screen', contact, announcement);
 
     // Checked and taken in one step, after the last wait, so simultaneous calls cannot pass the cap together.
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
@@ -755,7 +759,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     call.forward?.settle('no');
     call.phase = 'fallback_wait';
     call.deadline = clock.now() + STEP_WINDOW_MS;
-    const body = await relayTwiml(base, routeId, 'message_only');
+    const body = await relayTwiml(base, routeId, 'message_only', call.contact);
     call.replay = { suffix, body };
     return xml(body);
   };

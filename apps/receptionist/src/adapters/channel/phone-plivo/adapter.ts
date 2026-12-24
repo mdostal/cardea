@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { SttAdapter, TtsAdapter } from '@cardea/conversation';
 import { z } from 'zod';
 import {
+  type ContactRef,
   type ConversationHost,
   type EndHow,
   type ForwardResult,
@@ -51,8 +52,9 @@ export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
   /**
    * The receptionist's text-to-speech adapter, with its character's voice when one is installed, read
    * afresh for each call (PANT-2785). Without one, or when it gives no WAV, the channel's own voice speaks.
+   * `contact` is the caller: a role with several assistants speaks in the voice of the one picked (PANT-3386).
    */
-  tts?(): Promise<TtsAdapter | undefined>;
+  tts?(contact?: ContactRef): Promise<TtsAdapter | undefined>;
   /**
    * The receptionist's speech-to-text adapter, read afresh for each call (PANT-2932). Without one the
    * channel's own Deepgram listener hears the call, as before.
@@ -77,6 +79,8 @@ export interface Desk {
 export interface Call {
   id: string;
   from: string;
+  /** The caller, known as the call is answered, so its greeting, voice and conversation are one assistant's. */
+  contact: ContactRef;
   desk: Desk;
   owner: Desk;
   /** Who speaks this call: the receptionist's speech adapter or the channel's own voice. */
@@ -118,11 +122,23 @@ export function failed(call: Call) {
   for (const [key, expires] of marks) if (expires <= now) marks.delete(key);
   if (marks.size < 100) marks.set(call.id, now + 60000);
 }
+/** The caller of a new call on `desk`, as the contact its conversation and its pick of assistant are kept for. */
+export async function callerOf(desk: Desk, from: string, callId: string): Promise<ContactRef> {
+  const { wiring } = desk;
+  const caller = phoneContact({
+    salt: await wiring.contactSalt(),
+    from,
+    signatureValid: true,
+    stirVerstat: undefined,
+    callSid: callId,
+  });
+  return { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId };
+}
 /** The voice of one new call on `desk`: its speech adapter when it has one that can speak a phone line. */
-export async function speechOf(desk: Desk): Promise<Speech> {
+export async function speechOf(desk: Desk, contact?: ContactRef): Promise<Speech> {
   const { wiring } = desk;
   try {
-    const tts = await wiring.tts?.();
+    const tts = await wiring.tts?.(contact);
     if (tts !== undefined && speaksOnPhone(tts)) return adapterSpeech(tts, desk.speech, wiring.log);
     if (tts !== undefined) wiring.log?.warn({ adapterId: tts.id }, 'Plivo calls need a voice that gives WAV');
   } catch {
@@ -135,9 +151,9 @@ export async function speechOf(desk: Desk): Promise<Speech> {
  * the channel's own listener when it has none. A listener that is set but cannot hear the call ends it
  * with the speech failure line; its audio never goes to the channel's own listener instead.
  */
-async function hearingOf(desk: Desk): Promise<Speech> {
+async function hearingOf(desk: Desk, contact: ContactRef): Promise<Speech> {
   const { wiring } = desk;
-  const voice = await speechOf(desk);
+  const voice = await speechOf(desk, contact);
   let stt: SttAdapter | undefined;
   try {
     stt = await wiring.stt?.();
@@ -187,15 +203,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     void wiring.roomSound?.().then(bridge.roomSound, () => undefined);
     socket.onMessage(bridge.frame);
   }
-  const caller = phoneContact({
-    salt: await wiring.contactSalt(),
-    from: call.from,
-    signatureValid: true,
-    stirVerstat: undefined,
-    callSid: id,
-  });
-  const contact = { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId };
-  const { mode } = call;
+  const { mode, contact } = call;
   if (!socket.isOpen()) return call.finish(mode === 'screen' ? { by: 'caller_hung_up' } : failedForward(call));
   const live = await host.begin({ channelSessionRef: id, contact, mode });
   if (!socket.isOpen() || call.phase !== 'talking') return abandon(call, live);
@@ -430,7 +438,7 @@ export function plivoChannel(
       current.settle(result);
       let line: string | undefined;
       try {
-        line = await current.desk.wiring.openingLine('message_only');
+        line = await current.desk.wiring.openingLine('message_only', current.contact);
       } catch {
         line = undefined;
       }
@@ -484,13 +492,17 @@ export function plivoChannel(
       desk = other;
     }
     let greeting: string | undefined;
+    let contact: ContactRef;
     try {
       if (await desk.wiring.recordingAnnouncement?.()) return busy;
-      greeting = await desk.wiring.openingLine('screen');
+      // Who calls is known before the first word, so a role with several assistants greets and speaks
+      // as the one picked for this caller (PANT-3386).
+      contact = await callerOf(desk, from, id);
+      greeting = await desk.wiring.openingLine('screen', contact);
     } catch {
       return busy;
     }
-    const voice = await hearingOf(desk);
+    const voice = await hearingOf(desk, contact);
     if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return busy;
     const ticket = randomBytes(24).toString('hex');
     let settle!: Call['settle'];
@@ -501,6 +513,7 @@ export function plivoChannel(
     const call: Call = {
       id,
       from,
+      contact,
       desk,
       owner: self,
       speech: voice,
