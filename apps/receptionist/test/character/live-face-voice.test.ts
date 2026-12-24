@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { bindControls } from '../../src/character/live-face/controls.js';
+import { bindControls, type FaceControl } from '../../src/character/live-face/controls.js';
 import { createFaceDriver, type FacePose, type FaceVoice } from '../../src/character/live-face/driver.js';
 import { type LiveFaceKit, liveFaceKitScript } from '../../src/character/live-face/index.js';
 import { readFaceModel } from '../../src/character/live-face/model.js';
@@ -299,7 +299,8 @@ describe('mouth and gaze controls by name (PANT-3422)', () => {
       'eyeLookUpRight',
     ];
     const controls = bindControls(read(faceModelBytes({ morphs })));
-    for (const control of [...SHAPES, 'lookLeft', 'lookUp']) expect(controls[control], control).toBeDefined();
+    for (const control of [...SHAPES, 'lookLeft', 'lookUp'] as FaceControl[])
+      expect(controls[control], control).toBeDefined();
     expect(controls.ou?.map((b) => morphs[b.morph])).toContain('mouthPucker');
     expect(controls.lookLeft?.map((b) => morphs[b.morph]).sort()).toEqual(['eyeLookInRight', 'eyeLookOutLeft']);
   });

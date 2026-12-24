@@ -44,6 +44,34 @@ const PAGE = `<!doctype html><html><body><video id="tile" autoplay muted playsin
   };
 </script></body></html>`;
 
+/** The slice of the page's DOM the vowel sheet uses inside `page.evaluate` (no DOM lib in this project). */
+interface SheetContext {
+  fillStyle: string;
+  font: string;
+  textAlign: string;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  fillText(text: string, x: number, y: number): void;
+  drawImage(
+    image: unknown,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void;
+}
+declare const document: {
+  createElement(tag: 'canvas'): {
+    width: number;
+    height: number;
+    getContext(kind: '2d'): SheetContext | null;
+    toDataURL(type: string): string;
+  };
+};
+
 declare const window: {
   cardeaLiveFaceKit?: LiveFaceKit;
   join(): Promise<void>;
@@ -239,7 +267,7 @@ async function vowelSheet(payload: LiveFacePayload, out: string): Promise<void> 
         poses.forEach(({ label, pose }, i) => {
           renderer.draw(pose);
           // The lower half of the face, where the mouth is.
-          ctx.drawImage(renderer.canvas as unknown as CanvasImageSource, 460, 250, 360, 360, i * cell, 0, cell, cell);
+          ctx.drawImage(renderer.canvas, 460, 250, 360, 360, i * cell, 0, cell, cell);
           ctx.fillStyle = '#ffffff';
           ctx.font = '28px sans-serif';
           ctx.textAlign = 'center';
