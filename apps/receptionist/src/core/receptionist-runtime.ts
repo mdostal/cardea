@@ -214,6 +214,11 @@ export interface ReceptionistRuntimeDeps {
      * line whose assistant the operator changed answers with the new one on its next call (PANT-3337).
      */
     assistant?: string | (() => Promise<string | undefined>);
+    /**
+     * How `assistant` was set when it was not named by the operator: a mixed role's pick at booking (PANT-3387).
+     * The call record keeps it, so the comparison counts the meeting with the mix. Absent: `requested`.
+     */
+    assistantFrom?: 'mix' | 'returning';
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -351,15 +356,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       try {
         const loaded = await source.load();
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
-        const asked = deps.path.assistant;
-        const requested = typeof asked === 'function' ? await asked() : asked;
         // A role with several assistants picks here too, before the first word, and keeps a person's pick
-        // (PANT-3359). A try-it conversation picks but keeps nothing. A meeting keeps the role's default until
-        // its pick is made at booking, so the invitation, the name in the room and the voice agree.
+        // (PANT-3359). A try-it conversation picks but keeps nothing. A meeting never picks here: a mixed role's
+        // meeting names the assistant picked at booking (PANT-3387), so the invitation, the name in the room and
+        // the voice agree.
+        const asked = typeof deps.path.assistant === 'function' ? await deps.path.assistant() : deps.path.assistant;
         const paired = await assistantForCall(
           home,
           slug,
-          requested,
+          asked,
           call === undefined || meeting !== undefined
             ? undefined
             : deps.trial === undefined
@@ -375,7 +380,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const characterOwner = paired === undefined ? slug : paired.assistant.character;
         const character = characterOwner === null ? null : readCharacter(home, characterOwner);
         // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
-        const unnamed = call === undefined && paired?.pairing.mix !== undefined && requested === undefined;
+        const unnamed = call === undefined && paired?.pairing.mix !== undefined && asked === undefined;
         const worn =
           paired === undefined || unnamed
             ? loaded
@@ -383,7 +388,17 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const setup =
           paired === undefined || unnamed
             ? worn
-            : { ...worn, assistantPick: { assistant: paired.assistant.slug, from: paired.from } };
+            : {
+                ...worn,
+                assistantPick: {
+                  assistant: paired.assistant.slug,
+                  // A meeting's assistant picked from the mix at booking counts as the mix's (PANT-3387).
+                  from:
+                    paired.from === 'requested' && deps.path.assistantFrom !== undefined
+                      ? deps.path.assistantFrom
+                      : paired.from,
+                },
+              };
         const persona = paired === undefined ? character?.manifest.persona : undefined;
         const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.

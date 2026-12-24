@@ -349,6 +349,11 @@ export interface MixPick {
   picks: Store;
   random?: () => number;
   now?: number;
+  /**
+   * False keeps the pick only as the one this person met (PANT-3387): a meeting picked at booking is not the
+   * contact's next call, so that call picks again and meets the same assistant as `returning`. Default true.
+   */
+  open?: boolean;
 }
 
 /** An open pick older than this belongs to a call that was never recorded; the next call picks again. */
@@ -390,10 +395,10 @@ async function pickFromMix(
   });
   if (mix.contactId !== undefined && (picked.from === 'mix' || picked.from === 'returning')) {
     await mix.picks.run(
-      `insert into assistant_picks (contact_id, assistant, picked_at, assistant_from, open) values (?, ?, ?, ?, 1)
+      `insert into assistant_picks (contact_id, assistant, picked_at, assistant_from, open) values (?, ?, ?, ?, ?)
        on conflict (contact_id) do update set assistant = excluded.assistant, picked_at = excluded.picked_at,
-         assistant_from = excluded.assistant_from, open = 1`,
-      [mix.contactId, picked.assistant, now, picked.from],
+         assistant_from = excluded.assistant_from, open = excluded.open`,
+      [mix.contactId, picked.assistant, now, picked.from, mix.open === false ? 0 : 1],
     );
   }
   return picked;
