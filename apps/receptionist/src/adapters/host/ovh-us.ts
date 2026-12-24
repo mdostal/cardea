@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, OrderNotPlaced } from '../../contracts/host.js';
@@ -7,6 +8,49 @@ export const regions = ['US-EAST-VA', 'US-WEST-OR'] as const;
 export const serviceName = z.string().regex(/^vps-[a-z0-9-]+\.vps\.ovh\.(us|net)$/);
 const planCode = 'vps-2027-model2';
 const api = 'https://api.us.ovhcloud.com/1.0';
+/** OVH's own page for making keys, with the rights Cardea needs filled in; it offers a validity of one day by itself. */
+export const OVH_KEY_PAGE = `https://api.us.ovhcloud.com/createToken/?${[
+  'GET=/me',
+  'GET=/me/*',
+  'GET=/order/cart/*',
+  'POST=/order/cart',
+  'POST=/order/cart/*',
+  'GET=/vps/*',
+  'POST=/vps/*',
+].join('&')}`;
+
+/** What to do at OVH, in order; shown by setup and again where the keys are typed (PANT-3358). */
+export const OVH_WALKTHROUGH = [
+  '1. Make an OVHcloud US account, or sign in: https://us.ovhcloud.com/auth/',
+  '2. Add a card or another payment method in the control panel, under Billing: https://us.ovhcloud.com/manager/',
+  `3. Open the key page, name the application Cardea, leave the validity at one day and make the keys: ${OVH_KEY_PAGE}`,
+  '4. The page shows three values once: application key, application secret and consumer key. Type them at the terminal when asked. Cardea uses them for this one step and does not save them.',
+].join('\n');
+
+/** The three values of the key page as one credential. An OAuth access token has no colon in it. */
+export const ovhKeys = (application: string, secret: string, consumer: string): string =>
+  [application, secret, consumer].map((part) => part.trim()).join(':');
+
+/** OVH's request signature: `$1$` and the SHA-1 of the secret, the consumer key and the request, joined by `+`. */
+export function ovhSignature(
+  secret: string,
+  consumer: string,
+  method: string,
+  url: string,
+  body: string,
+  time: number,
+): string {
+  return `$1$${createHash('sha1')
+    .update([secret, consumer, method, url, body, String(time)].join('+'))
+    .digest('hex')}`;
+}
+
+class Refused extends Error {
+  constructor(readonly status: number) {
+    super(`OVH US request failed (HTTP ${status}).`);
+  }
+}
+
 const id = z.number().int().positive();
 const catalog = z.object({
   locale: z.object({ currencyCode: z.literal('USD'), subsidiary: z.literal('US') }),
@@ -27,15 +71,39 @@ const plan = z.object({
 });
 
 export function ovhUs(send: typeof fetch = fetch): HostAdapter {
+  /** Seconds OVH's clock is ahead of this machine's: a signature with the wrong time is refused. */
+  let ahead: number | undefined;
+  async function signed(
+    credential: string,
+    method: string,
+    url: string,
+    body: string,
+  ): Promise<Record<string, string>> {
+    const [application, secret, consumer] = credential.split(':');
+    if (!application || !secret || !consumer) return { Authorization: `Bearer ${credential}` };
+    ahead ??= z.number().parse(await request('/auth/time')) - Math.floor(Date.now() / 1000);
+    const time = Math.floor(Date.now() / 1000) + ahead;
+    return {
+      'X-Ovh-Application': application,
+      'X-Ovh-Consumer': consumer,
+      'X-Ovh-Timestamp': String(time),
+      'X-Ovh-Signature': ovhSignature(secret, consumer, method, url, body, time),
+    };
+  }
   async function request(path: string, token?: Secret, body?: object): Promise<unknown> {
+    const method = body ? 'POST' : 'GET';
+    const text = body ? JSON.stringify(body) : '';
     const response = await send(api + path, {
-      method: body ? 'POST' : 'GET',
+      method,
       redirect: 'error',
       signal: AbortSignal.timeout(20000),
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token.reveal()}` } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? await signed(token.reveal(), method, api + path, text) : {}),
+      },
+      ...(body ? { body: text } : {}),
     });
-    if (!response.ok) throw new Error(`OVH US request failed (HTTP ${response.status}).`);
+    if (!response.ok) throw new Refused(response.status);
     return response.status === 204 ? null : response.json();
   }
   async function quote(region: string) {
@@ -60,6 +128,26 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     // Catalog amounts are hundred-millionths of a currency unit.
     return { provider: OVH, plan: 'VPS-2', region, monthlyUsd: (rate.price / 100000000).toFixed(2) };
   }
+  /** Before anything is ordered: the keys work, and there is something to pay with. */
+  async function ready(token: Secret): Promise<void> {
+    let methods: unknown;
+    try {
+      methods = await request('/me/payment/method?status=VALID', token);
+    } catch (error) {
+      const status = error instanceof Refused ? error.status : 0;
+      if (status === 400 || status === 401 || status === 403)
+        throw new OrderNotPlaced(
+          'Keys refused.',
+          `OVH did not accept the keys. Make new ones (step 3) and type the three values again: ${OVH_KEY_PAGE}`,
+        );
+      throw new OrderNotPlaced('OVH did not answer.', 'OVH did not answer. Try again in a few minutes.');
+    }
+    if (Array.isArray(methods) && methods.length === 0)
+      throw new OrderNotPlaced(
+        'No payment method.',
+        'Your OVH account has no payment method yet. Add one under Billing (step 2), then try again: https://us.ovhcloud.com/manager/',
+      );
+  }
   async function delivered(order: number, token: Secret) {
     const deadline = Date.now() + 150000;
     const path = `/me/order/${order}/details`;
@@ -83,6 +171,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
       const current = await quote(offer.region);
       if (offer.provider !== OVH || offer.plan !== current.plan || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
+      await ready(token);
       const { cartId } = z
         .object({ cartId: z.string().regex(/^[a-zA-Z0-9-]+$/) })
         .parse(await request('/order/cart', token, { ovhSubsidiary: 'US' }));

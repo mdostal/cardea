@@ -347,3 +347,12 @@ tickets:
   PANT-3339:
     kind: fix
     why: "An inside role is refused a public phone line and guest channels, and reads outside-only knowledge unless the path is operator-only; proved by apps/receptionist/test/assistants/wall.test.ts."
+  PANT-3343:
+    kind: fix
+    why: "A sales role next to the receptionist, screener and internal ones, and a test of two assistants holding three roles; proved by apps/receptionist/test/wizard/assistants-roles.test.ts."
+  PANT-3360:
+    kind: fix
+    why: "The Plivo step walks sign-up, credit and where the keys are with links, and the browser names a terminal command that runs in an install not on PATH; proved by apps/receptionist/test/core/launcher.test.ts. The other providers follow."
+  PANT-3358:
+    kind: fix
+    why: "Renting at OVH in setup is a walkthrough with links, takes the three keys of OVH's own key page, and checks them and the payment method before ordering; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts."

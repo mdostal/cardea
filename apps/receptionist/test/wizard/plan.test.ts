@@ -10,7 +10,7 @@ import {
   type TypePreset,
 } from '../../src/wizard/plan.js';
 import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
-import { IDENTITY, testAdapter, testRegistry, WHERE_DEFAULTS } from './support.js';
+import { IDENTITY, ROLE_DEFAULTS, testAdapter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 const ids = (steps: readonly PlanStep[]) => steps.map((step) => step.id);
 const preset = (id: string): TypePreset => presetOf({ type: id });
@@ -34,6 +34,10 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(ids(first.steps)).toEqual([
       'identity',
       'type',
+      'assistant',
+      'role',
+      'pairing',
+      'knowledge',
       'choice.phone',
       'reach',
       'adapters.numbers',
@@ -65,6 +69,10 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(ids(full.steps)).toEqual([
       'identity',
       'type',
+      'assistant',
+      'role',
+      'pairing',
+      'knowledge',
       'choice.phone',
       'reach',
       'adapters.numbers',
@@ -102,8 +110,16 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
     expect(walk(IDENTITY)).toBe('type');
     const typed = { ...IDENTITY, type: 'incoming-calls' };
-    expect(walk(typed)).toBe('choice.phone');
-    const phone = { ...typed, 'phone.skip': false };
+    expect(walk(typed)).toBe('assistant');
+    const each = { ...typed, 'assistant.mode': 'each' };
+    expect(walk(each)).toBe('role');
+    const role = { ...each, 'role.template': 'external-receptionist' };
+    expect(walk(role)).toBe('pairing');
+    const paired = { ...role, 'role.assistant': 'studio' };
+    expect(walk(paired)).toBe('knowledge');
+    const knows = { ...paired, 'role.knowledge': 'public' };
+    expect(walk(knows)).toBe('choice.phone');
+    const phone = { ...knows, 'phone.skip': false };
     expect(walk(phone)).toBe('reach');
     const reached = { ...phone, 'reach.browser_voice': false, 'reach.phone': false };
     expect(walk(reached)).toBe('adapters.numbers');
@@ -266,6 +282,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const centre = buildWizardPlan(registry, preset('internal-call-centre'), {
       ...IDENTITY,
       type: 'internal-call-centre',
+      ...ROLE_DEFAULTS,
       'phone.skip': true,
       'where.skip': false,
       ...WHERE_DEFAULTS,

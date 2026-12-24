@@ -31,6 +31,8 @@ function textAnswer(field: PlanField): string {
   if (typeof field.suggested === 'string') return field.suggested;
   const name = field.name.toLowerCase();
   if (name === 'slug') return 'example-desk';
+  if (name === 'assistant.slug') return 'example-assistant';
+  if (name === 'assistant.slug') return 'example-assistant';
   if (/binary|folder|path|command/.test(name)) return '/var/lib/example';
   if (/url|server|feed/.test(name)) return 'https://desk.example.com';
   if (/number|existing|forward/.test(name)) return '+15555550100';
@@ -42,7 +44,7 @@ function textAnswer(field: PlanField): string {
   return field.required ? 'Example' : '';
 }
 
-/** Where walks start, so that each part of the setup is walked: the phone path, piece by piece, a server. */
+/** Where walks start, so that each part of the setup is walked: the phone path, piece by piece, a server, the less common integrations. */
 const STARTS: readonly Answers[] = [
   {},
   { 'phone.skip': false, 'reach.phone': true, 'reach.browser_voice': false, 'reach.carrier': 'twilio' },
@@ -51,6 +53,7 @@ const STARTS: readonly Answers[] = [
   { 'stack.recommended': false },
   { 'where.skip': false, 'where.place': 'own-server' },
   { 'where.skip': false, 'where.place': 'this-machine', 'where.start_at_boot': true },
+  { 'integrations.more': true, 'integrations.translation': true },
 ];
 
 /** Every step a person can see, over many walks through the setup, each choice taken at random. */

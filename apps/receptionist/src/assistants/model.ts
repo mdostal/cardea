@@ -115,6 +115,14 @@ export const ROLE_TEMPLATES = Object.freeze([
     about: 'Screens people outside with the base information only.',
   },
   {
+    id: 'sales',
+    title: 'Sales',
+    audience: 'outside',
+    knowledge: 'public',
+    about:
+      'Talks with people outside about the work on offer; reads the background you clear for them, and nothing internal.',
+  },
+  {
     id: 'internal-assistant',
     title: 'Internal assistant',
     audience: 'inside',
