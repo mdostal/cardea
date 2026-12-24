@@ -6,7 +6,7 @@
 // and "Sign out"; the call alert banner sits above every screen.
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
-import type { ReceptionistSummary } from '../api/operations';
+import { type ReceptionistSummary, type Untrusted, untrustedAt } from '../api/operations';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
@@ -89,6 +89,8 @@ function Switcher() {
   const { client, setupPath = START_PATH } = useServices();
   const { slug, select } = useSelection();
   const [list, setList] = useState<readonly ReceptionistSummary[] | null>(null);
+  /** The business names, operator text that arrives in the answer's `untrusted` part. */
+  const [names, setNames] = useState<Untrusted>({});
   /** Where the operator was when the list was read: a list read before the first receptionist was made is old. */
   const [readAt, setReadAt] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -115,6 +117,7 @@ function Switcher() {
       (result) => {
         if (!live || result.kind !== 'done') return;
         setList(result.data.receptionists);
+        setNames(result.untrusted);
         setReadAt(from);
       },
       () => live && setFailed(true),
@@ -134,15 +137,16 @@ function Switcher() {
 
   if (failed) return <StatusLine tone="warn">Receptionists unavailable</StatusLine>;
   if (!list || list.length === 0) return null;
+  const nameOf = (index: number) => untrustedAt(names, `receptionists[${index}].brand`)?.text || list[index]?.slug;
   // One receptionist: nothing to choose, so its name is enough.
-  if (list.length === 1) return <span className="shell-who">{list[0]?.brand || list[0]?.slug}</span>;
+  if (list.length === 1) return <span className="shell-who">{nameOf(0)}</span>;
   return (
     <label>
       <span className="sr-only">Receptionist </span>
       <select className="field" value={slug ?? ''} onChange={(event) => select(event.target.value)}>
-        {list.map((r) => (
+        {list.map((r, index) => (
           <option key={r.slug} value={r.slug}>
-            {r.brand || r.slug}
+            {nameOf(index)}
           </option>
         ))}
       </select>

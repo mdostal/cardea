@@ -201,8 +201,8 @@ export function Roles() {
         </Button>
       </div>
       <p className="muted small">
-        Which assistants answer for {slug}. Knowledge, rules and permissions stay the role's, whichever assistant
-        answers. A change takes effect once you approve it.
+        Which assistants answer here. Knowledge, rules and permissions stay the role's, whichever assistant answers. A
+        change takes effect once you approve it.
       </p>
 
       {error ? <StatusLine tone="warn">{error}</StatusLine> : null}

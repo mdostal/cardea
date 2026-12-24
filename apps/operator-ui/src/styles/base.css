@@ -841,16 +841,6 @@ textarea.field {
   margin-right: auto;
 }
 
-.shell-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.shell-actions > * {
-  flex: none;
-}
-
 /* on a phone: the mark and the receptionist, and under them one quiet row of what is used less */
 .shell:not(.wide) .shell-top {
   flex-wrap: wrap;
@@ -864,20 +854,6 @@ textarea.field {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.shell:not(.wide) .shell-actions {
-  flex: 1 0 100%;
-  justify-content: space-between;
-}
-
-.shell:not(.wide) .shell-actions > * {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  padding: 0;
-  border: 0;
-  font: var(--weight-medium) var(--scale-sm) / var(--lh-snug) var(--font-body);
 }
 
 .shell-top .mark {
@@ -1007,7 +983,7 @@ textarea.field {
 
 .shell.wide {
   grid-template-rows: auto 1fr;
-  grid-template-columns: minmax(260px, 340px) 1fr;
+  grid-template-columns: 232px minmax(0, 1fr);
 }
 
 .shell.wide .shell-top {
@@ -2246,7 +2222,7 @@ textarea.field {
 /* a table keeps whole words and scrolls sideways when it must */
 .table-scroll th,
 .table-scroll td {
-  min-width: calc(var(--space-24) + var(--space-8));
+  min-width: var(--space-24);
   overflow-wrap: normal;
   vertical-align: top;
 }
@@ -2488,10 +2464,6 @@ textarea.field {
   font-weight: var(--weight-medium);
 }
 
-.shell:not(.wide) .shell-actions {
-  flex: 0 0 auto;
-}
-
 .shell:not(.wide) .shell-top {
   flex-wrap: nowrap;
   padding: var(--space-1) var(--space-4);
@@ -2603,4 +2575,79 @@ textarea.field {
 
 .talk-screen .talk-form input {
   flex: 1 1 14rem;
+}
+
+.untrusted.bare {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: normal;
+}
+
+/* A list line never pushes the page wider than the screen: the text is cut with an ellipsis. */
+.one-line {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+li:has(> .one-line) {
+  min-width: 0;
+}
+
+.live-last-notes,
+.talk-try {
+  margin-top: var(--space-6);
+}
+
+.call-notes ul,
+.talk-try ul {
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-6);
+}
+
+.call-notes li,
+.talk-try li {
+  margin-bottom: var(--space-2);
+}
+
+.call-notes blockquote {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+}
+
+.devices .btn + .btn {
+  margin-left: var(--space-2);
+}
+
+/* a button written without a class still looks like one */
+.shell-main button:not([class]) {
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-medium);
+  background: transparent;
+  color: var(--color-primary);
+  font: var(--weight-semibold) var(--scale-base) / var(--lh-snug) var(--font-body);
+  cursor: pointer;
+}
+
+/* a choice keeps its mark beside its words, however long they are */
+label.row {
+  flex-wrap: nowrap;
+}
+
+.talk-voice {
+  margin: var(--space-2) 0 0;
+}
+
+.choice .small {
+  display: block;
+}
+
+/* a line of links or a button straight under the heading keeps its distance from the first card */
+h1 + .btn,
+.settings-screen > .actions {
+  margin: 0 0 var(--space-4);
 }

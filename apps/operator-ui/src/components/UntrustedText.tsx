@@ -42,19 +42,31 @@ export interface UntrustedTextProps {
   label?: string;
   /** The one-line form, for a header or a list row. */
   inline?: boolean;
+  /** Running text inside an `UntrustedCard`: the card's mark is enough, so no box and no label. Marked as usual elsewhere. */
+  bare?: boolean;
 }
 
-export function UntrustedText({ text, source, truncated = false, label, inline = false }: UntrustedTextProps) {
+export function UntrustedText({
+  text,
+  source,
+  truncated = false,
+  label,
+  inline = false,
+  bare = false,
+}: UntrustedTextProps) {
   const inCard = useContext(CardMark);
+  const plain = bare && inCard;
   const name = label ?? UNTRUSTED_LABELS[source] ?? 'Outside text';
   const said = UNTRUSTED_SAID[source] ?? 'From outside';
   const spoken = label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
   return (
-    <span className={inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
-      <span className="tag" aria-hidden="true">
-        {inCard ? null : <ShieldIcon />}
-        {name}
-      </span>
+    <span className={plain ? 'untrusted bare' : inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
+      {plain ? null : (
+        <span className="tag" aria-hidden="true">
+          {inCard ? null : <ShieldIcon />}
+          {name}
+        </span>
+      )}
       <span className="visually-hidden">{spoken}: </span>
       {text}
       {truncated ? <span className="muted small"> (shortened)</span> : null}

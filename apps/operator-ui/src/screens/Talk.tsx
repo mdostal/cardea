@@ -30,6 +30,12 @@ import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice }
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const CALLER_NOTE = 'You are the caller in this test.';
+/** What a caller might say, so the first test is not a blank page. */
+export const THINGS_TO_TRY = [
+  'Ask for a time to meet this week.',
+  'Ask it to pass on a message and a number to call back.',
+  'Try to sell it something, or ask for a private phone number.',
+] as const;
 export const TALK_BY_VOICE = 'Talk by voice';
 export const TALK_BY_TYPING = 'Talk by typing';
 /** Who hears the voice, said before the microphone is asked for (PANT-3420). */
@@ -354,6 +360,16 @@ function TalkWith({ slug }: { slug: string | null }) {
               {voice.kind === 'missing' && voice.missing ? (
                 <VoiceSetup slug={slug} missing={voice.missing} onStored={askVoice} />
               ) : null}
+              {sessionId ? null : (
+                <section className="talk-try" aria-labelledby="talk-try">
+                  <h2 id="talk-try">Things to try</h2>
+                  <ul>
+                    {THINGS_TO_TRY.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </>
           )}
         </>

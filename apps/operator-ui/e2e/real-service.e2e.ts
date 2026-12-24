@@ -298,6 +298,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('combobox').first().selectOption('studio');
+    await openScreen(page, 'Live');
     await controls(page).getByText('Take over: not available on this channel.').waitFor();
     expect(await press(page, 'Take over').isDisabled()).toBe(true);
     expect(await press(page, 'End').isEnabled()).toBe(true);
@@ -419,7 +420,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   const links = async (selector: string) =>
     page.locator(selector).evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).pathname));
   // The seven menu entries; each entry's other screens are its tabs, added as each entry opens (PANT-3419).
-  const paths = new Set(await links('nav[aria-label="Main"] a, .shell-actions a'));
+  const paths = new Set(await links('nav[aria-label="Main"] a, .account-menu a'));
   expect(paths.size).toBeGreaterThanOrEqual(7);
   const origin = new URL(phone.operatorUrl).origin;
   const failures: string[] = [];
@@ -467,6 +468,8 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
     expect(new URL(page.url()).pathname).toBe(path);
     for (const tab of await links('nav.section-tabs a')) paths.add(tab);
     if (path === '/ui/settings') {
+      for (const closed of ['.every-setting > summary', '.settings-group details > summary'])
+        await page.locator(closed).first().click();
       await page.locator('[data-capability]').first().waitFor();
       for (const sub of await links('main a')) paths.add(sub);
     }
