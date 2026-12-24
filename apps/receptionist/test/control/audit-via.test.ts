@@ -1052,6 +1052,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
   'brief.refresh': { input: { slug: 'studio', id: 'bk_000000000001' }, output: { brief: 'Example' } },
+  'brief.daily.send': { input: {}, output: { result: 'queued', day: '2027-01-10' } },
+  'brief.daily.set': {
+    input: { time: '07:30' },
+    output: {
+      settings: {
+        on: false,
+        destination: null,
+        time: '07:30',
+        zone: 'UTC',
+        missed: 'late',
+        empty: 'send',
+        include_text: false,
+      },
+    },
+  },
   'booking.approve': {
     input: { slug: 'studio', id: 'bk_000000000001' },
     output: {

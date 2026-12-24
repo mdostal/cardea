@@ -204,6 +204,10 @@ describe('a browser signed in with a pairing code', () => {
       // Assistants (PANT-3333): the Roles and Characters screens read them but do not store or remove one.
       'assistants.remove',
       'booking.reschedule',
+      // Daily brief (PANT-3340): set and sent at the terminal, CLI, API or MCP; no screen yet.
+      'brief.daily.send',
+      'brief.daily.set',
+      'brief.daily.show',
       'brief.refresh',
       'brief.show',
       'calls.improve',

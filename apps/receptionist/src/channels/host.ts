@@ -420,9 +420,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
       let nextNotice: string | undefined;
+      let nextData: string | undefined;
       const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
         if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
+        if (nextData !== undefined) parts.push({ type: 'text', text: nextData, origin: 'memory' });
+        nextData = undefined;
         nextNotice = undefined;
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
         if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
@@ -588,7 +591,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         ...calls,
         begin: async (init) => ({
           ...(await (init.mode === 'message_only' && mode === 'screen' ? messageEngine() : calls).begin(init)),
-          noteForModel: (notice: string) => {
+          noteForModel: (notice: string, data?: string) => {
+            nextData = data;
             nextNotice = notice;
           },
         }),

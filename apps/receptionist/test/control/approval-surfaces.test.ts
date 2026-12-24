@@ -58,6 +58,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "brief.daily.set",
+          "when": "choosing or changing the destination, or include_text on",
+        },
+        {
           "operation": "calls.improve.accept",
           "when": "a proposal for persona.*, improve.style_notes or improve.knowledge_drafts",
         },

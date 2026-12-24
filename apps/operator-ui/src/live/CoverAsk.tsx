@@ -2,12 +2,15 @@
 // before it stands in ("2 people are waiting. I start at 10:05."), with its answers, and where it stands
 // after. Numbers and enums from `meeting.cover` events only: the meeting's title is not on the stream.
 // An answer is `meetings.cover.reply`, the same operation as the CLI, API, MCP and a push.
+// While it stands in, Hand back gives the meeting back to you; once handed back (s19-hand-back), the catch-up
+// is shown as untrusted text (it quotes the room), with Carry on to have it host again.
 import { useState } from 'react';
 import type { StreamEvent } from '../api/events';
 import type { CoverReply } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { UntrustedText } from '../components/UntrustedText';
 import { refusal } from '../meetings/text';
 
 const ANSWERS: readonly { answer: CoverReply; label: string }[] = [
@@ -27,6 +30,11 @@ const STOPPED: Record<string, string> = {
   room_stop: 'Taking notes only: somebody in the meeting asked it to stop hosting.',
 };
 
+const HANDED_BACK: Record<string, string> = {
+  seen: 'Handed back to you: it saw you join. It finishes its sentence, says where things stand and takes notes.',
+  button: 'Handed back to you, as you asked. It finishes its sentence, says where things stand and takes notes.',
+};
+
 /** "10:05" in the browser's own time. */
 function at(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -42,18 +50,14 @@ export function CoverAsk({ slug, meetingId, events }: CoverAskProps) {
   const { client } = useServices();
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const last = events.findLast(({ type, meetingId: id }) => type === 'meeting.cover' && id === meetingId);
+  // A reply follows the decision it caused: only a wait changes what the ask shows.
+  const last = events.findLast(
+    ({ type, meetingId: id, data }) =>
+      type === 'meeting.cover' && id === meetingId && (data.step !== 'reply' || data.answer === 'wait_5'),
+  );
   if (last === undefined) return null;
-  const { step, waiting, startsAtMs, waitsLeft, why } = last.data;
+  const { step, waiting, startsAtMs, waitsLeft, why, by } = last.data;
   const starts = typeof startsAtMs === 'number' ? at(startsAtMs) : null;
-
-  if (step === 'started' || step === 'stopped') {
-    return (
-      <div className="meeting-cover-ask" data-cover-step={String(step)}>
-        <StatusLine tone="info">{STOPPED[String(why)] ?? 'Cover for me has decided.'}</StatusLine>
-      </div>
-    );
-  }
 
   const reply = async (answer: CoverReply) => {
     if (busy) return;
@@ -67,6 +71,51 @@ export function CoverAsk({ slug, meetingId, events }: CoverAskProps) {
       setBusy(false);
     }
   };
+  const one = (answer: CoverReply, label: string) => (
+    <div className="meeting-actions">
+      <Button variant="secondary" aria-disabled={busy} onClick={() => reply(answer)}>
+        {label}
+      </Button>
+    </div>
+  );
+  const refused = said ? <StatusLine tone="warn">{said}</StatusLine> : null;
+
+  if (step === 'started' || step === 'carried_on') {
+    return (
+      <div className="meeting-cover-ask" data-cover-step={String(step)}>
+        <StatusLine tone="info">
+          {step === 'carried_on'
+            ? 'Standing in for you again, as you asked.'
+            : (STOPPED[String(why)] ?? 'Cover for me has decided.')}
+        </StatusLine>
+        {one('hand_back', 'Hand back')}
+        {refused}
+      </div>
+    );
+  }
+  if (step === 'stopped') {
+    return (
+      <div className="meeting-cover-ask" data-cover-step={String(step)}>
+        <StatusLine tone="info">{STOPPED[String(why)] ?? 'Cover for me has decided.'}</StatusLine>
+      </div>
+    );
+  }
+  if (step === 'handed_back') {
+    const catchUp = last.untrusted.catchUp;
+    return (
+      <div className="meeting-cover-ask" data-cover-step={String(step)}>
+        <StatusLine tone="info">{HANDED_BACK[String(by)] ?? 'Handed back to you.'}</StatusLine>
+        {catchUp ? (
+          <div className="meeting-cover-catch-up" style={{ whiteSpace: 'pre-line' }}>
+            <UntrustedText {...catchUp} label="Catch-up, untrusted data" />
+          </div>
+        ) : null}
+        {one('carry_on', 'Carry on')}
+        {refused}
+      </div>
+    );
+  }
+
   const count = typeof waiting === 'number' ? waiting : 0;
   const who = count === 1 ? '1 person is waiting.' : `${count} people are waiting.`;
   const offered = ANSWERS.filter(
@@ -90,7 +139,7 @@ export function CoverAsk({ slug, meetingId, events }: CoverAskProps) {
           </Button>
         ))}
       </div>
-      {said ? <StatusLine tone="warn">{said}</StatusLine> : null}
+      {refused}
     </fieldset>
   );
 }

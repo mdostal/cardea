@@ -30,6 +30,7 @@ import { permissions, type ToolRequest, type ToolResult } from '../meetings/call
 import { machineTimeZone } from '../meetings/chat/time.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
+import { handBackMeeting } from '../meetings/cover/hand-back.js';
 import { attachCoverAsk, waitingForOperator } from '../meetings/cover/live.js';
 import { type OperatorPresence, operatorPresence } from '../meetings/cover/presence.js';
 import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
@@ -65,7 +66,7 @@ import type {
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
-import { researchOf } from '../settings/research.js';
+import { researchFor, researchOf } from '../settings/research.js';
 import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
@@ -106,6 +107,11 @@ export interface LiveMeetingsDeps {
   push?(slug: Slug, meetingId: string): Promise<void>;
   /** The operator UI's link to a meeting's live view, for the ask's notice; undefined without an address. */
   coverLink?(slug: Slug, meetingId: string): string | undefined;
+  /**
+   * The meeting's agenda items, for the hand-back status line and catch-up (s19-hand-back); none until the brief
+   * and agenda story fills them. Operator text: never read from the room.
+   */
+  coverAgenda?(slug: Slug, meetingId: string): readonly string[];
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -175,6 +181,7 @@ export function meetingLimits(maxMinutes: number): ConversationLimits {
 }
 
 interface Live {
+  agenda: readonly string[];
   presence?: OperatorPresence;
   guests: ReturnType<typeof admission>;
   slug: Slug;
@@ -219,7 +226,7 @@ interface Entering {
   target: HandWay;
   expected?: { scheduledEnd: number; otherAttendees?: number; operatorAttends: boolean };
   /** This meeting's own invitation, for what the opening may say about it (PANT-3003); never another one's. */
-  invitation?: { title?: string; organiser?: string };
+  invitation?: { agenda?: readonly string[]; title?: string; organiser?: string };
   /** The setup interview held there in place of a call (S16-09). */
   intake?: string;
 }
@@ -263,10 +270,18 @@ const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
   throw new MeetingRefusal('There is no link and no number to join with.');
 };
 
-export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
+export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
+  const runs = new Map<string, Live>();
+  // PANT-3368 reads this snapshot at hand-back, even if the calendar has since changed.
+  const deps = {
+    coverAgenda(slug: Slug, id: string) {
+      const current = runs.get(id);
+      return current?.slug === slug ? current.agenda : [];
+    },
+    ...input,
+  };
   const { home, registry, live } = deps;
   const clock = deps.clock ?? processClock;
-  const runs = new Map<string, Live>();
   const starting = new Set<Promise<unknown>>();
   const watches = new Map<Slug, MeetingWatch>();
   let closing: Promise<void> | undefined;
@@ -588,6 +603,9 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             publish({ state, reason, name }) {
               // The operator is there: nobody waits for them, so it neither asks nor stands in.
               if (state === 'present') asking?.people(0);
+              // Seen while it hosts, or "I am here" pressed: it hands back (s19-hand-back). A name only narrows (G1).
+              if (state === 'present' && asking?.status().phase === 'hosting')
+                asking.handBack(reason === 'operator' ? 'button' : 'seen');
               const session = sessionId && live.bus.session(sessionId);
               if (session)
                 emitSafely(live.bus, {
@@ -608,6 +626,9 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     // The operator's name as it says it in the room while it covers (s19-step-in), as the ask says it.
     const coverSpoken = settings.cover.operator_spoken_name ?? settings.cover.operator_names[0] ?? answersFor;
     const offers = new Set<string>();
+    const researchOverride = intake === undefined ? await readMeetingResearch(store, id) : undefined;
+    const research = researchFor(researchOf(document), researchOverride);
+    const agenda = research.in_calls === 'off' ? [] : (invitation?.agenda ?? []);
     const behaviour = createMeetingBehaviour({
       names,
       clock,
@@ -622,7 +643,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       operatorAttends: expected?.operatorAttends === true,
       languages: meetingLanguages(translationOf(document)),
       // Cover for me (s19-step-in): it can step in and host; somebody in the room can stop that.
-      ...(presence ? { cover: { spokenName: coverSpoken, stopped: () => void asking?.stopHosting() } } : {}),
+      ...(presence ? { cover: { spokenName: coverSpoken, agenda, stopped: () => void asking?.stopHosting() } } : {}),
     });
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     let findings: Promise<CallResearch | undefined> | undefined;
@@ -631,9 +652,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     const researchOfMeeting = async (): Promise<CallResearch | undefined> => {
       const occurrence = target.link === undefined ? undefined : await meetings.get(id).catch(() => undefined);
       return meetingResearch(store, {
-        role: researchOf(document),
-        override: await readMeetingResearch(store, id),
-        operatorAttends: expected?.operatorAttends === true,
+        role: research,
+        // Cover starts as a guest. changingPolicy only selects the prepared host
+        // rules during step-in, even when the invitation named the operator.
+        operatorAttends: presence === undefined && (covering !== undefined || expected?.operatorAttends === true),
         ...(target.link === undefined ? {} : { link: target.link }),
         ...(occurrence === undefined ? {} : { startsAt: occurrence.startsAt }),
       })
@@ -776,6 +798,33 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 if (sessionId !== undefined) held?.noteSaid(sessionId, line);
               }
             })().catch((error: unknown) => warn(error, 'the cover opening could not be said'));
+          },
+          // The operator is here (s19-hand-back): the turn being answered plays out, then one status line after a
+          // pause in the room, dropped when nobody pauses in 5 seconds. Then notes, as before it covered.
+          handBack() {
+            const agenda = (() => {
+              try {
+                return deps.coverAgenda?.(slug, id) ?? [];
+              } catch (error) {
+                warn(error, 'the agenda could not be read');
+                return [];
+              }
+            })();
+            const handed = handBackMeeting({
+              behaviour,
+              clock,
+              spokenName: coverSpoken,
+              agenda,
+              speak: async (line) => {
+                await run.output.speak(id, line);
+                if (sessionId !== undefined) held?.noteSaid(sessionId, line);
+              },
+            });
+            handed?.said.catch((error: unknown) => warn(error, 'the hand-back line could not be said'));
+            return handed?.catchUp;
+          },
+          carryOn() {
+            behaviour.carryOn();
           },
           warn,
         });
@@ -942,6 +991,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         release();
       });
     runs.set(id, {
+      agenda,
       ...(presence ? { presence } : {}),
       guests,
       slug,
@@ -976,6 +1026,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           operatorAttends: meeting.operatorAttends === true,
         },
         invitation: {
+          ...(meeting.agenda ? { agenda: meeting.agenda } : {}),
           ...(meeting.title === undefined ? {} : { title: meeting.title }),
           ...(meeting.organiser === undefined ? {} : { organiser: meeting.organiser }),
         },

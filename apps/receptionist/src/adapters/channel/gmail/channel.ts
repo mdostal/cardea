@@ -505,12 +505,29 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       api.close?.();
     },
   };
+  /**
+   * Sends one mail from this mailbox to this mailbox's own address, the one Gmail reports for the account
+   * (the operator's daily brief, PANT-3340). The recipient is never a parameter, so nothing a caller wrote
+   * and no stored address can redirect it; the draft is sent at once and never held. Throws, with nothing
+   * sent, when the connection cannot compose and send, or the account has no address.
+   */
+  async function toSelf(subject: string, text: string): Promise<void> {
+    if (!api.compose || !api.send) throw new Error('This connection cannot send mail');
+    if (stop.signal.aborted) throw new Error('This connection is stopped');
+    const own = (await api.profile()).emailAddress;
+    if (typeof own !== 'string' || !/^[^\s@]+@[^\s@]+$/.test(own)) throw new Error('This mailbox has no address');
+    address = own;
+    const made = await api.compose(own, own, subject, text);
+    await api.send(made.draft);
+  }
+
   return {
     parts,
     hold,
     poll,
     sendHeld,
     compose,
+    toSelf,
     taken,
     interval,
     /** Why the runner should only observe this message, while it is being handed over. */
