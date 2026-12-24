@@ -3,7 +3,8 @@
 // ConfirmButton with `settings.set`. A setting in the approval-required class (D41) carries a lock
 // and the note that it takes effect only after approval at a terminal: changing it answers 202, the
 // screen shows the pending approval, and the value shown stays the one in force. "Reconfigure" opens
-// the wizard for one capability; adapters change there, never by name here.
+// the wizard for one capability; adapters change there, never by name here. How it books comes first, in
+// plain words ("Ask me first" or "Book it straight away", PANT-3416).
 //
 // A protected meeting setting is stricter: it is shown with the command that changes it and has no
 // control at all (j3-meetings-ui), since it decides what an outsider's invitation can do.
@@ -22,6 +23,7 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { hasBrowserJoiner } from '../meetings/text';
+import { BookingMode } from '../settings/BookingMode';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
@@ -200,8 +202,20 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     groups.set(group, [...(groups.get(group) ?? []), row]);
   }
 
+  const bookingMode = settings.settings.find((row) => row.setting === 'booking.mode');
+
   return (
     <>
+      {bookingMode ? (
+        <BookingMode
+          key={String(bookingMode.value)}
+          mode={bookingMode.value === null ? null : String(bookingMode.value)}
+          changed={reload}
+          save={saving((value, confirm) =>
+            client.call('settings.set', { slug, key: 'booking.mode', value }, { confirm }),
+          )}
+        />
+      ) : null}
       {settings.knowledge_entries?.length ? (
         <section className="card settings-group" aria-label="Knowledge entries">
           <h2>Knowledge entries</h2>

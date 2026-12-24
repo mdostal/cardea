@@ -8,6 +8,7 @@ import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { MAX_PAGE, when } from '../records/text';
+import { BOOKINGS_CHANGED, bookingsChanged } from './held';
 import { NewMeetingForm, type NewMeetingInput } from './NewMeetingForm';
 import { refusal } from './text';
 
@@ -20,17 +21,19 @@ const STATE_TONES: Record<BookingState, Tone> = {
   failed: 'bad',
   link_sent: 'ok',
   link_failed: 'bad',
+  expired: 'info',
 };
 
 const STATE_TEXT: Record<BookingState, string> = {
-  requested: 'Requested',
-  booking: 'Booking — not known whether the provider booked it. Check your calendar, then refuse to clear.',
+  requested: 'Waiting for your yes — nothing is booked and no invitation has gone out.',
+  booking: 'Booking — not known whether the provider booked it. Check your calendar, then turn it down to clear.',
   booked: 'Booked',
-  refused: 'Refused',
+  refused: 'Turned down',
   cancelled: 'Cancelled',
   failed: 'Failed',
   link_sent: 'Booking link sent — the caller chooses a time themselves.',
   link_failed: 'Booking link not delivered — send it to the caller yourself.',
+  expired: 'Expired — its time passed without an answer. Nothing was booked.',
 };
 
 const CALLER_FIELDS = [
@@ -112,10 +115,12 @@ export function BookingsSection({ slug }: { slug: string }) {
       if (document.visibilityState !== 'hidden') again();
     };
     window.addEventListener('focus', again);
+    window.addEventListener(BOOKINGS_CHANGED, again);
     document.addEventListener('visibilitychange', visible);
     return () => {
       latest.current++;
       window.removeEventListener('focus', again);
+      window.removeEventListener(BOOKINGS_CHANGED, again);
       document.removeEventListener('visibilitychange', visible);
     };
   }, [reload]);
@@ -132,6 +137,7 @@ export function BookingsSection({ slug }: { slug: string }) {
       setSaid({ tone: 'warn', text: refusal(error) });
       void reload();
     } finally {
+      bookingsChanged();
       running.current = false;
       setBusy(false);
     }
@@ -149,7 +155,7 @@ export function BookingsSection({ slug }: { slug: string }) {
     void run(async () => {
       await client.call('booking.refuse', { slug, id });
       if (askingEmailFor === id) setAskingEmailFor(null);
-      return { tone: 'ok', text: 'Booking request refused.' };
+      return { tone: 'ok', text: 'Booking request turned down.' };
     });
 
   const cancel = (id: string) =>
@@ -256,6 +262,11 @@ export function BookingsSection({ slug }: { slug: string }) {
                   {invitesLine(booking, hasEmail)}
                 </p>
               ) : null}
+              {booking.meeting_url ? (
+                <p className="small" data-video-link>
+                  Video link: <code>{booking.meeting_url}</code>
+                </p>
+              ) : null}
               {asking ? (
                 <form className="booking-email-form" onSubmit={(e) => submitEmail(e, booking.id)}>
                   <label htmlFor={`${emailFieldId}-${booking.id}`}>
@@ -310,7 +321,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                           if (!busy) refuse(booking.id);
                         }}
                       >
-                        Refuse
+                        Turn it down
                       </Button>
                     </>
                   ) : null}
@@ -322,7 +333,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                         if (!busy) refuse(booking.id);
                       }}
                     >
-                      Refuse
+                      Turn it down
                     </Button>
                   ) : null}
                   {booking.state === 'booked' ? (

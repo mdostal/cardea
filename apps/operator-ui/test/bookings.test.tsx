@@ -3,9 +3,12 @@
 // state notice, and that caller text is rendered as text, never HTML.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { Route } from 'wouter';
 import { createOperationsClient } from '../src/api/client';
 import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
+import { HeldBookings } from '../src/inbox/HeldBookings';
+import { MeetingsBadge } from '../src/meetings/held';
 import { MEETINGS_PATH, Meetings } from '../src/screens/Meetings';
 import { fakeServices } from './support/render';
 import { renderScreen } from './support/screens';
@@ -167,8 +170,8 @@ describe('D4.22 booking requests in the operator UI', () => {
     expect(uncertainCard.textContent).toContain('<img src=x onerror=alert(1)>');
     expect(uncertainCard.querySelector('img')).toBeNull();
 
-    // Refuse clears the uncertain booking.
-    fireEvent.click(within(uncertainCard).getByRole('button', { name: 'Refuse' }));
+    // Turning it down clears the uncertain booking.
+    fireEvent.click(within(uncertainCard).getByRole('button', { name: 'Turn it down' }));
     await waitFor(() => {
       expect(document.querySelector<HTMLElement>('[data-booking="bk-uncertain"]')?.dataset.state).toBe('refused');
     });
@@ -242,5 +245,83 @@ describe('D4.22 booking requests in the operator UI', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('just a name');
     expect(server.calls.filter((c) => c.op === 'booking.create')).toHaveLength(0);
+  });
+});
+
+// PANT-3416 — a held request is impossible to miss: a count on Meetings in the menu and first in the Inbox,
+// with Approve and Turn it down; the result shows its time, who, the invitation and the video link.
+describe('PANT-3416 held requests', () => {
+  const held = () => [
+    { row: bookingRow('bk-1', 'requested'), name: 'Alex Example', email: 'alex@example.com' },
+    { row: bookingRow('bk-2', 'requested'), name: '<b>Sam</b>' },
+    { row: bookingRow('bk-3', 'expired'), name: 'Old Request' },
+  ];
+
+  it('counts the requests waiting for a yes on Meetings, and nothing when none waits', async () => {
+    const server = fakeBookingServer(held());
+    renderScreen(<MeetingsBadge />, { services: fakeServices({ client: server.client }) });
+    const badge = await screen.findByTestId('meetings-badge');
+    expect(badge.textContent).toContain('2');
+    expect(badge.getAttribute('title')).toBe('2 bookings wait for your yes');
+
+    const none = fakeBookingServer([{ row: bookingRow('bk-9', 'booked'), name: 'Done' }]);
+    const { container } = renderScreen(<MeetingsBadge />, { services: fakeServices({ client: none.client }) });
+    await waitFor(() => expect(none.calls.some((c) => c.op === 'booking.list')).toBe(true));
+    expect(container.querySelector('[data-testid="meetings-badge"]')).toBeNull();
+  });
+
+  it('shows them first in the Inbox; Approve books once, Turn it down refuses, and caller text stays text', async () => {
+    const server = fakeBookingServer(held());
+    renderScreen(
+      <Route path="/inbox/:id?">
+        <HeldBookings slug="front-desk" />
+      </Route>,
+      { services: fakeServices({ client: server.client }), path: '/inbox/bk-2' },
+    );
+    const section = await screen.findByTestId('held-bookings');
+    expect(within(section).getByRole('heading', { name: /Waiting for your yes/ }).textContent).toContain('(2)');
+    // The expired one is not offered for approval.
+    expect(section.querySelector('[data-held="bk-3"]')).toBeNull();
+    // A push opens /inbox/<id>; that card is marked.
+    expect(section.querySelector('[data-held="bk-2"]')?.getAttribute('aria-current')).toBe('true');
+    expect(section.querySelector('b')).toBeNull();
+    expect(section.textContent).toContain('<b>Sam</b>');
+
+    const first = section.querySelector<HTMLElement>('[data-held="bk-1"]') ?? section;
+    fireEvent.click(within(first).getByRole('button', { name: 'Approve' }));
+    await screen.findByText(/Approved: it is booked and the invitation has gone out/);
+    expect(server.calls.filter((c) => c.op === 'booking.approve').map((c) => c.input)).toEqual([
+      { slug: 'front-desk', id: 'bk-1' },
+    ]);
+
+    const second = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-held="bk-2"]');
+      if (!el || document.querySelector('[data-held="bk-1"]')) throw new Error('waiting for the list');
+      return el;
+    });
+    fireEvent.click(within(second).getByRole('button', { name: 'Turn it down' }));
+    await screen.findByText(/Turned down. Nothing was booked/);
+    expect(server.calls.filter((c) => c.op === 'booking.refuse').map((c) => c.input)).toEqual([
+      { slug: 'front-desk', id: 'bk-2' },
+    ]);
+    expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(1);
+  });
+
+  it('shows an expired request in words and a booked one with its video link', async () => {
+    const booked = { ...bookingRow('bk-v', 'booked'), invites_go_out: true, meeting_url: 'https://meet.example/abc' };
+    const server = fakeBookingServer([...held(), { row: booked, name: 'Riley', email: 'riley@example.com' }]);
+    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    const expired = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-3"]');
+      if (!el) throw new Error('waiting');
+      return el;
+    });
+    expect(expired.textContent).toContain('Expired — its time passed without an answer');
+    expect(within(expired).queryByRole('button', { name: 'Approve' })).toBeNull();
+    const video = document.querySelector<HTMLElement>('[data-booking="bk-v"]');
+    expect(video?.querySelector('[data-video-link]')?.textContent).toContain('https://meet.example/abc');
+    expect(video?.textContent).toContain('Invitations sent to 1 attendee; video link added.');
+    const requested = document.querySelector<HTMLElement>('[data-booking="bk-1"]');
+    expect(requested?.textContent).toContain('Waiting for your yes');
   });
 });

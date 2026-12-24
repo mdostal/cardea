@@ -108,7 +108,10 @@ async function receptionist(
     warn: () => {},
   });
   onCleanup(() => app.close());
-  const services = createBookingServices({ open: () => ({ ...runtime, close: async () => {} }) as never });
+  const services = createBookingServices({
+    open: () => ({ ...runtime, close: async () => {} }) as never,
+    now: () => NOW,
+  });
 
   return {
     asked,

@@ -664,7 +664,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     bus,
     journal,
     pairing,
-    bookingRequested: (slug, request) => notices?.bookingRequested(slug, request),
+    // A held request reaches the operator's channels and, where it is on, a push (PANT-3416).
+    bookingRequested: (slug, request) => {
+      void pushing?.notifier.notify('request', request.id, slug);
+      return notices?.bookingRequested(slug, request);
+    },
     handover: (slug) => pushing?.handover(slug),
     media,
   });
