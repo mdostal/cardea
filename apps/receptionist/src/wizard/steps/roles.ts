@@ -529,7 +529,10 @@ function gridStep(answers: Answers, onFile?: RolesOnFile): CoreWizardStep {
   return {
     id: GRID_STEP_ID,
     title: 'Who does what?',
-    help: 'Tick who may do each role. Several may do the same one. The usual one answers unless you say otherwise.',
+    help: [
+      'Tick who may do each role. Several may do the same one. The usual one answers unless you say otherwise.',
+      'Several assistants can later share one role, mixed by weight and compared: `cardea roles assign <role> --pick mix`, then `cardea assistants compare`.',
+    ].join('\n'),
     grid: {
       rows: roles.map((role) => ({
         label: ROLE_WORDS[role.id].title,

@@ -12,18 +12,21 @@ import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
 import {
   type Assistant,
+  type AssistantFrom,
   allowedAssistants,
+  mixProblem,
   type Personality,
   personalitySchema,
+  pickAssistant,
   type RoleAudience,
+  type RoleMix,
   type RolePairing,
-  resolvePairing,
 } from './model.js';
 
 /** Why a change to the assistants or pairings was refused. */
 export class AssistantsError extends Error {
   constructor(
-    readonly code: 'unknown_role' | 'unknown_assistant' | 'in_use' | 'derived' | 'not_allowed',
+    readonly code: 'unknown_role' | 'unknown_assistant' | 'in_use' | 'derived' | 'bad_mix' | 'not_allowed',
     message: string,
   ) {
     super(message);
@@ -56,6 +59,8 @@ interface PairingRow {
   audience: RoleAudience | null;
   default_assistant: string | null;
   allowed_json: string | null;
+  pick: 'default' | 'mix' | null;
+  mix_json: string | null;
 }
 
 function personalityOf(json: string | null): Personality {
@@ -83,17 +88,31 @@ function storedAssistant(row: AssistantRow): Assistant {
   };
 }
 
+function mixOf(row: PairingRow): RoleMix | undefined {
+  if (row.pick !== 'mix' || row.mix_json === null) return undefined;
+  const parsed = JSON.parse(row.mix_json) as { weights?: unknown; keep_per_contact?: unknown };
+  const weights: Record<string, number> = {};
+  if (typeof parsed.weights === 'object' && parsed.weights !== null) {
+    for (const [assistant, weight] of Object.entries(parsed.weights)) {
+      if (typeof weight === 'number') weights[assistant] = weight;
+    }
+  }
+  return { weights, keepPerContact: parsed.keep_per_contact !== false };
+}
+
 function pairingOf(row: PairingRow): RolePairing {
   if (row.audience === null || row.default_assistant === null) {
     return { role: row.slug, audience: 'outside', defaultAssistant: row.slug, allowed: [], derived: true };
   }
   const allowed = JSON.parse(row.allowed_json ?? '[]') as unknown;
+  const mix = mixOf(row);
   return {
     role: row.slug,
     audience: row.audience,
     defaultAssistant: row.default_assistant,
     allowed: Array.isArray(allowed) ? allowed.filter((a): a is string => typeof a === 'string') : [],
     derived: false,
+    ...(mix === undefined ? {} : { mix }),
   };
 }
 
@@ -110,7 +129,7 @@ async function state(store: Store): Promise<AssistantsState> {
     )
   ).map(storedAssistant);
   const rows = await store.all<PairingRow>(
-    `select r.slug, r.brand, p.audience, p.default_assistant, p.allowed_json
+    `select r.slug, r.brand, p.audience, p.default_assistant, p.allowed_json, p.pick, p.mix_json
        from receptionists r left join role_assistants p on p.receptionist_id = r.id
       where r.state != 'removing' order by r.slug`,
   );
@@ -168,6 +187,15 @@ export function writeAssistant(home: HomePath, assistant: Omit<Assistant, 'deriv
         throw new AssistantsError('unknown_role', `${assistant.characterOf} is not a receptionist of this install.`);
       }
     }
+    const current = await state(store);
+    const assistants = [
+      ...current.assistants.filter((a) => a.slug !== assistant.slug),
+      { ...assistant, derived: false },
+    ];
+    for (const pairing of current.pairings) {
+      const look = mixVoiceProblem(pairing, assistants);
+      if (look !== null) throw new AssistantsError('bad_mix', `${pairing.role}: ${look}.`);
+    }
     await store.run(
       `insert into assistants
          (slug, name, personality_json, character_of, voice_json, meeting_name, created_at, updated_at)
@@ -223,6 +251,8 @@ export function checkPairing(home: HomePath, next: Omit<RolePairing, 'derived'>)
     if (!current.pairings.some((p) => p.role === next.role)) {
       throw new AssistantsError('unknown_role', `${next.role} is not a receptionist of this install.`);
     }
+    const problem = mixProblem(next);
+    if (problem !== null) throw new AssistantsError('bad_mix', `${next.role}: ${problem}.`);
     const stored = new Set(current.assistants.filter((a) => !a.derived).map((a) => a.slug));
     for (const assistant of allowedAssistants(next)) {
       if (!stored.has(assistant) && assistant !== next.role) {
@@ -232,8 +262,30 @@ export function checkPairing(home: HomePath, next: Omit<RolePairing, 'derived'>)
         );
       }
     }
+    const look = mixVoiceProblem(next, current.assistants);
+    if (look !== null) throw new AssistantsError('bad_mix', `${next.role}: ${look}.`);
     return current.pairings;
   });
+}
+
+/**
+ * Why the assistants of a role's mix cannot share one call yet (PANT-3359), or null. The voice and the look are
+ * chosen before the caller is known (the carrier's first line, the speech voice, a meeting camera), so every
+ * assistant in a mix speaks with one voice and wears one character until those follow the per-call pick.
+ */
+export function mixVoiceProblem(pairing: Pick<RolePairing, 'mix'>, assistants: readonly Assistant[]): string | null {
+  if (pairing.mix === undefined) return null;
+  const mixed = Object.entries(pairing.mix.weights)
+    .filter(([, weight]) => weight > 0)
+    .map(([slug]) => assistants.find((a) => a.slug === slug))
+    .filter((a): a is Assistant => a !== undefined);
+  const first = mixed[0];
+  if (first === undefined) return null;
+  const voiceOf = (a: Assistant): string => JSON.stringify(a.voice ?? null);
+  const odd = mixed.find((a) => a.characterOf !== first.characterOf || voiceOf(a) !== voiceOf(first));
+  return odd === undefined
+    ? null
+    : `${odd.slug} and ${first.slug} differ in voice or character; the assistants in one mix share a voice and a look for now`;
 }
 
 /** Stores one role's pairing, after `checkPairing`. */
@@ -248,13 +300,26 @@ export async function writePairing(
     if (row === undefined)
       throw new AssistantsError('unknown_role', `${next.role} is not a receptionist of this install.`);
     const allowed = allowedAssistants(next).filter((a) => a !== next.defaultAssistant);
+    const mix =
+      next.mix === undefined
+        ? null
+        : JSON.stringify({ weights: next.mix.weights, keep_per_contact: next.mix.keepPerContact });
     await store.run(
-      `insert into role_assistants (receptionist_id, audience, default_assistant, allowed_json, updated_at)
-       values (?, ?, ?, ?, ?)
+      `insert into role_assistants
+         (receptionist_id, audience, default_assistant, allowed_json, pick, mix_json, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?)
        on conflict (receptionist_id) do update set audience = excluded.audience,
          default_assistant = excluded.default_assistant, allowed_json = excluded.allowed_json,
-         updated_at = excluded.updated_at`,
-      [row.id, next.audience, next.defaultAssistant, JSON.stringify(allowed), now],
+         pick = excluded.pick, mix_json = excluded.mix_json, updated_at = excluded.updated_at`,
+      [
+        row.id,
+        next.audience,
+        next.defaultAssistant,
+        JSON.stringify(allowed),
+        mix === null ? 'default' : 'mix',
+        mix,
+        now,
+      ],
     );
   });
 }
@@ -265,6 +330,66 @@ export interface CallAssistant {
   pairing: RolePairing;
   /** Set when what brought the call asked for an assistant this role does not allow; the default answers. */
   refused?: string;
+  /** How it was picked (PANT-3359): the default, named by what brought the call, by weight, or met before. */
+  from: AssistantFrom;
+}
+
+/** What a mixed role needs to pick for one call (PANT-3359). */
+export interface MixPick {
+  /** The caller's salted contact id; absent when nobody is known, and then the pick is by weight every time. */
+  contactId?: string;
+  /** The receptionist's own database, where each person's last pick from the mix is kept. */
+  picks: Store;
+  random?: () => number;
+  now?: number;
+}
+
+/** An open pick older than this belongs to a call that was never recorded; the next call picks again. */
+export const OPEN_PICK_MS = 6 * 60 * 60 * 1000;
+
+interface PickRow {
+  assistant: string;
+  picked_at: number;
+  assistant_from: 'mix' | 'returning';
+  open: number;
+}
+
+/**
+ * Picks from a mixed role for one call: the same assistant for every read in the call, the one a person met
+ * before when the role keeps it, otherwise one by weight. The pick is written open until the call is recorded.
+ */
+async function pickFromMix(
+  pairing: RolePairing,
+  requested: string | undefined,
+  mix: MixPick,
+): Promise<{ assistant: string; from: AssistantFrom; refused?: string }> {
+  const random = mix.random ?? Math.random;
+  const now = mix.now ?? Date.now();
+  const row =
+    mix.contactId === undefined
+      ? undefined
+      : await mix.picks.get<PickRow>(
+          'select assistant, picked_at, assistant_from, open from assistant_picks where contact_id = ?',
+          [mix.contactId],
+        );
+  const weighted = (slug: string): boolean => (pairing.mix?.weights[slug] ?? 0) > 0;
+  if (requested === undefined && row !== undefined && row.open === 1 && now - row.picked_at < OPEN_PICK_MS) {
+    if (weighted(row.assistant)) return { assistant: row.assistant, from: row.assistant_from };
+  }
+  const picked = pickAssistant(pairing, {
+    ...(requested === undefined ? {} : { requested }),
+    ...(row === undefined ? {} : { kept: row.assistant }),
+    random,
+  });
+  if (mix.contactId !== undefined && (picked.from === 'mix' || picked.from === 'returning')) {
+    await mix.picks.run(
+      `insert into assistant_picks (contact_id, assistant, picked_at, assistant_from, open) values (?, ?, ?, ?, 1)
+       on conflict (contact_id) do update set assistant = excluded.assistant, picked_at = excluded.picked_at,
+         assistant_from = excluded.assistant_from, open = 1`,
+      [mix.contactId, picked.assistant, now, picked.from],
+    );
+  }
+  return picked;
 }
 
 /**
@@ -275,13 +400,25 @@ export async function assistantForCall(
   home: HomePath,
   role: string,
   requested?: string,
+  mix?: MixPick,
 ): Promise<CallAssistant | undefined> {
   const found = await readRole(home, role);
   if (found === undefined) return undefined;
-  const resolved = resolvePairing(found.pairing, requested);
-  const assistant = found.assistants.find((a) => a.slug === resolved.assistant);
+  // Without a call to pick for (the carrier's first line, the speech voice, a meeting), a mixed role gives its
+  // default: the same every time, never a second draw that could differ from the call's own pick.
+  const { mix: _mix, ...unmixed } = found.pairing;
+  const picked =
+    found.pairing.mix !== undefined && mix !== undefined
+      ? await pickFromMix(found.pairing, requested, mix)
+      : pickAssistant(unmixed, { ...(requested === undefined ? {} : { requested }), random: Math.random });
+  const assistant = found.assistants.find((a) => a.slug === picked.assistant);
   if (assistant === undefined || (assistant.derived && assistant.slug === role)) return undefined;
-  return { assistant, pairing: found.pairing, ...(resolved.refused ? { refused: resolved.requested } : {}) };
+  return {
+    assistant,
+    pairing: found.pairing,
+    from: picked.from,
+    ...(picked.refused === undefined ? {} : { refused: picked.refused }),
+  };
 }
 
 /**

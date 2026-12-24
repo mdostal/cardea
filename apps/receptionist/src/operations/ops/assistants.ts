@@ -5,12 +5,16 @@
 //                      its own voice and the name a meeting shows (PANT-3338), the same on every role it holds
 //   assistants.remove  removes a stored assistant no role uses
 //   roles.templates    the four ready-made roles
-//   roles.show         each role's audience, default assistant and the others it allows
-//   roles.assign         sets one role's audience, default assistant and allowed list. A change that puts one
+//   roles.show         each role's audience, default assistant, the others it allows and how it picks
+//   roles.assign       sets one role's audience, default assistant, allowed list and pick: `one` (the default
+//                      answers) or `mix` (picked by weight before the first word, the same person meeting the
+//                      same assistant again unless the role varies it, PANT-3359). A change that puts one
 //                      assistant on both sides of the wall (an outside role and an inside role) shows a warning
 //                      and needs a person: at the terminal it is confirmed by typing yes (--yes does not apply);
 //                      over the API and MCP it only creates a pending approval (D41). A role is not made
 //                      inside while it has a phone number or serves guests on a text channel (PANT-3339).
+//   assistants.compare per role and assistant: calls, score, outcomes, length and hang-ups, and whether there
+//                      are enough calls to tell (PANT-3359)
 //   numbers.assistant  the assistant the receptionist's line names for its calls (PANT-3337)
 //   meetings.assistant the assistant one meeting's invitation names (PANT-3337)
 //
@@ -23,6 +27,7 @@
 // this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
 import { publicReachRefusal } from '../../assistants/audience.js';
+import { COMPARE_MIN_CALLS, compareAssistants } from '../../assistants/compare.js';
 import { writeMeetingAssistant } from '../../assistants/meeting.js';
 import {
   ASSISTANT_CAPS,
@@ -32,6 +37,7 @@ import {
   personalitySchema,
   ROLE_AUDIENCES,
   ROLE_TEMPLATES,
+  type RoleMix,
   type RolePairing,
   wallCrossings,
   wallWarning,
@@ -50,6 +56,7 @@ import { CharacterVoiceSchema } from '../../character/format.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
+import { parseSlug } from '../../store/slug.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -250,6 +257,10 @@ const pairingOut = z.strictObject({
   allowed: z.array(z.string()),
   /** True while nothing is stored: the receptionist's own assistant, locked to it, audience outside. */
   derived: z.boolean(),
+  /** `one`: the default answers. `mix`: picked by weight for each call (PANT-3359). */
+  pick: z.enum(['one', 'mix']),
+  /** The mix: each assistant's weight, and whether a person meets the same one again. Null with `one`. */
+  mix: z.strictObject({ weights: z.record(z.string(), z.number().int()), keep_per_contact: z.boolean() }).nullable(),
 });
 
 function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
@@ -259,6 +270,8 @@ function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
     default_assistant: p.defaultAssistant,
     allowed: p.allowed,
     derived: p.derived,
+    pick: p.mix === undefined ? 'one' : 'mix',
+    mix: p.mix === undefined ? null : { weights: p.mix.weights, keep_per_contact: p.mix.keepPerContact },
   };
 }
 
@@ -289,6 +302,15 @@ const pairInput = z.strictObject({
   default_assistant: assistantSlugField,
   /** Other assistants this role allows; a pairing outside this list is refused at call time. */
   allowed: z.array(assistantSlugField).max(ASSISTANT_CAPS.allowed).default([]),
+  /** `one` (default): the default assistant answers. `mix`: each call is given one of them by weight. */
+  pick: z.enum(['one', 'mix']).default('one'),
+  /**
+   * With `mix`, each assistant's weight from 1 to 100; every one must be the default or allowed. Absent gives
+   * the default and every allowed assistant the same weight.
+   */
+  weights: z.record(assistantSlugField, z.number().int().min(1).max(ASSISTANT_CAPS.weight)).optional(),
+  /** With `mix`, whether a person meets the same assistant again (default true); false picks anew each call. */
+  keep_per_contact: z.boolean().default(true),
 });
 const pairOutput = z.strictObject({
   status: z.literal('stored'),
@@ -299,12 +321,21 @@ const pairOutput = z.strictObject({
 
 type PairInput = z.infer<typeof pairInput>;
 
+function mixOf(input: PairInput): RoleMix | undefined {
+  if (input.pick !== 'mix') return undefined;
+  const everyone = [input.default_assistant, ...input.allowed.filter((a) => a !== input.default_assistant)];
+  const weights = input.weights ?? Object.fromEntries(everyone.map((a) => [a, 1]));
+  return { weights, keepPerContact: input.keep_per_contact };
+}
+
 function nextPairing(input: PairInput): Omit<RolePairing, 'derived'> {
+  const mix = mixOf(input);
   return {
     role: input.role,
     audience: input.audience,
     defaultAssistant: input.default_assistant,
     allowed: input.allowed,
+    ...(mix === undefined ? {} : { mix }),
   };
 }
 
@@ -330,13 +361,22 @@ async function insideRefusal(ctx: OperationContext, input: PairInput): Promise<s
 
 function assignSummary(input: PairInput): string {
   const others = (input.allowed ?? []).filter((a) => a !== input.default_assistant);
-  return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.`;
+  const mix = input.pick === 'mix' ? mixOf(input) : undefined;
+  const mixed =
+    mix === undefined
+      ? ''
+      : ` Mix by weight (${Object.entries(mix.weights)
+          .map(([a, w]) => `${a} ${w}`)
+          .join(
+            ', ',
+          )}), ${mix.keepPerContact ? 'the same person meets the same assistant again' : 'picked anew each call'}.`;
+  return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.${mixed}`;
 }
 
 export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput> = {
   name: ROLES_ASSIGN,
   description:
-    "Set one role's audience (outside or inside), its default assistant and the other assistants it allows. The role and assistant of a call are fixed by what brought it, never by what a caller says. A change that puts one assistant on both an outside and an inside role returns a warning and needs a person: confirmed at the terminal (--yes does not apply), and over the API and MCP only stored as a pending approval.",
+    "Set one role's audience (outside or inside), its default assistant, the other assistants it allows and how it picks: `one` (the default answers) or `mix` (each call is given one of them by weight, 1 to 100, before the first word; with keep_per_contact the same person meets the same assistant again). An assistant named by the line, invitation or desk rule still wins. The role's knowledge, rules and permissions are the same whoever answers. The role and assistant of a call are fixed by what brought it, never by what a caller says. A change that puts one assistant on both an outside and an inside role returns a warning and needs a person: confirmed at the terminal (--yes does not apply), and over the API and MCP only stored as a pending approval.",
   input: pairInput,
   output: pairOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -393,6 +433,97 @@ export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput
       }),
       warning,
     };
+  },
+};
+
+const compareInput = z.strictObject({
+  /** One role (receptionist slug); absent compares every role. */
+  role: assistantSlugField.optional(),
+  /** Only calls that started at or after this time. */
+  since: z.iso.datetime({ offset: true }).optional(),
+  /** Only calls the role's mix picked for, so every assistant is measured on callers drawn the same way. */
+  from_mix_only: z.boolean().default(false),
+});
+const compareOutput = z.strictObject({
+  /** Below this many calls an assistant's numbers say too little. */
+  min_calls: z.number().int(),
+  roles: z.array(
+    z.strictObject({
+      role: z.string(),
+      assistants: z.array(
+        z.strictObject({
+          assistant: z.string(),
+          calls: z.number().int(),
+          from_mix: z.number().int(),
+          /** Average score of its scored calls, 0 to 100; null when none is scored. */
+          score: z.number().int().nullable(),
+          scored_calls: z.number().int(),
+          outcomes: z.strictObject({
+            forwarded: z.number().int(),
+            message_taken: z.number().int(),
+            ended: z.number().int(),
+          }),
+          average_seconds: z.number().int().nullable(),
+          hang_ups: z.number().int(),
+          enough_calls: z.boolean(),
+        }),
+      ),
+      verdict: z.string(),
+    }),
+  ),
+});
+
+export const assistantsCompareOperation: Operation<typeof compareInput, typeof compareOutput> = {
+  name: 'assistants.compare',
+  description: `Compare how each assistant does on a role's calls: calls, average score (0 to 100) and how many are scored, outcomes (forwarded, message taken, ended), average length, hang-ups, and how many calls the mix picked for. Says when there are too few calls to tell (under 20 per assistant). from_mix_only keeps the calls the mix picked for.`,
+  input: compareInput,
+  output: compareOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, 'assistants.compare');
+    const { pairings } = await readAssistants(ctx.home);
+    if (input.role !== undefined && !pairings.some((p) => p.role === input.role)) {
+      throw new OperationError(`${input.role} is not a receptionist of this install.`);
+    }
+    const roles = [];
+    for (const pairing of pairings) {
+      if (input.role !== undefined && pairing.role !== input.role) continue;
+      // Each role's calls are read from its own file only.
+      const slug = parseSlug(pairing.role);
+      if (!slug.ok) continue;
+      const file = await openReceptionistFile(ctx.home, slug.slug);
+      try {
+        const compared = await compareAssistants(file.store, pairing.role, {
+          ...(input.since === undefined ? {} : { since: new Date(input.since).toISOString() }),
+          fromMixOnly: input.from_mix_only,
+        });
+        roles.push({
+          role: compared.role,
+          verdict: compared.verdict,
+          assistants: compared.assistants.map((a) => ({
+            assistant: a.assistant,
+            calls: a.calls,
+            from_mix: a.fromMix,
+            score: a.score,
+            scored_calls: a.scoredCalls,
+            outcomes: {
+              forwarded: a.outcomes.forwarded,
+              message_taken: a.outcomes.messageTaken,
+              ended: a.outcomes.ended,
+            },
+            average_seconds: a.averageSeconds,
+            hang_ups: a.hangUps,
+            enough_calls: a.enoughCalls,
+          })),
+        });
+      } finally {
+        await file.close();
+      }
+    }
+    return { min_calls: COMPARE_MIN_CALLS, roles };
   },
 };
 
@@ -474,6 +605,7 @@ export const meetingsAssistantOperation: Operation<typeof meetingInput, typeof m
 };
 
 export const ASSISTANTS_OPERATIONS = [
+  assistantsCompareOperation,
   assistantsListOperation,
   assistantsSetOperation,
   assistantsRemoveOperation,

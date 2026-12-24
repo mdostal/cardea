@@ -3,6 +3,7 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
+  assistantsCompareOperation,
   assistantsListOperation,
   assistantsRemoveOperation,
   assistantsSetOperation,
@@ -10,11 +11,26 @@ import {
   rolesShowOperation,
   rolesTemplatesOperation,
 } from '../../operations/ops/assistants.js';
+import { OperationError } from '../../operations/registry.js';
 
 const repeat = (value: string, previous: unknown): string[] => [
   ...(Array.isArray(previous) ? (previous as string[]) : []),
   value,
 ];
+
+/** `--weight ada=60`, repeatable, into `{ ada: 60 }`; the operation checks the range. */
+const weight = (value: string, previous: unknown): Record<string, number> => {
+  const match = /^([^=\s]+)=(\d+)$/.exec(value.trim());
+  if (match === null) throw new OperationError(`--weight takes assistant=number, e.g. ada=60; got "${value}".`);
+  const known = typeof previous === 'object' && previous !== null ? (previous as Record<string, number>) : {};
+  return { ...known, [match[1] as string]: Number(match[2]) };
+};
+
+const yesNo = (value: string): boolean => {
+  if (value === 'yes') return true;
+  if (value === 'no') return false;
+  throw new OperationError(`--keep takes yes or no; got "${value}".`);
+};
 
 export function registerCommands(program: Command): void {
   const assistants = program
@@ -50,6 +66,20 @@ export function registerCommands(program: Command): void {
     name: 'remove',
     arguments: [{ name: 'assistant', field: 'assistant', description: 'the assistant slug' }],
   });
+  registerOperationCommand(assistants, assistantsCompareOperation, {
+    name: 'compare',
+    arguments: [
+      { name: 'role', field: 'role', description: 'one role (receptionist slug); all without it', optional: true },
+    ],
+    options: [
+      { flags: '--since <time>', field: 'since', description: 'only calls from this ISO time on' },
+      {
+        flags: '--from-mix-only',
+        field: 'from_mix_only',
+        description: "only calls the role's mix picked for, so each assistant meets callers drawn the same way",
+      },
+    ],
+  });
 
   const roles = program
     .command('roles')
@@ -67,6 +97,19 @@ export function registerCommands(program: Command): void {
         field: 'allowed',
         description: 'another assistant this role allows (repeat for more)',
         parse: repeat,
+      },
+      { flags: '--pick <pick>', field: 'pick', description: 'one (the default answers) or mix (picked by weight)' },
+      {
+        flags: '--weight <assistant=number>',
+        field: 'weights',
+        description: "with --pick mix, an assistant's weight from 1 to 100 (repeat; absent weighs all the same)",
+        parse: weight,
+      },
+      {
+        flags: '--keep <yes|no>',
+        field: 'keep_per_contact',
+        description: 'with --pick mix, whether a person meets the same assistant again (default yes)',
+        parse: yesNo,
       },
     ],
   });
