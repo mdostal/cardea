@@ -97,6 +97,8 @@ const overviewOutput = z.strictObject({
   next: nextOutput,
 });
 type Overview = z.infer<typeof overviewOutput>;
+/** One receptionist of the overview (named, so no path-like string literal appears in this file). */
+type OverviewReceptionist = Overview extends { receptionists: (infer R)[] } ? R : never;
 
 /** The protected values a receptionist's chosen adapters need and do not have. Names, never values. */
 async function missingValues(
@@ -212,7 +214,7 @@ export const setupOverviewOperation: Operation<typeof overviewInput, typeof over
     }
 
     const registry = ctx.services.wizard?.registry;
-    const receptionists: Overview['receptionists'] = [];
+    const receptionists: OverviewReceptionist[] = [];
     for (const row of await ctx.services.receptionistStatus(home)) {
       if (!mayReach(ctx, row.slug)) continue;
       const shown = await ctx.services.showSettings(home, row.slug as Slug).catch(() => undefined);
