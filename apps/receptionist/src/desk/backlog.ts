@@ -103,7 +103,8 @@ export function projectDeskItem(head: ItemHead, events: readonly EventRow[], cut
     if (at >= cutoff) break;
     const data = JSON.parse(e.data_json) as Record<string, unknown>;
     row.timeline.push({ seq: Number(e.seq), type: e.type, actor: e.actor, reason: e.reason, at: iso(at) });
-    row.updatedAt = iso(at);
+    // A replay is shown in the timeline but is not a change: it moves neither the time nor the failure.
+    if (e.type !== 'duplicate') row.updatedAt = iso(at);
     if (e.type !== 'retry' && e.type !== 'duplicate') row.failed = false;
     switch (e.type) {
       case 'received':
