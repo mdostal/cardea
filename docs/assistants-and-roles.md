@@ -128,6 +128,13 @@ A desk rule can name one too, with the optional field `assistant` (`{"id": "lead
 
 The name is checked against the role's allowed list both when it is stored and on every call. If the role stopped allowing the assistant after the name was stored, the call refuses it, the default answers, and the refusal is logged. Text inside the invitation is never read for this; only the operator sets it.
 
+## In the operator UI
+
+- **Roles** shows the selected receptionist's role: tick its assistants, choose the default, answer with one or share calls in a mix with a weight from 1 to 100 each, and keep the same assistant for a returning caller. A change that would put one assistant on both sides of the wall shows the warning first. The browser never stores a pairing: every change is sent as a pending approval, and a person approves it with `cardea approve` (D41).
+- **Compare assistants** shows `assistants.compare` for every role the session may reach, with the verdict line. "Only calls from the mix" is `--from-mix-only`.
+
+A browser session, or a token limited to some receptionists, sees only its own roles, and the assistants they hold, in `roles.show`, `assistants.list` and `assistants.compare`, and may ask for `roles.assign` on those roles only.
+
 ## Both sides of the wall
 
 An assistant that holds an outside role and an inside role reads nothing internal on an outside call, and it does not say that it holds other roles. Callers on both sides still hear the same name and manner. So a change that would put one assistant on both sides prints a warning and needs a person:

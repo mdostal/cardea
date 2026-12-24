@@ -69,7 +69,7 @@ function handlers(bio = 'Warm and brief.', shared = false): Handlers {
             character: 'lib-front-desk',
             voice: null,
             derived: false,
-            roles: [{ role: 'front-desk', audience: 'public', default: true }],
+            roles: [{ role: 'front-desk', audience: 'outside', default: true }],
           },
           {
             slug: 'bo',
@@ -79,7 +79,7 @@ function handlers(bio = 'Warm and brief.', shared = false): Handlers {
             voice: null,
             meeting_name: null,
             derived: false,
-            roles: [{ role: 'studio', audience: 'public', default: true }],
+            roles: [{ role: 'studio', audience: 'outside', default: true }],
           },
         ],
       },
