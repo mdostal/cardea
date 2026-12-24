@@ -39,7 +39,7 @@ const put = (what: Change['what'], id: string, more: Partial<Change> = {}): Chan
   name: '',
   manner: '',
   character: '',
-  kind: '',
+  kind: 'unknown',
   job: '',
   assistants: [],
   sure: true,
