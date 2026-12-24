@@ -184,6 +184,7 @@ export const MEETING_ACTIONS = [
   'cover_cover',
   'cover_unset',
   'cover_minutes',
+  'cover_here',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 

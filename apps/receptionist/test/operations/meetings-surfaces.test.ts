@@ -27,6 +27,7 @@ const PLAN = [
   ['meetings.join', 'confirmed', 'write', true, JOIN],
   ['meetings.admit', 'confirmed', 'write', false, { ...ONE, name: 'Guest' }],
   ['meetings.tool', 'confirmed', 'write', true, { ...ONE, action: 'end_for_all' }],
+  ['meetings.here', 'plain', 'write', true, ONE],
   ['meetings.leave', 'plain', 'write', false, ONE],
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],

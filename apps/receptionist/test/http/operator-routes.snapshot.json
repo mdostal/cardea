@@ -157,6 +157,7 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.fallback.status" },
   { "method": "POST", "url": "/api/v1/operations/meetings.followup.build" },
   { "method": "POST", "url": "/api/v1/operations/meetings.followup.show" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.here" },
   { "method": "POST", "url": "/api/v1/operations/meetings.intro.approve" },
   { "method": "POST", "url": "/api/v1/operations/meetings.intro.decline" },
   { "method": "POST", "url": "/api/v1/operations/meetings.join" },

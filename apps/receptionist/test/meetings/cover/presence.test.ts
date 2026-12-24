@@ -82,3 +82,45 @@ it('unknown roster accepts yes or the authenticated operator', () => {
     expect(notice).toHaveBeenCalledTimes(manual ? 0 : 1);
   }
 });
+
+import { SLUG } from '../../support/fake-providers.js';
+import { behaviourHome, talk } from '../behaviour-rig.js';
+
+it('S19.10–13 the live runner asks once, keeps a renamed guest untrusted and accepts the operator control', async () => {
+  const h = await behaviourHome({
+    settings: {
+      'meetings.cover.operator_names': 'Sam Lee',
+      'meetings.cover.operator_spoken_name': 'Sam',
+      'meetings.cover.mode': 'cover',
+    },
+    decisions: [talk('I will take a note.'), talk('I will take a note.')],
+  });
+  try {
+    let roster: (names: string[]) => void = () => {};
+    h.link.textExtras = () => ({
+      onRoster(cb) {
+        roster = (names) => cb(names, true);
+        roster(['Sam']);
+      },
+    });
+    await h.arrive();
+    await h.pass(3000);
+    expect(h.spoken().filter((line) => line === 'Has Sam joined yet?')).toHaveLength(1);
+    await h.say('no, not yet');
+    roster(['sam  lee']);
+    await h.say('Forward me or take over', 'sam  lee');
+    await h.pass(22000);
+    const events = () => h.conversation.filter((event) => event.type === 'cover.presence');
+    expect(events().map((e) => e.data.reason)).toEqual(['near', 'no', 'tile']);
+    expect(events().at(-1)?.untrusted.name?.text).toBe('sam  lee');
+    expect(h.conversation.some((event) => event.type === 'takeover.state' || event.type.startsWith('forward.'))).toBe(
+      false,
+    );
+    expect(h.spoken().filter((line) => line === 'Has Sam joined yet?')).toHaveLength(1);
+    const result = await h.service.call('meetings.here', { slug: SLUG, id: await h.meetingId() });
+    expect(result.body.data.changed).toBe(true);
+    expect(events().at(-1)?.data.reason).toBe('operator');
+  } finally {
+    await h.close();
+  }
+});

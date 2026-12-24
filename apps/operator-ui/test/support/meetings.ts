@@ -10,6 +10,7 @@ import {
   meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
+  meetingsHereOperation,
   meetingsJoinOperation,
   meetingsLeaveOperation,
   meetingsListOperation,
@@ -48,6 +49,7 @@ export const MEETING_OPERATIONS = {
   meetingsDeclineOperation,
   meetingsJoinOperation,
   meetingsAdmitOperation,
+  meetingsHereOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsSyncOperation,
@@ -204,6 +206,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         return moved(input.id, 'scheduled');
       case 'meetings.decline':
         return moved(input.id, 'declined');
+      case 'meetings.here':
       case 'meetings.admit':
         return { data: { id: input.id, state: 'in_meeting', changed: true }, untrusted: {} };
       case 'meetings.leave':

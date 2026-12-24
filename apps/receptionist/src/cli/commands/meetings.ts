@@ -19,6 +19,7 @@ import {
   meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
+  meetingsHereOperation,
   meetingsJoinersAddOperation,
   meetingsJoinersRemoveOperation,
   meetingsJoinOperation,
@@ -126,6 +127,7 @@ export function registerCommands(program: Command): void {
     ],
     options: [{ flags: '--person <name>', field: 'person', description: 'exact participant display name' }],
   });
+  registerOperationCommand(meetings, meetingsHereOperation, { name: 'here', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsLeaveOperation, {
     name: 'leave',
     arguments: [slug, id],

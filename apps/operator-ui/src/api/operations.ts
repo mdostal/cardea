@@ -1120,6 +1120,7 @@ export interface Operations {
     output: { result: string };
   };
   'meetings.admit': { input: MeetingRef & { name: string; deny?: boolean }; output: MeetingActed };
+  'meetings.here': { input: MeetingRef; output: MeetingActed };
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };

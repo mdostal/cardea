@@ -108,6 +108,7 @@ export interface LiveMeetings {
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   tool?(slug: Slug, input: ToolRequest, by: ChangeBy): Promise<ToolResult>;
   admit(slug: Slug, decision: GuestDecision, by: ChangeBy): Promise<MeetingActionResult>;
+  here?(slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
   intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
@@ -936,6 +937,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         by,
       );
       return { ok: true, id, state: 'in_meeting', changed: true };
+    },
+    async here(slug, id, by) {
+      const held = runs.get(id);
+      if (!held?.presence || held.slug !== slug || held.leaving || !held.presence.current())
+        return { ok: false, reason: 'No active cover meeting for this receptionist.' };
+      const changed = held.presence.current()?.reason !== 'operator';
+      held.presence.here();
+      if (changed) await auditMeeting(held.store, held.store.receptionistId, 'cover_here', id, by);
+      return { ok: true, id, state: 'in_meeting', changed };
     },
     async leave(slug, { id, handedOver }, by) {
       const held = runs.get(id);

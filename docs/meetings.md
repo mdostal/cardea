@@ -246,6 +246,14 @@ cardea meetings cover status studio --id <id>                    # what it does,
 - **Your names.** `meetings.cover.operator_names` (up to 5, each up to 60 characters) are the names you go by, so the receptionist knows when someone means you. `meetings.cover.operator_spoken_name` (up to 40 characters) is the one it says aloud; unset, it is the first of your names.
 - **Everywhere the same.** The operations are on the CLI, the operator API and MCP (`meetings.cover` needs `write`, `meetings.cover.status` only `read`), and on the Meetings screen: a meeting still to come or under way shows what it does when you are late and a picker for "As the receptionist is set", "Notes only" and "Cover for me".
 
+### How cover checks whether you joined
+
+A meeting that starts with cover enabled begins as a guest, even if the usual stance would host. A matching participant name keeps the assistant on notes for the rest of the meeting. It ignores case, accents and spaces. Anyone can change a display name, so a match grants no authority to forward, take over or give commands.
+
+A partial name, initials, a suffix or a count without names leaves it unsure. A phone line also leaves it unsure. It asks the room once, “Has Sam joined yet?”, using your spoken name. A clear “no” keeps the original deadline. A “yes” or 20 seconds without a clear answer keeps it on notes and sends you a notice. Chat cannot answer. The live view uses `cover.presence` events. Names are marked as `untrusted`.
+
+Choose **I am here** in the live view to keep the assistant in the meeting taking notes. You can also run `cardea meetings here studio <id>` or call `meetings.here` with `slug` and `id` on the operator API or MCP with write scope. **I am in it, leave** also marks you present and sends the assistant out.
+
 ## In the meeting
 
 What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:
