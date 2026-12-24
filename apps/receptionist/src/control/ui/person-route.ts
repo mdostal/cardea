@@ -10,13 +10,28 @@
 // - Gmail's grant (PANT-3413) is Google's consent in this same browser: the person is sent to Google, Google sends
 //   them back to GOOGLE_RETURN_ROUTE with a code and the `state` only this session was given, and the code is traded
 //   here with the PKCE verifier that never left this process. The code and the tokens are in no answer or log line.
+//   A Google calendar chosen for reading or booking in Settings (PANT-3414) gets its grant the same way; for booking
+//   with no calendar named, Cardea then makes the receptionist's own calendar in that account.
 import { randomBytes } from 'node:crypto';
-import type { Registry } from '@cardea/conversation';
+import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { Secret } from '@cardea/conversation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import {
+  BOOKING_GOOGLE_CALENDAR_FIELD,
+  BOOKING_GOOGLE_CLIENT_FIELD,
+  BOOKING_GOOGLE_ID,
+  BOOKING_GOOGLE_MADE_CALENDAR,
+  type GoogleBookingSetup,
+} from '../../adapters/booking/google/index.js';
 import { redeemGrant } from '../../adapters/calendar/google/grant.js';
-import { GOOGLE_CLIENT_SECRET } from '../../adapters/calendar/google/settings.js';
+import {
+  CALENDAR_GOOGLE_ID,
+  GOOGLE_CLIENT_SECRET,
+  GOOGLE_CONCIERGE_SCOPE,
+  GOOGLE_SCOPE,
+  isClientId,
+} from '../../adapters/calendar/google/settings.js';
 import {
   GMAIL,
   GMAIL_CLIENT_ID,
@@ -25,6 +40,7 @@ import {
   GmailSettings,
 } from '../../adapters/channel/gmail/settings.js';
 import { FLAYR } from '../../adapters/character/flayr.js';
+import { BOOKING_CAPABILITY } from '../../capabilities.js';
 import {
   type FlayrLinkClock,
   type FlayrLinkEnd,
@@ -32,6 +48,8 @@ import {
   pollFlayrLink,
   startFlayrLink,
 } from '../../character/flayr-link.js';
+import { BookingError } from '../../contracts/booking.js';
+import { CALENDAR_GRANT_FIELD, CalendarReadError } from '../../contracts/calendar.js';
 import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
@@ -43,9 +61,11 @@ import { receptionistSettings } from '../../settings/service.js';
 import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
 import type { Slug } from '../../store/slug.js';
+import { heldInMemory } from '../../wizard/booking-event.js';
 import { checkFailureLines, checkGuide } from '../../wizard/guide.js';
 import { adapterFieldKey } from '../../wizard/plan.js';
 import { type KeyField, keyFieldsOf } from '../../wizard/secret-fields.js';
+import { CALENDAR_CAPABILITY } from '../../wizard/steps/core.js';
 import { apiError } from '../api/errors.js';
 import type { PendingApproval } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
@@ -53,6 +73,7 @@ import { isSameOrigin, type OriginPolicy, validatedHost } from '../guards.js';
 import { buildUntrustedEnvelope } from '../untrusted.js';
 import { BROWSER_OPERATIONS } from './browser-operations.js';
 import {
+  type ConsentKind,
   createConsents,
   GOOGLE_RETURN_ROUTE,
   isLoopbackRedirect,
@@ -133,6 +154,51 @@ const CLIENT_ID_FIELD: KeyField = {
   required: true,
   about: 'Not secret: the client id of your Google app, ending in .apps.googleusercontent.com.',
   looks_like: '1234-abcd.apps.googleusercontent.com',
+};
+
+/** True for the grant box of a Google calendar: nobody types it, it comes from Google's consent (PANT-3414). */
+function isGoogleGrant(adapterId: string, field: string): boolean {
+  return (adapterId === CALENDAR_GOOGLE_ID || adapterId === BOOKING_GOOGLE_ID) && field === CALENDAR_GRANT_FIELD;
+}
+
+/** A Settings change of a Google calendar that still needs Google's consent before it can apply. */
+interface CalendarConsent {
+  kind: 'calendar' | 'booking';
+  adapterId: string;
+  slug: Slug;
+  /** The client id the change names, when it names one that looks right. */
+  clientId: string | undefined;
+  /** Booking with no calendar named: Cardea makes the receptionist's own once Google said yes. */
+  makeCalendar: boolean;
+}
+
+/** What a Google consent asks for, and the plain words the page and the person see about it. */
+const CONSENT_WORDS: Record<
+  ConsentKind,
+  { failed: string; again: string; allow: string; purpose: string; short: string }
+> = {
+  gmail: {
+    failed: 'Gmail was not connected',
+    again: 'approve Connect Gmail again',
+    allow: 'allow both: reading mail and composing drafts',
+    purpose: 'Approving sends you to Google, where you allow Cardea to read mail and compose drafts.',
+    short: 'Google did not give both permissions',
+  },
+  calendar: {
+    failed: 'The calendar was not connected',
+    again: 'approve the calendar change again',
+    allow: 'allow Cardea to read your calendar events',
+    purpose: 'Approving sends you to Google, where you allow Cardea to read your calendar events.',
+    short: 'Google did not give the permission to read events',
+  },
+  booking: {
+    failed: 'Booking on Google Calendar was not set up',
+    again: 'approve the booking change again',
+    allow: 'sign in as the concierge account and allow Cardea to manage its calendars',
+    purpose:
+      'Approving sends you to Google: sign in as the concierge account and allow Cardea to manage its calendars. Cardea then makes this receptionist its own calendar there.',
+    short: 'Google did not give the permission to manage calendars',
+  },
 };
 
 /** The keys an approval may carry, typed by the person who approves it; each name as the operation expects it. */
@@ -271,6 +337,36 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   }
 
   /**
+   * The Google calendar a pending Settings change chooses for reading or booking, when it still needs Google's
+   * consent: no grant is stored yet, or it books and names no calendar, so one is made with a fresh grant.
+   */
+  async function calendarConsent(op: AnyOperation, input: unknown): Promise<CalendarConsent | undefined> {
+    if (op.name !== 'settings.wizard') return undefined;
+    const parsed = op.input.safeParse(input);
+    if (!parsed.success) return undefined;
+    const given = parsed.data as Record<string, unknown>;
+    const capability = given.capability;
+    const kind =
+      capability === CALENDAR_CAPABILITY ? 'calendar' : capability === BOOKING_CAPABILITY ? 'booking' : undefined;
+    if (kind === undefined) return undefined;
+    const adapterId = kind === 'calendar' ? CALENDAR_GOOGLE_ID : BOOKING_GOOGLE_ID;
+    const slug = given.slug as Slug;
+    const read = await receptionistSettings(home, slug);
+    const chosen =
+      given.adapter ??
+      given[`adapters.${capability}`] ??
+      (read.ok ? read.settings.document.adapters[kind]?.id : undefined);
+    if (chosen !== adapterId) return undefined;
+    const answer = (field: string) => String(given[adapterFieldKey(adapterId, field)] ?? '').trim();
+    const makeCalendar = kind === 'booking' && answer(BOOKING_GOOGLE_CALENDAR_FIELD) === '';
+    const present = services.wizard?.secretPresent;
+    const granted = present !== undefined && (await present(home, { slug, adapterId, name: CALENDAR_GRANT_FIELD }));
+    if (granted && !makeCalendar) return undefined;
+    const clientId = answer(BOOKING_GOOGLE_CLIENT_FIELD);
+    return { kind, adapterId, slug, clientId: isClientId(clientId) ? clientId : undefined, makeCalendar };
+  }
+
+  /**
    * The key boxes a pending change shows to the person approving it (PANT-3412), named as the operation reads
    * them: a Settings change of a carrier, calendar, joiner or channel asks the keys its adapter does not hold
    * yet; a channel connected in the page asks the channel's keys. Anything else asks none here.
@@ -299,9 +395,14 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     const adapter = typeof chosen === 'string' ? registry.get(chosen) : undefined;
     if (adapter === undefined || adapter.id === FLAYR || NOT_HERE.has(adapter.capability)) return [];
     const present = services.wizard?.secretPresent;
+    // Google's consent needs the client secret here, stored or not: a stored one is never read back.
+    const consent = await calendarConsent(op, given);
     const fields: KeyField[] = [];
     for (const field of keyFieldsOf(adapter)) {
-      if (present !== undefined && (await present(home, { slug, adapterId: adapter.id, name: field.name }))) continue;
+      if (isGoogleGrant(adapter.id, field.name)) continue;
+      const needed = consent !== undefined && field.name === GOOGLE_CLIENT_SECRET;
+      if (!needed && present !== undefined && (await present(home, { slug, adapterId: adapter.id, name: field.name })))
+        continue;
       fields.push({ ...field, name: adapterFieldKey(adapter.id, field.name) });
     }
     return fields;
@@ -323,7 +424,14 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
     if (decision === 'show') {
       const only = terminalOnly(op, input, services);
-      const consent = !only && isGmailConnect(op, input) ? googleReturn(request, id) : undefined;
+      const calendar = only ? undefined : await calendarConsent(op, input);
+      const consent = only
+        ? undefined
+        : isGmailConnect(op, input)
+          ? googleReturn(request, id, 'gmail')
+          : calendar === undefined
+            ? undefined
+            : googleReturn(request, id, calendar.kind, calendarWizard(calendar));
       return {
         summary: pending.summary,
         details: only ? [] : (op.approvalDetails?.(op.input.parse(input) as never) ?? []),
@@ -358,6 +466,16 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           registered: body.data.decision === 'approve' && body.data.registered === true,
         });
       }
+      const calendar = await calendarConsent(op, input);
+      if (calendar !== undefined) {
+        return startCalendarConsent(request, reply, {
+          id,
+          callerId: caller.id,
+          calendar,
+          secrets,
+          registered: body.data.decision === 'approve' && body.data.registered === true,
+        });
+      }
       const result = await port.approve(id, caller.id, secrets.size > 0 ? { secrets } : {});
       if (!result.ok) return apiError(reply, 'invalid_input', result.message);
       // Somebody who reached the whole install goes on to what they just made.
@@ -387,7 +505,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
    * first when Google would not accept it as it is: a loopback address works with a Desktop client as it is;
    * any other address must be registered for the client, or the change approved at the terminal.
    */
-  function googleReturn(request: FastifyRequest, id: string) {
+  function googleReturn(request: FastifyRequest, id: string, kind: ConsentKind, terminal = `cardea approve ${id}`) {
     const host = validatedHost(request, deps.policy);
     const origin = request.headers.origin;
     const scheme = typeof origin === 'string' && origin.toLowerCase().startsWith('https://') ? 'https' : 'http';
@@ -398,11 +516,17 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       host,
       ready,
       // Plain words for the page; nothing in them is secret.
+      purpose: CONSENT_WORDS[kind].purpose,
       register: ready
         ? null
-        : `Google sends you back only to an address your Google client lists. In Google Cloud, open your client (a Web application client), add ${redirectUri ?? 'this address'} under Authorised redirect URIs, save, then approve again here and say you registered it. Or open Cardea at http://127.0.0.1 on the machine that runs it, or approve it at that machine's terminal: cardea approve ${id}`,
-      terminal: `cardea approve ${id}`,
+        : `Google sends you back only to an address your Google client lists. In Google Cloud, open your client (a Web application client), add ${redirectUri ?? 'this address'} under Authorised redirect URIs, save, then approve again here and say you registered it. Or open Cardea at http://127.0.0.1 on the machine that runs it, or do it at that machine's terminal: ${terminal}`,
+      terminal,
     };
+  }
+
+  /** The terminal's own way to the same calendar change: the wizard, which listens for Google itself. */
+  function calendarWizard(calendar: CalendarConsent): string {
+    return `cardea settings wizard ${calendar.slug} ${calendar.kind}`;
   }
 
   /** Approving Gmail in the page: checks what was typed, then sends the person to Google's consent page. */
@@ -432,13 +556,14 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           : 'This request does not say whose mail it is: ask again with operator and organisation in its settings.',
       );
     }
-    const back = googleReturn(request, opts.id);
+    const back = googleReturn(request, opts.id, 'gmail');
     if (back.redirect_uri === null || back.host === undefined) return apiError(reply, 'forbidden');
     if (!back.ready && !opts.registered) return apiError(reply, 'invalid_input', back.register ?? undefined);
     const typed = new Map(opts.secrets);
     typed.delete(GOOGLE_CLIENT_SECRET);
     if (typedId !== undefined) typed.set(GMAIL_CLIENT_ID, Secret.of(typedId));
     const url = consents.start({
+      kind: 'gmail',
       approvalId: opts.id,
       callerId: opts.callerId,
       clientId: parsed.data.client_id,
@@ -447,9 +572,78 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       redirectUri: back.redirect_uri,
       host: back.host,
       scopes: GMAIL_SCOPES,
+      exact: true,
     });
     // The approval stays pending until Google's answer comes back; refused or cancelled, it can be tried again.
     return { consent_url: url };
+  }
+
+  /** Approving a Google calendar in the page (PANT-3414): checks what was typed, then sends the person to Google. */
+  function startCalendarConsent(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    opts: {
+      id: string;
+      callerId: string;
+      calendar: CalendarConsent;
+      secrets: Map<string, Secret>;
+      registered: boolean;
+    },
+  ) {
+    const { calendar } = opts;
+    const secretKey = adapterFieldKey(calendar.adapterId, GOOGLE_CLIENT_SECRET);
+    const clientSecret = opts.secrets.get(secretKey);
+    if (clientSecret === undefined) return apiError(reply, 'invalid_input', 'Type the Google client secret first.');
+    if (calendar.clientId === undefined) {
+      return apiError(
+        reply,
+        'invalid_input',
+        `This change does not name a Google client id that looks right: ask again with ${adapterFieldKey(calendar.adapterId, BOOKING_GOOGLE_CLIENT_FIELD)} set to the client id from Google Cloud. It ends in .apps.googleusercontent.com.`,
+      );
+    }
+    const back = googleReturn(request, opts.id, calendar.kind, calendarWizard(calendar));
+    if (back.redirect_uri === null || back.host === undefined) return apiError(reply, 'forbidden');
+    if (!back.ready && !opts.registered) return apiError(reply, 'invalid_input', back.register ?? undefined);
+    const booking = calendar.kind === 'booking';
+    const url = consents.start({
+      kind: calendar.kind,
+      approvalId: opts.id,
+      callerId: opts.callerId,
+      clientId: calendar.clientId,
+      clientSecret,
+      // The client secret too: the change stores it beside the grant.
+      typed: new Map(opts.secrets),
+      redirectUri: back.redirect_uri,
+      host: back.host,
+      // Reading asks for events only and takes a narrower answer as no; booking asks to manage calendars, nothing more.
+      scopes: booking ? [GOOGLE_CONCIERGE_SCOPE] : [GOOGLE_SCOPE],
+      exact: booking,
+      ...(calendar.makeCalendar ? { makeCalendarFor: calendar.slug } : {}),
+    });
+    return { consent_url: url };
+  }
+
+  /** Makes the receptionist's own calendar in the concierge account with the grant Google just gave. */
+  async function makeCalendar(
+    slug: string,
+    clientId: string,
+    clientSecret: Secret,
+    grant: Secret,
+  ): Promise<{ ok: true; id: string; summary: string } | { ok: false; reason: string }> {
+    const descriptor = services.wizard?.registry.get(BOOKING_GOOGLE_ID) as AdapterDescriptor<string> | undefined;
+    if (descriptor === undefined) return { ok: false, reason: 'this build has no Google booking.' };
+    try {
+      const own = new Map([
+        [GOOGLE_CLIENT_SECRET, clientSecret],
+        [CALENDAR_GRANT_FIELD, grant],
+      ]);
+      const setup = (await descriptor.create(heldInMemory(slug, slug, own), { clientId })) as GoogleBookingSetup;
+      const created = await setup.provision(grant, { signal: AbortSignal.timeout(20_000) });
+      return { ok: true, id: created.id, summary: created.summary };
+    } catch (error) {
+      const known = error instanceof CalendarReadError || error instanceof BookingError;
+      return { ok: false, reason: known ? error.message : 'Google did not answer as expected.' };
+    }
   }
 
   // Google's answer (PANT-3413). Open: a page load from Google carries no session, so the single-use `state` handed
@@ -465,14 +659,15 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       return page(
         400,
         'Cardea was not waiting for this answer, or it came too late. Nothing changed.',
-        'Go back to Cardea and approve Connect Gmail again.',
+        'Go back to Cardea and approve the change again.',
       );
     }
+    const words = CONSENT_WORDS[consent.kind];
     if (typeof query.error === 'string' || typeof query.code !== 'string' || query.code === '') {
       return page(
         400,
-        'Gmail was not connected: Google says you did not allow it, or you cancelled. Nothing changed.',
-        'Go back to Cardea and approve Connect Gmail again when you are ready, and allow both: reading mail and composing drafts.',
+        `${words.failed}: Google says you did not allow it, or you cancelled. Nothing changed.`,
+        `Go back to Cardea and ${words.again} when you are ready, and ${words.allow}.`,
       );
     }
     if (deciding.has(consent.approvalId)) return page(409, 'This is being applied now. Go back to Cardea.');
@@ -487,26 +682,48 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           verifier: consent.verifier,
           redirectUri: consent.redirectUri,
           scopes: consent.scopes,
-          exact: true,
+          exact: consent.exact,
           limits: deps.fetch === undefined ? {} : { fetchImpl: deps.fetch },
           signal: AbortSignal.timeout(30_000),
         });
       } catch {
         return page(
           400,
-          'Gmail was not connected: Google did not give both permissions, or did not accept the client id and secret. Nothing changed.',
-          'Go back to Cardea and approve Connect Gmail again. Check the client id and secret, and allow reading mail and composing drafts.',
+          `${words.failed}: ${words.short}, or did not accept the client id and secret. Nothing changed.`,
+          `Go back to Cardea and ${words.again}. Check the client id and secret, and ${words.allow}.`,
         );
       }
       const secrets = new Map(consent.typed);
-      secrets.set(GOOGLE_CLIENT_SECRET, consent.clientSecret);
-      secrets.set(GMAIL_GRANT, grant);
+      let done: string;
+      if (consent.kind === 'gmail') {
+        secrets.set(GOOGLE_CLIENT_SECRET, consent.clientSecret);
+        secrets.set(GMAIL_GRANT, grant);
+        done = 'Gmail is connected. It starts for you only; widen it to guests in Cardea when you are ready.';
+      } else if (consent.kind === 'calendar') {
+        secrets.set(adapterFieldKey(CALENDAR_GOOGLE_ID, CALENDAR_GRANT_FIELD), grant);
+        done = 'The calendar is connected: Cardea reads its events from now on.';
+      } else {
+        secrets.set(adapterFieldKey(BOOKING_GOOGLE_ID, CALENDAR_GRANT_FIELD), grant);
+        done = 'Booking on Google Calendar is set up.';
+        if (consent.makeCalendarFor !== undefined) {
+          const made = await makeCalendar(consent.makeCalendarFor, consent.clientId, consent.clientSecret, grant);
+          if (!made.ok) {
+            return page(
+              400,
+              `${words.failed}: Google gave the permission, but the receptionist's calendar could not be made: ${made.reason} Nothing changed in Cardea.`,
+              `Go back to Cardea and ${words.again}.`,
+            );
+          }
+          secrets.set(BOOKING_GOOGLE_MADE_CALENDAR, Secret.of(made.id));
+          done = `Booking on Google Calendar is set up: Cardea made the calendar "${made.summary}" in the concierge account for ${consent.makeCalendarFor}.`;
+        }
+      }
       const result = await port.approve(consent.approvalId, consent.callerId, { secrets });
-      if (!result.ok) return page(400, `Gmail was not connected: ${result.message}`);
-      return page(200, 'Gmail is connected. It starts for you only; widen it to guests in Cardea when you are ready.');
+      if (!result.ok) return page(400, `${words.failed}: ${result.message}`);
+      return page(200, done);
     } catch (error) {
       if (error instanceof OperationError) {
-        return page(400, `Gmail was not connected: ${error.message}`, 'Go back to Cardea and approve it again.');
+        return page(400, `${words.failed}: ${error.message}`, 'Go back to Cardea and approve it again.');
       }
       throw error;
     } finally {
@@ -561,7 +778,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     const used = await adapterInUse(registry, slug, body.data.adapter);
     if (used === undefined) return apiError(reply, 'invalid_input', 'This receptionist takes no keys for that here.');
     const { adapter } = used;
-    const fields = keyFieldsOf(adapter);
+    // A Google calendar's grant is never typed: it comes from Google's consent when the calendar is chosen.
+    const fields = keyFieldsOf(adapter).filter((field) => !isGoogleGrant(adapter.id, field.name));
     if (body.data.keys === undefined) return { adapter: adapter.id, title: adapter.title, keys: fields };
     const typed = Object.entries(body.data.keys);
     const named = new Set(fields.map((field) => field.name));

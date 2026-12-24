@@ -21,7 +21,7 @@ description: |
   3. The code and tokens are in no answer, log line, audit row or approval text; API tokens, MCP and the setup
      chat can still only ask.
   4. A refused or cancelled consent shows a plain page and the approval can be tried again.
-  The Google booking and read calendar grants stay at the terminal for now (PANT-3414).
+  The Google booking and read calendar grants followed in PANT-3414 (s11-browser-google-calendar-grant).
 acceptance_criteria:
 - "Approve, type the client id and secret, go to Google, come back and the grant is stored (gmail-consent.test.ts, approve-gmail.test.tsx, gmail-connect.e2e.ts)."
 - "Loopback return works; another address says what to register or offers the terminal (gmail-consent.test.ts, approve-gmail.test.tsx)."
