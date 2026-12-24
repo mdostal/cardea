@@ -36,7 +36,24 @@ export interface WaitingChange {
   terminal_only: boolean;
   /** The keys the person approving types with it (PANT-3412); absent or empty when it takes none. */
   keys?: KeyField[];
+  /** Connecting Gmail (PANT-3413): where Google sends the person back after its consent page. */
+  google_consent?: GoogleConsent;
 }
+
+/** Google's consent for a Gmail connection, approved in this browser (PANT-3413). */
+export interface GoogleConsent {
+  /** The address Google sends the person back to; null when this page's address is not one Cardea serves. */
+  redirect_uri: string | null;
+  /** True on http://127.0.0.1 (or [::1]), which a Google Desktop client accepts as it is. */
+  ready: boolean;
+  /** What to register in Google Cloud first, in plain words; null when ready. */
+  register: string | null;
+  /** The terminal command that approves it instead. */
+  terminal: string;
+}
+
+/** What approving answered: the operation's result, or Google's consent page to go to first (Gmail). */
+export type Approved = { data: unknown; untrusted: Untrusted; consent_url?: undefined } | { consent_url: string };
 
 export interface ModelProvider {
   adapter: string;
@@ -65,8 +82,11 @@ export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'fail
 
 export interface PersonClient {
   look(id: string): Promise<WaitingChange>;
-  /** Applies it; what the operation answered. */
-  approve(id: string, keys?: Record<string, string>): Promise<{ data: unknown; untrusted: Untrusted }>;
+  /**
+   * Applies it; what the operation answered. Connecting Gmail answers Google's consent page instead, and the change
+   * is applied once Google sends the person back; `registered` says the person listed a non-127.0.0.1 return address.
+   */
+  approve(id: string, keys?: Record<string, string>, options?: { registered?: boolean }): Promise<Approved>;
   refuse(id: string): Promise<void>;
   providers(): Promise<ModelProvider[]>;
   /** Stores the model and its key, then asks the model one short thing; why it did not answer, if it did not. */
@@ -129,11 +149,12 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
 
   return {
     look: (id) => post<WaitingChange>(APPROVAL_ROUTE, { id, decision: 'show' }),
-    approve: (id, keys) =>
-      post<{ data: unknown; untrusted: Untrusted }>(APPROVAL_ROUTE, {
+    approve: (id, keys, options) =>
+      post<Approved>(APPROVAL_ROUTE, {
         id,
         decision: 'approve',
         ...(keys === undefined || Object.keys(keys).length === 0 ? {} : { keys }),
+        ...(options?.registered === true ? { registered: true } : {}),
       }),
     refuse: async (id) => {
       await post(APPROVAL_ROUTE, { id, decision: 'refuse' });

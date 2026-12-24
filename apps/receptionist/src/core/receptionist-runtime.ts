@@ -129,6 +129,7 @@ export class ReceptionistNotReadyError extends Error {
 
 /** What a conversation held in a meeting does differently from a call (j3-meeting-screening). */
 export interface MeetingPath {
+  recordSummary?: ConversationHostDeps['recordSummary'];
   offers?: (tool: 'book' | 'forward', enabled: boolean) => void;
   allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean;
   /** The meeting in the call record, read when the conversation ends. */
@@ -873,6 +874,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           },
           ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
           summaryLlm: storedModel,
+          ...(meeting?.recordSummary && { recordSummary: meeting.recordSummary }),
           brain: brainModel,
           onThought,
           answers,
