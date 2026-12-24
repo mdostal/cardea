@@ -187,6 +187,11 @@ export interface SetupRequest {
    * of the answers, and an API or MCP call has none.
    */
   secrets?: ReadonlyMap<string, Secret>;
+  /**
+   * True when the request came over the API or MCP, also once a person approved it: no key can come with it,
+   * so each one still needed is left for later, with the command a person gives it with (PANT-3396).
+   */
+  keysLater?: boolean;
   by: SetupBy;
 }
 
