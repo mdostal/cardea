@@ -19,7 +19,13 @@ export default defineConfig({
   test: {
     maxWorkers: 1,
     root: here('..'),
-    include: ['e2e/real-service.e2e.ts', 'e2e/pwa-install.e2e.ts', 'e2e/phone-path.e2e.ts', 'e2e/adapter-key.e2e.ts'],
+    include: [
+      'e2e/real-service.e2e.ts',
+      'e2e/pwa-install.e2e.ts',
+      'e2e/phone-path.e2e.ts',
+      'e2e/adapter-key.e2e.ts',
+      'e2e/talk-voice.e2e.ts',
+    ],
     environment: 'node',
     setupFiles: [here('../../../test/setup.ts')],
     testTimeout: 180_000,
