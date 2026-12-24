@@ -40,6 +40,20 @@ export function fakePerson(): PersonClient {
       expires_at: new Date(Date.now() + 600_000).toISOString(),
     }),
     flayrLinkState: async () => 'linked',
+    adapterKeys: async (_receptionist, adapter) => ({
+      adapter,
+      title: 'Example carrier',
+      keys: [
+        {
+          name: 'API_KEY',
+          label: 'API key',
+          required: true,
+          about: 'The key the example carrier gives you.',
+          link: 'https://carrier.example/keys',
+        },
+      ],
+    }),
+    giveKeys: async () => ({ stored: true, checked: true }),
   };
 }
 

@@ -52,6 +52,7 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
+import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
@@ -124,6 +125,7 @@ import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
+import { saveAdapterKeys } from '../settings/adapter-keys.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
@@ -240,6 +242,8 @@ export interface StartServiceOptions {
   channelsPollMs?: number;
   /** Test seam: how web pushes reach the push service (the fake push service of the phone path e2e). */
   pushFetch?: typeof fetch;
+  /** Test seam: how keys typed in the browser are checked with their provider (PANT-3412). */
+  keyCheckFetch?: typeof fetch;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -778,6 +782,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       live: meetings,
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
+    // The daily morning brief (PANT-3340) sends through the connections this service holds.
+    ...(connected === undefined
+      ? {}
+      : { dailyBrief: { channelsOf: (slug: string) => connected.get(slug), operatorUrl: () => operatorUrl } }),
     ...(connected === undefined
       ? {}
       : {
@@ -899,6 +907,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
+  // One morning brief a day for the whole install (PANT-3340): off until the operator sets a destination.
+  const dailyBrief =
+    connected === undefined
+      ? undefined
+      : startDailyBrief({
+          home,
+          now: () => Date.now(),
+          channelsOf: (slug) => connected.get(slug),
+          operatorUrl: () => operatorUrl,
+          warn: (fields, message) => logger.warn(fields, message),
+        });
   // Web push to the operator's subscribed browsers (s12-push): pending approvals, handovers, bookings
   // and taken messages, each as `{kind, id}` only.
   const secretsBackend = createLocalSecretBackend({ home, env });
@@ -989,7 +1008,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
-          person: { ops: operations, services, saveModel: saveInstallModel },
+          person: {
+            ops: operations,
+            services,
+            saveModel: saveInstallModel,
+            saveKeys: saveAdapterKeys,
+            ...(opts.keyCheckFetch === undefined ? {} : { fetch: opts.keyCheckFetch }),
+          },
           openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,
@@ -1066,6 +1091,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     await talk?.dispose().catch(() => undefined);
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
+    dailyBrief?.close();
     push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
@@ -1204,6 +1230,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // and the notices of their outcomes are sent before the channels go.
         await notices?.settled();
         notices?.close();
+        dailyBrief?.close();
         await push.notifier.settled();
         push.close();
         await connected?.close();

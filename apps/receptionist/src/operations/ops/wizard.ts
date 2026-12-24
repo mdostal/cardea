@@ -4,6 +4,7 @@
 // naming the field and never repeating the value, and the reply only says whether one is held.
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import { FLAYR } from '../../adapters/character/flayr.js';
 import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE, stackPiece } from '../../adapters/stack.js';
 import { cardeaCommand } from '../../core/launcher.js';
 import { parseSlug } from '../../store/slug.js';
@@ -18,6 +19,7 @@ import {
   fieldWords,
   type PlanField,
   type PlanStep,
+  SECRET_AT_APPROVAL,
   SECRET_PROVIDED,
   stepProblems,
 } from '../../wizard/plan.js';
@@ -147,7 +149,9 @@ const nextOutput = z.strictObject({
    * terminal. `after_apply` is true while the receptionist does not exist yet: the value is set once
    * it does, so the plan goes on without it. `held_for_approval` marks a new receptionist's calendar
    * link: the browser may send it with the setup, and it is kept secret until approved at the terminal.
-   * `optional` marks a model's key that the model may not need, as a local one does not.
+   * `optional` marks a model's key that the model may not need, as a local one does not. `at_approval` marks
+   * a key a Settings change of a carrier, calendar, joiner or channel still needs: the signed-in person types
+   * it in the page while approving the change (PANT-3412), so the plan goes on without it.
    */
   protected_values: z.array(
     z.strictObject({
@@ -157,6 +161,7 @@ const nextOutput = z.strictObject({
       command: z.string(),
       held_for_approval: z.literal(true).optional(),
       optional: z.literal(true).optional(),
+      at_approval: z.literal(true).optional(),
     }),
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
@@ -192,6 +197,14 @@ function deferredGuide(
   if (!keys.some((field) => held.get(adapterFieldKey(adapter.id, field.name))?.after_apply === true)) return undefined;
   return guideLines(adapter);
 }
+
+/**
+ * True when the key of `adapterId` may be typed by the person approving a Settings change in the page: not the
+ * model's (its own form), a rented host's or remote backup's (money and their terminal rules, D110), nor
+ * Flayr's (linked, never typed).
+ */
+const KEYS_AT_APPROVAL = (capability: string, adapterId: string): boolean =>
+  !['llm', 'host', 'storage'].includes(capability) && adapterId !== FLAYR;
 
 /** The terminal command that sets the protected values of one capability. */
 function secretCommand(slug: string | undefined, capability: string): string {
@@ -382,6 +395,12 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
           row !== undefined
             ? await secretPresent(ctx.home, { slug: row.slug, adapterId: secret.adapterId, name: secret.name })
             : false;
+        // A Settings change asks a missing key of the person approving it, in the page (PANT-3412).
+        const atApproval =
+          registered &&
+          !present &&
+          input.capability !== undefined &&
+          KEYS_AT_APPROVAL(secret.capability, secret.adapterId);
         held.set(field.name, {
           field: field.name,
           present,
@@ -391,8 +410,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
             ? { held_for_approval: true as const }
             : {}),
           ...(isOptionalKey(field) ? { optional: true as const } : {}),
+          ...(atApproval ? { at_approval: true as const } : {}),
         });
-        if (present || !registered) answers[field.name] = SECRET_PROVIDED;
+        if (present || !registered || atApproval) answers[field.name] = SECRET_PROVIDED;
       }
     }
 
@@ -432,7 +452,12 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
             attribute(next, problem),
           );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
-    const reviewed = { ...answers, ...pendingAfterApply(held) };
+    const atApproval = [...held.values()].filter((value) => value.at_approval).map((value) => value.field);
+    const reviewed = {
+      ...answers,
+      ...pendingAfterApply(held),
+      ...Object.fromEntries(atApproval.map((field) => [field, SECRET_AT_APPROVAL])),
+    };
     // The terminal's words for `review`, the browser's for its cards (PANT-3411): only the keys card differs.
     const sections = next === null ? reviewSections(steps, reviewed, adapterTitles(registry)) : [];
     const cards = next === null ? reviewSections(steps, reviewed, adapterTitles(registry), 'browser') : [];

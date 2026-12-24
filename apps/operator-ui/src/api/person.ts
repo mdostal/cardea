@@ -1,5 +1,5 @@
 // What a signed-in person does in this browser and no operation can (D110): decide a waiting change, give the
-// install's model its key, and link the install's Flayr account (s20-flayr-link). The routes take the browser
+// install's model its key, give a receptionist's other keys (PANT-3412), and link the install's Flayr account (s20-flayr-link). The routes take the browser
 // session only, so an API token, the setup chat or MCP cannot use them. A key goes out once, in the body of one
 // request, and no answer ever holds it; a linked Flayr key never reaches the browser at all.
 import { OperationError } from './client';
@@ -9,6 +9,24 @@ import type { Session } from './session';
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
+export const KEY_ROUTE = '/api/v1/ui/key';
+
+/** One key an adapter takes (PANT-3412): what it is in one sentence and where to get it, from the adapter. */
+export interface KeyField {
+  name: string;
+  label: string;
+  required: boolean;
+  about: string;
+  link?: string;
+  looks_like?: string;
+}
+
+/** The keys one receptionist's adapter takes, for the boxes on the page. */
+export interface AdapterKeys {
+  adapter: string;
+  title: string;
+  keys: KeyField[];
+}
 
 /** A waiting change, in Cardea's words, before it is decided. */
 export interface WaitingChange {
@@ -16,6 +34,8 @@ export interface WaitingChange {
   details: string[];
   /** Decided at a terminal only, whoever asks. */
   terminal_only: boolean;
+  /** The keys the person approving types with it (PANT-3412); absent or empty when it takes none. */
+  keys?: KeyField[];
 }
 
 export interface ModelProvider {
@@ -46,7 +66,7 @@ export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'fail
 export interface PersonClient {
   look(id: string): Promise<WaitingChange>;
   /** Applies it; what the operation answered. */
-  approve(id: string): Promise<{ data: unknown; untrusted: Untrusted }>;
+  approve(id: string, keys?: Record<string, string>): Promise<{ data: unknown; untrusted: Untrusted }>;
   refuse(id: string): Promise<void>;
   providers(): Promise<ModelProvider[]>;
   /** Stores the model and its key, then asks the model one short thing; why it did not answer, if it did not. */
@@ -54,6 +74,14 @@ export interface PersonClient {
   /** Asks Flayr for a link code; Cardea polls Flayr and stores the key itself. */
   startFlayrLink(): Promise<FlayrLinkStarted>;
   flayrLinkState(id: string): Promise<FlayrLinkState>;
+  /** The keys a receptionist's carrier, calendar, joiner or channel takes. */
+  adapterKeys(receptionist: string, adapter: string): Promise<AdapterKeys>;
+  /** Checks the keys with the provider where it can, then stores them; nothing is stored when one is wrong. */
+  giveKeys(
+    receptionist: string,
+    adapter: string,
+    keys: Record<string, string>,
+  ): Promise<{ stored: true; checked: boolean; note?: string }>;
 }
 
 export interface PersonClientOptions {
@@ -101,7 +129,12 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
 
   return {
     look: (id) => post<WaitingChange>(APPROVAL_ROUTE, { id, decision: 'show' }),
-    approve: (id) => post<{ data: unknown; untrusted: Untrusted }>(APPROVAL_ROUTE, { id, decision: 'approve' }),
+    approve: (id, keys) =>
+      post<{ data: unknown; untrusted: Untrusted }>(APPROVAL_ROUTE, {
+        id,
+        decision: 'approve',
+        ...(keys === undefined || Object.keys(keys).length === 0 ? {} : { keys }),
+      }),
     refuse: async (id) => {
       await post(APPROVAL_ROUTE, { id, decision: 'refuse' });
     },
@@ -109,5 +142,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     giveModel: (given) => post(MODEL_ROUTE, given),
     startFlayrLink: () => post<FlayrLinkStarted>(FLAYR_ROUTE, {}),
     flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
+    adapterKeys: (receptionist, adapter) => post<AdapterKeys>(KEY_ROUTE, { receptionist, adapter }),
+    giveKeys: (receptionist, adapter, keys) => post(KEY_ROUTE, { receptionist, adapter, keys }),
   };
 }

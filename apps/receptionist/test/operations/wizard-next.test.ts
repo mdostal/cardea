@@ -117,7 +117,7 @@ interface NextReply {
   steps: { id: string; title: string }[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
-  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  protected_values: { field: string; present: boolean; after_apply: boolean; command: string; at_approval?: true }[];
   unavailable: string[];
   review: string[];
 }
@@ -230,7 +230,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     expect(bad.problems).toEqual([{ field: 'numbers.alpha.region', message: 'region is two letters, like "ny".' }]);
   });
 
-  it('reconfiguring one capability walks only its steps and waits for the secret', async () => {
+  it('reconfiguring one capability walks only its steps and asks a missing key at approval (PANT-3412)', async () => {
     const services = wizardServices({ receptionists: ['studio'] });
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
     const input = {
@@ -246,15 +246,19 @@ describe('wizard.next (UI.74, UI.75)', () => {
       'apply',
       'verify',
     ]);
-    expect(waiting.next?.id).toBe('numbers.alpha.account');
+    // The key is not held, so the person approving the change types it in the page; the plan goes on.
+    expect(waiting.next).toBeNull();
     expect(waiting.protected_values).toEqual([
       {
         field: 'numbers.alpha.ACCOUNT_KEY',
         present: false,
         after_apply: false,
         command: 'cardea settings wizard studio numbers',
+        at_approval: true,
       },
     ]);
+    expect(waiting.review).toContain('Account key: you type it in the page when you approve this change');
+    expect(waiting.review).not.toContain('Account key: set');
 
     const held = wizardServices({ receptionists: ['studio'], held: ['numbers.alpha.ACCOUNT_KEY'] });
     const ready = (await operations.invoke(
@@ -264,6 +268,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     )) as NextReply;
     expect(ready.next).toBeNull();
     expect(ready.protected_values[0]?.present).toBe(true);
+    expect(ready.protected_values[0]?.at_approval).toBeUndefined();
     expect(ready.review).toContain('Account key: set');
   });
 

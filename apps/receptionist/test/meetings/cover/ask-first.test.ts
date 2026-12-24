@@ -305,8 +305,18 @@ describe('s19-ask-first: in a running meeting', () => {
     rig.ask.people(2);
     await settle();
     // The notice is outbound only: the ask has no way in for text, and the only answers are reply and say.
-    // A stop from the room (s19-step-in) only ever takes hosting away; it cannot start anything.
-    expect(Object.keys(rig.ask).sort()).toEqual(['close', 'people', 'reply', 'say', 'status', 'stopHosting']);
+    // A stop from the room (s19-step-in) and a hand-back (s19-hand-back) only ever take hosting away; they cannot
+    // start anything.
+    expect(Object.keys(rig.ask).sort()).toEqual([
+      'close',
+      'handBack',
+      'handedBack',
+      'people',
+      'reply',
+      'say',
+      'status',
+      'stopHosting',
+    ]);
     const written = 'start now';
     expect(rig.notices.some((text) => text.includes(written))).toBe(false);
     rig.clock.advance(at('10:04'));

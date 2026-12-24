@@ -1,0 +1,32 @@
+id: s11-browser-adapter-keys
+epic: cardea-s11-install-and-launch
+title: "Browser setup: carrier, calendar and channel keys typed in the page"
+status: done
+ticket: PANT-3412
+proof:
+- apps/receptionist/test/control/ui/key-route.test.ts
+- apps/operator-ui/test/wizard/finished-keys.test.tsx
+- apps/operator-ui/test/app/approve-keys.test.tsx
+- apps/receptionist/test/operations/wizard-next.test.ts
+- apps/operator-ui/e2e/adapter-key.e2e.ts
+description: |
+  D110 let a signed-in person type the model's key in the browser; every other key (carrier, calendar,
+  channel) was still a terminal command. Now:
+  1. The finished page has a form for each key the new receptionist still needs, with the adapter's own
+     sentence and link (`keyFieldsOf`), checked with the provider where the adapter can check it, through
+     `POST /api/v1/ui/key`. A wrong key reads plainly and the boxes empty to type it again. The terminal
+     command stays under each form.
+  2. A change in Settings that picks a new adapter (`settings.wizard`) and connecting a text channel
+     (`channels.connect`) ask for their keys with Approve, in the page. The keys travel with that one
+     approval and are stored only when it is approved.
+  3. Keys are in no answer, log line or approval text, and the operator token, API tokens and MCP cannot
+     reach the key route or approve; they only create the pending approval.
+  Gmail (its grant), joiners added with `meetings.joiners.add`, the phone step, host rental, storage,
+  money, updates and token rotation keep their present rules.
+acceptance_criteria:
+- "Every key still needed on the finished page has a form with the terminal command second (finished-keys.test.tsx, adapter-key.e2e.ts)."
+- "A Settings adapter change and a channel connection ask for the key with Approve (approve-keys.test.tsx, key-route.test.ts, wizard-next.test.ts)."
+- "Keys are in no answer, log or approval text; the operator token, another origin and a limited session are refused (key-route.test.ts)."
+- "Each field has the adapter's sentence and an https link (key-route.test.ts, finished-keys.test.tsx)."
+- "A wrong key is refused plainly, nothing is stored, and it can be typed again (key-route.test.ts, finished-keys.test.tsx, adapter-key.e2e.ts)."
+- "A browser walk takes a carrier key from the finished page to the secret store with a fake provider (adapter-key.e2e.ts)."

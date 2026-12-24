@@ -1,27 +1,59 @@
-// PANT-3319, PANT-3397: the finished page puts a missing key first; the model's is given right there.
+// PANT-3319, PANT-3397, PANT-3412: the finished page puts a missing key first; every key is given right there, and
+// the terminal command is the second way.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
+import { OperationError } from '../../src/api/client';
+import { SAVE_ADAPTER_KEY, WHERE_TO_GET_IT } from '../../src/setup/AdapterKeyForm';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { FINISHED_TITLE, Finished, KEYS_TITLE, MODEL_TITLE, TALK_LABEL } from '../../src/wizard/Finished';
-import { renderWithServices } from '../support/render';
+import { fakeServices, renderWithServices } from '../support/render';
 
 const COMMAND = 'cardea settings wizard studio llm';
 
-it('takes the key of the model here, names the command of any other, and says ready only when none is left', async () => {
+it('takes every key here, the terminal second; a wrong one is corrected in place; ready only when none is left', async () => {
   const user = userEvent.setup();
   const keys = [
     { adapter: 'llm.example', command: COMMAND },
     { adapter: 'numbers.example', command: 'cardea settings wizard studio numbers' },
   ];
-  const view = renderWithServices(<Finished slug="studio" browserVoice={false} next={null} keys={keys} />);
+  const tries: string[] = [];
+  const view = renderWithServices(
+    <Finished slug="studio" browserVoice={false} next={null} keys={keys} />,
+    fakeServices({
+      person: {
+        giveKeys: async (receptionist, adapter, typed) => {
+          tries.push(`${receptionist} ${adapter} ${Object.keys(typed).join(',')}`);
+          if (typed.API_KEY !== 'invented-good-key') {
+            throw new OperationError('invalid_input', 'Example carrier did not accept that key. Copy it again.', 400);
+          }
+          return { stored: true, checked: true };
+        },
+      },
+    }),
+  );
   expect(screen.getByRole('heading', { name: KEYS_TITLE })).toBeTruthy();
   await user.type(await screen.findByLabelText('Example API key'), 'invented-key');
-  const list = screen.getByRole('list', { name: 'Keys still needed' });
-  expect(list.textContent).toBe('cardea settings wizard studio numbers');
   await user.click(screen.getByRole('button', { name: SAVE_KEY }));
   await waitFor(() => expect(screen.queryByLabelText('Example API key')).toBeNull());
   expect(screen.getByRole('heading', { name: KEYS_TITLE })).toBeTruthy();
+
+  // The carrier's key: a box with one sentence and a link from the adapter, and the command as the second way.
+  const list = screen.getByRole('list', { name: 'Keys still needed' });
+  const box = await screen.findByLabelText('Example carrier API key');
+  expect(list.textContent).toContain('The key the example carrier gives you.');
+  expect(screen.getByRole('link', { name: WHERE_TO_GET_IT }).getAttribute('href')).toBe('https://carrier.example/keys');
+  expect(list.textContent).toContain(
+    'Or at a terminal on the machine that runs Cardea: cardea settings wizard studio numbers',
+  );
+  await user.type(box, 'invented-wrong-key');
+  await user.click(screen.getByRole('button', { name: `${SAVE_ADAPTER_KEY}: Example carrier` }));
+  expect(await screen.findByText('Example carrier did not accept that key. Copy it again.')).toBeTruthy();
+  // Typed again in the same box, which the page emptied.
+  expect((box as HTMLInputElement).value).toBe('');
+  await user.type(box, 'invented-good-key{Enter}');
+  expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();
+  expect(tries).toEqual(['studio numbers.example API_KEY', 'studio numbers.example API_KEY']);
   view.unmount();
 
   // The other roles name the same key: one entry here serves them all.

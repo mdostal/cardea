@@ -56,6 +56,38 @@ describe('S19 ask first on the live panel', () => {
     expect(bar().textContent).toContain('Standing in for you, as you asked.');
   });
 
+  it('S19.43 hand back: the catch-up is untrusted text, and Carry on is sent as meetings.cover.reply', async () => {
+    const server = meetingsServer([meeting('m-1', -3, { state: 'in_meeting' })]);
+    const { services } = panel(server);
+    const starts = Date.now();
+    push(services, [meetingState('m-1', 'in_meeting')]);
+    push(services, [
+      meetingCover('m-1', { step: 'started', waiting: 2, startsAtMs: starts, waitsLeft: 3, why: 'no_answer' }),
+    ]);
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Hand back' }));
+    await waitFor(() => expect(actions(server).at(-1)?.input).toMatchObject({ answer: 'hand_back' }));
+
+    const hostile = '<img src=x onerror="alert(1)"> Discussed: pricing';
+    push(services, [
+      {
+        ...meetingCover('m-1', { step: 'handed_back', waiting: 2, startsAtMs: starts, waitsLeft: 3, by: 'button' }),
+        untrusted: { catchUp: { text: hostile, source: 'summary', truncated: false } },
+      },
+      meetingCover('m-1', { step: 'reply', waiting: 2, startsAtMs: starts, waitsLeft: 3, answer: 'hand_back' }),
+    ]);
+    expect(bar().textContent).toContain('Handed back to you, as you asked.');
+    const block = bar().querySelector('.meeting-cover-catch-up .untrusted');
+    expect(block?.textContent).toContain(hostile);
+    expect(block?.textContent).toContain('Catch-up, untrusted data');
+    expect(bar().querySelector('img')).toBeNull();
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Carry on' }));
+    await waitFor(() => expect(actions(server).at(-1)?.input).toMatchObject({ answer: 'carry_on' }));
+    push(services, [meetingCover('m-1', { step: 'carried_on', waiting: 2, startsAtMs: starts, waitsLeft: 3 })]);
+    expect(bar().textContent).toContain('Standing in for you again, as you asked.');
+    expect(within(bar()).getByRole('button', { name: 'Hand back' })).toBeTruthy();
+  });
+
   it('an ask for another meeting is not shown on this one', () => {
     const server = meetingsServer([meeting('m-1', -3, { state: 'in_meeting' })]);
     const { services } = panel(server);

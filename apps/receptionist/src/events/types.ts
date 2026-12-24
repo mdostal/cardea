@@ -674,11 +674,22 @@ export type MeetingKnockEvent = z.infer<typeof MeetingKnockEventSchema>;
  * Cover for me, ask first (s19-ask-first): where the assistant stands before it stands in for a late
  * operator. `asked` is the ask (people waiting, when it starts, the answers it takes); `reply` an
  * operator's answer or word ahead of time; `started` it stands in; `stopped` notes only, or it left; `room_stop`
- * is somebody in the room asking it to stop hosting (s19-step-in).
+ * is somebody in the room asking it to stop hosting (s19-step-in). `handed_back` is the operator arriving while it
+ * hosts (`by` seen or button, at `atMs`), with the catch-up as untrusted text: it quotes the room; `carried_on` is
+ * the operator telling it to host again after that (s19-hand-back).
  * Numbers and enums only: the meeting's title is the operator's own listing, never on this event.
  */
-export const COVER_EVENT_STEPS = ['asked', 'reply', 'started', 'stopped'] as const;
-export const COVER_EVENT_ANSWERS = ['start_now', 'wait_5', 'notes_only', 'cancel', 'late', 'wait'] as const;
+export const COVER_EVENT_STEPS = ['asked', 'reply', 'started', 'stopped', 'handed_back', 'carried_on'] as const;
+export const COVER_EVENT_ANSWERS = [
+  'start_now',
+  'wait_5',
+  'notes_only',
+  'cancel',
+  'hand_back',
+  'carry_on',
+  'late',
+  'wait',
+] as const;
 export const COVER_EVENT_WHYS = [
   'no_answer',
   'start_now',
@@ -687,6 +698,8 @@ export const COVER_EVENT_WHYS = [
   'said_wait',
   'cancel',
   'room_stop',
+  'hand_back',
+  'carry_on',
 ] as const;
 export const MeetingCoverEventSchema = z.strictObject({
   seq: z.number().int().positive(),
@@ -706,7 +719,12 @@ export const MeetingCoverEventSchema = z.strictObject({
       .optional(),
     answer: z.enum(COVER_EVENT_ANSWERS).optional(),
     why: z.enum(COVER_EVENT_WHYS).optional(),
+    /** Who handed back (s19-hand-back): the operator was seen, or pressed a button. */
+    by: z.enum(['seen', 'button']).optional(),
+    /** When it handed back or carried on, in ms since the epoch. */
+    atMs: count().optional(),
   }),
-  untrusted: untrusted({}).optional(),
+  /** The catch-up at a hand-back: what was discussed, open questions, what waits for the operator. */
+  untrusted: untrusted({ catchUp: untrustedSchema('summary') }).optional(),
 });
 export type MeetingCoverEvent = z.infer<typeof MeetingCoverEventSchema>;

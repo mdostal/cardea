@@ -98,6 +98,8 @@ describe('giving a character to an assistant from the browser (PANT-3380)', () =
       summary: expect.stringContaining(`wearing character ${example}`),
       details: ['Name: "Ada"', `Character: ${example}`, 'Meeting name: "Ada (AI assistant)"'],
       terminal_only: false,
+      // Giving a character takes no key (PANT-3412).
+      keys: [],
     });
 
     // A session paired for one receptionist does not hold the install: it may not even ask.

@@ -10,6 +10,8 @@
 //   (s19-ask-first): start_now, wait_5 (5 more minutes, at most 3 times), notes_only or cancel. It is
 //   the only way an answer comes in (G2): the CLI, API, MCP, the live view and a push all call it; text
 //   written back to a notice is never read. It needs the running service, which holds the ask.
+//   While it hosts, hand_back gives the meeting back to the operator (s19-hand-back); after that, carry_on
+//   hosts again with no new opening. "Carry on" said in the room does nothing (decision 4 (a)).
 // - `meetings.cover.say` tells a coming or running meeting ahead of time: late (start without asking once
 //   somebody is there) or wait (notes only). A later word replaces an earlier one.
 import { z } from 'zod';
@@ -121,7 +123,7 @@ export const CoverReplyAnswerSchema = z.strictObject({
 export const meetingsCoverReplyOperation: Operation<typeof replyInput, typeof CoverReplyAnswerSchema> = {
   name: 'meetings.cover.reply',
   description:
-    'Answer the ask a meeting you are late for sends before it stands in for you: start_now (stand in now), wait_5 (wait 5 more minutes, at most 3 times), notes_only (only take notes) or cancel (say you cannot make it, then leave; the calendar is not changed). With no answer it stands in at the time it gave.',
+    'Answer the ask a meeting you are late for sends before it stands in for you: start_now (stand in now), wait_5 (wait 5 more minutes, at most 3 times), notes_only (only take notes) or cancel (say you cannot make it, then leave; the calendar is not changed). With no answer it stands in at the time it gave. While it stands in: hand_back (you are here; it finishes its sentence, says where things stand and goes back to notes). After a hand-back: carry_on (it hosts again, with no new opening).',
   input: replyInput,
   output: CoverReplyAnswerSchema,
   surfaces: { cli: true, api: true, mcp: true },

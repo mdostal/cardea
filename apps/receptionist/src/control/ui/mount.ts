@@ -8,7 +8,7 @@ import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
 import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
-import { registerPersonRoutes, type SaveModel } from './person-route.js';
+import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
@@ -28,8 +28,14 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
 
 export interface OperatorUiOptions {
   openSignIn?: (slug: string) => Promise<SignInView>;
-  /** What a signed-in person decides in the browser (D110): approvals and the model's key. */
-  person: { ops: OperationRegistry; services: OperationServices; saveModel: SaveModel };
+  /** What a signed-in person decides in the browser (D110): approvals, the model's key and adapter keys. */
+  person: {
+    ops: OperationRegistry;
+    services: OperationServices;
+    saveModel: SaveModel;
+    saveKeys: SaveAdapterKeys;
+    fetch?: typeof globalThis.fetch;
+  };
   home: HomePath;
   env: Record<string, string | undefined>;
   /** The address the operator listener binds. */

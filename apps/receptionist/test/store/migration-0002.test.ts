@@ -138,6 +138,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0059',
       '0060',
       '0061',
+      '0062',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -314,6 +315,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0016_desk_mail_calls.sql',
       '0017_character_library.sql',
       '0020_setup_chats.sql',
+      '0021_daily_brief.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -337,6 +339,9 @@ describe('R0.4 forward migrations on an existing home', () => {
       'approval_secrets',
       'approvals',
       'assistants',
+      'daily_brief_config',
+      'daily_brief_days',
+      'daily_brief_requests',
       'desk_connections',
       'desk_cursors',
       'desk_item_events',

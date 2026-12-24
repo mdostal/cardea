@@ -179,8 +179,13 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .map((file) => relative(appSrc, file))
       .sort();
     expect(importers).toEqual([
+      // The daily brief (PANT-3340) reads a receptionist's `channels` list only, to check its destination.
+      join('brief', 'daily.ts'),
       join('character', 'flayr-account.ts'),
       join('cli', 'services.ts'),
+      // Reads a receptionist's chosen adapters, channels and joiners, to tell which adapter takes a key typed in the
+      // browser (PANT-3412); the keys themselves are written by settings/adapter-keys.ts, handed in by core/main.ts.
+      join('control', 'ui', 'person-route.ts'),
       join('core', 'account-memory.ts'),
       join('core', 'adapters.ts'),
       join('core', 'agent-peers.ts'),
