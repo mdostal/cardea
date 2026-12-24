@@ -10,17 +10,9 @@
 //   then while listening; the arms hang at its sides, never in a T-pose.
 // - With reduced motion only the expression, the blink and the mouth move: no sway, nod, glance or breath.
 
-export const FACE_STATES = [
-  'idle',
-  'listening',
-  'thinking',
-  'speaking',
-  'pleased',
-  'sorry',
-  'confused',
-  'goodbye',
-] as const;
-export type FaceState = (typeof FACE_STATES)[number];
+import { FACE_STATES, type FaceState } from './states';
+
+export { FACE_STATES, type FaceState };
 
 /** The VRM expressions the face sets: five moods, the blink and the five mouth shapes. */
 export const FACE_EXPRESSIONS = [

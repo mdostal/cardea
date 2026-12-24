@@ -19,7 +19,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
 import { CharacterFace } from '../face/CharacterFace';
-import { FACE_STATES } from '../face/motion';
+import { FACE_STATES } from '../face/states';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
 import { FlayrAccount } from './FlayrAccount';
