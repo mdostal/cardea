@@ -239,6 +239,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'rules.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
+      // `cardea setup model` stores the install's own model (PANT-3397); it reads no receptionist's settings.
+      join('operations', 'interactive', 'setup-model.ts'),
       join('operations', 'ops', 'calls-improve.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),

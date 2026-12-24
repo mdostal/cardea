@@ -6,6 +6,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { Confirm } from '../api/client';
 import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
@@ -29,14 +30,16 @@ export interface InboxCardProps {
   untrusted: Untrusted;
   /** An action of this card is under way. */
   busy: boolean;
-  /** The approval this card asked for, waiting at a terminal. */
+  /** The approval this card asked for, waiting to be decided on the card. */
   pending: string | null;
+  /** That approval was given or turned down here. */
+  onDecided(): void;
   /** What became of the last action, in words. */
   outcome: { tone: 'ok' | 'bad'; text: string } | null;
   act(what: InboxAct): Promise<void>;
 }
 
-export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }: InboxCardProps) {
+export function InboxCard({ row, index, untrusted, busy, pending, onDecided, outcome, act }: InboxCardProps) {
   const title = useId();
   const sendNote = useId();
   const at = `threads[${index}]`;
@@ -146,11 +149,7 @@ export function InboxCard({ row, index, untrusted, busy, pending, outcome, act }
         </div>
       ) : null}
 
-      {pending ? (
-        <StatusLine still tone="info">
-          Waiting for approval at a terminal: <code>cardea approve {pending}</code>. Nothing has changed yet.
-        </StatusLine>
-      ) : null}
+      {pending ? <ApproveHere id={pending} onApproved={onDecided} onRefused={onDecided} /> : null}
       {outcome ? (
         <p className={`status ${outcome.tone === 'ok' ? 'ok' : 'bad'} small`}>
           <span>{outcome.text}</span>

@@ -1,16 +1,35 @@
-// PANT-3319: the finished page puts a missing key first, with the command that gives it at a terminal.
-import { screen } from '@testing-library/react';
+// PANT-3319, PANT-3397: the finished page puts a missing key first; the model's is given right there.
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
+import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { FINISHED_TITLE, Finished, KEYS_TITLE, MODEL_TITLE, TALK_LABEL } from '../../src/wizard/Finished';
 import { renderWithServices } from '../support/render';
 
 const COMMAND = 'cardea settings wizard studio llm';
 
-it('names the command of each key still needed, and says ready only when none is', () => {
-  const view = renderWithServices(<Finished slug="studio" browserVoice={false} next={null} keyCommands={[COMMAND]} />);
+it('takes the key of the model here, names the command of any other, and says ready only when none is left', async () => {
+  const user = userEvent.setup();
+  const keys = [
+    { adapter: 'llm.example', command: COMMAND },
+    { adapter: 'numbers.example', command: 'cardea settings wizard studio numbers' },
+  ];
+  const view = renderWithServices(<Finished slug="studio" browserVoice={false} next={null} keys={keys} />);
   expect(screen.getByRole('heading', { name: KEYS_TITLE })).toBeTruthy();
-  expect(screen.getByRole('list', { name: 'Keys still needed' }).textContent).toContain(COMMAND);
+  await user.type(await screen.findByLabelText('Example API key'), 'invented-key');
+  const list = screen.getByRole('list', { name: 'Keys still needed' });
+  expect(list.textContent).toBe('cardea settings wizard studio numbers');
+  await user.click(screen.getByRole('button', { name: SAVE_KEY }));
+  await waitFor(() => expect(screen.queryByLabelText('Example API key')).toBeNull());
+  expect(screen.getByRole('heading', { name: KEYS_TITLE })).toBeTruthy();
   view.unmount();
+
+  // The other roles name the same key: one entry here serves them all.
+  const two = [...keys.slice(0, 1), { adapter: 'llm.example', command: 'cardea settings wizard studio-sales llm' }];
+  const both = renderWithServices(<Finished slug="studio" browserVoice={false} next={null} keys={two} />);
+  await user.type(await screen.findByLabelText('Example API key'), 'invented-key{Enter}');
+  expect(await screen.findByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();
+  both.unmount();
 
   renderWithServices(<Finished slug="studio" browserVoice={false} next={null} />);
   expect(screen.getByRole('heading', { name: FINISHED_TITLE })).toBeTruthy();

@@ -355,7 +355,7 @@ function wordsStep(n: number, answers: Answers): CoreWizardStep {
   return {
     id: `assistant.${n}.words`,
     title: `How should ${name} come across?`,
-    help: 'One or two sentences, for example: "Cheerful and quick, with a dry sense of humour."\nYour own words need your OK at the terminal before anything is made.',
+    help: 'One or two sentences, for example: "Cheerful and quick, with a dry sense of humour."\nYour own words need your OK before anything is made.',
     fields: [{ name: field, label: 'Manner in your own words', kind: 'text', required: true }],
     check(given) {
       const parsed = personalitySchema.shape.tone.safeParse(given[field]);
@@ -448,7 +448,7 @@ function knowledgeStep(answers: Answers): CoreWizardStep {
       'Tick what each role may use. You write the information itself after setup.',
       'With nothing ticked, a role knows only what you write for that role.',
       ...(outside ? ['A role for people outside never gets your private notes.'] : []),
-      ...(inside ? ['A team assistant needs your OK at the terminal before it is made.'] : []),
+      ...(inside ? ['A team assistant needs your OK before it is made.'] : []),
     ].join('\n'),
     fields: roles.map(knowledgeField),
     check(given) {
@@ -688,10 +688,10 @@ export function roleNotes(answers: Answers, onFile?: RolesOnFile): string[] {
   const warning = wallRefusal(crossings);
   if (warning !== undefined) {
     notes.push(
-      `Warning: ${warning} A person confirms it at the terminal (--yes does not apply); from a browser it waits for a person's approval with cardea approve (D41).`,
+      `Warning: ${warning} A person confirms it at the terminal (--yes does not apply); from a browser it waits for a person's approval (D41, D110).`,
     );
   } else if (rolesNeedPerson(answers, onFile)) {
-    notes.push('From a browser, this waits for your OK at the terminal. Nothing is made until you give it.');
+    notes.push('From a browser, this waits for your OK. Nothing is made until you give it.');
   }
   return notes;
 }

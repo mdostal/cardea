@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createOperationsClient } from './api/client';
 import { openEventStream } from './api/events';
+import { createPersonClient } from './api/person';
 import { createBrowserSession, createMemorySession, type Session } from './api/session';
 import { App } from './app/App';
 import { createReachability } from './app/reachability';
@@ -31,6 +32,7 @@ void reachability.check();
 const services: Services = {
   session,
   client: createOperationsClient({ session, onNetworkError: () => void reachability.check() }),
+  person: createPersonClient({ session, onNetworkError: () => void reachability.check() }),
   openStream: (options) => openEventStream({ ...options, auth: session }),
 };
 

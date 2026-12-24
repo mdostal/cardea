@@ -1,11 +1,11 @@
 // The review step: what will be created or changed, one short card per section with only its decisions
 // (`wizard.next` returns those cards, PANT-3165), then apply. Apply runs through ConfirmButton, so a write that
 // answers `confirm_required` shows the exact text and is resent with it. An approval-required change
-// (D41) answers 202: nothing changed yet, and the screen says "Waiting for approval" with the id and
-// a link to the approvals screen; it is approved at a terminal, never here.
+// (D41) answers 202: nothing changed yet, and the person approves it right here (D110).
 import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
+import { ApproveHere } from '../app/ApproveHere';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
@@ -32,6 +32,8 @@ export interface ReviewProps {
   /** Runs the existing operations that apply the answers; the last result is shown. */
   apply(confirm: Confirm): Promise<CallResult<{ next?: string }>>;
   onBack?: () => void;
+  /** Reads what an approved change answered, as `apply` does for one that needed no approval. */
+  taken?: (data: { next?: string }) => string | null;
   /**
    * Shown instead of the review once the answers were applied, with the `next` command the apply answered:
    * the new receptionist's finished page (PANT-3321).
@@ -39,7 +41,9 @@ export interface ReviewProps {
   finished?: (next: string | null) => ReactNode;
 }
 
-export function Review({ cards, label, apply, onBack, finished: finishedPage }: ReviewProps) {
+const nextOf = (data: { next?: string }) => (typeof data.next === 'string' ? data.next : null);
+
+export function Review({ cards, label, apply, onBack, taken, finished: finishedPage }: ReviewProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
 
   const run = async (confirm: Confirm) => {
@@ -48,7 +52,7 @@ export function Review({ cards, label, apply, onBack, finished: finishedPage }: 
       setOutcome(
         result.kind === 'pending_approval'
           ? { kind: 'pending', approval: result.approval }
-          : { kind: 'applied', next: typeof result.data.next === 'string' ? result.data.next : null },
+          : { kind: 'applied', next: nextOf(result.data) },
       );
     } catch (error) {
       setOutcome({
@@ -56,6 +60,11 @@ export function Review({ cards, label, apply, onBack, finished: finishedPage }: 
         message: error instanceof OperationError ? error.message : 'Not applied; try again.',
       });
     }
+  };
+
+  const approved = (answer: unknown) => {
+    const data = (answer ?? {}) as { next?: string };
+    setOutcome({ kind: 'applied', next: taken ? taken(data) : nextOf(data) });
   };
 
   const finished = outcome.kind === 'applied' || outcome.kind === 'pending';
@@ -82,11 +91,9 @@ export function Review({ cards, label, apply, onBack, finished: finishedPage }: 
       ) : null}
       {outcome.kind === 'pending' ? (
         <div className="pending-approval" data-approval={outcome.approval.id}>
-          <StatusLine tone="warn">
-            {WAITING}: {outcome.approval.id}
-          </StatusLine>
+          <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
+          <ApproveHere id={outcome.approval.id} onApproved={approved} />
           <p className="small">
-            Nothing changed yet. Approve it at a terminal with <code>cardea approve {outcome.approval.id}</code>.{' '}
             <Link href={APPROVALS_PATH}>See approvals</Link>
           </p>
         </div>

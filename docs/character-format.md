@@ -90,7 +90,7 @@ persona:                     # optional
 
 - Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
 - Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's (D56).
-- Changing or removing a receptionist's character requires a person in the terminal (D41); over the API and MCP it creates a pending approval until `cardea approve <id>` is run.
+- Changing or removing a receptionist's character requires a person's approval (D41); over the API and MCP it creates a pending approval, decided in the signed-in browser or with `cardea approve <id>`.
 
 ## A Google voice with a personality
 
@@ -142,7 +142,7 @@ The operator stream carries `character.state` with `data.state` for each live se
 
 An expression covers ordinary activity for 1,200 ms, then the latest activity resumes. A new expression or the end of the session takes priority. Set `CARDEA_EXPRESSION_MS` to 100–10000 milliseconds at service startup to change the hold. This process-wide stream timer is excluded from runtime operations (D27). It is fixed when the shared event bus starts.
 
-Open **Character** in the operator UI to preview an imported image for any state. Request a change, run the displayed `cardea approve <id>` in the terminal, then reload images. Until approved, only the preview changes. Unassigned states follow idle, including after idle changes.
+Open **Character** in the operator UI to preview an imported image for any state. Request a change and approve it beside the image. Until approved, only the preview changes. Unassigned states follow idle, including after idle changes.
 
 The CLI equivalents are `cardea character gallery <slug>` and `cardea character place <slug> <state> --image <id>`. API and MCP operations are `character.gallery` (slug, optional image ID for a data URL) and `character.place` (slug, state, image ID). The latter queues an approval. IDs bind the validated relative path and bytes, so replacing the file invalidates an old choice. Placements live with the import metadata. A new import replaces them.
 

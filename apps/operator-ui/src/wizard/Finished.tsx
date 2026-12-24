@@ -1,10 +1,12 @@
 // The finished page (PANT-3321): once the browser wizard has created a receptionist, the review gives way to a
 // page that says it is ready, lists the few commands an operator needs next, and offers to talk to it at once
 // (the "Try it now" conversation, PANT-3007). Every command is built from the receptionist's short name only.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
-import { useSelection } from '../app/services';
+import { ApproveHere } from '../app/ApproveHere';
+import { useSelection, useServices } from '../app/services';
+import { ModelKeyForm } from '../setup/ModelKeyForm';
 import { TryIt } from './TryIt';
 
 export const FINISHED_TITLE = 'Ready to talk';
@@ -51,6 +53,16 @@ export function laterParts(cards: readonly { title: string; lines: readonly stri
   });
 }
 
+/** A key still missing: the adapter it belongs to and the command that gives it at a terminal. */
+export interface MissingKey {
+  adapter: string;
+  command: string;
+}
+
+const NO_KEYS: readonly MissingKey[] = [];
+/** A note about a change that waits, as setup words it, names the command that decides it. */
+const WAITS = /cardea approve ([A-Za-z0-9_-]{16,64})/;
+
 export interface FinishedProps {
   slug: string;
   browserVoice: boolean;
@@ -58,8 +70,8 @@ export interface FinishedProps {
   next: string | null;
   /** What setup said about the calendar (set up at the terminal, waiting for approval), one line each. */
   notes?: readonly string[];
-  /** The commands that give the keys still missing, each once (PANT-3319): no key is ever typed here (D41). */
-  keyCommands?: readonly string[];
+  /** The keys still missing (PANT-3319). The model's is given on this page (D110), the others at a terminal. */
+  keys?: readonly MissingKey[];
   /** Every role this setup made and who does it, the main one first (PANT-3395); empty for a plain one. */
   made?: readonly MadeRole[];
   /** What was left for later, with the command for each. */
@@ -73,14 +85,32 @@ export function Finished({
   browserVoice,
   next,
   notes = [],
-  keyCommands = [],
+  keys = NO_KEYS,
   made = [],
   later = [],
   modelCommand,
 }: FinishedProps) {
+  const { person } = useServices();
   const { select } = useSelection();
   const [talking, setTalking] = useState(slug);
-  const needsKeys = keyCommands.length > 0;
+  const [modelReady, setModelReady] = useState(false);
+  // One key serves the whole install: every role made here uses it.
+  const [modelAdapter, setModelAdapter] = useState<string | null>(null);
+  useEffect(() => {
+    if (keys.length === 0) return;
+    let live = true;
+    person.providers().then(
+      (found) =>
+        live && setModelAdapter(keys.find((key) => found.some((one) => one.adapter === key.adapter))?.adapter ?? null),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [person, keys]);
+  const needsModelKey = !modelReady && modelAdapter !== null;
+  const keyCommands = [...new Set(keys.filter((key) => key.adapter !== modelAdapter).map((key) => key.command))];
+  const needsKeys = needsModelKey || keyCommands.length > 0;
   const rest = later.filter((part) => part.command !== modelCommand);
   return (
     <section className="finished" aria-labelledby="finished-title">
@@ -111,12 +141,19 @@ export function Finished({
           </ul>
         </>
       ) : null}
-      {needsKeys ? (
+      {needsModelKey && modelAdapter ? (
         <>
           <p>
-            A key is a password that lets Cardea use another company's service. For safety you never type one in a
-            browser. Do this first: on the computer running Cardea, open a terminal, run each command below and paste
-            the key when it asks.
+            A key is a password that lets Cardea use another company's service. Paste the one for your AI model here.
+          </p>
+          <ModelKeyForm adapter={modelAdapter} onReady={() => setModelReady(true)} />
+        </>
+      ) : null}
+      {keyCommands.length > 0 ? (
+        <>
+          <p>
+            These keys are given at a terminal: on the computer running Cardea, open one, run each command below and
+            paste the key when it asks.
           </p>
           <ul className="finished-commands" aria-label="Keys still needed">
             {keyCommands.map((command) => (
@@ -171,11 +208,16 @@ export function Finished({
           </li>
         ))}
       </ul>
-      {notes.map((note) => (
-        <p key={note} className="muted">
-          {note}
-        </p>
-      ))}
+      {notes.map((note) => {
+        const waits = WAITS.exec(note)?.[1];
+        return waits === undefined ? (
+          <p key={note} className="muted">
+            {note}
+          </p>
+        ) : (
+          <ApproveHere key={note} id={waits} />
+        );
+      })}
     </section>
   );
 }

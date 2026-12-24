@@ -90,7 +90,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'Secret values are entered only at a masked terminal prompt or *_FILE reference, never inline in an API request body.',
+      'Secret values are entered at a masked terminal prompt or *_FILE reference, never as the input of an operation. The model key may also be given by a signed-in person in the browser (its own route, D110).',
     why_not_mcp: 'Secret values must never pass through a model or MCP tool arguments; MCP elicitation is deferred.',
   },
   {
@@ -99,9 +99,9 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'Safety-critical approvals must be confirmed by a human at an interactive TTY, never applied over the HTTP API (D41).',
+      'A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route, D110); a client with an API token never does (D41).',
     why_not_mcp:
-      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a human at a TTY (D41).',
+      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person (D41, D110).',
   },
   // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
   // input takes it, so nothing over the network can raise a caller from a claim to vouched.

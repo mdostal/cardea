@@ -10,7 +10,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { prepareInstance } from '../../src/core/init.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
-import { saveInstallModel } from '../../src/operations/interactive/setup-model.js';
+import { saveInstallModel } from '../../src/settings/install-model.js';
 import { DEFAULT_NAME } from '../../src/setup-chat/draft.js';
 import { FAILED_LINES, GUESSED_LINE, READY_LINE, SETUP_SECRET_LINE } from '../../src/setup-chat/lines.js';
 import {

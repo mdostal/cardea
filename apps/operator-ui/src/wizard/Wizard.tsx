@@ -10,23 +10,29 @@
 // `wizard.next`, and goes only with `receptionist.add`, which holds it for approval. Applying runs the
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { Finished, laterParts } from './Finished';
+import { Finished, laterParts, type MissingKey } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
 import { StepForm } from './StepForm';
 
-/** The commands of the keys the new receptionist still lacks, each once; a calendar link has its own note. */
-function missingKeyCommands(values: WizardNext['protected_values'], slug: string, made: readonly MadeRole[]): string[] {
-  const own = values.filter((v) => !v.present && !v.held_for_approval && !v.optional).map((v) => v.command);
-  // Every role keeps its own copy of the model's key, so each other one brings its own commands (PANT-3395).
-  const others = made.filter((one) => one.slug !== slug).flatMap((one) => one.key_commands);
-  return [...new Set([...own, ...others])];
+/** The keys the new receptionists still lack; a calendar link has its own note. */
+function missingKeys(values: WizardNext['protected_values'], slug: string, made: readonly MadeRole[]): MissingKey[] {
+  const own = values
+    .filter((v) => !v.present && !v.held_for_approval && !v.optional)
+    .map((v) => ({ adapter: v.field.replace(/\.[^.]+$/, ''), command: v.command }));
+  // The other roles name the same keys, each with its own short name in the command (PANT-3395).
+  const adapterOf = (command: string, other: string) =>
+    own.find((key) => key.command.replace(` ${slug} `, ` ${other} `) === command)?.adapter ?? '';
+  const others = made
+    .filter((one) => one.slug !== slug)
+    .flatMap((one) => one.key_commands.map((command) => ({ adapter: adapterOf(command, one.slug), command })));
+  return [...own, ...others];
 }
 
 export interface WizardProps {
@@ -314,6 +320,16 @@ export function Wizard({ slug, capability }: WizardProps) {
       .map((value) => [value.field, heldValues[value.field] ?? '']),
   );
 
+  /** What `receptionist.add` answered, at once or after the approval: the roles, the calendar's notes, what is next. */
+  const taken = (data: { next?: string; roles?: MadeRole[]; calendar_notes?: string[] }): string => {
+    const next = data.next ?? '';
+    if (data.roles) setMade(data.roles);
+    if (!data.calendar_notes?.length) return next;
+    if (slug) return [next, ...data.calendar_notes].join(' ');
+    setCalendarNotes(data.calendar_notes);
+    return next;
+  };
+
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
     if (slug && capability) return client.call('settings.wizard', { ...answers, slug, capability }, { confirm });
     const result = await client.call(
@@ -329,18 +345,11 @@ export function Wizard({ slug, capability }: WizardProps) {
     );
     // The calendar's pending approval is part of what comes next: on the finished page of a new
     // receptionist, in its own lines.
-    if (result.kind === 'done' && result.data.roles) setMade(result.data.roles);
-    if (result.kind !== 'done' || !result.data.calendar_notes?.length) return result;
-    if (!slug) {
-      setCalendarNotes(result.data.calendar_notes);
-      return result;
-    }
-    return { ...result, data: { ...result.data, next: [result.data.next, ...result.data.calendar_notes].join(' ') } };
+    if (result.kind !== 'done') return result;
+    return { ...result, data: { ...result.data, next: taken(result.data) } };
   };
   // One card per section, as the server reads the answers; the values held for approval get their own.
-  const held = Object.keys(heldToSend).map(
-    (field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()} at the terminal`,
-  );
+  const held = Object.keys(heldToSend).map((field) => `${heldLabels[field] ?? field}: ${HELD_NOTE.toLowerCase()}`);
   const reviewCards: ReviewCard[] = [
     ...(plan?.review_sections ?? (plan?.review.length ? [{ title: 'Changes', lines: plan.review }] : [])),
     ...(held.length ? [{ title: HELD_CARD_TITLE, lines: held }] : []),
@@ -353,6 +362,10 @@ export function Wizard({ slug, capability }: WizardProps) {
     answers['model.skip'] === true
       ? laterParts(reviewCards).find((part) => part.title === modelTitle)?.command
       : undefined;
+  const stillMissing = useMemo(
+    () => missingKeys(plan?.protected_values ?? [], text(answers.slug), made),
+    [plan, answers.slug, made],
+  );
   const choices = all.filter((step) => step.skipField);
   const steps = choices.length ? choices : all;
   const current = plan?.progress.index ?? 0;
@@ -432,6 +445,7 @@ export function Wizard({ slug, capability }: WizardProps) {
           cards={reviewCards}
           label={slug ? 'Apply' : 'Create'}
           apply={apply}
+          taken={(data) => taken(data) || null}
           onBack={history.length > 0 ? back : undefined}
           // A new receptionist gets a finished page with its commands and a way to talk to it (PANT-3007, PANT-3321).
           {...(slug
@@ -446,7 +460,7 @@ export function Wizard({ slug, capability }: WizardProps) {
                     made={made}
                     later={laterParts(reviewCards)}
                     modelCommand={modelCommand}
-                    keyCommands={missingKeyCommands(plan?.protected_values ?? [], text(answers.slug), made)}
+                    keys={stillMissing}
                   />
                 ),
               })}

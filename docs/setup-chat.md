@@ -9,10 +9,9 @@ PANT-3394. A new install has no receptionist yet. Its first page, `/ui/start`, o
 
 ```bash
 cardea setup browser          # prepares the home, starts Cardea, prints the address and a code
-cardea setup model            # in another terminal: the model and its key
 ```
 
-Open the address, sign in and choose **Tell me what you want**. The chat asks about the assistants first (name and manner), then what they do, then who may do which. Everything in the plan can be typed over by hand, also while the chat answers. **Just set it up** fills every open place with a default and marks it as a guess; it needs no model.
+Open the address, sign in and choose **Tell me what you want**. The first step on the page is a model and its key (`cardea setup model` does the same at a terminal). The chat asks about the assistants first (name and manner), then what they do, then who may do which. Everything in the plan can be typed over by hand, also while the chat answers. **Just set it up** fills every open place with a default and marks it as a guess; it needs no model.
 
 **Create** makes what is in the plan and shows each part as made, waiting or not made. A short test talk with the new assistant is on the same page.
 
@@ -28,7 +27,7 @@ All five work with no receptionist and are on the CLI, the API, MCP and in a sig
 | `setup.chat.edit` | `cardea setup chat edit <company\|assistant\|role> [id]` | changes one part by hand; needs no model |
 | `setup.chat.finish` | `cardea setup chat finish` | Create |
 
-`cardea setup model` is a terminal command and no operation, because it takes a key (`operations/exclusions.ts`). The model it stores is the one this chat uses and the one every receptionist made by the chat starts with. On the page this step is one component, `apps/operator-ui/src/setup/ModelKeyStep.tsx`, so another way of giving the key replaces only that file.
+Giving the model and its key is no operation, because it takes a key (`operations/exclusions.ts`): it is `cardea setup model` at a terminal, or the signed-in person's own route in the browser ([browser-approvals.md](browser-approvals.md)). The model it stores is the one this chat uses and the one every receptionist made by the chat starts with. On the page this step is `apps/operator-ui/src/setup/ModelKeyStep.tsx`.
 
 ## What keeps it safe
 

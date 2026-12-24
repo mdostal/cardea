@@ -295,7 +295,7 @@ export interface WizardNext {
     present: boolean;
     after_apply: boolean;
     command: string;
-    /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
+    /** A new receptionist's calendar link: typed here, it is kept secret until approved. */
     held_for_approval?: true;
     /** A key that may stay empty: nothing waits for it. */
     optional?: true;
