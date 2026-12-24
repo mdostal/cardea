@@ -52,6 +52,11 @@ export interface OperatorServerOptions {
    */
   liveMedia?: OperatorRouteMount;
   /**
+   * The character model route (PANT-3421): a character's 3D model as one self-contained GLB, for the
+   * operator UI's live face. Only with `api`, behind the token, and never on the public listener.
+   */
+  characterModels?: OperatorRouteMount;
+  /**
    * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
    * `authorize` defaults to the tokens of this listener: the operator token, token records and browser
    * sessions, each with the scopes and receptionists of its record.
@@ -155,12 +160,14 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   const addressCheck = opts.api === undefined ? undefined : opts.addressCheck;
   const recordings = opts.api === undefined ? undefined : opts.recordings;
   const liveMedia = opts.api === undefined ? undefined : opts.liveMedia;
+  const characterModels = opts.api === undefined ? undefined : opts.characterModels;
   const open = [
     ...OPEN_ROUTES,
     ...(ui?.openRoutes ?? []),
     ...(addressCheck?.openRoutes ?? []),
     ...(recordings?.openRoutes ?? []),
     ...(liveMedia?.openRoutes ?? []),
+    ...(characterModels?.openRoutes ?? []),
   ];
   openLists.set(server, open);
   registerHealthRoute(server, opts.version);
@@ -191,5 +198,6 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   addressCheck?.register(server);
   recordings?.register(server);
   liveMedia?.register(server);
+  characterModels?.register(server);
   return server;
 }

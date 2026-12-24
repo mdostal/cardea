@@ -190,6 +190,17 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "a picture of the people in a live meeting must not pass into a model or an MCP client's context",
   },
   {
+    // PANT-3421: the operator UI's live face reads the model through GET /api/v1/characters/:ref/model on the
+    // operator listener; it is a route, not an operation, on no surface.
+    name: 'characters.model',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a binary 3D model has no place in the operator API's JSON envelope or a terminal, and the character folder already holds the file; the operator listener's model route serves it to the live face behind the token and read",
+    why_not_mcp: 'a 3D model is art for the live face, not text a model or an MCP client can use',
+  },
+  {
     name: 'receptionist.release',
     cli: false,
     api: true,
