@@ -1,6 +1,6 @@
 // `cardea desk …` (S13.16 PANT-3239, S13.17 PANT-3240, S13.19 PANT-3242, D103): thin wrappers over the desk rule operations; no logic here.
 import type { Command } from 'commander';
-import { type CommandOptionSpec, registerOperationCommand } from '../../operations/commander.js';
+import { type CommandOptionSpec, parseYesNo, registerOperationCommand } from '../../operations/commander.js';
 import {
   deskBacklogListOperation,
   deskBacklogReportOperation,
@@ -12,7 +12,6 @@ import {
   deskRulesShowOperation,
   deskScreenResolveOperation,
 } from '../../operations/ops/desk.js';
-import { parseYesNo } from './booking.js';
 
 export function registerCommands(program: Command): void {
   const desk = program

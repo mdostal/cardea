@@ -77,6 +77,8 @@
   { "method": "POST", "url": "/api/v1/operations/contacts.show" },
   { "method": "POST", "url": "/api/v1/operations/contacts.sink.propose" },
   { "method": "POST", "url": "/api/v1/operations/contacts.sink.show" },
+  { "method": "POST", "url": "/api/v1/operations/desk.backlog.list" },
+  { "method": "POST", "url": "/api/v1/operations/desk.backlog.report" },
   { "method": "POST", "url": "/api/v1/operations/desk.connection.configure" },
   { "method": "POST", "url": "/api/v1/operations/desk.connection.show" },
   { "method": "POST", "url": "/api/v1/operations/desk.intake" },

@@ -1,6 +1,6 @@
 // `cardea booking ...`: thin wrappers over the booking operations (d4-booking-contract, D27, PANT-2718).
 import { type Command, InvalidArgumentError } from 'commander';
-import { registerOperationCommand } from '../../operations/commander.js';
+import { parseYesNo, registerOperationCommand } from '../../operations/commander.js';
 import {
   bookingApproveOperation,
   bookingCancelOperation,
@@ -23,14 +23,6 @@ export function parseAttendee(value: string, previous: unknown): { name: string;
   }
   const list = Array.isArray(previous) ? (previous as { name: string; email: string }[]) : [];
   return [...list, { name: match[1], email: match[2] }];
-}
-
-/** `--meeting-link yes|no`. */
-export function parseYesNo(value: string): boolean {
-  const v = value.trim().toLowerCase();
-  if (v === 'yes' || v === 'true') return true;
-  if (v === 'no' || v === 'false') return false;
-  throw new InvalidArgumentError(`write yes or no, not ${JSON.stringify(value)}`);
 }
 
 export function registerCommands(program: Command): void {

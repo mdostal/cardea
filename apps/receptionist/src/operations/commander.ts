@@ -5,7 +5,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Answers, ConversationLimits, LlmAdapter, Secret } from '@cardea/conversation';
-import { type Command, Option } from 'commander';
+import { type Command, InvalidArgumentError, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import type { ConversationHost } from '../contracts/index.js';
@@ -570,4 +570,12 @@ async function confirmation(
   }
   if (!(await runtime.confirm(description))) throw new OperationError('Cancelled; nothing changed.');
   return 'prompt';
+}
+
+/** A `yes|no` option value (`--meeting-link`, `--waiting`), shared by command modules so they stay thin wrappers. */
+export function parseYesNo(value: string): boolean {
+  const v = value.trim().toLowerCase();
+  if (v === 'yes' || v === 'true') return true;
+  if (v === 'no' || v === 'false') return false;
+  throw new InvalidArgumentError(`write yes or no, not ${JSON.stringify(value)}`);
 }
