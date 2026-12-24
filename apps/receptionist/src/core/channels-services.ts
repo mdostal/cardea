@@ -10,7 +10,7 @@
 // service (a CLI call while `cardea start` runs elsewhere) changes the settings only; the running
 // service reads them again within seconds and starts or stops the channel itself.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
-import { GMAIL, GMAIL_GRANT, grantGmail } from '../adapters/channel/gmail/settings.js';
+import { GMAIL, GMAIL_CLIENT_ID, GMAIL_GRANT, grantGmail } from '../adapters/channel/gmail/settings.js';
 import { channelKindOf } from '../channels/kind.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
@@ -148,7 +148,11 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       return { ok: true, receptionist: slug, channels, labels };
     },
 
-    async connect(home, { slug, adapter, account, settings, secrets }, by: ChangeBy): Promise<ChannelChangeResult> {
+    async connect(
+      home,
+      { slug, adapter, account, settings: asked, secrets },
+      by: ChangeBy,
+    ): Promise<ChannelChangeResult> {
       const descriptor = messageAdapter(registry, adapter);
       if (descriptor === undefined) {
         return { ok: false, reason: 'that is not a text channel adapter; run cardea adapters list' };
@@ -168,8 +172,19 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       const key = connectionKey({ id: adapter, account });
       const held =
         current.ok && (current.settings.document.channels ?? []).some((entry) => connectionKey(entry) === key);
+      let settings = asked;
       const typed = new Map(secrets);
-      if (adapter === GMAIL && !held) {
+      // Approved in the browser (PANT-3413): Google's answer came back to the operator listener, which already
+      // traded it for the grant, and the client id typed in the page becomes the connection's setting.
+      const typedClientId = typed.get(GMAIL_CLIENT_ID);
+      typed.delete(GMAIL_CLIENT_ID);
+      if (typedClientId !== undefined) {
+        if (adapter !== GMAIL || typeof settings.client_id === 'string') {
+          return { ok: false, reason: 'that change already names its client id; nothing changed.' };
+        }
+        settings = { ...settings, client_id: typedClientId.reveal() };
+      }
+      if (adapter === GMAIL && !held && !typed.has(GMAIL_GRANT)) {
         try {
           typed.set(
             GMAIL_GRANT,

@@ -6,6 +6,16 @@ import type { GoogleLimits } from '../../calendar/google/tokens.js';
 
 export const GMAIL = 'channel.gmail';
 export const GMAIL_GRANT = 'GMAIL_GRANT';
+/**
+ * The Google client id typed in the browser while approving a connect (PANT-3413). It is not secret; it travels
+ * with the approval's typed values and becomes the connection's `client_id` setting, never a stored secret.
+ */
+export const GMAIL_CLIENT_ID = 'GMAIL_CLIENT_ID';
+/** What Gmail asks Google for: reading the inbox and composing drafts, nothing more. */
+export const GMAIL_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.compose',
+] as const;
 export const POLL_SECONDS = { min: 60, max: 180, default: 90 } as const;
 const presentation = z
   .string()
@@ -75,6 +85,6 @@ export async function grantGmail(
     limits,
     show,
     signal: new AbortController().signal,
-    scopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.compose'],
+    scopes: GMAIL_SCOPES,
   });
 }
