@@ -21,8 +21,9 @@ describe('UI.88 service worker', () => {
     const urls = [...precache.matchAll(/url:"([^"]+)"/g)].map((match) => match[1] as string);
     expect(urls.length).toBeGreaterThan(0);
 
-    // Every entry is a file of the build, and every file of the build except the worker is an entry.
-    const files = listFiles(dist);
+    // Every entry is a file of the build, and every file of the build is an entry except the worker and the 3D
+    // face's code (PANT-3421), which is of no use without the model, and that is never kept offline.
+    const files = listFiles(dist).filter((file) => !/face-scene-/.test(file));
     const runtime = files.filter((file) => file === 'sw.js' || /^workbox-[\w-]+\.js$/.test(file));
     expect(runtime).toHaveLength(2);
     expect([...urls].sort()).toEqual(files.filter((file) => !runtime.includes(file)).sort());
