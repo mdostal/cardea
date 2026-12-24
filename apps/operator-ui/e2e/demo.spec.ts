@@ -98,13 +98,16 @@ try {
   if (!replies[0]?.includes(EXAMPLE.brand)) fail(`the opening line does not use the typed name: ${replies[0]}`);
   if (!replies.at(-1)?.includes('Goodbye')) fail(`the conversation did not end: ${replies.join(' | ')}`);
 
+  await page.goto(`${url}#/live`);
+  await page.getByRole('heading', { name: 'Quiet' }).waitFor();
+  await page.getByRole('main').getByText(/^Last call/).waitFor();
   await page.goto(`${url}#/calls`);
   await page.getByRole('main').getByText('forwarded, reached', { exact: false }).first().waitFor();
   await page.goto(`${url}#/messages`);
   await page.getByRole('main').getByText('Sam Example', { exact: false }).first().waitFor();
   await banner.waitFor();
   console.log(
-    `ui:e2e:demo: ${titles.length} steps, created ${EXAMPLE.brand}, ${replies.length} replies, calls and messages shown`,
+    `ui:e2e:demo: ${titles.length} steps, created ${EXAMPLE.brand}, ${replies.length} replies, live panel, calls and messages shown`,
   );
   if (problems.length > 0) fail(problems.join('\n'));
 } catch (error) {
