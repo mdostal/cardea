@@ -18,7 +18,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
-import { BOOKING_CHOICES } from '../settings/BookingMode';
+import { BOOKING_CHOICES } from '../meetings/HowItBooks';
 import { approveCommand, TERMINAL_HINT } from './Approvals';
 
 const SAID = 'Said in the interview, untrusted data';

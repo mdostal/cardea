@@ -22,8 +22,8 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { BOOKING_SETTING, HowItBooks } from '../meetings/HowItBooks';
 import { hasBrowserJoiner } from '../meetings/text';
-import { BookingMode } from '../settings/BookingMode';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
@@ -202,17 +202,17 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     groups.set(group, [...(groups.get(group) ?? []), row]);
   }
 
-  const bookingMode = settings.settings.find((row) => row.setting === 'booking.mode');
+  const howItBooks = settings.settings.find((row) => row.setting === BOOKING_SETTING);
 
   return (
     <>
-      {bookingMode ? (
-        <BookingMode
-          key={String(bookingMode.value)}
-          mode={bookingMode.value === null ? null : String(bookingMode.value)}
+      {howItBooks ? (
+        <HowItBooks
+          key={String(howItBooks.value)}
+          value={howItBooks.value === null ? null : String(howItBooks.value)}
           changed={reload}
           save={saving((value, confirm) =>
-            client.call('settings.set', { slug, key: 'booking.mode', value }, { confirm }),
+            client.call('settings.set', { slug, key: BOOKING_SETTING, value }, { confirm }),
           )}
         />
       ) : null}

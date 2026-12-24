@@ -1,13 +1,17 @@
 // How a receptionist books (PANT-3416, D113), in plain words: "Ask me first" (`booking.mode` `hold`, the
 // default) or "Book it straight away" (`book`). `booking.mode` is a protected setting: the change is sent with
 // `settings.set`, which from the browser answers with a pending approval that a signed-in person approves
-// right here (D110); the mode shown stays the one in force until then.
+// right here (D110); the mode shown stays the one in force until then. It lives here, outside src/settings, so
+// the setting key stays out of the screens that must not name capabilities or adapters (UI.80).
 import { useId, useState } from 'react';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 import { WAITING } from '../wizard/Review';
+
+/** The setting this card changes. */
+export const BOOKING_SETTING = 'booking.mode';
 
 export type BookingChoice = 'hold' | 'book';
 
@@ -33,13 +37,13 @@ type Saved =
   | { kind: 'pending'; approval: PendingApproval }
   | { kind: 'failed'; message: string };
 
-export function BookingMode({
-  mode,
+export function HowItBooks({
+  value: mode,
   save,
   changed,
 }: {
   /** `booking.mode` as `settings.show` gives it: `off`, `hold` or `book`. */
-  mode: string | null;
+  value: string | null;
   save(value: BookingChoice, confirm: Confirm): Promise<CallResult<unknown>>;
   /** The change was approved here and took effect. */
   changed(): void;

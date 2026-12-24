@@ -53,7 +53,7 @@ context:
   - apps/receptionist/src/core/main.ts
   - apps/operator-ui/src/inbox/HeldBookings.tsx
   - apps/operator-ui/src/meetings/held.tsx
-  - apps/operator-ui/src/settings/BookingMode.tsx
+  - apps/operator-ui/src/meetings/HowItBooks.tsx
 design_decisions:
 - D113 is the next free decision number; D111 and D112 are reserved by the s19 and s20 work.
 - Book mode in a meeting needs an email the person confirmed by read-back or a verified inside person, so a stranger in a meeting cannot book on someone else's address.
