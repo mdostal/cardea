@@ -54,6 +54,7 @@ export function withPendingNotices(
   return {
     characterImage: client.characterImage,
     recording: client.recording,
+    liveCamera: client.liveCamera,
     liveVoice: client.liveVoice,
     async call(name, input, options) {
       const result = await client.call(name, input, options);

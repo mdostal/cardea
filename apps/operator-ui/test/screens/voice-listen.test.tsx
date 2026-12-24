@@ -5,6 +5,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '../../src/api/events';
+import { withPendingNotices } from '../../src/app/approvals';
 import { VOICE_UNAVAILABLE } from '../../src/live/VoiceListen';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { push, renderPanel } from '../support/live';
@@ -132,5 +133,12 @@ describe('S20 voice listen', () => {
     act(() => unmount());
     expect(pause).toHaveBeenCalled();
     await waitFor(() => expect(cancelled).toHaveLength(1));
+  });
+
+  it('the client the app uses, with approval notices, keeps the live media routes', () => {
+    const { client } = createFakeClient();
+    const wrapped = withPendingNotices(client, () => {});
+    expect(wrapped.liveVoice).toBe(client.liveVoice);
+    expect(wrapped.liveCamera).toBe(client.liveCamera);
   });
 });

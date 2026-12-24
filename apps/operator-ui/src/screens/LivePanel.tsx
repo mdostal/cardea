@@ -149,6 +149,8 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
                 key={JSON.stringify([slug, view.session.id])}
                 slug={slug}
                 state={view?.characterState ?? 'idle'}
+                sessionId={view.session.id}
+                camera={view.camera}
               />
             )}
             <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />

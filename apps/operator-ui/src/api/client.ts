@@ -58,6 +58,11 @@ export interface OperationsClient {
   characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
   /** A phone call's recording from the operator listener's playback route; needs `read_sensitive`. */
   recording(slug: string, id: string, signal: AbortSignal): Promise<Blob>;
+  /**
+   * The latest copy of a meeting's camera from the operator listener's live route, as a data URL; null
+   * when the conversation has no picture now. Needs `read_sensitive`. Kept in memory only, never cached.
+   */
+  liveCamera(sessionId: string, signal: AbortSignal): Promise<string | null>;
   /** The character's voice in a live conversation, as it speaks (s20-voice-listen); streamed, never stored. */
   liveVoice(sessionId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array<ArrayBuffer>>>;
   call<N extends OperationName>(
@@ -233,6 +238,44 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     }
     return response.blob();
   }
+  async function liveCamera(sessionId: string, signal: AbortSignal): Promise<string | null> {
+    const token = options.session.token();
+    if (!token) signOut(0);
+    let response: Response;
+    try {
+      // Not an operation either (control/exclusions.ts `calls.live.camera`): the bearer goes in the header,
+      // the picture comes back as bytes and is shown from a data URL, never from an address with a token.
+      response = await doFetch(`${base}/api/live/${encodeURIComponent(sessionId)}/camera`, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${token}`, accept: 'image/jpeg' },
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        signal,
+      });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      options.onNetworkError?.();
+      throw new OperationError('network', message('network', ''), 0);
+    }
+    if (response.status === 401) signOut(401);
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      const body = await readJson(response);
+      const code = isObject(body) && typeof body.error === 'string' ? body.error : 'bad_response';
+      throw new OperationError(code, message(code, code), response.status);
+    }
+    if (response.headers.get('content-type') !== 'image/jpeg') {
+      throw new OperationError('bad_response', message('bad_response', ''), response.status);
+    }
+    const blob = await response.blob();
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
 
   async function liveVoice(sessionId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
     const token = options.session.token();
@@ -261,5 +304,5 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     }
     return response.body;
   }
-  return { characterImage, recording, liveVoice, call: call as OperationsClient['call'] };
+  return { characterImage, recording, liveCamera, liveVoice, call: call as OperationsClient['call'] };
 }

@@ -23,6 +23,8 @@ function isResult(value: unknown): value is CallResult<unknown> {
 export interface FakeOptions {
   /** Answers `client.recording`; without it every call has no recording. */
   recording?: (slug: string, id: string) => Blob | Promise<Blob>;
+  /** Answers `client.liveCamera`; without it no conversation has a camera copy. */
+  liveCamera?: (sessionId: string) => string | null | Promise<string | null>;
   /** Answers `client.liveVoice`; without it no call has a live voice. */
   liveVoice?: (
     sessionId: string,
@@ -39,6 +41,9 @@ export function createFakeClient(
     async recording(slug, id) {
       if (!fake.recording) throw new OperationError('no_audio', 'no recording in the fake', 404);
       return fake.recording(slug, id);
+    },
+    async liveCamera(sessionId) {
+      return fake.liveCamera ? fake.liveCamera(sessionId) : null;
     },
     async liveVoice(sessionId, signal) {
       if (!fake.liveVoice) throw new OperationError('not_found', 'no live voice in the fake', 404);
