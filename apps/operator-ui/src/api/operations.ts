@@ -805,6 +805,54 @@ export interface ContactLevelsListOutput {
   contacts: ContactLevelRow[];
 }
 
+/** One role's pairing: its audience, default and allowed assistants and how it picks (PANT-3388). */
+export interface RolePairing {
+  role: string;
+  audience: 'outside' | 'inside';
+  default_assistant: string;
+  allowed: string[];
+  derived: boolean;
+  pick: 'one' | 'mix';
+  mix: { weights: Record<string, number>; keep_per_contact: boolean } | null;
+}
+
+/** An assistant; the name and manner come back under `untrusted` (`assistants[0].name`). */
+export interface AssistantRow {
+  slug: string;
+  derived: boolean;
+  character_of: string | null;
+  roles: { role: string; audience: 'outside' | 'inside'; default: boolean }[];
+}
+
+/** How one assistant of a role does on its calls (`assistants.compare`). */
+export interface AssistantComparison {
+  assistant: string;
+  calls: number;
+  from_mix: number;
+  score: number | null;
+  scored_calls: number;
+  outcomes: { forwarded: number; message_taken: number; ended: number };
+  average_seconds: number | null;
+  hang_ups: number;
+  enough_calls: boolean;
+}
+
+export interface RoleComparison {
+  role: string;
+  verdict: string;
+  assistants: AssistantComparison[];
+}
+
+export interface RoleAssignInput {
+  role: string;
+  audience: 'outside' | 'inside';
+  default_assistant: string;
+  allowed: string[];
+  pick: 'one' | 'mix';
+  weights?: Record<string, number>;
+  keep_per_contact: boolean;
+}
+
 export interface Operations {
   'character.gallery': {
     input: { slug: string; image?: string };
@@ -1193,6 +1241,16 @@ export interface Operations {
       from: ThreadOwner | 'none';
       changed: boolean;
     };
+  };
+  'assistants.list': { input: Record<string, never>; output: { assistants: AssistantRow[] } };
+  'roles.show': { input: Record<string, never>; output: { roles: RolePairing[] } };
+  'roles.assign': {
+    input: RoleAssignInput;
+    output: { status: 'stored'; role: RolePairing; warning: string | null };
+  };
+  'assistants.compare': {
+    input: { role?: string; since?: string; from_mix_only?: boolean };
+    output: { min_calls: number; roles: RoleComparison[] };
   };
 }
 
