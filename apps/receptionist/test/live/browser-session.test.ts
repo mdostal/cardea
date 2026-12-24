@@ -334,6 +334,7 @@ describe('a browser signed in with a pairing code', () => {
       'settings.rules.show',
       'setup.apply',
       'setup.chrome',
+      'setup.overview',
       'status.get',
       'storage.backup',
       'storage.backups',

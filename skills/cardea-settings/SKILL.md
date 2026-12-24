@@ -50,7 +50,7 @@ Knowledge that stays private to the receptionist's operator:
 | What it offers, and its purpose | `settings.set` with `persona.offers.add` or `persona.purpose` |
 | More or less small talk | `settings.set` with `chattiness` |
 | Its opening line or name in meetings | `settings.set` with `meetings.opening_line` or `meetings.display_name` |
-| You may send it into meetings | `settings.set` with `meetings.ai_clients_may_join` |
+| Whether an AI client may send it into meetings | `settings.set` with `meetings.ai_clients_may_join` |
 | Stored data is deleted after a time | `settings.set` with `retention.transcripts_days` and a number of days |
 | Recording | `settings.set` with `recording.audio_default`; it is always announced |
 

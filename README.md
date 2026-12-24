@@ -396,6 +396,10 @@ Every operator action is registered once in `apps/receptionist/src/operations/in
 
 The operator can steer a live phone call through the operator API: say a line, take the conversation and give it back, put the call through to a configured target, or end it. See [`docs/takeover.md`](docs/takeover.md).
 
+### Set it up with an AI agent
+
+Claude Code, Codex or any other MCP client can set Cardea up and run it, from an empty install on: connect it to `cardea mcp --scope write` and ask for the next step of the setup. You approve what matters and type keys yourself, at the terminal. [`AGENTS.md`](AGENTS.md) is where an agent starts, [`skills/cardea-setup/connect.md`](skills/cardea-setup/connect.md) has the configuration to copy.
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.

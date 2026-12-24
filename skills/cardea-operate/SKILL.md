@@ -49,7 +49,7 @@ Only a person speaks into a live call, takes it over or forwards it, in the brow
 
 ## Meetings
 
-`meetings.list` shows invitations and their state; `meetings.show` shows one. To have the receptionist join, use `meetings.approve` for a held invitation or `meetings.join` with a link. Both need the running service and the setting `meetings.ai_clients_may_join`, which a person approves.
+`meetings.list` shows invitations and their state; `meetings.show` shows one. To have the receptionist join, use `meetings.approve` for a held invitation or `meetings.join` with a link. Both need the running service, and are refused when the person turned `meetings.ai_clients_may_join` off.
 
 ```json
 { "tool": "meetings.join", "arguments": { "slug": "studio", "way_in": "https://meet.google.com/abc-defg-hij" } }

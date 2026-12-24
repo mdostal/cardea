@@ -62,7 +62,7 @@ export function notesOf(result: SetupNotes): {
 export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequest {
   return {
     answers,
-    keysLater: (ctx.requestedVia ?? ctx.via) !== 'cli',
+    ...((ctx.requestedVia ?? ctx.via) === 'cli' ? {} : { keysLater: true }),
     by: {
       actor: ctx.actor,
       via: ctx.via,

@@ -17,7 +17,7 @@ import { ptyCommand } from '../support/script-pty.js';
 import { cleanups, scratchDir, track } from './binary-rig.js';
 
 const cliEntry = resolve(fileURLToPath(new URL('../../dist/cli/main.js', import.meta.url)));
-const MODEL_KEY = 'sk-fake-agent-setup-0000';
+const MODEL_KEY = ['test', 'model', 'key', 'typed-by-a-person'].join('-');
 
 interface Answer {
   // biome-ignore lint/suspicious/noExplicitAny: each operation answers its own shape, checked where it is read.
