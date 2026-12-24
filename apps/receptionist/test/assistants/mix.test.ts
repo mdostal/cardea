@@ -237,7 +237,7 @@ describe('the comparison', () => {
         }
       };
       await call('ada', 'mix', { kind: 'forwarded', targetId: 'desk', mode: 'cold', reached: 'yes' }, 60, 80);
-      await call('ada', 'mix', { kind: 'message_taken', why: 'no_fit' }, 120, 90);
+      await call('ada', 'mix', { kind: 'message_taken', messageId: 'm1', why: 'no_fit' }, 120, 90);
       await call('ada', 'requested', { kind: 'ended', why: 'caller_hung_up' }, 30);
       await call('bo', 'mix', { kind: 'ended', why: 'caller_hung_up' }, 10, 40);
 
