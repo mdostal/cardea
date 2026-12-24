@@ -355,6 +355,40 @@ export function Interviews() {
           )}
         </>
       ) : null}
+      <TestCallStatus key={slug} />
+    </section>
+  );
+}
+
+function TestCallStatus() {
+  const { client } = useServices();
+  const [page, setPage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = async () => {
+    setBusy(true);
+    setError(null);
+    setPage(null);
+    try {
+      const res = await client.call('intake.test_calls', {});
+      if (res.kind === 'done') setPage(res.data.page);
+    } catch (err) {
+      setError(messageOf(err, 'Could not load test calls.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="stack" aria-label="Test calls">
+      <h2>Test calls</h2>
+      <p>After confirming setup at the terminal, check the scores for all receptionists.</p>
+      <Button variant="secondary" disabled={busy} onClick={() => void refresh()}>
+        {busy ? 'Loading test calls…' : page === null ? 'Show test calls' : 'Refresh test calls'}
+      </Button>
+      {error ? <StatusLine tone="warn">{error}</StatusLine> : null}
+      {page === null ? null : <output className="untrusted">{page}</output>}
     </section>
   );
 }

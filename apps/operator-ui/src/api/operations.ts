@@ -983,6 +983,7 @@ export interface Operations {
     };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.review': {
     input: { slug: string; name: string; edits?: IntakeEdit[] };

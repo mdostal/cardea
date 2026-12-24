@@ -30,7 +30,7 @@ import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { blurbField, brandField, slugField } from './fields.js';
-import { afterApplyOutput, testCallsAfterApply } from './intake-test-calls.js';
+import { afterApplyOutput } from './intake-test-call-output.js';
 import { setupRequest } from './setup.js';
 
 export const intakeNameField = z.string().regex(INTAKE_NAME, INTAKE_NAME_RULE);
@@ -444,6 +444,7 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
       ...one,
       next: one.connected ? null : nextOf(one.connection, first),
     }));
+    const { testCallsAfterApply } = await import('./intake-test-calls.js');
     const test_calls = await testCallsAfterApply(
       ctx,
       created.map(({ slug }) => slug as Slug),
