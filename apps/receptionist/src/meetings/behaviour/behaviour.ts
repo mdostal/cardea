@@ -223,8 +223,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     (deps.listen === 'addressed' || deps.operatorAttends === true || (deps.otherAttendees ?? 0) > CONVERSATION_PEOPLE);
   // One person left of several, or one who came back under another name, is not a group.
   const onlyAddressed = (): boolean =>
-    !covering &&
-    (alwaysAddressed || (!interview && voices.size > 1 && !(present !== undefined && present <= 1)));
+    !covering && (alwaysAddressed || (!interview && voices.size > 1 && !(present !== undefined && present <= 1)));
   let reportsParticipants = true;
   /** Whether it hosts this meeting, asked when somebody wants it ended. */
   let realtimeAllowed = (name: string): boolean => name === 'end' || name === 'look_up';
