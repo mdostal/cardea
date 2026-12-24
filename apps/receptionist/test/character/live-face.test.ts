@@ -167,7 +167,8 @@ describe('loadLiveFace (PANT-3170)', () => {
     if (!load.ok) return;
     expect(load.source).toBe('head.glb');
     expect(load.payload.notice).toBeUndefined();
-    expect(load.payload.controls.jawOpen).toBeDefined();
+    expect(load.payload.controls.aa).toBeDefined();
+    expect(load.payload.controls.jawOpen).toBeUndefined();
   });
 
   it('names a stand-in model on the camera even when it is the character model', () => {

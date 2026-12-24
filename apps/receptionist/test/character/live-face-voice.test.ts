@@ -1,0 +1,336 @@
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import { bindControls } from '../../src/character/live-face/controls.js';
+import { createFaceDriver, type FacePose, type FaceVoice } from '../../src/character/live-face/driver.js';
+import { type LiveFaceKit, liveFaceKitScript } from '../../src/character/live-face/index.js';
+import { readFaceModel } from '../../src/character/live-face/model.js';
+import { createVoiceAnalyser, phonemeVisemes, type VoiceFrame } from '../../src/character/live-face/voice.js';
+import { faceModelBytes } from '../support/face-model.js';
+
+// PANT-3422: mouth shapes from the voice itself, expression blends, stress, gaze and blinks.
+
+const SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh'] as const;
+type Shape = (typeof SHAPES)[number];
+
+// Formants (F1, F2, F3 in Hz) of an adult male voice for each vowel; the test makes the sound from them.
+const VOWELS: Record<Shape, [number, number, number]> = {
+  aa: [800, 1250, 2600],
+  ih: [290, 2300, 3000],
+  ou: [330, 800, 2400],
+  ee: [480, 1900, 2600],
+  oh: [500, 880, 2500],
+};
+
+/** A sung vowel: harmonics of `f0` shaped by three formant resonances, `scale` moving every formant. */
+function vowel(formants: [number, number, number], f0: number, rate: number, seconds: number, scale = 1) {
+  const out = new Float32Array(Math.round(rate * seconds));
+  const bandwidths = [80, 100, 140];
+  for (let h = 1; h * f0 < rate / 2 && h * f0 < 4500; h++) {
+    const fh = h * f0;
+    let gain = 1 / h;
+    for (let k = 0; k < 3; k++) {
+      const f = (formants[k] ?? 0) * scale;
+      gain /= Math.sqrt((fh * fh - f * f) ** 2 / f ** 4 + ((fh * (bandwidths[k] ?? 0)) / (f * f)) ** 2);
+    }
+    for (let i = 0; i < out.length; i++)
+      out[i] = (out[i] ?? 0) + gain * Math.sin((2 * Math.PI * fh * i) / rate + h * 1.3);
+  }
+  let peak = 0;
+  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  for (let i = 0; i < out.length; i++) out[i] = ((out[i] ?? 0) / peak) * 0.3;
+  return out;
+}
+
+/** White noise from a fixed seed, `amplitude` peak. */
+function noise(length: number, amplitude: number, seed = 7) {
+  let state = seed;
+  return Float32Array.from({ length }, () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return (state / 4294967296 - 0.5) * 2 * amplitude;
+  });
+}
+
+const top = (frame: Pick<VoiceFrame, Shape>) =>
+  SHAPES.reduce((best, shape) => (frame[shape] > frame[best] ? shape : best), SHAPES[0]);
+const window = (rate: number) => Math.round((2048 * rate) / 48000);
+
+describe('reading mouth shapes from the voice (PANT-3422)', () => {
+  for (const rate of [48000, 24000, 16000]) {
+    for (const [f0, scale] of [
+      [110, 1],
+      [210, 1.15],
+    ] as const) {
+      it(`picks the shape of each synthetic vowel at ${rate} Hz, pitch ${f0} Hz`, () => {
+        for (const shape of SHAPES) {
+          const frame = createVoiceAnalyser().analyse(
+            vowel(VOWELS[shape], f0, rate, 0.1, scale).subarray(0, window(rate)),
+            rate,
+          );
+          expect(frame.voiced, shape).toBe(true);
+          expect(top(frame), `${shape} read as F1 ${frame.f1} F2 ${frame.f2}`).toBe(shape);
+          expect(frame.closed).toBeLessThan(0.5);
+        }
+      });
+    }
+  }
+
+  it('reads silence as a closed mouth, and noise or breath as not voiced', () => {
+    const analyser = createVoiceAnalyser();
+    const silence = analyser.analyse(new Float32Array(2048), 48000);
+    expect(silence).toMatchObject({ voiced: false, level: 0, closed: 1, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 });
+    for (const amplitude of [0.01, 0.05, 0.2]) {
+      const frame = analyser.analyse(noise(2048, amplitude), 48000);
+      expect(frame.voiced, `noise at ${amplitude}`).toBe(false);
+      expect(frame.closed, `noise at ${amplitude}`).toBe(1);
+    }
+  });
+
+  it('closes as soon as the newest samples are silent, though the window still holds the vowel', () => {
+    const sound = vowel(VOWELS.aa, 120, 48000, 0.1);
+    const tail = new Float32Array(2048);
+    tail.set(sound.subarray(0, 2048 - 720)); // the last 15 ms are silent
+    const frame = createVoiceAnalyser().analyse(tail, 48000);
+    expect(frame.voiced).toBe(false);
+    expect(frame.closed).toBe(1);
+  });
+
+  it('turns timed phonemes into the same shapes, never needed', () => {
+    expect(top(phonemeVisemes('a'))).toBe('aa');
+    expect(top(phonemeVisemes('IY1'))).toBe('ih');
+    expect(top(phonemeVisemes('uː'))).toBe('ou');
+    expect(top(phonemeVisemes('EH'))).toBe('ee');
+    expect(top(phonemeVisemes('ɔ'))).toBe('oh');
+    expect(phonemeVisemes('m').closed).toBe(1);
+    expect(phonemeVisemes('?').closed).toBe(1);
+  });
+
+  it('is in the camera page kit and runs there', () => {
+    const window: { cardeaLiveFaceKit?: LiveFaceKit; top?: unknown } = {};
+    window.top = window;
+    runInNewContext(liveFaceKitScript(), { window, location: { origin: 'https://meet.google.com' }, Math });
+    const analyser = window.cardeaLiveFaceKit?.createVoiceAnalyser();
+    const frame = analyser?.analyse(vowel(VOWELS.ou, 120, 48000, 0.05).subarray(0, 2048), 48000);
+    expect(frame && top(frame)).toBe('ou');
+  });
+});
+
+/** Plays `sound` into a driver the way the meet page does: a reading every 33 ms, a frame every 67 ms. */
+function play(driver: ReturnType<typeof createFaceDriver>, sound: Float32Array, rate: number, from = 0) {
+  const analyser = createVoiceAnalyser();
+  const size = window(rate);
+  const poses: { at: number; pose: FacePose }[] = [];
+  const end = (sound.length / rate) * 1000;
+  for (let at = from; at <= from + end; at++) {
+    if ((at - from) % 33 === 0) {
+      const upTo = Math.round(((at - from) / 1000) * rate);
+      const chunk = new Float32Array(size);
+      chunk.set(sound.subarray(Math.max(0, upTo - size), upTo), size - Math.min(size, upTo));
+      driver.setVoice(analyser.analyse(chunk, rate), at);
+    }
+    if ((at - from) % 67 === 0 || (at - from) % 10 === 0) poses.push({ at, pose: driver.update(at) });
+  }
+  return poses;
+}
+
+describe('the face driver with the voice (PANT-3422)', () => {
+  it('gives each vowel its own mouth, and closes within 80 ms of silence', () => {
+    const rate = 48000;
+    for (const shape of SHAPES) {
+      const sound = new Float32Array(rate);
+      sound.set(vowel(VOWELS[shape], 120, rate, 0.5));
+      const poses = play(createFaceDriver(3), sound, rate);
+      const mid = poses.find((p) => p.at >= 400)?.pose.weights ?? {};
+      expect(top(mid as Record<Shape, number>), shape).toBe(shape);
+      expect(mid[shape]).toBeGreaterThan(0.3);
+      for (const { at, pose } of poses.filter((p) => p.at >= 580)) {
+        for (const s of SHAPES) expect(pose.weights[s], `${shape}: ${s} at ${at} ms`).toBeLessThan(0.1);
+        expect(pose.weights.jawOpen).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it('does not chatter on breath or noise between words', () => {
+    const rate = 48000;
+    const poses = play(createFaceDriver(3), noise(rate / 2, 0.05), rate);
+    for (const { pose } of poses) for (const s of SHAPES) expect(pose.weights[s]).toBeLessThan(0.05);
+  });
+
+  it('blends an expression change over 200 to 400 ms', () => {
+    const driver = createFaceDriver(2);
+    driver.setState('idle');
+    driver.update(0);
+    driver.update(1000);
+    driver.setState('pleased');
+    const smile = (at: number) => driver.update(at).weights.smile ?? 0;
+    const at100 = smile(1100);
+    const at200 = smile(1200);
+    expect(at100).toBeGreaterThan(0.12);
+    expect(at200).toBeLessThan(0.85);
+    expect(at100).toBeLessThan(at200);
+    expect(smile(1400)).toBeCloseTo(0.85, 5);
+  });
+
+  it('keeps a trace of the expression while speaking', () => {
+    const run = (before: string) => {
+      const driver = createFaceDriver(4);
+      driver.setState(before);
+      driver.update(0);
+      driver.update(500);
+      driver.setState('speaking');
+      const voice: FaceVoice = { level: 0.4, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
+      let pose = driver.update(500);
+      for (let at = 533; at < 1500; at += 33) {
+        driver.setVoice(voice, at);
+        pose = driver.update(at);
+      }
+      return pose.weights;
+    };
+    const plain = run('idle');
+    const pleased = run('pleased');
+    const sorry = run('sorry');
+    expect(pleased.smile ?? 0).toBeGreaterThan((plain.smile ?? 0) + 0.1);
+    expect(sorry.frown ?? 0).toBeGreaterThan(0.1);
+    expect(plain.frown ?? 0).toBe(0);
+    // The trace is a trace: the mouth still speaks.
+    expect(pleased.aa ?? 0).toBeGreaterThan(0.3);
+  });
+
+  it('lifts the brows and dips the head with stress in the voice', () => {
+    const run = (stress: number) => {
+      const driver = createFaceDriver(5);
+      driver.setState('speaking');
+      let pose = driver.update(0);
+      for (let at = 33; at < 1200; at += 33) {
+        driver.setVoice({ level: 0.4, voiced: true, aa: 0.4, ih: 0, ou: 0, ee: 0, oh: 0, stress }, at);
+        pose = driver.update(at);
+      }
+      return pose;
+    };
+    const calm = run(0);
+    const stressed = run(1);
+    expect((stressed.weights.browUp ?? 0) - (calm.weights.browUp ?? 0)).toBeGreaterThan(0.15);
+    expect(stressed.pitch).toBeLessThan(calm.pitch - 1.5);
+  });
+
+  // A recorded conversation: states as the receptionist moves through them, and voice readings as it speaks.
+  const recording: ({ at: number; state: string } | { at: number; voice: FaceVoice } | { at: number })[] = [
+    { at: 0, state: 'listening' },
+    ...Array.from({ length: 40 }, (_, i) => ({ at: 67 * i })),
+    { at: 2700, state: 'thinking' },
+    { at: 3400, state: 'speaking' },
+    ...Array.from({ length: 60 }, (_, i) => {
+      const shape = SHAPES[Math.floor(i / 6) % 5] ?? 'aa';
+      const voiced = i % 15 < 12;
+      return {
+        at: 3400 + 33 * i,
+        voice: { level: voiced ? 0.3 : 0, voiced, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, [shape]: voiced ? 0.6 : 0 },
+      };
+    }),
+    { at: 5400, state: 'pleased' },
+    ...Array.from({ length: 60 }, (_, i) => ({ at: 3400 + 67 * i })),
+  ];
+  const replay = (seed: number) => {
+    const driver = createFaceDriver(seed);
+    const poses: FacePose[] = [];
+    for (const event of [...recording].sort((a, b) => a.at - b.at)) {
+      if ('state' in event) driver.setState(event.state);
+      else if ('voice' in event) driver.setVoice(event.voice, event.at);
+      else poses.push(driver.update(event.at));
+    }
+    return poses;
+  };
+
+  it('gives the same poses for a recorded sequence with the same seed', () => {
+    const first = replay(11);
+    expect(replay(11)).toEqual(first);
+    expect(replay(12)).not.toEqual(first);
+  });
+
+  it('blinks or looks away at the end of a phrase more often than in the middle of one', () => {
+    const moved = (seed: number, phraseEnds: boolean) => {
+      const driver = createFaceDriver(seed);
+      driver.setState('speaking');
+      const voice: FaceVoice = { level: 0.3, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
+      const quiet: FaceVoice = { level: 0, voiced: false, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+      let before: FacePose | undefined;
+      let changed = false;
+      for (let at = 0; at <= 1800; at += 10) {
+        if (at % 30 === 0) driver.setVoice(phraseEnds && at > 1200 ? quiet : voice, at);
+        const pose = driver.update(at);
+        if (at === 1200) before = pose;
+        if (at > 1380 && at <= 1700 && before) {
+          const gaze = ['lookLeft', 'lookRight', 'lookUp', 'lookDown'].some(
+            (k) => Math.abs((pose.weights[k] ?? 0) - (before?.weights[k] ?? 0)) > 0.05,
+          );
+          if ((pose.weights.blink ?? 0) > 0.3 || gaze) changed = true;
+        }
+      }
+      return changed;
+    };
+    const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
+    const atEnds = seeds.filter((seed) => moved(seed, true)).length;
+    const midway = seeds.filter((seed) => moved(seed, false)).length;
+    expect(atEnds).toBeGreaterThan(seeds.length * 0.6);
+    expect(atEnds).toBeGreaterThan(midway * 1.5);
+  });
+});
+
+describe('mouth and gaze controls by name (PANT-3422)', () => {
+  const read = (bytes: Uint8Array) => {
+    const result = readFaceModel(bytes);
+    if (!result.ok) throw new Error(result.reason);
+    return result.model;
+  };
+
+  it('binds ARKit names', () => {
+    const morphs = [
+      'jawOpen',
+      'mouthFunnel',
+      'mouthPucker',
+      'mouthSmileLeft',
+      'mouthSmileRight',
+      'mouthStretchLeft',
+      'mouthStretchRight',
+      'mouthLowerDownLeft',
+      'mouthLowerDownRight',
+      'eyeLookOutLeft',
+      'eyeLookInRight',
+      'eyeLookUpLeft',
+      'eyeLookUpRight',
+    ];
+    const controls = bindControls(read(faceModelBytes({ morphs })));
+    for (const control of [...SHAPES, 'lookLeft', 'lookUp']) expect(controls[control], control).toBeDefined();
+    expect(controls.ou?.map((b) => morphs[b.morph])).toContain('mouthPucker');
+    expect(controls.lookLeft?.map((b) => morphs[b.morph]).sort()).toEqual(['eyeLookInRight', 'eyeLookOutLeft']);
+  });
+
+  it('binds the OpenXR names of the GNM test head', () => {
+    const controls = bindControls(read(faceModelBytes()));
+    expect(controls.aa).toBeDefined();
+    expect(controls.ou).toBeDefined();
+  });
+
+  it('binds VRoid and VRChat names', () => {
+    const vroid = bindControls(
+      read(faceModelBytes({ morphs: ['Fcl_MTH_A', 'Fcl_MTH_I', 'Fcl_MTH_U', 'Fcl_MTH_E', 'Fcl_MTH_O'] })),
+    );
+    const vrchat = bindControls(
+      read(faceModelBytes({ morphs: ['vrc.v_aa', 'vrc.v_ih', 'vrc.v_ou', 'vrc.v_e', 'vrc.v_oh'] })),
+    );
+    SHAPES.forEach((shape, i) => {
+      expect(vroid[shape], `VRoid ${shape}`).toEqual([{ morph: i, weight: 1 }]);
+      expect(vrchat[shape], `VRChat ${shape}`).toEqual([{ morph: i, weight: 1 }]);
+    });
+  });
+
+  it('binds the VRM 1.0 and 0.x presets', () => {
+    expect(bindControls(read(faceModelBytes({ vrm: 1 }))).aa).toEqual([{ morph: 0, weight: 1 }]);
+    expect(bindControls(read(faceModelBytes({ vrm: 0 }))).aa).toEqual([{ morph: 0, weight: 1 }]);
+  });
+
+  it('leaves a jaw-only model on jawOpen', () => {
+    const controls = bindControls(read(faceModelBytes({ morphs: ['jaw_drop'] })));
+    expect(controls.aa).toBeUndefined();
+    expect(controls.jawOpen).toBeDefined();
+  });
+});

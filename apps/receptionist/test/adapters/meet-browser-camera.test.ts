@@ -304,7 +304,7 @@ describe('Google Meet live face camera (PANT-3170)', () => {
     expect(loadMeetCamera(h, 'studio', 'stills')?.liveFace).toBeUndefined();
     const camera = loadMeetCamera(h, 'studio', 'character.live-face', () => {}, {});
     expect(camera?.states.idle).toMatch(/^data:image\//);
-    expect(camera?.liveFace?.controls.jawOpen).toBeDefined();
+    expect(camera?.liveFace?.controls.aa).toBeDefined();
     expect(camera?.liveFace?.notice).toBeUndefined();
   });
 

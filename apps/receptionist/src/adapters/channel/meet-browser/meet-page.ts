@@ -109,6 +109,7 @@ interface PageImage {
 declare const AudioContext: new () => {
   createMediaStreamDestination(): { stream: PageStream };
   currentTime: number;
+  sampleRate?: number;
   createBuffer(channels: number, length: number, rate: number): PageAudioBuffer;
   createBufferSource(): AudioSource;
   createGain(): RoomGain;
@@ -196,13 +197,17 @@ export function installVoice(camera?: MeetCameraBoot) {
   // Constants live inside: Playwright sends this function's source alone.
   // The voice envelope above which the camera counts the receptionist as talking.
   const VOICE_FLOOR = 0.04;
+  // How often the mouth shapes are read from the voice: about 30 times a second.
+  const VOICE_SHAPE_MS = 33;
   // The radius of the state ring round the character on the 1280x720 camera.
   const RING_RADIUS = 262;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
   const analyser = typeof context.createAnalyser === 'function' ? context.createAnalyser() : undefined;
-  if (analyser) analyser.fftSize = 256;
+  // 2048 samples (about 43 ms at 48 kHz) for the mouth shapes; the loudness reads only the newest 256.
+  if (analyser) analyser.fftSize = 2048;
   const samples = analyser ? new Uint8Array(analyser.fftSize) : undefined;
+  const LEVEL_SAMPLES = 256;
 
   let current: AudioSource | undefined;
   /** The agent's LiveKit track while one plays (s1-livekit-meetings). */
@@ -217,6 +222,8 @@ export function installVoice(camera?: MeetCameraBoot) {
   /** The ids of the camera tracks handed to Meet, so the room picture knows the receptionist's own tile. */
   const ownTracks = new Set<string>();
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
+  /** Reads the mouth shapes from the voice 30 times a second while the live face is drawn (PANT-3422). */
+  let voiceTimer: ReturnType<typeof setInterval> | undefined;
   /** The operator's copy of the camera (s20-camera-mirror): 320x180 JPEG, twice a second. */
   let copyTimer: ReturnType<typeof setInterval> | undefined;
   const copyStats = { count: 0, maxMs: 0, totalMs: 0 };
@@ -278,12 +285,31 @@ export function installVoice(camera?: MeetCameraBoot) {
           );
           if (!renderer) return false;
           budget = kit.createFrameBudget(faceBudget);
+          const driver = kit.createFaceDriver();
           face = {
             renderer,
-            driver: kit.createFaceDriver(),
+            driver,
             budget,
             ...(payload.notice ? { notice: payload.notice } : {}),
           };
+          // The mouth shapes come from the voice being played, read faster than the camera draws so a
+          // closing mouth or a new vowel is never a whole frame late. Silence is read as silence.
+          if (voiceTimer !== undefined) clearInterval(voiceTimer);
+          if (analyser && samples && typeof kit.createVoiceAnalyser === 'function') {
+            const voiceAnalyser = kit.createVoiceAnalyser();
+            const wave = new Float32Array(analyser.fftSize);
+            const rate = context.sampleRate ?? 48000;
+            voiceTimer = setInterval(() => {
+              if (current || agentVoice || queued.size > 0) {
+                if (typeof analyser.getFloatTimeDomainData === 'function') analyser.getFloatTimeDomainData(wave);
+                else {
+                  analyser.getByteTimeDomainData(samples);
+                  for (let i = 0; i < wave.length; i++) wave[i] = ((samples[i] ?? 128) - 128) / 128;
+                }
+              } else wave.fill(0);
+              driver.setVoice(voiceAnalyser.analyse(wave, rate), performance.now());
+            }, VOICE_SHAPE_MS);
+          }
           return true;
         };
         faceStats = () => budget?.stats();
@@ -300,11 +326,11 @@ export function installVoice(camera?: MeetCameraBoot) {
           if ((current || agentVoice || queued.size > 0) && analyser && samples) {
             analyser.getByteTimeDomainData(samples);
             let sum = 0;
-            for (let i = 0; i < samples.length; i++) {
+            for (let i = samples.length - LEVEL_SAMPLES; i < samples.length; i++) {
               const v = ((samples[i] ?? 128) - 128) / 128;
               sum += v * v;
             }
-            level = Math.min(1, Math.sqrt(sum / samples.length) * 3.5);
+            level = Math.min(1, Math.sqrt(sum / LEVEL_SAMPLES) * 3.5);
           }
           // The voice envelope: up at once with each syllable, down over a few frames, so the speaking
           // cue follows the words without flickering between them.
@@ -819,6 +845,10 @@ export function installVoice(camera?: MeetCameraBoot) {
     if (cameraTimer !== undefined) {
       clearInterval(cameraTimer);
       cameraTimer = undefined;
+    }
+    if (voiceTimer !== undefined) {
+      clearInterval(voiceTimer);
+      voiceTimer = undefined;
     }
     if (copyTimer !== undefined) {
       clearInterval(copyTimer);
