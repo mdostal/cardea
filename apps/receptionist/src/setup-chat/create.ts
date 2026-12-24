@@ -131,7 +131,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
   const choice = await chats.choice(ctx.home);
   if (choice === undefined) {
     throw new RefusedOperationError(
-      'Your assistants need a model to think with. Run cardea setup model at the terminal, then choose Create again.',
+      'Your assistants need a model to think with. Choose one on this page, or run cardea setup model at the terminal, then choose Create again.',
     );
   }
   const { draft } = given;
@@ -187,7 +187,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
   const named = async (id: string): Promise<void> => {
     const { assistants } = await readAssistants(ctx.home);
     if (assistants.some((known) => known.slug === slugOf(id) && !known.derived)) return;
-    await writeAssistant(ctx.home, { slug: slugOf(id), name: nameOf(id), personality: {}, characterOf: null });
+    await writeAssistant(ctx.home, { slug: slugOf(id), name: nameOf(id), personality: {}, character: null });
   };
 
   for (const role of roles) {

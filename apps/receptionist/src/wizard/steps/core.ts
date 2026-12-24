@@ -440,7 +440,7 @@ function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: s
       adapter === 'numbers.twilio' || adapter === 'numbers.plivo'
         ? ' Find the account ID and secret token on your phone provider’s dashboard.'
         : '';
-    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${capability === LLM_CAPABILITY ? 'your assistants' : String(slug)} ${purpose.without}. Type it in the terminal: ${laterCommand(slug, capability)}`;
+    return `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${capability === LLM_CAPABILITY ? 'your assistants' : String(slug)} ${purpose.without}. ${capability === LLM_CAPABILITY ? 'Paste it in the browser once setup is done, or type' : 'Type'} it in the terminal: ${laterCommand(slug, capability)}`;
   });
   const later = keysLeftForLater(answers);
   return [

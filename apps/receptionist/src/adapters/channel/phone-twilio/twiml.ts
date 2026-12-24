@@ -120,6 +120,17 @@ export function whisperPrompt(input: WhisperPromptInput): string {
   return response.toString();
 }
 
+/**
+ * `<Redirect>` to another receptionist's voice route on the same install (S13.20): the carrier posts
+ * the same call there, signed again, and that route screens it as its own new call.
+ * https://www.twilio.com/docs/voice/twiml/redirect (checked 2026-12-23).
+ */
+export function redirectTo(url: string): string {
+  const response = new VoiceResponse();
+  response.redirect({ method: 'POST' }, url);
+  return response.toString();
+}
+
 /** An empty document: on the operator's leg it ends the whisper and lets the bridge proceed. */
 export function proceed(): string {
   return new VoiceResponse().toString();

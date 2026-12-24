@@ -1,0 +1,44 @@
+id: s21-fix-setup-end
+epic: cardea-s21-guided-setup-calls
+title: 'Setup ends by offering answering on and a start, at the terminal'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S21-W1
+action_id: S21-04
+description: |
+  WHAT. The end of the terminal setup offers to turn answering on and to start or restart Cardea, instead of printing commands, and every command it prints runs.
+  WHY. After `cardea setup` a new install had no `cardea` on PATH in that shell and answering off (plan 9.5).
+
+  IN SCOPE.
+  - After "Try it now?", ask "Turn answering on for <slug> now?"; yes runs answers rules, level responding and may_respond, each confirmed at that terminal as `cardea settings` does.
+  - Then "Start Cardea now?" (or "Restart Cardea now?" when it runs).
+  - Every command printed by init, try and rules uses `cardeaCommand()`; the end says that new windows have `cardea`.
+  - The installer's last line reports what setup did.
+  - Browser setup: two buttons that create pending approvals and show the approving terminal command.
+  - A scripted setup (`--yes`, answers file) never turns answering on or starts anything.
+
+  OUT OF SCOPE. Adding PATH to the running shell (a child process cannot).
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.11: Given a terminal setup answered yes twice, Then answering is on and the service is started. Test: `apps/receptionist/test/wizard/setup-end.test.ts`'
+- 'S21.12: Given a scripted setup with --yes, Then answering stays off. Test: `apps/receptionist/test/wizard/setup-end.test.ts`'
+- 'S21.13: Given the install is not on PATH, Then every printed command is the launcher path. Test: `apps/receptionist/test/wizard/setup-end.test.ts`'
+- 'S21.14: Given the browser setup, When "Turn answering on" is pressed, Then only a pending approval exists. Test: `apps/receptionist/test/wizard/setup-end.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/interactive/try-it.ts
+  - apps/receptionist/src/operations/ops/init.ts
+  - apps/receptionist/src/operations/ops/rules.ts
+  - apps/receptionist/src/core/launcher.ts
+  - scripts/install
+risks:
+- 'D41: answering on must stay a person''s act at the terminal; the test proves no API path turns it on.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

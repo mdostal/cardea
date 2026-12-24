@@ -30,7 +30,7 @@ import type {
 import { surfaceOf } from '../types.js';
 import { adapterSettingsField, channelAdapterField } from './channels.js';
 import { slugField } from './fields.js';
-import { intakeNameField } from './intake.js';
+import { intakeNameField } from './intake-name.js';
 import { limitField, recordIdField } from './records.js';
 
 /** Who makes the change; the registry let it through only once its confirmation was given. */

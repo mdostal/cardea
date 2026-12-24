@@ -90,7 +90,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'Secret values are entered only at a masked terminal prompt or *_FILE reference, never inline in an API request body.',
+      'Secret values are entered at a masked terminal prompt or *_FILE reference, never as the input of an operation. The model key may also be given by a signed-in person in the browser (its own route, D110).',
     why_not_mcp: 'Secret values must never pass through a model or MCP tool arguments; MCP elicitation is deferred.',
   },
   {
@@ -99,9 +99,9 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'Safety-critical approvals must be confirmed by a human at an interactive TTY, never applied over the HTTP API (D41).',
+      'A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route, D110); a client with an API token never does (D41).',
     why_not_mcp:
-      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a human at a TTY (D41).',
+      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person (D41, D110).',
   },
   // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
   // input takes it, so nothing over the network can raise a caller from a claim to vouched.
@@ -168,6 +168,26 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       "a live picture is kept in memory for the operator's live view only; it has no place in the operator API's JSON envelope or a terminal, and the operator listener's camera route serves it behind the token and read_sensitive",
     why_not_mcp: "a picture of a live conversation must not pass into a model or an MCP client's context",
+  },
+  {
+    name: 'calls.live.voice',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "the character's live voice is relayed in memory to the operator's live view only, while the operator listens; a sound stream has no place in the operator API's JSON envelope or a terminal, and the operator listener's voice route streams it behind the token and read_sensitive without storing it",
+    why_not_mcp: "the sound of a live conversation must not pass into a model or an MCP client's context",
+  },
+  {
+    // s20-room-picture: the operator UI shows it through GET /api/live/:session/room beside the camera route;
+    // it is a route, not an operation, on no surface.
+    name: 'calls.live.room',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a picture of a meeting room is kept in memory for the operator's live view only; it has no place in the operator API's JSON envelope or a terminal, and the operator listener's room route serves it behind the token and read_sensitive",
+    why_not_mcp: "a picture of the people in a live meeting must not pass into a model or an MCP client's context",
   },
   {
     name: 'receptionist.release',

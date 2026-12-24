@@ -1,0 +1,44 @@
+id: s21-guided-call
+epic: cardea-s21-guided-setup-calls
+title: 'A guided call: the guide call kind, its permission and a step cursor in code'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s21-guide-generate
+- s21-fix-done-words
+- s21-fix-guard-public
+wave: S21-W3
+action_id: S21-06
+description: |
+  WHAT. A role with the `guide` permission hosts a setup call by meeting, browser voice or terminal, and code keeps its place in the steps.
+  WHY. The operator asked for an assistant that keeps its place, waits and goes back (plan 3.2).
+
+  IN SCOPE.
+  - Call kind `guide`, like `intake`: own rules text and fixed lines; `--guide` on `meetings join` and `talk`, `guide` on `meetings.join`.
+  - Permission `guide` (D104), off by default.
+  - The cursor: done words move on, wait stays (one check after 2 minutes), go back, where are we, send it again; the model may only propose next or back, checked by code against what was heard.
+  - Cursor, path and steps done on the call record.
+
+  OUT OF SCOPE. Showing and chat (later stories). Live progress.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.18: Given a scripted person who says done at each step, Then the call walks every step of the path in order. Test: `apps/receptionist/test/guide/call.test.ts`'
+- 'S21.19: Given the person says "wait", Then it is silent until spoken to and checks once after 2 minutes. Test: `apps/receptionist/test/guide/call.test.ts`'
+- 'S21.20: Given "go back", Then the cursor moves one step back and says that step. Test: `apps/receptionist/test/guide/call.test.ts`'
+- 'S21.21: Given the model proposes next while the person asked a question, Then the cursor does not move. Test: `apps/receptionist/test/guide/call.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/intake/session.ts
+  - apps/receptionist/src/intake/host.ts
+  - apps/receptionist/src/meetings/call-tools.ts
+  - apps/receptionist/src/meetings/behaviour/turns.ts
+risks:
+- 'A second call kind next to intake can duplicate code; share the hosting, not the rules.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

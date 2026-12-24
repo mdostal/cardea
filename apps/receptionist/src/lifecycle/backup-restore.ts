@@ -16,6 +16,14 @@ import {
 import { join, resolve } from 'node:path';
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import {
+  adoptIntoLibrary,
+  libraryDirOf,
+  RECEPTIONIST_CHARACTER_FILE,
+  readCharacterDir,
+  receptionistCharacterId,
+  setReceptionistCharacter,
+} from '../character/library.js';
 import { version } from '../core/version.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
@@ -213,6 +221,9 @@ export async function backupReceptionist(
 
       // Copy adapter directories and local recordings (skip DB files, WAL/SHM, secrets.env, symlinks).
       copyTreeNoSymlinks(dirCheck.dir, backupDir, { skipNames: DB_FILES_SKIP });
+      // PANT-3378: the character its own assistant wears lives in the install's library; the backup carries a
+      // copy in the old place, and restore adopts it back into the library of the install it lands in.
+      backupWornCharacter(home, slug, backupDir);
 
       if (!input.receptionistOnly) await snapshotMemory(backupDir, store, sys);
 
@@ -418,6 +429,7 @@ export async function restoreReceptionist(
         if (recovery) published = publishMemory(home, recovery.path);
         renameSync(workDirCheck.dir, finalDirCheck.dir);
         renamed = true;
+        restoreWornCharacter(home, slug);
         await sys.registerReceptionist(store, {
           id: newReceptionistId,
           slug,
@@ -448,4 +460,40 @@ export async function restoreReceptionist(
   } finally {
     await sys.close();
   }
+}
+
+/** Copies the library character a receptionist's own assistant wears into `<backup>/character/`. */
+function backupWornCharacter(home: HomePath, slug: Slug, backupDir: string): void {
+  rmSync(join(backupDir, RECEPTIONIST_CHARACTER_FILE), { force: true });
+  const id = receptionistCharacterId(home, slug);
+  if (id === null || !existsSync(libraryDirOf(home, id))) return;
+  const dest = join(backupDir, 'character');
+  rmSync(dest, { recursive: true, force: true });
+  copyTreeNoSymlinks(libraryDirOf(home, id), dest);
+}
+
+/**
+ * Adopts a restored `receptionists/<slug>/character/` into the library (an identical one is kept once) and
+ * points the receptionist's own assistant at it. A pointer to a character this library does not hold is dropped.
+ */
+function restoreWornCharacter(home: HomePath, slug: Slug): void {
+  const legacy = join(containedReceptionistDirOrThrow(home, slug), 'character');
+  if (existsSync(legacy)) {
+    const character = readCharacterDir(legacy, null);
+    setReceptionistCharacter(
+      home,
+      slug,
+      character === null ? null : adoptIntoLibrary(home, legacy, character.source.adapter === 'default'),
+    );
+    rmSync(legacy, { recursive: true, force: true });
+    return;
+  }
+  const id = receptionistCharacterId(home, slug);
+  if (id !== null && !existsSync(libraryDirOf(home, id))) setReceptionistCharacter(home, slug, null);
+}
+
+function containedReceptionistDirOrThrow(home: HomePath, slug: Slug): string {
+  const dir = containedReceptionistDir(home, slug);
+  if (!dir.ok) throw new Error(dir.reason);
+  return dir.dir;
 }

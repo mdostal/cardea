@@ -26,7 +26,7 @@ describe('UI.84 pending notice', () => {
     expect(result.kind).toBe('pending_approval');
     expect(seen).toEqual(['apr-0042']);
 
-    // In the app: any operation answering 202 shows a notice with the id that links to the screen.
+    // In the app: any operation answering 202 shows a notice that links to the screen.
     const user = userEvent.setup();
     const fake = createFakeClient({
       'receptionist.list': () => ({ kind: 'pending_approval', approval, untrusted: {} }),
@@ -40,7 +40,7 @@ describe('UI.84 pending notice', () => {
         (element as HTMLElement | null)?.dataset?.approvalId === 'apr-0042' &&
         element?.getAttribute('role') === 'status',
     );
-    expect(within(notice).getByText('apr-0042')).toBeTruthy();
+    expect(notice.textContent).toContain(approval.summary);
     expect(notice.textContent).toContain('Nothing has changed yet');
     const link = within(notice).getByRole('link', { name: 'See approvals' });
     expect(link.getAttribute('href')).toBe('/approvals');

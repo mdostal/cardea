@@ -67,7 +67,8 @@
                   "interrupt": {},
                   "onRoom": {},
                   "sendChat": {},
-                  "onHearing": {}
+                  "onHearing": {},
+                  "onRoomAllow": {}
                 },
                 "required": [
                   "onState",
@@ -352,7 +353,8 @@
           "interrupt": {},
           "onRoom": {},
           "sendChat": {},
-          "onHearing": {}
+          "onHearing": {},
+          "onRoomAllow": {}
         },
         "required": [
           "onState",
@@ -477,7 +479,8 @@
       "interrupt": {},
       "onRoom": {},
       "sendChat": {},
-      "onHearing": {}
+      "onHearing": {},
+      "onRoomAllow": {}
     },
     "required": [
       "onState",

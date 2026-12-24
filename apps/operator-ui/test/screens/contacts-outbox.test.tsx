@@ -1,6 +1,6 @@
 // PANT-2881: the Contacts outbox screen. Everything the other party said is rendered as text (a name
 // holding markup stays text), a row can be dropped, and approving a row only asks: the answer is a
-// pending approval that waits for a terminal, and the row stays waiting (D41).
+// pending approval, decided on the row with what goes out in view (D41, D110).
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -70,11 +70,12 @@ describe('the Contacts outbox screen', () => {
     });
     renderApp({ path: '/outbox', services: fakeServices({ client }) });
     await user.click(await screen.findByRole('button', { name: 'Approve and send' }));
-    expect((await screen.findAllByText(/cardea approve ap_example/)).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('button', { name: 'Approve: send this person' })).toBeTruthy();
     expect(calls.filter((c) => c.name === 'contacts.outbox.send')).toEqual([
       { name: 'contacts.outbox.send', input: { slug: 'front-desk', id: 'co_00000000-0000-4000-8000-000000000001' } },
     ]);
-    expect(screen.getByRole('button', { name: 'Approve and send' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Turn it down: send this person' }));
+    expect(await screen.findByRole('button', { name: 'Approve and send' })).toBeTruthy();
   });
 
   it('dropping calls contacts.outbox.drop for that row and reloads', async () => {

@@ -96,10 +96,12 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
+What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`) and give the install's model its key (`POST /api/v1/ui/model`). Both take a `ui` token from the listener's own origin only.
+
 What a browser session can never do:
 
-- **Approve.** A change in the approval-required class answers `202` with a pending approval and changes nothing, whatever confirmation the request carries. `approvals.list` only reads; `cardea approve <id>` at a terminal is the only way to apply one.
-- **Take or return a secret.** `receptionist.add` and `settings.wizard` refuse a protected answer from a browser, inline or as a `_FILE` path, before it is used or stored. No operation returns one.
+- **Approve through an operation.** A change in the approval-required class answers `202` with a pending approval and changes nothing, whatever confirmation the request carries. It is applied by `cardea approve <id>` at a terminal or by the person's own click (above); what `terminalOnly` names, at a terminal only.
+- **Give an operation a secret, or read one.** `receptionist.add` and `settings.wizard` refuse a protected answer from a browser, inline or as a `_FILE` path, before it is used or stored. No operation returns one.
 - **Handle tokens.** `token.rotate` and every other `admin` operation answers `403` `approval_required`; the rest of the operations not listed above answer `403` `forbidden`.
 - **Leave the operator listener.** The public listener has none of these routes, and `/mcp` refuses a browser session.
 
@@ -335,7 +337,7 @@ No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes on
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-three are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status` and `meetings.fallback.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.capture.stop`, `meetings.fallback.report`, `meetings.fallback.dismiss` and `meetings.intro.decline` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-five are on the CLI and the operator API. [Meeting contact review](meeting-contacts.md) and its follow-up packet need full MCP scope. On MCP, `meetings.list`, `meetings.show`, `meetings.chat.list`, `meetings.capture.status`, `meetings.fallback.status` and `meetings.cover.status` are on every scope, `meetings.chat.live`, `meetings.mode`, `meetings.cover`, `meetings.capture.stop`, `meetings.fallback.report`, `meetings.fallback.dismiss` and `meetings.intro.decline` need write scope, `meetings.chat.import` needs `full`, `meetings.sync`, `meetings.approve`, `meetings.join` (when `meetings.ai_clients_may_join` is true, the default) and the two `meetings.joiners` operations need `full`, and `meetings.admit`, `meetings.decline`, `meetings.intro.approve`, `meetings.leave`, `meetings.open` and `meetings.capture.start` are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
@@ -360,6 +362,8 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All thirty-three ar
 | `meetings.fallback.report` | `cardea meetings fallback report <slug> <id> [--what <removed\|not_invited>]` | plain; `write` | [The notetaker fallback](meetings.md#when-the-notetaker-is-out): the notetaker is out of this meeting. `removed` (the default) counts as an objection, so room audio of that meeting is refused from then on. The first signal of a meeting sends the offer to your channels once; the output carries it in `offer` and `offered`. Opens nothing |
 | `meetings.fallback.dismiss` | `cardea meetings fallback dismiss <slug> <id>` | plain; `write` | No local capture of this meeting. An objection stays. Refused when there is no offer |
 | `meetings.fallback.status` | `cardea meetings fallback status <slug> <id>` | read; `read` | The first signal, whether it was an objection, when the offer was made, its answer (`voice_notes`, `capture` or `dismissed`) and the offer while it stands |
+| `meetings.cover` | `cardea meetings cover set <slug> <id> [--mode <notes\|cover\|unset>] [--after-minutes <n\|unset>]` | plain; `write` | [Cover for me](meetings.md#cover-for-me) for one meeting: its own mode and N. Notes is always allowed; cover is refused on a role that only takes notes. Cover for the role is the protected `meetings.cover.mode` setting |
+| `meetings.cover.status` | `cardea meetings cover status <slug> [--id <id>]` | read; `read` | The mode and N a meeting runs with (or the role's, without `--id`), each with its source, `role` or `meeting` |
 | `meetings.mode` | `cardea meetings mode <slug> <id> <networking\|standard>` | confirmed for `networking` (`--yes` on the CLI); `write` | Sets the mode of a held, scheduled, joining or running meeting ([networking-mode.md](networking-mode.md)). Returns `changed` |
 | `meetings.intro.approve` | `cardea meetings intro approve <slug> <id>` | plain; `write`; not on MCP | Posts the intro waiting for you in that meeting, in the service that is in it. Returns `posted` |
 | `meetings.intro.decline` | `cardea meetings intro decline <slug> <id>` | plain; `write` | The waiting intro is not posted, and that room is not asked again |
@@ -455,7 +459,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `mcp` | Owns the stdio MCP transport process on stdin/stdout rather than an HTTP endpoint. | It is the MCP server entry point itself, not a tool inside an MCP session. |
 | `token show` | Prints or writes the operator credential; terminal-only so credentials never cross HTTP. | Prints a credential; a token must never pass through a model or MCP client context. |
 | `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
-| `approve` | Safety-critical approvals must be confirmed by a human at an interactive TTY (D41). | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
+| `approve` | A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route, D110); a client with an API token never does. | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
 | `refuse` | Turning a pending approval down is the same human decision, made at the same interactive TTY (D41). | An LLM or MCP client must never decide its own pending safety-critical change (D41). |
 | `talk --vouched` (a flag of `cardea talk`, not an operation) | Vouching for a typed caller opens that caller's memory card; only the operator at the terminal may, as for an approval (D41). No operation input takes a vouched identity, so `talk.start` refuses one. | A model client must never claim a verified identity for a caller: caller text could mislead it into reading or writing someone's memory (D38). |
 | `receptionist.release` (no CLI command, no MCP tool) | Not excluded there. It is the step `cardea receptionist remove` asks of the running service, which holds the live calls; it does nothing for a receptionist that is not already being removed. | It ends live calls; only an approved removal calls it, never an AI client. |

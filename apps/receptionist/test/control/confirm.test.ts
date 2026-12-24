@@ -205,7 +205,15 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'roles.assign') {
         return {
           status: 'stored',
-          role: { role: 'studio', audience: 'outside', default_assistant: 'front', allowed: [], derived: false },
+          role: {
+            role: 'studio',
+            audience: 'outside',
+            default_assistant: 'front',
+            allowed: [],
+            derived: false,
+            pick: 'one',
+            mix: null,
+          },
           warning: null,
         };
       }

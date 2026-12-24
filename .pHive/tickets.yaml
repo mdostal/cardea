@@ -332,12 +332,18 @@ tickets:
   PANT-3335:
     kind: test
     why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3344:
+    kind: plan
+    why: "Planned rating emails and bookings by likely value and assigning who takes the call in cardea-s21-value-and-who-takes-the-call (stories PANT-3402 to PANT-3408) and proposed D113."
   PANT-3363:
     kind: plan
     why: "Planned covering the meeting when the operator is late in cardea-s19-cover-when-late and proposed D111."
   PANT-3345:
     kind: plan
     why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D110."
+  PANT-3391:
+    kind: plan
+    why: "Planned guided setup calls (generated guide, showing steps in Meet, live wizard progress) and four fixes from the first guided call in cardea-s21-guided-setup-calls, and proposed D113."
   PANT-3325:
     kind: fix
     why: "A partner one-pager from a call becomes a contact entry held for the operator; proved by apps/receptionist/test/contacts-outbox/one-pager.test.ts."
@@ -371,6 +377,9 @@ tickets:
   PANT-3409:
     kind: fix
     why: "Each ready-made role (screener, sales, team assistant) brings its own purpose, way of running a conversation, questions and opening line, instead of all following the call screener; proved by apps/receptionist/test/assistants/role-ways.test.ts."
+  PANT-3397:
+    kind: fix
+    why: "A signed-in person approves or turns down waiting changes and gives the model its key in the browser (D110), so setup needs no terminal after the pairing code; tokens, API clients, MCP and other origins are refused and a key is never read back; proved by apps/receptionist/test/control/ui/person-route.test.ts, apps/operator-ui/test/screens/approvals.test.tsx, apps/operator-ui/test/setup/setup-chat.test.tsx and apps/operator-ui/test/wizard/finished-keys.test.tsx."
   PANT-3395:
     kind: fix
     why: "Setup asks for the assistants first, then their roles, then who does what, then the model and a test talk, in plain words; several roles are made in one run or none; proved by apps/receptionist/test/wizard/assistants-roles.test.ts and apps/operator-ui/test/wizard/pick-grid.test.tsx."

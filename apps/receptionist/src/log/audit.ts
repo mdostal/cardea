@@ -179,6 +179,11 @@ export const MEETING_ACTIONS = [
   // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
   'fallback_report',
   'fallback_dismiss',
+  // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's; or only its N.
+  'cover_notes',
+  'cover_cover',
+  'cover_unset',
+  'cover_minutes',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
@@ -367,9 +372,13 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.when_not_ready$/, z.enum(['join', 'hold'])],
   [/^meetings\.few_entries_ok$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.room_picture$/, z.enum(['off', 'ask'])],
   // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
   [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
   [/^meetings\.networking\.chat_invites$/, z.enum(BOOLEAN_VALUES)],
+  // Cover for me (s19): the mode and N; the operator's names are operator wording, never recorded.
+  [/^meetings\.cover\.mode$/, z.enum(['notes', 'cover'])],
+  [/^meetings\.cover\.after_minutes$/, z.string().regex(/^[1-9][0-9]?$/)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],

@@ -13,7 +13,7 @@ import {
   type MouthShape,
 } from '../../../character/format.js';
 import { type LiveFacePayload, loadLiveFace } from '../../../character/live-face/index.js';
-import { type InstalledCharacter, readInstalledCharacter } from '../../../character/store.js';
+import { type InstalledCharacter, readCharacter } from '../../../character/store.js';
 import type { MeetCameraMode } from './settings.js';
 
 export const MEET_CAMERA_WIDTH = 1280;
@@ -126,11 +126,11 @@ export function cameraConfigFromCharacter(
 
 /** Reads the receptionist's installed character and returns its Meet camera payload, or undefined if none. */
 export function loadMeetCameraConfig(
-  home: Parameters<typeof readInstalledCharacter>[0],
+  home: Parameters<typeof readCharacter>[0],
   slug: string,
 ): MeetCameraConfig | undefined {
   const imageBytes = new Map<string, Buffer>();
-  const character = readInstalledCharacter(home, slug, (id, bytes) => {
+  const character = readCharacter(home, slug, (id, bytes) => {
     imageBytes.set(id, bytes);
   });
   if (!character) return undefined;
@@ -143,7 +143,7 @@ export function loadMeetCameraConfig(
  * leaves the camera on the stills, and `onStills` hears why.
  */
 export function loadMeetCamera(
-  home: Parameters<typeof readInstalledCharacter>[0],
+  home: Parameters<typeof readCharacter>[0],
   slug: string,
   mode: MeetCameraMode,
   onStills: (reason: string) => void = () => {},

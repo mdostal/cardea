@@ -10,6 +10,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
 import { MeetingCapture } from './MeetingCapture';
 import { MeetingChat } from './MeetingChat';
+import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
 import { MeetingText } from './MeetingText';
 import { fixText, platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
@@ -36,6 +37,9 @@ const ACTS: Partial<Record<MeetingRow['state'], readonly MeetingAct[]>> = {
   joining: ['leave', 'open'],
   in_meeting: ['open', 'hand_over', 'leave'],
 };
+
+/** Where cover for me can still be set: a meeting still to come or under way (s19). */
+const COVERABLE: readonly MeetingRow['state'][] = ['held', 'scheduled', 'joining', 'in_meeting'];
 
 const LABELS: Record<MeetingAct, string> = {
   release: 'Approve',
@@ -160,6 +164,7 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           <Link href="/live">Follow it live</Link>
         </p>
       ) : null}
+      {COVERABLE.includes(meeting.state) ? <MeetingCover slug={slug} id={meeting.id} /> : null}
       <div className="meeting-actions">
         {acts.map((what) => (
           <Button

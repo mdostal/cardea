@@ -231,6 +231,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
+      // Cover for me (s19) reads the role's `meetings.cover` values beside a meeting's own.
+      join('meetings', 'cover', 'settings.ts'),
+      join('meetings', 'cover', 'store.ts'),
       join('meetings', 'hosted.ts'),
       join('meetings', 'joiners.ts'),
       join('meetings', 'people.ts'),
@@ -239,9 +242,12 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'rules.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
+      // `cardea setup model` stores the install's own model (PANT-3397); it reads no receptionist's settings.
+      join('operations', 'interactive', 'setup-model.ts'),
       join('operations', 'ops', 'calls-improve.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
+      join('operations', 'ops', 'meetings-cover.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.
       join('operations', 'ops', 'scenario.ts'),
       join('operations', 'ops', 'settings.ts'),

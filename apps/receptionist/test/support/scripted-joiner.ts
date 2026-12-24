@@ -74,6 +74,8 @@ export interface ScriptedJoiner extends MeetingJoiner {
   /** The receptionist hosts the meetings it joins, and may end them. */
   hostControls?: Pick<TextMeetingMedia, 'removePerson' | 'endRoom' | 'removeRecorders'>;
   hosts: boolean;
+  /** More of a text media, made for each meeting joined (a room picture's allow list, a chat to post in). */
+  textExtras?: (media: ScriptedTextMedia) => Partial<TextMeetingMedia>;
   /** Lets a held join in. */
   admit(): void;
   /** Makes `canJoin` answer this. */
@@ -201,6 +203,7 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     const media = kind === 'text' ? scriptedTextMedia() : scriptedRuntimeMedia();
     if (media.kind === 'text' && joiner.hosts)
       Object.assign(media, { canEndForAll: async () => true }, joiner.hostControls);
+    if (media.kind === 'text' && joiner.textExtras) Object.assign(media, joiner.textExtras(media));
     joiner.media.push(media);
     return { state: 'joined', media };
   };

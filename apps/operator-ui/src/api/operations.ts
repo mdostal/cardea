@@ -295,7 +295,7 @@ export interface WizardNext {
     present: boolean;
     after_apply: boolean;
     command: string;
-    /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
+    /** A new receptionist's calendar link: typed here, it is kept secret until approved. */
     held_for_approval?: true;
     /** A key that may stay empty: nothing waits for it. */
     optional?: true;
@@ -490,6 +490,16 @@ export interface FallbackStatus {
   /** The offer, while it stands unanswered. Cardea's own fixed text. */
   offer: string | null;
   offered: boolean;
+}
+
+/** Cover for me (s19): what a meeting does when the operator is late, and where each value comes from. */
+export type CoverMode = 'notes' | 'cover';
+export interface CoverView {
+  id?: string;
+  mode: CoverMode;
+  mode_from: 'role' | 'meeting';
+  after_minutes: number;
+  after_minutes_from: 'role' | 'meeting';
 }
 
 /** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
@@ -902,7 +912,8 @@ export interface Operations {
   };
   'character.place': {
     input: { slug: string; state: string; image: string };
-    output: { receptionist: string; state: string };
+    /** `character`: the library id placed on (PANT-3378); null for one still in the old layout. */
+    output: { receptionist: string | null; character: string | null; state: string };
   };
   'character.voices': {
     input: { slug: string; provider?: string };
@@ -938,6 +949,7 @@ export interface Operations {
     input: { slug: string };
     output: {
       receptionist: string;
+      id: string | null;
       installed: boolean;
       name?: string | null;
       adapter: string | null;
@@ -969,7 +981,7 @@ export interface Operations {
         name?: string;
         tone?: string | null;
         bio?: string | null;
-        character_of: string | null;
+        character: string | null;
         voice: {
           provider?: string | null;
           model?: string | null;
@@ -983,6 +995,7 @@ export interface Operations {
     };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.review': {
     input: { slug: string; name: string; edits?: IntakeEdit[] };
@@ -1140,6 +1153,11 @@ export interface Operations {
   'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
   'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
   'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
+  'meetings.cover': {
+    input: MeetingRef & { mode?: CoverMode | 'unset'; after_minutes?: number | 'unset' };
+    output: { cover: CoverView; changed: boolean };
+  };
+  'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };

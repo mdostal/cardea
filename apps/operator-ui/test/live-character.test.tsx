@@ -64,13 +64,13 @@ it('Talk uses the same panel for the test session', async () => {
   push(services, [start('first', 0), cue('first', 1, 'speaking'), cue('second', 2, 'sorry')]);
   await screen.findByAltText('Character speaking');
 });
-it('requests a palette background and shows the terminal approval command', async () => {
+it('requests a palette background and asks for the approval in place', async () => {
   const { services, calls } = setup();
   renderScreen(<CharacterEditor slug="front-desk" />, { services });
   await screen.findByAltText('Background preview');
   fireEvent.change(screen.getByLabelText('Background'), { target: { value: '#123' } });
   fireEvent.click(screen.getByText('Request background'));
-  await screen.findByText('cardea approve pending');
+  await screen.findByRole('button', { name: 'Approve: background' });
   expect(calls).toContainEqual({
     name: 'character.place',
     input: { slug: 'front-desk', state: 'background', image: '#123' },

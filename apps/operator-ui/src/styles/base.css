@@ -2047,3 +2047,23 @@ textarea.field {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.approve-here {
+  margin: var(--space-2) 0;
+}
+
+.approve-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.model-key {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.model-key label {
+  width: 100%;
+}

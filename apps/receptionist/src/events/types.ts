@@ -189,7 +189,7 @@ export const EVENT_SCHEMAS = {
   },
   /** That person stopped it again; their tile is a grey card from the next picture on. */
   'room.stopped': {
-    data: z.strictObject({ via: z.enum(['chat', 'voice']), notAllowed: count() }),
+    data: z.strictObject({ via: z.enum(['chat', 'voice', 'left']), notAllowed: count() }),
     untrusted: untrusted({ name: untrustedSchema('party') }),
   },
   'session.started': {

@@ -41,7 +41,7 @@ import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
-import { readInstalledCharacter } from '../character/store.js';
+import { readCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
@@ -96,6 +96,8 @@ import {
   type TypeId,
 } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
+import { createSetupCall, SETUP_CHAT_INTAKE } from '../setup-chat/call.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -332,22 +334,47 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...(persona.playbook === undefined ? {} : { playbook: persona.playbook }),
       };
     };
-    const screening = async (): Promise<ScreeningSetup> => {
+    /**
+     * The setup for one conversation. `call` is set when a conversation is starting with a known contact;
+     * without it (the carrier's first line, before anyone is known) a mixed role names no assistant.
+     */
+    const screening = async (call?: { contactId: string }): Promise<ScreeningSetup> => {
       try {
         const loaded = await source.load();
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
         const asked = deps.path.assistant;
-        const paired = await assistantForCall(home, slug, typeof asked === 'function' ? await asked() : asked);
+        const requested = typeof asked === 'function' ? await asked() : asked;
+        // A role with several assistants picks here too, before the first word, and keeps a person's pick
+        // (PANT-3359). A try-it conversation picks but keeps nothing. A meeting keeps the role's default until
+        // its pick is made at booking, so the invitation, the name in the room and the voice agree.
+        const paired = await assistantForCall(
+          home,
+          slug,
+          requested,
+          call === undefined || meeting !== undefined
+            ? undefined
+            : deps.trial === undefined
+              ? { picks: store, contactId: call.contactId }
+              : { picks: store },
+        );
         if (paired?.refused !== undefined) {
           warn(
             undefined,
             `${slug} does not allow assistant ${paired.refused}; its default ${paired.assistant.slug} answers.`,
           );
         }
-        const characterOwner = paired === undefined ? slug : paired.assistant.characterOf;
-        const character = characterOwner === null ? null : readInstalledCharacter(home, characterOwner);
+        const characterOwner = paired === undefined ? slug : paired.assistant.character;
+        const character = characterOwner === null ? null : readCharacter(home, characterOwner);
+        // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
+        const unnamed = call === undefined && paired?.pairing.mix !== undefined && requested === undefined;
+        const worn =
+          paired === undefined || unnamed
+            ? loaded
+            : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
         const setup =
-          paired === undefined ? loaded : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
+          paired === undefined || unnamed
+            ? worn
+            : { ...worn, assistantPick: { assistant: paired.assistant.slug, from: paired.from } };
         const persona = paired === undefined ? character?.manifest.persona : undefined;
         const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
@@ -553,7 +580,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     });
 
     // What the call record keeps besides the outcome, gathered as each session starts.
-    const started = new Map<string, { startedAt: string; rulesHash: string; modelId: string }>();
+    const started = new Map<
+      string,
+      {
+        startedAt: string;
+        rulesHash: string;
+        modelId: string;
+        contactId: string;
+        assistant?: NonNullable<ScreeningSetup['assistantPick']>;
+      }
+    >();
     let modelId = 'unknown';
     const facts = (sessionId: string): CallFacts => {
       const begun = started.get(sessionId);
@@ -568,6 +604,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
         rulesHash: begun?.rulesHash ?? 'unknown',
+        ...(begun?.assistant === undefined ? {} : { assistant: { ...begun.assistant, contactId: begun.contactId } }),
         ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
@@ -735,7 +772,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const filters = new Map<string, PairingFilter>();
     const elevationFilters = new Map<string, ElevationFilter>();
     /** The setup interviews held here; what one says is a draft, not something to remember a caller by. */
-    const interviews = new Map<string, IntakeSession>();
+    const interviews = new Map<string, Pick<IntakeSession, 'mask'>>();
     const { pairing } = deps;
 
     const trialOnly = (options: ConversationHostDeps): ConversationHostDeps =>
@@ -785,9 +822,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       createConversationHost(
         trialOnly({
           recording,
-          async loadConfig() {
+          async loadConfig(ctx) {
             await refreshForbidden();
-            const config = await screening();
+            const config = await screening(ctx === undefined ? undefined : { contactId: ctx.contact.contactId });
             // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
             if (meeting !== undefined) return config;
             const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
@@ -917,6 +954,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               }),
           },
           intake: async ({ name, sessionId, contact }) => {
+            const announced = meeting?.announcement?.();
+            // The install's setup chat on this call (PANT-3398): the same draft the start page shows and changes.
+            if (name === SETUP_CHAT_INTAKE) {
+              const chats = createSetupChats({ registry, env: {}, warn });
+              const chat = await chats.start(home, { fresh: false });
+              const run = createSetupCall({ chats, home, chat, clock, warn });
+              interviews.set(sessionId, run.session);
+              return { ...run, ...(announced === undefined ? {} : { announced }) };
+            }
             const drafts = createIntakeStore(store, now);
             const { checklist, resumed } = await drafts.begin(name, contact.contactId);
             const session = createIntakeSession({
@@ -927,7 +973,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               warn,
             });
             interviews.set(sessionId, session);
-            const announced = meeting?.announcement?.();
             return { session, ...(announced === undefined ? {} : { announced }) };
           },
           clock,
@@ -938,6 +983,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               startedAt: new Date(clock.now()).toISOString(),
               rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
               modelId,
+              contactId: info.contact.contactId,
+              ...(info.config.assistantPick === undefined ? {} : { assistant: info.config.assistantPick }),
             });
             return safety.guardFactory(info);
           },

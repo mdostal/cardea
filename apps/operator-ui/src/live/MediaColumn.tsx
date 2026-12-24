@@ -19,6 +19,7 @@ export const LIVE_ROOM_POLL_MS = 1_000;
 export const REDUCED_MOTION_POLL_MS = 5_000;
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
+export const VOICE_UNAVAILABLE = 'Not available for this call';
 export const NOT_AVAILABLE = 'Not available for this kind of call';
 
 /** Seats that can send a meeting picture at all (plan 4.5); others say it is not available. */
@@ -147,14 +148,25 @@ function playVoice(
   source.addEventListener(
     'sourceopen',
     () => {
+      if (stopped) return;
       const buffer = source.addSourceBuffer(voice.type);
+      // A late listener starts at a WebM cluster whose timestamp may be minutes into the call.
+      buffer.mode = 'sequence';
+      const updated = () => new Promise((resolve) => buffer.addEventListener('updateend', resolve, { once: true }));
       const pump = async () => {
         while (!stopped) {
           const { value, done } = await reader.read();
           if (done || stopped) break;
-          if (buffer.updating)
-            await new Promise((resolve) => buffer.addEventListener('updateend', resolve, { once: true }));
           buffer.appendBuffer(value as Uint8Array<ArrayBuffer>);
+          await updated();
+          if (stopped || !buffer.buffered.length) continue;
+          const end = buffer.buffered.end(buffer.buffered.length - 1);
+          if (end - audio.currentTime > 1) audio.currentTime = Math.max(0, end - 0.5);
+          // Drop played audio as we go so long meetings cannot fill the source buffer.
+          if (audio.currentTime - buffer.buffered.start(0) > 10) {
+            buffer.remove(buffer.buffered.start(0), audio.currentTime - 5);
+            await updated();
+          }
         }
         if (!stopped && source.readyState === 'open' && !buffer.updating) source.endOfStream();
       };
@@ -195,10 +207,10 @@ function VoiceBox({ view, client }: { view: SessionView; client: OperationsClien
   const [level, setLevel] = useState(0);
   const audio = useRef<HTMLAudioElement>(null);
   const sessionId = view.session.id;
-  const available = view.voice === true;
+
   useEffect(() => {
     setLevel(0);
-    if (!on || !available) return;
+    if (!on) return;
     const controller = new AbortController();
     let stop = () => {};
     setProblem(undefined);
@@ -224,22 +236,16 @@ function VoiceBox({ view, client }: { view: SessionView; client: OperationsClien
       controller.abort();
       stop();
     };
-  }, [client, sessionId, on, available]);
+  }, [client, sessionId, on]);
   return (
-    <section className="media-box media-voice" aria-label="Voice" data-available={available}>
-      {available ? (
-        <>
-          <button type="button" className="button" aria-pressed={on} onClick={() => setOn(!on)}>
-            {on ? 'Stop listening' : 'Listen'}
-          </button>
-          <meter className="voice-level" aria-label="Voice level" min={0} max={1} value={on ? level : 0} />
-          {/* biome-ignore lint/a11y/useMediaCaption: the transcript beside it is the caption */}
-          <audio ref={audio} hidden />
-          {problem ? <p className="media-note">{problem}</p> : null}
-        </>
-      ) : (
-        <p className="media-note">{NOT_AVAILABLE}</p>
-      )}
+    <section className="media-box media-voice" aria-label="Voice" data-available={true}>
+      <button type="button" className="button" aria-pressed={on} onClick={() => setOn(!on)}>
+        {on ? 'Stop' : 'Listen'}
+      </button>
+      <meter className="voice-level" aria-label="Voice level" min={0} max={1} value={on ? level : 0} />
+      {/* biome-ignore lint/a11y/useMediaCaption: the transcript beside it is the caption */}
+      {on && <audio ref={audio} hidden />}
+      {problem ? <p className="media-note">{problem}</p> : null}
     </section>
   );
 }
@@ -260,7 +266,13 @@ export function MediaColumn({ slug, view, wide }: { slug: string; view: SessionV
         camera={view.camera}
         pollMs={reduced ? REDUCED_MOTION_POLL_MS : LIVE_CAMERA_POLL_MS}
       />
-      <VoiceBox view={view} client={client} />
+      {view.voice === true ? (
+        <VoiceBox view={view} client={client} />
+      ) : view.voice === false ? (
+        <section className="media-box media-voice" aria-label="Voice" data-available={false}>
+          <p className="media-note">{VOICE_UNAVAILABLE}</p>
+        </section>
+      ) : null}
     </>
   );
   if (wide) {

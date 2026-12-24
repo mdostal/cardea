@@ -31,7 +31,7 @@ export const SETUP_FACTS = [
   'After Create the person can try the new assistant in a typed test talk on the same page.',
   'Assistants do not answer outside callers after Create. Answering is switched on later, by a person, in the settings.',
   'A phone number, a calendar, meetings, the voice and the look are chosen after Create, on the settings and character pages. None of them is needed now.',
-  'A role for the own team only may read information that must not leave the company, so a person confirms it at the terminal with one command that the page shows. So is a manner or character of an assistant.',
+  'A role for the own team only may read information that must not leave the company, so the page asks the person to approve it with one click after Create. So is a manner or character of an assistant.',
   'Outside roles read public information only. What an assistant knows is added later on the settings pages.',
   'Everything runs on this computer. What is typed here goes to the model provider chosen for this install, and to nobody else.',
   'Keys and passwords are never typed in this chat. The page shows where each one goes.',

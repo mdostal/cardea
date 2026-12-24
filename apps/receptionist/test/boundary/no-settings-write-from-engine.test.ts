@@ -44,6 +44,7 @@ const WRITE_NAMES = [
   'setAnswerRules',
   'setAccountRules',
   'setInstallSetting',
+  'saveInstallModel',
 ];
 
 /** The modules whose exports are settings writes. */

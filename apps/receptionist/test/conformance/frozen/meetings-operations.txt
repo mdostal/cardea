@@ -1470,6 +1470,196 @@
     }
   },
   {
+    "name": "meetings.cover",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "notes",
+            "cover",
+            "unset"
+          ]
+        },
+        "after_minutes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            },
+            {
+              "type": "string",
+              "const": "unset"
+            }
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cover": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "notes",
+                "cover"
+              ]
+            },
+            "mode_from": {
+              "type": "string",
+              "enum": [
+                "role",
+                "meeting"
+              ]
+            },
+            "after_minutes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "after_minutes_from": {
+              "type": "string",
+              "enum": [
+                "role",
+                "meeting"
+              ]
+            }
+          },
+          "required": [
+            "mode",
+            "mode_from",
+            "after_minutes",
+            "after_minutes_from"
+          ],
+          "additionalProperties": false
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "cover",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.cover.status",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cover": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "notes",
+                "cover"
+              ]
+            },
+            "mode_from": {
+              "type": "string",
+              "enum": [
+                "role",
+                "meeting"
+              ]
+            },
+            "after_minutes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "after_minutes_from": {
+              "type": "string",
+              "enum": [
+                "role",
+                "meeting"
+              ]
+            }
+          },
+          "required": [
+            "mode",
+            "mode_from",
+            "after_minutes",
+            "after_minutes_from"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "cover"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.decline",
     "surfaces": {
       "cli": true,

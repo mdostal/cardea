@@ -1,7 +1,12 @@
 id: s20-character-library
 epic: cardea-s20-live-picture-and-characters
 title: 'One library of characters per install; an assistant wears a character, not a receptionist'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/character/library-migration.test.ts
+- apps/receptionist/test/assistants/model.test.ts
+- apps/receptionist/test/character/library-alias.test.ts
+- apps/receptionist/test/character/library.test.ts
 complexity: high
 methodology: bdd
 depends_on:

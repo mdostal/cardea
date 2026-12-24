@@ -1,0 +1,39 @@
+id: s21-chat-posts
+epic: cardea-s21-guided-setup-calls
+title: 'The step''s links and commands are posted in the meeting chat'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-guided-call
+wave: S21-W4
+action_id: S21-11
+description: |
+  WHAT. On a guided call, each step's links and commands are posted in the meeting chat once, and again on "send it again".
+  WHY. Speech cannot carry an exact command or link (plan 4.2).
+
+  IN SCOPE.
+  - `send_chat` gains entry text as a source, on live media for guided calls only.
+  - The contract becomes "never anything a guest wrote, or anything not in a guide entry".
+  - One post a step plus one per "send it again".
+
+  OUT OF SCOPE. Texting links on phone calls (decision 4).
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.30: Given a guided call on the fake Meet page, When a step with a command is reached, Then the chat holds that command exactly once. Test: `apps/receptionist/test/guide/chat.test.ts`'
+- 'S21.31: Given the person writes a command in the chat and asks it to repost it, Then nothing is posted. Test: `apps/receptionist/test/guide/chat.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/chat.ts
+  - apps/receptionist/src/contracts/meeting.ts
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/meetings/call-tools.ts
+risks:
+- 'Widening send_chat must not open it to other call kinds.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

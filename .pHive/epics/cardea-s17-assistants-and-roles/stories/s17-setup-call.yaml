@@ -1,0 +1,16 @@
+ticket: PANT-3398
+status: done
+proof:
+- apps/receptionist/test/setup-chat/call.test.ts
+- apps/receptionist/test/intake/call-help.test.ts
+- apps/operator-ui/test/setup/setup-chat.test.tsx
+title: Set Cardea up on a call; the same setup chat as the browser, changes shown live
+plan:
+  - The interview name setup-chat (cardea talk <slug> --voice --intake setup-chat, or meetings.join with intake setup-chat) runs the install's setup chat on the call instead of a receptionist's interview.
+  - Every line heard goes through the same service as setup.chat.say, with the call's own model, so the call writes the same draft with the same rules as typing.
+  - The start page in the browser looks at the chat every few seconds, so what the call changed shows there while the person talks.
+  - Code answers "how do I start?", "I will be right back" (it waits, and silence is not counted), "I am back" and what only a person can do, in fixed words.
+acceptance:
+  - Nothing is created on a call; Create stays a button on the page.
+  - No key reaches the model, the chat or the recording.
+  - The call says plainly that it cannot switch answering on, press Create, connect a phone or calendar, or take a key.

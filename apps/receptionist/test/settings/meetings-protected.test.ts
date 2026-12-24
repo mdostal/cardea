@@ -25,6 +25,7 @@ const DEFAULTS = {
   few_entries_ok: false,
   greet_arrivals: true,
   wait_for_people: true,
+  room_picture: 'off',
   hearing: 'captions',
   listen: 'conversation',
   stance: 'auto',
@@ -42,6 +43,7 @@ const DEFAULTS = {
   rejoin_seconds: 30,
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
+  cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
 };
 
 /** Each protected key with a widening value, then a narrowing one, and what is stored after each. */
@@ -68,6 +70,8 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.few_entries_ok', 'false', { few_entries_ok: false }],
   ['meetings.greet_arrivals', 'true', { greet_arrivals: true }],
   ['meetings.wait_for_people', 'true', { wait_for_people: true }],
+  ['meetings.room_picture', 'ask', { room_picture: 'ask' }],
+  ['meetings.room_picture', 'off', { room_picture: 'off' }],
   ['meetings.dial_in.allowed_countries', 'us, GB', { dial_in: { allowed_countries: ['US', 'GB'], settle_seconds: 8 } }],
   ['meetings.dial_in.allowed_countries', 'own', { dial_in: { allowed_countries: [], settle_seconds: 8 } }],
   ['meetings.order', 'hosted,dial_in,browser', { order: ['hosted', 'dial_in', 'browser'] }],

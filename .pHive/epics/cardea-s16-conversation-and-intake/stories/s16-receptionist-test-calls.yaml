@@ -1,7 +1,10 @@
 id: s16-receptionist-test-calls
 epic: cardea-s16-conversation-and-intake
 title: A test call for each receptionist the interview made
-status: pending
+ticket: PANT-3292
+status: done
+proof:
+- apps/receptionist/test/intake/test-calls.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

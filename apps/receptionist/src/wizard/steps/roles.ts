@@ -127,7 +127,7 @@ export interface RolesOnFile {
   assistants: readonly Assistant[];
   pairings: readonly RolePairing[];
   /** The receptionists that have a character installed, whose look and voice an assistant may take. */
-  characters?: readonly { slug: string; name: string }[];
+  characters?: readonly { slug: string; id: string; name: string }[];
 }
 
 /** A first setup: nothing is stored yet, and the roles of the run itself may still cross the wall. */
@@ -180,7 +180,7 @@ export interface AssistantSetup {
   slug: string;
   name: string;
   personality: Personality;
-  characterOf: string | null;
+  character: string | null;
   /** Already stored under this name: used as it is, nothing about it changes. */
   stored: boolean;
   /** Its manner is in the operator's own words: a protected change (D41). */
@@ -232,7 +232,10 @@ export function assistantsOf(answers: Answers, onFile?: RolesOnFile): AssistantS
       slug,
       name,
       personality: tone === undefined || tone === '' ? (before?.personality ?? {}) : { tone },
-      characterOf: look !== '' && look !== 'none' ? look : (before?.characterOf ?? null),
+      character:
+        look !== '' && look !== 'none'
+          ? (onFile?.characters?.find((c) => c.slug === look)?.id ?? look)
+          : (before?.character ?? null),
       stored: false,
       ownWords: words !== '',
     });
@@ -355,7 +358,7 @@ function wordsStep(n: number, answers: Answers): CoreWizardStep {
   return {
     id: `assistant.${n}.words`,
     title: `How should ${name} come across?`,
-    help: 'One or two sentences, for example: "Cheerful and quick, with a dry sense of humour."\nYour own words need your OK at the terminal before anything is made.',
+    help: 'One or two sentences, for example: "Cheerful and quick, with a dry sense of humour."\nYour own words need your OK before anything is made.',
     fields: [{ name: field, label: 'Manner in your own words', kind: 'text', required: true }],
     check(given) {
       const parsed = personalitySchema.shape.tone.safeParse(given[field]);
@@ -448,7 +451,7 @@ function knowledgeStep(answers: Answers): CoreWizardStep {
       'Tick what each role may use. You write the information itself after setup.',
       'With nothing ticked, a role knows only what you write for that role.',
       ...(outside ? ['A role for people outside never gets your private notes.'] : []),
-      ...(inside ? ['A team assistant needs your OK at the terminal before it is made.'] : []),
+      ...(inside ? ['A team assistant needs your OK before it is made.'] : []),
     ].join('\n'),
     fields: roles.map(knowledgeField),
     check(given) {
@@ -529,7 +532,10 @@ function gridStep(answers: Answers, onFile?: RolesOnFile): CoreWizardStep {
   return {
     id: GRID_STEP_ID,
     title: 'Who does what?',
-    help: 'Tick who may do each role. Several may do the same one. The usual one answers unless you say otherwise.',
+    help: [
+      'Tick who may do each role. Several may do the same one. The usual one answers unless you say otherwise.',
+      'Several assistants can later share one role, mixed by weight and compared: `cardea roles assign <role> --pick mix`, then `cardea assistants compare`.',
+    ].join('\n'),
     grid: {
       rows: roles.map((role) => ({
         label: ROLE_WORDS[role.id].title,
@@ -688,10 +694,10 @@ export function roleNotes(answers: Answers, onFile?: RolesOnFile): string[] {
   const warning = wallRefusal(crossings);
   if (warning !== undefined) {
     notes.push(
-      `Warning: ${warning} A person confirms it at the terminal (--yes does not apply); from a browser it waits for a person's approval with cardea approve (D41).`,
+      `Warning: ${warning} A person confirms it at the terminal (--yes does not apply); from a browser it waits for a person's approval (D41, D110).`,
     );
   } else if (rolesNeedPerson(answers, onFile)) {
-    notes.push('From a browser, this waits for your OK at the terminal. Nothing is made until you give it.');
+    notes.push('From a browser, this waits for your OK. Nothing is made until you give it.');
   }
   return notes;
 }

@@ -2,7 +2,7 @@
 // conversation state and the voice, with the still images whenever a frame misses its 15 fps budget.
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
-import { readInstalledCharacter } from '../store.js';
+import { readCharacter } from '../store.js';
 import { createFaceDriver, createFrameBudget } from './driver.js';
 import { readFaceModel } from './model.js';
 import { faceModelPayload, type LiveFacePayload } from './payload.js';
@@ -27,11 +27,11 @@ export type LiveFaceLoad = { ok: true; payload: LiveFacePayload; source: string 
 
 /** Reads the receptionist's character model (or the test model) into the camera's live-face payload. */
 export function loadLiveFace(
-  home: Parameters<typeof readInstalledCharacter>[0],
+  home: Parameters<typeof readCharacter>[0],
   slug: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): LiveFaceLoad {
-  const character = readInstalledCharacter(home, slug);
+  const character = readCharacter(home, slug);
   const model = character?.models[0];
   if (character && model) {
     const path = join(character.dir, model.path);

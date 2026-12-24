@@ -6,8 +6,9 @@ import type { SignInView } from '../../adapters/index.js';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
-import type { UiAuditKind } from '../../operations/types.js';
+import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
+import { registerPersonRoutes, type SaveModel } from './person-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
@@ -27,6 +28,8 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
 
 export interface OperatorUiOptions {
   openSignIn?: (slug: string) => Promise<SignInView>;
+  /** What a signed-in person decides in the browser (D110): approvals and the model's key. */
+  person: { ops: OperationRegistry; services: OperationServices; saveModel: SaveModel };
   home: HomePath;
   env: Record<string, string | undefined>;
   /** The address the operator listener binds. */
@@ -53,25 +56,17 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         : { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
     },
     register(app: FastifyInstance) {
+      const policy = {
+        bindHost: opts.bindHost,
+        allowedHosts: allowedHostsFrom(opts.env),
+        ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
+      };
+      registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
-      if (opts.openSignIn)
-        registerSignInRoute(
-          app,
-          opts.home,
-          {
-            bindHost: opts.bindHost,
-            allowedHosts: allowedHostsFrom(opts.env),
-            ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
-          },
-          opts.openSignIn,
-        );
+      if (opts.openSignIn) registerSignInRoute(app, opts.home, policy, opts.openSignIn);
       registerSessionRoute(app, {
         home: opts.home,
-        policy: {
-          bindHost: opts.bindHost,
-          allowedHosts: allowedHostsFrom(opts.env),
-          ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
-        },
+        policy,
         audit: opts.audit,
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
       });

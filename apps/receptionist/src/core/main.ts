@@ -121,6 +121,7 @@ import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
+import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
@@ -980,6 +981,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          person: { ops: operations, services, saveModel: saveInstallModel },
           openSignIn: async (slug) => openSignInView(scopeFor(home, slug, 'channel.meet-browser')),
           home,
           env,
@@ -1481,7 +1483,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (origin === undefined) return undefined;
       // A role paired with an assistant shows the character the assistant wears, or none (PANT-3338).
       const paired = await pairedPresence(origin.home, scope.id);
-      const wearer = paired === undefined ? scope.id : paired.characterOf;
+      const wearer = paired === undefined ? scope.id : paired.characterId;
       if (wearer === null) return undefined;
       return loadMeetCamera(origin.home, wearer, mode, (reason) =>
         opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
@@ -1503,8 +1505,18 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (bus === undefined) return () => {};
       return followCharacterState(bus, scope.id, onState);
     },
-    cameraCopy(scope) {
-      return made.get(scope)?.live?.media?.openSeat(scope.id, 'channel.meet-browser');
+    async cameraCopy(scope) {
+      const origin = made.get(scope);
+      const media = origin?.live?.media;
+      if (!origin || !media) return;
+      // The room picture is off unless this receptionist's approved setting asks for it (s20-room-picture).
+      const room = await readReceptionistFile(origin.home, scope.id as Slug, readSettings)
+        .then(({ document }) => meetingsOf(document).room_picture === 'ask')
+        .catch(() => false);
+      return media.openSeat(scope.id, 'channel.meet-browser', { room });
+    },
+    voiceCopy(scope) {
+      return made.get(scope)?.live?.media?.openVoice(scope.id, 'channel.meet-browser');
     },
     liveKit(scope) {
       const origin = made.get(scope);
