@@ -108,9 +108,9 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(BOOT_STEP.help).not.toMatch(/systemd|launchd|Dockerfile/);
   });
 
-  it('f25, f32: skipping where it runs says the receptionist has no model until one is chosen', () => {
-    const help = SETUP_CHOICES.find((choice) => choice.id === 'where')?.help ?? '';
-    expect(flat(help)).toContain('has no model, so it cannot talk with callers');
+  it('f25, f32: the model section says that without a model there is nobody to talk to', () => {
+    const help = SETUP_CHOICES.find((choice) => choice.id === 'model')?.help ?? '';
+    expect(flat(help)).toContain('Without one they cannot talk.');
   });
 
   it('f42, f26, f13: the call screen fills in the default, says what "at once" counts and has no "Auth Token"', () => {
@@ -183,8 +183,8 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(calendarForBooking({}, ['booking.calcom'])).toBeUndefined();
   });
 
-  it('f44: the name screen says what the one-line purpose is for', () => {
-    expect(flat(IDENTITY_STEP.help)).toContain('Callers do not hear it.');
+  it('f44: the one-line purpose is not asked; the roles say what each one is for', () => {
+    expect(IDENTITY_STEP.fields.find((field) => field.name === 'blurb')?.silent).toBe(true);
   });
 
   it('f46: the public address screen says what to move to when calls must never be missed', () => {

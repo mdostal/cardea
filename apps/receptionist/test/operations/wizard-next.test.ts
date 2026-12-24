@@ -14,7 +14,14 @@ import { buildWizardPlan } from '../../src/wizard/plan.js';
 import { runWizard } from '../../src/wizard/runner.js';
 import { presetOf } from '../../src/wizard/steps/core.js';
 import { apiClient, mcpClient } from '../support/control-clients.js';
-import { applySpy, IDENTITY, ROLE_DEFAULTS, scriptedPrompter, testRegistry } from '../wizard/support.js';
+import {
+  applySpy,
+  IDENTITY,
+  MODEL_DEFAULTS,
+  ROLE_DEFAULTS,
+  scriptedPrompter,
+  testRegistry,
+} from '../wizard/support.js';
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -117,7 +124,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     // The assistants and roles steps come first, before the numbered choices (PANT-3336).
     const first = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
     expect(first.next?.id).toBe('assistant');
-    Object.assign(answers, ROLE_DEFAULTS);
+    Object.assign(answers, ROLE_DEFAULTS, MODEL_DEFAULTS);
     for (const [choiceIndex, name] of ['phone', 'where', 'integrations', 'character'].entries()) {
       const reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
       const skipField = `${name}.skip`;
@@ -319,7 +326,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     })) as NextReply;
     expect(reply.next?.id).toBe('identity');
     const slug = reply.problems.find((problem) => problem.field === 'slug');
-    expect(slug?.message).toMatch(/^Short name for commands is required/);
+    expect(slug?.message).toMatch(/^Short name is required/);
     expect(reply.problems.map((problem) => problem.message).join(' ')).not.toContain('(slug)');
   });
 });

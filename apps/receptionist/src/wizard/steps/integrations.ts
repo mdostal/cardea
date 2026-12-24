@@ -63,8 +63,8 @@ export function integrationsStep(capabilities: readonly string[], answers: Answe
   const more = capabilities.filter((capability) => !isMainIntegration(capability));
   return {
     id: INTEGRATIONS_STEP_ID,
-    title: 'What to connect',
-    help: 'Tick what you want to connect; only those are asked about next. Leave a box empty to skip it; you can connect it later in settings.',
+    title: 'What do you want to connect?',
+    help: 'Tick what you use. You are only asked about those. You can connect the rest later.',
     fields: [
       ...main.map((capability) => box(capability, answers)),
       ...(more.length === 0
@@ -72,7 +72,7 @@ export function integrationsStep(capabilities: readonly string[], answers: Answe
         : [
             {
               name: MORE_INTEGRATIONS_KEY,
-              label: 'More integrations',
+              label: 'More tools',
               help: `Also show: ${more.map((capability) => choiceWords(capability).name.toLowerCase()).join(', ')}.`,
               kind: 'boolean' as const,
               required: true,
@@ -89,8 +89,8 @@ export function integrationsStep(capabilities: readonly string[], answers: Answe
 export function moreIntegrationsStep(capabilities: readonly string[], answers: Answers): CoreWizardStep {
   return {
     id: MORE_INTEGRATIONS_STEP_ID,
-    title: 'More integrations',
-    help: 'Tick what you want to connect; only those are asked about next.',
+    title: 'More tools',
+    help: 'Tick what you use. You are only asked about those.',
     fields: capabilities
       .filter((capability) => !isMainIntegration(capability))
       .map((capability) => box(capability, answers)),

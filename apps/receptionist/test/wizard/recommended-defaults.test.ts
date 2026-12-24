@@ -23,8 +23,8 @@ const fieldOf = (answers: Answers, name: string) =>
 const PHONE = { ...IDENTITY, 'phone.skip': false, [REACH_PHONE_KEY]: true } satisfies Answers;
 
 describe('PANT-3162 recommended answers', () => {
-  it('#2: with "Where it runs" set up and a hosted model, Gemini is suggested and the model is not called optional', () => {
-    const hosted = { ...IDENTITY, 'where.skip': false, 'where.models': 'hosted' };
+  it('#2: with "The AI model" set up and a hosted model, Gemini is suggested and the model is not called optional', () => {
+    const hosted = { ...IDENTITY, 'model.skip': false, 'where.models': 'hosted' };
     const model = fieldOf(hosted, 'adapters.llm');
     expect(model?.suggested).toBe('llm.google');
     // A script still takes no model.
@@ -32,7 +32,7 @@ describe('PANT-3162 recommended answers', () => {
     expect(stepOf(hosted, 'adapters.llm')?.help).not.toContain('Optional');
 
     // Skipped, or with a local model, nothing is suggested.
-    expect(fieldOf({ ...IDENTITY, 'where.skip': true }, 'adapters.llm')?.suggested).toBeUndefined();
+    expect(fieldOf({ ...IDENTITY, 'model.skip': true }, 'adapters.llm')?.suggested).toBeUndefined();
     expect(fieldOf({ ...hosted, 'where.models': 'local' }, 'adapters.llm')?.suggested).not.toBe('llm.google');
   });
 

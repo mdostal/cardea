@@ -84,7 +84,7 @@ it('S11.25 a receptionist that answers a phone number is recommended the carrier
     adapter: 'voice_runtime.carrier_speech',
     recommended: 'voice_runtime.carrier_speech',
     state: 'recommended',
-    from: 'Phone provider',
+    from: 'Phone',
   });
   expect(reviewLines(plan.steps, { ...answers, 'stack.recommended': true })).toContain(
     'Voice · Listening and speaking: The phone company does the listening and speaking (recommended)',

@@ -9,6 +9,7 @@ import {
   applySpy,
   forbiddenPrompter,
   IDENTITY,
+  MODEL_DEFAULTS,
   ROLE_DEFAULTS,
   scriptedPrompter,
   testAdapter,
@@ -43,8 +44,9 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers).toEqual({
       ...IDENTITY,
       type: 'incoming-calls',
-      // One each, an external receptionist reading public information (PANT-3336).
+      // No assistant named, so the front desk answers under its own name, with public information (PANT-3395).
       ...ROLE_DEFAULTS,
+      ...MODEL_DEFAULTS,
       'phone.skip': false,
       'where.skip': false,
       ...WHERE_DEFAULTS,
@@ -88,7 +90,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(result).toEqual({
       ok: false,
-      reason: 'Setup stopped at identity: brand has no answer (Name callers hear). Nothing was created.',
+      reason: 'Setup stopped at identity: brand has no answer (Business or personal name). Nothing was created.',
     });
     expect(spy.calls).toEqual([]);
 
@@ -292,13 +294,16 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(result.ok).toBe(true);
     expect(prompter.asked).toEqual([
+      // Who answers and for what comes first; with one assistant there is no grid to fill in (PANT-3395).
+      'assistant.1.name',
+      'assistant.1.manner',
+      'assistant.1.more',
+      'roles',
       'slug',
-      'blurb',
-      'type',
-      // One each by Enter, so the pairing is the role's own and is not asked (PANT-3336).
-      'assistant.mode',
-      'role.template',
-      'role.knowledge',
+      'role.external-receptionist.knowledge',
+      'model.skip',
+      'where.models',
+      'talk.first',
       'phone.skip',
       'reach.phone',
       'reach.browser_voice',
@@ -310,12 +315,12 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'where.start_at_boot',
       // With a phone, Enter takes "start at boot", so how it starts is asked (PANT-3162, walkthrough #19).
       'where.service',
-      'where.models',
       'operator_address.provider',
       'adapters.memory',
       'integrations.skip',
       'character.skip',
       'character.mode',
+      'type',
       'room_sound.choice',
       'stack.recommended',
       'screening.fit_criteria',
@@ -339,7 +344,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
     // The review page lists what was answered and says only that the protected value is set.
-    expect(prompter.shown).toContain('Name callers hear: Example Studio');
+    expect(prompter.shown).toContain('Business or personal name: Example Studio');
     expect(prompter.shown).toContain('Account key: set');
     // A capability no adapter serves is no decision: the review leaves it out (PANT-3165).
     expect(prompter.shown.join('\n')).not.toContain('not available in this version');

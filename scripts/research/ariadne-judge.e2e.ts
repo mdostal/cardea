@@ -41,16 +41,16 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // itself from it; builds before that asked for Slug and Brand. Returns the labels typed into.
 async function fillIdentity(page: Page): Promise<string[]> {
   await page
-    .getByLabel(/^(Name callers hear|Slug)$/)
+    .getByLabel(/^(Business or personal name|Slug)$/)
     .first()
     .waitFor({ timeout: 10_000 });
-  const name = page.getByLabel('Name callers hear', { exact: true });
+  const name = page.getByLabel('Business or personal name', { exact: true });
   if (await name.count()) {
     await name.fill('Front Desk');
     // Wait for the suggested short name: Next pressed before it arrives is refused for an empty short name.
-    const short = page.getByLabel('Short name for commands', { exact: true });
+    const short = page.getByLabel('Short name', { exact: true });
     await expect.poll(() => short.inputValue(), { timeout: 5000 }).toBe('front-desk');
-    return ['Name callers hear'];
+    return ['Business or personal name'];
   }
   await page.getByLabel('Slug', { exact: true }).fill('front-desk');
   await page.getByLabel('Brand', { exact: true }).fill('Front Desk');

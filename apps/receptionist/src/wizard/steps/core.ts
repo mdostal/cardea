@@ -83,7 +83,7 @@ export const SETUP_CHOICES = [
   },
   {
     id: 'phone',
-    title: 'Phone provider',
+    title: 'Phone',
     capability: NUMBERS_CAPABILITY,
     help: 'Get a phone number people can call, or talk by voice in your browser. You can do this later.',
   },
@@ -98,7 +98,7 @@ export const SETUP_CHOICES = [
   },
   {
     id: 'integrations',
-    title: 'Integrations',
+    title: 'Calendar and other tools',
     capability: CALENDAR_CAPABILITY,
     help: 'Connect your calendar, a booking service, email and other tools you use.',
   },
@@ -296,8 +296,8 @@ export function identityStep(answers: Answers, taken: readonly string[] = []): C
 // personas hesitated between the types when they were listed by level (PANT-2702, f02).
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
-  title: 'What kind of receptionist',
-  help: 'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
+  title: 'How much may it do on calls?',
+  help: 'You can try it first. It answers no one on its own until you switch that on after setup.',
   fields: [
     {
       name: TYPE_KEY,
@@ -312,20 +312,20 @@ export const TYPE_STEP: CoreWizardStep = {
 
 export const REVIEW_STEP: CoreWizardStep = {
   id: REVIEW_STEP_ID,
-  title: 'Review',
-  help: 'What will be created. Nothing is written before you confirm.',
+  title: 'Check your answers',
+  help: 'This is what will be made. Nothing is saved until you confirm.',
   fields: [],
 };
 
 export const APPLY_STEP: CoreWizardStep = {
   id: APPLY_STEP_ID,
-  title: 'Create the receptionist',
+  title: 'Make it',
   fields: [],
 };
 
 export const VERIFY_STEP: CoreWizardStep = {
   id: VERIFY_STEP_ID,
-  title: 'Check the result',
+  title: 'Check that it works',
   fields: [],
 };
 

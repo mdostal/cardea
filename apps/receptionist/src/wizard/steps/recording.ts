@@ -24,21 +24,18 @@ export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: 
 export const RECORDING_REMINDER = [
   'Whether the sound of phone calls is recorded. A written transcript is kept either way.',
   `When audio is recorded, callers hear: "${RECORDING_ANNOUNCEMENT}"`,
-  'Patient or client details: recordings and transcripts can hold them. If your work has rules on',
-  'such records, choose do not record unless they allow it.',
-  'Retention: transcripts stay on this machine and recordings in your own phone carrier account,',
-  'until you delete them.',
-  'Consent: some places require that callers agree to a recording, not only hear about it; check',
-  'the rules where you and your callers are.',
+  'Patient or client details: a recording can hold them. If your work has rules on that, do not record unless they allow it.',
+  'Where it stays: the transcript on this machine, the recording in your own phone company account. You can delete both.',
+  'Consent: in some places callers must agree to a recording first. Check the rules where you and your callers are.',
   RECORDING_PATHS_TEXT,
-  'Changing this later needs your confirmation and is logged.',
+  'Changing this later needs your OK.',
 ].join('\n');
 
 /** Shown with the meeting audio recording question when the joiner can record. */
 export const MEETING_RECORDING_REMINDER = [
-  `When meeting audio is recorded, participants hear: "${MEETING_AUDIO_LINE}"`,
-  'Consent: check the rules where you and the participants are before turning meeting audio on.',
-  'Changing this later is a protected change: it needs your confirmation and is audited.',
+  `When a meeting is recorded, everyone in it hears: "${MEETING_AUDIO_LINE}"`,
+  'Consent: check the rules where you and the others are before you turn this on.',
+  'Changing this later needs your OK.',
 ].join('\n');
 
 export const MEETING_RECORDING_STEP: CoreWizardStep = {

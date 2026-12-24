@@ -15,7 +15,7 @@ export const CHARACTER_FOLDER_KEY = 'character.folder';
 export { NO_PICTURE_NOTE };
 
 export const CHARACTER_ONE_LINE_HELP =
-  'Characters are made elsewhere (in a tool such as Flayr or your own folder) and imported into Cardea.';
+  'A character is a picture and a voice for video meetings. You make one in another tool, such as Flayr, and bring it in here.';
 
 /** The character a receptionist that joins meetings gets unless the operator chooses otherwise (PANT-2801). */
 export const CHARACTER_DEFAULT_MODE = 'default';
@@ -57,7 +57,7 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[], jo
     fields: [
       {
         name: CHARACTER_MODE_KEY,
-        label: 'Does this receptionist have a character?',
+        label: 'Which character?',
         kind: 'choice',
         required: false,
         // A receptionist that joins meetings shows a picture unless the operator says none (PANT-2801).
@@ -70,11 +70,11 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[], jo
 
 export const CHARACTER_FOLDER_STEP: CoreWizardStep = {
   id: CHARACTER_FOLDER_STEP_ID,
-  title: 'Character folder',
+  title: 'Where is the character?',
   fields: [
     {
       name: CHARACTER_FOLDER_KEY,
-      label: 'Path to the character folder',
+      label: 'Folder with the character',
       kind: 'text',
       required: true,
     },

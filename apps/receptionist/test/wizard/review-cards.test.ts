@@ -111,7 +111,7 @@ describe('the review as short decision cards', () => {
     }
 
     // The phone card reads as the decisions taken.
-    const phone = cards.find((card) => card.title === 'Phone provider')?.lines ?? [];
+    const phone = cards.find((card) => card.title === 'Phone')?.lines ?? [];
     expect(phone).toEqual(
       expect.arrayContaining([
         'Carrier: Plivo',
@@ -123,7 +123,7 @@ describe('the review as short decision cards', () => {
 
     // The character reads the mode chosen, never "None" beside it.
     const character = cards.find((card) => card.title === 'Character')?.lines ?? [];
-    expect(character).toEqual(['Does this receptionist have a character: Cardea’s plain character']);
+    expect(character).toEqual(['Which character: Cardea’s plain character']);
 
     // The calendar policy is in the docs, not on the review.
     expect([...reply.review, ...notes].join('\n')).not.toContain('cardea policy import');
@@ -133,8 +133,8 @@ describe('the review as short decision cards', () => {
     expect(keys.filter((line) => line.includes('Cal.com API key'))).toHaveLength(1);
 
     // About a third of the walkthrough's 95 lines, nearly all of them the keys still to type. The assistants
-    // and roles card (PANT-3336) adds four.
-    expect(reply.review.length).toBeLessThan(72);
+    // and roles card (PANT-3336) and the model's own card (PANT-3395) add a few.
+    expect(reply.review.length).toBeLessThan(76);
   });
 
   it('reads back Google listening, which costs money, and not the captions it starts with', async () => {

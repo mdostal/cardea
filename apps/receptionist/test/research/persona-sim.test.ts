@@ -55,8 +55,8 @@ const fake = {
   async generate(req: LlmRequest<unknown>) {
     const screen = textOf(req, 'system_notice');
     const data = textOf(req, 'party');
-    const slug = questionNumber(screen, 'Short name for commands');
-    const brand = questionNumber(screen, 'Name callers hear');
+    const slug = questionNumber(screen, 'Short name');
+    const brand = questionNumber(screen, 'Business or personal name');
     // After "Set up now" the phone is preselected (PANT-3162), so the carrier's number choice is reached.
     const number = questionNumber(screen, 'Number$');
     const example = screen.match(EXAMPLE)?.[1];
@@ -74,16 +74,16 @@ const fake = {
           ...(brand ? [{ question: brand, value: 'Example Desk' }] : []),
           ...(number ? [{ question: number, value: 'Buy a new number' }] : []),
         ],
-        button: screen.includes('Phone provider') ? 'Skip for now' : 'Set up now',
-        notes: screen.includes('What kind of receptionist')
+        button: /^Phone$/m.test(screen) ? 'Skip for now' : 'Set up now',
+        notes: screen.includes('How much may it do on calls?')
           ? [{ kind: 'unclear_word', severity: 'blocker', text: NOISY }]
           : [],
       },
       {
         // The terminal names a question by its label only (PANT-2741): the prompt line starts with it.
-        typed: /^Short name for commands( \[[^\]]*\])?: $/m.test(screen)
+        typed: /^Short name( \[[^\]]*\])?: $/m.test(screen)
           ? 'example-desk'
-          : /^Name callers hear( \[[^\]]*\])?: $/m.test(screen)
+          : /^Business or personal name( \[[^\]]*\])?: $/m.test(screen)
             ? 'Example Desk'
             : '',
         notes: [],

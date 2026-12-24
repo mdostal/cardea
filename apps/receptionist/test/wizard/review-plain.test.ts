@@ -124,11 +124,17 @@ it('the review names no field by its key, and every key not set has its purpose 
   expect(review[2]).toContain('Enter keys only when asked, never in the browser or as part of a command');
 
   // Answers are grouped under the choice that asked them, by label.
-  for (const heading of ['Your receptionist', 'Phone provider', 'Where it runs', 'Integrations']) {
+  for (const heading of [
+    'Assistants and roles',
+    'The AI model',
+    'Phone',
+    'Where it runs',
+    'Calendar and other tools',
+  ]) {
     expect(review).toContain(heading);
   }
   expect(review).toContain('How it is built: the recommended set');
-  expect(review).toContain('Name callers hear: Example Studio');
+  expect(review).toContain('Business or personal name: Example Studio');
   expect(review).toContain('Conversation model: Google Gemini');
   expect(review.join('\n')).not.toMatch(/: (full|plivo|search_and_buy|this-machine|cloudflared)$/m);
 });

@@ -273,21 +273,21 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     'internal-call-centre': {
       label: 'Answer for a team',
-      about: 'Answers for a team from its own records; setup then asks which memory to use.',
+      about: 'Answers from the records your team already keeps.',
     },
   },
   'where.place': {
     'this-machine': {
       label: 'This machine',
-      about: 'Runs here, as now. It can start by itself when the machine does.',
+      about: 'It runs here, as now.',
     },
     'rent-server': {
       label: 'Rent a server for me',
-      about: 'Compare a monthly price and approve a new server at the terminal.',
+      about: 'You see the monthly price first, and approve it at the terminal.',
     },
     'own-server': {
       label: 'A server of yours',
-      about: 'A server you already log in to from here. You approve the move at the terminal first.',
+      about: 'One you already log in to from here. You approve the move at the terminal.',
     },
   },
   'where.region': {
@@ -311,8 +311,8 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'where.models': {
     hosted: {
-      label: 'Online, from a model provider (recommended)',
-      about: 'Fast enough for calls. You need a key from the provider; each call costs a little.',
+      label: 'Online, from an AI company (recommended)',
+      about: 'Fast enough for calls. You need a key from the company. Each call costs a little.',
     },
     local: {
       label: 'On your own computer or server',
@@ -395,18 +395,23 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     verified: { label: 'The caller is verified', about: 'Only callers who proved who they are.' },
   },
+  'answers.sources': {
+    faq: { label: 'Questions and answers', about: 'What people often ask, such as your opening hours.' },
+    offer: { label: 'What you offer', about: 'Your services and products, as you wrote them.' },
+    info: { label: 'General information', about: 'Anything else you made public, such as your address.' },
+  },
   'room_sound.choice': {
-    none: { label: 'No room sound', about: 'Keep the background silent.' },
+    none: { label: 'No sound', about: 'The background stays silent.' },
     home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
     coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
     traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
     music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
     office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
     call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
-    random: { label: 'Pick at random', about: 'Choose one of the sounds you selected for each call or meeting.' },
+    random: { label: 'Pick at random', about: 'A different one of these for each call or meeting.' },
   },
   'character.mode': {
-    none: { label: 'No character', about: 'A plain, neutral manner. You can add one later.' },
+    none: { label: 'No character', about: 'No picture. You can add one later.' },
     default: { label: 'Cardea’s plain character', about: 'The simple character that comes with Cardea.' },
     folder: { label: 'A character folder', about: 'A character you made, from a folder on this machine.' },
   },

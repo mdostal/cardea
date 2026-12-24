@@ -58,9 +58,9 @@ export function screeningBlock(answers: Answers, receptionistName: string): Reco
 /** Why the two steps' answers are not usable, in the operator's words, or `undefined`. */
 /** A refusal leads with the field's label; the answers key follows for answers files (PANT-3163). */
 function worded(field: string): string {
-  if (field.startsWith('forwardTargets')) return `What to call it (${FORWARD_LABEL_KEY})`;
-  if (field.startsWith('greeting')) return `Greeting (${GREETING_KEY})`;
-  return `Who should be put through (${FIT_CRITERIA_KEY})`;
+  if (field.startsWith('forwardTargets')) return `What the assistant calls it (${FORWARD_LABEL_KEY})`;
+  if (field.startsWith('greeting')) return `Your own greeting (${GREETING_KEY})`;
+  return `Who should reach you (${FIT_CRITERIA_KEY})`;
 }
 
 function problem(answers: Answers, fields: readonly string[]): string | undefined {
@@ -74,7 +74,7 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
     return mine
       .map((issue) =>
         issue.field.endsWith('e164')
-          ? `Number to forward to is ${issue.message} (${FORWARD_NUMBER_KEY}). ${numberFormatHint(homeCountry(answers))}`
+          ? `Number to ring is ${issue.message} (${FORWARD_NUMBER_KEY}). ${numberFormatHint(homeCountry(answers))}`
           : `${worded(issue.field)}: ${issue.message}.`,
       )
       .join(' ');
@@ -85,17 +85,16 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
 // list means as a choice, with urgent callers as an example, not as a warning (f36).
 export const SCREENING_STEP: CoreWizardStep = {
   id: SCREENING_STEP_ID,
-  title: 'Screening',
+  title: 'Who gets put through to you?',
   help: [
-    'The receptionist asks every caller for their name, their company and what the call is about.',
-    'Then say who should be put through to you, for example "a client with an active project;',
-    'someone with an urgent problem". Separate several with ";". Callers never hear this list.',
-    'Leave it empty if you would rather every caller leaves a message; you can add to it later.',
-    'Leave the greeting empty for the standard one, or write your own.',
+    'Every caller is asked for their name, their company and what the call is about.',
+    'Say who should reach you, for example "a client with an active project; someone with an urgent problem".',
+    'Put ";" between them. Callers never hear this list.',
+    'Leave it empty and every caller leaves a message.',
   ].join('\n'),
   fields: [
-    { name: FIT_CRITERIA_KEY, label: 'Who should be put through (separate with ";")', kind: 'text', required: false },
-    { name: GREETING_KEY, label: 'Greeting (empty: the standard one)', kind: 'text', required: false },
+    { name: FIT_CRITERIA_KEY, label: 'Who should reach you', kind: 'text', required: false },
+    { name: GREETING_KEY, label: 'Your own greeting (optional)', kind: 'text', required: false },
   ],
   check: (answers) => problem(answers, ['fitCriteria', 'greeting']),
 };
@@ -107,10 +106,10 @@ export function screeningWithBrain(): CoreWizardStep {
     ...SCREENING_STEP,
     help:
       SCREENING_STEP.help +
-      '\nA second model at the same provider can check notes while the receptionist talks. It receives the conversation and may cost extra. Leave blank to keep it off.',
+      '\nA second model from the same company can check your notes during a call. It gets the conversation and may cost extra. Leave it empty to keep it off.',
     fields: [
       ...SCREENING_STEP.fields,
-      { name: BRAIN_MODEL_KEY, label: 'Background model name', kind: 'text', required: false },
+      { name: BRAIN_MODEL_KEY, label: 'Name of the second model (optional)', kind: 'text', required: false },
     ],
     check: (answers) => {
       const model = text(answers[BRAIN_MODEL_KEY]);
@@ -127,19 +126,18 @@ export function screeningWithBrain(): CoreWizardStep {
 export function forwardTargetStep(country?: CountryCode, cost?: string): CoreWizardStep {
   return {
     id: FORWARD_TARGET_STEP_ID,
-    title: 'Where a fit caller is put through',
+    title: 'Which number should ring?',
     help: [
-      'The phone number a caller who fits is put through to, usually your own mobile, and what the',
-      `receptionist calls it ("the owner"). ${numberFormatHint(country)}`,
-      'Leave the number empty to take a message from every caller. If you do not answer, the caller is',
-      'asked for a message instead. Callers and the model never see the number.',
+      `Callers you want to talk to are put through here. This is usually your own mobile. ${numberFormatHint(country)}`,
+      'If you do not answer, the caller leaves a message. Callers and the AI model never see the number.',
+      'Leave it empty and every caller leaves a message.',
       ...(cost ? [cost] : []),
     ].join('\n'),
     fields: [
-      { name: FORWARD_NUMBER_KEY, label: 'Number to forward to (empty: messages only)', kind: 'text', required: false },
+      { name: FORWARD_NUMBER_KEY, label: 'Number to ring (optional)', kind: 'text', required: false },
       {
         name: FORWARD_LABEL_KEY,
-        label: 'What to call it',
+        label: 'What the assistant calls it',
         kind: 'text',
         required: false,
         default: DEFAULT_FORWARD_LABEL,

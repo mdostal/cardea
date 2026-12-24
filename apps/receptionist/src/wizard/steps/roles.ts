@@ -242,8 +242,9 @@ const list = (names: readonly string[]): string =>
 
 function assistantStep(n: number, answers: Answers, onFile?: RolesOnFile): CoreWizardStep {
   const stored = storedAssistants(onFile);
-  // A script that gives only the business name, as before, keeps the receptionist's own name (nothing is stored).
-  const mayBeEmpty = n === 1 && (stored.length > 0 || text(answers.brand) !== '');
+  // A script that gives only the business or short name, as before, keeps the receptionist's own name (nothing
+  // is stored).
+  const mayBeEmpty = n === 1 && (stored.length > 0 || text(answers.brand) !== '' || mainSlug(answers) !== '');
   const looks = onFile?.characters ?? [];
   const name = assistantKey(n, 'name');
   return {
