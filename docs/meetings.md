@@ -453,7 +453,7 @@ Each role has three protected settings (D41). Raising any of them needs a person
 | `research.depth` | `basic` (who they are: the company description), `deep` (every public finding, up to five) | `basic`; a sales role starts at `deep` |
 | `research.drive` | `true`, `false` | `false`; a sales role starts with `true` |
 
-The setup wizard asks all three in plain words for each role. Change them with `cardea settings set <slug> research.depth deep`. One meeting can override its role with `cardea meetings research <slug> <id> [--in-calls off|when_hosting|always] [--depth basic|deep] [--drive yes|no] [--clear]`. Lowering a setting (`off`, `basic`, `--drive no`) can be scripted with `--yes`. Raising one, or `--clear`, needs you to confirm at the terminal.
+Setup asks nothing about research, so it stays short: each role starts at its template's values (a sales role at `deep` with drive on, every other role at the defaults). Change them in Settings or with `cardea settings set <slug> research.depth deep`. One meeting can override its role with `cardea meetings research <slug> <id> [--in-calls off|when_hosting|always] [--depth basic|deep] [--drive yes|no] [--clear]`. Lowering a setting (`off`, `basic`, `--drive no`) can be scripted with `--yes`. Raising one, or `--clear`, needs you to confirm at the terminal.
 
 What reaches the conversation:
 

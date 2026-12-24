@@ -207,6 +207,17 @@ describe('PANT-3395 setup: assistants, then roles, then who does what', { timeou
     expect(review).toContain('assistant nora would answer both for people outside and for the team');
   });
 
+  it("asks nothing about research: each role takes its template's start (PANT-3342)", async () => {
+    const h = setupHome();
+    const made = await atTerminal(h, 'studio', THREE_ROLES, true);
+    expect(made.code).toBe(0);
+    expect(made.prompter.asked.filter((name) => name.startsWith('research.'))).toEqual([]);
+    expect((await h.settings('studio-sales')).research).toEqual({ depth: 'deep', drive: true });
+    // The defaults store nothing.
+    expect((await h.settings('studio')).research).toBeUndefined();
+    expect((await h.settings('studio-team')).research).toBeUndefined();
+  });
+
   it('a failure while the roles are paired takes all of them back', async () => {
     const h = setupHome();
     h.faults.arm('at-pairing', () => {
