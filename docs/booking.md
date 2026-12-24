@@ -25,7 +25,7 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
-| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. A meeting never sends a link. In `book` mode it books straight away only for a person who confirmed their own address in the meeting or is a verified inside person; every other time is held (D111). Change this at the terminal. |
+| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. A meeting never sends a link. In `book` mode it books straight away only for a person who confirmed their own address in the meeting or is a verified inside person; every other time is held (D113). Change this at the terminal. |
 | `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
 | `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 

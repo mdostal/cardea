@@ -914,7 +914,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             const cfg = bookingOf(doc);
             if (cfg.mode === 'off' || !cfg.event_type) return undefined;
             // Several people may speak: a meeting offers times only where hold_in_meetings is on, and the
-            // session books one straight away only under D111 (book mode, confirmed or verified person).
+            // session books one straight away only under D113 (book mode, confirmed or verified person).
             if (meeting !== undefined && !cfg.hold_in_meetings) return undefined;
             let adapter: BookingAdapter | undefined;
             try {
@@ -944,7 +944,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               ...(linkSender ? { linkSender } : {}),
               onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
               // In a meeting `book` mode books only for a confirmed or verified person; the session holds the
-              // rest (D111). `hold` stays hold.
+              // rest (D113). `hold` stays hold.
               settings: cfg,
               contact,
               now: () => clock.now(),

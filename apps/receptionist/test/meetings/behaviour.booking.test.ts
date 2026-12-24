@@ -25,7 +25,7 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
       create: async () => adapter,
     },
     settings: {
-      // Book mode books straight away once the email is confirmed (D111), so the held draft is tested on the default.
+      // Book mode books straight away once the email is confirmed (D113), so the held draft is tested on the default.
       ...(decision === 'disabled' ? { 'booking.mode': 'book' } : {}),
       'booking.event_type': 'google-secondary-30m',
       ...(enabled ? {} : { 'booking.hold_in_meetings': 'false' }),
@@ -88,7 +88,7 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
 });
 
 it.each(['confirmed', 'unconfirmed'] as const)(
-  'book straight away in a meeting (D111): %s email',
+  'book straight away in a meeting (D113): %s email',
   async (email) => {
     const { adapter, calls: all } = fakeGoogle();
     const events = () =>

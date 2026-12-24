@@ -66,7 +66,7 @@ export interface BookingSessionOptions {
   /**
    * In a meeting nothing is moved, and a held or booked time does not end the conversation. A time is
    * booked straight away only in `book` mode, and only for a person who confirmed their own address in
-   * this conversation or is a verified inside person; everything else is held (D111, PANT-3416).
+   * this conversation or is a verified inside person; everything else is held (D113, PANT-3416).
    */
   inMeeting?: boolean;
   onSignal?(signal: 'booked' | 'ask_again'): void;
@@ -452,7 +452,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
 
       // Held for the operator: in `hold` mode, over the daily limit, and without an address to book with.
       // In a meeting several people may speak: only someone who confirmed their own address here, or a
-      // verified inside person, gets a booking straight away (D111); anyone else's time is held.
+      // verified inside person, gets a booking straight away (D113); anyone else's time is held.
       const today = new Date(opts.now()).toISOString().slice(0, 10);
       const effectiveDailyLimit =
         adapter.dailyLimit !== undefined ? Math.min(settings.daily_limit, adapter.dailyLimit) : settings.daily_limit;
