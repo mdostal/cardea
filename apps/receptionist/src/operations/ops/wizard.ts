@@ -105,7 +105,7 @@ const stackRowOutput = z.strictObject({
   recommendedLabel: z.string(),
 });
 
-/** Where a step stands in its section (PANT-3161): "Phone provider · step 3 of 9". */
+/** Where a step stands in its section (PANT-3161): "Phone · step 3 of 9". */
 const sectionOutput = z.strictObject({ title: z.string(), step: z.number().int(), of: z.number().int() });
 
 const stepOutput = z.strictObject({

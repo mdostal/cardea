@@ -101,7 +101,6 @@ describe('a new receptionist', () => {
       'cardea talk front-desk',
       'cardea doctor',
       'cardea settings wizard front-desk',
-      'cardea receptionist list',
     ]);
     expect(screen.getByRole('button', { name: TALK_LABEL })).toBeTruthy();
 

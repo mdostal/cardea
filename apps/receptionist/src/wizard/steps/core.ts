@@ -172,7 +172,7 @@ export function setupGroup(capability: string): SetupChoice {
 
 /**
  * The integrations the checklist lists first (PANT-3161): a calendar, booking and email. Every other one
- * (translation, meeting notes, sales outreach, contact book) is under "More integrations", closed by default.
+ * (translation, meeting notes, sales outreach, contact book) is under "More tools", closed by default.
  */
 export const MAIN_INTEGRATIONS: readonly string[] = Object.freeze([CALENDAR_CAPABILITY, 'booking', 'email']);
 

@@ -48,7 +48,7 @@ export const openaiCompatibleLlm = llmDescriptor({
       help: [
         'Type the address of your model server. For Ollama on this computer, keep http://localhost:11434/v1.',
         'A server on another computer needs an address that starts with https.',
-        'It must speak the OpenAI format, with structured output (response_format json_schema). Ollama does.',
+        'Ollama works as it is. Another server must offer the same calls as OpenAI, with JSON schema replies.',
       ].join('\n'),
       fields: [{ name: 'baseUrl', label: 'Address of the model server', kind: 'text', required: true }],
       check: (answers) =>

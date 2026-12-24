@@ -206,7 +206,7 @@ export interface PlanStep {
   /** Set on a step a front end may draw as one table. */
   grid?: StepGrid;
   /**
-   * Where the step stands in its section (PANT-3161): "Phone provider · step 3 of 9". Counts the steps
+   * Where the step stands in its section (PANT-3161): "Phone · step 3 of 9". Counts the steps
    * the section shows with these answers; a step answered without a question is not counted.
    */
   section?: SectionProgress;

@@ -34,7 +34,7 @@ export interface StepFormProps {
   busy?: boolean;
 }
 
-/** Unwrap terminal prose while retaining paragraph and list boundaries. */
+/** Unwrap terminal prose; a line that ends a sentence stays a line of its own, as do paragraphs and lists. */
 function browserHelp(text: string, slug: string | boolean | undefined) {
   return text
     .replaceAll('`', '')
@@ -42,7 +42,7 @@ function browserHelp(text: string, slug: string | boolean | undefined) {
     .replace(/Press Enter for /gi, 'Choose ')
     .replace(/Press Enter to leave a line out/gi, 'Leave a line blank to omit it')
     .replace(/Press Enter to/gi, 'Choose No to')
-    .replace(/([^\n])\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
+    .replace(/([^\n.!?:])\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
 }
 
 export function StepForm({

@@ -249,7 +249,7 @@ export interface WizardStackRow {
   recommendedLabel: string;
 }
 
-/** Where a step stands in its section: "Phone provider · step 3 of 9". */
+/** Where a step stands in its section: "Phone · step 3 of 9". */
 export interface WizardSectionProgress {
   title: string;
   step: number;

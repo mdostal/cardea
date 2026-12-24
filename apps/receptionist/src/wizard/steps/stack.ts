@@ -2,7 +2,7 @@
 // under the receptionist. It comes after the four main choices, takes the recommended set when the
 // operator presses Enter or skips it, and asks each piece by hand on "choose each piece".
 //
-// Which section asks a piece. The voice runtime belongs to "Phone provider" and the model and memory
+// Which section asks a piece. The voice runtime belongs to "Phone", the model to "The AI model" and the memory
 // to "Where it runs" while those choices are set up: they are asked there, once, and listed here as
 // chosen there. Every other piece (speech to text, text to speech, embeddings, storage) belongs to
 // this choice. A piece whose own choice was skipped stays skipped under the recommended set, so
