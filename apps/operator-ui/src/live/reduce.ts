@@ -14,6 +14,7 @@ import type { UntrustedText } from '../api/operations';
 export const HANDLED_TYPES = [
   'session.started',
   'character.state',
+  'media.available',
   'turn.heard',
   'reply.spoken',
   'action.decided',
@@ -130,6 +131,8 @@ export interface SessionInfo {
 
 export interface SessionView {
   characterState?: string;
+  /** Whether a live copy of the character's meeting camera can be fetched now; null until the stream says. */
+  camera: boolean | null;
   session: SessionInfo;
   lines: Line[];
   decision: Decision | null;
@@ -195,6 +198,7 @@ function channelOf(event: StreamEvent): SessionInfo['channel'] {
 function emptyView(event: StreamEvent): SessionView {
   return {
     session: { id: event.sessionId, firstSeq: event.seq, startedAt: null, controls: [] },
+    camera: null,
     lines: [],
     decision: null,
     verdict: null,
@@ -221,6 +225,10 @@ function apply(view: SessionView, event: StreamEvent) {
   switch (event.type) {
     case 'character.state':
       if (typeof data.state === 'string') view.characterState = data.state;
+      break;
+    case 'media.available':
+      // Only whether there is a picture: the picture itself is never in the stream.
+      if (typeof data.camera === 'boolean' && view.outcome === null) view.camera = data.camera;
       break;
     case 'session.started': {
       view.session.startedAt = time(event.at);
@@ -361,6 +369,7 @@ function apply(view: SessionView, event: StreamEvent) {
       return;
     }
     case 'session.ended': {
+      view.camera = false;
       view.outcome = {
         outcome: str(data.outcome) ?? 'ended',
         why: str(data.why),
