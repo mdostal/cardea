@@ -42,6 +42,8 @@ const SETUP: NewMeeting = {
   attendees: [{ name: 'Alex Example', email: 'alex@example.com' }],
   setupLink: true,
 };
+/** Before SETUP's time: a request whose time has passed expires (PANT-3416). */
+const BEFORE = { time_zone: 'UTC', meet_link: true, now: () => Date.parse('2026-12-01T09:00:00.000Z') };
 
 describe('S16-11 the ways into a setup interview', () => {
   it('S16.110: a new install with only a model and a voice, "talk now" works', async () => {
@@ -89,7 +91,7 @@ describe('S16-11 the ways into a setup interview', () => {
     const { db, store } = await bookingDb();
     closers.push(() => db.close());
     const calendar = recordingCalendar();
-    const service = createBookingService(store, calendar.adapter);
+    const service = createBookingService(store, calendar.adapter, BEFORE);
 
     const made = await service.create({ ...SETUP, note: 'Mornings suit me best.' }, { mode: 'book' });
     expect(made.ok).toBe(true);
@@ -115,7 +117,7 @@ describe('S16-11 the ways into a setup interview', () => {
     const { db, store } = await bookingDb();
     closers.push(() => db.close());
     const calendar = recordingCalendar();
-    const service = createBookingService(store, calendar.adapter);
+    const service = createBookingService(store, calendar.adapter, BEFORE);
 
     expect((await service.create(SETUP, { mode: 'book' })).ok).toBe(true);
     const again = await service.create(
