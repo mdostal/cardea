@@ -183,8 +183,7 @@ function Overview() {
                   {sourceLabel(c.show.adapter)} · {dateLabel(c.show.imported_at)}
                 </p>
                 <p>
-                  Worn by:{' '}
-                  {wearers.length === 0 ? 'nobody' : wearers.map((a) => a.name?.text ?? a.slug).join(', ')}
+                  Worn by: {wearers.length === 0 ? 'nobody' : wearers.map((a) => a.name?.text ?? a.slug).join(', ')}
                 </p>
                 <Consent show={c.show} untrusted={c.untrusted} />
               </article>
@@ -260,20 +259,21 @@ function CharacterPage({ slug }: { slug: string }) {
     const controller = new AbortController();
     const { signal } = controller;
     async function load() {
-      const [shown, images, listed] = await Promise.all([
+      // Each part shows on its own: a page without its sheet still has its expressions and editor.
+      const [shown, images, listed] = await Promise.allSettled([
         client.call('character.show', { slug }, { signal }),
         client.call('character.gallery', { slug }, { signal }),
         client.call('assistants.list', {}, { signal }),
       ]);
       if (signal.aborted) return;
-      if (shown.kind === 'done') setShow({ data: shown.data, untrusted: shown.untrusted });
-      if (images.kind === 'done') setGallery(images.data);
-      if (listed.kind === 'done')
-        setWearers(assistantRows(listed.data, listed.untrusted).filter((a) => a.characterOf === slug));
+      if (shown.status === 'fulfilled' && shown.value.kind === 'done')
+        setShow({ data: shown.value.data, untrusted: shown.value.untrusted });
+      if (images.status === 'fulfilled' && images.value.kind === 'done') setGallery(images.value.data);
+      if (listed.status === 'fulfilled' && listed.value.kind === 'done')
+        setWearers(assistantRows(listed.value.data, listed.value.untrusted).filter((a) => a.characterOf === slug));
+      if ([shown, images, listed].some((part) => part.status === 'rejected')) setProblem(true);
     }
-    load().catch(() => {
-      if (!signal.aborted) setProblem(true);
-    });
+    void load();
     return () => controller.abort();
   }, [client, slug]);
   const name = show ? textAt(show.untrusted, 'name', show.data.name) : undefined;
@@ -303,10 +303,7 @@ function Expressions({ slug, gallery }: { slug: string; gallery: Gallery }) {
   const states = gallery.states;
   useEffect(() => {
     if (current === undefined) return;
-    const timer = setTimeout(
-      () => setCurrent(current + 1 < states.length ? current + 1 : undefined),
-      STATE_STEP_MS,
-    );
+    const timer = setTimeout(() => setCurrent(current + 1 < states.length ? current + 1 : undefined), STATE_STEP_MS);
     return () => clearTimeout(timer);
   }, [current, states.length]);
   const playing = current !== undefined ? states[current] : undefined;
@@ -329,7 +326,7 @@ function Expressions({ slug, gallery }: { slug: string; gallery: Gallery }) {
           >
             <h3>{row.state}</h3>
             <Still slug={slug} image={row.image} alt={row.state} />
-            {row.fallback && <span className="muted">Uses idle</span>}
+            {row.fallback && <span className="muted">Shown with the idle image</span>}
           </li>
         ))}
       </ol>
@@ -356,9 +353,7 @@ function Details({
   return (
     <section className="stack" aria-label="Personality and look">
       <h2>Personality</h2>
-      {lines.length === 0 && wearers.every((a) => !a.tone && !a.bio) && (
-        <p className="muted">No personality text.</p>
-      )}
+      {lines.length === 0 && wearers.every((a) => !a.tone && !a.bio) && <p className="muted">No personality text.</p>}
       {lines.map(({ field, text }) => (
         <UntrustedText key={field} {...text} label={`Character ${field}, untrusted data`} />
       ))}

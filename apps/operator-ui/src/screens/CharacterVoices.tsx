@@ -57,7 +57,9 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
     if (!list) return;
     const text = line.trim();
     if (text.length > MAX_LINE) {
-      setProblem(`The line is ${text.length} characters; a sample says at most ${MAX_LINE}. Shorten it and play again.`);
+      setProblem(
+        `The line is ${text.length} characters; a sample says at most ${MAX_LINE}. Shorten it and play again.`,
+      );
       return;
     }
     setBusy(voice);
