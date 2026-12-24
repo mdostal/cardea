@@ -178,6 +178,20 @@ export const EVENT_SCHEMAS = {
     data: z.strictObject({ camera: z.boolean(), room: z.boolean(), voice: z.boolean() }),
     untrusted: untrusted({}),
   },
+  /**
+   * A person allowed their own video into the room picture (s20-guest-allow), by typing or saying the one
+   * allow phrase. Who is the name the meeting showed, untrusted; the participant id stays in the joiner.
+   * It carries no picture.
+   */
+  'room.allowed': {
+    data: z.strictObject({ by: z.enum(['chat', 'voice']) }),
+    untrusted: untrusted({ name: untrustedSchema('party') }),
+  },
+  /** Their video is no longer allowed: they asked to stop, by chat or voice, or they left the meeting. */
+  'room.stopped': {
+    data: z.strictObject({ by: z.enum(['chat', 'voice', 'left']) }),
+    untrusted: untrusted({ name: untrustedSchema('party') }),
+  },
   'session.started': {
     data: z.strictObject({
       contactId: eventId(),

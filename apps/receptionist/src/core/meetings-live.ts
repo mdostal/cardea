@@ -15,7 +15,7 @@ import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
-import { forwardReports, runtimeEventSink } from '../events/index.js';
+import { emitSafely, forwardReports, runtimeEventSink } from '../events/index.js';
 import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -628,6 +628,16 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       forwards: forwardReports(live.bus),
       onLeaving: (_id, reason) => {
         leaveReason = reason;
+      },
+      // Who allowed their own video into the room picture, on the stream and stored with the call; no picture.
+      onRoomAllow: (sessionId, change) => {
+        const session = live.bus.session(sessionId);
+        if (!session) return;
+        const untrusted = { name: untrustedText(change.name, 'party') };
+        if (change.kind === 'allowed' && change.by !== 'left')
+          emitSafely(live.bus, { ...session, type: 'room.allowed', data: { by: change.by }, untrusted });
+        else if (change.kind === 'stopped')
+          emitSafely(live.bus, { ...session, type: 'room.stopped', data: { by: change.by }, untrusted });
       },
       onText: (_id, media) => {
         const held = runs.get(id);

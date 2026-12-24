@@ -174,6 +174,26 @@ export function meetingOperatorAskedLine(answersFor: string): string {
   return `I have asked ${answersFor} to join this meeting. Please wait a moment.`;
 }
 
+/**
+ * Said once after the opening line and posted in the chat when the seat takes room pictures (s20-guest-allow,
+ * decision 4): a fixed, reviewed sentence, never written by a model.
+ */
+export function roomPictureAskLine(answersFor: string): string {
+  return `${answersFor} sees only the video of people who allow it. To allow yours, say or type "show my video". To stop, say or type "stop showing me".`;
+}
+
+/** The longest name a confirmation repeats. */
+const ROOM_NAME_MAX = 60;
+
+/**
+ * Confirms that a person allowed their own video, aloud when they said it and in the chat. `name` is the name
+ * the meeting showed: untrusted, cut short and stripped of control characters, said as a name and nothing else.
+ */
+export function roomPictureAllowedLine(name: string, answersFor: string): string {
+  const shown = Array.from(name.replace(/[\p{C}"]/gu, '').trim()).slice(0, ROOM_NAME_MAX).join('');
+  return `${shown ? `${shown}, your` : 'Your'} video is now shown to ${answersFor}. Say or type "stop showing me" at any time to stop.`;
+}
+
 /** Said when the operator could not be reached: the meeting can still leave a message. */
 export function meetingForwardFailedLine(answersFor: string): string {
   return `Sorry, I could not reach ${answersFor} to join this meeting. I can take a message instead. What would you like me to pass on?`;
