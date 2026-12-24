@@ -52,6 +52,8 @@ export interface BookingSessionSettings {
   daily_limit: number;
   notice_hours?: number;
   time_zone: string;
+  /** Whether a booking made here asks the provider for a video link; absent leaves it to the provider. */
+  meet_link?: boolean;
 }
 
 export interface OfferedOption {
@@ -61,7 +63,11 @@ export interface OfferedOption {
 }
 
 export interface BookingSessionOptions {
-  /** In a meeting nothing is moved, and a held or booked time does not end the conversation. */
+  /**
+   * In a meeting nothing is moved, and a held or booked time does not end the conversation. A time is
+   * booked straight away only in `book` mode, and only for a person who confirmed their own address in
+   * this conversation or is a verified inside person; everything else is held (D111, PANT-3416).
+   */
   inMeeting?: boolean;
   onSignal?(signal: 'booked' | 'ask_again'): void;
   adapter: BookingAdapter;
@@ -159,6 +165,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   /** Read back to the caller, who has not answered yet. */
   let readBack: string | undefined;
   let confirmed = opts.confirmedEmail;
+  /** The person said yes to their own address read back in this conversation. */
+  let confirmedHere = false;
   const refused = new Set<string>();
   /** The times taken in this conversation: never offered in it again. */
   const taken = new Set<number>();
@@ -249,8 +257,10 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       if (readBack !== undefined) {
         const answer = yesOrNo(line);
         if (answer === undefined) return;
-        if (answer === 'yes') confirmed = readBack;
-        else refused.add(readBack);
+        if (answer === 'yes') {
+          confirmed = readBack;
+          confirmedHere = true;
+        } else refused.add(readBack);
         readBack = undefined;
         return;
       }
@@ -441,11 +451,15 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       const held = { say: `${formatHeldLine(chosen.slot.start, displayTimeZone)}${andThen}`, end: !stays };
 
       // Held for the operator: in `hold` mode, over the daily limit, and without an address to book with.
+      // In a meeting several people may speak: only someone who confirmed their own address here, or a
+      // verified inside person, gets a booking straight away (D111); anyone else's time is held.
       const today = new Date(opts.now()).toISOString().slice(0, 10);
       const effectiveDailyLimit =
         adapter.dailyLimit !== undefined ? Math.min(settings.daily_limit, adapter.dailyLimit) : settings.daily_limit;
+      const meetingMayBook = !stays || confirmedHere || contact.assurance === 'verified';
       if (
         settings.mode === 'hold' ||
+        !meetingMayBook ||
         email.address === undefined ||
         (await store.countBookedOnDay(today)) >= effectiveDailyLimit
       ) {
@@ -468,11 +482,13 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
               timeZone: displayTimeZone,
             },
             ...(record.note ? { note: record.note } : {}),
+            ...(settings.meet_link === undefined ? {} : { meetingLink: settings.meet_link }),
             reference: id,
           },
           AbortSignal.timeout(10_000),
         );
-        await store.finishBooking(id, booked.bookingId);
+        // The video link is kept with the booking so the app shows it (PANT-3416).
+        await store.finishBooking(id, booked.bookingId, undefined, booked.meetingUrl);
         opts.onSignal?.('booked');
         settled(chosen.slot);
         return { say: `${formatBookedLine(booked.start, displayTimeZone)}${andThen}`, end: !stays };

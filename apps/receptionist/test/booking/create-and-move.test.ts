@@ -14,6 +14,9 @@ import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 import { calendlyBookingAdapter, fakeCalendlyBooking } from '../support/fake-calendly-booking.js';
 
+// The times here are fixed in December 2026; the service expires a request against this clock (PANT-3416).
+const BEFORE_THE_TIMES = { time_zone: 'UTC', meet_link: true, now: () => Date.parse('2026-12-14T10:00:00.000Z') };
+
 const MEETING: NewMeeting = {
   title: 'Planning',
   start: '2026-12-15T10:00:00.000Z',
@@ -43,7 +46,7 @@ describe('PANT-2718 booking.create and booking.reschedule', () => {
     closers.push(() => server.close());
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const service = createBookingService(store, calcomBookingAdapter(server));
+    const service = createBookingService(store, calcomBookingAdapter(server), BEFORE_THE_TIMES);
 
     const held = await service.create(MEETING);
     expect(held.ok).toBe(true);
@@ -71,7 +74,7 @@ describe('PANT-2718 booking.create and booking.reschedule', () => {
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
     const adapter = calcomBookingAdapter(server);
-    const service = createBookingService(store, adapter);
+    const service = createBookingService(store, adapter, BEFORE_THE_TIMES);
 
     const booked = await service.create(MEETING, { mode: 'book' });
     expect(booked.ok && booked.booking.state).toBe('booked');
@@ -90,7 +93,7 @@ describe('PANT-2718 booking.create and booking.reschedule', () => {
     closers.push(() => server.close());
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const service = createBookingService(store, calcomBookingAdapter(server));
+    const service = createBookingService(store, calcomBookingAdapter(server), BEFORE_THE_TIMES);
 
     const booked = await service.create(MEETING, { mode: 'book' });
     if (!booked.ok) throw new Error(booked.reason);
@@ -121,7 +124,7 @@ describe('PANT-2718 booking.create and booking.reschedule', () => {
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
     const adapter = calendlyBookingAdapter(server, { now: () => Date.parse('2026-12-14T08:00:00.000Z') });
-    const service = createBookingService(store, adapter);
+    const service = createBookingService(store, adapter, BEFORE_THE_TIMES);
     const eventTypeId = `${server.url}/event_types/et_intro_30m`;
 
     const booked = await service.create({ ...MEETING, eventTypeId }, { mode: 'book' });

@@ -7,6 +7,9 @@ import { bookingOf } from '../../src/settings/schema.js';
 import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 
+// The times here are fixed in December 2026; the service expires a request against this clock (PANT-3416).
+const BEFORE_THE_TIMES = { time_zone: 'UTC', meet_link: true, now: () => Date.parse('2026-12-14T10:00:00.000Z') };
+
 describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
   const closers: Array<() => Promise<void>> = [];
 
@@ -31,7 +34,7 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
     const adapter = calcomBookingAdapter(server);
-    const service = createBookingService(store, adapter);
+    const service = createBookingService(store, adapter, BEFORE_THE_TIMES);
 
     // Caller 1 picks slot-1 in hold mode -> creates request, books nothing yet.
     const session1 = createBookingSession({
@@ -120,7 +123,7 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
     const adapter = calcomBookingAdapter(server);
-    const service = createBookingService(store, adapter);
+    const service = createBookingService(store, adapter, BEFORE_THE_TIMES);
 
     const req1 = await store.create({
       contactId: 'ct_test_001',

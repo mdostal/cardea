@@ -35,7 +35,7 @@ export function formatBookedLine(isoUtc: string, timeZone: string): string {
 
 /** Fixed text when a slot has been requested for operator approval (`booking.mode: hold`). */
 export function formatHeldLine(isoUtc: string, timeZone: string): string {
-  return `I have requested ${formatSlotTime(isoUtc, timeZone)}, ${spokenZone(timeZone)}. It is not final until it has been confirmed.`;
+  return `I have requested ${formatSlotTime(isoUtc, timeZone)}, ${spokenZone(timeZone)}. That is a request, not a booking: it waits for a yes, and the invitation goes out once it is approved.`;
 }
 
 /** Fixed text when the chosen slot was taken meanwhile, offering up to two other times. */
