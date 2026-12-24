@@ -722,6 +722,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
     // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
     notify: async (slug, text) => notices?.tell(slug, text),
+    // Cover for me's ask (s19-ask-first): a push of kind cover carries the meeting id only (D77, D92).
+    push: async (slug, id) => pushing?.notifier.notify('cover', id, slug),
+    coverLink: (_slug, id) =>
+      operatorUrl === undefined ? undefined : `${operatorUrl.replace(/\/$/, '')}/ui/live/${encodeURIComponent(id)}`,
     readiness: readinessWith(mechanism),
     async harvest(slug, id) {
       const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {

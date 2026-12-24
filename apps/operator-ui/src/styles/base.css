@@ -1230,6 +1230,13 @@ textarea.field {
   margin-top: var(--space-2);
 }
 
+.meeting-cover-ask {
+  border: 0;
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  min-width: 0;
+}
+
 .meeting-actions .btn {
   padding: var(--space-2) var(--space-4);
 }
