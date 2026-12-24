@@ -25,6 +25,7 @@ import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
+import { channelName, outcomeWords, recordingWords } from '../records/plain';
 import { recordingOffset, usePlayback } from '../records/Playback';
 import {
   counterLabel,
@@ -232,7 +233,7 @@ export function CallDetail({ id }: { id: string }) {
     <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>
       {back}
       <h1 id="screen-title">
-        Call {shortId(call.id)}{' '}
+        {channelName(call)}{' '}
         <span className="small muted">
           <time dateTime={call.started_at}>{when(call.started_at)}</time> {duration(call.started_at, call.ended_at)}
         </span>
@@ -248,30 +249,12 @@ export function CallDetail({ id }: { id: string }) {
         </section>
       ) : null}
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
-        <h2>Outcome: {outcome.title.toLowerCase()}</h2>
-        {outcome.detail ? <p className="detail">{outcome.detail}</p> : null}
+        <h2>{outcomeWords(call.outcome)}</h2>
+        {outcome.detail && call.outcome.kind !== 'ended' ? <p className="detail">{outcome.detail}</p> : null}
       </section>
       <dl className="call-facts">
-        <dt>Channel</dt>
-        <dd>{call.channel_id}</dd>
-        <dt>Runtime</dt>
-        <dd>{call.runtime_id}</dd>
-        <dt>Model</dt>
-        <dd>{call.model_id}</dd>
-        {record ? (
-          <>
-            <dt>Rules</dt>
-            <dd title={record.rules_hash}>{shortHash(record.rules_hash)}</dd>
-            {Object.entries(record.counters).map(([name, value]) => (
-              <div key={name} className="counter">
-                <dt>{counterLabel(name)}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </>
-        ) : null}
         <dt>Recording</dt>
-        <dd>{call.recording_state}</dd>
+        <dd>{recordingWords(call.recording_state)}</dd>
         {call.vouched_by === 'terminal' ? (
           <>
             <dt>Vouched by</dt>
@@ -279,6 +262,36 @@ export function CallDetail({ id }: { id: string }) {
           </>
         ) : null}
       </dl>
+      {/* Ids, the model and the rules hash: for a developer, closed until someone opens it (PANT-3419). */}
+      <details className="technical" data-testid="technical-details">
+        <summary>Technical details</summary>
+        <dl className="call-facts">
+          <dt>Call</dt>
+          <dd>{shortId(call.id)}</dd>
+          <dt>Outcome code</dt>
+          <dd>{outcome.title.toLowerCase()}</dd>
+          <dt>Channel</dt>
+          <dd>{call.channel_id}</dd>
+          <dt>Runtime</dt>
+          <dd>{call.runtime_id}</dd>
+          <dt>Model</dt>
+          <dd>{call.model_id}</dd>
+          {record ? (
+            <>
+              <dt>Rules</dt>
+              <dd title={record.rules_hash}>{shortHash(record.rules_hash)}</dd>
+              {Object.entries(record.counters).map(([name, value]) => (
+                <div key={name} className="counter">
+                  <dt>{counterLabel(name)}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </>
+          ) : null}
+          <dt>Recording state</dt>
+          <dd>{call.recording_state}</dd>
+        </dl>
+      </details>
       {slug ? <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} /> : null}
       {!withheld && slug ? <NotesPanel key={`notes:${slug}:${id}`} slug={slug} id={id} /> : null}
       {!withheld && slug ? <CallScorePanel key={`score:${slug}:${id}`} slug={slug} id={id} /> : null}

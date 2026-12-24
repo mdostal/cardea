@@ -14,6 +14,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
+import { channelName } from '../records/plain';
 import { when } from '../records/text';
 import { ManualSend, replyText } from './LinkedIn';
 
@@ -215,7 +216,7 @@ export function WaitingReplies() {
             {loaded.replies.map((item) => (
               <li key={item.id} className={selectedId === item.id ? 'record-item selected' : 'record-item'}>
                 <button type="button" className="record-link" onClick={() => setSelectedId(item.id)}>
-                  <span className="record-title">{item.channel_id}</span>
+                  <span className="record-title">{channelName({ channel_id: item.channel_id, path: null })}</span>
                   <span className="record-meta">{when(item.created_at)}</span>
                   <span className="record-preview">{item.edited_text ?? item.draft_text}</span>
                 </button>
@@ -225,10 +226,14 @@ export function WaitingReplies() {
 
           {detail && (
             <section className="reply-detail" aria-label="Selected held reply">
-              <h2>
-                {detail.reply.channel_id} — {detail.reply.id}
-              </h2>
+              <h2>Reply on {channelName({ channel_id: detail.reply.channel_id, path: null })}</h2>
               <p className="muted">Expires {when(detail.reply.expires_at)}</p>
+              <details className="technical">
+                <summary>Technical details</summary>
+                <p className="small muted">
+                  Channel {detail.reply.channel_id} · reply {detail.reply.id}
+                </p>
+              </details>
 
               <h3>Conversation</h3>
               {detail.conversation.length === 0 ? (

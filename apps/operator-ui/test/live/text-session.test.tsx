@@ -45,7 +45,7 @@ describe('a text conversation in the operator UI (C4.100)', () => {
     const user = userEvent.setup();
     const { server, services, ref, container } = renderLiveCall({ events: SESSION });
     expect(container.querySelector('.live-meta')?.textContent).toBe(
-      `call ${CALL} · message on channel.slack · monitor ok`,
+      `call ${CALL} · Slack · monitor ok`,
     );
 
     // What they wrote, and the name their account shows, are text.
@@ -77,11 +77,11 @@ describe('a text conversation in the operator UI (C4.100)', () => {
     const services = fakeServices({ client });
     const { container } = renderScreen(<Calls now={() => NOW} />, { services, path: '/calls' });
     await waitFor(() => expect(container.querySelector('[data-call="c-0001"]')).toBeTruthy());
-    expect(container.querySelector('[data-call="c-0001"]')?.textContent).toContain('channel.telegram');
+    expect(container.querySelector('[data-call="c-0001"]')?.textContent).toContain('Telegram');
 
     push(services, SESSION);
     const live = container.querySelector(`[data-live="${CALL}"]`);
-    expect(live?.textContent).toContain('message on channel.slack');
+    expect(live?.textContent).toContain('Slack');
     expect(live?.textContent).toContain('<i>Riley</i>');
     expect(container.querySelectorAll('.call-row i')).toHaveLength(0);
   });
