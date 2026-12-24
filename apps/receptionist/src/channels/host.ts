@@ -106,6 +106,7 @@ export interface ConversationHostDeps {
   llm(): Promise<LlmAdapter>;
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
+  recordSummary?: import('../calls/finish.js').FinishDeps['recordSummary'];
   /**
    * The background brain as stored now (PANT-2904): its model and budget, or undefined while it is
    * off. Read once per conversation. Not used on a speech-to-speech path, which has no turn loop.
@@ -546,6 +547,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
           finish: {
             summary: { llm: summaryLlm },
+            ...(deps.recordSummary && { recordSummary: deps.recordSummary }),
             sink: deps.outcomeSink,
             newMessageId: deps.newId,
             now: () => new Date(deps.clock.now()).toISOString(),
