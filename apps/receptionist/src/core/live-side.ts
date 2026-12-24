@@ -11,6 +11,7 @@ import type { Pairing } from '../channels/pairing.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import type { LiveJournal } from '../events/journal.js';
 import { createLiveCalls } from '../events/live-calls.js';
+import type { LiveMedia } from '../live-media/index.js';
 import type { OperationServices, RecordingAccess } from '../operations/types.js';
 import type { HandoverPush } from '../push/service.js';
 import { RecordingStartError } from '../recording/index.js';
@@ -48,12 +49,14 @@ export interface LiveSide {
   pairing?(slug: Slug): Pairing;
   /** The handover push of a receptionist (s12-push); absent, a decided forward goes ahead as before. */
   handover?(slug: Slug): HandoverPush | undefined;
+  /** The live pictures of this process's conversations, in memory (s20-camera-mirror). */
+  readonly media?: LiveMedia;
 }
 
 export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover'>>;
 
 export function createLiveSide(
-  deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover'>,
+  deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'media'>,
 ): LiveSide & {
   readonly services: LiveServices;
   /** The channels that hold calls of this receptionist, and of no other (D10). */
@@ -129,6 +132,9 @@ export function createLiveSide(
         };
       },
     },
-    close: () => calls.close(),
+    close: () => {
+      calls.close();
+      deps.media?.dispose();
+    },
   };
 }
