@@ -61,8 +61,7 @@ export interface CoverAskDeps {
 }
 
 export type CoverAnswerResult =
-  | { ok: true; phase: CoverPhase; startsAt: number; waitsLeft: number }
-  | { ok: false; reason: string };
+  { ok: true; phase: CoverPhase; startsAt: number; waitsLeft: number } | { ok: false; reason: string };
 
 export interface CoverStatus {
   phase: CoverPhase;
@@ -142,15 +141,23 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
     if (!open()) return;
     if (timer !== undefined) clock.clearTimeout(timer);
     timer = undefined;
-    if (said === 'wait') return notes('said_wait');
+    if (said === 'wait') {
+      notes('said_wait');
+      return;
+    }
     // Never alone: nothing is asked and nothing starts until somebody else is there.
     if (waiting === 0) return;
-    if (said === 'late') return start('said_late');
-    if (startWhenSomebody) return start('start_now');
+    if (said === 'late' || startWhenSomebody) {
+      start(said === 'late' ? 'said_late' : 'start_now');
+      return;
+    }
     const now = clock.now();
     // Somebody came after the start was due and was never asked: ask now, start 2 minutes later.
     if (now >= startsAt && askedFor !== startsAt) startsAt = now + COVER_ASK_LEAD_MS;
-    if (now >= startsAt) return start('no_answer');
+    if (now >= startsAt) {
+      start('no_answer');
+      return;
+    }
     if (now >= askAt() && askedFor !== startsAt) {
       askedFor = startsAt;
       phase = 'asked';
@@ -187,7 +194,10 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
           return answered();
         case 'wait_5':
           if (waits >= COVER_WAITS_MAX)
-            return { ok: false, reason: `It has already waited ${COVER_WAITS_MAX} times; start now, notes only or cancel.` };
+            return {
+              ok: false,
+              reason: `It has already waited ${COVER_WAITS_MAX} times; start now, notes only or cancel.`,
+            };
           waits += 1;
           startsAt += COVER_WAIT_MS;
           phase = 'waiting';

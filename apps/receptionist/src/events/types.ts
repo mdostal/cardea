@@ -683,7 +683,10 @@ export const MeetingCoverEventSchema = z.strictObject({
     /** When it stands in if nothing changes, in ms since the epoch. */
     startsAtMs: count(),
     waitsLeft: count().max(3),
-    offers: z.array(z.enum(['start_now', 'wait_5', 'notes_only', 'cancel'])).max(4).optional(),
+    offers: z
+      .array(z.enum(['start_now', 'wait_5', 'notes_only', 'cancel']))
+      .max(4)
+      .optional(),
     answer: z.enum(COVER_EVENT_ANSWERS).optional(),
     why: z.enum(COVER_EVENT_WHYS).optional(),
   }),
