@@ -76,7 +76,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "character.import",
-          "when": "always",
+          "when": "onto a receptionist (--slug) or from a local folder",
         },
         {
           "operation": "character.place",

@@ -40,7 +40,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'character.flayr.unlink': 'request',
   // "Add from Flayr" (s20-flayr-pick-import): the linked account's characters and their stills, then importing
   // one into the library, a confirmed change (decision 6). A browser imports from Flayr only (`browserRefusal`).
-  // Refreshing only asks; a character an assistant wears is refreshed at the terminal (`terminalOnlyWhen`).
+  // A refresh shows its changes first and then only asks; a character an assistant wears is refreshed at the
+  // terminal (`terminalOnlyWhen`).
+  'character.flayr.changes': 'run',
   'character.flayr.list': 'run',
   'character.flayr.still': 'run',
   'character.import': 'run',
