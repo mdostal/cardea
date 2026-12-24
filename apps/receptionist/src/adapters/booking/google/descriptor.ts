@@ -17,6 +17,7 @@ import {
 } from '../../calendar/google/secondary-calendar.js';
 import { GOOGLE_CONCIERGE_SCOPE, isClientId } from '../../calendar/google/settings.js';
 import type { GoogleLimits } from '../../calendar/google/tokens.js';
+import { googleClientGuide } from '../../provider-guides.js';
 import {
   BOOKING_GOOGLE_ACCOUNT_FIELD,
   BOOKING_GOOGLE_CALENDAR_FIELD,
@@ -136,6 +137,11 @@ export function bookingGoogleDescriptor(options: GoogleBookingOptions = {}): Ada
     settingsVersion: 1,
     settingsSchema: BookingGoogleSettingsSchema,
     secrets: SECRETS,
+    guide: googleClientGuide({
+      api: 'Google Calendar API',
+      secretField: BOOKING_GOOGLE_CLIENT_SECRET,
+      clientField: BOOKING_GOOGLE_CLIENT_FIELD,
+    }),
     wizardSteps: [ACCOUNT_STEP],
     async doctor(ctx) {
       const held = await Promise.all(SECRETS.map(({ name }) => ctx.hasSecret(name)));

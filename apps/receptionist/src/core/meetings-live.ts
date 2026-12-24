@@ -10,6 +10,7 @@ import { type ConversationLimits, firstNumberLimits, type Registry } from '@card
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
+import { readMeetingAssistant } from '../assistants/meeting.js';
 import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -163,6 +164,7 @@ interface Opened {
   meetings: MeetingStore;
   document: SettingsDocument;
   settings: MeetingSettings;
+  assistant: string | undefined;
   receptionistName: string;
   /** The name the meeting shows, as written: the assistant's, or `meetings.display_name` (PANT-3338). */
   displayName?: string;
@@ -328,7 +330,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   };
 
   /** Opens what a meeting needs, or refuses with everything closed again. */
-  const openFor = async (slug: Slug): Promise<Opened> => {
+  const openFor = async (slug: Slug, invitationId?: string): Promise<Opened> => {
     const runtime = deps.runtime();
     const row = await runtime.access.receptionist(slug);
     if (row === undefined) throw new MeetingRefusal(`No receptionist ${slug}; see cardea receptionist list.`);
@@ -358,7 +360,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         });
       // In a meeting the receptionist goes by its character's name when it has one (PANT-2801). A role paired
       // with an assistant goes by the assistant's name and shows the assistant's meeting name (PANT-3338).
-      const paired = await pairedPresence(home, slug);
+      const assistant = invitationId === undefined ? undefined : await readMeetingAssistant(store, invitationId);
+      const paired = await pairedPresence(home, slug, assistant);
       const { receptionistName, displayName } = meetingNamesOf(paired, () => ({
         receptionistName: meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
           answersFor: row.brand,
@@ -374,6 +377,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         meetings: createMeetingStore(store, () => clock.now()),
         document,
         settings,
+        assistant,
         receptionistName,
         ...(displayName === undefined ? {} : { displayName }),
         answersFor: row.brand,
@@ -452,7 +456,19 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   /** Walks into a stored meeting; resolves with its first state, and the run goes on. */
   const enter = async (
     slug: Slug,
-    { store, meetings, document, settings, receptionistName, displayName, answersFor, salt, joiners, opened }: Opened,
+    {
+      store,
+      meetings,
+      document,
+      settings,
+      assistant,
+      receptionistName,
+      displayName,
+      answersFor,
+      salt,
+      joiners,
+      opened,
+    }: Opened,
     { id, source, target, expected, invitation, intake }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
@@ -533,6 +549,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 return voice.ok ? voice.adapterId : undefined;
               }),
             runtimeAudioRecording: recorder !== undefined,
+            // The assistant the operator named for this meeting (PANT-3337, D108); never the invitation's text.
+            ...(assistant === undefined ? {} : { assistant }),
             meeting: {
               offers: (tool, on) => {
                 if (on) offers.add(tool);
@@ -720,7 +738,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     try {
       if (closing !== undefined) throw new MeetingRefusal('The service is stopping.');
       await assertInstallCapacity();
-      from = await openFor(slug);
+      from = await openFor(slug, id);
       giveBack = await claimSeat(from.joiners);
       await enter(slug, from, {
         id,

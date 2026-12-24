@@ -1,4 +1,5 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
+import { sinchGuide } from '../../provider-guides.js';
 import { NUMBER_STEP, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { sinchNumbers } from './adapter.js';
 
@@ -21,6 +22,7 @@ export const numbersSinch: AdapterDescriptor<'numbers'> = {
   settingsVersion: 1,
   settingsSchema: TwilioNumbersSettingsSchema,
   secrets: fields.map(({ name, label }) => ({ name, purpose: label, required: true, receptionistOnly: true })),
+  guide: sinchGuide,
   wizardSteps: [
     {
       id: 'account',

@@ -277,6 +277,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       ['incoming-calls', 'basic'],
       ['full', 'responding'],
       ['internal-call-centre', 'responding'],
+      ['cautious-screener', 'basic'],
     ]);
 
     const centre = buildWizardPlan(registry, preset('internal-call-centre'), {

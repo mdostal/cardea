@@ -13,6 +13,7 @@ import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, WizardStep
 import { z } from 'zod';
 import { binaryPath } from '../../../tunnel/binary.js';
 import type { CloudflaredPins } from '../../../tunnel/pins.js';
+import { openaiKeyGuide } from '../../provider-guides.js';
 import { liveKitPhone, type PhoneRooms } from './phone.js';
 import { LIVEKIT_SERVER_PINS } from './pins.js';
 import { createLiveKitRuntime, LIVEKIT_RUNTIME_ID, type RoomControl } from './runtime.js';
@@ -229,6 +230,7 @@ export function livekitRuntimeDescriptor(opts: LiveKitDescriptorOptions = {}): A
         receptionistOnly: true,
       },
     ],
+    guide: { ...openaiKeyGuide(SPEECH_KEY_SECRET), step: SPEECH_KEY_STEP.id },
     wizardSteps: [SPEECH_PROVIDER_STEP, SPEECH_KEY_STEP, SERVER_BINARY_STEP],
     doctor: (ctx) => doctorFindings(ctx, resolved),
     async create(scope: Scope, settings: unknown) {

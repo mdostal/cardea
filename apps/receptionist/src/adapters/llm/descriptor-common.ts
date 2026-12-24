@@ -3,6 +3,7 @@
 // fills in its own names and help text.
 import type {
   AdapterDescriptor,
+  AdapterGuide,
   Answers,
   DoctorContext,
   DoctorFinding,
@@ -40,6 +41,8 @@ export interface LlmDescriptorSpec<S extends z.ZodObject> {
   /** Where the operator gets a key; printed as the key step's help. */
   keyPage?: string;
   keyRequired: boolean;
+  /** Where to get the key, step by step, and the live check of it (PANT-3360). */
+  guide?: AdapterGuide;
   /** Steps asked before the model choice (the compatible adapter's address). */
   leadingSteps?: readonly WizardStep[];
   /** Builds the factory options beyond provider, model and key from validated settings. */
@@ -145,6 +148,7 @@ export function llmDescriptor<S extends z.ZodObject>(spec: LlmDescriptorSpec<S>)
     firstParty: true,
     settingsVersion: 1,
     settingsSchema: spec.settingsSchema,
+    ...(spec.guide === undefined ? {} : { guide: spec.guide }),
     secrets: Object.freeze([
       {
         name: LLM_KEY_SECRET,
