@@ -100,6 +100,6 @@ describe('the approval of an install setting', () => {
   it('names the setting and its value, so a changed address is seen before it applies', () => {
     expect(
       settingsInstallSetOperation.confirm?.describe({ key: 'flayr.base_url', value: 'https://flayr.example.com' }),
-    ).toBe('Set the install setting flayr.base_url to "https://flayr.example.com".');
+    ).toBe('Run settings.install.set: flayr.base_url to "https://flayr.example.com".');
   });
 });

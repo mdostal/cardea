@@ -349,7 +349,7 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     describe: ({ key, value }) => {
       // Say what is set: an address such as flayr.base_url decides where a key is sent.
       if (key !== 'knowledge_levels')
-        return `Set the install setting ${key} to ${JSON.stringify(value.length > 200 ? `${value.slice(0, 200)}...` : value)}.`;
+        return `Run settings.install.set: ${key} to ${JSON.stringify(value.length > 200 ? `${value.slice(0, 200)}...` : value)}.`;
       try {
         const labels = catalogue(value).map(
           (l) => l.id + ' (' + l.name + ', ' + l.kind + (l.per_contact ? ', per contact' : '') + ')',
