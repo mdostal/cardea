@@ -26,7 +26,7 @@ import { openSystemStore } from '../../store/system-store.js';
 import { ensureBinary } from '../../tunnel/binary.js';
 import type { Fetcher } from '../../tunnel/check.js';
 import type { CloudflaredPins } from '../../tunnel/pins.js';
-import { checkIntake, TALK_LIMITS, TalkError, talkModelFromEnv } from './talk.js';
+import { checkIntake, intakeBanner, TALK_LIMITS, TalkError, talkModelFromEnv } from './talk.js';
 
 export interface TalkVoiceOptions {
   slug?: string;
@@ -111,7 +111,7 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
     const { intake } = opts;
     try {
       if (intake === undefined) return await serveVoice(desk, io);
-      io.write(`Setup interview ${intake}. Read it afterwards with: cardea intake show ${slug.slug} ${intake}`);
+      io.write(intakeBanner(slug.slug, intake));
       return await serveVoice({ ...desk, host: { begin: (init) => desk.host.begin({ ...init, intake }) } }, io);
     } finally {
       await desk.close();
