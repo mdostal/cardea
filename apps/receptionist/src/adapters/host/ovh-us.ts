@@ -159,9 +159,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
     });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => undefined);
-      const code = z
-        .object({ errorCode: z.string().regex(/^[A-Z_]{1,40}$/) })
-        .safeParse(body);
+      const code = z.object({ errorCode: z.string().regex(/^[A-Z_]{1,40}$/) }).safeParse(body);
       throw new Refused(response.status, code.success ? code.data.errorCode : undefined);
     }
     return response.status === 204 ? null : response.json();
