@@ -9,7 +9,7 @@ import { createMemorySession } from '../api/session';
 import { App } from '../app/App';
 import type { Services } from '../app/services';
 import { SETUP_PATH } from '../screens/Settings';
-import { createDemoClient } from './client';
+import { createDemoClient, createDemoPerson } from './client';
 import { DemoBanner } from './DemoBanner';
 import '../styles/tokens.css';
 import '../styles/base.css';
@@ -20,6 +20,8 @@ const services: Services = {
   setupPath: SETUP_PATH,
   session: createMemorySession('demo'),
   client,
+  // Nothing here waits for approval, and no key is ever asked for.
+  person: createDemoPerson(),
   openStream: () => ({ close() {} }),
 };
 

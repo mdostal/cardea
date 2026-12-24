@@ -19,6 +19,7 @@ import type {
   WizardAnswers,
   WizardNext,
 } from '../api/operations';
+import type { PersonClient } from '../api/person';
 import recorded from './wizard-script.json';
 
 interface RecordedTurn {
@@ -347,4 +348,12 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
     },
   };
   return client;
+}
+
+/** The demo has no approvals and takes no key: a visitor's key must never be typed here. */
+export function createDemoPerson(): PersonClient {
+  const refuse = async (): Promise<never> => {
+    throw new OperationError('unsupported_surface', 'The demo takes no approvals and no keys.', 0);
+  };
+  return { look: refuse, approve: refuse, refuse, providers: refuse, giveModel: refuse };
 }
