@@ -49,9 +49,14 @@ export async function readFlayrKeyFor(home: HomePath, slug: string): Promise<str
   return own ?? (await readFlayrKey(home));
 }
 
-/** True when the install holds a Flayr key (its own or a receptionist's older one). */
+/** True when the install holds a Flayr key (its own or a receptionist's older one). Writes nothing. */
 export async function flayrLinked(home: HomePath): Promise<boolean> {
-  return (await readFlayrKey(home)) !== undefined;
+  const backend = backendOf(home);
+  if ((await backend.read(FLAYR_INSTALL_KEY)) !== undefined) return true;
+  for (const slug of receptionistSlugs(home)) {
+    if ((await backend.read(secretKey(slug, FLAYR, FLAYR_KEY))) !== undefined) return true;
+  }
+  return false;
 }
 
 /** Stores the install's Flayr key; the caller has checked it is one printable line. */
