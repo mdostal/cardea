@@ -142,6 +142,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // They write the block; none reads it.
     const WRITERS = [
       join('intake', 'apply.ts'),
+      // Says, in an approval, whether the answers ask for call audio to be recorded.
+      join('operations', 'ops', 'receptionist.ts'),
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
