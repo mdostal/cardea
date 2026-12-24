@@ -1,13 +1,17 @@
 id: s19-cover-setting
 epic: cardea-s19-cover-when-late
 title: 'Notes only or cover for me: the mode, N and the operator names, per role and per meeting'
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on: []
 wave: S19-W1
 action_id: S19-01
 ticket: PANT-3364
+proof:
+- apps/receptionist/test/meetings/cover/settings.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/operator-ui/test/screens/MeetingsCover.test.tsx
 description: |
   WHAT. A role can be set to notes only (default) or cover for me, with N minutes, the names the operator joins under and the name it says. A single meeting can override the mode and N.
   WHY. Every later story reads these settings, and the operator asked that every setting be an operation on the CLI, API, MCP and UI.

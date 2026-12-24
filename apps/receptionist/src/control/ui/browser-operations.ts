@@ -102,6 +102,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.fallback.dismiss': 'run',
   'meetings.fallback.report': 'run',
   'meetings.fallback.status': 'run',
+  // Cover for me on a meeting card (s19): a meeting's own notes or cover. Cover for the role is the
+  // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
+  'meetings.cover': 'run',
+  'meetings.cover.status': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

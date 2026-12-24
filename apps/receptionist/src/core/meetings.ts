@@ -12,6 +12,8 @@ import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
 import { confirmation } from '../meetings/call-tools.js';
+import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
+import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/cover/store.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
@@ -387,6 +389,62 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             await auditMeeting(tx, store.receptionistId, `mode_${mode}`, id, by);
             return { ok: true as const, id, mode, changed: true };
           });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async cover(home, slug, { id, mode, after_minutes }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(
+              `Only a coming or running meeting has a cover setting; this one is ${meeting.state}.`,
+            );
+          }
+          const role = meetingsOf((await readSettings(store)).document).cover;
+          return store.transaction(async (tx) => {
+            const covers = createMeetingCoverStore(tx, now);
+            const was = await covers.get(id);
+            const next: MeetingCoverOverride = { ...was };
+            if (mode === 'unset') delete next.mode;
+            else if (mode !== undefined) next.mode = mode;
+            if (after_minutes === 'unset') delete next.after_minutes;
+            else if (after_minutes !== undefined) next.after_minutes = after_minutes;
+            const refused = coverRefusal(role, next);
+            if (refused !== undefined) throw new MeetingRefusal(refused);
+            const cover = { id, ...effectiveCover(role, next) };
+            if (next.mode === was.mode && next.after_minutes === was.after_minutes) {
+              return { ok: true as const, cover, changed: false };
+            }
+            await covers.set(id, next);
+            await auditMeeting(
+              tx,
+              store.receptionistId,
+              mode === undefined ? 'cover_minutes' : `cover_${mode}`,
+              id,
+              by,
+            );
+            return { ok: true as const, cover, changed: true };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async coverStatus(home, slug, { id }) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const role = meetingsOf((await readSettings(store)).document).cover;
+          if (id === undefined) return { ok: true as const, cover: effectiveCover(role, {}) };
+          await found(createMeetingStore(store, now), slug, id);
+          const override = await createMeetingCoverStore(store, now).get(id);
+          return { ok: true as const, cover: { id, ...effectiveCover(role, override) } };
         });
       } catch (error) {
         if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };

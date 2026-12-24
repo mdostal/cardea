@@ -435,6 +435,16 @@ export const INTRO_LINKS_MAX = 5;
 export const INTRO_LINK_MAX = 300;
 /** Whether the intro is approved by the operator first (the default, draft / hold) or posted by itself. */
 export const INTRO_POST = ['ask', 'auto'] as const;
+/**
+ * Cover for me (s19): whether the role only takes notes when the operator is late (the default) or may
+ * stand in for them, after how many whole minutes, and the names the operator joins under.
+ */
+export const COVER_MODES = ['notes', 'cover'] as const;
+export type CoverMode = (typeof COVER_MODES)[number];
+export const COVER_AFTER_MINUTES = { default: 5, min: 1, max: 30 } as const;
+export const COVER_OPERATOR_NAMES_MAX = 5;
+export const COVER_OPERATOR_NAME_MAX = 60;
+export const COVER_SPOKEN_NAME_MAX = 40;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -482,6 +492,11 @@ const meetingAddress = (key: string) =>
     .regex(MEETING_ADDRESS, `meetings.${key} must be an email address in lower case`);
 
 const noRepeats = (values: readonly string[]): boolean => new Set(values).size === values.length;
+
+const coverAfter = () =>
+  `meetings.cover.after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}`;
+const coverName = `meetings.cover.operator_names must be at most ${COVER_OPERATOR_NAMES_MAX} names, each 1 to ${COVER_OPERATOR_NAME_MAX} characters on one line without a comma`;
+const coverSpoken = `meetings.cover.operator_spoken_name must be 1 to ${COVER_SPOKEN_NAME_MAX} characters on one line`;
 
 const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
@@ -578,6 +593,35 @@ const meetings = z.strictObject({
         .optional(),
       intro_post: z.enum(INTRO_POST).optional(),
       chat_invites: flag('meetings.networking.chat_invites').optional(),
+    })
+    .optional(),
+  cover: z
+    .strictObject({
+      mode: meetingChoice('cover.mode', COVER_MODES),
+      after_minutes: z
+        .number({ error: coverAfter })
+        .int({ error: coverAfter })
+        .min(COVER_AFTER_MINUTES.min, { error: coverAfter })
+        .max(COVER_AFTER_MINUTES.max, { error: coverAfter })
+        .optional(),
+      operator_names: z
+        .array(
+          z
+            .string()
+            .min(1, coverName)
+            .max(COVER_OPERATOR_NAME_MAX, coverName)
+            .regex(SINGLE_LINE, coverName)
+            .refine((name) => !name.includes(','), coverName),
+        )
+        .max(COVER_OPERATOR_NAMES_MAX, coverName)
+        .refine(noRepeats, 'meetings.cover.operator_names must hold each name once')
+        .optional(),
+      operator_spoken_name: z
+        .string()
+        .min(1, coverSpoken)
+        .max(COVER_SPOKEN_NAME_MAX, coverSpoken)
+        .regex(SINGLE_LINE, coverSpoken)
+        .optional(),
     })
     .optional(),
 });
@@ -918,6 +962,14 @@ export interface MeetingSettings {
     /** Whether a chat line can invite the intro too; captions always can. Off: chat text never triggers a post. */
     chat_invites: boolean;
   };
+  /** Cover for me (s19): the role's own mode and N; a meeting may override them (`meeting_cover`). */
+  cover: {
+    mode: CoverMode;
+    after_minutes: number;
+    operator_names: readonly string[];
+    /** The name it says aloud for the operator; undefined uses the first operator name. */
+    operator_spoken_name?: string;
+  };
 }
 
 /** An intro link: https, a host, no credentials, one line. */
@@ -978,8 +1030,20 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       intro_post: stored.networking?.intro_post ?? 'ask',
       chat_invites: stored.networking?.chat_invites ?? false,
     },
+    cover: {
+      mode: stored.cover?.mode ?? 'notes',
+      after_minutes: stored.cover?.after_minutes ?? COVER_AFTER_MINUTES.default,
+      operator_names: stored.cover?.operator_names ?? [],
+      ...(stored.cover?.operator_spoken_name === undefined
+        ? {}
+        : { operator_spoken_name: stored.cover.operator_spoken_name }),
+    },
   };
 }
+
+/** The name it says aloud for the operator: the one set, else the first operator name, else none. */
+export const coverSpokenName = (cover: MeetingSettings['cover']): string | undefined =>
+  cover.operator_spoken_name ?? cover.operator_names[0];
 
 /** The retention periods of a document; every one is null, keep, unless the operator set it. */
 export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {

@@ -908,6 +908,13 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', mode: 'networking' },
     output: { id: 'meeting-1', mode: 'networking', changed: true },
   },
+  'meetings.cover': {
+    input: { slug: 'studio', id: 'meeting-1', mode: 'notes' },
+    output: {
+      cover: { id: 'meeting-1', mode: 'notes', mode_from: 'meeting', after_minutes: 5, after_minutes_from: 'role' },
+      changed: true,
+    },
+  },
   'meetings.intro.approve': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', posted: true },

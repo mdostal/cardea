@@ -148,3 +148,10 @@ export const isRepliesHoldOff = (key: string, value: string): boolean => {
   const v = value.trim().toLowerCase();
   return v === 'off' || v === 'false';
 };
+
+/**
+ * Turning cover for me on (s19) lets the receptionist speak for the operator in a meeting they are late
+ * to, so it needs a person in the terminal (D41). Going back to notes never does.
+ */
+export const isCoverOn = (key: string, value: string): boolean =>
+  key === 'meetings.cover.mode' && value.trim().toLowerCase() === 'cover';

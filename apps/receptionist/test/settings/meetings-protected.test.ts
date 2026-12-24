@@ -42,6 +42,7 @@ const DEFAULTS = {
   rejoin_seconds: 30,
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
+  cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
 };
 
 /** Each protected key with a widening value, then a narrowing one, and what is stored after each. */

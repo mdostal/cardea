@@ -8,7 +8,13 @@ import { z } from 'zod';
 import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
-import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
+import {
+  isCoverOn,
+  isKeepPeriod,
+  isRepliesHoldOff,
+  type ProtectedBlock,
+  protectedBlockOf,
+} from '../../settings/protected.js';
 import type { Slug } from '../../store/slug.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
@@ -194,15 +200,17 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     protectedChange(key) !== undefined ||
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value) ||
+    isCoverOn(key, value) ||
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | sellers.* | speech.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | autonomy.<connection>=<a more autonomous mode>',
+    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | meetings.cover.mode=cover | sellers.* | speech.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | autonomy.<connection>=<a more autonomous mode>',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
       protectedChange(key) !== undefined ||
       mayShorten(key, value) ||
       isRepliesHoldOff(key, value) ||
+      isCoverOn(key, value) ||
       autonomyAsksAPerson(key, value),
     describe: ({ slug, key, value }) =>
       autonomyAsksAPerson(key, value)
@@ -213,10 +221,13 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
             ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
             : isRepliesHoldOff(key, value)
               ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
-              : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+              : isCoverOn(key, value)
+                ? `Let the receptionist cover for you (${key} cover): when you are late to a meeting it may speak for you there, not only take notes. Receptionist: ${slug}.`
+                : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
     scriptable: ({ key, value }) =>
       protectedChange(key) === undefined &&
       !isRepliesHoldOff(key, value) &&
+      !isCoverOn(key, value) &&
       !autonomyAsksAPerson(key, value) &&
       !(key === 'response_rules.may_respond' && value === 'true') &&
       !(key === 'contacts_sink.auto_send' && value === 'true'),
