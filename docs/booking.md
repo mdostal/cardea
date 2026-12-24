@@ -1,6 +1,6 @@
 # Booking an appointment on a call
 
-A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meeting participants can request a time by default (D95). Confirming an email address leaves a draft under Meetings. Only operator approval creates an event and sends invitations. Refusing the draft does neither.
+A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meeting participants can request a time by default (D95). Confirming an email address leaves a draft under Calendar. Only operator approval creates an event and sends invitations. Refusing the draft does neither.
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
@@ -51,15 +51,15 @@ A caller who would rather choose a time themselves can get a one-use booking lin
 3. The link is never read aloud. The caller hears a fixed sentence: that a link was sent to the address they confirmed, or that it could not be sent.
 4. One link per call. Asked again, the caller hears that one was already sent.
 
-Every link appears under Meetings as a booking row with its address and expiry: `link_sent`, or `link_failed` when it could not be delivered, so you can send it yourself. A link is valid for 48 hours where the provider takes an expiry.
+Every link appears under Calendar as a booking row with its address and expiry: `link_sent`, or `link_failed` when it could not be delivered, so you can send it yourself. A link is valid for 48 hours where the provider takes an expiry.
 
 Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link.ts`). Phone calls use the receptionist’s email adapter for delivery. This build has no built-in sender. Without a sender, callers can still pick a time. The scripted tests use a fake sender and check that even a repeated request results in one delivery. A separate test checks that approving a held request sends one Google invitation with a Meet link.
 
 ## Your side
 
-A held request is hard to miss in the app: Meetings in the menu shows how many wait, the Inbox lists them first with **Approve** and **Turn it down**, and devices with `push.request` on get a push. A request nobody answered before its time is marked `expired` and can no longer be approved; offer the person a new time.
+A held request is hard to miss in the app: Home in the menu shows how many wait, and Home and Approvals list them first with **Approve** and **Turn it down** (PANT-3419), and devices with `push.request` on get a push. A request nobody answered before its time is marked `expired` and can no longer be approved; offer the person a new time.
 
-Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request under Meetings. Replies such as "approve" do nothing. Use Meetings, the commands below, the API or MCP to decide.
+Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request in the app. Replies such as "approve" do nothing. Use Home, the commands below, the API or MCP to decide.
 
 By default the notice contains no caller text. Turning on `notices.include_summary` shares the name and email, when available, as one plain line capped at 500 characters. If `cardea doctor` warns that held bookings will wait unseen, check `cardea booking list <slug>` and [set up an operator channel](channels.md).
 
@@ -87,7 +87,7 @@ Approving twice books once. A request in the state `booking` had no clear answer
 
 ## Meetings you create
 
-You can create a meeting yourself and have the calendar send the invitations: from the **New meeting** form on the Meetings screen, or with the command below. Give a title, a start, and one or more attendees; the first is the main attendee and the rest are guests.
+You can create a meeting yourself and have the calendar send the invitations: from the **New meeting** form on the Calendar screen, or with the command below. Give a title, a start, and one or more attendees; the first is the main attendee and the rest are guests.
 
 ```sh
 cardea booking create <slug> --title "Project kickoff" --start 2026-12-18T14:00:00Z \

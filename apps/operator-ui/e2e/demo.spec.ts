@@ -105,7 +105,7 @@ try {
     .getByText(/^Last call/)
     .waitFor();
   await page.goto(`${url}#/calls`);
-  await page.getByRole('main').getByText('forwarded, reached', { exact: false }).first().waitFor();
+  await page.getByRole('main').getByText('Put through to', { exact: false }).first().waitFor();
   await page.goto(`${url}#/messages`);
   await page.getByRole('main').getByText('Sam Example', { exact: false }).first().waitFor();
   await banner.waitFor();
