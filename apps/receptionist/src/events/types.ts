@@ -169,6 +169,15 @@ export const EVENT_SCHEMAS = {
     data: z.strictObject({ state: z.enum(CHARACTER_STATES) }),
     untrusted: untrusted({}),
   },
+  /**
+   * Which live pictures and sound the operator's live view can show for this conversation
+   * (s20-camera-mirror). It carries no picture: the camera frame is read from the operator listener's
+   * camera route (`http/live-media.ts`) and never enters the event stream, the store or a log.
+   */
+  'media.available': {
+    data: z.strictObject({ camera: z.boolean(), room: z.boolean(), voice: z.boolean() }),
+    untrusted: untrusted({}),
+  },
   'session.started': {
     data: z.strictObject({
       contactId: eventId(),

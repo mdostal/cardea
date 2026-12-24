@@ -97,6 +97,7 @@ interface PageCanvas {
   height: number;
   getContext(type: '2d', opts?: { alpha?: boolean }): PageCanvasContext | null;
   captureStream?(fps?: number): PageStream;
+  toDataURL(type: string, quality?: number): string;
 }
 interface PageImage {
   src: string;
@@ -152,6 +153,18 @@ export const VOICE_METER_MS = 20;
 /** How long a voice peak counts for the room sound's limit: longer than the lead and one reading. */
 export const VOICE_HOLD_MS = 150;
 
+const JPEG_DATA_URL = 'data:image/jpeg;base64,';
+/** A 320x180 copy is a few kilobytes; a longer data URL is not decoded at all. */
+const MAX_COPY_URL_LENGTH = JPEG_DATA_URL.length + Math.ceil((64 * 1024 * 4) / 3) + 4;
+
+/** The bytes of the page's camera copy, or undefined when it is not a small JPEG data URL. */
+export function cameraCopyBytes(jpeg: unknown): Uint8Array | undefined {
+  if (typeof jpeg !== 'string' || jpeg.length > MAX_COPY_URL_LENGTH || !jpeg.startsWith(JPEG_DATA_URL))
+    return undefined;
+  const bytes = Buffer.from(jpeg.slice(JPEG_DATA_URL.length), 'base64');
+  return bytes.byteLength > 0 ? new Uint8Array(bytes) : undefined;
+}
+
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
 export function installVoice(camera?: MeetCameraBoot) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
@@ -175,6 +188,9 @@ export function installVoice(camera?: MeetCameraBoot) {
   let generation = 0;
   let cameraStream: PageStream | undefined;
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
+  /** The operator's copy of the camera (s20-camera-mirror): 320x180 JPEG, twice a second. */
+  let copyTimer: ReturnType<typeof setInterval> | undefined;
+  const copyStats = { count: 0, maxMs: 0, totalMs: 0 };
   let currentState = 'idle';
   let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
   let loadPictures: ((pictures: MeetCameraPictures) => void) | undefined;
@@ -475,6 +491,31 @@ export function installVoice(camera?: MeetCameraBoot) {
 
         draw();
         cameraTimer = setInterval(draw, Math.round(1000 / 15));
+        // The operator's live view sees what the meeting sees: a quarter-size JPEG of the same canvas, at
+        // most twice a second, handed to the receptionist through the page bridge and kept in its memory.
+        // Nothing is sent when the bridge is not there.
+        const copy = document.createElement('canvas');
+        copy.width = 320;
+        copy.height = 180;
+        const copyCtx = copy.getContext('2d', { alpha: false });
+        if (copyCtx) {
+          copyTimer = setInterval(() => {
+            const send = window.cardeaCameraCopy;
+            if (typeof send !== 'function') return;
+            const started = performance.now();
+            try {
+              copyCtx.drawImage(canvas, 0, 0, copy.width, copy.height);
+              const jpeg = copy.toDataURL('image/jpeg', 0.7);
+              const spent = performance.now() - started;
+              copyStats.count += 1;
+              copyStats.totalMs += spent;
+              copyStats.maxMs = Math.max(copyStats.maxMs, spent);
+              void Promise.resolve(send(jpeg)).catch(() => {});
+            } catch {
+              /* A copy that fails is skipped; the meeting's camera goes on. */
+            }
+          }, 500);
+        }
       }
     } catch {
       cameraStream = undefined;
@@ -693,6 +734,10 @@ export function installVoice(camera?: MeetCameraBoot) {
       clearInterval(cameraTimer);
       cameraTimer = undefined;
     }
+    if (copyTimer !== undefined) {
+      clearInterval(copyTimer);
+      copyTimer = undefined;
+    }
     cameraStream = undefined;
   };
   Object.assign(window, {
@@ -788,6 +833,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
             loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
+            copies: () => ({ ...copyStats }),
           },
         }
       : {}),
@@ -829,7 +875,11 @@ interface MeetWindow {
     loadPictures(pictures: MeetCameraPictures): void;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;
+    /** How many operator copies were made and what they cost the page, in milliseconds. */
+    copies(): { count: number; maxMs: number; totalMs: number };
   };
+  /** The page bridge for the operator's copy of the camera; present only when the receptionist asked for it. */
+  cardeaCameraCopy?: (jpeg: string) => Promise<void> | void;
   cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -1027,6 +1077,8 @@ export function meetPage(page: Page, capture = false) {
       camera?: MeetCameraConfig,
       /** livekit-client's UMD bundle, for a meeting heard and spoken through LiveKit. */
       liveKit?: { client: string },
+      /** Receives the operator's copy of the camera, a small JPEG twice a second (s20-camera-mirror). */
+      onCameraCopy?: (jpeg: Uint8Array) => void,
     ): Promise<JoinRefusal | undefined> {
       const { liveFace, states, layers, background, ...small } = camera ?? {
         background: CHARACTER_DEFAULT_BACKGROUND,
@@ -1050,6 +1102,18 @@ export function meetPage(page: Page, capture = false) {
             }
           : {}),
       });
+      if (camera && onCameraCopy) {
+        // Only Meet's own top frame may hand over a copy, and only a small JPEG data URL is decoded.
+        await page
+          .exposeBinding('cardeaCameraCopy', ({ frame }, jpeg: unknown) => {
+            if (frame !== page.mainFrame() || new URL(frame.url()).origin !== 'https://meet.google.com') return;
+            const bytes = cameraCopyBytes(jpeg);
+            if (bytes) onCameraCopy(bytes);
+          })
+          .catch(() => {
+            /* The meeting goes on without the operator's copy. */
+          });
+      }
       if (capture) {
         try {
           await page.exposeBinding('cardeaFrame', ({ frame }, packet: unknown) => {
