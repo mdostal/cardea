@@ -8,7 +8,7 @@ import { joinRulesOf } from '../../src/meetings/rules.js';
 import { createMeetingScheduler, type MeetingSchedulerDeps } from '../../src/meetings/scheduler.js';
 import { meetingPublisher } from '../../src/meetings/state-events.js';
 import { createMeetingStore, type StoredMeeting } from '../../src/meetings/store.js';
-import { createCalendarSync, SYNC_MIN_INTERVAL_MS } from '../../src/meetings/sync.js';
+import { type CalendarSyncDeps, createCalendarSync, SYNC_MIN_INTERVAL_MS } from '../../src/meetings/sync.js';
 import { readSyncState, writeSyncState } from '../../src/meetings/sync-state.js';
 import { defaultSettings } from '../../src/settings/presets.js';
 import type { SettingsDocument } from '../../src/settings/schema.js';
@@ -31,6 +31,8 @@ export interface InviteRigOptions {
   booked?: () => Promise<ReadonlySet<string>>;
   /** The readiness check before a join (PANT-3284). */
   ready?: MeetingSchedulerDeps['ready'];
+  /** Told of each meeting the sync stores (PANT-3387). */
+  added?: CalendarSyncDeps['added'];
 }
 
 export async function inviteRig(opts: InviteRigOptions = {}) {
@@ -58,6 +60,7 @@ export async function inviteRig(opts: InviteRigOptions = {}) {
     reader: async () => opts.reader ?? calendar.reader,
     ...(opts.receptionist === undefined ? {} : { receptionist: opts.receptionist }),
     ...(opts.booked === undefined ? {} : { booked: opts.booked }),
+    ...(opts.added === undefined ? {} : { added: opts.added }),
     store,
     rules,
     publish,
