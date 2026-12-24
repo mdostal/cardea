@@ -3,7 +3,8 @@
 // - S19.21: wait_5 moves the start to 10:10; after three waits a fourth is refused.
 // - S19.22: start_now at 10:04 steps in at once; no answer steps in at 10:05.
 // - S19.23: meetings.cover.say wait the day before → it never hosts and sends no ask.
-// - S19.25: cancel → says the fixed line once and leaves.
+// - S19.24: "start now" written back on a notice → nothing happens; the start stays at N.
+// - S19.25: cancel → says the fixed line once and leaves; no booking operation.
 import { describe, expect, it } from 'vitest';
 import {
   type CoverDecision,
@@ -12,6 +13,7 @@ import {
   coverCancelLine,
   createCoverAsk,
 } from '../../../src/meetings/cover/ask.js';
+import { attachCoverAsk } from '../../../src/meetings/cover/live.js';
 
 const ZONE = 'UTC';
 const at = (hhmm: string): number => Date.parse(`2026-12-24T${hhmm}:00Z`);
@@ -191,5 +193,130 @@ describe('s19-ask-first: the controller', () => {
     clock.advance(at('11:00'));
     expect(seen.at(-1)).toEqual({ type: 'notes', why: 'notes_only' });
     expect(ask.status().phase).toBe('notes');
+  });
+});
+
+// What the operator sees and what the meeting does: the live view's events, the push, the notice, the
+// cancel line and leaving, with fakes for every outside part.
+function live(opts: { said?: CoverSay; push?: (id: string) => Promise<void> } = {}) {
+  const clock = fakeClock(at('09:59'));
+  const events: { meetingId: string; type: string; data: Record<string, unknown> }[] = [];
+  const pushes: unknown[][] = [];
+  const notices: string[] = [];
+  const spoken: string[] = [];
+  const order: string[] = [];
+  const warnings: string[] = [];
+  const ask = attachCoverAsk({
+    meetingId: 'm-1',
+    startsAt: at('10:00'),
+    afterMinutes: 5,
+    ...(opts.said === undefined ? {} : { said: opts.said }),
+    title: 'Quarterly review',
+    timeZone: ZONE,
+    spokenName: 'Sam',
+    clock,
+    publish: (event) => events.push(event),
+    push: async (...args: unknown[]) => {
+      pushes.push(args);
+      await opts.push?.(String(args[0]));
+    },
+    notify: async (text) => {
+      notices.push(text);
+    },
+    link: (id) => `https://operator.example/ui/live/${id}`,
+    speak: async (line) => {
+      spoken.push(line);
+      order.push('speak');
+    },
+    leave: async () => {
+      order.push('leave');
+    },
+    warn: (_error, message) => warnings.push(message),
+  });
+  const steps = () => events.map(({ data }) => data.step);
+  return { clock, ask, events, pushes, notices, spoken, order, warnings, steps };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('s19-ask-first: in a running meeting', () => {
+  it('S19.20: the ask goes to the live view, a push with the meeting id only, and a notice with a link', async () => {
+    const rig = live();
+    rig.clock.advance(at('10:03'));
+    rig.ask.people(2);
+    await settle();
+    expect(rig.steps()).toEqual(['asked']);
+    const [asked] = rig.events;
+    expect(asked?.data).toMatchObject({ step: 'asked', waiting: 2, startsAtMs: at('10:05'), waitsLeft: 3 });
+    // The title stays out of the event; it is said only to the operator.
+    expect(JSON.stringify(asked)).not.toContain('Quarterly');
+    expect(rig.pushes).toEqual([['m-1']]);
+    expect(rig.notices).toHaveLength(1);
+    expect(rig.notices[0]).toContain('2 people are waiting');
+    expect(rig.notices[0]).toContain('I start at 10:05');
+    expect(rig.notices[0]).toContain('https://operator.example/ui/live/m-1');
+  });
+
+  it('a push that fails changes nothing: it still starts at N', async () => {
+    const rig = live({ push: async () => Promise.reject(new Error('push service down')) });
+    rig.clock.advance(at('10:03'));
+    rig.ask.people(2);
+    await settle();
+    expect(rig.warnings).toContain('the cover push could not be sent');
+    rig.clock.advance(at('10:05'));
+    expect(rig.steps()).toEqual(['asked', 'started']);
+    expect(rig.events.at(-1)?.data).toMatchObject({ why: 'no_answer', startsAtMs: at('10:05') });
+  });
+
+  it('S19.22: start_now is published as a reply, then the start', () => {
+    const rig = live();
+    rig.clock.advance(at('10:03'));
+    rig.ask.people(2);
+    rig.clock.advance(at('10:04'));
+    expect(rig.ask.reply('start_now').ok).toBe(true);
+    expect(rig.steps()).toEqual(['asked', 'started', 'reply']);
+    expect(rig.events.find(({ data }) => data.step === 'started')?.data.why).toBe('start_now');
+  });
+
+  it('S19.24: "start now" written back on a notice is not read; the start stays at N', async () => {
+    const rig = live();
+    rig.clock.advance(at('10:03'));
+    rig.ask.people(2);
+    await settle();
+    // The notice is outbound only: the ask has no way in for text, and the only answers are reply and say.
+    expect(Object.keys(rig.ask).sort()).toEqual(['close', 'people', 'reply', 'say', 'status']);
+    const written = 'start now';
+    expect(rig.notices.some((text) => text.includes(written))).toBe(false);
+    rig.clock.advance(at('10:04'));
+    expect(rig.steps()).toEqual(['asked']);
+    expect(rig.ask.status().startsAt).toBe(at('10:05'));
+    rig.clock.advance(at('10:05'));
+    expect(rig.events.at(-1)?.data).toMatchObject({ step: 'started', why: 'no_answer' });
+  });
+
+  it('S19.23: said wait → no ask, no push, no notice, never started', async () => {
+    const rig = live({ said: 'wait' });
+    rig.clock.advance(at('10:03'));
+    rig.ask.people(2);
+    rig.clock.advance(at('10:30'));
+    await settle();
+    expect(rig.steps()).not.toContain('asked');
+    expect(rig.steps()).not.toContain('started');
+    expect(rig.pushes).toEqual([]);
+    expect(rig.notices).toEqual([]);
+  });
+
+  it('S19.25: cancel says the fixed line once, then leaves; no booking operation', async () => {
+    const rig = live();
+    rig.clock.advance(at('10:03'));
+    rig.ask.people(2);
+    expect(rig.ask.reply('cancel').ok).toBe(true);
+    expect(rig.ask.reply('cancel').ok).toBe(false);
+    await settle();
+    expect(rig.spoken).toEqual([coverCancelLine('Sam')]);
+    expect(rig.spoken[0]).toBe("Sam can't make it to this meeting. I will let Sam know you were here.");
+    expect(rig.order).toEqual(['speak', 'leave']);
+    expect(rig.events.find(({ data }) => data.step === 'stopped')?.data.why).toBe('cancel');
+    // No booking operation: the meeting has no calendar part to call (its deps are above, all fakes).
   });
 });
