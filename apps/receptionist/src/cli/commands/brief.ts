@@ -8,7 +8,10 @@ import {
 } from '../../operations/ops/brief.js';
 
 export function registerCommands(program: Command): void {
-  const brief = program.command('brief').description('Briefs Cardea sends the operator.');
+  // `cardea brief` already exists for booking research (booking.ts); hang `daily` under it.
+  const brief =
+    program.commands.find((command) => command.name() === 'brief') ??
+    program.command('brief').description('Briefs Cardea sends the operator.');
   const daily = brief
     .command('daily')
     .description('One morning brief a day for the whole install, by email or on an operator_only channel.');
