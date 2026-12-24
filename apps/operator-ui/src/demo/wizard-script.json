@@ -1,0 +1,3596 @@
+{
+ "scripted": {
+  "brand": "Example Studio",
+  "assistant.1.name": "Nora"
+ },
+ "turns": [
+  {
+   "answers": {},
+   "reply": {
+    "next": {
+     "section": {
+      "title": "Assistants and roles",
+      "step": 1,
+      "of": 4
+     },
+     "id": "assistant.1",
+     "title": "Who answers?",
+     "help": "An assistant is who people talk to. Give it a name and a manner. Next you choose what it does.\nIt always says it is an AI assistant when someone sincerely asks.",
+     "fields": [
+      {
+       "name": "assistant.1.name",
+       "label": "Assistant's name",
+       "kind": "text",
+       "required": true,
+       "help": "The name people hear, for example Nora."
+      },
+      {
+       "name": "assistant.1.manner",
+       "label": "Manner",
+       "kind": "choice",
+       "required": true,
+       "choices": [
+        "plain",
+        "warm",
+        "calm",
+        "brief",
+        "own"
+       ],
+       "default": "plain",
+       "options": [
+        {
+         "value": "plain",
+         "label": "Clear and polite",
+         "about": "No special style."
+        },
+        {
+         "value": "warm",
+         "label": "Warm and friendly",
+         "about": "Takes a little time with people."
+        },
+        {
+         "value": "calm",
+         "label": "Calm and businesslike",
+         "about": "Professional, with little small talk."
+        },
+        {
+         "value": "brief",
+         "label": "Short and direct",
+         "about": "Gets to the point quickly."
+        },
+        {
+         "value": "own",
+         "label": "In my own words",
+         "about": "You describe it on the next page."
+        }
+       ]
+      },
+      {
+       "name": "assistant.1.slug",
+       "label": "Short name of the assistant",
+       "kind": "text",
+       "required": false,
+       "default": "",
+       "silent": true
+      },
+      {
+       "name": "assistant.1.more",
+       "label": "Add another assistant",
+       "kind": "boolean",
+       "required": true,
+       "default": false,
+       "labels": {
+        "yes": "add another",
+        "no": "no, go on"
+       },
+       "display": "checkbox"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should it sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 0,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "assistant.1.name",
+      "message": "assistant.1.name has no answer (Assistant's name)."
+     },
+     {
+      "field": "assistant.1.manner",
+      "message": "assistant.1.manner has no answer (Manner)."
+     },
+     {
+      "field": "assistant.1.slug",
+      "message": "assistant.1.slug has no answer (Short name of the assistant)."
+     },
+     {
+      "field": "assistant.1.more",
+      "message": "assistant.1.more has no answer (Add another assistant)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false
+   },
+   "reply": {
+    "next": {
+     "section": {
+      "title": "Assistants and roles",
+      "step": 2,
+      "of": 4
+     },
+     "id": "roles",
+     "title": "What should they do?",
+     "help": "A role is a job, such as the front desk or sales. Tick one or more. Each role keeps its own notes and its own memory. You can add more later.",
+     "fields": [
+      {
+       "name": "roles",
+       "label": "Roles",
+       "kind": "multi",
+       "required": true,
+       "choices": [
+        "external-receptionist",
+        "general-screener",
+        "sales",
+        "internal-assistant"
+       ],
+       "default": "external-receptionist",
+       "options": [
+        {
+         "value": "external-receptionist",
+         "label": "Front desk",
+         "about": "Answers anyone who gets in touch. Says who you are and what you do, and takes messages."
+        },
+        {
+         "value": "general-screener",
+         "label": "Call screener",
+         "about": "Asks who is calling and why, so you only talk to the people you want to."
+        },
+        {
+         "value": "sales",
+         "label": "Sales",
+         "about": "Talks with people who may want to buy. Explains what you offer and asks what they need."
+        },
+        {
+         "value": "internal-assistant",
+         "label": "Team assistant",
+         "about": "Helps you and your team only. It may read notes that must not go outside."
+        }
+       ]
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should it sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 1,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "roles",
+      "message": "roles has no answer (Roles)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist"
+   },
+   "reply": {
+    "next": {
+     "section": {
+      "title": "Assistants and roles",
+      "step": 3,
+      "of": 4
+     },
+     "id": "identity",
+     "title": "Who do they answer for?",
+     "help": "Your business name, or your own name. People hear it when they get in touch.",
+     "fields": [
+      {
+       "name": "brand",
+       "label": "Business or personal name",
+       "kind": "text",
+       "required": true
+      },
+      {
+       "name": "slug",
+       "label": "Short name",
+       "kind": "text",
+       "required": true,
+       "help": "Cardea uses it to tell things apart in its settings and files. We fill it in from the name, and most people keep it. Lowercase letters, digits and \"-\" only.",
+       "suggestedFrom": "brand"
+      },
+      {
+       "name": "blurb",
+       "label": "What it is for, in one line",
+       "kind": "text",
+       "required": false,
+       "default": "",
+       "silent": true
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should it sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 2,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "brand",
+      "message": "brand has no answer (Business or personal name)."
+     },
+     {
+      "field": "slug",
+      "message": "slug has no answer (Short name)."
+     },
+     {
+      "field": "blurb",
+      "message": "blurb has no answer (What it is for, in one line)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": ""
+   },
+   "reply": {
+    "next": {
+     "section": {
+      "title": "Assistants and roles",
+      "step": 3,
+      "of": 4
+     },
+     "id": "identity",
+     "title": "Who do they answer for?",
+     "help": "Your business name, or your own name. People hear it when they get in touch.",
+     "fields": [
+      {
+       "name": "brand",
+       "label": "Business or personal name",
+       "kind": "text",
+       "required": true
+      },
+      {
+       "name": "slug",
+       "label": "Short name",
+       "kind": "text",
+       "required": true,
+       "help": "Cardea uses it to tell things apart in its settings and files. We fill it in from the name, and most people keep it. Lowercase letters, digits and \"-\" only.",
+       "suggested": "example-studio",
+       "suggestedFrom": "brand"
+      },
+      {
+       "name": "blurb",
+       "label": "What it is for, in one line",
+       "kind": "text",
+       "required": false,
+       "default": "",
+       "silent": true
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 2,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "slug",
+      "message": "slug has no answer (Short name)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": "",
+    "slug": "example-studio"
+   },
+   "reply": {
+    "next": {
+     "section": {
+      "title": "Assistants and roles",
+      "step": 4,
+      "of": 4
+     },
+     "id": "knowledge",
+     "title": "What may each one know?",
+     "help": "Tick what each role may use. You write the information itself after setup.\nWith nothing ticked, a role knows only what you write for that role.\nA role for people outside never gets your private notes.",
+     "fields": [
+      {
+       "name": "role.external-receptionist.knowledge",
+       "label": "Front desk may use",
+       "kind": "multi",
+       "required": false,
+       "choices": [
+        "public"
+       ],
+       "default": "public",
+       "options": [
+        {
+         "value": "public",
+         "label": "Public information",
+         "about": "What anyone may hear, such as your opening hours, your address and what you offer."
+        }
+       ]
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 3,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "role.external-receptionist.knowledge",
+      "message": "role.external-receptionist.knowledge has no answer (Front desk may use)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": "",
+    "slug": "example-studio",
+    "role.external-receptionist.knowledge": "public"
+   },
+   "reply": {
+    "next": {
+     "skipField": "model.skip",
+     "section": {
+      "title": "The AI model",
+      "step": 1,
+      "of": 3
+     },
+     "choiceIndex": 0,
+     "id": "choice.model",
+     "title": "The AI model",
+     "help": "The model is the AI your assistants think and talk with. Without one they cannot talk.\nYou can use one from a company such as Google, which needs a key and costs a little per talk.\nOr run one on your own computer.",
+     "fields": [
+      {
+       "name": "model.skip",
+       "label": "Skip for now?",
+       "kind": "boolean",
+       "required": true,
+       "default": false,
+       "labels": {
+        "yes": "skip for now",
+        "no": "set up now"
+       }
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 5,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "model.skip",
+      "message": "model.skip has no answer (Skip for now?)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": "",
+    "slug": "example-studio",
+    "role.external-receptionist.knowledge": "public",
+    "model.skip": false
+   },
+   "reply": {
+    "next": {
+     "section": {
+      "title": "The AI model",
+      "step": 2,
+      "of": 3
+     },
+     "choiceIndex": 0,
+     "id": "where.models",
+     "title": "Where the model runs",
+     "help": "Online is quick to set up and needs a key. On your own computer nothing is sent out, but the computer must be fast enough.\nAfter setup, Cardea tests the speed and tells you if it is too slow for calls.",
+     "fields": [
+      {
+       "name": "where.models",
+       "label": "Where the model runs",
+       "kind": "choice",
+       "required": true,
+       "choices": [
+        "hosted",
+        "local"
+       ],
+       "default": "hosted",
+       "options": [
+        {
+         "value": "hosted",
+         "label": "Online, from an AI company (recommended)",
+         "about": "Fast enough for calls. You need a key from the company. Each call costs a little."
+        },
+        {
+         "value": "local",
+         "label": "On your own computer or server",
+         "about": "For example Ollama. Nothing per call, but a slow computer makes callers wait."
+        }
+       ]
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 6,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "where.models",
+      "message": "where.models has no answer (Where the model runs)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": "",
+    "slug": "example-studio",
+    "role.external-receptionist.knowledge": "public",
+    "model.skip": false,
+    "where.models": "hosted"
+   },
+   "reply": {
+    "next": {
+     "section": {
+      "title": "The AI model",
+      "step": 3,
+      "of": 3
+     },
+     "choiceIndex": 0,
+     "id": "adapters.llm",
+     "title": "Choose the conversation model",
+     "help": "The AI your assistant thinks and talks with. Without one it cannot hold a conversation.\nNot sure? Google Gemini is recommended: Gemini Flash is fast and has the lowest cost per call of the hosted models.",
+     "fields": [
+      {
+       "name": "adapters.llm",
+       "label": "Conversation model",
+       "kind": "choice",
+       "required": true,
+       "choices": [
+        "llm.openai",
+        "llm.anthropic",
+        "llm.google",
+        "llm.openai-compatible",
+        "none"
+       ],
+       "default": "none",
+       "suggested": "llm.google",
+       "options": [
+        {
+         "value": "llm.openai",
+         "label": "OpenAI (the models behind ChatGPT)",
+         "about": "A model hosted by OpenAI. You need an OpenAI key; setup asks for it.",
+         "note": "Cost: low per call with the mini model. Speed: fast."
+        },
+        {
+         "value": "llm.anthropic",
+         "label": "Anthropic Claude",
+         "about": "A model hosted by Anthropic. You need an Anthropic key; setup asks for it.",
+         "note": "Cost: higher per call. Speed: fast with the smallest model."
+        },
+        {
+         "value": "llm.google",
+         "label": "Google Gemini (recommended)",
+         "about": "A model hosted by Google. You need a key from Google AI Studio; setup asks for it.",
+         "note": "Cost: lowest per call of the hosted models. Speed: fast."
+        },
+        {
+         "value": "llm.openai-compatible",
+         "label": "A model on your own computer or server",
+         "about": "For example Ollama. Nothing leaves your machines, but a slow computer makes callers wait.",
+         "note": "Cost: nothing per call on your own server. Speed: depends on its hardware; a slow one makes callers wait."
+        },
+        {
+         "value": "none",
+         "label": "None",
+         "about": "Leave it out. You can add one later in settings."
+        }
+       ]
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 7,
+     "total": 39
+    },
+    "problems": [
+     {
+      "field": "adapters.llm",
+      "message": "adapters.llm has no answer (Conversation model)."
+     }
+    ],
+    "protected_values": [],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": "",
+    "slug": "example-studio",
+    "role.external-receptionist.knowledge": "public",
+    "model.skip": false,
+    "where.models": "hosted",
+    "adapters.llm": "llm.google"
+   },
+   "reply": {
+    "next": {
+     "id": "talk_first",
+     "title": "Talk to it first?",
+     "help": "You can make it now and have a test talk. The phone, the calendar and the rest can wait.\nOr set those up first. You can skip any part.",
+     "fields": [
+      {
+       "name": "talk.first",
+       "label": "What would you like to do next?",
+       "kind": "boolean",
+       "required": true,
+       "default": false,
+       "suggested": true,
+       "labels": {
+        "yes": "make it now and talk to it",
+        "no": "set up the phone and the rest first"
+       }
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Which model?"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "The AI model",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip",
+      "section": {
+       "title": "Phone",
+       "step": 1,
+       "of": 3
+      }
+     },
+     {
+      "id": "reach",
+      "title": "How do people reach it?",
+      "section": {
+       "title": "Phone",
+       "step": 2,
+       "of": 3
+      }
+     },
+     {
+      "id": "adapters.channel",
+      "title": "Choose the phone line"
+     },
+     {
+      "id": "adapters.numbers",
+      "title": "Choose the phone number provider"
+     },
+     {
+      "id": "adapters.voice_runtime",
+      "title": "Choose the voice service",
+      "section": {
+       "title": "Phone",
+       "step": 3,
+       "of": 3
+      }
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip",
+      "section": {
+       "title": "Where it runs",
+       "step": 1,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.place",
+      "title": "Where Cardea runs",
+      "section": {
+       "title": "Where it runs",
+       "step": 2,
+       "of": 5
+      }
+     },
+     {
+      "id": "where.start_at_boot",
+      "title": "Start when the computer turns on",
+      "section": {
+       "title": "Where it runs",
+       "step": 3,
+       "of": 5
+      }
+     },
+     {
+      "id": "operator_address.provider",
+      "title": "See Cardea on your phone",
+      "section": {
+       "title": "Where it runs",
+       "step": 4,
+       "of": 5
+      }
+     },
+     {
+      "id": "adapters.memory",
+      "title": "Choose the memory",
+      "section": {
+       "title": "Where it runs",
+       "step": 5,
+       "of": 5
+      }
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "integrations_connect",
+      "title": "What do you want to connect?",
+      "section": {
+       "title": "Calendar and other tools",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip",
+      "section": {
+       "title": "Character",
+       "step": 1,
+       "of": 2
+      }
+     },
+     {
+      "id": "adapters.character",
+      "title": "Choose the character"
+     },
+     {
+      "id": "character",
+      "title": "Choose a character",
+      "section": {
+       "title": "Character",
+       "step": 2,
+       "of": 2
+      }
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended",
+      "section": {
+       "title": "How it is built",
+       "step": 1,
+       "of": 1
+      }
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 10,
+     "total": 41
+    },
+    "problems": [
+     {
+      "field": "talk.first",
+      "message": "talk.first has no answer (What would you like to do next?)."
+     }
+    ],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea setup model"
+     }
+    ],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": "",
+    "slug": "example-studio",
+    "role.external-receptionist.knowledge": "public",
+    "model.skip": false,
+    "where.models": "hosted",
+    "adapters.llm": "llm.google",
+    "talk.first": true
+   },
+   "reply": {
+    "next": {
+     "id": "recording",
+     "title": "Call recording",
+     "help": "Whether the sound of phone calls is recorded. A written transcript is kept either way.\nOnly text is kept unless you choose to record: the transcript and the notes of each call. Keeping audio is your choice.\nWhen audio is recorded, callers hear: \"This call is being recorded. If you would rather it was not, say \"stop recording\" at any time.\"\nPatient or client details: a recording can hold them. If your work has rules on that, do not record unless they allow it.\nWhere it stays: the transcript on this machine, the recording in your own phone company account. You can delete both.\nConsent: in some places callers must agree to a recording first. Check the rules where you and your callers are.\nWhat is kept:\n- Phone: the sound can be recorded, by your phone company.\n- Voice in the browser: written transcript only.\n- Typing at the terminal: written transcript only.\n- Text messages: written transcript only.\n- Meetings: written transcript only, unless you turn on recording for meetings.\nA caller can ask to stop the recording, and it stops. Nobody on a call can start it.\nChanging this later needs your OK.",
+     "fields": [
+      {
+       "name": "recording.audio_default",
+       "label": "Record call audio?",
+       "kind": "boolean",
+       "required": true,
+       "suggested": true,
+       "labels": {
+        "yes": "record",
+        "no": "do not record"
+       }
+      },
+      {
+       "name": "recording.announce",
+       "label": "Tell callers the call is recorded",
+       "kind": "boolean",
+       "required": true,
+       "default": true,
+       "silent": true
+      }
+     ]
+    },
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Which model?"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "The AI model",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip"
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip"
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip"
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip"
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended"
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 26,
+     "total": 30
+    },
+    "problems": [
+     {
+      "field": "recording.audio_default",
+      "message": "recording.audio_default has no answer (Record call audio?)."
+     },
+     {
+      "field": "recording.announce",
+      "message": "recording.announce has no answer (Tell callers the call is recorded)."
+     }
+    ],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea setup model"
+     }
+    ],
+    "review": [],
+    "review_sections": []
+   }
+  },
+  {
+   "answers": {
+    "assistant.1.name": "Nora",
+    "assistant.1.manner": "plain",
+    "assistant.1.slug": "",
+    "assistant.1.more": false,
+    "roles": "external-receptionist",
+    "brand": "Example Studio",
+    "blurb": "",
+    "slug": "example-studio",
+    "role.external-receptionist.knowledge": "public",
+    "model.skip": false,
+    "where.models": "hosted",
+    "adapters.llm": "llm.google",
+    "talk.first": true,
+    "recording.audio_default": true,
+    "recording.announce": true
+   },
+   "reply": {
+    "next": null,
+    "steps": [
+     {
+      "id": "assistant.1",
+      "title": "Who answers?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "roles",
+      "title": "What should they do?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "identity",
+      "title": "Who do they answer for?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "knowledge",
+      "title": "What may each one know?",
+      "section": {
+       "title": "Assistants and roles",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "who_does_what",
+      "title": "Who does what?"
+     },
+     {
+      "id": "choice.model",
+      "title": "The AI model",
+      "skipField": "model.skip",
+      "section": {
+       "title": "The AI model",
+       "step": 1,
+       "of": 4
+      }
+     },
+     {
+      "id": "where.models",
+      "title": "Where the model runs",
+      "section": {
+       "title": "The AI model",
+       "step": 2,
+       "of": 4
+      }
+     },
+     {
+      "id": "adapters.llm",
+      "title": "Choose the conversation model",
+      "section": {
+       "title": "The AI model",
+       "step": 3,
+       "of": 4
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Which model?"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "The AI model",
+       "step": 4,
+       "of": 4
+      }
+     },
+     {
+      "id": "talk_first",
+      "title": "Talk to it first?"
+     },
+     {
+      "id": "choice.phone",
+      "title": "Phone",
+      "skipField": "phone.skip"
+     },
+     {
+      "id": "choice.where",
+      "title": "Where it runs",
+      "skipField": "where.skip"
+     },
+     {
+      "id": "choice.integrations",
+      "title": "Calendar and other tools",
+      "skipField": "integrations.skip"
+     },
+     {
+      "id": "choice.character",
+      "title": "Character",
+      "skipField": "character.skip"
+     },
+     {
+      "id": "type",
+      "title": "How much may it do on calls?"
+     },
+     {
+      "id": "room_sound",
+      "title": "Sound in the background"
+     },
+     {
+      "id": "choice.stack",
+      "title": "How it is built",
+      "skipField": "stack.recommended"
+     },
+     {
+      "id": "adapters.stt",
+      "title": "Choose the speech to text"
+     },
+     {
+      "id": "adapters.tts",
+      "title": "Choose the text to speech"
+     },
+     {
+      "id": "adapters.embeddings",
+      "title": "Choose the finding related notes"
+     },
+     {
+      "id": "storage_destination",
+      "title": "Where your data is kept"
+     },
+     {
+      "id": "screening",
+      "title": "Who gets put through to you?"
+     },
+     {
+      "id": "forward_target",
+      "title": "Which number should ring?"
+     },
+     {
+      "id": "sound",
+      "title": "How should Example Studio sound?"
+     },
+     {
+      "id": "context_asks_now",
+      "title": "Asking for more details"
+     },
+     {
+      "id": "recording",
+      "title": "Call recording"
+     },
+     {
+      "id": "review",
+      "title": "Check your answers"
+     },
+     {
+      "id": "apply",
+      "title": "Make it"
+     },
+     {
+      "id": "verify",
+      "title": "Check that it works"
+     }
+    ],
+    "unavailable": [
+     "email"
+    ],
+    "progress": {
+     "index": 30,
+     "total": 30
+    },
+    "problems": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea setup model"
+     }
+    ],
+    "review": [
+     "You can finish setup now and add keys later. Keys still needed: 1.",
+     "After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.",
+     "Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.",
+     "API key (Google): lets your assistants think and talk with the model you chose. Setup finishes without it; until it is given, your assistants cannot hold a conversation. Type it in the terminal: cardea setup model",
+     "Assistants and roles",
+     "Assistant's name: Nora",
+     "Manner: Clear and polite",
+     "Roles: Front desk",
+     "Business or personal name: Example Studio",
+     "Short name: example-studio",
+     "Front desk may use: Public information",
+     "The AI model",
+     "Where the model runs: Online, from an AI company (recommended)",
+     "Conversation model: Google Gemini",
+     "Phone",
+     "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio numbers",
+     "Where it runs",
+     "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio memory",
+     "Calendar and other tools",
+     "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio calendar",
+     "Character",
+     "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio character",
+     "How it is built: the recommended set",
+     "Call recording",
+     "Record call audio: record",
+     "What this will cost you each month: about $4.51 for 100 conversations (model $4.51), at typical prices as of December 2026. No phone number, so nothing for a number or call minutes. Billed by Google, not Cardea; twice the calls cost about twice as much."
+    ],
+    "review_sections": [
+     {
+      "title": "Keys still needed",
+      "lines": [
+       "You can finish setup now and add keys later. Keys still needed: 1.",
+       "After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.",
+       "Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.",
+       "API key (Google): lets your assistants think and talk with the model you chose. Setup finishes without it; until it is given, your assistants cannot hold a conversation. Type it in the terminal: cardea setup model"
+      ]
+     },
+     {
+      "title": "Assistants and roles",
+      "lines": [
+       "Assistant's name: Nora",
+       "Manner: Clear and polite",
+       "Roles: Front desk",
+       "Business or personal name: Example Studio",
+       "Short name: example-studio",
+       "Front desk may use: Public information"
+      ]
+     },
+     {
+      "title": "The AI model",
+      "lines": [
+       "Where the model runs: Online, from an AI company (recommended)",
+       "Conversation model: Google Gemini"
+      ]
+     },
+     {
+      "title": "Phone",
+      "lines": [
+       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio numbers"
+      ]
+     },
+     {
+      "title": "Where it runs",
+      "lines": [
+       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio memory"
+      ]
+     },
+     {
+      "title": "Calendar and other tools",
+      "lines": [
+       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio calendar"
+      ]
+     },
+     {
+      "title": "Character",
+      "lines": [
+       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio character"
+      ]
+     },
+     {
+      "title": "How it is built",
+      "lines": [
+       "How it is built: the recommended set"
+      ]
+     },
+     {
+      "title": "Call recording",
+      "lines": [
+       "Record call audio: record"
+      ]
+     },
+     {
+      "title": "What it costs",
+      "lines": [
+       "What this will cost you each month: about $4.51 for 100 conversations (model $4.51), at typical prices as of December 2026. No phone number, so nothing for a number or call minutes. Billed by Google, not Cardea; twice the calls cost about twice as much."
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

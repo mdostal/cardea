@@ -1,0 +1,350 @@
+// The demo's operations client (PANT-3399): the real screens, with no install behind them. The setup
+// wizard replays `wizard.next` as the current build answered it along a scripted path
+// (`wizard-script.json`, checked against the build by `apps/receptionist/test/demo`), so the steps,
+// help and review are the real ones. The visitor’s assistant, business and short names replace the
+// examples in each reply. Other choices follow the scripted path.
+// The rest is example data and scripted replies. Nothing leaves the page: no key, no network.
+import type { CallOptions, CallResult, OperationsClient } from '../api/client';
+import { OperationError } from '../api/client';
+import type {
+  CallSummary,
+  MessageRecord,
+  OperationInput,
+  OperationName,
+  OperationOutput,
+  ReceptionistSummary,
+  TrySound,
+  Untrusted,
+  UntrustedText,
+  WizardAnswers,
+  WizardNext,
+} from '../api/operations';
+import recorded from './wizard-script.json';
+
+interface RecordedTurn {
+  answers: WizardAnswers;
+  reply: unknown;
+}
+
+export interface WizardScript {
+  scripted: WizardAnswers;
+  turns: readonly RecordedTurn[];
+}
+
+const SCRIPT = recorded as unknown as WizardScript;
+
+/** The answers whose typed value stands in for the scripted one in the replies. */
+const TYPED_KEYS = ['assistant.1.name', 'brand', 'slug'] as const;
+
+/** A short name made from a name, as the wizard suggests one: lowercase words joined by "-". */
+export function shortNameOf(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+const scriptedText = (script: WizardScript, key: string) => {
+  const last = script.turns.at(-1)?.answers[key];
+  return typeof last === 'string' ? last : '';
+};
+
+/** Every scripted value the visitor typed something else for, longest first, with what they typed. */
+function swaps(script: WizardScript, answers: WizardAnswers): [string, string][] {
+  const typed = (key: string) => {
+    const value = answers[key];
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const brand = typed('brand');
+  const pairs: [string, string][] = [];
+  for (const key of TYPED_KEYS) {
+    const from = scriptedText(script, key);
+    const to = key === 'slug' && typed('slug') === '' && brand !== '' ? shortNameOf(brand) : typed(key);
+    if (from.length >= 3 && to !== '' && to !== from) pairs.push([from, to]);
+  }
+  return pairs.sort((a, b) => b[0].length - a[0].length);
+}
+
+function substitute<T>(value: T, pairs: readonly [string, string][]): T {
+  if (pairs.length === 0) return structuredClone(value);
+  return JSON.parse(JSON.stringify(value), (_key, item: unknown) => {
+    if (typeof item !== 'string') return item;
+    let text = item;
+    for (const [from, to] of pairs) text = text.split(from).join(to);
+    return text;
+  }) as T;
+}
+
+/** The fields each recorded step asked for, by name, from the reply that showed it. */
+function fieldsOf(turn: RecordedTurn | undefined): Map<string, { kind: string; required?: boolean }> {
+  const next = (turn?.reply as WizardNext | undefined)?.next;
+  return new Map((next?.fields ?? []).map((field) => [field.name, field]));
+}
+
+/**
+ * The recorded reply for these answers: the furthest turn every earlier step of which the visitor has
+ * answered. A step counts as answered when one of its answers is given and no required text of it is empty;
+ * the values themselves do not matter, the replay follows the scripted path.
+ */
+export function replayWizard(script: WizardScript, answers: WizardAnswers): WizardNext {
+  const { turns } = script;
+  let reached = 0;
+  for (let index = 1; index < turns.length; index += 1) {
+    const before = turns[index - 1];
+    const turn = turns[index];
+    if (before === undefined || turn === undefined) break;
+    const fields = fieldsOf(before);
+    const added = Object.keys(turn.answers).filter((key) => !(key in before.answers));
+    const given = (key: string) => {
+      const value = answers[key];
+      if (value === undefined) return false;
+      const field = fields.get(key);
+      return !(field?.required === true && field.kind !== 'boolean' && value === '');
+    };
+    const blank = added.some((key) => {
+      const field = fields.get(key);
+      return field?.required === true && field.kind !== 'boolean' && answers[key] === '';
+    });
+    if (blank || !added.some(given)) break;
+    reached = index;
+  }
+  const turn = turns[reached];
+  if (turn === undefined) throw new OperationError('internal_error', 'The demo has no recorded setup.', 500);
+  return substitute(turn.reply as WizardNext, swaps(script, answers));
+}
+
+const untrusted = (text: string, source: UntrustedText['source'] = 'assistant'): UntrustedText => ({
+  text,
+  source,
+  truncated: false,
+});
+
+const SOUND: TrySound = { fillers: false, chattiness: 'normal' };
+
+/** The try-it conversation's scripted replies, by what the visitor's line is about. */
+function tryReplies(brand: string, line: string): string[] {
+  const said = line.toLowerCase();
+  if (/\b(price|cost|quote|rate|budget)\b/.test(said))
+    return ['I cannot quote prices myself, but I can take your details so someone gets back to you with a quote.'];
+  if (/\b(book|meeting|appointment|call back|callback|time)\b/.test(said))
+    return ['I can take a message with a good time to reach you. What name and number should I pass on?'];
+  if (/\b(speak|talk|put me through|owner|person)\b/.test(said))
+    return [`They are not free right now. I can take a message, and someone from ${brand} will call you back.`];
+  if (/\b(bye|thanks|thank you)\b/.test(said)) return ['Thank you for calling. Goodbye!'];
+  return [
+    `Thanks, that sounds like something ${brand} would like to hear about.`,
+    'Could I take your name and a number to call you back on?',
+  ];
+}
+
+const minutesAgo = (now: () => number, minutes: number) => new Date(now() - minutes * 60_000).toISOString();
+
+function exampleCalls(now: () => number): { calls: CallSummary[] } {
+  const call = (id: string, startedMinutesAgo: number, outcome: CallSummary['outcome'], message: string | null) => ({
+    id,
+    started_at: minutesAgo(now, startedMinutesAgo),
+    ended_at: minutesAgo(now, startedMinutesAgo - 3),
+    channel_id: 'demo',
+    runtime_id: 'demo',
+    model_id: 'demo',
+    outcome,
+    message_id: message,
+    recording_state: 'off' as const,
+    recording_mode: 'transcript_only' as const,
+    path: 'phone' as const,
+    meeting_id: null,
+    leave_reason: null,
+    vouched_by: null,
+  });
+  return {
+    calls: [
+      call(
+        'demo-call-1',
+        42,
+        { kind: 'message_taken', messageId: 'demo-message-1', why: 'new enquiry' },
+        'demo-message-1',
+      ),
+      call('demo-call-2', 190, { kind: 'forwarded', targetId: 'owner', mode: 'cold', reached: 'yes' }, null),
+      call('demo-call-3', 1500, { kind: 'ended', why: 'sales call declined' }, null),
+    ],
+  };
+}
+
+function exampleMessages(
+  now: () => number,
+  read: ReadonlySet<string>,
+): { messages: MessageRecord[]; untrusted: Untrusted } {
+  const rows = [
+    {
+      id: 'demo-message-1',
+      call_id: 'demo-call-1',
+      minutes: 39,
+      caller_name: 'Sam Example',
+      callback_number: '+1 555 0100',
+      reason: 'A new website for a bakery',
+      summary: 'Wants a quote for a new website and logo; free after 3 pm on weekdays.',
+    },
+    {
+      id: 'demo-message-2',
+      call_id: null,
+      minutes: 2900,
+      caller_name: 'Alex Placeholder',
+      callback_number: '+1 555 0199',
+      reason: 'Invoice question',
+      summary: 'Asked whether last month’s invoice can be split into two payments.',
+    },
+  ];
+  const text: Untrusted = {};
+  const messages = rows.map((row, index) => {
+    for (const key of ['caller_name', 'callback_number', 'reason', 'summary'] as const)
+      text[`messages[${index}].${key}`] = untrusted(row[key], key === 'summary' ? 'summary' : 'party');
+    return {
+      id: row.id,
+      call_id: row.call_id,
+      created_at: minutesAgo(now, row.minutes),
+      read: read.has(row.id),
+      read_at: read.has(row.id) ? minutesAgo(now, 1) : null,
+    };
+  });
+  return { messages, untrusted: text };
+}
+
+export interface DemoClientOptions {
+  script?: WizardScript;
+  now?: () => number;
+  /** How long each answer takes, so the screens show their waiting states as they would. */
+  delayMs?: number;
+}
+
+export interface DemoClient extends OperationsClient {
+  /** Whether the visitor chose something the scripted path does not take (the banner says so). */
+  offScript(): boolean;
+  subscribe(listener: () => void): () => void;
+}
+
+export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
+  const script = options.script ?? SCRIPT;
+  const now = options.now ?? Date.now;
+  const delayMs = options.delayMs ?? 0;
+  const receptionists: ReceptionistSummary[] = [];
+  const brands = new Map<string, string>();
+  const readMessages = new Set<string>();
+  const listeners = new Set<() => void>();
+  let off = false;
+  let tries = 0;
+  const tryBrand = new Map<string, string>();
+
+  /** Each choice and yes/no answer of the scripted path: the visitor choosing otherwise is off the script. */
+  const decisions = new Map<string, string | boolean>();
+  const final = script.turns.at(-1)?.answers ?? {};
+  for (const turn of script.turns)
+    for (const field of (turn.reply as WizardNext).next?.fields ?? [])
+      if ((field.kind === 'choice' || field.kind === 'boolean') && final[field.name] !== undefined)
+        decisions.set(field.name, final[field.name] as string | boolean);
+
+  const noteChoices = (answers: WizardAnswers) => {
+    if (off) return;
+    if (![...decisions].some(([key, value]) => answers[key] !== undefined && answers[key] !== value)) return;
+    off = true;
+    for (const listener of listeners) listener();
+  };
+
+  // biome-ignore lint/suspicious/noExplicitAny: one switch answers every operation; each branch returns its own output.
+  const answer = (name: OperationName, input: any): { data: unknown; untrusted?: Untrusted } => {
+    switch (name) {
+      case 'wizard.next': {
+        const answers = (input.answers ?? {}) as WizardAnswers;
+        noteChoices(answers);
+        return { data: replayWizard(script, answers) };
+      }
+      case 'receptionist.add': {
+        const slug = String(input.slug || 'example-studio');
+        if (!receptionists.some((row) => row.slug === slug)) receptionists.push({ slug, level: 'screening' });
+        brands.set(slug, String(input.brand || 'Example Studio'));
+        return { data: { slug, recovered: false, next: 'cardea receptionist list' } };
+      }
+      case 'settings.wizard':
+        return { data: { receptionist: input.slug, next: `cardea settings show ${input.slug}` } };
+      case 'receptionist.list':
+        return { data: { receptionists: [...receptionists] } };
+      case 'approvals.list':
+        return { data: { approvals: [] } };
+      case 'calls.list':
+        return { data: { calls: receptionists.length === 0 ? [] : exampleCalls(now).calls } };
+      case 'calls.live.list':
+        return { data: { sessions: [] } };
+      case 'meetings.list':
+        return { data: { meetings: [] } };
+      case 'messages.list': {
+        if (receptionists.length === 0) return { data: { messages: [] } };
+        const all = exampleMessages(now, readMessages);
+        const messages = input.unread ? all.messages.filter((row) => !row.read) : all.messages;
+        return { data: { messages }, untrusted: input.unread ? {} : all.untrusted };
+      }
+      case 'try.start': {
+        tries += 1;
+        const sessionId = `demo-try-${tries}`;
+        const brand = brands.get(input.slug) ?? 'Example Studio';
+        tryBrand.set(sessionId, brand);
+        return {
+          data: {
+            session_id: sessionId,
+            opening_line: null,
+            suggested_line: 'Hi, I would like to talk about a new project.',
+            sound: SOUND,
+          },
+          untrusted: { opening_line: untrusted(`Hello, ${brand}, how can I help?`) },
+        };
+      }
+      case 'try.say': {
+        const brand = tryBrand.get(input.session_id) ?? 'Example Studio';
+        const replies = tryReplies(brand, String(input.text ?? ''));
+        const ended = replies.at(-1)?.endsWith('Goodbye!') ?? false;
+        return {
+          data: { session_id: input.session_id, replies: [], tuned: null, refused: null, ended, sound: SOUND },
+          untrusted: Object.fromEntries(replies.map((text, index) => [`replies[${index}]`, untrusted(text)])),
+        };
+      }
+      case 'try.end':
+        return { data: { session_id: input.session_id, to_keep: [] } };
+      default:
+        throw new OperationError('unsupported_surface', 'Not in the demo: this needs Cardea installed.', 400);
+    }
+  };
+
+  const client: DemoClient = {
+    offScript: () => off,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async characterImage() {
+      throw new OperationError('unsupported_surface', 'Not in the demo.', 400);
+    },
+    async recording() {
+      throw new OperationError('no_audio', 'The demo calls have no recordings.', 404);
+    },
+    async liveCamera() {
+      return null;
+    },
+    async liveRoom() {
+      return null;
+    },
+    async liveVoice() {
+      return null;
+    },
+    async call<N extends OperationName>(
+      name: N,
+      input: OperationInput<N>,
+      callOptions: CallOptions = {},
+    ): Promise<CallResult<OperationOutput<N>>> {
+      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (callOptions.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const result = answer(name, input);
+      return { kind: 'done', data: result.data as OperationOutput<N>, untrusted: result.untrusted ?? {} };
+    },
+  };
+  return client;
+}

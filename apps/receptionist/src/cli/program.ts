@@ -14,6 +14,7 @@ import { registerCommands as registerCharacter } from './commands/character.js';
 import { registerCommands as registerCheck } from './commands/check.js';
 import { registerCommands as registerContacts } from './commands/contacts.js';
 import { registerCommands as registerDataHandling } from './commands/data-handling.js';
+import { registerCommands as registerDemo } from './commands/demo.js';
 import { registerCommands as registerDesk } from './commands/desk.js';
 import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
 import { registerCommands as registerDispatch } from './commands/dispatch.js';
@@ -93,6 +94,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerTalk(program);
   registerTry(program);
   registerUi(program);
+  registerDemo(program);
   registerA2a(program);
   registerWizard(program);
   registerNumbers(program);
