@@ -1,13 +1,7 @@
 // PANT-3398: on a setup call (talk, voice or meeting) the assistant waits when told "I will be right back",
 // answers "how do I start?" with what really happens next, and says plainly what it cannot do from the call.
 // Code answers those in fixed words; the open question stays open and nothing is noted from them.
-import {
-  firstNumberLimits,
-  type LlmAdapter,
-  type LlmRequest,
-  type LlmResponse,
-  type Turn,
-} from '@cardea/conversation';
+import { firstNumberLimits, type LlmAdapter, type LlmRequest, type LlmResponse, type Turn } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { emptyChecklist } from '../../src/intake/checklist.js';
 import { asksForAChange, asksHowToStart, asksToWait, saysBack } from '../../src/intake/hearing.js';
@@ -99,12 +93,23 @@ describe('on a setup call', () => {
       });
       const contact = { contactId: 'ct_0123456789abcdef01234567', assurance: 'claimed' as const };
       const parts = [{ type: 'text' as const, text, origin: 'party' as const }];
-      for await (const _ of handler({ sessionId: 's', contact, modality: 'text', parts }, new AbortController().signal)) {
+      for await (const _ of handler(
+        { sessionId: 's', contact, modality: 'text', parts },
+        new AbortController().signal,
+      )) {
         // Read to the end.
       }
       return decision;
     };
-    return { made, turn, llm, opening, pass: (ms: number) => void (now += ms) };
+    return {
+      made,
+      turn,
+      llm,
+      opening,
+      pass: (ms: number) => {
+        now += ms;
+      },
+    };
   };
 
   it('waits when told "I will be right back", and carries on with the same question', async () => {
@@ -147,7 +152,9 @@ describe('on a setup call', () => {
 
   it('an answer that only mentions waiting still goes to the model', async () => {
     const { turn, llm } = session([{ say: 'Bikes, lovely.' }]);
-    const said = await turn('Hold on, we repair bicycles and scooters, mostly for commuters who ride to work every day.');
+    const said = await turn(
+      'Hold on, we repair bicycles and scooters, mostly for commuters who ride to work every day.',
+    );
     expect(said.say).toContain('Bikes, lovely.');
     expect(llm.calls()).toBe(1);
   });
