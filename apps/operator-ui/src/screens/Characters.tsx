@@ -21,6 +21,7 @@ import { UntrustedText } from '../components/UntrustedText';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
 import { FlayrAccount } from './FlayrAccount';
+import { RefreshFromFlayr } from './FlayrCharacters';
 import { openingLine } from './opening-line';
 
 type Gallery = OperationOutput<'character.gallery'>;
@@ -237,6 +238,9 @@ function Overview() {
                   <Button variant="secondary" onClick={() => setChoosing({ character: c.show.id ?? undefined })}>
                     Wear this
                   </Button>
+                )}
+                {c.show.id && sourceLabel(c.show.adapter) === 'Flayr' && (
+                  <RefreshFromFlayr id={c.show.id} name={c.show.name ?? c.slug} />
                 )}
               </article>
             );

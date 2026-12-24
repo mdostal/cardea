@@ -31,6 +31,7 @@ import { operationsForScopes } from '../guards.js';
 import {
   browserAsksOnly,
   browserMayCall,
+  browserRefusal,
   heldCalendarLink,
   holdsProtectedValue,
   NO_SECRETS_FROM_A_BROWSER,
@@ -38,6 +39,9 @@ import {
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
+
+/** Operations whose `preview` data URL is answered as the image's own bytes to `Accept: image/*`. */
+const IMAGE_OPERATIONS = new Set(['character.gallery', 'character.flayr.still']);
 
 type ApiDeps = Pick<OperationContext, 'home' | 'services'> & {
   approvals?: ApprovalsPort;
@@ -57,18 +61,26 @@ function tokenBindingFor(caller: BearerCaller): TokenBinding {
 
 /**
  * A browser session that reaches every receptionist holds the install (D110), as it does when it decides an
- * approval: it may ask for an install-wide change. One paired for some receptionists still may not.
+ * approval: it may ask for an install-wide change, or one that names no receptionist (a library character).
+ * One paired for some receptionists still may not.
  */
 async function withInstallReach(
   binding: TokenBinding,
   caller: BearerCaller,
   op: AnyOperation,
+  body: unknown,
   deps: ApiDeps,
 ): Promise<TokenBinding> {
-  if (caller.kind !== 'ui' || op.installWide !== true || binding.receptionists === 'all') return binding;
+  if (caller.kind !== 'ui' || binding.receptionists === 'all') return binding;
+  if (op.installWide !== true && !namesNoReceptionist(op, body)) return binding;
   const reach = binding.receptionists;
   const slugs = (await deps.services.listReceptionists(deps.home)).map((row) => row.slug);
   return slugs.every((slug) => reach.includes(slug)) ? { ...binding, receptionists: 'all' } : binding;
+}
+
+function namesNoReceptionist(op: AnyOperation, body: unknown): boolean {
+  if (op.slugArg === undefined || body === null || typeof body !== 'object') return false;
+  return (body as Record<string, unknown>)[op.slugArg] === undefined;
 }
 
 /** Encapsulate the compilers, Swagger inventory and fallback under the operator API prefix. */
@@ -134,7 +146,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 });
                 return apiError(reply, 'unauthorized');
               }
-              const binding = await withInstallReach(tokenBindingFor(caller), caller, op, deps);
+              const binding = await withInstallReach(tokenBindingFor(caller), caller, op, request.body, deps);
               const bound = bindOperations(ops, binding);
               // A new receptionist's calendar link is the one protected value a browser may send (D41):
               // it leaves the answers here and only waits with the calendar's pending approval.
@@ -180,6 +192,8 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               if (caller.kind === 'ui' && holdsProtectedValue(op, bodyWithoutConfirm, deps.services.wizard?.registry)) {
                 return apiError(reply, 'invalid_input', NO_SECRETS_FROM_A_BROWSER);
               }
+              const notFromABrowser = caller.kind === 'ui' ? browserRefusal(op, bodyWithoutConfirm) : undefined;
+              if (notFromABrowser !== undefined) return apiError(reply, 'invalid_input', notFromABrowser);
               // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
               const refused = op.refuse?.(bodyWithoutConfirm as never);
               if (refused !== undefined) return apiError(reply, 'invalid_input', refused);
@@ -220,7 +234,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   confirmed: confirmCheck.confirmed,
                 });
                 // Content negotiation happens after the usual scope, slug and session checks.
-                if (op.name === 'character.gallery' && request.headers.accept === 'image/*') {
+                if (IMAGE_OPERATIONS.has(op.name) && request.headers.accept === 'image/*') {
                   const { preview } = parsed as { preview: string | null };
                   const mime = preview?.match(/^data:(image\/(?:png|jpeg|webp));base64,/)?.[1];
                   if (!preview || !mime) return (reply as FastifyReply).code(404).send();

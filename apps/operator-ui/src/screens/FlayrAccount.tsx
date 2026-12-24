@@ -6,6 +6,7 @@ import { OperationError } from '../api/client';
 import type { FlayrLinkStarted, FlayrLinkState } from '../api/person';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { AddFromFlayr } from './FlayrCharacters';
 
 /** How often the page asks Cardea how the link stands; Cardea polls Flayr at Flayr's own pace. */
 export const FLAYR_POLL_MS = 3000;
@@ -133,9 +134,12 @@ export function FlayrAccount() {
           </p>
         </div>
       ) : linked ? (
-        <Button variant="secondary" disabled={busy} onClick={unlink}>
-          Unlink Flayr
-        </Button>
+        <>
+          <AddFromFlayr />
+          <Button variant="secondary" disabled={busy} onClick={unlink}>
+            Unlink Flayr
+          </Button>
+        </>
       ) : (
         <>
           <Button disabled={busy} onClick={start}>

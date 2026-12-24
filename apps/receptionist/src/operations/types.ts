@@ -1208,6 +1208,11 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * approval port itself also refuses to apply without that check, and a wrong code is audited.
    */
   terminalCode?: boolean;
+  /**
+   * True when, for this input, the approval is decided at a terminal only, whoever asked and whatever
+   * the browser may decide otherwise (for example, a refresh without a preview).
+   */
+  terminalOnlyWhen?: (input: z.infer<I>) => boolean;
   class?: 'approval_required';
   /**
    * Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys.
