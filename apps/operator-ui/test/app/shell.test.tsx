@@ -54,7 +54,9 @@ describe('UI.24 shell layout', () => {
     for (const section of sections) {
       // On a phone an entry outside the bar is in More's sheet.
       if (!section.bar) await user.click(screen.getByRole('button', { name: 'More' }));
-      await user.click(within(screen.getAllByRole('navigation').at(-1) as HTMLElement).getByRole('link', { name: section.label }));
+      await user.click(
+        within(screen.getAllByRole('navigation').at(-1) as HTMLElement).getByRole('link', { name: section.label }),
+      );
       for (const route of section.screens) {
         if (section.screens.length > 1) {
           const tabs = screen.getByRole('navigation', { name: `${section.label} screens` });

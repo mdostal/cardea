@@ -34,17 +34,17 @@ type Saved =
   | { kind: 'failed'; message: string };
 
 export function BookingMode({
-  mode,
+  current: shown,
   save,
   changed,
 }: {
-  /** `booking.mode` as `settings.show` gives it: `off`, `hold` or `book`. */
-  mode: string | null;
+  /** The booking choice as `settings.show` gives it (`booking_choice`): `off`, `hold` or `book`. */
+  current: string | null;
   save(value: BookingChoice, confirm: Confirm): Promise<CallResult<unknown>>;
   /** The change was approved here and took effect. */
   changed(): void;
 }) {
-  const current: BookingChoice | null = mode === 'hold' || mode === 'book' ? mode : null;
+  const current: BookingChoice | null = shown === 'hold' || shown === 'book' ? shown : null;
   const [choice, setChoice] = useState<BookingChoice>(current ?? 'hold');
   const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
   const name = useId();
@@ -59,9 +59,9 @@ export function BookingMode({
   };
 
   return (
-    <section className="card settings-group" aria-label="Booking" data-group="booking-mode">
+    <section className="card settings-group" aria-label="Booking" data-group="booking-choice">
       <h2>Booking</h2>
-      <p className="small muted" data-booking-mode={mode ?? 'unknown'}>
+      <p className="small muted" data-booking-choice={shown ?? 'unknown'}>
         {current
           ? `Now: ${BOOKING_CHOICES.find((c) => c.value === current)?.label}.`
           : 'Booking is off. Choosing one turns it on.'}{' '}

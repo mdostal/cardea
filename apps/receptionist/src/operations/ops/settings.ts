@@ -45,7 +45,12 @@ const showOutput = z.strictObject({
   revision: z.number(),
   settings: z.array(z.strictObject({ setting: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) })),
   adapters: z.array(z.strictObject({ capability: z.string(), adapter: z.string().nullable(), settings: z.string() })),
+  /** Which row is the booking choice (ask first or book straight away), so the browser never names the key (UI.80). */
+  booking_choice: z.strictObject({ setting: z.string(), value: z.string() }).optional(),
 });
+
+/** The setting that says whether a booking waits for a yes (PANT-3416). */
+const BOOKING_CHOICE_KEY = 'booking.mode';
 
 /** Shows every setting of one receptionist and the adapter of every capability. */
 export const settingsShowOperation: Operation<typeof showInput, typeof showOutput> = {
@@ -62,6 +67,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, revision, settings, adapters } = result;
+    const bookingChoice = settings.find((row) => row.setting === BOOKING_CHOICE_KEY);
     return {
       receptionist,
       revision,
@@ -72,6 +78,9 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
           : settings.filter((row) => !row.setting.startsWith('character.')),
       adapters,
       ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
+      ...(bookingChoice
+        ? { booking_choice: { setting: bookingChoice.setting, value: String(bookingChoice.value) } }
+        : {}),
     };
   },
 };

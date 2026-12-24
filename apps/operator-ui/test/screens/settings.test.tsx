@@ -125,6 +125,8 @@ describe('PANT-3416 booking choice', () => {
           revision: 3,
           settings: Object.entries(values).map(([setting, value]) => ({ setting, value })),
           adapters: [],
+          // The server names the booking row (UI.80: the browser never names the key itself).
+          booking_choice: { setting: 'booking.mode', value: values['booking.mode'] },
         }),
       'settings.install.show': () => ok({}),
       'settings.set': () => pending('ap-booking-1'),
@@ -148,7 +150,7 @@ describe('PANT-3416 booking choice', () => {
       },
     );
     const group = await waitFor(() => {
-      const el = container.querySelector<HTMLElement>('[data-group="booking-mode"]');
+      const el = container.querySelector<HTMLElement>('[data-group="booking-choice"]');
       if (!el) throw new Error('waiting for the booking choice');
       return el;
     });
@@ -165,7 +167,7 @@ describe('PANT-3416 booking choice', () => {
     await user.click(await within(group).findByRole('button', { name: 'Approve' }));
     expect(approvals).toEqual(['ap-booking-1']);
     await waitFor(() =>
-      expect(container.querySelector('[data-group="booking-mode"]')?.textContent).toContain(
+      expect(container.querySelector('[data-group="booking-choice"]')?.textContent).toContain(
         'Now: Book it straight away.',
       ),
     );

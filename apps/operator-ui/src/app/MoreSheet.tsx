@@ -80,7 +80,9 @@ export function MoreItem({ items }: { items: readonly Section[] }) {
   const [open, setOpen] = useState(false);
   const { parser } = useRouter();
   const [location] = useLocation();
-  const current = items.some((section) => sectionMatches(section, (pattern) => matchRoute(parser, pattern, location)[0]));
+  const current = items.some((section) =>
+    sectionMatches(section, (pattern) => matchRoute(parser, pattern, location)[0]),
+  );
   const sheet = useId();
   return (
     <li>

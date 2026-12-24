@@ -202,17 +202,17 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     groups.set(group, [...(groups.get(group) ?? []), row]);
   }
 
-  const bookingMode = settings.settings.find((row) => row.setting === 'booking.mode');
+  const bookingChoice = settings.booking_choice;
 
   return (
     <>
-      {bookingMode ? (
+      {bookingChoice ? (
         <BookingMode
-          key={String(bookingMode.value)}
-          mode={bookingMode.value === null ? null : String(bookingMode.value)}
+          key={bookingChoice.value}
+          current={bookingChoice.value}
           changed={reload}
           save={saving((value, confirm) =>
-            client.call('settings.set', { slug, key: 'booking.mode', value }, { confirm }),
+            client.call('settings.set', { slug, key: bookingChoice.setting, value }, { confirm }),
           )}
         />
       ) : null}

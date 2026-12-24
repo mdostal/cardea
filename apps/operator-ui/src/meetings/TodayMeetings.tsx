@@ -28,7 +28,9 @@ export function TodayMeetings({ slug, now = new Date() }: { slug: string; now?: 
               <time dateTime={meeting.starts_at}>{when(meeting.starts_at)}</time> {platformText(meeting.platform)}
               <span className="small muted"> · {stateText(meeting.state)}</span>
             </Link>
-            {title ? <UntrustedText text={title.text} source={title.source} truncated={title.truncated} inline /> : null}
+            {title ? (
+              <UntrustedText text={title.text} source={title.source} truncated={title.truncated} inline />
+            ) : null}
           </li>
         );
       })}

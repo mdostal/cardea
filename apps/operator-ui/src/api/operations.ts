@@ -314,6 +314,8 @@ export interface SettingsView {
   revision: number;
   settings: { setting: string; value: string | number | boolean }[];
   adapters: { capability: string; adapter: string | null; settings: string }[];
+  /** Which row is the booking choice; the browser never names its key (UI.80). */
+  booking_choice?: { setting: string; value: string };
 }
 
 /** What a settings change returns. */

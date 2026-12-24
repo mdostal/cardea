@@ -5,7 +5,16 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { BookingRow, MeetingRow } from '../../src/api/operations';
 import { createFakeClient, defaultHandlers, type Handlers } from '../support/fake-client';
-import { callRecord, callRow, done, ENDED, FORWARDED, messageRow, messagesUntrusted, messageText } from '../support/records';
+import {
+  callRecord,
+  callRow,
+  done,
+  ENDED,
+  FORWARDED,
+  messageRow,
+  messagesUntrusted,
+  messageText,
+} from '../support/records';
 import { fakeServices, renderApp } from '../support/render';
 
 const outside = (text: string) => ({ text, source: 'party' as const, truncated: false });
@@ -53,7 +62,9 @@ function handlers(extra: Partial<Handlers> = {}): Handlers {
     'calls.show': ({ id }) =>
       done(
         { call: callRecord(id === one.id ? one : two, 2) },
-        id === one.id ? { 'call.summary': { text: '<b>Wants</b> a quote for the roof', source: 'summary', truncated: false } } : {},
+        id === one.id
+          ? { 'call.summary': { text: '<b>Wants</b> a quote for the roof', source: 'summary', truncated: false } }
+          : {},
       ),
     'replies.list': () => ({ replies: [] }),
     'messages.list': () => ({ messages: [] }),
@@ -66,7 +77,10 @@ function handlers(extra: Partial<Handlers> = {}): Handlers {
 
 describe('PANT-3419 Home', () => {
   it('is where an unknown address and a fresh start land', async () => {
-    const { location } = renderApp({ path: '/', services: fakeServices({ client: createFakeClient(handlers()).client }) });
+    const { location } = renderApp({
+      path: '/',
+      services: fakeServices({ client: createFakeClient(handlers()).client }),
+    });
     await waitFor(() => expect(location.history.at(-1)).toBe('/home'));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Home');
   });
@@ -81,11 +95,18 @@ describe('PANT-3419 Home', () => {
             { 'bookings[0].attendee_name': outside('Alex Example'), 'bookings[1].attendee_name': outside('Sam') },
           ),
         'approvals.list': () => ({
-          approvals: [{ id: 'apr-0001', summary: 'Raise front-desk to responding', surface: 'api', expires_at: '2999-01-01T00:00:00Z' }],
+          approvals: [
+            {
+              id: 'apr-0001',
+              summary: 'Raise front-desk to responding',
+              surface: 'api',
+              expires_at: '2999-01-01T00:00:00Z',
+            },
+          ],
         }),
         'replies.list': () => ({ replies: [{ id: 'r-1' }, { id: 'r-2' }] }),
         'messages.list': () => done({ messages: [messageRow(1, false, 10)] }, messagesUntrusted(texts)),
-      } as Partial<Handlers>),
+      } as unknown as Partial<Handlers>),
     );
     renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
     const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
@@ -96,7 +117,9 @@ describe('PANT-3419 Home', () => {
     expect(waiting.textContent).not.toContain('Sam');
     // The approval, decided here.
     await waitFor(() => expect(waiting.querySelector('[data-approval-id="apr-0001"]')).toBeTruthy());
-    await waitFor(() => expect(within(waiting).getByRole('link', { name: '2 replies wait for your yes' })).toBeTruthy());
+    await waitFor(() =>
+      expect(within(waiting).getByRole('link', { name: '2 replies wait for your yes' })).toBeTruthy(),
+    );
     await waitFor(() => expect(within(waiting).getByRole('link', { name: '1 new message' })).toBeTruthy());
     expect(within(waiting).queryByText('Nothing waits for you')).toBeNull();
     // Home's menu entry carries the counts.
@@ -118,7 +141,7 @@ describe('PANT-3419 Home', () => {
             { meetings: [meeting('m-1', todayAt(15)), meeting('m-2', '2999-01-01T09:00:00.000Z')] },
             { 'meetings[0].title': outside('Roof quote') },
           ),
-      } as Partial<Handlers>),
+      } as unknown as Partial<Handlers>),
     );
     renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
     const today = await screen.findByRole('region', { name: "Today's meetings" });
@@ -147,7 +170,7 @@ describe('PANT-3419 a held booking shows on Approvals', () => {
       handlers({
         'booking.list': () =>
           done({ bookings: [booking('bk-1', 'requested')] }, { 'bookings[0].attendee_name': outside('Alex Example') }),
-      } as Partial<Handlers>),
+      } as unknown as Partial<Handlers>),
     );
     const app = renderApp({ path: '/approvals', services: fakeServices({ client: fake.client }) });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy());
