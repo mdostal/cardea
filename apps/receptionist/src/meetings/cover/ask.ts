@@ -16,9 +16,18 @@
 // Answers reach it only through `reply` and `say`, which only the operator's own surfaces call (G2).
 // Nothing the room, the chat or a notice channel says ever reaches it.
 
-/** The operator's answers to the ask (`meetings.cover.reply`). */
-export const COVER_REPLIES = ['start_now', 'wait_5', 'notes_only', 'cancel'] as const;
+import type { HandBackBy } from './hand-back.js';
+
+/**
+ * The operator's answers (`meetings.cover.reply`): the four to the ask, then `hand_back` (it stops hosting, says
+ * where things stand and goes back to notes) and `carry_on` (after a hand-back, it hosts again, with no new
+ * opening line) (s19-hand-back).
+ */
+export const COVER_REPLIES = ['start_now', 'wait_5', 'notes_only', 'cancel', 'hand_back', 'carry_on'] as const;
 export type CoverReply = (typeof COVER_REPLIES)[number];
+/** The answers the ask itself offers. */
+export const COVER_ASK_OFFERS = ['start_now', 'wait_5', 'notes_only', 'cancel'] as const;
+export type CoverAskOffer = (typeof COVER_ASK_OFFERS)[number];
 
 /** What the operator can say ahead of time (`meetings.cover.say`). */
 export const COVER_SAYS = ['late', 'wait'] as const;
@@ -42,12 +51,20 @@ export type CoverWhy =
   | 'said_wait'
   | 'cancel'
   /** Somebody in the room asked it to stop hosting (s19-step-in). */
-  | 'room_stop';
+  | 'room_stop'
+  /** The operator arrived, or pressed "I am here" or "hand back": notes again (s19-hand-back). */
+  | 'hand_back'
+  /** After a hand-back, the operator told it to carry on hosting (s19-hand-back). */
+  | 'carry_on';
 
 export type CoverDecision =
-  | { type: 'asked'; waiting: number; startsAt: number; offers: readonly CoverReply[] }
+  | { type: 'asked'; waiting: number; startsAt: number; offers: readonly CoverAskOffer[] }
   | { type: 'started'; why: Extract<CoverWhy, 'no_answer' | 'start_now' | 'said_late'> }
   | { type: 'notes'; why: Extract<CoverWhy, 'notes_only' | 'said_wait' | 'room_stop'> }
+  /** It hosted and hands back to the operator (s19-hand-back). */
+  | { type: 'handed_back'; by: HandBackBy; at: number }
+  /** Handed back, the operator told it to host again: no new opening (s19-hand-back). */
+  | { type: 'carried_on'; at: number }
   | { type: 'cancelled' };
 
 export interface CoverClock {
@@ -92,6 +109,14 @@ export interface CoverAsk {
    * ever takes hosting away, never starts it; false where it was not hosting.
    */
   stopHosting(): boolean;
+  /**
+   * The operator is here (s19-hand-back): seen in the room, or pressed "I am here". Hosting stops and it goes
+   * back to notes; false where it was not hosting. A name on a tile only ever narrows, so a guest renamed to the
+   * operator's name makes it hand back too; the real operator can `carry_on`.
+   */
+  handBack(by: HandBackBy): boolean;
+  /** Whether it handed back and may carry on. */
+  handedBack(): boolean;
   close(): void;
 }
 
@@ -132,7 +157,9 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
   if (clock.now() >= startsAt) startsAt = clock.now() + COVER_ASK_LEAD_MS;
 
   const askAt = (): number => (after <= COVER_ASK_LEAD_MS ? deps.startsAt : startsAt - COVER_ASK_LEAD_MS);
-  const offers = (): CoverReply[] => COVER_REPLIES.filter((one) => one !== 'wait_5' || waits < COVER_WAITS_MAX);
+  const offers = (): CoverAskOffer[] => COVER_ASK_OFFERS.filter((one) => one !== 'wait_5' || waits < COVER_WAITS_MAX);
+  /** It hosted and handed back; only `carry_on` from the operator's surfaces hosts again. */
+  let handedBack = false;
   const open = (): boolean => phase === 'waiting' || phase === 'asked';
 
   const settle = (next: CoverPhase): void => {
@@ -180,6 +207,14 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
     timer = clock.setTimeout(step, Math.max(0, next - now));
   };
 
+  const handBack = (by: HandBackBy): boolean => {
+    if (phase !== 'hosting') return false;
+    settle('notes');
+    handedBack = true;
+    deps.on({ type: 'handed_back', by, at: clock.now() });
+    return true;
+  };
+
   const answered = (): CoverAnswerResult => ({ ok: true, phase, startsAt, waitsLeft: COVER_WAITS_MAX - waits });
   const closedReason = (): string =>
     phase === 'hosting'
@@ -196,6 +231,24 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
       step();
     },
     reply(answer) {
+      if (answer === 'hand_back') {
+        if (!handBack('button')) return { ok: false, reason: 'It is not hosting for you in this meeting.' };
+        return answered();
+      }
+      if (answer === 'carry_on') {
+        if (phase !== 'notes' || !handedBack)
+          return {
+            ok: false,
+            reason:
+              phase === 'hosting'
+                ? 'It already stands in for you in this meeting.'
+                : 'It can only carry on hosting after it handed the meeting back to you.',
+          };
+        handedBack = false;
+        phase = 'hosting';
+        deps.on({ type: 'carried_on', at: clock.now() });
+        return answered();
+      }
       if (!open()) return { ok: false, reason: closedReason() };
       switch (answer) {
         case 'start_now':
@@ -245,6 +298,8 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
       notes('room_stop');
       return true;
     },
+    handBack,
+    handedBack: () => handedBack,
     close() {
       if (timer !== undefined) clock.clearTimeout(timer);
       timer = undefined;
