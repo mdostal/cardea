@@ -6,7 +6,14 @@
 //   setting `meetings.cover.mode` (D41), approved in the terminal. Notes is always allowed.
 // - `meetings.cover.status` reads the mode and N of a role, or of one of its meetings, and where each
 //   comes from. It holds no word of any meeting.
+// - `meetings.cover.reply` answers the ask a covering meeting sends 2 minutes before it stands in
+//   (s19-ask-first): start_now, wait_5 (5 more minutes, at most 3 times), notes_only or cancel. It is
+//   the only way an answer comes in (G2): the CLI, API, MCP, the live view and a push all call it; text
+//   written back to a notice is never read. It needs the running service, which holds the ask.
+// - `meetings.cover.say` tells a coming or running meeting ahead of time: late (start without asking once
+//   somebody is there) or wait (notes only). A later word replaces an earlier one.
 import { z } from 'zod';
+import { COVER_REPLIES, COVER_SAYS } from '../../meetings/cover/ask.js';
 import { COVER_AFTER_MINUTES, COVER_MODES } from '../../settings/schema.js';
 import { RefusedOperationError } from '../registry.js';
 import type { MeetingCoverView, Operation } from '../types.js';
@@ -101,4 +108,67 @@ export const meetingsCoverStatusOperation: Operation<typeof statusInput, typeof 
   },
 };
 
-export const MEETINGS_COVER_OPERATIONS = [meetingsCoverOperation, meetingsCoverStatusOperation] as const;
+const replyInput = z.strictObject({ slug: slugField, id: recordIdField, answer: z.enum(COVER_REPLIES) });
+/** What a reply leaves: where the ask stands, when it stands in if nothing changes, and the waits left. */
+export const CoverReplyAnswerSchema = z.strictObject({
+  id: z.string(),
+  phase: z.enum(['waiting', 'asked', 'hosting', 'notes', 'left']),
+  starts_at: z.iso.datetime(),
+  waits_left: z.number().int().min(0).max(3),
+});
+
+/** Answers cover for me's ask in a running meeting. */
+export const meetingsCoverReplyOperation: Operation<typeof replyInput, typeof CoverReplyAnswerSchema> = {
+  name: 'meetings.cover.reply',
+  description:
+    'Answer the ask a meeting you are late for sends before it stands in for you: start_now (stand in now), wait_5 (wait 5 more minutes, at most 3 times), notes_only (only take notes) or cancel (say you cannot make it, then leave; the calendar is not changed). With no answer it stands in at the time it gave.',
+  input: replyInput,
+  output: CoverReplyAnswerSchema,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, answer }) {
+    const result = await meetingsOf(ctx).coverReply(ctx.home, slug, { id, answer }, changedBy(ctx));
+    if (!result.ok) throw new RefusedOperationError(result.reason);
+    return {
+      id: result.id,
+      phase: result.phase,
+      starts_at: new Date(result.startsAtMs).toISOString(),
+      waits_left: result.waitsLeft,
+    };
+  },
+};
+
+const sayInput = z.strictObject({ slug: slugField, id: recordIdField, say: z.enum(COVER_SAYS) });
+export const CoverSayAnswerSchema = z.strictObject({
+  id: z.string(),
+  say: z.enum(COVER_SAYS),
+  /** The meeting is running and its ask heard the word now; otherwise it reads it when it joins. */
+  running: z.boolean(),
+});
+
+/** Tells a coming or running meeting ahead of time how its cover goes. */
+export const meetingsCoverSayOperation: Operation<typeof sayInput, typeof CoverSayAnswerSchema> = {
+  name: 'meetings.cover.say',
+  description:
+    'Tell a coming or running meeting how to cover for you, before or during it: late (you are running late: stand in without asking once somebody is there) or wait (only take notes). A later word replaces an earlier one.',
+  input: sayInput,
+  output: CoverSayAnswerSchema,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, say }) {
+    const result = await meetingsOf(ctx).coverSay(ctx.home, slug, { id, say }, changedBy(ctx));
+    if (!result.ok) throw new RefusedOperationError(result.reason);
+    return { id: result.id, say: result.say, running: result.running };
+  },
+};
+
+export const MEETINGS_COVER_OPERATIONS = [
+  meetingsCoverOperation,
+  meetingsCoverStatusOperation,
+  meetingsCoverReplyOperation,
+  meetingsCoverSayOperation,
+] as const;

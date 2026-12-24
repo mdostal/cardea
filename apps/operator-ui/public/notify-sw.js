@@ -12,6 +12,8 @@ const PUSH_KINDS = {
   booking: { title: 'New booking', body: 'A caller booked a slot.', screen: 'calls' },
   message: { title: 'Message taken', body: 'The receptionist took a message.', screen: 'messages' },
   notes: { title: 'Call notes ready', body: 'The notes and action items of a call are ready.', screen: 'calls' },
+  // The live view shows the ask with its answers; the id is the meeting's.
+  cover: { title: 'People are waiting', body: 'A meeting you are late for asks before it starts.', screen: 'live' },
 };
 // The ids the install hands out (`EVENT_ID_PATTERN`, approval ids in base64url).
 const ID = /^[A-Za-z0-9_][A-Za-z0-9_.:/-]{0,127}$/;

@@ -11,7 +11,13 @@
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { LiveJournal } from '../../events/journal.js';
 import { type CallEvent, isKept } from '../../events/sqlite-event-store.js';
-import type { ConversationEvent, MeetingChatEvent, MeetingKnockEvent, MeetingStateEvent } from '../../events/types.js';
+import type {
+  ConversationEvent,
+  MeetingChatEvent,
+  MeetingCoverEvent,
+  MeetingKnockEvent,
+  MeetingStateEvent,
+} from '../../events/types.js';
 import { type FrameEvent, formatFrame, heartbeat, resetFrame } from './frames.js';
 
 /** Where a stream's bytes go. `plugin.ts` implements it over the raw HTTP response. */
@@ -156,7 +162,8 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       let closed = false;
       let following = false;
       let lastSeq = req.afterSeq ?? 0;
-      const held: (ConversationEvent | MeetingStateEvent | MeetingChatEvent | MeetingKnockEvent)[] = [];
+      const held: (ConversationEvent | MeetingStateEvent | MeetingChatEvent | MeetingKnockEvent | MeetingCoverEvent)[] =
+        [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
 
@@ -193,6 +200,13 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
               else if (!closed) held.push(event);
             })
           : () => {};
+      const unsubscribeCover =
+        req.sessionId === undefined
+          ? deps.bus.subscribeCover({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
       const unsubscribeChat =
         req.sessionId === undefined
           ? deps.bus.subscribeChat({ scopeId: req.scopeId }, (event) => {
@@ -213,6 +227,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         unsubscribeMeetings();
         unsubscribeChat();
         unsubscribeKnock();
+        unsubscribeCover();
         clock.clearInterval(beat);
         held.length = 0;
         open.delete(entry);

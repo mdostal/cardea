@@ -173,9 +173,10 @@ selected:
 | `booking` | `/calls/<id>` (until a bookings screen exists) |
 | `message` | `/messages/<id>` |
 | `notes` | `/calls/<id>` (the call's notes and action items are written) |
+| `cover` | `/live/<meeting id>` (people wait in a meeting you are late for; the meeting bar shows the ask and its answers) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`, `push.notes`). When a call's notes are written, the operator's own channels also get
+`push.message`, `push.notes`, `push.cover`). When a call's notes are written, the operator's own channels also get
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 

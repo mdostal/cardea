@@ -494,6 +494,9 @@ export interface FallbackStatus {
 
 /** Cover for me (s19): what a meeting does when the operator is late, and where each value comes from. */
 export type CoverMode = 'notes' | 'cover';
+/** Answers to cover for me's ask (s19-ask-first), and the words said ahead of time. */
+export type CoverReply = 'start_now' | 'wait_5' | 'notes_only' | 'cancel';
+export type CoverSay = 'late' | 'wait';
 export interface CoverView {
   id?: string;
   mode: CoverMode;
@@ -1230,6 +1233,19 @@ export interface Operations {
     output: { cover: CoverView; changed: boolean };
   };
   'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
+  'meetings.cover.reply': {
+    input: MeetingRef & { answer: CoverReply };
+    output: {
+      id: string;
+      phase: 'waiting' | 'asked' | 'hosting' | 'notes' | 'left';
+      starts_at: string;
+      waits_left: number;
+    };
+  };
+  'meetings.cover.say': {
+    input: MeetingRef & { say: CoverSay };
+    output: { id: string; say: CoverSay; running: boolean };
+  };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };

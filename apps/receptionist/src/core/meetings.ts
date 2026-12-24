@@ -12,6 +12,7 @@ import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
 import { confirmation } from '../meetings/call-tools.js';
+import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/cover/store.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
@@ -26,6 +27,7 @@ import {
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
+import { CoverReplyAnswerSchema, CoverSayAnswerSchema } from '../operations/ops/meetings-cover.js';
 import { SyncAnswerSchema } from '../operations/ops/meetings-sync.js';
 import type {
   ChangeBy,
@@ -465,6 +467,55 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const { id, posted } = answer.data;
       if (typeof id !== 'string' || typeof posted !== 'boolean') return UNKNOWN_ANSWER;
       return { ok: true, id, posted };
+    },
+
+    async coverReply(home, slug, meeting, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.coverReply(slug, meeting, by);
+      const answer = await asked(home, 'meetings.cover.reply', { slug, id: meeting.id, answer: meeting.answer });
+      if (!answer.ok) return answer;
+      const read = CoverReplyAnswerSchema.safeParse(answer.data);
+      if (!read.success) return UNKNOWN_ANSWER;
+      const { id, phase, starts_at: startsAt, waits_left: waitsLeft } = read.data;
+      return { ok: true, id, phase, startsAtMs: Date.parse(startsAt), waitsLeft };
+    },
+
+    async coverSay(home, slug, { id, say }, by) {
+      const live = liveOf(home);
+      if (live === undefined) {
+        // The running service holds the meeting's ask: it stores the word and tells the ask at once.
+        const answer = await askService(home, 'meetings.cover.say', { slug, id, say }, SERVICE_ANSWER_MS).catch(
+          () => 'silent' as const,
+        );
+        if (answer === 'silent') {
+          return { ok: false, reason: 'The running Cardea service did not answer; run cardea meetings list to see.' };
+        }
+        if (answer !== undefined) {
+          if (!answer.ok) return answer;
+          const read = CoverSayAnswerSchema.safeParse(answer.data);
+          if (!read.success) return UNKNOWN_ANSWER;
+          return { ok: true, ...read.data };
+        }
+        // No service runs: the word waits in the receptionist's file for the meeting it names.
+      }
+      try {
+        await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(
+              `Only a coming or running meeting can be told late or wait; this one is ${meeting.state}.`,
+            );
+          }
+          await store.transaction(async (tx) => {
+            await createMeetingCoverSayStore(tx, now).set(id, say);
+            await auditMeeting(tx, store.receptionistId, `cover_say_${say}`, id, by);
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+      return { ok: true, id, say, running: live?.coverSay(slug, id, say) ?? false };
     },
 
     async sync(home, slug) {

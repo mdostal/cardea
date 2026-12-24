@@ -152,6 +152,8 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.contacts.list" },
   { "method": "POST", "url": "/api/v1/operations/meetings.contacts.reject" },
   { "method": "POST", "url": "/api/v1/operations/meetings.cover" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.cover.reply" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.cover.say" },
   { "method": "POST", "url": "/api/v1/operations/meetings.cover.status" },
   { "method": "POST", "url": "/api/v1/operations/meetings.decline" },
   { "method": "POST", "url": "/api/v1/operations/meetings.fallback.dismiss" },

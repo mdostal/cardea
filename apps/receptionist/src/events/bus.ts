@@ -12,6 +12,8 @@ import {
   ConversationEventSchema,
   type MeetingChatEvent,
   MeetingChatEventSchema,
+  type MeetingCoverEvent,
+  MeetingCoverEventSchema,
   type MeetingKnockEvent,
   MeetingKnockEventSchema,
   type MeetingStateEvent,
@@ -55,6 +57,9 @@ export interface ConversationEventBus {
   subscribeMeetings(filter: { scopeId: string }, fn: MeetingStateListener): () => void;
   publishKnock(event: Omit<MeetingKnockEvent, 'seq' | 'at'>): void;
   subscribeKnock(filter: { scopeId: string }, fn: (event: MeetingKnockEvent) => unknown): () => void;
+  /** Cover for me, ask first (s19-ask-first): to the operator's stream only. Throws only on an invalid event. */
+  publishCover(event: Omit<MeetingCoverEvent, 'seq' | 'at'>): void;
+  subscribeCover(filter: { scopeId: string }, fn: (event: MeetingCoverEvent) => unknown): () => void;
   publishChat(event: Omit<MeetingChatEvent, 'seq' | 'at'>): void;
   subscribeChat(filter: { scopeId: string }, fn: (event: MeetingChatEvent) => unknown): () => void;
   stats(): EventBusStats;
@@ -155,6 +160,24 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(`knock:${scopeId}`, listener);
       return () => {
         emitter.off(`knock:${scopeId}`, listener);
+      };
+    },
+    publishCover(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = MeetingCoverEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid meeting.cover event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`cover:${input.scopeId}`, parsed.data);
+    },
+    subscribeCover({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`cover:${scopeId}`, listener);
+      return () => {
+        emitter.off(`cover:${scopeId}`, listener);
       };
     },
     publishChat(input) {
