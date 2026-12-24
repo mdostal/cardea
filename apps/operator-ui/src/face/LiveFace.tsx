@@ -8,7 +8,7 @@
 //
 // face/motion.ts decides what moves; this only copies its numbers onto the model's expressions and bones,
 // frames the head and upper body, and gives up (onFailed) when WebGL is missing or the page draws fewer than
-// 24 frames a second.
+// 24 frames a second for two measurements in a row (one slow one can be a pause).
 import { type VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -30,6 +30,7 @@ export interface LiveFaceProps {
 /** The slowest the face may draw before the picture takes its place. */
 export const MIN_FPS = 24;
 const FPS_WINDOW_MS = 2000;
+const SLOW_WINDOWS = 2;
 const WARMUP_MS = 600;
 const DEG = Math.PI / 180;
 const FOV = 24;
@@ -110,8 +111,11 @@ export default function LiveFace({ model, state, level, reducedMotion, label, on
     let last = performance.now();
     let windowStart = -1;
     let frames = 0;
+    let slowWindows = 0;
 
     const size = () => {
+      // A resize redraws at a new size, so the frame rate is measured afresh.
+      windowStart = -1;
       const width = Math.max(container.clientWidth, 1);
       const height = Math.max(container.clientHeight, 1);
       renderer.setSize(width, height, false);
@@ -178,7 +182,9 @@ export default function LiveFace({ model, state, level, reducedMotion, label, on
           const fps = (frames * 1000) / (now - windowStart);
           windowStart = now;
           frames = 0;
-          if (fps < MIN_FPS) {
+          // One slow window can be a pause (a screenshot, a busy moment); two in a row is the device.
+          slowWindows = fps < MIN_FPS ? slowWindows + 1 : 0;
+          if (slowWindows >= SLOW_WINDOWS) {
             stopped = true;
             live.current.onFailed('slow');
           }

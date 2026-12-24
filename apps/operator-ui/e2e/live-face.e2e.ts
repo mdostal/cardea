@@ -90,6 +90,10 @@ beforeAll(async () => {
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',
       '--autoplay-policy=no-user-gesture-required',
+      // Headless Chromium paces frames at its own rate, as low as 30 a second on a busy machine, below the 24
+      // drawn frames the face needs before it gives up for the picture; a real browser paces with the screen.
+      '--disable-frame-rate-limit',
+      '--disable-gpu-vsync',
     ],
     executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined,
   });
@@ -135,11 +139,14 @@ async function signIn(): Promise<Page> {
       this.addEventListener('ended', () => probe.ends.push(Date.now()));
       return start.apply(this, args);
     };
-    // The mouth's red pixels on the face's canvas, every 10 ms.
+    // The mouth's red pixels on the face's canvas, every 10 ms (a negative count: no canvas to count on).
     const scratch = document.createElement('canvas');
     setInterval(() => {
       const face = document.querySelector<HTMLCanvasElement>('.live-face-canvas canvas');
-      if (!face || face.width === 0) return;
+      if (!face || face.width === 0) {
+        probe.samples.push({ t: Date.now(), red: face ? -2 : -1 });
+        return;
+      }
       scratch.width = face.width;
       scratch.height = face.height;
       const g = scratch.getContext('2d', { willReadFrequently: true });
@@ -193,7 +200,9 @@ it('the character talks with the audio and stops within 150 ms of an interruptio
   const open = talking.filter((red) => red > 0).length / talking.length;
   expect(open).toBeGreaterThan(0.5);
   expect(new Set(talking.map((red) => Math.round(red / 20))).size).toBeGreaterThan(3);
-  step(`the mouth moves with the words (open in ${Math.round(open * 100)}% of samples, up to ${Math.max(...talking)} px)`);
+  step(
+    `the mouth moves with the words (open in ${Math.round(open * 100)}% of samples, up to ${Math.max(...talking)} px)`,
+  );
 
   // Screenshots while it talks: a laptop and a phone 390 px wide.
   await page.screenshot({ path: join(shots, 'live-face-laptop.png') });
@@ -208,13 +217,19 @@ it('the character talks with the audio and stops within 150 ms of an interruptio
   voice.state.listening = true;
   await expect.poll(() => voice.state.interrupted, { timeout: 10_000 }).toBe(true);
   const stoppedAt = voice.state.stoppedAt;
-  await settle(1000);
-  const { samples, ends } = await probe(page);
-  const audioEnded = Math.max(...ends.filter((t) => t >= stoppedAt - 100));
+  await settle(500);
+  const ends = (await probe(page)).ends.filter((t) => t >= stoppedAt - 100);
+  expect(ends.length, 'the assistant audio played until the interruption').toBeGreaterThan(0);
+  const audioEnded = Math.max(...ends);
+  // Enough samples from 150 ms after the audio stopped (a busy page samples less often than every 10 ms).
+  await expect.poll(async () => (await since(page, audioEnded + 150)).length, { timeout: 10_000 }).toBeGreaterThan(20);
+  const { samples } = await probe(page);
   const lastOpen = Math.max(stoppedAt, ...samples.filter((s) => s.t >= stoppedAt && s.red > 0).map((s) => s.t));
   const after = samples.filter((s) => s.t >= audioEnded + 150);
-  expect(after.length).toBeGreaterThan(20);
-  expect(after.every((s) => s.red === 0)).toBe(true);
+  expect(
+    after.filter((s) => s.red !== 0).map((s) => [s.t - audioEnded, s.red]),
+    'samples (ms after the audio stopped, red pixels) with the mouth open or no face',
+  ).toEqual([]);
   step(
     `interrupted: the audio stopped ${audioEnded - stoppedAt} ms after the receptionist did; the mouth was last open ` +
       `${lastOpen - audioEnded} ms after the audio stopped (${lastOpen - stoppedAt} ms after the receptionist)`,
