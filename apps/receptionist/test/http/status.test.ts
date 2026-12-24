@@ -56,7 +56,7 @@ describe('R0.7 listeners and trust boundary', () => {
         control,
         events: { streams },
         recordings: recordingPlaybackMount({ home, play: async () => ({ kind: 'no_call' }) }),
-        liveMedia: liveMediaMount({ media: { camera: () => undefined } }),
+        liveMedia: liveMediaMount({ media: { camera: () => undefined, voice: () => undefined } }),
       });
       server.addHook('onClose', async () => streams.close());
       return track(server);
