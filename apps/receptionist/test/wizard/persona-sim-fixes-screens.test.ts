@@ -19,7 +19,7 @@ import {
   PUBLIC_ADDRESS_STEP,
   phoneIntentFrom,
 } from '../../src/wizard/steps/phone.js';
-import { RECORDING_REMINDER } from '../../src/wizard/steps/recording.js';
+import { MEETING_RECORDING_REMINDER, ONLY_TEXT_LINE, RECORDING_REMINDER } from '../../src/wizard/steps/recording.js';
 import { FORWARD_NUMBER_KEY, SCREENING_STEP, screeningBlock } from '../../src/wizard/steps/screening.js';
 import { stackHeader } from '../../src/wizard/steps/stack.js';
 import { BOOT_STEP, PLACE_STEP } from '../../src/wizard/steps/where.js';
@@ -163,6 +163,9 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
 
   it('f19: the recording screen starts with what is recorded and keeps consent', () => {
     expect(RECORDING_REMINDER.split('\n')[0]).toContain('Whether the sound of phone calls is recorded');
+    // PANT-3400: the install says plainly that only text is kept, and that audio is a choice.
+    expect(RECORDING_REMINDER.split('\n')[1]).toBe(ONLY_TEXT_LINE);
+    expect(MEETING_RECORDING_REMINDER.split('\n')[0]).toBe(ONLY_TEXT_LINE);
     expect(RECORDING_REMINDER).toMatch(/Consent:/);
   });
 
