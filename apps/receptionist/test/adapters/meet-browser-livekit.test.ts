@@ -104,7 +104,8 @@ function liveKitPage() {
     'AudioContext',
     class {
       createMediaStreamDestination = () => {
-        const track = [tracks.output, tracks.heard, tracks.tap][destinations++]!;
+        const track = [tracks.output, tracks.heard, tracks.tap][destinations++];
+        if (!track) throw new Error('Unexpected audio destination');
         return node(track.id, { stream: { clone: vi.fn(), getTracks: () => [track] } });
       };
       createAnalyser = () =>
