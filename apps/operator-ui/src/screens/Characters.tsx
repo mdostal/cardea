@@ -20,6 +20,7 @@ import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
+import { FlayrAccount } from './FlayrAccount';
 import { openingLine } from './opening-line';
 
 type Gallery = OperationOutput<'character.gallery'>;
@@ -242,6 +243,7 @@ function Overview() {
           })}
         </div>
       </section>
+      <FlayrAccount />
       {choosing && assistants && characters && (
         <GiveCharacter
           key={`${choosing.assistant ?? ''}/${choosing.character ?? ''}`}

@@ -252,4 +252,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api: 'Not excluded there: the operator opens a meeting from the operator API and the CLI.',
     why_not_mcp: `${WRITTEN_BY_ANYONE} pass on the link or the code of a meeting`,
   },
+  // s20-flayr-link (D112 b): a Flayr link stores a read key at once, so only a person starts one: at the
+  // terminal (`cardea character flayr link`) or in the signed-in browser's own route. Status and unlink are operations.
+  {
+    name: 'character.flayr.link',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      'A link stores a Flayr key the moment it is approved (D112), so a person starts it: at the terminal or in a signed-in browser session (its own route, D110); a client with an API token never does.',
+    why_not_mcp:
+      'A model must never start a link that stores a key; a misled AI client could hand someone a code that links their Flayr account to this install.',
+  },
 ];

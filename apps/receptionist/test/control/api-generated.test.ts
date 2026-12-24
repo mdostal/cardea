@@ -139,6 +139,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'meetings.capture.start',
     'meetings.leave',
     'meetings.open',
+    'character.flayr.link',
   ]);
   for (const name of ['hidden', 'unknown', ...EXCLUSIONS.map((e) => encodeURIComponent(e.name))]) {
     const res = await post(name);

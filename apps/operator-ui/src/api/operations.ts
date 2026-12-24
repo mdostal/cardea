@@ -958,6 +958,12 @@ export interface Operations {
       };
     };
   };
+  // The install's linked Flayr account (s20-flayr-link). Never the key; unlinking waits for approval.
+  'character.flayr.status': { input: Record<string, never>; output: { linked: boolean; base_url: string } };
+  'character.flayr.unlink': {
+    input: Record<string, never>;
+    output: { unlinked: boolean; revoked: boolean; next: string };
+  };
   'character.place': {
     input: { slug: string; state: string; image: string };
     /** `character`: the library id placed on (PANT-3378); null for one still in the old layout. */

@@ -169,6 +169,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // channel reads the `channels` block. The start warning about a missing Chrome reads the `meetings` block.
     // The improvement loop (PANT-3316) reads and writes the `improve` and `persona` keys through its service in
     // core/call-improve.ts and its operations; operations/types.ts imports only the type of its history store.
+    // The install's Flayr account (PANT-3381) reads the install-wide `flayr.base_url` setting.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -178,6 +179,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .map((file) => relative(appSrc, file))
       .sort();
     expect(importers).toEqual([
+      join('character', 'flayr-account.ts'),
       join('cli', 'services.ts'),
       join('core', 'account-memory.ts'),
       join('core', 'adapters.ts'),

@@ -119,8 +119,10 @@ function clean(value: string | undefined, max: number) {
     .trim();
 }
 
-export async function listFlayr(key: Secret) {
-  const result = z.object({ characters: z.array(character) }).safeParse(await readFlayr(key.reveal(), '?status=all'));
+export async function listFlayr(key: Secret, base?: string) {
+  const result = z
+    .object({ characters: z.array(character) })
+    .safeParse(await readFlayr(key.reveal(), '?status=all', base));
   if (!result.success) throw new Error('Invalid Flayr character list.');
   return result.data.characters.map(({ id, name }) => ({ id, name: clean(name, caps.name) }));
 }
@@ -379,13 +381,13 @@ async function copyModels(
   return models.length > 0 ? models : undefined;
 }
 
-export function createFlayrAdapter(key: Secret): CharacterAdapter {
+export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter {
   return {
     async prepareFolder(input) {
       const selected = id.safeParse(input[FLAYR_PICK]);
       if (!selected.success) throw new Error('Invalid Flayr character id.');
       const source = selected.data;
-      const read = (suffix: string) => readFlayr(key.reveal(), `/${source}${suffix}`);
+      const read = (suffix: string) => readFlayr(key.reveal(), `/${source}${suffix}`, base);
       const detail = z.object({ character }).safeParse(await read(''));
       const bible = z.object({ characterId: id, bible: bibleSchema }).safeParse(await read('/bible'));
       const images = z.object({ characterId: id, assets: z.array(asset) }).safeParse(await read('/assets'));
@@ -459,7 +461,8 @@ export const characterFlayrDescriptor: AdapterDescriptor<typeof CHARACTER_CAPABI
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: z.strictObject({ [FLAYR_PICK]: id }),
-  secrets: [{ name: FLAYR_KEY, purpose: 'Read Flayr characters', required: true, receptionistOnly: true }],
+  // One linked Flayr account per install (S20): the key is stored at the install and serves every receptionist.
+  secrets: [{ name: FLAYR_KEY, purpose: 'Read Flayr characters', required: true }],
   guide: flayrGuide,
   wizardSteps: [
     {

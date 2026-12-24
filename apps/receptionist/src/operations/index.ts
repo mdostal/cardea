@@ -47,6 +47,7 @@ import {
   channelsListOperation,
 } from './ops/channels.js';
 import { CHARACTER_OPERATIONS } from './ops/character.js';
+import { CHARACTER_FLAYR_OPERATIONS } from './ops/character-flayr.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
@@ -257,6 +258,7 @@ export const ALL_OPERATIONS = [
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
+  ...CHARACTER_FLAYR_OPERATIONS,
   ...ROOM_SOUND_OPERATIONS,
   ...POLICY_OPERATIONS,
   ...REPLIES_OPERATIONS,

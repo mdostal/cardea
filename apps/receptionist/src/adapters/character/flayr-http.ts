@@ -1,7 +1,9 @@
 import { CHARACTER_IMAGE_MAX_BYTES } from '../../character/format.js';
-import { isPublicHttps, publicGet } from '../../net/public-get.js';
+import { isPublicHttps, publicGet, publicSend } from '../../net/public-get.js';
 
-const endpoint = 'https://flayr.social/api/v2/characters';
+/** Where Flayr answers; the `flayr.base_url` install setting points it elsewhere, for a stand-in (S20). */
+export const DEFAULT_FLAYR_BASE_URL = 'https://flayr.social';
+const charactersPath = '/api/v2/characters';
 const refused = () => new Error('Flayr read failed. Check the key and character access.');
 
 export const flayrTransport = {
@@ -11,12 +13,21 @@ export const flayrTransport = {
     if (answer?.status !== 200) throw refused();
     return answer.body;
   },
+  // A POST or DELETE of the device link (S20): the status and body come back whatever the status.
+  async send(
+    url: URL,
+    request: { method: 'POST' | 'DELETE'; headers: Record<string, string>; body?: string },
+    limit: number,
+  ): Promise<{ status: number; body: Buffer }> {
+    return publicSend(url, request, limit);
+  },
 };
 
-export async function readFlayr(key: string, path: string): Promise<unknown> {
+/** `base` is the `flayr.base_url` install setting, Flayr itself unless a stand-in was set. */
+export async function readFlayr(key: string, path: string, base = DEFAULT_FLAYR_BASE_URL): Promise<unknown> {
   try {
     const bytes = await flayrTransport.get(
-      new URL(endpoint + path),
+      new URL(base + charactersPath + path),
       { Authorization: `Bearer ${key}` },
       2 * 1024 * 1024,
     );

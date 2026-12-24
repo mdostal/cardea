@@ -1,7 +1,13 @@
 id: s20-flayr-link
 epic: cardea-s20-live-picture-and-characters
 title: 'Link a Flayr account in one step with a device code'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/character/flayr-link.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/receptionist/test/control/ui/flayr-route.test.ts
+- apps/operator-ui/test/screens/flayr-account.test.tsx
+- apps/operator-ui/test/contract/browser-access.test.ts
 complexity: high
 methodology: bdd
 depends_on:
@@ -32,7 +38,7 @@ acceptance_criteria:
 - 'S20.81: Given the code expires, Then the link reports "expired" and nothing is stored. Test: `apps/receptionist/test/character/flayr-link.test.ts`'
 - 'S20.82: Given an MCP client calls the link operation, Then it is refused by the written exclusion. Test: `apps/receptionist/test/control/parity.test.ts`'
 - 'S20.83: Given unlink, Then the key is deleted and the fake Flayr saw a revoke. Test: `apps/receptionist/test/character/flayr-link.test.ts`'
-- 'S20.84: Given decision 1 (a), Then the key waits for `cardea approve` and the link shows the approval id. Test: `apps/receptionist/test/character/flayr-link.test.ts`'
+- 'S20.84 (dropped: the operator chose D112 option (b), so the key is stored at once and never waits for `cardea approve`): Given decision 1 (a), Then the key waits for `cardea approve` and the link shows the approval id.'
 context:
   key_files:
   - apps/receptionist/src/adapters/character/flayr-http.ts
