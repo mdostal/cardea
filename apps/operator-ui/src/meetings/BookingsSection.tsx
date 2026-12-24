@@ -11,8 +11,8 @@ import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { MAX_PAGE, when } from '../records/text';
-import { BOOKINGS_CHANGED, bookingsChanged } from './held';
 import { reconfigurePath } from '../screens/Settings';
+import { BOOKINGS_CHANGED, bookingsChanged } from './held';
 import { NewMeetingForm, type NewMeetingInput } from './NewMeetingForm';
 import { refusal } from './text';
 
