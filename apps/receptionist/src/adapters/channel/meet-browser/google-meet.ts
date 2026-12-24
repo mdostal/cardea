@@ -37,6 +37,17 @@ export interface GoogleMeetCameraOptions {
   onChat?: (meetingId: string, lines: LiveChatLine[]) => Promise<void>;
   resolveCamera?: () => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   subscribeState?: (fn: (state: CharacterState) => void) => () => void;
+  /**
+   * Where the operator's copy of the camera goes while the meeting lasts (s20-camera-mirror): the
+   * receptionist's live media, in memory. Undefined leaves the page without the bridge.
+   */
+  openCameraCopy?: () => GoogleMeetCameraCopy | undefined;
+}
+
+/** One meeting's feed of camera copies; closed when the seat leaves. */
+export interface GoogleMeetCameraCopy {
+  frame(jpeg: Uint8Array): unknown;
+  close(): void;
 }
 
 /** Room sound of a meeting (D79). */
@@ -402,6 +413,7 @@ export function googleMeet(
     let page: Controls | undefined;
     let browser: MeetBrowser | undefined;
     let unsubscribeState: (() => void) | undefined;
+    let cameraCopy: GoogleMeetCameraCopy | undefined;
     let heardBy: GoogleMeetLiveKitRoom | undefined;
     let closing: Promise<void> | undefined;
     const close = (endForAll = false) => {
@@ -409,6 +421,8 @@ export function googleMeet(
         left.abort();
         unsubscribeState?.();
         unsubscribeState = undefined;
+        cameraCopy?.close();
+        cameraCopy = undefined;
         await heardBy?.close().catch(() => {});
         await page?.leave(endForAll).catch(() => {});
         await browser?.close().catch(() => {});
@@ -444,6 +458,8 @@ export function googleMeet(
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
       page = meetPage(tab, !!stt && !heardBy);
+      cameraCopy = camera ? cameraOpts?.openCameraCopy?.() : undefined;
+      const copies = cameraCopy;
       // Drop invitation query parameters including account selectors and redirect targets.
       const refusal = await page.enter(
         url.origin + url.pathname,
@@ -451,6 +467,7 @@ export function googleMeet(
         onWaiting,
         camera,
         heardBy && liveKit ? { client: liveKit.client } : undefined,
+        copies && ((jpeg) => void copies.frame(jpeg)),
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
