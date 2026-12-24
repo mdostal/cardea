@@ -1,4 +1,5 @@
 import type { OperatorUiOptions } from '../../../src/control/ui/mount.js';
+import { saveInstallModel } from '../../../src/settings/install-model.js';
 // Shared set-up for the operator UI sign-in tests (ui-auth-session): a home made by `cardea init`,
 // a pairing code printed by `cardea ui pair` at a (pretend) terminal, and an operator listener with
 // the UI mounted the way the composition root mounts it.
@@ -96,7 +97,7 @@ export function uiServer(
       api: { readToken: createTokenReader(secretsPath(home)), listReceptionists: async () => [] },
       control: createApiPlugin(operations, { home, services: cliServices() }),
       ui: createOperatorUi({
-        person: { ops: operations, services: opts.services ?? cliServices() },
+        person: { ops: operations, services: opts.services ?? cliServices(), saveModel: saveInstallModel },
         openSignIn:
           opts.openSignIn ??
           (async () => {

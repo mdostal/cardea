@@ -14,7 +14,7 @@ import { extendUiSession } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
 import { assertReceptionistAllowed, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
-import { chooseModel, modelChoices, saveInstallModel, tryInstallModel } from '../../setup-chat/model.js';
+import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
 import { apiError } from '../api/errors.js';
 import type { PendingApproval } from '../approvals/port.js';
@@ -69,10 +69,19 @@ const modelBody = z.union([
   }),
 ]);
 
+export type SaveModel = (
+  home: HomePath,
+  choice: InstallModel,
+  keys: ReadonlyMap<string, string>,
+  surface: 'api',
+) => Promise<void>;
+
 export interface PersonRouteDeps {
   home: HomePath;
   policy: OriginPolicy;
   ops: OperationRegistry;
+  /** Stores the install's model and its key. Handed in by `core/main.ts`: only settings/ writes settings. */
+  saveModel: SaveModel;
   services: OperationServices;
   env: Record<string, string | undefined>;
 }
@@ -174,7 +183,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (!('adapter' in body.data)) return { providers: modelChoices(registry) };
     const chosen = chooseModel(registry, body.data.adapter, body.data.settings, new Set(Object.keys(body.data.keys)));
     if (!chosen.ok) return apiError(reply, 'invalid_input', chosen.message);
-    await saveInstallModel(home, chosen.choice, new Map(Object.entries(body.data.keys)), 'api');
+    await deps.saveModel(home, chosen.choice, new Map(Object.entries(body.data.keys)), 'api');
     const failure = await tryInstallModel(home, registry, deps.env, chosen.choice);
     return failure === undefined ? { stored: true, answers: true } : { stored: true, answers: false, problem: failure };
   });

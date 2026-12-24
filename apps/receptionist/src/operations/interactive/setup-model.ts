@@ -4,13 +4,8 @@
 // command wraps no operation and has no API or MCP form; it is listed in operations/exclusions.ts.
 import type { Registry, Secret } from '@cardea/conversation';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
-import {
-  chooseModel,
-  type InstallModel,
-  modelChoices,
-  saveInstallModel,
-  tryInstallModel,
-} from '../../setup-chat/model.js';
+import { saveInstallModel } from '../../settings/install-model.js';
+import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
 import type { TerminalSecretField } from '../types.js';
 
