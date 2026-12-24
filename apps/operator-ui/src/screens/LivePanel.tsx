@@ -13,6 +13,9 @@
 //
 // `/live/:id` opens with that session selected: a handover push lands here (s12-push). While the caller
 // waits for the operator a note says so; when nobody took the call in time, it says a message was taken.
+//
+// While it is quiet, the notes and action items of the last call sit under it (PANT-3400), so they reach
+// the operator on the first page without opening the call.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
@@ -28,6 +31,7 @@ import { liveSessions, reduceEvents, type SessionView, selectSession } from '../
 import { SessionSwitcher } from '../live/SessionSwitcher';
 import { TakeoverBar } from '../live/TakeoverBar';
 import { outcomeText } from '../live/text';
+import { NotesPanel } from '../records/Notes';
 import { toOutcome } from '../records/text';
 
 function useLiveStream(store: EventStore, slug: string | null) {
@@ -73,6 +77,14 @@ function Quiet({ slug }: { slug: string | null }) {
       <p>
         <Link href="/talk">Talk to it</Link> to try a call.
       </p>
+      {slug && last ? (
+        <div className="live-last-notes">
+          <NotesPanel key={last.id} slug={slug} id={last.id} title="Notes of the last call" />
+          <p className="small">
+            <Link href={`/calls/${encodeURIComponent(last.id)}`}>Open the last call</Link>
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

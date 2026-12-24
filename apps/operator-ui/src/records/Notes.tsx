@@ -23,7 +23,7 @@ const OWNERS: Record<Exclude<CallNotesOwner, 'someone'>, string> = {
 
 const KINDS: Record<CallNotesKind, string> = { request: 'Asked for', complaint: 'Complaint', agreed: 'Agreed' };
 
-export function NotesPanel({ slug, id }: { slug: string; id: string }) {
+export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: string; title?: string }) {
   const { client } = useServices();
   const [result, setResult] = useState<Result>();
   useEffect(() => {
@@ -55,7 +55,7 @@ export function NotesPanel({ slug, id }: { slug: string; id: string }) {
   const actions = data.actions ?? [];
   return (
     <section aria-label="Call notes">
-      <h2>Notes</h2>
+      <h2>{title}</h2>
       {data.state === 'waiting' ? <p>Writing notes. They appear here in a minute or two.</p> : null}
       {data.state === 'failed' ? <p>Notes could not be written. Check the model with cardea doctor.</p> : null}
       {data.state === 'written' ? (
