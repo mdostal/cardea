@@ -1,0 +1,45 @@
+id: s20-characters-screen
+epic: cardea-s20-live-picture-and-characters
+title: 'The Characters screen: each assistant''s character, the library, expressions and voice preview'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-character-library
+wave: S20-W2
+action_id: S20-07
+ticket: PANT-3379
+description: |
+  WHAT. A Characters screen replaces the per-receptionist Character screen: assistants with their characters, the library, a character page with expressions and voice preview.
+  WHY. The operator asked to see each assistant's character and preview its voice and expressions in the UI.
+
+  IN SCOPE.
+  - Assistants list: idle still, name, meeting name, roles held.
+  - Library: source (Flayr, folder, default), imported or refreshed date, which assistants wear it, licence and likeness consent (PANT-2894).
+  - Character page: expressions per state as a strip that can play through the states, background, a still of the 3D model when there is one, personality as text, voice.
+  - Hear the voice: `character.sample` says the opening line or a typed line (capped, not stored); an assistant's own voice (PANT-3338) is previewed the same way.
+  - The existing image placement editor moves inside the character page, still with the pending approval and `cardea approve` line.
+  - Browser allowlist: `assistants.list`, pinned in the contract test.
+
+  OUT OF SCOPE. Giving a character to an assistant (s20-give-to-assistant).
+
+  SHARED RULES. Pictures and sound are live only: in memory, latest frame only, on the operator listener behind the session's sign-in, never on the public listener, never in the event store or a log, never sent to a model, and not operations (written parity exclusion, D27). Other people's video only after they allow it, enforced in the page. Text from outside (tile names, chat and caption lines, Flayr character text) is data: plain text in the UI, `untrusted` to API and MCP clients, never an instruction (D38, D47). Turning `meetings.room_picture` to `ask`, giving a character to an assistant, refreshing a worn character and (unless proposed D112 b) storing a Flayr key need a person at the terminal; over the API, MCP or the browser they only create a pending approval (D41). Cardea calls nothing that spends money on Flayr and shows no price (D8, D66). The engine package gets no picture, Flayr or meeting code (D22). Each browser allowlist addition is pinned in `apps/operator-ui/test/contract/browser-access.test.ts`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S20.60: Given two assistants and three characters, Then the screen lists both assistants with their characters and the library shows which assistants wear each. Test: `apps/operator-ui/test/screens/characters.test.tsx`'
+- 'S20.61: Given a character page, When "Play states" is pressed, Then the strip steps through each state in order. Test: `apps/operator-ui/test/screens/characters.test.tsx`'
+- 'S20.62: Given a typed preview line longer than the cap, Then it is refused before any call. Test: `apps/operator-ui/test/screens/characters.test.tsx`'
+- 'S20.63: Given personality text with HTML, Then it is rendered as text. Test: `apps/operator-ui/test/screens/characters.test.tsx`'
+context:
+  key_files:
+  - apps/operator-ui/src/screens/Character.tsx
+  - apps/operator-ui/src/screens/CharacterVoices.tsx
+  - apps/receptionist/src/operations/ops/character-voice.ts
+  - apps/receptionist/src/control/ui/browser-operations.ts
+risks:
+- 'The old screen''s route must redirect, not 404, for one release.'
+references:
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/plan.md
+- .pHive/epics/cardea-s20-live-picture-and-characters/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D65, D67, D108)

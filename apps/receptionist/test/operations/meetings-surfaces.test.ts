@@ -68,6 +68,8 @@ const PLAN = [
   ['meetings.followup.build', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.followup.show', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
+  // The assistant a meeting names (PANT-3337).
+  ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
 ] as const;
 
 const classOf = (name: string, input: Record<string, unknown>): string => {

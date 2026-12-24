@@ -35,6 +35,7 @@ import type { CliRuntime } from '../operations/commander.js';
 import type { OperationServices } from '../operations/types.js';
 import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
 import { createSettingsChooser, readSettings } from '../settings/service.js';
+import { homeProgress } from '../wizard/progress.js';
 import { collectAnswers } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
 
@@ -76,6 +77,8 @@ export interface CliSeams {
   channelsPollMs?: number;
   /** How web pushes reach the push service, in place of the global fetch. */
   pushFetch?: typeof fetch;
+  /** How setup checks typed keys with their provider, in place of the global fetch (PANT-3360). */
+  keyCheckFetch?: typeof fetch;
 }
 
 const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
@@ -102,13 +105,17 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
   return {
     services: withRunningService(instanceServices(env, mechanism)),
     registry: mechanism.registry,
-    collect: (answers, scope) =>
+    collect: (answers, scope, home) =>
       collectAnswers({
         registry: mechanism.registry,
         prompter: createPrompter(),
         answers,
         ...(scope ? { scope } : {}),
         mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+        // At a person's terminal the keys typed are checked with their provider, and the answers
+        // are kept in the home so setup left part way picks up at the same step (PANT-3360).
+        checkKeys: seams.keyCheckFetch ?? globalThis.fetch,
+        ...(home ? { progress: homeProgress(home) } : {}),
       }),
   };
 }

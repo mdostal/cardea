@@ -56,7 +56,13 @@ import { settleBooking } from './booking-google.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { choiceWords } from './choice-words.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan, NO_ADAPTER } from './plan.js';
-import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
+import {
+  runWizard,
+  type SetupProgress,
+  type WizardApplyInput,
+  WizardCancelled,
+  type WizardPrompter,
+} from './runner.js';
 import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
 import {
@@ -428,8 +434,19 @@ export async function collectAnswers(opts: {
   scope?: CollectScope;
   /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
   mnemosyneSpaces?: () => Promise<boolean>;
+  /** Set at a real terminal: typed keys are checked live against their provider (PANT-3360). */
+  checkKeys?: typeof globalThis.fetch;
+  /** Where the answers are kept between runs, so setup left part way picks up at the same step (PANT-3360). */
+  progress?: SetupProgress;
 }): Promise<CollectedAnswers> {
   if (opts.scope?.wizard === 'capability') return collectCapability(opts, opts.scope);
+  const collected = await collectSetup(opts);
+  // Setup ended: kept progress is for a run that stopped part way, and a finished one starts afresh.
+  if (collected.ok) opts.progress?.clear();
+  return collected;
+}
+
+async function collectSetup(opts: Parameters<typeof collectAnswers>[0]): Promise<CollectedAnswers> {
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({
     registry: opts.registry,
@@ -439,6 +456,8 @@ export async function collectAnswers(opts: {
       ? {}
       : { takenSlugs: await takenSlugs(opts.scope.home), ...(await rolesOption(opts.scope.home)) }),
     mnemosyneSpaces: (await opts.mnemosyneSpaces?.()) === true,
+    ...(opts.checkKeys === undefined ? {} : { checkKeys: opts.checkKeys }),
+    ...(opts.progress === undefined ? {} : { progress: opts.progress }),
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;
@@ -570,7 +589,13 @@ const CAPABILITY_KEY = 'capability';
  * change at the review, which the returned `confirmed` records.
  */
 async function collectCapability(
-  opts: { registry: Registry; prompter: WizardPrompter; answers: Answers; mnemosyneSpaces?: () => Promise<boolean> },
+  opts: {
+    registry: Registry;
+    prompter: WizardPrompter;
+    answers: Answers;
+    mnemosyneSpaces?: () => Promise<boolean>;
+    checkKeys?: typeof globalThis.fetch;
+  },
   scope: CollectScope,
 ): Promise<CollectedAnswers> {
   const { [SLUG_KEY]: slugAnswer, [CAPABILITY_KEY]: named, ...rest } = opts.answers;
@@ -619,6 +644,7 @@ async function collectCapability(
     scripted: false,
     answers: rest,
     mnemosyneSpaces: (await opts.mnemosyneSpaces?.()) === true,
+    ...(opts.checkKeys === undefined ? {} : { checkKeys: opts.checkKeys }),
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;

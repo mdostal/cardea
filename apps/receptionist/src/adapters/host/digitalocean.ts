@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import type { HostAdapter, Offer } from '../../contracts/host.js';
+import { digitaloceanGuide } from '../provider-guides.js';
 
 export const DIGITALOCEAN = 'host.digitalocean';
 export const doRegion = z.string().regex(/^[a-z]{3}\d$/);
@@ -169,6 +170,7 @@ export const digitaloceanDescriptor: AdapterDescriptor<'host'> = {
   settingsVersion: 1,
   settingsSchema: z.strictObject({}),
   secrets: [],
+  guide: digitaloceanGuide,
   wizardSteps: [
     {
       id: 'digitalocean',

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
+import { vultrGuide } from '../provider-guides.js';
 
 export const VULTR = 'host.vultr';
 export const vultrRegion = z.string().regex(/^[a-z]{3}$/);
@@ -173,6 +174,7 @@ export const vultrDescriptor: AdapterDescriptor<'host'> = {
   settingsVersion: 1,
   settingsSchema: z.strictObject({}),
   secrets: [],
+  guide: vultrGuide,
   wizardSteps: [
     {
       id: 'vultr',

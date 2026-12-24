@@ -32,6 +32,7 @@ const TOKEN = 'parity-test-token-placeholder';
 const EXPECTED_EXCLUSIONS = [
   'dm.intake',
   'desk.intake',
+  'desk.screen.resolve',
   'init',
   'setup.prepare',
   'start',
