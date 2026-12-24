@@ -31,6 +31,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // assistants of its own receptionists' roles.
   'character.show': 'run',
   'assistants.list': 'run',
+  // "Wear this" and "Change" on the Characters screen (PANT-3380): giving an assistant a character only asks.
+  // The approval lists every field it stores, so a name or voice sent with it is seen before it applies (D41).
+  'assistants.set': 'request',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may

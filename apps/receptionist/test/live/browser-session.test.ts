@@ -203,7 +203,6 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.show',
       // Assistants (PANT-3333): the Roles and Characters screens read them but do not store or remove one.
       'assistants.remove',
-      'assistants.set',
       'booking.reschedule',
       'brief.refresh',
       'brief.show',
