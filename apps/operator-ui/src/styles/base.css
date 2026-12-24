@@ -1588,7 +1588,8 @@ textarea.field {
   cursor: pointer;
   font-weight: 600;
 }
-.media-column .character-panel {
+.media-column .character-panel,
+.media-column .character-face-fallback {
   width: 100%;
 }
 .media-box {
@@ -1687,6 +1688,61 @@ textarea.field {
   }
   to {
     opacity: 1;
+  }
+}
+
+/* The character's own 3D face (PANT-3421): large beside the Talk transcript, the panel's size elsewhere;
+   on a narrow screen Talk puts it above the transcript, across the width. A picture shown instead keeps
+   today's layout. */
+.character-face .live-face-canvas,
+.character-face .live-face-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.character-face[data-size="large"] {
+  width: min(45%, 26rem);
+  aspect-ratio: 3 / 4;
+}
+.character-face-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(30%, 16rem);
+  align-self: start;
+}
+.character-face-fallback .character-panel {
+  width: 100%;
+}
+.face-preview .character-face,
+.face-preview .character-face-fallback {
+  width: min(100%, 20rem);
+  aspect-ratio: 3 / 4;
+}
+.face-preview .character-face-fallback {
+  aspect-ratio: auto;
+}
+.face-states {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.character-face-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+@media (max-width: 599px) {
+  .talk-screen .conversation-body:has(.character-face[data-size="large"]) {
+    flex-direction: column;
+  }
+  .character-face[data-size="large"] {
+    width: 100%;
+    max-height: 60vh;
   }
 }
 
