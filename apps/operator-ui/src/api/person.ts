@@ -40,7 +40,7 @@ export interface WaitingChange {
   google_consent?: GoogleConsent;
 }
 
-/** Google's consent for a Gmail connection, approved in this browser (PANT-3413). */
+/** Google's consent for a Gmail or Google Calendar connection, approved in this browser (PANT-3413, PANT-3414). */
 export interface GoogleConsent {
   /** The address Google sends the person back to; null when this page's address is not one Cardea serves. */
   redirect_uri: string | null;
@@ -50,6 +50,8 @@ export interface GoogleConsent {
   register: string | null;
   /** The terminal command that approves it instead. */
   terminal: string;
+  /** What the person allows at Google, in plain words. */
+  purpose: string;
 }
 
 /** What approving answered: the operation's result, or Google's consent page to go to first (Gmail). */
