@@ -1,0 +1,15 @@
+ticket: PANT-3386
+status: done
+title: A mixed role's call greets and speaks as the assistant it picked
+plan:
+  - Make the call's pick (per contact, by weight) before the carrier greeting and the speech voice are chosen.
+  - Speak each call in the picked assistant's voice through its own resolver scope beside the role's, using the role's settings and secrets.
+  - Drop the rule that a mix must share one voice and one character.
+acceptance:
+  - A mix of two assistants with different voices greets and speaks with the assistant recorded on each call, on the carrier path and the console path.
+  - A voice the role's adapter cannot speak falls back to the role's voice, not the carrier's.
+  - The composition root still builds one registry and one resolver.
+proof:
+  - apps/receptionist/test/wizard-e2e/plivo-mix.test.ts
+  - apps/receptionist/test/assistants/mix-runtime.test.ts
+  - apps/receptionist/test/boundary/adapter-imports.test.ts
