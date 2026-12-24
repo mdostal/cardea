@@ -1,6 +1,6 @@
 // Turns a read model into what the Meet page receives (PANT-3170): plain JSON with base64 arrays, only the
 // morphs the controls use, and where to point the camera so the head fills the tile.
-import { bindControls, type FaceControl } from './controls.js';
+import { bindControls, type FaceControl, MOUTH_SHAPES, PLAIN_MOUTH } from './controls.js';
 import type { FaceModel } from './model.js';
 
 /** One drawn part of the model; the arrays are base64 of little-endian Float32/Uint32 data. */
@@ -55,6 +55,8 @@ export function faceFrame(model: FaceModel): LiveFacePayload['frame'] {
 /** Builds the page payload for a model; `notice` overrides the model's own test-model marking. */
 export function faceModelPayload(model: FaceModel, notice?: string): LiveFacePayload {
   const bound = bindControls(model);
+  // A model with the five mouth shapes is moved by them; the plain jaw and lip controls would double them.
+  if (MOUTH_SHAPES.some((shape) => bound[shape])) for (const control of PLAIN_MOUTH) delete bound[control];
   const used = new Map<number, number>();
   const morphs: LiveFacePayload['morphs'] = [];
   const controls: LiveFacePayload['controls'] = {};

@@ -328,6 +328,9 @@ export interface SettingChange {
  * How a test conversation on the talk page ended, as `talk.say` and `talk.end` return it. A forward
  * is simulated: `target_label` is the configured target's label, never a number.
  */
+/** What a receptionist lacks for voice on the Talk page (PANT-3415). */
+export type VoiceMissing = 'voice_runtime' | 'receptionist' | 'speech_key' | 'not_running';
+
 export type TalkOutcome =
   | {
       kind: 'forwarded';
@@ -1321,7 +1324,11 @@ export interface Operations {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
   };
-  'booking.list': { input: { slug: string; limit?: number }; output: { bookings: BookingRow[] } };
+  'booking.list': {
+    input: { slug: string; limit?: number };
+    /** `cannot_book`: why it cannot book although a booking calendar is connected, or null (PANT-3418). */
+    output: { bookings: BookingRow[]; cannot_book?: string | null };
+  };
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
@@ -1439,7 +1446,7 @@ export interface Operations {
     output: { session_id: string; outcome: TalkOutcome | null };
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
-  'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+  'talk.voice': { input: { slug: string }; output: { configured: boolean; missing?: VoiceMissing } };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };

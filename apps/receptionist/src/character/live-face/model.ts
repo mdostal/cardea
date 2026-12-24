@@ -131,6 +131,10 @@ const VRM0_PRESETS: Record<string, string> = {
   blink: 'blink',
   blink_l: 'blinkleft',
   blink_r: 'blinkright',
+  lookup: 'lookup',
+  lookdown: 'lookdown',
+  lookleft: 'lookleft',
+  lookright: 'lookright',
   neutral: 'neutral',
 };
 

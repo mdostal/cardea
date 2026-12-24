@@ -354,7 +354,7 @@ export interface SeedChoices {
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
   adapters?: Readonly<Record<string, AdapterChoice | null>>;
   /** Which events of the calendar are invitations. The audit rows name the keys and hold no address. */
-  booking?: { mode: 'hold'; event_type: string; time_zone: string } | undefined;
+  booking?: { mode: 'hold'; event_type?: string; time_zone: string } | undefined;
   invitations?: InvitationsChoice;
   /**
    * Rule blocks stored under `response_rules`, by name (for example `screening`). Each carries its
@@ -2214,7 +2214,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           setting,
           next: {
             ...invites.document,
-            ...(booking ? { booking: { ...current.booking, ...booking } } : {}),
+            ...(booking ? { booking: keptBooking(current.booking, booking, replaces) } : {}),
             adapters: { ...current.adapters, [capability]: next },
           },
           audit: ({ receptionistId }): AuditRow[] => [
@@ -2609,4 +2609,19 @@ export async function checkStoredSettings(home: HomePath, registry: Registry): P
     await system.close();
   }
   return result;
+}
+
+/**
+ * The booking settings after a booking adapter is chosen: the old adapter's event type is not kept for a new
+ * adapter that names none (PANT-3418), so a Google calendar uses its own meeting type, not a Cal.com event id.
+ */
+function keptBooking<T extends { event_type?: string }>(
+  current: T | undefined,
+  booking: { event_type?: string },
+  replaces: boolean,
+): T {
+  const merged = { ...current, ...booking } as T;
+  if (!replaces || booking.event_type !== undefined) return merged;
+  const { event_type: _dropped, ...rest } = merged;
+  return rest as T;
 }

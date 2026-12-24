@@ -1,7 +1,9 @@
 // Binds the live face's few controls (smile, blink, jaw and so on) to a model's own morph targets
 // (PANT-3170). A VRM says which morphs make each expression; any other model is matched by its morph
 // names, which covers the OpenXR face set (the GNM test head) and the ARKit blendshape names most
-// character makers export.
+// character makers export. The five mouth shapes and the gaze (PANT-3422) bind to a VRM's own aa, ih, ou,
+// ee, oh and look presets, to VRoid and VRChat viseme morphs, or are put together from ARKit and OpenXR
+// mouth and eye morphs.
 import type { FaceModel } from './model.js';
 
 /** What the face driver moves. Each control runs 0..1. */
@@ -15,8 +17,21 @@ export const FACE_CONTROLS = [
   'jawOpen',
   'mouthRound',
   'mouthWide',
+  'aa',
+  'ih',
+  'ou',
+  'ee',
+  'oh',
+  'lookLeft',
+  'lookRight',
+  'lookUp',
+  'lookDown',
 ] as const;
 export type FaceControl = (typeof FACE_CONTROLS)[number];
+/** The five VRM mouth shapes. A model that can make them is moved by them instead of jawOpen, mouthRound and mouthWide. */
+export const MOUTH_SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh'] as const satisfies readonly FaceControl[];
+/** The older mouth controls, moved from the voice's loudness alone, for models without the shapes. */
+export const PLAIN_MOUTH = ['jawOpen', 'mouthRound', 'mouthWide'] as const satisfies readonly FaceControl[];
 
 export interface MorphBind {
   morph: number;
@@ -41,6 +56,15 @@ const VRM_PRESETS: Record<FaceControl, [string, number][]> = {
     ['ee', 0.6],
     ['ih', 0.4],
   ],
+  aa: [['aa', 1]],
+  ih: [['ih', 1]],
+  ou: [['ou', 1]],
+  ee: [['ee', 1]],
+  oh: [['oh', 1]],
+  lookLeft: [['lookleft', 1]],
+  lookRight: [['lookright', 1]],
+  lookUp: [['lookup', 1]],
+  lookDown: [['lookdown', 1]],
 };
 
 /** Morph names for each control: OpenXR face expressions first, then ARKit blendshapes. */
@@ -121,6 +145,114 @@ const NAMES: Record<FaceControl, [string, number][]> = {
     ['mouthstretchl', 1],
     ['mouthstretchr', 1],
   ],
+  // The mouth shapes: VRoid (Fcl_MTH_A) and VRChat (vrc.v_aa) visemes, then OpenXR, then ARKit.
+  aa: [
+    ['fclmtha', 1],
+    ['vrcvaa', 1],
+    ['jawdrop', 0.75],
+    ['lowerlipdepressorl', 0.3],
+    ['lowerlipdepressorr', 0.3],
+    ['jawopen', 0.75],
+    ['mouthlowerdownleft', 0.3],
+    ['mouthlowerdownright', 0.3],
+    ['mouthlowerdownl', 0.3],
+    ['mouthlowerdownr', 0.3],
+  ],
+  ih: [
+    ['fclmthi', 1],
+    ['vrcvih', 1],
+    ['jawdrop', 0.2],
+    ['lipstretcherl', 0.6],
+    ['lipstretcherr', 0.6],
+    ['lipcornerpullerl', 0.3],
+    ['lipcornerpullerr', 0.3],
+    ['jawopen', 0.2],
+    ['mouthstretchleft', 0.6],
+    ['mouthstretchright', 0.6],
+    ['mouthstretchl', 0.6],
+    ['mouthstretchr', 0.6],
+    ['mouthsmileleft', 0.3],
+    ['mouthsmileright', 0.3],
+    ['mouthsmilel', 0.3],
+    ['mouthsmiler', 0.3],
+  ],
+  ou: [
+    ['fclmthu', 1],
+    ['vrcvou', 1],
+    ['jawdrop', 0.15],
+    ['lippuckerl', 0.9],
+    ['lippuckerr', 0.9],
+    ['lipfunnelerlb', 0.4],
+    ['lipfunnelerlt', 0.4],
+    ['lipfunnelerrb', 0.4],
+    ['lipfunnelerrt', 0.4],
+    ['jawopen', 0.15],
+    ['mouthpucker', 0.9],
+    ['mouthfunnel', 0.4],
+  ],
+  ee: [
+    ['fclmthe', 1],
+    ['vrcve', 1],
+    ['jawdrop', 0.4],
+    ['lipstretcherl', 0.5],
+    ['lipstretcherr', 0.5],
+    ['lowerlipdepressorl', 0.2],
+    ['lowerlipdepressorr', 0.2],
+    ['jawopen', 0.4],
+    ['mouthstretchleft', 0.5],
+    ['mouthstretchright', 0.5],
+    ['mouthstretchl', 0.5],
+    ['mouthstretchr', 0.5],
+    ['mouthlowerdownleft', 0.2],
+    ['mouthlowerdownright', 0.2],
+  ],
+  oh: [
+    ['fclmtho', 1],
+    ['vrcvoh', 1],
+    ['jawdrop', 0.5],
+    ['lipfunnelerlb', 0.8],
+    ['lipfunnelerlt', 0.8],
+    ['lipfunnelerrb', 0.8],
+    ['lipfunnelerrt', 0.8],
+    ['lippuckerl', 0.3],
+    ['lippuckerr', 0.3],
+    ['jawopen', 0.5],
+    ['mouthfunnel', 0.8],
+    ['mouthpucker', 0.3],
+  ],
+  // The gaze, to the face's own left and right: OpenXR, then ARKit (one eye looks out, the other in).
+  lookLeft: [
+    ['eyeslookleftl', 1],
+    ['eyeslookleftr', 1],
+    ['eyelookoutleft', 1],
+    ['eyelookinright', 1],
+    ['eyelookoutl', 1],
+    ['eyelookinr', 1],
+  ],
+  lookRight: [
+    ['eyeslookrightl', 1],
+    ['eyeslookrightr', 1],
+    ['eyelookinleft', 1],
+    ['eyelookoutright', 1],
+    ['eyelookinl', 1],
+    ['eyelookoutr', 1],
+  ],
+  lookUp: [
+    ['eyeslookupl', 1],
+    ['eyeslookupr', 1],
+    ['eyelookupleft', 1],
+    ['eyelookupright', 1],
+    ['eyelookupl', 1],
+    ['eyelookupr', 1],
+  ],
+  lookDown: [
+    ['eyeslookdownl', 1],
+    ['eyeslookdownr', 1],
+    ['eyelookdownleft', 1],
+    ['eyelookdownright', 1],
+    ['eyelookdownl', 1],
+    ['eyelookdownr', 1],
+  ],
 };
 
 const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -157,5 +289,10 @@ export function bindControls(model: FaceModel): FaceControls {
     const list = [...binds].filter(([, weight]) => weight > 0).map(([morph, weight]) => ({ morph, weight }));
     if (list.length > 0) controls[control] = list;
   }
+  // Mouth shapes put together from a jaw alone are only the jaw again: such a model keeps jawOpen.
+  const jaw = new Set([...morphsNamed(model, 'jawdrop'), ...morphsNamed(model, 'jawopen')]);
+  const fromVrm = MOUTH_SHAPES.some((shape) => (model.expressions[shape] ?? []).length > 0);
+  const lips = MOUTH_SHAPES.some((shape) => controls[shape]?.some((bind) => !jaw.has(bind.morph)));
+  if (!fromVrm && !lips) for (const shape of MOUTH_SHAPES) delete controls[shape];
   return controls;
 }

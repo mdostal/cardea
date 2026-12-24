@@ -25,6 +25,7 @@ export default defineConfig({
       'e2e/phone-path.e2e.ts',
       'e2e/adapter-key.e2e.ts',
       'e2e/gmail-connect.e2e.ts',
+      'e2e/talk-voice.e2e.ts',
       'e2e/google-calendar-connect.e2e.ts',
     ],
     environment: 'node',
