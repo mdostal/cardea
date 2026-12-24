@@ -124,8 +124,12 @@ it('click, speak, hear, interrupt, end: a voice conversation in the Talk page', 
       if (hello.t === 'start' && typeof hello.token === 'string') token = hello.token;
     });
   });
+  // Every answer but the sign-in exchange, which is where the token is given.
   page.on('response', async (response) => {
-    if (new URL(response.url()).pathname.startsWith('/api/')) seen.push(await response.text().catch(() => ''));
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/api/') && pathname !== '/api/v1/ui/session') {
+      seen.push(await response.text().catch(() => ''));
+    }
   });
 
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
