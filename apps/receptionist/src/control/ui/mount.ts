@@ -28,7 +28,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
   {
     url: GOOGLE_RETURN_ROUTE,
     reason:
-      "Google's consent answer for Gmail (PANT-3413): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
+      "Google's consent answer for Gmail and the Google read and booking calendars (PANT-3413, PANT-3414): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
   },
 ];
 
