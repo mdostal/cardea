@@ -100,7 +100,10 @@ try {
 
   await page.goto(`${url}#/live`);
   await page.getByRole('heading', { name: 'Quiet' }).waitFor();
-  await page.getByRole('main').getByText(/^Last call/).waitFor();
+  await page
+    .getByRole('main')
+    .getByText(/^Last call/)
+    .waitFor();
   await page.goto(`${url}#/calls`);
   await page.getByRole('main').getByText('forwarded, reached', { exact: false }).first().waitFor();
   await page.goto(`${url}#/messages`);
