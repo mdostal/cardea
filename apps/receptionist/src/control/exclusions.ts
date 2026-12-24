@@ -159,6 +159,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "a caller's recorded voice must not pass into a model or an MCP client's context",
   },
   {
+    // PANT-3421: the operator UI draws it through GET /api/v1/character/model on the operator listener.
+    name: 'character.model',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a 3D model file does not fit the operator API's JSON envelope or a terminal; the operator listener's model route sends it to the UI behind the token and read",
+    why_not_mcp: 'a model file of many megabytes is of no use to an AI client',
+  },
+  {
     // s20-camera-mirror: the operator UI shows it through GET /api/live/:session/camera on the operator
     // listener; it is a route, not an operation, on no surface.
     name: 'calls.live.camera',

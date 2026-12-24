@@ -7,6 +7,8 @@
 // voice worker hears that and stops, and this side keeps only a short lead of its audio queued so the
 // stop is heard at once.
 
+import type { PlayedSound } from '../live/face-motion';
+
 export const VOICE_PATH = '/api/v1/ui/voice';
 export const VOICE_RATE = 16000;
 /** Microphone audio is sent in 20 ms frames. */
@@ -32,6 +34,8 @@ export interface VoiceOptions {
 export interface VoiceHandle {
   /** Ends the conversation: tells the server, then lets go of the microphone and the speaker. */
   end(): void;
+  /** The newest moment of the assistant's voice as it is heard now, for its face; undefined before there is any. */
+  sound(): PlayedSound | undefined;
 }
 
 /** True where the browser lets a page use the microphone: https, or this computer's own address. */
@@ -66,6 +70,8 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
   let stream: MediaStream | undefined;
   let context: AudioContext | undefined;
   let nextAt = 0;
+  let heard: AnalyserNode | undefined;
+  let samples: Float32Array<ArrayBuffer> | undefined;
   const playing = new Set<AudioBufferSourceNode>();
 
   const release = () => {
@@ -94,7 +100,7 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
     for (let i = 0; i < pcm.length; i++) channel[i] = (pcm[i] ?? 0) / 0x8000;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
+    source.connect(heard ?? context.destination);
     source.onended = () => playing.delete(source);
     playing.add(source);
     source.start(nextAt);
@@ -118,6 +124,10 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
     }
     void context.resume().catch(() => {});
     const rate = context.sampleRate;
+    // Everything the assistant says passes here on its way to the speaker, so its face moves with what is heard.
+    heard = context.createAnalyser();
+    heard.fftSize = rate > 24000 ? 2048 : 1024;
+    heard.connect(context.destination);
     const input = context.createMediaStreamSource(stream);
     const processor = context.createScriptProcessor(1024, 1, 1);
     const mute = context.createGain();
@@ -167,6 +177,12 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
       if (done) return;
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'end' }));
       finish({ t: 'ended' });
+    },
+    sound() {
+      if (done || !heard || !context) return undefined;
+      samples ??= new Float32Array(heard.fftSize);
+      heard.getFloatTimeDomainData(samples);
+      return { samples, rate: context.sampleRate };
     },
   };
 }

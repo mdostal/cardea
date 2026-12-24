@@ -19,6 +19,12 @@ const TEXT_ONLY = [
   /^http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|XML\/1998\/namespace|1998\/Math\/MathML)$/,
   /^https:\/\/react\.dev\/errors\/$/,
   /^https:\/\/bit\.ly\/wb-precache$/,
+  // In the 3D face's chunk (PANT-3421): the XHTML namespace, a VRM licence's name, a comment in a shader, and
+  // two regular expressions that read like an address.
+  /^http:\/\/www\.w3\.org\/1999\/xhtml$/,
+  /^https:\/\/vrm\.dev\/licenses\/1\.0\/$/,
+  /^http:\/\/hacksoflife\.blogspot\.ch\/2009\/11\/per-pixel-tangent-space-normal-mapping\.html$/,
+  /^\/\/i\.test/,
 ];
 
 function files(dir: string): string[] {

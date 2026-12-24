@@ -36,6 +36,8 @@ export interface StartListenersOptions {
   addressCheck?: OperatorRouteMount;
   /** Recording playback (s7-recording-playback), for the operator listener only. */
   recordings?: OperatorRouteMount;
+  /** The character's 3D model file (PANT-3421), for the operator listener only. */
+  characterModel?: OperatorRouteMount;
   /** The live camera route (s20-camera-mirror), for the operator listener only. */
   liveMedia?: OperatorRouteMount;
   control?: FastifyPluginAsync;
@@ -77,6 +79,7 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     ...(opts.ui === undefined ? {} : { ui: opts.ui }),
     ...(opts.addressCheck === undefined ? {} : { addressCheck: opts.addressCheck }),
     ...(opts.recordings === undefined ? {} : { recordings: opts.recordings }),
+    ...(opts.characterModel === undefined ? {} : { characterModel: opts.characterModel }),
     ...(opts.liveMedia === undefined ? {} : { liveMedia: opts.liveMedia }),
   });
   if (config.public === undefined) {

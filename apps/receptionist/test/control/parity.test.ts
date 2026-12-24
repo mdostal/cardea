@@ -47,6 +47,8 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.forward',
   'calls.recording.start',
   'calls.recording.fetch',
+  // PANT-3421: the 3D model file is a route of the operator listener, on no surface.
+  'character.model',
   // s20-camera-mirror: the live camera is a route of the operator listener, on no surface.
   'calls.live.camera',
   // s20-voice-listen: the live voice is a route of the operator listener, on no surface.

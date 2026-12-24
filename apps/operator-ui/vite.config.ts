@@ -63,6 +63,8 @@ function pwa() {
       mode: 'production',
       sourcemap: false,
       globPatterns: [SHELL_GLOB],
+      // Drawing a 3D face needs the character's model from the service anyway, so its code is not kept offline.
+      globIgnores: ['**/face-scene-*.js'],
       navigateFallback: 'index.html',
       navigateFallbackDenylist: [/^\/api\//],
       runtimeCaching: [],

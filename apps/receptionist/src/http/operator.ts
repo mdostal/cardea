@@ -46,6 +46,8 @@ export interface OperatorServerOptions {
    * operator UI. Only with `api`, behind the token, and never on the public listener.
    */
   recordings?: OperatorRouteMount;
+  /** The character's 3D model file (PANT-3421), for the operator UI to draw. */
+  characterModel?: OperatorRouteMount;
   /**
    * The live camera route (s20-camera-mirror): the latest copy of the character's meeting camera, from
    * memory, to the operator UI's live view. Only with `api`, behind the token, and never on the public listener.
@@ -154,12 +156,14 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   const ui = opts.api === undefined ? undefined : opts.ui;
   const addressCheck = opts.api === undefined ? undefined : opts.addressCheck;
   const recordings = opts.api === undefined ? undefined : opts.recordings;
+  const characterModel = opts.api === undefined ? undefined : opts.characterModel;
   const liveMedia = opts.api === undefined ? undefined : opts.liveMedia;
   const open = [
     ...OPEN_ROUTES,
     ...(ui?.openRoutes ?? []),
     ...(addressCheck?.openRoutes ?? []),
     ...(recordings?.openRoutes ?? []),
+    ...(characterModel?.openRoutes ?? []),
     ...(liveMedia?.openRoutes ?? []),
   ];
   openLists.set(server, open);
@@ -190,6 +194,7 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   ui?.register(server);
   addressCheck?.register(server);
   recordings?.register(server);
+  characterModel?.register(server);
   liveMedia?.register(server);
   return server;
 }

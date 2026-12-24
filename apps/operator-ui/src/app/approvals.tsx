@@ -52,6 +52,7 @@ export function withPendingNotices(
 ): OperationsClient {
   return {
     characterImage: client.characterImage,
+    characterModel: client.characterModel,
     recording: client.recording,
     liveCamera: client.liveCamera,
     liveRoom: client.liveRoom,

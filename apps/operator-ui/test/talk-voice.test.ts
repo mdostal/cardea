@@ -59,6 +59,7 @@ it('sends the token in the first message only, audio after the session, and End 
     close = async () => {};
     createMediaStreamSource = node;
     createGain = node;
+    createAnalyser = () => ({ ...node(), fftSize: 0 });
     createScriptProcessor() {
       const processor = {
         connect: () => {},

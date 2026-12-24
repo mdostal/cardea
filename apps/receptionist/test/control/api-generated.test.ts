@@ -129,6 +129,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'calls.live.forward',
     'calls.recording.start',
     'calls.recording.fetch',
+    'character.model',
     'calls.live.camera',
     'calls.live.voice',
     'calls.live.room',

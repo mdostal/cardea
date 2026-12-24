@@ -22,6 +22,7 @@ import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
 import { FlayrAccount } from './FlayrAccount';
 import { RefreshFromFlayr } from './FlayrCharacters';
+import { MovingFace } from './MovingFace';
 import { openingLine } from './opening-line';
 
 type Gallery = OperationOutput<'character.gallery'>;
@@ -523,6 +524,7 @@ function CharacterPage({ slug }: { slug: string }) {
         )}
       </header>
       {problem && <p className="muted">Could not load all of this character's details.</p>}
+      {gallery?.profile && gallery.profile.models.length > 0 && <MovingFace slug={slug} />}
       {gallery && gallery.states.length > 0 && <Expressions slug={slug} gallery={gallery} />}
       {show?.data.installed && <Details slug={slug} show={show.data} untrusted={show.untrusted} wearers={wearers} />}
       <CharacterEditor slug={slug} />

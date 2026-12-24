@@ -98,7 +98,10 @@ describe('S12.02 the service worker caches the shell only', () => {
       expect(parsed.pathname.startsWith(SCOPE)).toBe(true);
       return parsed.pathname.slice(SCOPE.length);
     });
-    const built = listFiles(dist).filter((file) => file !== 'sw.js' && !/^workbox-[\w-]+\.js$/.test(file));
+    // The 3D face's code is left out too: it is of no use without the model, which is never kept offline.
+    const built = listFiles(dist).filter(
+      (file) => file !== 'sw.js' && !/^workbox-[\w-]+\.js$/.test(file) && !/face-scene-/.test(file),
+    );
     expect([...shell].sort()).toEqual([...built].sort());
     for (const file of shell) expect(file).not.toMatch(/api|health/i);
     const writesAfterInstall = worker.caches.writes.length;

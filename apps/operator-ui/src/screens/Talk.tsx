@@ -229,6 +229,8 @@ function TalkWith({ slug }: { slug: string | null }) {
     });
   }
 
+  const hearVoice = () => voiceHandle.current?.sound();
+
   function endVoice() {
     voiceHandle.current?.end();
   }
@@ -299,6 +301,7 @@ function TalkWith({ slug }: { slug: string | null }) {
                     key={JSON.stringify([slug, sessionId])}
                     slug={slug}
                     state={view?.characterState ?? 'idle'}
+                    sound={phase.kind === 'voice' ? hearVoice : undefined}
                   />
                 )}
                 <LiveTranscript key={sessionId} lines={view?.lines ?? []} />

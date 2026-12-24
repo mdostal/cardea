@@ -56,6 +56,8 @@ export interface CallOptions {
 
 export interface OperationsClient {
   characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
+  /** The 3D model file of the character `slug` wears (PANT-3421), to draw it moving; needs `read`. */
+  characterModel(slug: string, signal: AbortSignal): Promise<ArrayBuffer>;
   /** A phone call's recording from the operator listener's playback route; needs `read_sensitive`. */
   recording(slug: string, id: string, signal: AbortSignal): Promise<Blob>;
   /**
@@ -216,6 +218,23 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
       reader.readAsDataURL(blob);
     });
   }
+  async function characterModel(slug: string, signal: AbortSignal): Promise<ArrayBuffer> {
+    const token = options.session.token();
+    if (!token) signOut(0);
+    // The route is not an operation (control/exclusions.ts): the file is binary, asked for with the bearer in
+    // the header like every call.
+    const response = await doFetch(`${base}/api/v1/character/model?slug=${encodeURIComponent(slug)}`, {
+      method: 'GET',
+      headers: { authorization: `Bearer ${token}` },
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal,
+    });
+    if (response.status === 401) signOut(401);
+    if (!response.ok) throw new OperationError('no_model', message('no_model', ''), response.status);
+    return response.arrayBuffer();
+  }
   async function recording(slug: string, id: string, signal: AbortSignal): Promise<Blob> {
     const token = options.session.token();
     if (!token) signOut(0);
@@ -313,5 +332,13 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     }
     return { type, body: response.body };
   }
-  return { characterImage, recording, liveCamera, liveRoom, liveVoice, call: call as OperationsClient['call'] };
+  return {
+    characterImage,
+    characterModel,
+    recording,
+    liveCamera,
+    liveRoom,
+    liveVoice,
+    call: call as OperationsClient['call'],
+  };
 }
