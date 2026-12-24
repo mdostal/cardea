@@ -994,6 +994,23 @@ export interface Operations {
       }[];
     };
   };
+  // "Wear this" and "Change" on the Characters screen (PANT-3380). A full replace: an absent field is cleared, so the
+  // screen sends every stored field back unchanged. From the browser it only asks.
+  'assistants.set': {
+    input: {
+      assistant: string;
+      name: string;
+      tone?: string;
+      bio?: string;
+      character?: string;
+      voice_provider?: string;
+      voice_model?: string;
+      voice?: string;
+      voice_instructions?: string;
+      meeting_name?: string;
+    };
+    output: { slug: string; status: 'stored' | 'removed' };
+  };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };

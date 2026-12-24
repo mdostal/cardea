@@ -26,6 +26,11 @@ describe('what a signed-in browser may call', () => {
     expect([...called, ASKED_ONLY].sort()).toEqual(Object.keys(BROWSER_OPERATIONS).sort());
   });
 
+  it('only asks for a character for an assistant (PANT-3380)', () => {
+    // "Wear this" and "Change" on the Characters screen store a pending approval and change nothing.
+    expect(BROWSER_OPERATIONS['assistants.set']).toBe('request');
+  });
+
   it('reads the live picture and sound routes the list names, and no others (s20-live-layout)', () => {
     const read = new Set<string>();
     for (const source of Object.values(SOURCES)) {
