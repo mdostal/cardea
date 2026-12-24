@@ -151,20 +151,29 @@ it('S20 fetches the live camera copy with the bearer in the header, null when th
   await expect(load()).rejects.toMatchObject({ code: 'bad_response' });
 });
 
-it('S20 streams the live voice with the bearer in the header and refuses what is not audio', async () => {
+it('S20 fetches the meeting picture as a blob and the voice as a stream, with the bearer in the header', async () => {
   const { fetch, seen } = fakeFetch([
-    new Response(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]), { headers: { 'content-type': 'audio/webm;codecs=opus' } }),
+    new Response('jpg', { headers: { 'content-type': 'image/jpeg' } }),
+    json(404, { error: 'not_found' }),
+    new Response('ogg', { headers: { 'content-type': 'audio/webm;codecs=opus' } }),
     json(404, { error: 'not_found' }),
     new Response('<b>no</b>', { headers: { 'content-type': 'text/html' } }),
   ]);
   const client = createOperationsClient({ session: createMemorySession(TOKEN), fetch });
-  const load = () => client.liveVoice('meet-one', new AbortController().signal);
-  const { value } = await (await load()).getReader().read();
-  expect([...(value ?? [])]).toEqual([0x1a, 0x45, 0xdf, 0xa3]);
-  expect(seen[0]?.url).toBe('/api/live/meet-one/voice');
+  const signal = new AbortController().signal;
+  const room = await client.liveRoom('meet-one', signal);
+  expect(await room?.text()).toBe('jpg');
+  expect(seen[0]?.url).toBe('/api/live/meet-one/room');
   expect(seen[0]?.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
-  expect(seen[0]?.url).not.toContain(TOKEN);
-  expect(seen[0]?.init.cache).toBe('no-store');
-  await expect(load()).rejects.toMatchObject({ status: 404 });
-  await expect(load()).rejects.toMatchObject({ code: 'bad_response' });
+  expect(await client.liveRoom('meet-one', signal)).toBeNull();
+
+  const voice = await client.liveVoice('meet-one', signal);
+  expect(voice?.type).toBe('audio/webm;codecs=opus');
+  expect(await new Response(voice?.body).text()).toBe('ogg');
+  expect(seen[2]?.url).toBe('/api/live/meet-one/voice');
+  expect(seen[2]?.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(seen[2]?.init.cache).toBe('no-store');
+  expect(seen[2]?.url).not.toContain(TOKEN);
+  expect(await client.liveVoice('meet-one', signal)).toBeNull();
+  await expect(client.liveVoice('meet-one', signal)).rejects.toMatchObject({ code: 'bad_response' });
 });

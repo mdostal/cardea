@@ -6,10 +6,11 @@
 // When translation is on (ui-translation) and the call has translated lines, a switch shows or hides
 // them; it changes only what this screen draws.
 //
-// The character's voice can be heard live with "Listen" where the call offers it (s20-voice-listen).
-//
 // Under the transcript sit the controls (`TakeoverBar`: say a line, take over, put through, end); the
 // outcome card takes their place when the call ends.
+//
+// Beside the transcript (above it, collapsed, on a narrow screen) sits the media column: the meeting
+// picture, the character and its voice, each saying so when this kind of call has none (s20-live-layout).
 //
 // A meeting is a call like any other here, with a bar above it that says so and leaves it (j3-meetings-ui).
 //
@@ -19,10 +20,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
 import type { CallSummary } from '../api/operations';
+import { useMediaQuery, WIDE } from '../app/media';
 import { useSelection, useServices } from '../app/services';
-import { CharacterPanel } from '../live/CharacterPanel';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
 import { LiveTranscript, PendingThoughts } from '../live/LiveTranscript';
+import { MediaColumn } from '../live/MediaColumn';
 import { MeetingBar } from '../live/MeetingBar';
 import { OutcomeCard } from '../live/OutcomeCard';
 import { RecordingToggle } from '../live/RecordingToggle';
@@ -30,7 +32,6 @@ import { liveSessions, reduceEvents, type SessionView, selectSession } from '../
 import { SessionSwitcher } from '../live/SessionSwitcher';
 import { TakeoverBar } from '../live/TakeoverBar';
 import { outcomeText } from '../live/text';
-import { VoiceListen } from '../live/VoiceListen';
 import { toOutcome } from '../records/text';
 
 function useLiveStream(store: EventStore, slug: string | null) {
@@ -117,6 +118,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
   const view = selectSession(state, chosen);
   const live = liveSessions(state);
   const [showTranslations, setShowTranslations] = useState(true);
+  const wide = useMediaQuery(WIDE);
   const translated = view?.lines.some((line) => line.kind !== 'event' && line.translation) ?? false;
 
   return (
@@ -129,9 +131,6 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
           <LiveHeader key={view.session.id} view={view} now={now} />
           <HandoverNote view={view} />
           {slug && !view.outcome ? <RecordingToggle key={`r-${view.session.id}`} slug={slug} view={view} /> : null}
-          {!view.outcome ? (
-            <VoiceListen key={`v-${view.session.id}`} sessionId={view.session.id} voice={view.voice} />
-          ) : null}
           {translated ? (
             <label className="translation-switch">
               <input
@@ -143,16 +142,8 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
             </label>
           ) : null}
           {!view.outcome && <PendingThoughts lines={view.lines} />}
-          <div className="conversation-body">
-            {slug && (
-              <CharacterPanel
-                key={JSON.stringify([slug, view.session.id])}
-                slug={slug}
-                state={view?.characterState ?? 'idle'}
-                sessionId={view.session.id}
-                camera={view.camera}
-              />
-            )}
+          <div className={wide ? 'conversation-body' : 'conversation-body stacked'}>
+            {slug && <MediaColumn key={JSON.stringify([slug, view.session.id])} slug={slug} view={view} wide={wide} />}
             <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />
           </div>
           {view.outcome ? (

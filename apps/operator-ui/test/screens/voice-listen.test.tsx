@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '../../src/api/events';
 import { withPendingNotices } from '../../src/app/approvals';
-import { VOICE_UNAVAILABLE } from '../../src/live/VoiceListen';
+import { VOICE_UNAVAILABLE } from '../../src/live/MediaColumn';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { push, renderPanel } from '../support/live';
 import { NO_FIT_MESSAGE } from '../support/recorded';
@@ -72,14 +72,17 @@ function voiceStream() {
   const cancelled: string[] = [];
   const liveVoice = (sessionId: string) => {
     asked.push(sessionId);
-    return new ReadableStream<Uint8Array<ArrayBuffer>>({
-      start(controller) {
-        controller.enqueue(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]));
-      },
-      cancel() {
-        cancelled.push(sessionId);
-      },
-    });
+    return {
+      type: 'audio/webm;codecs=opus',
+      body: new ReadableStream<Uint8Array<ArrayBuffer>>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]));
+        },
+        cancel() {
+          cancelled.push(sessionId);
+        },
+      }),
+    };
   };
   const services = fakeServices({ client: createFakeClient(defaultHandlers(), { liveVoice }).client });
   return { services, asked, cancelled };
@@ -139,6 +142,7 @@ describe('S20 voice listen', () => {
     const { client } = createFakeClient();
     const wrapped = withPendingNotices(client, () => {});
     expect(wrapped.liveVoice).toBe(client.liveVoice);
+    expect(wrapped.liveRoom).toBe(client.liveRoom);
     expect(wrapped.liveCamera).toBe(client.liveCamera);
   });
 });
