@@ -305,6 +305,8 @@ const push = z.strictObject({
   notes: flag('push.notes').optional(),
   // PANT-3366: people wait in a meeting the operator is late for, and the assistant asks before it starts.
   cover: flag('push.cover').optional(),
+  // PANT-3416: a booking was held and waits for the operator's yes.
+  request: flag('push.request').optional(),
 });
 
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */

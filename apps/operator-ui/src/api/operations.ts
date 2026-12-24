@@ -546,7 +546,7 @@ export interface MeetingActed {
 
 /** The states a booking request or Cardea-made booking is stored in. */
 export type BookingState =
-  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed';
+  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed' | 'expired';
 
 /**
  * One booking as `booking.list` returns it. `attendee_name`, `attendee_email` and `note` are marked

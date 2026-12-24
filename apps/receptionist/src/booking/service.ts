@@ -16,6 +16,9 @@ export type BookingActionResult = { ok: true; booking: StoredBooking } | { ok: f
 const LOOK_FIRST =
   'It is not known whether the booking provider made this booking. Look in the calendar there; a minute after the attempt you can refuse the request here to clear it.';
 
+/** What approving or turning down a request answers once its time has passed (PANT-3416). */
+export const EXPIRED = 'This request expired: its time passed without an answer. Offer the person a new time.';
+
 /** A meeting the operator asks for (`booking.create`). The first attendee is the main one. */
 export interface NewMeeting {
   title: string;
@@ -71,14 +74,20 @@ export function createBookingService(
   adapter: BookingAdapter | undefined,
   settings: BookingServiceSettings = DEFAULT_SETTINGS,
 ): BookingService {
+  /** An unanswered request whose time has come is marked expired before anyone reads or approves it (PANT-3416). */
+  const expire = () => store.expirePast(new Date(settings.now?.() ?? Date.now()).toISOString());
+
   const service: BookingService = {
     async list(limit = 50): Promise<StoredBooking[]> {
+      await expire();
       return store.list(limit);
     },
 
     async approve(id: string, email?: string, signal = AbortSignal.timeout(10_000)): Promise<BookingActionResult> {
       if (!adapter) return { ok: false, reason: 'No booking adapter is configured.' };
+      await expire();
       const held = await store.get(id);
+      if (held?.state === 'expired') return { ok: false, reason: EXPIRED };
       if (held?.move) {
         if (
           held.state !== 'requested' ||
@@ -159,8 +168,10 @@ export function createBookingService(
     },
 
     async refuse(id: string): Promise<BookingActionResult> {
+      await expire();
       const existing = await store.get(id);
       if (!existing) return { ok: false, reason: 'Booking request not found.' };
+      if (existing.state === 'expired') return { ok: false, reason: EXPIRED };
       if (existing.state !== 'requested' && existing.state !== 'booking') {
         return { ok: false, reason: `Cannot refuse a booking in state ${existing.state}.` };
       }

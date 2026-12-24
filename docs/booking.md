@@ -25,7 +25,7 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
-| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. Even in `book` mode a meeting cannot send a link or book immediately, since several people can speak. Change this at the terminal. |
+| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. A meeting never sends a link. In `book` mode it books straight away only for a person who confirmed their own address in the meeting or is a verified inside person; every other time is held (D113). Change this at the terminal. |
 | `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
 | `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 
@@ -36,7 +36,7 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 1. The required screening questions come first. A caller who has not answered them cannot book; code checks that, not the model.
 2. Up to three free times, with the day. Only free times: nothing else on the calendar, and no other caller.
 3. After they pick one, the receptionist asks for an email address and reads it back letter by letter. It is used only after the caller's own yes. After a no, that address is never used.
-4. The result, as a fixed sentence: "You are booked for ..." or "I have requested ...".
+4. The result, as a fixed sentence: "You are booked for ..." or "I have requested ... That is a request, not a booking: it waits for a yes, and the invitation goes out once it is approved."
 
 If the time was taken meanwhile, they hear that and two others. A caller without an email address is not turned away: the time is held for you, in `book` mode too.
 
@@ -57,6 +57,8 @@ Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link
 
 ## Your side
 
+A held request is hard to miss in the app: Meetings in the menu shows how many wait, the Inbox lists them first with **Approve** and **Turn it down**, and devices with `push.request` on get a push. A request nobody answered before its time is marked `expired` and can no longer be approved; offer the person a new time.
+
 Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request under Meetings. Replies such as "approve" do nothing. Use Meetings, the commands below, the API or MCP to decide.
 
 By default the notice contains no caller text. Turning on `notices.include_summary` shares the name and email, when available, as one plain line capped at 500 characters. If `cardea doctor` warns that held bookings will wait unseen, check `cardea booking list <slug>` and [set up an operator channel](channels.md).
@@ -74,6 +76,8 @@ After reviewing the first few bookings, check that the times, event type and dai
 ```sh
 cardea settings set <slug> booking.mode book
 ```
+
+In the browser, Settings offers the same choice in plain words, per receptionist: **Ask me first** (`hold`, the default) or **Book it straight away** (`book`). Choosing it creates a pending approval that a signed-in person approves on the page (D110).
 
 If you already requested the change over the API or MCP, run `cardea approve <id>` at the terminal with the pending approval id. To return to reviewing every request, set `booking.mode` to `hold`.
 

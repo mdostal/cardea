@@ -1,5 +1,6 @@
 // The screens, one line each. A screen story replaces its placeholder by changing its own line only.
 import type { ComponentType, ReactNode } from 'react';
+import { MeetingsBadge } from '../meetings/held';
 import { Approvals } from '../screens/Approvals';
 import { AssistantsCompare } from '../screens/AssistantsCompare';
 import { CallsScreen } from '../screens/Calls';
@@ -36,7 +37,7 @@ export interface ScreenRoute {
 
 export const routes: readonly ScreenRoute[] = [
   { path: '/live', pattern: '/live/:id?', label: 'Live', screen: <LivePanel />, bar: true },
-  { path: '/inbox', label: 'Inbox', screen: <Inbox /> },
+  { path: '/inbox', pattern: '/inbox/:id?', label: 'Inbox', screen: <Inbox /> },
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
   { path: '/outbox', label: 'Contacts outbox', screen: <ContactsOutbox /> },
@@ -44,7 +45,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/messages', pattern: '/messages/:id?', label: 'Messages', screen: <Messages />, bar: true },
   { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
   { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },
-  { path: '/meetings', label: 'Meetings', screen: <Meetings />, bar: true },
+  { path: '/meetings', label: 'Meetings', screen: <Meetings />, badge: MeetingsBadge, bar: true },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/characters', pattern: '/characters/:id?', label: 'Characters', screen: <Characters /> },
   { path: '/roles', label: 'Roles', screen: <Roles /> },
