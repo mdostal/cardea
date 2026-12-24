@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Secret, secretKey } from '@cardea/conversation';
+import { Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../../adapters/character/flayr.js';
-import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
+import { createFlayrAdapter, FLAYR, FLAYR_PICK } from '../../adapters/character/flayr.js';
+import { flayrBaseUrl, readFlayrKeyFor } from '../../character/flayr-account.js';
 import type { CharacterManifest, ValidatedImage, ValidatedModel } from '../../character/format.js';
 import { importCharacterFromFolder, readInstalledCharacter } from '../../character/store.js';
 import { OperationError } from '../registry.js';
@@ -34,9 +34,9 @@ async function refresh(ctx: OperationContext, slug: string, apply: boolean) {
     throw new OperationError('Preview and confirm the refresh in the terminal.');
   const initial = readInstalledCharacter(ctx.home, slug);
   if (initial?.source.adapter !== FLAYR) throw new OperationError('This receptionist has no Flayr character.');
-  const key = await createLocalSecretBackend({ home: ctx.home, env: {} }).read(secretKey(slug, FLAYR, FLAYR_KEY));
-  if (!key) throw new OperationError('Missing Flayr API key.');
-  const prepared = await createFlayrAdapter(Secret.of(key)).prepareFolder({ [FLAYR_PICK]: initial.source.source });
+  const key = await readFlayrKeyFor(ctx.home, slug);
+  if (!key) throw new OperationError('Missing Flayr API key. Link Flayr: cardea character flayr link');
+  const prepared = await createFlayrAdapter(Secret.of(key), await flayrBaseUrl(ctx.home)).prepareFolder({ [FLAYR_PICK]: initial.source.source });
   try {
     const valid = prepared.validation;
     if (!valid.ok) throw new OperationError('Flayr character failed validation.');

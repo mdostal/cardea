@@ -32,6 +32,7 @@ import {
   type AdapterDescriptor,
   type Answers,
   assertSecretValue,
+  INSTALL_SCOPE,
   parseSecretKey,
   type Registry,
   Secret,
@@ -313,7 +314,8 @@ function adapterSetup(
     }
     let key: SecretKey;
     try {
-      key = secretKey(slug, adapter.id, name);
+      // One linked Flayr account per install (S20): its key is the install's, not this receptionist's.
+      key = secretKey(adapter.id === FLAYR ? INSTALL_SCOPE : slug, adapter.id, name);
       assertSecretValue(value.reveal());
     } catch {
       // The engine's message is not passed on: the rule is stated here, and never the value.
