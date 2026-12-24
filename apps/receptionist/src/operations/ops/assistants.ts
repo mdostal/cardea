@@ -21,10 +21,11 @@
 // The line and meeting operations name one of the assistants the role allows; anything else is refused when
 // stored, and the call checks it again. Nothing a caller or an invitation's text says sets either.
 //
-// All but assistants.list need install authority: a token limited to some receptionists is refused (D10, D58).
-// assistants.list answers such a token (the operator UI's Characters screen, PANT-3379) with only the
-// assistants its receptionists' roles hold, and only those roles. The role's walls do not move with any of
-// this: knowledge, audience of each channel, permissions and memory stay the role's.
+// Storing or removing an assistant and the templates need install authority: a token limited to some
+// receptionists is refused (D10, D58). Such a token, like a browser session, reads only its own roles in
+// assistants.list (and the assistants those roles hold, PANT-3379), roles.show and assistants.compare, and may only ask for roles.assign on its own roles: that
+// waits as a pending approval and runs with install authority once a person approves it (PANT-3388). The role's
+// walls do not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
 import { publicReachRefusal } from '../../assistants/audience.js';
 import { COMPARE_MIN_CALLS, compareAssistants } from '../../assistants/compare.js';
@@ -287,13 +288,11 @@ export const rolesShowOperation: Operation<typeof showInput, typeof showOutput> 
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
   scopes: ['read'],
   mutates: false,
   async handler(ctx) {
-    requireInstallAuthority(ctx, 'roles.show');
     const { pairings } = await readAssistants(ctx.home);
-    return { roles: pairings.map(pairingView) };
+    return { roles: pairings.filter((p) => mayReach(ctx, p.role)).map(pairingView) };
   },
 };
 
@@ -382,7 +381,8 @@ export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput
   input: pairInput,
   output: pairOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
+  // A limited caller may ask for its own roles only; the handler still needs install authority.
+  slugArg: 'role',
   scopes: ['admin'],
   mutates: true,
   approvalRequiredWhen: async (input, check) => {
@@ -481,12 +481,11 @@ export const assistantsCompareOperation: Operation<typeof compareInput, typeof c
   input: compareInput,
   output: compareOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
+  // Not slugArg: without a role it compares every role the caller may reach.
   scopes: ['read'],
   mutates: false,
   async handler(ctx, input) {
-    requireInstallAuthority(ctx, 'assistants.compare');
-    const { pairings } = await readAssistants(ctx.home);
+    const pairings = (await readAssistants(ctx.home)).pairings.filter((p) => mayReach(ctx, p.role));
     if (input.role !== undefined && !pairings.some((p) => p.role === input.role)) {
       throw new OperationError(`${input.role} is not a receptionist of this install.`);
     }

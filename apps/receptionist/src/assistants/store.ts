@@ -225,15 +225,6 @@ export function writeAssistant(home: HomePath, assistant: Omit<Assistant, 'deriv
         `There is no character ${assistant.character} in this install's library; cardea character list shows them.`,
       );
     }
-    const current = await state(home, store);
-    const assistants = [
-      ...current.assistants.filter((a) => a.slug !== assistant.slug),
-      { ...assistant, derived: false },
-    ];
-    for (const pairing of current.pairings) {
-      const look = mixVoiceProblem(pairing, assistants);
-      if (look !== null) throw new AssistantsError('bad_mix', `${pairing.role}: ${look}.`);
-    }
     await store.run(
       `insert into assistants
          (slug, name, personality_json, character, character_of, voice_json, meeting_name, created_at, updated_at)
@@ -300,30 +291,8 @@ export function checkPairing(home: HomePath, next: Omit<RolePairing, 'derived'>)
         );
       }
     }
-    const look = mixVoiceProblem(next, current.assistants);
-    if (look !== null) throw new AssistantsError('bad_mix', `${next.role}: ${look}.`);
     return current.pairings;
   });
-}
-
-/**
- * Why the assistants of a role's mix cannot share one call yet (PANT-3359), or null. The voice and the look are
- * chosen before the caller is known (the carrier's first line, the speech voice, a meeting camera), so every
- * assistant in a mix speaks with one voice and wears one character until those follow the per-call pick.
- */
-export function mixVoiceProblem(pairing: Pick<RolePairing, 'mix'>, assistants: readonly Assistant[]): string | null {
-  if (pairing.mix === undefined) return null;
-  const mixed = Object.entries(pairing.mix.weights)
-    .filter(([, weight]) => weight > 0)
-    .map(([slug]) => assistants.find((a) => a.slug === slug))
-    .filter((a): a is Assistant => a !== undefined);
-  const first = mixed[0];
-  if (first === undefined) return null;
-  const voiceOf = (a: Assistant): string => JSON.stringify(a.voice ?? null);
-  const odd = mixed.find((a) => a.character !== first.character || voiceOf(a) !== voiceOf(first));
-  return odd === undefined
-    ? null
-    : `${odd.slug} and ${first.slug} differ in voice or character; the assistants in one mix share a voice and a look for now`;
 }
 
 /** Stores one role's pairing, after `checkPairing`. */
@@ -380,6 +349,11 @@ export interface MixPick {
   picks: Store;
   random?: () => number;
   now?: number;
+  /**
+   * False keeps the pick only as the one this person met (PANT-3387): a meeting picked at booking is not the
+   * contact's next call, so that call picks again and meets the same assistant as `returning`. Default true.
+   */
+  open?: boolean;
 }
 
 /** An open pick older than this belongs to a call that was never recorded; the next call picks again. */
@@ -421,10 +395,10 @@ async function pickFromMix(
   });
   if (mix.contactId !== undefined && (picked.from === 'mix' || picked.from === 'returning')) {
     await mix.picks.run(
-      `insert into assistant_picks (contact_id, assistant, picked_at, assistant_from, open) values (?, ?, ?, ?, 1)
+      `insert into assistant_picks (contact_id, assistant, picked_at, assistant_from, open) values (?, ?, ?, ?, ?)
        on conflict (contact_id) do update set assistant = excluded.assistant, picked_at = excluded.picked_at,
-         assistant_from = excluded.assistant_from, open = 1`,
-      [mix.contactId, picked.assistant, now, picked.from],
+         assistant_from = excluded.assistant_from, open = excluded.open`,
+      [mix.contactId, picked.assistant, now, picked.from, mix.open === false ? 0 : 1],
     );
   }
   return picked;

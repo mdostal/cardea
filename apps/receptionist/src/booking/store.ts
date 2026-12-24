@@ -178,6 +178,8 @@ export interface BookingStore {
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
   /** The provider's ids of the events booked and not cancelled: what the meetings sync takes as booked here (PANT-3220). */
   bookedEventIds(): Promise<Set<string>>;
+  /** The contact a booked event was booked for, by the provider's id of the event (PANT-3387); none for an operator's. */
+  contactOfBookedEvent(providerBookingId: string): Promise<string | undefined>;
   /** Whether this address already has an intake call that was not refused or cancelled. */
   hasIntakeCall(email: string): Promise<boolean>;
 }
@@ -328,6 +330,14 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
         "SELECT provider_booking_id FROM booking_requests WHERE state = 'booked' AND provider_booking_id IS NOT NULL",
       );
       return new Set(rows.map((row) => row.provider_booking_id));
+    },
+
+    async contactOfBookedEvent(providerBookingId: string): Promise<string | undefined> {
+      const row = await store.get<{ contact_id: string | null }>(
+        "SELECT contact_id FROM booking_requests WHERE state = 'booked' AND provider_booking_id = ? LIMIT 1",
+        [providerBookingId],
+      );
+      return row?.contact_id ?? undefined;
     },
 
     async hasIntakeCall(email: string): Promise<boolean> {

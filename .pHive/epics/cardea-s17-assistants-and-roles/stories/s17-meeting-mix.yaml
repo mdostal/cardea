@@ -1,0 +1,11 @@
+ticket: PANT-3387
+status: done
+title: A mixed role's meeting is joined by the assistant it picked
+plan:
+  - Pick the assistant for a meeting from the role's mix and store it with the meeting.
+  - Join, speak and appear as that assistant.
+acceptance:
+  - A meeting for a mixed role keeps one picked assistant, and the meeting is held as that assistant.
+proof:
+  - apps/receptionist/test/assistants/meeting-mix.test.ts
+  - apps/receptionist/test/assistants/mix-runtime.test.ts

@@ -10,7 +10,7 @@ import { type ConversationLimits, firstNumberLimits, type Registry } from '@card
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
-import { readMeetingAssistant } from '../assistants/meeting.js';
+import { type MeetingAssistantFrom, pickMeetingAssistant } from '../assistants/meeting.js';
 import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -170,6 +170,8 @@ interface Opened {
   document: SettingsDocument;
   settings: MeetingSettings;
   assistant: string | undefined;
+  /** How the meeting's assistant was set: named by the operator, or picked from the role's mix (PANT-3387). */
+  assistantFrom: MeetingAssistantFrom | undefined;
   receptionistName: string;
   /** The name the meeting shows, as written: the assistant's, or `meetings.display_name` (PANT-3338). */
   displayName?: string;
@@ -365,7 +367,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         });
       // In a meeting the receptionist goes by its character's name when it has one (PANT-2801). A role paired
       // with an assistant goes by the assistant's name and shows the assistant's meeting name (PANT-3338).
-      const assistant = invitationId === undefined ? undefined : await readMeetingAssistant(store, invitationId);
+      // A mixed role picked the meeting's assistant when it was booked (PANT-3387); a meeting stored before the
+      // role had a mix gets its pick now, once, and keeps it.
+      const pick = invitationId === undefined ? undefined : await pickMeetingAssistant(home, slug, store, invitationId);
+      const assistant = pick?.assistant;
       const paired = await pairedPresence(home, slug, assistant);
       const { receptionistName, displayName } = meetingNamesOf(paired, () => ({
         receptionistName: meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
@@ -383,6 +388,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         document,
         settings,
         assistant,
+        assistantFrom: pick?.from,
         receptionistName,
         ...(displayName === undefined ? {} : { displayName }),
         answersFor: row.brand,
@@ -439,10 +445,28 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         },
         (tx, meetingId) => auditMeeting(tx, store.receptionistId, 'join', meetingId, by),
       );
+      // A mixed role picks for a join by hand too (PANT-3387): nobody booked it, so the pick is by weight.
+      const pick = await pickMeetingAssistant(home, slug, store, id);
+      const paired = pick === undefined ? undefined : await pairedPresence(home, slug, pick.assistant);
+      const names = meetingNamesOf(paired, () => ({
+        receptionistName: from.receptionistName,
+        displayName: from.displayName,
+      }));
+      const { displayName: _own, ...unnamed } = from;
+      const picked: Opened =
+        pick === undefined
+          ? from
+          : {
+              ...unnamed,
+              assistant: pick.assistant,
+              assistantFrom: pick.from,
+              receptionistName: names.receptionistName,
+              ...(names.displayName === undefined ? {} : { displayName: names.displayName }),
+            };
       return {
         ok: true,
         id,
-        state: await enter(slug, from, {
+        state: await enter(slug, picked, {
           id,
           source: sourceOf(way),
           target: way,
@@ -467,6 +491,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       document,
       settings,
       assistant,
+      assistantFrom,
       receptionistName,
       displayName,
       answersFor,
@@ -586,8 +611,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 return voice.ok ? voice.adapterId : undefined;
               }),
             runtimeAudioRecording: recorder !== undefined,
-            // The assistant the operator named for this meeting (PANT-3337, D108); never the invitation's text.
+            // The assistant the operator named for this meeting (PANT-3337, D108), or the one a mixed role picked
+            // at booking (PANT-3387); never the invitation's text.
             ...(assistant === undefined ? {} : { assistant }),
+            ...(assistantFrom === 'mix' || assistantFrom === 'returning' ? { assistantFrom } : {}),
             meeting: {
               offers: (tool, on) => {
                 if (on) offers.add(tool);

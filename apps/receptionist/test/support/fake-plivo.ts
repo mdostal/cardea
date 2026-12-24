@@ -62,7 +62,10 @@ export function carrier(loseResponse = false) {
 }
 
 /** The answers file of a Plivo setup on the fake install, greeting with "Welcome to our studio." */
-export function plivoAnswers(h: ReturnType<typeof fakeInstall>) {
+export function plivoAnswers(
+  h: ReturnType<typeof fakeInstall>,
+  overrides: Record<string, string | boolean | undefined> = {},
+) {
   return h.answersFile({
     ...NO_PHONE,
     'reach.phone': true,
@@ -74,5 +77,6 @@ export function plivoAnswers(h: ReturnType<typeof fakeInstall>) {
     'phone.buy': 'first_match',
     'public_address.provider': 'cloudflared',
     'screening.greeting': 'Welcome to our studio.',
+    ...overrides,
   });
 }
