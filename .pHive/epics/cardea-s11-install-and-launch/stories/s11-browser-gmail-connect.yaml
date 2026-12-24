@@ -1,0 +1,30 @@
+id: s11-browser-gmail-connect
+epic: cardea-s11-install-and-launch
+title: "Browser setup: connect Gmail through Google's consent page, no terminal"
+status: done
+ticket: PANT-3413
+proof:
+- apps/receptionist/test/control/ui/gmail-consent.test.ts
+- apps/receptionist/test/control/ui/key-route.test.ts
+- apps/receptionist/test/control/ui/route-inventory.test.ts
+- apps/operator-ui/test/app/approve-gmail.test.tsx
+- apps/operator-ui/e2e/gmail-connect.e2e.ts
+description: |
+  After PANT-3412 every adapter key could be typed in the browser except Gmail's grant, which still needed
+  `cardea channels connect <slug> channel.gmail` at a terminal. Now (D110):
+  1. Approving "Connect Gmail" takes the client id and secret in the page and sends the browser to Google's
+     consent page. Google returns to `GET /api/v1/ui/google/return` on the operator listener, which checks a
+     single-use state and the PKCE verifier, trades the code and stores the grant; the approval is applied only
+     then.
+  2. At `http://127.0.0.1:<port>` the return address works as is; from another address the page says which
+     return address to register and offers the terminal command second.
+  3. The code and tokens are in no answer, log line, audit row or approval text; API tokens, MCP and the setup
+     chat can still only ask.
+  4. A refused or cancelled consent shows a plain page and the approval can be tried again.
+  The Google booking and read calendar grants stay at the terminal for now (PANT-3414).
+acceptance_criteria:
+- "Approve, type the client id and secret, go to Google, come back and the grant is stored (gmail-consent.test.ts, approve-gmail.test.tsx, gmail-connect.e2e.ts)."
+- "Loopback return works; another address says what to register or offers the terminal (gmail-consent.test.ts, approve-gmail.test.tsx)."
+- "State and PKCE checked; code and tokens in no answer, log or approval text; tokens, MCP and chat only ask (gmail-consent.test.ts, key-route.test.ts, route-inventory.test.ts, gmail-connect.e2e.ts)."
+- "Refused or cancelled consent is plain and can be retried (gmail-consent.test.ts, gmail-connect.e2e.ts)."
+- "A headless browser walk with a fake Google covers it (gmail-connect.e2e.ts)."
