@@ -3,7 +3,6 @@
 // that receptionist's own assistant wears (PANT-3378); the positional takes either, `--slug` only the latter.
 
 import type { Command } from 'commander';
-import { isCharacterId } from '../../character/library.js';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   characterImportOperation,
@@ -14,6 +13,7 @@ import {
   characterValidateOperation,
 } from '../../operations/ops/character.js';
 import { characterGalleryOperation, characterPlaceOperation } from '../../operations/ops/character-images.js';
+import { characterRefField } from '../../operations/ops/character-ref.js';
 import { characterSampleOperation, characterVoicesOperation } from '../../operations/ops/character-voice.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -21,7 +21,7 @@ const characterArg = {
   name: 'character',
   field: 'id',
   description: "a character id from character list, or a receptionist's slug for the character its assistant wears",
-  fieldFor: (value: string) => (isCharacterId(value) ? 'id' : 'slug'),
+  fieldFor: characterRefField,
 } as const;
 const slugOption = {
   flags: '--slug <receptionist>',

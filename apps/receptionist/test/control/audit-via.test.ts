@@ -1342,6 +1342,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', default: true },
     output: {
       receptionist: 'studio',
+      id: 'default',
       name: 'Doorway',
       adapter: 'default',
       source: 'default',
@@ -1372,7 +1373,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'character.place': {
     input: { slug: 'studio', state: 'idle', image: 'a'.repeat(64) },
-    output: { receptionist: 'studio', state: 'idle' },
+    output: { receptionist: 'studio', character: 'default', state: 'idle' },
   },
   'character.refresh': {
     input: { slug: 'studio' },
@@ -1397,7 +1398,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'character.remove': {
     input: { slug: 'studio' },
-    output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
+    output: { receptionist: 'studio', character: 'default', removed: true, next: 'cardea settings show studio' },
   },
   'desk.connection.configure': { input: { mode: 'disconnect' }, output: { connection: null } },
   'desk.intake': {

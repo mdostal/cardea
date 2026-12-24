@@ -5,7 +5,12 @@
 // form for its own; the id form names no receptionist and needs a token for all of them.
 import { characterIdField } from '../../assistants/model.js';
 import { readAssistantsIfAny } from '../../assistants/store.js';
-import { type InstalledCharacter, readLibraryCharacter, receptionistsWearing } from '../../character/library.js';
+import {
+  type InstalledCharacter,
+  isCharacterId,
+  readLibraryCharacter,
+  receptionistsWearing,
+} from '../../character/library.js';
 import { readInstalledCharacter } from '../../character/store.js';
 import type { HomePath } from '../../home/resolve.js';
 import { OperationError } from '../registry.js';
@@ -52,4 +57,9 @@ export async function wearersOf(home: HomePath, id: string): Promise<string[]> {
   const names = new Set(receptionistsWearing(home, id));
   for (const assistant of assistants) if (assistant.character === id) names.add(assistant.slug);
   return [...names].sort();
+}
+
+/** The input field a typed character name goes to: `id` for a library id, else `slug` (the CLI's positional). */
+export function characterRefField(value: string): 'id' | 'slug' {
+  return isCharacterId(value) ? 'id' : 'slug';
 }

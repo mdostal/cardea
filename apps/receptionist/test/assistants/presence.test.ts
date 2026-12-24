@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { TTS_GOOGLE_ID } from '../../src/adapters/tts/google.js';
 import { meetingNamesOf, pairedPresence } from '../../src/assistants/presence.js';
 import { readAssistants } from '../../src/assistants/store.js';
+import { defaultCharacterDir } from '../../src/character/default.js';
+import { importCharacterFromFolder } from '../../src/character/store.js';
 import { meetingBotVoiceFrom, withCharacterVoice } from '../../src/character/voice.js';
 import { meetingDisplayName } from '../../src/meetings/runner.js';
 import { settingsHome } from '../settings/helpers.js';
@@ -98,12 +100,14 @@ describe('an assistant on two roles', () => {
 
   it('shows "name (AI assistant)" on both when it has no meeting name, and leaves an unpaired role its own', async () => {
     const { h, run } = await twoRoles();
-    await run('assistants', 'set', 'bo', '--name', 'Bo', '--character-of', 'studio');
+    // The bundled default character, which has no voice, from the install's library.
+    importCharacterFromFolder(h.home, 'studio', defaultCharacterDir(), { adapter: 'default', source: 'default' });
+    await run('assistants', 'set', 'bo', '--name', 'Bo', '--character', 'default');
     await run('roles', 'assign', 'studio', '--audience', 'outside', '--default', 'bo');
 
     expect(await meetingNamesFor(h.home, 'studio')).toEqual({ shown: meetingDisplayName('Bo'), spoken: 'Bo' });
     // Its look is the character it wears.
-    expect((await pairedPresence(h.home, 'studio'))?.characterOf).toBe('studio');
+    expect((await pairedPresence(h.home, 'studio'))?.characterId).toBe('default');
 
     // The team role is not paired: its own name and its own speech settings.
     expect(await pairedPresence(h.home, 'team')).toBeUndefined();

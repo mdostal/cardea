@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { defaultCharacterDir } from '../../src/character/default.js';
 import { placementRefusals, validateCharacterFolder } from '../../src/character/format.js';
-import { characterDirOf, importCharacterFromFolder } from '../../src/character/store.js';
+import { importCharacterFromFolder, readInstalledCharacter } from '../../src/character/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { characterShowOperation } from '../../src/operations/ops/character.js';
 import type { Slug } from '../../src/store/slug.js';
@@ -99,7 +99,7 @@ describe('PANT-2894 licence and likeness consent', () => {
         message: "a real person's likeness needs consent_ref before it can be placed on a receptionist",
       },
     ]);
-    expect(existsSync(characterDirOf(home, 'front-desk'))).toBe(false);
+    expect(readInstalledCharacter(home, 'front-desk')).toBeNull();
 
     const ctx = { home } as Parameters<typeof characterShowOperation.handler>[0];
     const shown = await characterShowOperation.handler(ctx, { slug: 'front-desk' as Slug });
@@ -118,7 +118,9 @@ describe('PANT-2894 licence and likeness consent', () => {
     expect(
       importCharacterFromFolder(home, 'front-desk', folder, { adapter: 'character.local', source: folder }).ok,
     ).toBe(false);
-    expect(existsSync(join(characterDirOf(home, 'front-desk'), 'character.yaml'))).toBe(true);
+    const kept = readInstalledCharacter(home, 'front-desk');
+    expect(kept?.id).toBe(first.ok ? first.character.id : 'never');
+    expect(existsSync(join(kept?.dir ?? '', 'character.yaml'))).toBe(true);
   });
 
   it('refuses a licence that does not allow live-agent use', () => {
