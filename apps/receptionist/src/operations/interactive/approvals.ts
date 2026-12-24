@@ -47,16 +47,18 @@ export async function runApprove(
   }
 
   const code = newApprovalCode();
+  const operation = runtime.registry.get(pending.operation);
+  const asked = operation?.approvalDetails?.(operation.input.parse(JSON.parse(pending.inputJson)) as never) ?? [];
   runtime.stdout(
     `Pending approval ${pending.id}\n` +
       `  Operation: ${pending.operation}\n` +
       `  Surface:   ${pending.surface}\n` +
       `  Expires:   ${new Date(pending.expiresAt).toISOString()}\n` +
       `  Change:    ${pending.summary}\n` +
+      asked.map((line) => `    - ${line}\n`).join('') +
       `  Code:      ${code}\n`,
   );
   // The person approving sees what the call would do to what is stored now, when the operation can say.
-  const operation = runtime.registry.get(pending.operation);
   if (operation?.confirm?.preview !== undefined) {
     const ctx = createOperationContext({
       home,

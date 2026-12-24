@@ -57,6 +57,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'owns the process like start: it serves the static browser demo until it is stopped; it reads and changes no ' +
       'instance, so there is nothing for the API or MCP to call',
   },
+  // PANT-3394: the model key of an install with no receptionist yet, typed at a masked prompt.
+  {
+    command: 'init model',
+    reason:
+      'asks a person for a model key at a masked prompt and stores it; a key is entered at the terminal only, never over API or MCP (D41)',
+  },
   // c4-a2a-exposure: the token of another agent, made and shown once.
   {
     command: 'a2a peers token',
