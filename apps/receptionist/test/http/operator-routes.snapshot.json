@@ -19,6 +19,7 @@
   { "method": "POST", "url": "/api/v1/operations/booking.list" },
   { "method": "POST", "url": "/api/v1/operations/booking.refuse" },
   { "method": "POST", "url": "/api/v1/operations/booking.reschedule" },
+  { "method": "POST", "url": "/api/v1/operations/calls.actions.send" },
   { "method": "POST", "url": "/api/v1/operations/calls.compare" },
   { "method": "POST", "url": "/api/v1/operations/calls.events" },
   { "method": "POST", "url": "/api/v1/operations/calls.improve" },

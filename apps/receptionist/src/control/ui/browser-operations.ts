@@ -52,6 +52,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.show': 'run',
   'calls.compare': 'run',
   'calls.notes': 'run',
+  // PANT-3400: send a call's action items on to the dispatch webhook a person approved at the terminal.
+  'calls.actions.send': 'run',
   'calls.review': 'run',
   'calls.reviews': 'run',
   'calls.review.export': 'run',

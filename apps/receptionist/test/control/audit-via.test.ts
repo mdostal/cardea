@@ -242,6 +242,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea calls improve-undo v1',
     },
   },
+  'calls.actions.send': {
+    input: { slug: 'studio', id: 'call-1' },
+    output: { call_id: 'call-1', sent: 2, to: 'https://pipeline.example', delivery: 'call-actions-0123' },
+  },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
     output: {

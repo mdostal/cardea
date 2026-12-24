@@ -15,6 +15,7 @@ import {
   callsImproveOperation,
   callsImproveUndoOperation,
 } from '../../operations/ops/calls-improve.js';
+import { callsActionsSendOperation } from '../../operations/ops/calls-actions.js';
 import { callsJudgeOperation, callsScoreOperation } from '../../operations/ops/calls-judge.js';
 import {
   callsLiveEndOperation,
@@ -112,6 +113,14 @@ export function registerCommands(program: Command): void {
     arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
     options: [
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+    ],
+  });
+  registerOperationCommand(calls, callsActionsSendOperation, {
+    name: 'send-actions',
+    arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      { flags: '--actions <places>', field: 'actions', description: 'the items to send by place, 0 first, such as 0,2' },
     ],
   });
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
