@@ -131,6 +131,22 @@ describe('the voice relay, without a browser', () => {
     media.dispose();
   });
 
+  it('S20.12: a call whose runtime keeps its audio to itself says voice:false and has no voice', async () => {
+    const bus = createEventBus({ clock });
+    const media = createLiveMedia({ bus, clock });
+    const seen: { type: string; data: unknown }[] = [];
+    bus.subscribeAll((event) => void seen.push(event));
+    // A phone call: no seat on its channel hands its audio to Cardea.
+    media.openVoice(SCOPE, CHANNEL.id);
+    bus.publish({ ...started('s-phone'), channel: { id: 'channel.phone-twilio', kind: 'live' } });
+    await Promise.resolve();
+    expect(seen.filter((e) => e.type === 'media.available').map((e) => e.data)).toEqual([
+      { camera: false, room: false, voice: false },
+    ]);
+    expect(media.voice('s-phone')).toBeUndefined();
+    media.dispose();
+  });
+
   it('refuses a chunk that is not small base64 at the page bridge', () => {
     expect(voiceCopyBytes('GkXfow==')).toEqual(Uint8Array.from(EBML));
     expect(voiceCopyBytes('')).toBeUndefined();
