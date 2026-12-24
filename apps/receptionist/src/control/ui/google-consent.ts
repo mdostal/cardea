@@ -1,4 +1,5 @@
-// Google's consent, started by a signed-in person approving "Connect Gmail" in the browser (D110, PANT-3413).
+// Google's consent, started by a signed-in person approving "Connect Gmail" (D110, PANT-3413) or a Google calendar
+// for reading or booking (PANT-3414) in the browser.
 //
 // The terminal wizard listens on a loopback port of its own for Google's answer (adapters/calendar/google/grant.ts).
 // The browser cannot use that: the person's browser comes back to the operator listener instead, at
@@ -18,7 +19,11 @@ export const CONSENT_WAIT_MS = 10 * 60_000;
 /** A few people approving at once is plenty; a flood of starts cannot grow the map without end. */
 const MOST_AT_ONCE = 16;
 
+/** What the grant is for: a Gmail connection, the read calendar, or the booking calendar. */
+export type ConsentKind = 'gmail' | 'calendar' | 'booking';
+
 export interface StartedConsent {
+  kind: ConsentKind;
   approvalId: string;
   /** The browser session that approved: the grant is applied with it as the approver. */
   callerId: string;
@@ -30,6 +35,10 @@ export interface StartedConsent {
   /** The Host the answer must come back on: the one the person approved from. */
   host: string;
   scopes: readonly string[];
+  /** True when Google must give exactly `scopes`, nothing more. */
+  exact: boolean;
+  /** Booking with no calendar named: once Google said yes, Cardea makes this receptionist's own calendar. */
+  makeCalendarFor?: string;
 }
 
 interface Waiting extends StartedConsent {
