@@ -33,7 +33,8 @@ export function Created({ chat, busy, onFinish }: { chat: ChatView; busy: boolea
             {one.state === 'waiting' ? (
               <>
                 <StatusLine tone="warn" still>
-                  {label(one)}: waits for your approval. Type this in a terminal:
+                  {one.what === 'assistant' ? `${label(one)}, how it comes across` : label(one)}: waits for your
+                  approval. Type this in a terminal:
                 </StatusLine>
                 {one.approve ? <code>{one.approve}</code> : null}
               </>

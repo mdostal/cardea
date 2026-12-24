@@ -159,9 +159,10 @@ describe('the setup chat', () => {
       state: 'done',
       made: made.made.map((one) => ({ ...one, state: 'made', approve: null })),
     };
+    const finished = [made];
     const seen = open({
       'setup.chat.start': () => envelope(drafted),
-      'setup.chat.finish': () => envelope(made),
+      'setup.chat.finish': () => envelope(finished.shift() ?? done),
       'setup.chat.show': () => envelope(done),
       'try.start': () => ({
         status: 200,
@@ -182,7 +183,8 @@ describe('the setup chat', () => {
     expect(seen.find((call) => call.name === 'try.start')?.body).toEqual({ slug: 'studio' });
     await act(() => vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS));
     expect(await screen.findByText('Your setup is ready')).toBeTruthy();
-    // The talk goes on.
+    // Create went on by itself after the approval, and the talk goes on.
+    await waitFor(() => expect(seen.filter((call) => call.name === 'setup.chat.finish')).toHaveLength(2));
     expect(screen.getByText('Hello from Nova.')).toBeTruthy();
   });
 });

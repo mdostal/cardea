@@ -372,6 +372,29 @@ describe('create', () => {
     });
   });
 
+  it('goes on for a browser that signed in again meanwhile, and not for one limited to other receptionists', async () => {
+    const { h, call } = await ready();
+    const as = (tokenId: string, receptionists: string[]) => (name: string) =>
+      operations.invoke(
+        { ...createOperationContext({ home: h.home, via: 'api', services: h.services }), tokenId, receptionists },
+        `setup.chat.${name}`,
+        {},
+      ) as Promise<Out>;
+    await call('edit', { what: 'role', kind: 'sales', assistants: ['Nova'] });
+    await call('edit', { what: 'assistant', name: 'Otto' });
+    await call('edit', { what: 'role', kind: 'internal-assistant', assistants: ['Otto'] });
+    await as('first', [])('finish');
+    // Signed in again: it reaches what there is, and opens the page.
+    const again = as('again', ['sample-bikes']);
+    await again('start');
+    const port = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
+    for (const one of await port.list()) {
+      expect(await port.approve(one.id, 'tester', { codeConfirmed: true })).toMatchObject({ ok: true });
+    }
+    expect((await again('show')).state).toBe('done');
+    await expect(as('other', ['sample-bikes'])('show')).rejects.toThrow();
+  });
+
   it('refuses a draft that is not ready, naming what it needs', async () => {
     const { call } = await ready();
     await expect(call('finish')).rejects.toThrow('something for them to do');

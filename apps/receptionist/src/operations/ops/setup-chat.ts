@@ -14,7 +14,7 @@ import type { LlmErrorKind } from '@cardea/conversation';
 import { z } from 'zod';
 import { LocalTalkError } from '../../channels/local/adapter.js';
 import { untrusted } from '../../control/untrusted.js';
-import { allMade, createFromDraft, madeStates } from '../../setup-chat/create.js';
+import { allMade, createFromDraft, madeStates, takeOver } from '../../setup-chat/create.js';
 import { DRAFT_CAPS, DRAFT_SOURCES, type DraftValue, missingFor, ROLE_KINDS } from '../../setup-chat/draft.js';
 import { SetupChatError, type SetupChats } from '../../setup-chat/service.js';
 import type { SetupChat } from '../../setup-chat/store.js';
@@ -181,7 +181,7 @@ export const setupChatStartOperation: Operation<typeof startInput, typeof chatOu
       await requireWholeInstall(ctx, 'setup.chat.start', open);
       // One whose parts were all approved at the terminal meanwhile is over: the next one starts empty.
       const over = open !== undefined && allMade(open.draft, await madeStates(ctx, open));
-      return view(ctx, await chats.start(ctx.home, { fresh: fresh || over }));
+      return view(ctx, await takeOver(ctx, await chats.start(ctx.home, { fresh: fresh || over })));
     });
   },
 };

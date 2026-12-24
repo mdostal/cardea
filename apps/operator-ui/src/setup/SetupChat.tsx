@@ -83,6 +83,18 @@ export function SetupChat() {
     return () => clearInterval(timer);
   }, [client, id, looking, run]);
 
+  // Once nothing waits any more, Create goes on by itself: it adds what depended on the approval and lets this page
+  // talk to the new receptionist. What was refused or ran out is asked for again only by choosing it.
+  const waited = useRef(false);
+  const refused = chat?.made.some((one) => one.state === 'not_made') === true;
+  useEffect(() => {
+    if (looking) waited.current = true;
+    else if (waited.current && id !== undefined) {
+      waited.current = false;
+      if (!refused) void run(() => client.call('setup.chat.finish', { chat_id: id }));
+    }
+  }, [client, id, looking, refused, run]);
+
   if (chat === null) {
     return error ? <StatusLine tone="bad">{error}</StatusLine> : <p className="muted">Opening the chat...</p>;
   }

@@ -215,7 +215,11 @@ export function Plan({ chat, save }: { chat: ChatView; save: Save }) {
   return (
     <section className="plan" aria-labelledby="plan-title">
       <h2 id="plan-title">Your plan</h2>
-      <p className="small muted">It fills in while you talk. Change anything here at any time.</p>
+      <p className="small muted">
+        {frozen.size > 0
+          ? 'What is made is changed under Settings from now on.'
+          : 'It fills in while you talk. Change anything here at any time.'}
+      </p>
       <Field
         label="Your company or name"
         value={chat.company}

@@ -1823,6 +1823,42 @@ textarea.field {
   padding: 0;
 }
 
+.plan h3 {
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.plan .field:disabled {
+  background: var(--color-raised);
+  color: var(--color-muted);
+}
+
+[data-made] {
+  margin-bottom: var(--space-3);
+}
+
+[data-made] .status {
+  margin-bottom: var(--space-1);
+}
+
+[data-made] code {
+  display: block;
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.setup-chat .talk-form input {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+}
+
 .plan-field {
   margin-bottom: var(--space-3);
 }

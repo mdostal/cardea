@@ -35,7 +35,7 @@ export const SETUP_FACTS = [
   'Outside roles read public information only. What an assistant knows is added later on the settings pages.',
   'Everything runs on this computer. What is typed here goes to the model provider chosen for this install, and to nobody else.',
   'Keys and passwords are never typed in this chat. The page shows where each one goes.',
-  'The person can also type straight into the draft, or use the step by step setup instead.',
+  'The person sees the draft on the page as "Your plan" and can type straight into it, or use the step by step setup instead.',
 ]
   .map((fact) => `- ${fact}`)
   .join('\n');

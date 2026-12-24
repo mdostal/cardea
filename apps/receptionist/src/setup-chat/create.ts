@@ -103,6 +103,25 @@ export const allMade = (draft: SetupDraft, states: readonly MadeState[]): boolea
     states.some((state) => state.id === id && state.state === 'made'),
   );
 
+/**
+ * Somebody who signed in again while something waits for approval gets what is approved next. Only for a caller that
+ * reaches the whole install now, which the operation checks first.
+ */
+export async function takeOver(ctx: OperationContext, chat: SetupChat): Promise<SetupChat> {
+  const { receptionists, tokenId } = ctx;
+  if (receptionists === undefined || tokenId === undefined) return chat;
+  const waiting = (await madeStates(ctx, chat)).filter(
+    ({ id, state }) => state === 'waiting' && chat.made[id]?.by !== tokenId,
+  );
+  if (waiting.length === 0) return chat;
+  return (await updateChat(ctx.home, chat.id, (current) => {
+    for (const { id } of waiting) {
+      const item = current.made[id];
+      if (item !== undefined) current.made[id] = { ...item, by: tokenId };
+    }
+  })) as SetupChat;
+}
+
 /** Makes what the draft holds, or asks for it. Returns the chat as stored afterwards. */
 export async function createFromDraft(ctx: OperationContext, chats: SetupChats, given: SetupChat): Promise<SetupChat> {
   const missing = missingFor(given.draft);
