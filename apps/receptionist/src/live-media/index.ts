@@ -50,6 +50,8 @@ export interface CameraSeat {
   frame(jpeg: Uint8Array): boolean;
   /** Hands over a room picture; refused (false) when the seat takes none, or like a copy. */
   room(jpeg: Uint8Array): boolean;
+  /** The seat was opened with `room`: the page should compose room pictures for it. */
+  readonly takesRoom: boolean;
   /** The seat has no camera any more: its conversation's frame is dropped. */
   close(): void;
 }
@@ -191,6 +193,7 @@ export function createLiveMedia(deps: { bus: ConversationEventBus; clock: Clock 
       seats.add(seat);
       if (seat.sessionId !== undefined) say(seat.sessionId);
       return {
+        takesRoom: seat.takesRoom,
         frame(jpeg) {
           if (!seats.has(seat) || seat.sessionId === undefined) return false;
           const now = clock.now();
