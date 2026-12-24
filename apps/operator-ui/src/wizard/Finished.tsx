@@ -9,6 +9,7 @@ import { TryIt } from './TryIt';
 
 export const FINISHED_TITLE = 'Ready to talk';
 export const KEYS_TITLE = 'Made. It still needs a key';
+export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
 export const TALK_LABEL = 'Start a test talk';
 
 export interface FinishedCommand {
@@ -27,7 +28,8 @@ export function finishedCommands(slug: string, browserVoice: boolean, next: stri
     { command: 'cardea doctor', what: 'checks that everything it needs is in place' },
     { command: `cardea settings wizard ${slug}`, what: 'changes a setting later' },
   );
-  if (next !== null && !commands.some((entry) => entry.command === next)) {
+  // "receptionist list" only lists what this page already names.
+  if (next !== null && next !== 'cardea receptionist list' && !commands.some((entry) => entry.command === next)) {
     commands.push({ command: next, what: 'what setup suggests next' });
   }
   return commands;
@@ -62,6 +64,8 @@ export interface FinishedProps {
   made?: readonly MadeRole[];
   /** What was left for later, with the command for each. */
   later?: readonly LaterPart[];
+  /** The command that sets up the AI model, when that was left for later: without one there is nobody to talk to. */
+  modelCommand?: string | undefined;
 }
 
 export function Finished({
@@ -72,13 +76,15 @@ export function Finished({
   keyCommands = [],
   made = [],
   later = [],
+  modelCommand,
 }: FinishedProps) {
   const { select } = useSelection();
   const [talking, setTalking] = useState(slug);
   const needsKeys = keyCommands.length > 0;
+  const rest = later.filter((part) => part.command !== modelCommand);
   return (
     <section className="finished" aria-labelledby="finished-title">
-      <h2 id="finished-title">{needsKeys ? KEYS_TITLE : FINISHED_TITLE}</h2>
+      <h2 id="finished-title">{modelCommand !== undefined ? MODEL_TITLE : needsKeys ? KEYS_TITLE : FINISHED_TITLE}</h2>
       {made.length > 0 ? (
         <ul className="finished-commands" aria-label="What was made">
           {made.map((one) => (
@@ -91,6 +97,19 @@ export function Finished({
             </li>
           ))}
         </ul>
+      ) : null}
+      {modelCommand !== undefined ? (
+        <>
+          <p>
+            The model is the AI it thinks and talks with. On the computer running Cardea, open a terminal and run this.
+            It asks which model to use.
+          </p>
+          <ul className="finished-commands" aria-label="Set up the AI model">
+            <li>
+              <code>{modelCommand}</code>
+            </li>
+          </ul>
+        </>
       ) : null}
       {needsKeys ? (
         <>
@@ -108,7 +127,7 @@ export function Finished({
           </ul>
         </>
       ) : null}
-      {made.length > 1 ? (
+      {made.length > 1 && modelCommand === undefined ? (
         <fieldset>
           <legend>Who do you want to talk to?</legend>
           {made.map((one) => (
@@ -121,8 +140,8 @@ export function Finished({
           ))}
         </fieldset>
       ) : null}
-      <TryIt key={talking} slug={talking} startLabel={TALK_LABEL} />
-      {later.length > 0 ? (
+      {modelCommand === undefined ? <TryIt key={talking} slug={talking} startLabel={TALK_LABEL} /> : null}
+      {rest.length > 0 ? (
         <>
           <h3>What you left for later</h3>
           <p>
@@ -133,7 +152,7 @@ export function Finished({
             or with these commands in a terminal.
           </p>
           <ul className="finished-commands" aria-label="Left for later">
-            {later.map((part) => (
+            {rest.map((part) => (
               <li key={part.command}>
                 {part.title}: <code>{part.command}</code>
               </li>

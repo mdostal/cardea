@@ -36,7 +36,7 @@ export const openaiCompatibleSettingsSchema = z.strictObject({
 
 export const openaiCompatibleLlm = llmDescriptor({
   providerId: 'openai-compatible',
-  providerName: 'OpenAI-compatible endpoint',
+  providerName: 'Model server',
   title: 'OpenAI-compatible endpoint',
   summary: 'A local model server or any endpoint that speaks the OpenAI chat completions API.',
   settingsSchema: openaiCompatibleSettingsSchema,
@@ -44,16 +44,17 @@ export const openaiCompatibleLlm = llmDescriptor({
   leadingSteps: [
     {
       id: 'base_url',
-      title: 'Endpoint address',
+      title: 'Where does your model answer?',
       help: [
-        'The address of the OpenAI-compatible API, ending in its version path, for example',
-        'http://localhost:11434/v1 for a model server on this machine. Use https for anything else;',
-        'plain http is accepted only on this machine (localhost, 127.0.0.1, ::1). The server must support',
-        'JSON-schema structured output (response_format json_schema).',
+        'Type the address of your model server. For Ollama on this computer, keep http://localhost:11434/v1.',
+        'A server on another computer needs an address that starts with https.',
+        'It must speak the OpenAI format, with structured output (response_format json_schema). Ollama does.',
       ].join('\n'),
-      fields: [{ name: 'baseUrl', label: 'Endpoint address', kind: 'text', required: true }],
+      fields: [{ name: 'baseUrl', label: 'Address of the model server', kind: 'text', required: true }],
       check: (answers) =>
-        typeof answers.baseUrl === 'string' ? baseUrlProblem(answers.baseUrl.trim()) : 'Type the endpoint address.',
+        typeof answers.baseUrl === 'string'
+          ? baseUrlProblem(answers.baseUrl.trim())
+          : 'Type the address of the model server.',
     },
   ],
   extraOptions: (settings) => ({ baseUrl: settings.baseUrl }),

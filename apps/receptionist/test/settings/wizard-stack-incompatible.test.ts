@@ -107,6 +107,7 @@ it('S11.27 a model is refused when a piece chosen earlier copies the key of anot
     'stack.recommended': false,
     // A model that cannot give LiveKit the key is refused; the OpenAI model is then chosen.
     'adapters.llm': ['llm.openai-compatible', 'llm.openai'],
+    'model.skip': true,
     'llm.openai.API_KEY': 'placeholder-model-key',
   });
   const result = await h.run(['setup'], (answers) =>

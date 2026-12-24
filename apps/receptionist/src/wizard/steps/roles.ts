@@ -130,6 +130,9 @@ export interface RolesOnFile {
   characters?: readonly { slug: string; name: string }[];
 }
 
+/** A first setup: nothing is stored yet, and the roles of the run itself may still cross the wall. */
+const NOTHING_ON_FILE: RolesOnFile = { assistants: [], pairings: [] };
+
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 export const roleTitle = (template: string): string => ROLE_WORDS[template as RoleTemplateId]?.title ?? template;
@@ -311,6 +314,7 @@ function assistantStep(n: number, answers: Answers, onFile?: RolesOnFile): CoreW
         kind: 'text',
         required: false,
         silent: true,
+        default: '',
       },
       ...(n >= ASSISTANTS_MAX
         ? []
@@ -637,7 +641,7 @@ export function rolesNeedPerson(answers: Answers, onFile?: RolesOnFile): boolean
   return (
     roleChoicesOf(answers, onFile).some(readsInside) ||
     assistantsOf(answers, onFile).some((assistant) => assistant.ownWords) ||
-    (onFile !== undefined && roleWallCrossings(answers, onFile).length > 0)
+    roleWallCrossings(answers, onFile ?? NOTHING_ON_FILE).length > 0
   );
 }
 
@@ -680,7 +684,7 @@ export function roleNotes(answers: Answers, onFile?: RolesOnFile): string[] {
       `The phone, the calendar and other tools you set up here belong to ${main.title}. You can add them to the others later.`,
     );
   }
-  const crossings = onFile === undefined ? [] : roleWallCrossings(answers, onFile);
+  const crossings = roleWallCrossings(answers, onFile ?? NOTHING_ON_FILE);
   const warning = wallRefusal(crossings);
   if (warning !== undefined) {
     notes.push(

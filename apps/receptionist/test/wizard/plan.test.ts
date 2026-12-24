@@ -156,10 +156,8 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const place = { ...where, 'where.place': 'this-machine' };
     expect(walk(place)).toBe('where.start_at_boot');
     const boot = { ...place, 'where.start_at_boot': false };
-    expect(walk(boot)).toBe('where.models');
-    const models = { ...boot, 'where.models': 'hosted' };
-    expect(walk(models)).toBe('operator_address.provider');
-    const memory = { ...models, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
+    expect(walk(boot)).toBe('operator_address.provider');
+    const memory = { ...boot, 'operator_address.provider': 'none', 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('choice.integrations');
     const integrations = { ...memory, 'integrations.skip': false };
     expect(walk(integrations)).toBe('choice.character');

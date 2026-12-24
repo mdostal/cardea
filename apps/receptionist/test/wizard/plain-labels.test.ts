@@ -54,6 +54,7 @@ const STARTS: readonly Answers[] = [
   { 'where.skip': false, 'where.place': 'own-server' },
   { 'where.skip': false, 'where.place': 'this-machine', 'where.start_at_boot': true },
   { 'integrations.more': true, 'integrations.translation': true },
+  { type: 'full', 'answers.enabled': true },
 ];
 
 /** Every step a person can see, over many walks through the setup, each choice taken at random. */

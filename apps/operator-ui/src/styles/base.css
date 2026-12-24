@@ -1754,6 +1754,11 @@ textarea.field {
   vertical-align: top;
 }
 
+.pick-grid tbody th {
+  /* On the line of the first tick box, which is as tall as a fingertip. */
+  padding-top: calc(var(--space-2) + (var(--touch) - 1lh) / 2);
+}
+
 .pick-grid .pick {
   display: flex;
   gap: var(--space-2);

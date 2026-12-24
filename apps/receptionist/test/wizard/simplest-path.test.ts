@@ -12,8 +12,9 @@ import { IDENTITY, scriptedPrompter } from './support.js';
 describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
   it('three answers give a startable receptionist', async () => {
     const h = setupHome();
-    // A person types the slug, the brand and the blurb, and presses Enter at every other question.
-    const prompter = scriptedPrompter({ ...IDENTITY });
+    // A person types the assistant's name, the business and its short name, leaves the model for later, and
+    // presses Enter at every other question.
+    const prompter = scriptedPrompter({ ...IDENTITY, 'model.skip': true });
     const init = await h.run(['init'], (answers) =>
       collectAnswers({ registry: h.mechanism.registry, prompter, answers }),
     );
@@ -33,15 +34,17 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
     );
     // Three typed answers; everything else was a question answered with Enter. No protected value was asked.
     expect(prompter.asked).toEqual([
+      'assistant.1.name',
+      'assistant.1.manner',
+      'assistant.1.more',
+      // Enter keeps the front desk and its public information (PANT-3395).
+      'roles',
       'brand',
       'slug',
-      'blurb',
-      'type',
-      // Enter keeps one each, an external receptionist and its public information (PANT-3336).
-      'assistant.mode',
-      'role.template',
-      'role.knowledge',
-      // Enter skips the phone and "Where it runs" (PANT-3162, walkthrough #3): no number, no model, no key.
+      'role.external-receptionist.knowledge',
+      'model.skip',
+      'talk.first',
+      // Enter skips the phone and "Where it runs" (PANT-3162, walkthrough #3): no number, no key.
       'phone.skip',
       'where.skip',
       'integrations.skip',
@@ -51,6 +54,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'integrations.more',
       'character.skip',
       'character.mode',
+      'type',
       'room_sound.choice',
       'stack.recommended',
       'screening.fit_criteria',
@@ -80,7 +84,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       Object.entries(adapters).filter(([capability, choice]) => capability !== 'memory' && choice !== null),
     ).toEqual([]);
     expect((await h.rows()).map((row) => [row.slug, row.brand, row.blurb, row.state])).toEqual([
-      ['studio', 'Example Studio', 'Design consulting.', 'ready'],
+      ['studio', 'Example Studio', '', 'ready'],
     ]);
 
     // doctor: every adapter check passes and the stored settings are usable by this build.

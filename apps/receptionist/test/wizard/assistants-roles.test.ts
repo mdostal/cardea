@@ -81,7 +81,8 @@ async function fromFile(h: SetupHome, argv: string[], answers: Answers) {
 const roleQuestions = (asked: readonly string[]) => asked.slice(0, asked.indexOf('model.skip'));
 
 interface WizardReply {
-  steps: { id: string; title: string; grid?: unknown; fields: { name: string; kind: string; silent?: boolean }[] }[];
+  next: { id: string; grid?: unknown; fields: { name: string; kind: string; default?: string | boolean }[] } | null;
+  steps: { id: string; title: string }[];
   problems: { message: string }[];
 }
 
@@ -188,7 +189,7 @@ describe('PANT-3395 setup: assistants, then roles, then who does what', { timeou
     });
     const failed = await atTerminal(h, 'studio', THREE_ROLES, true);
     expect(failed.code).toBe(1);
-    expect(failed.err).toContain('Nothing was created');
+    expect(failed.err).toContain('No receptionist was created');
     expect(await h.rows().catch(() => [])).toEqual([]);
     expect((await readAssistants(h.home).catch(() => ({ pairings: [] }))).pairings).toEqual([]);
 
@@ -208,12 +209,28 @@ describe('PANT-3395 setup: assistants, then roles, then who does what', { timeou
       ['knowledge', 'What may each one know?'],
       ['who_does_what', 'Who does what?'],
     ]);
-    const all = await wizardNext(h, THREE_ROLES);
-    const step = (id: string) => all.steps.find((one) => one.id === id);
-    expect(step('assistant.2')?.title).toBe('Another assistant');
-    expect(step('roles')?.fields).toMatchObject([{ kind: 'multi' }]);
-    expect(step('knowledge')?.fields.map((field) => field.kind)).toEqual(['multi', 'multi', 'multi']);
-    expect(step('who_does_what')?.grid).toEqual({
+    // Answered page by page, as the browser does: each page's own answers, and its starting answer for the rest.
+    const answers: Record<string, string | boolean> = {};
+    const pages = new Map<string, NonNullable<WizardReply['next']>>();
+    for (let page = 0; page < 9; page += 1) {
+      const { next } = await wizardNext(h, answers);
+      if (next === null || next.id === 'choice.model') break;
+      pages.set(next.id, next);
+      for (const field of next.fields)
+        answers[field.name] =
+          { ...THREE_ROLES, brand: 'Example Studio', slug: 'studio' }[field.name] ?? field.default ?? '';
+    }
+    expect([...pages.keys()]).toEqual([
+      'assistant.1',
+      'assistant.2',
+      'roles',
+      'identity',
+      'knowledge',
+      'who_does_what',
+    ]);
+    expect(pages.get('roles')?.fields).toMatchObject([{ kind: 'multi' }]);
+    expect(pages.get('knowledge')?.fields.map((field) => field.kind)).toEqual(['multi', 'multi', 'multi']);
+    expect(pages.get('who_does_what')?.grid).toEqual({
       rows: [
         ['Front desk', 'external-receptionist'],
         ['Sales', 'sales'],
@@ -225,9 +242,13 @@ describe('PANT-3395 setup: assistants, then roles, then who does what', { timeou
   it('the usual one has to be ticked, and private notes are not offered for people outside', async () => {
     const h = setupHome();
     const pair = { ...THREE_ROLES, 'role.sales.assistants': 'nora' };
-    const reply = await wizardNext(h, { ...pair, 'role.external-receptionist.knowledge': 'public,private' });
-    const said = JSON.stringify(reply.problems);
-    expect(said).toContain('role.external-receptionist.knowledge must be one or more of: public');
+    const outside = await fromFile(h, ['init'], {
+      slug: 'studio',
+      brand: 'Example Studio',
+      'role.external-receptionist.knowledge': 'public,private',
+    });
+    expect(outside.code).toBe(1);
+    expect(outside.err).toContain('role.external-receptionist.knowledge must be one or more of: public');
     const refused = await fromFile(h, ['init'], {
       slug: 'studio',
       brand: 'Example Studio',

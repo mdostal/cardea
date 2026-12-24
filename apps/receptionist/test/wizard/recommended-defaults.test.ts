@@ -69,8 +69,8 @@ describe('PANT-3162 recommended answers', () => {
     expect(fieldOf(numbers('use_existing'), PHONE_NUMBER_KEY)?.silent).toBeUndefined();
 
     const existing = stepOf(numbers('search_and_buy'), EXISTING_NUMBERS_STEP_ID);
-    expect(existing?.title).toBe('Keep your current number? (optional)');
-    expect(existing?.help).toContain("send your office line's calls on to the receptionist");
+    expect(existing?.title).toBe('Keep a number people already call?');
+    expect(existing?.help).toContain('send the calls of an old mobile or your office line on to the assistant');
   });
 
   it('#19: with a phone number, starting at boot is suggested', () => {

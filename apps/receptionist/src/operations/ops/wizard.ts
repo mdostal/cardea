@@ -25,6 +25,7 @@ import {
   APPLY_STEP_ID,
   BRAND_KEY,
   CALENDAR_CAPABILITY,
+  isOptionalKey,
   NOTES_SECTION_TITLE,
   presetOf,
   REVIEW_STEP_ID,
@@ -143,6 +144,7 @@ const nextOutput = z.strictObject({
    * terminal. `after_apply` is true while the receptionist does not exist yet: the value is set once
    * it does, so the plan goes on without it. `held_for_approval` marks a new receptionist's calendar
    * link: the browser may send it with the setup, and it is kept secret until approved at the terminal.
+   * `optional` marks a model's key that the model may not need, as a local one does not.
    */
   protected_values: z.array(
     z.strictObject({
@@ -151,6 +153,7 @@ const nextOutput = z.strictObject({
       after_apply: z.boolean(),
       command: z.string(),
       held_for_approval: z.literal(true).optional(),
+      optional: z.literal(true).optional(),
     }),
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
@@ -360,6 +363,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
           ...(!registered && input.capability === undefined && secret.capability === CALENDAR_CAPABILITY
             ? { held_for_approval: true as const }
             : {}),
+          ...(isOptionalKey(field) ? { optional: true as const } : {}),
         });
         if (present || !registered) answers[field.name] = SECRET_PROVIDED;
       }

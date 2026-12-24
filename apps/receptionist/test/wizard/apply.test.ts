@@ -67,6 +67,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       slug: 'studio',
       brand: 'Example Studio',
       blurb: 'Design consulting.',
+      'model.skip': true,
       'phone.skip': false,
       'reach.phone': false,
       'adapters.numbers': 'numbers.alpha',

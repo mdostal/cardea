@@ -12,7 +12,7 @@ import { blurbField, brandField, receptionistStateField, slugField } from './fie
 import { answerValue, notesOf, plainSetup, setupNotes, setupRequest } from './setup.js';
 
 // The setup answers document: the identity answers and every other answer of the wizard's plan.
-const addInput = z.object({ slug: slugField, brand: brandField, blurb: blurbField }).catchall(answerValue);
+const addInput = z.object({ slug: slugField, brand: brandField, blurb: blurbField.default('') }).catchall(answerValue);
 
 const addOutput = z.strictObject({ slug: z.string(), recovered: z.boolean(), ...setupNotes, next: z.string() });
 

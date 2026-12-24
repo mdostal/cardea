@@ -261,14 +261,14 @@ export const IDENTITY_STEP: CoreWizardStep = {
       suggestedFrom: BRAND_KEY,
     },
     // A note to tell receptionists apart. The roles say that now (PANT-3395), so only a script gives it.
-    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false, silent: true },
+    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false, silent: true, default: '' },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
   check(answers) {
     const problems = [
       [SLUG_KEY, firstIssue(slugField.safeParse(answers[SLUG_KEY]))],
       [BRAND_KEY, firstIssue(brandField.safeParse(answers[BRAND_KEY]))],
-      [BLURB_KEY, firstIssue(blurbField.safeParse(answers[BLURB_KEY]))],
+      [BLURB_KEY, firstIssue(blurbField.safeParse(answers[BLURB_KEY] ?? ''))],
     ].flatMap(([key, problem]) => (problem === undefined ? [] : [`${key}: ${problem}`]));
     return problems.length === 0 ? undefined : problems.join('; ');
   },
@@ -395,6 +395,8 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
   const rows = steps.find((step) => step.stack !== undefined)?.stack;
   if (rows === undefined) return [];
   const how = answers['stack.recommended'] === false ? 'chosen piece by piece' : 'the recommended set';
+  // Making it now and talking first asked nothing about the parts, so the review does not list them (PANT-3395).
+  if (answers['talk.first'] === true && answers['stack.recommended'] !== false) return [`How it is built: ${how}`];
   return [
     `How it is built: ${how}`,
     ...rows.map(stackRowLine),
@@ -409,12 +411,16 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
  * gives it at a terminal (D41: a key is only ever typed there). A carrier key left for later
  * (PANT-2743) also says how the phone is finished.
  */
+/** A model's key that may stay empty: a model on your own computer usually has none (PANT-3395). */
+export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required'>): boolean =>
+  field.kind === 'secret' && !field.required && capabilityOf(field.name) === LLM_CAPABILITY;
+
 function keyLines(steps: readonly PlanStep[], answers: Answers, named: (value: string) => string): string[] {
   const missing = steps
     .filter((step) => !step.skipField)
     .flatMap((step) => step.fields)
     .filter((field) => {
-      if (field.kind !== 'secret') return false;
+      if (field.kind !== 'secret' || isOptionalKey(field)) return false;
       const value = answers[field.name];
       if (value === SECRET_LATER) return field.later !== undefined;
       return field.silent !== true && (value === undefined || value === '');

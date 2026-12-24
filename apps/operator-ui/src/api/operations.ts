@@ -297,6 +297,8 @@ export interface WizardNext {
     command: string;
     /** A new receptionist's calendar link: typed here, it is kept secret until approved at the terminal. */
     held_for_approval?: true;
+    /** A key that may stay empty: nothing waits for it. */
+    optional?: true;
   }[];
   review: string[];
   /** The review, one card per section with only its decisions (PANT-3165). */

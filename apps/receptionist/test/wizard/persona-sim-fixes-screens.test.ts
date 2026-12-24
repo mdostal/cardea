@@ -83,7 +83,7 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
 
   it('f19, f14: the number screen is short, names no script field and says nothing is bought here', () => {
     expect(PHONE_NUMBER_STEP.help).not.toMatch(/phone\.buy|first_match|script|international form/);
-    expect(PHONE_NUMBER_STEP.help).toContain('nothing is bought until you pick one');
+    expect(PHONE_NUMBER_STEP.help).toContain('Nothing is bought until you pick one');
     expect(PHONE_NUMBER_STEP.help?.split('\n').length).toBeLessThanOrEqual(3);
   });
 
@@ -247,7 +247,7 @@ describe('PANT-3166 first setup', () => {
     expect(stepOf(custom, 'llm.google.model')?.fields[0]?.silent).toBeUndefined();
     expect(stepOf(answers, 'screening')?.fields.some((f) => f.name === 'brain.model')).toBe(false);
     expect(stepOf(custom, 'screening')?.fields.find((f) => f.name === 'brain.model')?.label).toBe(
-      'Background model name',
+      'Name of the second model (optional)',
     );
   });
 });

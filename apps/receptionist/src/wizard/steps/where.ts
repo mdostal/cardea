@@ -222,6 +222,8 @@ export function modelSteps(): CoreWizardStep[] {
 export function preferLocalModel(steps: readonly PlanStep[], answers: Answers): void {
   if (!wantsLocalModel(answers)) return;
   for (const step of steps) {
+    // The recommendation is for a hosted model; this person chose their own computer.
+    if (step.id === 'adapters.llm') step.help = 'You chose your own computer, so that one is ticked.';
     for (const field of step.fields) {
       if (field.name === 'adapters.llm' && field.choices?.includes(LOCAL_MODEL_ADAPTER)) {
         field.default = LOCAL_MODEL_ADAPTER;

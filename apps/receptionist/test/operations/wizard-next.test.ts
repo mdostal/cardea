@@ -94,8 +94,13 @@ const REPLIES = {
   'numbers.alpha.plan': 'local',
   'numbers.alpha.region': 'ny',
   'recording.audio_default': true,
+  'assistant.1.name': 'Nora',
+  'talk.first': false,
   ...IDENTITY,
 } as const;
+
+/** The pages before the business name, answered. */
+const NAMED = { ...ROLE_DEFAULTS, 'assistant.1.name': 'Nora' };
 
 interface NextReply {
   next: {
@@ -118,14 +123,14 @@ interface NextReply {
 }
 
 describe('wizard.next (UI.74, UI.75)', () => {
-  it('reports four choices and returns the settings commands on the browser review', async () => {
+  it('reports each section and returns the settings commands on the browser review', async () => {
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
     const answers: Record<string, string | boolean> = { ...IDENTITY, type: 'incoming-calls' };
-    // The assistants and roles steps come first, before the numbered choices (PANT-3336).
+    // The assistants and roles steps come first, before the numbered sections (PANT-3395).
     const first = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
-    expect(first.next?.id).toBe('assistant');
-    Object.assign(answers, ROLE_DEFAULTS, MODEL_DEFAULTS);
-    for (const [choiceIndex, name] of ['phone', 'where', 'integrations', 'character'].entries()) {
+    expect(first.next?.id).toBe('assistant.1');
+    Object.assign(answers, ROLE_DEFAULTS, { 'talk.first': false });
+    for (const [choiceIndex, name] of ['model', 'phone', 'where', 'integrations', 'character'].entries()) {
       const reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
       const skipField = `${name}.skip`;
       expect(reply.next).toMatchObject({ choiceIndex, skipField });
@@ -156,7 +161,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     expect(review.next).toBeNull();
     expect(
       review.review.filter((line) => line.startsWith('Skipped ') && line.includes('cardea settings wizard studio')),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
     expect(review.review).toContain('How it is built: the recommended set');
     expect(review.protected_values).toEqual([]);
   });
@@ -298,12 +303,12 @@ describe('wizard.next (UI.74, UI.75)', () => {
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
 
     // Nothing typed yet: no suggestion, and the field says what it follows.
-    const empty = (await operations.invoke(ctx, 'wizard.next', { answers: {} })) as NextReply;
+    const empty = (await operations.invoke(ctx, 'wizard.next', { answers: NAMED })) as NextReply;
     expect(slugOf(empty)).toMatchObject({ name: 'slug', suggestedFrom: 'brand' });
     expect(slugOf(empty)?.suggested).toBeUndefined();
 
     const named = (await operations.invoke(ctx, 'wizard.next', {
-      answers: { brand: 'Example Tax Desk' },
+      answers: { ...NAMED, brand: 'Example Tax Desk' },
     })) as NextReply;
     expect(named.next?.id).toBe('identity');
     expect(slugOf(named)?.suggested).toBe('example-tax-desk-3');
@@ -314,7 +319,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
       receptionists: ['example-tax-desk'],
     };
     const reply = (await operations.invoke(limited, 'wizard.next', {
-      answers: { brand: 'Example Tax Desk' },
+      answers: { ...NAMED, brand: 'Example Tax Desk' },
     })) as NextReply;
     expect(slugOf(reply)?.suggested).toBe('example-tax-desk-2');
   });
@@ -322,7 +327,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
   it('a refusal leads with the label and sits beside its field, without the answers key (PANT-3163)', async () => {
     const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
     const reply = (await operations.invoke(ctx, 'wizard.next', {
-      answers: { brand: 'Example Studio', slug: '' },
+      answers: { ...NAMED, brand: 'Example Studio', slug: '' },
     })) as NextReply;
     expect(reply.next?.id).toBe('identity');
     const slug = reply.problems.find((problem) => problem.field === 'slug');

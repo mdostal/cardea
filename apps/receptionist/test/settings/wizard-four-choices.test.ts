@@ -27,7 +27,7 @@ it('S11.04 offers a skip prompt for each numbered choice after the assistants an
   ]);
   // Each choice opens with its own header, "<choice> · step 1 of n".
   const openers = prompter.shown.filter((line) => /^[^·]+ · step 1 of \d+$/.test(line));
-  expect(openers.map((line) => line.split(' · ')[0]).slice(1, 6)).toEqual([
+  expect(openers.map((line) => line.split(' · ')[0]).slice(0, 5)).toEqual([
     'The AI model',
     'Phone',
     'Where it runs',

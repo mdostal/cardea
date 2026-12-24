@@ -67,7 +67,9 @@ describe('the short name from the name callers hear (PANT-2741)', () => {
     expect(slugField({ brand: 'Example Tax Desk' }, ['example-tax-desk'])?.suggested).toBe('example-tax-desk-2');
     expect(slugField({ brand: '   ' })?.suggested).toBeUndefined();
     // The step's rules are the same with or without a suggestion.
-    expect(identityStep({ brand: 'Example Tax Desk' }).check).toBe(identityStep({}).check);
+    const given = { brand: 'Example Tax Desk', slug: 'Not A Slug' };
+    expect(identityStep(given).check?.(given)).toBe(identityStep({}).check?.(given));
+    expect(identityStep(given).check?.(given)).toMatch(/^slug: /);
   });
 
   it('at the terminal the short name is preselected from the name, and Enter takes it', async () => {

@@ -32,7 +32,7 @@ export function accountsStep(ask?: AccountsAsk): CoreWizardStep {
     title: "What may it read from a caller's account?",
     help: [
       'It can answer a caller from their own account records, such as an order number. List only the parts it may read.',
-      'The phone company confirms the number, not who is holding the phone. List only what you would tell anyone calling from that number.',
+      'The phone company confirms the calling number, not who is holding the phone. List only what you would tell anyone calling from that number.',
       VERIFIED_FLOOR_NOTE,
       'To add records: cardea memory account set, or cardea memory account import.',
     ].join('\n'),

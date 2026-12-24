@@ -132,6 +132,8 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
     const technical = options.filter(
       (option): option is WizardChoiceOption =>
         typeof option.value === 'string' &&
+        // Only an id is worth showing: "warm" under "Warm and friendly" tells nobody anything (PANT-3395).
+        /[._-]/.test(option.value) &&
         option.planned === undefined &&
         option.value.toLowerCase() !== option.label.toLowerCase(),
     );

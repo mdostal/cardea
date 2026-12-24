@@ -57,6 +57,7 @@ const fake = {
     const data = textOf(req, 'party');
     const slug = questionNumber(screen, 'Short name');
     const brand = questionNumber(screen, 'Business or personal name');
+    const assistant = questionNumber(screen, "Assistant's name");
     // After "Set up now" the phone is preselected (PANT-3162), so the carrier's number choice is reached.
     const number = questionNumber(screen, 'Number$');
     const example = screen.match(EXAMPLE)?.[1];
@@ -71,6 +72,7 @@ const fake = {
       {
         answers: [
           ...(slug ? [{ question: slug, value: 'example-desk' }] : []),
+          ...(assistant ? [{ question: assistant, value: 'Nora' }] : []),
           ...(brand ? [{ question: brand, value: 'Example Desk' }] : []),
           ...(number ? [{ question: number, value: 'Buy a new number' }] : []),
         ],
@@ -85,7 +87,9 @@ const fake = {
           ? 'example-desk'
           : /^Business or personal name( \[[^\]]*\])?: $/m.test(screen)
             ? 'Example Desk'
-            : '',
+            : /^Assistant's name( \[[^\]]*\])?: $/m.test(screen)
+              ? 'Nora'
+              : '',
         notes: [],
       },
       { has_it: false, notes: [] },

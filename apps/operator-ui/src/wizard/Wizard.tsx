@@ -23,7 +23,7 @@ import { StepForm } from './StepForm';
 
 /** The commands of the keys the new receptionist still lacks, each once; a calendar link has its own note. */
 function missingKeyCommands(values: WizardNext['protected_values'], slug: string, made: readonly MadeRole[]): string[] {
-  const own = values.filter((v) => !v.present && !v.held_for_approval).map((v) => v.command);
+  const own = values.filter((v) => !v.present && !v.held_for_approval && !v.optional).map((v) => v.command);
   // Every role keeps its own copy of the model's key, so each other one brings its own commands (PANT-3395).
   const others = made.filter((one) => one.slug !== slug).flatMap((one) => one.key_commands);
   return [...new Set([...own, ...others])];
@@ -347,11 +347,19 @@ export function Wizard({ slug, capability }: WizardProps) {
   ];
 
   const all = plan?.steps ?? [];
+  // Left for later, the model's own section names the command that sets it up.
+  const modelTitle = all.find((step) => step.skipField === 'model.skip')?.title;
+  const modelCommand =
+    answers['model.skip'] === true
+      ? laterParts(reviewCards).find((part) => part.title === modelTitle)?.command
+      : undefined;
   const choices = all.filter((step) => step.skipField);
   const steps = choices.length ? choices : all;
   const current = plan?.progress.index ?? 0;
+  /** The sections already passed. A page that is in none sits after them: before the first, between two, or last. */
+  const passedChoices = all.slice(0, current).filter((step) => step.skipField).length;
   const at = choices.length
-    ? (shown?.choiceIndex ?? (all.slice(0, current).some((step) => step.skipField) ? choices.length : -1))
+    ? (shown?.choiceIndex ?? (passedChoices === choices.length ? choices.length : passedChoices - 1))
     : current;
   const section = shown?.section;
   const progressLabel =
@@ -359,7 +367,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       ? 'Review'
       : section !== undefined
         ? `${section.title} · step ${section.step} of ${section.of}`
-        : at < 0
+        : choices.length > 0 && shown.choiceIndex === undefined && passedChoices < choices.length
           ? 'Try it first'
           : (steps[at]?.title ?? 'Final settings');
   const total = plan?.progress.total ?? 0;
@@ -434,6 +442,7 @@ export function Wizard({ slug, capability }: WizardProps) {
                     notes={calendarNotes}
                     made={made}
                     later={laterParts(reviewCards)}
+                    modelCommand={modelCommand}
                     keyCommands={missingKeyCommands(plan?.protected_values ?? [], text(answers.slug), made)}
                   />
                 ),
