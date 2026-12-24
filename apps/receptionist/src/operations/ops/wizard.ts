@@ -38,6 +38,7 @@ import { normalizeStackAnswers } from '../../wizard/steps/stack.js';
 import { ForbiddenOperationError, OperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type WizardServices } from '../types.js';
 import { slugField } from './fields.js';
+import { answerAsGiven } from './setup.js';
 
 const answerValue = z.union([z.string().max(2000), z.boolean()]);
 
@@ -289,7 +290,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       );
     }
 
-    const normalized = normalizeStackAnswers(input.answers);
+    const normalized = normalizeStackAnswers(
+      Object.fromEntries(Object.entries(input.answers).map(([key, value]) => [key, answerAsGiven(key, value)])),
+    );
     if (!normalized.ok) throw new OperationError(normalized.reason);
     const answers: Record<string, AnswerValue> = { ...normalized.answers };
     if (input.preset !== undefined && answers[TYPE_KEY] === undefined) answers[TYPE_KEY] = input.preset;

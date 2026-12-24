@@ -161,8 +161,22 @@ describe('acceptance:agent (PANT-3396)', () => {
           said[field.name] ?? field.suggested ?? field.default ?? (field.kind === 'boolean' ? false : '');
       }
     }
-    const added = await call('receptionist.add', answers);
+    // An answer the setup would stop at goes back to the client: no person is asked to approve it.
+    const wrong = await client.callTool({
+      name: 'receptionist.add',
+      arguments: { ...answers, 'adapters.llm': 'llm.nothing' },
+    });
+    expect(wrong.isError).toBe(true);
+    expect(JSON.stringify(wrong.content)).toContain('adapters.llm must be one of');
+    expect((await overview()).waiting_for_person).toEqual([]);
+    // Models often write a yes or no as text; it is taken for what it says.
+    const asText = Object.fromEntries(Object.entries(answers).map(([key, value]) => [key, String(value)]));
+    expect((await call('wizard.next', { answers: asText })).data.next).toBeNull();
+    const added = await call('receptionist.add', asText);
     const id = added.data.pending_approval.id;
+    // The person reads what they approve, with the answer that made it wait for them.
+    expect(added.data.pending_approval.summary).toMatch(/^Create the receptionist "Example Studio" \(studio\);/);
+    expect(added.data.pending_approval.summary).toContain('sound "polished"');
 
     // 4. It waits for a person: the client has the command and no way to approve.
     let now = await overview();

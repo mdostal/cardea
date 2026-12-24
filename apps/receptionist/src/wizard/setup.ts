@@ -343,7 +343,7 @@ function slugOf(answers: Answers): { ok: true; slug: Slug } | { ok: false; reaso
 /** The `init`, `receptionist.add` and `settings.wizard` functions of `ctx.services`, over the wizard's plan and apply. */
 export function createSetupServices(
   core: SetupCore,
-): Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'settingsWizard'> {
+): Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'receptionistProblem' | 'settingsWizard'> {
   return {
     settingsWizard: createSettingsWizard(core),
     async initInstance(home, request): Promise<InitResult> {
@@ -378,6 +378,26 @@ export function createSetupServices(
       const run = await runSetup(core, home, 'add', slug.slug, request);
       if (!run.ok) return run;
       return { ok: true, slug: slug.slug, recovered: run.applied.recovered !== undefined, ...run.notes };
+    },
+
+    async receptionistProblem(home, request): Promise<string | undefined> {
+      const slug = slugOf(request.answers);
+      if (!slug.ok) return slug.reason;
+      const problem = await addProblem(home, slug.slug);
+      if (problem !== undefined) return problem;
+      const mnemosyneSpaces = (await core.mnemosyneSpaces?.()) === true;
+      // The same questions the real run answers, with nothing applied at the end.
+      const result = await runWizard({
+        registry: core.registry,
+        scripted: true,
+        keysLater: request.keysLater ?? request.by.via === 'api',
+        answers: calendarLeftEmpty(core.registry, request, mnemosyneSpaces)?.answers ?? request.answers,
+        mnemosyneSpaces,
+        ...(await rolesOption(home)),
+        ...(request.secrets ? { secrets: request.secrets } : {}),
+        apply: async () => ({ ok: true }),
+      });
+      return result.ok ? undefined : result.reason;
     },
   };
 }

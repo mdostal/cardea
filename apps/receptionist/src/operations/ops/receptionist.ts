@@ -1,3 +1,4 @@
+import type { Answers } from '@cardea/conversation';
 import { z } from 'zod';
 import { readAssistantsIfAny } from '../../assistants/store.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -15,6 +16,46 @@ import { answerValue, notesOf, plainSetup, setupNotes, setupRequest } from './se
 const addInput = z.object({ slug: slugField, brand: brandField, blurb: blurbField }).catchall(answerValue);
 
 const addOutput = z.strictObject({ slug: z.string(), recovered: z.boolean(), ...setupNotes, next: z.string() });
+
+const SUMMARY_WORDS = 160;
+
+/** Text someone wrote, on one line, cut short and in quotes, so it cannot pass for Cardea's own words. */
+function quoted(value: string): string {
+  const line = value.replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
+  return JSON.stringify(line.length > SUMMARY_WORDS ? `${line.slice(0, SUMMARY_WORDS)}...` : line);
+}
+
+/**
+ * What the person at the terminal approves: who is created, and every answer that made it wait for them.
+ * The words given are quoted; nothing here is a protected value, which is never an answer.
+ */
+function addSummary(answers: Answers): string {
+  const said = (key: string) => {
+    const value = answers[key];
+    return typeof value === 'string' && value.trim() !== '' ? quoted(value) : undefined;
+  };
+  const role = roleChoiceOf(answers);
+  const parts = [
+    `Create the receptionist ${said('brand') ?? 'without a name'} (${String(answers.slug)})`,
+    ...(role.audience === 'inside' ? ['for the team only'] : []),
+    ...[
+      ['kind', said('type')],
+      ['role', said('role.template')],
+      ['reads knowledge', said('role.knowledge')],
+      ['assistant', said('assistant.name') ?? (role.assistant === undefined ? undefined : quoted(role.assistant))],
+      ['model', said('adapters.llm')],
+      ['sound', said('persona.sound')],
+      ['may offer', said('persona.offers')],
+      ['greeting', said('screening.greeting')],
+      ['passes calls to', said('forward.number')],
+      ...Object.keys(answers)
+        .filter((key) => key.startsWith('context_asks.'))
+        .map((key) => [key.slice('context_asks.'.length).replaceAll('_', ' '), said(key)] as const),
+    ].flatMap(([label, value]) => (value === undefined ? [] : [`${label} ${value}`])),
+    ...(answers['recording.audio_default'] === true ? ['records call audio'] : []),
+  ];
+  return `${parts.join('; ')}.`;
+}
 
 /**
  * Adds a receptionist with its own SQLite file to an initialised home, from the setup answers. A
@@ -44,6 +85,13 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   },
   approvalRequiredWhenLabel:
     'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, or a pairing across the wall',
+  precheck: async (check, answers) =>
+    check.services.receptionistProblem?.(check.home, {
+      answers: plainSetup.answers(answers),
+      keysLater: true,
+      by: { actor: 'operator', via: 'api' },
+    }),
+  approvalSummary: (answers) => addSummary(plainSetup.answers(answers)),
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {
