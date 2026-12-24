@@ -39,7 +39,12 @@ import {
   meetingsChatListOperation,
   meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
-import { meetingsCoverOperation, meetingsCoverStatusOperation } from '../../operations/ops/meetings-cover.js';
+import {
+  meetingsCoverOperation,
+  meetingsCoverReplyOperation,
+  meetingsCoverSayOperation,
+  meetingsCoverStatusOperation,
+} from '../../operations/ops/meetings-cover.js';
 import {
   meetingsFallbackDismissOperation,
   meetingsFallbackReportOperation,
@@ -194,6 +199,19 @@ export function registerCommands(program: Command): void {
     name: 'status',
     arguments: [slug],
     options: [{ flags: '--id <id>', field: 'id', description: "a meeting id; default the role's own values" }],
+  });
+  // Cover for me, ask first (s19-ask-first): answer the ask, or say ahead of time how it goes.
+  registerOperationCommand(cover, meetingsCoverReplyOperation, {
+    name: 'reply',
+    arguments: [slug, id, { name: 'answer', field: 'answer', description: 'start_now, wait_5, notes_only or cancel' }],
+  });
+  registerOperationCommand(cover, meetingsCoverSayOperation, {
+    name: 'say',
+    arguments: [
+      slug,
+      id,
+      { name: 'word', field: 'say', description: 'late (start without asking) or wait (notes only)' },
+    ],
   });
   const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
   registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });

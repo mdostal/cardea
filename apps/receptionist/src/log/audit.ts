@@ -184,6 +184,13 @@ export const MEETING_ACTIONS = [
   'cover_cover',
   'cover_unset',
   'cover_minutes',
+  // Cover for me, ask first (s19): the operator answered the ask, or said ahead of time how it goes.
+  'cover_reply_start_now',
+  'cover_reply_wait_5',
+  'cover_reply_notes_only',
+  'cover_reply_cancel',
+  'cover_say_late',
+  'cover_say_wait',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 

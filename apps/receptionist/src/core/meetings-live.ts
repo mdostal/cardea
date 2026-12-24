@@ -27,7 +27,13 @@ import { meetingLanguages } from '../meetings/behaviour/languages.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
+import { machineTimeZone } from '../meetings/chat/time.js';
 import type { MeetingSource } from '../meetings/contact.js';
+import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
+import { attachCoverAsk } from '../meetings/cover/live.js';
+import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
+import { effectiveCover } from '../meetings/cover/settings.js';
+import { createMeetingCoverStore } from '../meetings/cover/store.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
@@ -45,7 +51,14 @@ import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredM
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
-import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntroResult } from '../operations/types.js';
+import type {
+  ChangeBy,
+  HandJoin,
+  IntroAnswer,
+  MeetingActionResult,
+  MeetingCoverReplyResult,
+  MeetingIntroResult,
+} from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
@@ -85,6 +98,10 @@ export interface LiveMeetingsDeps {
   harvest?(slug: Slug, meetingId: string): Promise<void>;
   /** After any run: how it left may be a notetaker fallback signal, which offers local capture (PANT-2763). */
   fallback?(slug: Slug, meetingId: string): Promise<void>;
+  /** Cover for me's ask (s19-ask-first): a push of kind `cover` whose body is the meeting id only (D77, D92). */
+  push?(slug: Slug, meetingId: string): Promise<void>;
+  /** The operator UI's link to a meeting's live view, for the ask's notice; undefined without an address. */
+  coverLink?(slug: Slug, meetingId: string): string | undefined;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -108,6 +125,10 @@ export interface LiveMeetings {
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
   intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
+  /** Answers cover for me's ask in a meeting `slug` is in now (s19-ask-first); audited with who and from where. */
+  coverReply(slug: Slug, meeting: { id: string; answer: CoverReply }, by: ChangeBy): Promise<MeetingCoverReplyResult>;
+  /** Tells a running meeting's ask what the operator said; false when this service runs no such meeting. */
+  coverSay(slug: Slug, meetingId: string, say: CoverSay): boolean;
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */
@@ -123,6 +144,12 @@ const processClock: MeetingRunnerClock = {
 };
 
 const MINUTE = 60_000;
+
+/** A title on one line and of a size a notice can carry; the operator's own listing, said only to them. */
+const oneLine = (text: string): string => {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > 120 ? `${flat.slice(0, 119)}…` : flat;
+};
 
 /**
  * A meeting's own limits (meetings plan 4.9, D42): a call's would end every meeting early. Only what is
@@ -156,6 +183,8 @@ interface Live {
   finished: Promise<void>;
   /** Networking mode's intro drop, once a text way in is in the meeting. */
   intro?: AttachedIntro;
+  /** Cover for me's ask, when the meeting covers for a late operator (s19-ask-first). */
+  cover?: CoverAsk;
 }
 
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
@@ -606,6 +635,61 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         untrusted: { name: untrustedText(name, 'party') },
       }),
     );
+    // Cover for me (s19-ask-first): asks the operator before it stands in. Never in a setup interview.
+    const cover = intake === undefined ? await coverFor() : undefined;
+    async function coverFor(): Promise<CoverAsk | undefined> {
+      try {
+        const role = settings.cover;
+        const own = await createMeetingCoverStore(store, clock.now).get(id);
+        const effective = effectiveCover(role, own);
+        if (effective.mode !== 'cover') return undefined;
+        const listed = occurrence ?? (await meetings.get(id));
+        const said = await createMeetingCoverSayStore(store, clock.now).get(id);
+        const startsAt = listed === undefined ? Number.NaN : Date.parse(listed.startsAt);
+        const title = invitation?.title ?? listed?.title;
+        return attachCoverAsk({
+          meetingId: id,
+          startsAt: Number.isFinite(startsAt) ? startsAt : clock.now(),
+          afterMinutes: effective.after_minutes,
+          ...(said === undefined ? {} : { said }),
+          ...(title === undefined ? {} : { title: oneLine(title) }),
+          timeZone: document.booking?.time_zone ?? machineTimeZone(),
+          spokenName: role.operator_spoken_name ?? role.operator_names[0] ?? answersFor,
+          clock,
+          publish: (event) => live.bus.publishCover({ scopeId: slug, ...event }),
+          push: async (meetingId) => deps.push?.(slug, meetingId),
+          notify: async (text) => deps.notify?.(slug, text),
+          link: (meetingId) => deps.coverLink?.(slug, meetingId),
+          speak: async (line) => {
+            await run.output.speak(id, line);
+          },
+          leave: async () => {
+            const held = runs.get(id);
+            if (held !== undefined) held.leaving = true;
+            await run.leave('operator');
+          },
+          warn,
+        });
+      } catch (error) {
+        warn(error, 'cover for me could not ask first');
+        return undefined;
+      }
+    }
+    // The people it counts reach the ask too: somebody besides the bots is there, or nobody is.
+    const counted =
+      cover === undefined
+        ? behaviour
+        : {
+            ...behaviour,
+            people(others: number) {
+              behaviour.people(others);
+              cover.people(others);
+            },
+            alone() {
+              behaviour.alone();
+              cover.people(0);
+            },
+          };
     const run = createMeetingRunner({
       offers: (tool) => offers.has(tool),
       allowed,
@@ -698,7 +782,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       meetingId: id,
       source,
       target,
-      behaviour,
+      behaviour: counted,
       ...(expected === undefined ? {} : { scheduledEnd: expected.scheduledEnd }),
     });
 
@@ -718,6 +802,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     const finished = run.done
       .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
       .then(async () => {
+        cover?.close();
         const intro = runs.get(id)?.intro;
         intro?.close();
         await intro?.drop.settled();
@@ -737,7 +822,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         runs.delete(id);
         release();
       });
-    runs.set(id, { guests, slug, run, store, joiners, seat: takesSeat(joiners), leaving: false, finished });
+    runs.set(id, {
+      guests,
+      slug,
+      run,
+      store,
+      joiners,
+      seat: takesSeat(joiners),
+      leaving: false,
+      finished,
+      ...(cover === undefined ? {} : { cover }),
+    });
     return first;
   };
 
@@ -932,6 +1027,23 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         return { ok: true, id, posted: false };
       }
       return { ok: true, id, posted: await drop.approve() };
+    },
+    async coverReply(slug, { id, answer }, by) {
+      const held = runs.get(id);
+      const cover = held?.slug === slug ? held.cover : undefined;
+      if (held === undefined || cover === undefined)
+        return { ok: false, reason: 'That meeting is not running with cover for me, so there is nothing to answer.' };
+      // Every answer that reaches the ask is audited with who sent it and from which surface (s19-ask-first).
+      await auditMeeting(held.store, held.store.receptionistId, `cover_reply_${answer}`, id, by);
+      const result = cover.reply(answer);
+      if (!result.ok) return result;
+      return { ok: true, id, phase: result.phase, startsAtMs: result.startsAt, waitsLeft: result.waitsLeft };
+    },
+    coverSay(slug, meetingId, say) {
+      const held = runs.get(meetingId);
+      if (held?.slug !== slug || held.cover === undefined) return false;
+      held.cover.say(say);
+      return true;
     },
 
     joiner(slug, adapterId) {
