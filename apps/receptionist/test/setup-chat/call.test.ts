@@ -20,7 +20,10 @@ import {
 } from '../../src/setup-chat/call.js';
 import { createSetupChats } from '../../src/setup-chat/service.js';
 import type { SetupDecision } from '../../src/setup-chat/session.js';
+import { meetingClock } from '../meetings/rig.js';
+import { LINK, type MeetingsHome, meetingsHome } from '../operations/meetings-home.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
+import type { ScriptedTextMedia } from '../support/scripted-joiner.js';
 
 const SECRET = 'sk-SENTINEL0000000000000000000000';
 let install: FakeInstall | undefined;
@@ -182,6 +185,38 @@ describe('setting up on a call', () => {
   });
 });
 
+describe('setting up in a meeting', () => {
+  let meeting: MeetingsHome | undefined;
+  afterEach(async () => {
+    await meeting?.close();
+    meeting = undefined;
+  });
+
+  it('a meeting joined with setup-chat writes the same draft the start page shows', async () => {
+    meeting = await meetingsHome({ meetingsClock: meetingClock(Date.now()) });
+    meeting.script(
+      model([{ changes: [put('assistant', 'new:nova', { name: 'Nova', manner: 'cheerful' })], say: 'Nova it is.' }]),
+    );
+    const service = await meeting.start();
+    await meeting.addJoiner();
+    const joined = await service.confirmed('meetings.join', { slug: SLUG, way_in: LINK, intake: SETUP_CHAT_INTAKE });
+    expect(joined.status).toBe(200);
+    await expect.poll(() => meeting?.link.media.length).toBe(1);
+    const room = meeting.link.media[0] as ScriptedTextMedia;
+    const said = () => room.spoken.join('\n');
+    await expect.poll(said).toContain('What should your assistant be called?');
+
+    room.hear('Call her Nova, cheerful.', 'Sam');
+    await expect.poll(said).toContain('Nova it is.');
+    const ctx = createOperationContext({ home: meeting.home, via: 'api', services: meeting.services });
+    const chat: Out = await operations.invoke(ctx, 'setup.chat.show', {});
+    expect(chat.draft.assistants[0]).toMatchObject({ id: 'a1', name: { source: 'said' } });
+
+    room.hear('How do I start?', 'Sam');
+    await expect.poll(said).toContain(CALL_START_LINE);
+  }, 60_000);
+});
+
 describe('the run of a setup call', () => {
   const turn = (text: string): Turn => ({ parts: [{ type: 'text', text, origin: 'party' }] }) as Turn;
 
@@ -198,14 +233,22 @@ describe('the run of a setup call', () => {
       let decision: TurnDecision | undefined;
       const inner = async function* (_turn: Turn) {
         decision = (await llm.generate({} as LlmRequest<TurnDecision>)).value;
+        yield decision.say;
       };
       for await (const _ of run.session.handler(inner as never)(turn(text), new AbortController().signal)) {
-        // nothing is yielded by the fake inner handler
+        // what the fake inner handler yields is read from `decision`
       }
       if (decision === undefined) throw new Error('nothing was decided');
       return decision;
     };
-    return { run, hear, later: (ms: number) => void (now += ms), now: () => now };
+    return {
+      run,
+      hear,
+      later: (ms: number) => {
+        now += ms;
+      },
+      now: () => now,
+    };
   }
 
   it('silence is not counted while they are away, and any word ends the wait', async () => {

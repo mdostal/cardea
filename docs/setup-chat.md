@@ -45,7 +45,27 @@ These have no decision number; the operator has not ruled on them.
 - The model set with `cardea setup model` is the default for the whole install.
 - The start page replaces the wizard as the first page of a new install.
 
+## Talking instead of typing
+
+PANT-3398. The same chat runs on a call. Start a voice talk with the interview name `setup-chat`:
+
+```
+cardea talk <slug> --voice --intake setup-chat
+```
+
+or join a meeting with it (`meetings.join` with `intake: "setup-chat"`). Every line heard goes into the install's setup chat through the same service as `setup.chat.say`, with the call's own model, so the call writes the same draft with the same rules as typing does. Keep `/ui/start/chat` open in the browser: it looks at the chat every four seconds and shows each change as it is made, and anything can be typed over there.
+
+Code answers a few things in fixed words, without the model:
+
+- "How do I start?": what really happens next, ending with Create on the page.
+- "Hold on, I will be right back": it waits, and silence is not counted, for up to 15 minutes. Anything said after that ends the wait, and "I'm back" asks the open question again.
+- Switching answering on, pressing Create, connecting a phone or calendar, buying a number or giving a key: it says plainly that it cannot do that from the call, and where it is done.
+- "Stop recording": the call ends; the plan stays in the browser.
+
+Nothing is created on a call. Create stays a button on the page. A key said aloud is covered before the model, the chat or the recording sees it.
+
+The call needs a receptionist with a voice or a meeting set up, because it uses that receptionist's voice and model. A brand-new install with no receptionist sets up by typing.
+
 ## Not there yet
 
-- Talking instead of typing.
 - The words about a job ("repairs and opening hours") are stored as the receptionist's description. They do not become knowledge or rules.
