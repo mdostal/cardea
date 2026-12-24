@@ -1601,7 +1601,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         if ((await assistantPresence(home, slug, assistant)) === undefined) return resolver.get(slug, 'tts');
         const scopeId = assistantVoiceScope(slug, assistant);
         voiceScopes.set(slug, (voiceScopes.get(slug) ?? new Set()).add(scopeId));
-        return voices.get(scopeId, 'tts');
+        const own = await voices.get(scopeId, 'tts');
+        if (own.ok) return own;
+        // A voice the role's adapter cannot speak leaves the call in the role's own voice, not the carrier's.
+        opts.logger?.warn({ slug, assistant, reason: own.reason }, 'assistant voice unavailable; using the role voice');
+        return resolver.get(slug, 'tts');
       },
       async release(slug) {
         await resolver.release(slug);
