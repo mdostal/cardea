@@ -23,7 +23,7 @@ it('S9.32 previews six unassigned images, then shows approved placements and idl
       return { kind: 'pending_approval', approval: { id: state, summary: 'Place', expires_at: '' }, untrusted: {} };
     },
   });
-  renderApp({ path: '/character', services: fakeServices({ client }) });
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
   await screen.findByAltText('idle');
   expect(screen.getAllByText('Uses idle')).toHaveLength(7);
   for (const [index, state] of names.slice(1, 7).entries()) {

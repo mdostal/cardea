@@ -18,7 +18,7 @@ import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
 import { PendingNotice } from './PendingNotice';
-import { HOME, routes } from './routes';
+import { HOME, OLD_CHARACTER_PATH, routes } from './routes';
 import { useSelection, useServices } from './services';
 import { useUnread } from './unread';
 
@@ -173,6 +173,9 @@ export function Shell() {
         </Route>
         <Route path={DEVICES_PATH}>
           <Devices />
+        </Route>
+        <Route path={OLD_CHARACTER_PATH}>
+          <Redirect to="/characters" replace />
         </Route>
         <Route>
           <Redirect to={HOME} replace />

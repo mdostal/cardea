@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { Character } from '../src/screens/Character';
+import { CharacterEditor } from '../src/screens/CharacterEditor';
 import { Talk } from '../src/screens/Talk';
 import { createFakeClient } from './support/fake-client';
 import { push, renderPanel } from './support/live';
@@ -66,7 +66,7 @@ it('Talk uses the same panel for the test session', async () => {
 });
 it('requests a palette background and shows the terminal approval command', async () => {
   const { services, calls } = setup();
-  renderScreen(<Character />, { services });
+  renderScreen(<CharacterEditor slug="front-desk" />, { services });
   await screen.findByAltText('Background preview');
   fireEvent.change(screen.getByLabelText('Background'), { target: { value: '#123' } });
   fireEvent.click(screen.getByText('Request background'));
