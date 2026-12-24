@@ -1,7 +1,7 @@
 id: s13-desk-backlog
 epic: cardea-s13-inbound-desk
 title: "Trace desk decisions in the Inbox and the daily report (S13.19)"
-status: in_review
+status: done
 ticket: PANT-3242
 proof:
 - apps/receptionist/test/desk/backlog.test.ts
