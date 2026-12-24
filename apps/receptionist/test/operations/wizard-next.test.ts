@@ -117,8 +117,8 @@ describe('wizard.next (UI.74, UI.75)', () => {
     // The assistants and roles steps come first, before the numbered choices (PANT-3336).
     const first = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
     expect(first.next?.id).toBe('assistant');
-    Object.assign(answers, ROLE_DEFAULTS);
-    for (const [choiceIndex, name] of ['phone', 'where', 'integrations', 'character'].entries()) {
+    Object.assign(answers, ROLE_DEFAULTS, { 'persona.sound': 'casual', 'persona.offers': '', 'where.models': 'later' });
+    for (const [choiceIndex, name] of ['character', 'phone', 'where', 'integrations'].entries()) {
       const reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
       const skipField = `${name}.skip`;
       expect(reply.next).toMatchObject({ choiceIndex, skipField });

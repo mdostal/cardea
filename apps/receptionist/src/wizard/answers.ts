@@ -45,7 +45,8 @@ import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
 import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
-import { ASSISTANT_MODE_KEY, roleSteps } from './steps/roles.js';
+import { rehearsal } from './steps/rehearsal.js';
+import { ASSISTANT_MODE_KEY, knowledgeStep, roleSteps } from './steps/roles.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { soundStep } from './steps/sound.js';
@@ -58,6 +59,7 @@ import {
   stackHeader,
 } from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
+import { MODELS_STEP } from './steps/where.js';
 import { isTokenShaped } from './token-shape.js';
 
 export { isTokenShaped };
@@ -113,6 +115,10 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     joinMeetingsStep(false),
     IDENTITY_STEP,
     TYPE_STEP,
+    MODELS_STEP,
+    ...rehearsal({ 'practice.caller': 'message' }),
+    knowledgeStep({ 'role.template': 'internal-assistant' }),
+    knowledgeStep({ 'role.knowledge': 'public' }),
     ...roleSteps({ [ASSISTANT_MODE_KEY]: 'shared' }),
     ...SETUP_CHOICES.map((choice) => choiceHeader(choice)),
     stackHeader([]),
@@ -216,7 +222,11 @@ export function parseAnswers(
       references.push(entry);
       continue;
     }
-    const field = fields.get(key);
+    // The installed assistants are known only when the plan validates the pairing.
+    const field: PlanField | undefined =
+      key === 'role.assistant' || /^role\.allow\.[a-z0-9-]+$/.test(key)
+        ? { name: key, kind: key === 'role.assistant' ? 'text' : 'boolean', label: 'Assistant', required: true }
+        : fields.get(key);
     if (field === undefined) throw new AnswersFileError(source, `unknown key ${key}.`, { field: key, position });
     if (field.kind === 'secret') {
       throw new AnswersFileError(source, fieldProblem(field, 'inline') ?? '', { field: key, position });

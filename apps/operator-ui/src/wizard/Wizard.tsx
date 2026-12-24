@@ -345,7 +345,7 @@ export function Wizard({ slug, capability }: WizardProps) {
   const steps = choices.length ? choices : all;
   const current = plan?.progress.index ?? 0;
   const at = choices.length
-    ? (shown?.choiceIndex ?? (all.slice(0, current).some((step) => step.skipField) ? choices.length : -1))
+    ? (shown?.choiceIndex ?? all.slice(0, current).filter((step) => step.skipField).length - 1)
     : current;
   const section = shown?.section;
   const progressLabel =
@@ -353,9 +353,9 @@ export function Wizard({ slug, capability }: WizardProps) {
       ? 'Review'
       : section !== undefined
         ? `${section.title} · step ${section.step} of ${section.of}`
-        : at < 0
-          ? 'Name and type'
-          : (steps[at]?.title ?? 'Final settings');
+        : shown.choiceIndex !== undefined
+          ? steps[at]?.title
+          : 'Final settings';
   const total = plan?.progress.total ?? 0;
   const title = capability ? `Reconfigure ${capability}` : 'Set up a receptionist';
 

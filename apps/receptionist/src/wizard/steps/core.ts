@@ -484,6 +484,7 @@ export function reviewSections(
     return section.lines;
   };
   for (const step of steps) {
+    if (step.id === 'practice' || step.id === 'practice.reply') continue;
     if (step.stack !== undefined) {
       under(STACK_SECTION_TITLE).push(...stackReview(steps, answers));
       continue;

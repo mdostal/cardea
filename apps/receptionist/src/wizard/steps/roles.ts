@@ -175,7 +175,7 @@ export function roleStep(): CoreWizardStep {
 /** The assistants this role may be paired with: its own, then the shared one and those already stored. */
 function pairingChoices(answers: Answers, onFile?: RolesOnFile): string[] {
   const own = ownSlug(answers);
-  if (!sharesAssistant(answers)) return [own];
+  if (!sharesAssistant(answers)) return own ? [own] : [];
   const shared = typeof answers[ASSISTANT_SLUG_KEY] === 'string' ? answers[ASSISTANT_SLUG_KEY] : undefined;
   return [
     ...new Set(
@@ -226,7 +226,7 @@ function assistantLabel(slug: string, answers: Answers, onFile?: RolesOnFile) {
       : slug === answers[ASSISTANT_SLUG_KEY]
         ? answers[ASSISTANT_NAME_KEY]
         : onFile?.assistants.find((a) => a.slug === slug)?.name;
-  return name ? `${name} (${slug})` : slug;
+  return name ? String(name) : 'This assistant';
 }
 
 /** The knowledge levels an answer grants: `base` keeps the owner default (undefined), `none` grants none. */

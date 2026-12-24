@@ -143,7 +143,7 @@ export const HOST_STEP: CoreWizardStep = {
 export const MODELS_STEP: CoreWizardStep = {
   id: WHERE_MODELS_KEY,
   title: 'Where the model runs',
-  help: 'The model is the AI that writes replies. Choose one now or add it before taking calls.',
+  help: 'The model is the AI that writes replies. Without a model, your assistant cannot talk with callers. You can add one later.',
   fields: [
     {
       name: WHERE_MODELS_KEY,

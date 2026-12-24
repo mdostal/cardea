@@ -20,9 +20,10 @@ import {
   phoneIntentFrom,
 } from '../../src/wizard/steps/phone.js';
 import { RECORDING_REMINDER } from '../../src/wizard/steps/recording.js';
+import { roleStep } from '../../src/wizard/steps/roles.js';
 import { FORWARD_NUMBER_KEY, SCREENING_STEP, screeningBlock } from '../../src/wizard/steps/screening.js';
 import { stackHeader } from '../../src/wizard/steps/stack.js';
-import { BOOT_STEP, PLACE_STEP } from '../../src/wizard/steps/where.js';
+import { BOOT_STEP, MODELS_STEP, PLACE_STEP } from '../../src/wizard/steps/where.js';
 
 const registry = createAdapterMechanism({ env: {} }).registry;
 
@@ -108,9 +109,10 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(BOOT_STEP.help).not.toMatch(/systemd|launchd|Dockerfile/);
   });
 
-  it('f25, f32: skipping where it runs says the receptionist has no model until one is chosen', () => {
+  it('f25, f32: the model question explains what happens without a model', () => {
     const help = SETUP_CHOICES.find((choice) => choice.id === 'where')?.help ?? '';
-    expect(flat(help)).toContain('has no model, so it cannot talk with callers');
+    expect(flat(help)).toContain('Cardea runs here');
+    expect(flat(MODELS_STEP.help)).toContain('cannot talk with callers');
   });
 
   it('f42, f26, f13: the call screen fills in the default, says what "at once" counts and has no "Auth Token"', () => {
@@ -183,8 +185,9 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(calendarForBooking({}, ['booking.calcom'])).toBeUndefined();
   });
 
-  it('f44: the name screen says what the one-line purpose is for', () => {
-    expect(flat(IDENTITY_STEP.help)).toContain('Callers do not hear it.');
+  it('f44: the private note belongs to the job', () => {
+    expect(IDENTITY_STEP.fields.some((f) => f.name === 'blurb')).toBe(false);
+    expect(roleStep().fields.find((f) => f.name === 'blurb')?.help).toContain('Callers never hear this.');
   });
 
   it('f46: the public address screen says what to move to when calls must never be missed', () => {

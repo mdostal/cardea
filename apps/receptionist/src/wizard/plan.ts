@@ -942,19 +942,24 @@ function resolve(
   numberSection(stackSection, stackHead.view.title);
   // Assistants, the role, which assistant holds it, and its knowledge, before phone, calendar and where (PANT-3336).
   const roles = roleSteps(answers, opts?.roles).map(coreStep);
-  numberSection(roles, 'Assistants and roles');
+  const assistants = [
+    coreStep(identityStep(answers, opts?.takenSlugs)),
+    ...roles.filter((step) => step.view.id.startsWith('assistant')),
+    coreStep(soundStep(answers)),
+  ];
+  const jobs = [coreStep(TYPE_STEP), ...roles.filter((step) => !step.view.id.startsWith('assistant'))];
+  const practice = [...modelSteps, ...rehearsal(answers, opts?.roles).map(coreStep)];
+  numberSection(assistants, 'Your assistant');
+  numberSection(jobs, 'Your role');
+  numberSection(practice, 'Model and practice call');
   const wallNote = roleWallNote(answers, opts?.roles);
   if (wallNote !== undefined) notes.push(wallNote);
   return {
     steps: [
-      coreStep(identityStep(answers, opts?.takenSlugs)),
-      ...roles.filter((step) => step.view.id.startsWith('assistant')),
-      coreStep(soundStep(answers)),
+      ...assistants,
       ...(choices[0] ?? []),
-      coreStep(TYPE_STEP),
-      ...roles.filter((step) => !step.view.id.startsWith('assistant')),
-      ...modelSteps,
-      ...rehearsal(answers, opts?.roles).map(coreStep),
+      ...jobs,
+      ...practice,
       ...choices.slice(1).flat(),
       coreStep(ROOM_SOUND_STEP),
       ...stackSection,

@@ -8,7 +8,6 @@
 import type { Answers } from '@cardea/conversation';
 import {
   CONTEXT_ASK_KEYS,
-  CONTEXT_ASK_LINE_MAX,
   type ContextAskKey,
   type ContextAsks,
   contextAsksBlock,
@@ -65,16 +64,12 @@ export function contextAsksAreEmpty(answers: Answers): boolean {
 
 export const CONTEXT_ASKS_NOW_STEP: CoreWizardStep = {
   id: CONTEXT_ASKS_NOW_STEP_ID,
-  title: 'Asking for context first',
-  help: [
-    'When a message is promising but leaves out what it pays, what the work is, or who is asking,',
-    'the receptionist can draft a reply that asks first, made only of lines you write. Press Enter to',
-    'write them later with cardea settings set <slug> context_asks.<line> "...". Until then the receptionist drafts that reply itself.',
-  ].join('\n'),
+  title: 'Ask for missing details',
+  help: 'A caller may leave out the budget, the work or who is asking. Write questions now or let your assistant draft a reply.',
   fields: [
     {
       name: CONTEXT_ASKS_NOW_KEY,
-      label: 'Write the lines of a context-first ask now?',
+      label: 'Write your own questions now?',
       kind: 'boolean',
       required: true,
       default: false,
@@ -85,16 +80,11 @@ export const CONTEXT_ASKS_NOW_STEP: CoreWizardStep = {
 
 export const CONTEXT_ASKS_STEP: CoreWizardStep = {
   id: CONTEXT_ASKS_STEP_ID,
-  title: 'The lines of a context-first ask',
-  help: [
-    'The reply that asks first is made only of the lines you write',
-    `here (each one line, at most ${CONTEXT_ASK_LINE_MAX} characters); it never adds a figure you did not write.`,
-    'Press Enter to leave a line out. With none written, the receptionist drafts that reply itself. You can change',
-    'them later in settings.',
-  ].join('\n'),
+  title: 'Your follow-up questions',
+  help: 'Write one question per line. Leave any line blank to skip it. You can change these questions later.',
   fields: CONTEXT_ASK_KEYS.map((key) => ({
     name: contextAskAnswerKey(key),
-    label: `${LABELS[key]} (Enter: none)`,
+    label: `${LABELS[key]} (optional)`,
     kind: 'text' as const,
     required: false,
   })),

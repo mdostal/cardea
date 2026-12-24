@@ -127,10 +127,10 @@ export function screeningWithBrain(): CoreWizardStep {
 export function forwardTargetStep(country?: CountryCode, cost?: string): CoreWizardStep {
   return {
     id: FORWARD_TARGET_STEP_ID,
-    title: 'Where a fit caller is put through',
+    title: 'Where should calls go?',
     help: [
-      'The phone number a caller who fits is put through to, usually your own mobile, and what the',
-      `receptionist calls it ("the owner"). ${numberFormatHint(country)}`,
+      'Enter your phone number and say how to describe you.',
+      `For example, use "the owner". ${numberFormatHint(country)}`,
       'Leave the number empty to take a message from every caller. If you do not answer, the caller is',
       'asked for a message instead. Callers and the model never see the number.',
       ...(cost ? [cost] : []),
