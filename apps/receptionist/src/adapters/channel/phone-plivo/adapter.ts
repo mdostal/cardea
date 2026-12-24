@@ -1,8 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import type { SttAdapter, TtsAdapter } from '@cardea/conversation';
+import type { ContactRef, SttAdapter, TtsAdapter } from '@cardea/conversation';
 import { z } from 'zod';
 import {
-  type ContactRef,
   type ConversationHost,
   type EndHow,
   type ForwardResult,

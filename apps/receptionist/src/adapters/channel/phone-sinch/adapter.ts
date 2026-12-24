@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import type { ContactRef } from '@cardea/conversation';
 import {
-  type ContactRef,
   type ForwardResult,
   type LiveChannelAdapter,
   NEVER_SILENT_LINES,
