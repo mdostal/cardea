@@ -16,8 +16,11 @@
 //   assistants.compare per role and assistant: calls, score, outcomes, length and hang-ups, and whether there
 //                      are enough calls to tell (PANT-3359)
 //
-// All need install authority: a token limited to some receptionists is refused (D10, D58). The role's walls do
-// not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
+// Storing or removing an assistant and the templates need install authority: a token limited to some
+// receptionists is refused (D10, D58). Such a token, like a browser session, reads only its own roles in
+// assistants.list, roles.show and assistants.compare, and may only ask for roles.assign on its own roles: that
+// waits as a pending approval and runs with install authority once a person approves it (PANT-3388). The role's
+// walls do not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
 import { publicReachRefusal } from '../../assistants/audience.js';
 import { COMPARE_MIN_CALLS, compareAssistants } from '../../assistants/compare.js';
@@ -48,7 +51,7 @@ import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { parseSlug } from '../../store/slug.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
-import type { Operation, OperationContext } from '../types.js';
+import { mayReach, type Operation, type OperationContext } from '../types.js';
 
 export const ROLES_ASSIGN = 'roles.assign';
 
@@ -96,12 +99,13 @@ export const assistantsListOperation: Operation<typeof listInput, typeof listOut
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
   scopes: ['read'],
   mutates: false,
   async handler(ctx) {
-    requireInstallAuthority(ctx, 'assistants.list');
-    const { assistants, pairings } = await readAssistants(ctx.home);
+    const all = await readAssistants(ctx.home);
+    // A limited caller sees the stored assistants it could pick and the derived ones of its own roles.
+    const pairings = all.pairings.filter((p) => mayReach(ctx, p.role));
+    const assistants = all.assistants.filter((a) => !a.derived || mayReach(ctx, a.slug));
     return {
       assistants: assistants.map((a) => ({
         slug: a.slug,
@@ -271,13 +275,11 @@ export const rolesShowOperation: Operation<typeof showInput, typeof showOutput> 
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
   scopes: ['read'],
   mutates: false,
   async handler(ctx) {
-    requireInstallAuthority(ctx, 'roles.show');
     const { pairings } = await readAssistants(ctx.home);
-    return { roles: pairings.map(pairingView) };
+    return { roles: pairings.filter((p) => mayReach(ctx, p.role)).map(pairingView) };
   },
 };
 
@@ -366,7 +368,8 @@ export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput
   input: pairInput,
   output: pairOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
+  // A limited caller may ask for its own roles only; the handler still needs install authority.
+  slugArg: 'role',
   scopes: ['admin'],
   mutates: true,
   approvalRequiredWhen: async (input, check) => {
@@ -465,12 +468,11 @@ export const assistantsCompareOperation: Operation<typeof compareInput, typeof c
   input: compareInput,
   output: compareOutput,
   surfaces: { cli: true, api: true, mcp: true },
-  installWide: true,
+  // Not slugArg: without a role it compares every role the caller may reach.
   scopes: ['read'],
   mutates: false,
   async handler(ctx, input) {
-    requireInstallAuthority(ctx, 'assistants.compare');
-    const { pairings } = await readAssistants(ctx.home);
+    const pairings = (await readAssistants(ctx.home)).pairings.filter((p) => mayReach(ctx, p.role));
     if (input.role !== undefined && !pairings.some((p) => p.role === input.role)) {
       throw new OperationError(`${input.role} is not a receptionist of this install.`);
     }
