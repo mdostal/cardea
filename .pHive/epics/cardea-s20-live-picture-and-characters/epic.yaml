@@ -1,6 +1,6 @@
 name: cardea-s20-live-picture-and-characters
 title: 'The meeting picture and the character in the live view, and characters managed in the UI'
-status: planned   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 9
+status: in_progress   # s20-camera-mirror merged; the rest are pending; planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 9
 ticket: PANT-3361
 target_codebase: .
 methodology: bdd

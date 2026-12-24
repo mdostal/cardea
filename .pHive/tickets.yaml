@@ -362,3 +362,6 @@ tickets:
   PANT-3361:
     kind: plan
     why: "Planned the meeting picture and the character in the live view, and characters managed in the UI with Flayr linking, in cardea-s20-live-picture-and-characters and proposed D112."
+  PANT-3393:
+    kind: fix
+    why: "setup browser uses the home it is given with --home, never the usual one; proved by apps/receptionist/test/cli/setup-browser.test.ts."
