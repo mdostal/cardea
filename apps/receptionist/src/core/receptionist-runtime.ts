@@ -208,9 +208,10 @@ export interface ReceptionistRuntimeDeps {
     /**
      * The assistant asked for by what brought the call: the line, the invitation or the desk rule (PANT-3333,
      * D108). Absent: the role's default. One the role does not allow is refused and the default answers. Never
-     * taken from anything said in the conversation.
+     * taken from anything said in the conversation. A function is asked as each conversation starts, so a
+     * line whose assistant the operator changed answers with the new one on its next call (PANT-3337).
      */
-    assistant?: string;
+    assistant?: string | (() => Promise<string | undefined>);
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -335,7 +336,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       try {
         const loaded = await source.load();
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
-        const paired = await assistantForCall(home, slug, deps.path.assistant);
+        const asked = deps.path.assistant;
+        const paired = await assistantForCall(home, slug, typeof asked === 'function' ? await asked() : asked);
         if (paired?.refused !== undefined) {
           warn(
             undefined,

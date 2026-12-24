@@ -9,6 +9,7 @@ import {
 import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
+import { readLineAssistant } from '../assistants/store.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
@@ -101,7 +102,7 @@ export async function openStoredVoice(
  * path, under the first-number limits, on this LiveKit pair.
  */
 async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string) {
-  const { slug, runtime, registry } = deps;
+  const { home, slug, runtime, registry } = deps;
   const choice = await runtime.choose(slug, 'channel');
   const adapter = choice?.adapterId === PHONE_SIP_ID ? registry.get(PHONE_SIP_ID) : undefined;
   if (!choice || !adapter) return undefined;
@@ -113,7 +114,14 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
   const channel = sipChannel(settings, username, password, slug);
   const opened = await openReceptionistRuntime({
     ...deps,
-    path: { channelId: PHONE_SIP_ID, audience: 'guests', runtimeId, runtimeAudioRecording: false },
+    path: {
+      channelId: PHONE_SIP_ID,
+      audience: 'guests',
+      runtimeId,
+      runtimeAudioRecording: false,
+      // The assistant the line names, read per call (PANT-3337, D108).
+      assistant: () => readLineAssistant(home, slug),
+    },
     limits: firstNumberLimits,
     extraSecrets: [speechKey, password],
   });

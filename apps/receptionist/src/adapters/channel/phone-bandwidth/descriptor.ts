@@ -1,5 +1,6 @@
 import type { AdapterDescriptor, Scope } from '@cardea/conversation';
 import { z } from 'zod';
+import { bandwidthCallsGuide } from '../../provider-guides.js';
 import { type PlivoWiring, plivoChannel, settingsSchema } from '../phone-plivo/adapter.js';
 import { deepgram } from '../phone-plivo/media.js';
 import { BANDWIDTH_CODECS, bandwidth, callbackPassword } from './protocol.js';
@@ -35,6 +36,7 @@ export function bandwidthDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring
       },
       { name: 'DEEPGRAM_API_KEY', purpose: 'Deepgram API key', required: true, receptionistOnly: true },
     ],
+    guide: bandwidthCallsGuide,
     wizardSteps: [
       {
         id: 'calls',
