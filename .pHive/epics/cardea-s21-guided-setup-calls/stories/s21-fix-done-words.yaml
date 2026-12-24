@@ -1,0 +1,39 @@
+id: s21-fix-done-words
+epic: cardea-s21-guided-setup-calls
+title: '"Done." and "Restarted." answer an open request and get a reply'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S21-W1
+action_id: S21-02
+description: |
+  WHAT. A one-word reply to a request the receptionist made ("tell me when it is done") gets an answer.
+  WHY. "Restarted." got no reply on tonight's call; a guided call moves on "done" (plan 9.2).
+
+  IN SCOPE.
+  - When the receptionist's last turn asked the person to do something, it counts as `asked` for `isFragment`.
+  - A closed list of done words ("done", "ok", "okay", "restarted", "finished", "it's on", "yes", "next") is never a fragment after such a request.
+  - Deepgram: a final phrase is also sent on `UtteranceEnd`, so a lone short word arrives.
+  - The story first finds, from a scripted run, which of the two dropped "Restarted." and says so in the PR.
+
+  OUT OF SCOPE. Fillers ("uh", "mm") stay fragments. Phone carriers other than through Deepgram.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.04: Given the receptionist said "Restart Cardea and tell me when it is back", When the person says "Restarted.", Then it replies. Test: `apps/receptionist/test/meetings/done-words.test.ts`'
+- 'S21.05: Given no open request, When the person says "Uh.", Then it does not reply. Test: `apps/receptionist/test/meetings/done-words.test.ts`'
+- 'S21.06: Given the fake Deepgram stream sends "Done." with is_final and UtteranceEnd but no speech_final, Then the phrase is delivered once. Test: `apps/receptionist/test/meetings/done-words.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/meetings/behaviour/turns.ts
+  - apps/receptionist/src/adapters/stt/deepgram-listener.ts
+  - apps/receptionist/src/intake/hearing.ts
+risks:
+- 'Sending on UtteranceEnd can deliver a phrase twice; the test checks once.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

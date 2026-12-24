@@ -1,0 +1,38 @@
+id: s21-picture-set
+epic: cardea-s21-guided-setup-calls
+title: 'The fixed pictures: the wizard on example data, marked, hashed and checked'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-guide-generate
+wave: S21-W3
+action_id: S21-09
+description: |
+  WHAT. A script shoots each guide step's wizard screen on the fake install with example data, marks the recommended pick, and writes the pictures with a hash manifest.
+  WHY. Nothing shown may hold keys, numbers or guests' data (plan 4.3).
+
+  IN SCOPE.
+  - Uses the e2e `shoot()` helper and `fake-server.mjs` example data; desktop, light.
+  - `apps/receptionist/assets/guide/<step id>.png` plus a SHA-256 manifest and the DOM text at shot time.
+  - A test fails on a number outside reserved ranges, a key not marked EXAMPLE, or an email outside example.com; another when a step changed and its picture did not.
+
+  OUT OF SCOPE. Clips beyond still sequences. Phone and dark sizes.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.25: Given the set, Then every guide entry with a picture id has a picture whose hash matches the manifest. Test: `apps/receptionist/test/guide/pictures.test.ts`'
+- 'S21.26: Given a planted real-shaped key in the saved text, Then the check fails. Test: `apps/receptionist/test/guide/pictures.test.ts`'
+context:
+  key_files:
+  - apps/operator-ui/e2e/real-service.e2e.ts
+  - apps/operator-ui/e2e/fake-server.mjs
+  - apps/operator-ui/src/wizard/Wizard.tsx
+risks:
+- 'Binary pictures in the repository grow it; keep one size and compress.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

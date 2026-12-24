@@ -1,0 +1,42 @@
+id: s21-present-and-camera
+epic: cardea-s21-guided-setup-calls
+title: 'The step''s picture is presented in the meeting, or on the camera'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s21-present-spike
+- s21-picture-set
+- s21-guided-call
+wave: S21-W4
+action_id: S21-10
+description: |
+  WHAT. On each step the meeting page draws the step's picture on a presented canvas, or on the camera canvas with the character small, and only from the fixed set.
+  WHY. The operator asked to show the step (plan 4.1).
+
+  IN SCOPE.
+  - A present canvas through the replaced `getDisplayMedia` (if the spike said yes); camera fallback.
+  - Only a picture whose hash matches the manifest is drawn; no path from a real screen.
+  - Still sequences as short clips.
+  - Events `guide.shown` and `guide.show_skipped`.
+
+  OUT OF SCOPE. Capturing any real tab, window or screen.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.27: Given a guided call on the fake Meet page, When the step changes, Then the presented canvas draws that step''s picture. Test: `apps/receptionist/test/guide/present.test.ts`'
+- 'S21.28: Given presenting is off, Then the camera draws it and returns to the character after the step. Test: `apps/receptionist/test/guide/present.test.ts`'
+- 'S21.29: Given a picture whose hash does not match, Then nothing is drawn and guide.show_skipped is recorded. Test: `apps/receptionist/test/guide/present.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/camera.ts
+  - apps/receptionist/src/events/types.ts
+risks:
+- 'A second replaced media call can break the camera; the fake Meet test runs both.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

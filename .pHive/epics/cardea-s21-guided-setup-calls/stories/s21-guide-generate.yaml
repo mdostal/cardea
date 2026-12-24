@@ -1,0 +1,41 @@
+id: s21-guide-generate
+epic: cardea-s21-guided-setup-calls
+title: 'Guide entries are generated from the wizard, shipped and checked against it'
+status: pending
+complexity: high
+methodology: bdd
+depends_on: []
+wave: S21-W2
+action_id: S21-05
+description: |
+  WHAT. `guide.generate` writes one guide entry per wizard step (title, help, recommended pick and why, spoken form, commands, links, order, picture id) to a shipped file, read through a built-in `guide` level.
+  WHY. A hand-written guide goes stale; the operator asked for one made from the wizard itself (plan 3.1).
+
+  IN SCOPE.
+  - Walk `buildWizardPlan` for each ready-made path and place; ids `guide.<step id>`.
+  - Commands from the code that prints them (`cardeaCommand()`, the wizard's lines); links from the PANT-3360 guides.
+  - The spoken form made in code, no model.
+  - `apps/receptionist/src/guide/setup-guide.json`, a built-in level `guide` read only by a role with the `guide` permission.
+  - A test fails when a step changed and the file was not regenerated, naming the step; another fails if an entry holds a value from answers.
+
+  OUT OF SCOPE. Pictures (s21-picture-set). Guides for anything but setup.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.15: Given the wizard on dev, When guide.generate runs, Then every step of every ready-made path has one entry. Test: `apps/receptionist/test/guide/generate.test.ts`'
+- 'S21.16: Given a step help is changed without regenerating, Then the check fails naming the step. Test: `apps/receptionist/test/guide/generate.test.ts`'
+- 'S21.17: Given a role without the guide permission, Then it reads no guide entry. Test: `apps/receptionist/test/guide/generate.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/wizard/plan.ts
+  - packages/conversation/src/wizard-types.ts
+  - apps/receptionist/src/knowledge/levels.ts
+  - apps/receptionist/src/core/launcher.ts
+risks:
+- 'Wizard steps are built from adapters; a path missed by the walk has no entry. The test lists paths from the same source.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)
