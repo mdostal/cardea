@@ -440,10 +440,28 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         },
         (tx, meetingId) => auditMeeting(tx, store.receptionistId, 'join', meetingId, by),
       );
+      // A mixed role picks for a join by hand too (PANT-3387): nobody booked it, so the pick is by weight.
+      const pick = await pickMeetingAssistant(home, slug, store, id);
+      const paired = pick === undefined ? undefined : await pairedPresence(home, slug, pick.assistant);
+      const names = meetingNamesOf(paired, () => ({
+        receptionistName: from.receptionistName,
+        displayName: from.displayName,
+      }));
+      const { displayName: _own, ...unnamed } = from;
+      const picked: Opened =
+        pick === undefined
+          ? from
+          : {
+              ...unnamed,
+              assistant: pick.assistant,
+              assistantFrom: pick.from,
+              receptionistName: names.receptionistName,
+              ...(names.displayName === undefined ? {} : { displayName: names.displayName }),
+            };
       return {
         ok: true,
         id,
-        state: await enter(slug, from, {
+        state: await enter(slug, picked, {
           id,
           source: sourceOf(way),
           target: way,
