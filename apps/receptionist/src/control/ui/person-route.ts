@@ -21,6 +21,7 @@ import {
   BOOKING_GOOGLE_CALENDAR_FIELD,
   BOOKING_GOOGLE_CLIENT_FIELD,
   BOOKING_GOOGLE_ID,
+  BOOKING_GOOGLE_MADE_CALENDAR,
   type GoogleBookingSetup,
 } from '../../adapters/booking/google/index.js';
 import { redeemGrant } from '../../adapters/calendar/google/grant.js';
@@ -57,7 +58,6 @@ import { assertReceptionistAllowed, ForbiddenOperationError, OperationError } fr
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
 import { connectionKey, meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
-import { MADE_CALENDAR } from '../../settings/wizard.js';
 import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
 import type { Slug } from '../../store/slug.js';
@@ -714,7 +714,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
               `Go back to Cardea and ${words.again}.`,
             );
           }
-          secrets.set(MADE_CALENDAR, Secret.of(made.id));
+          secrets.set(BOOKING_GOOGLE_MADE_CALENDAR, Secret.of(made.id));
           done = `Booking on Google Calendar is set up: Cardea made the calendar "${made.summary}" in the concierge account for ${consent.makeCalendarFor}.`;
         }
       }
