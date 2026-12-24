@@ -12,7 +12,7 @@ import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { LIVE_CAMERA_ROUTE, liveMediaMount } from '../../src/http/live-media.js';
+import { LIVE_CAMERA_ROUTE, LIVE_ROOM_ROUTE, liveMediaMount } from '../../src/http/live-media.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import { operationOf, operationsOf } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
@@ -47,6 +47,8 @@ const EXPECTED_EXCLUSIONS = [
   'calls.recording.fetch',
   // s20-camera-mirror: the live camera is a route of the operator listener, on no surface.
   'calls.live.camera',
+  // s20-room-picture: the room picture is a route beside it, on no surface.
+  'calls.live.room',
   'receptionist.release',
   'meetings.admit',
   'meetings.decline',
@@ -209,9 +211,11 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
 
   // S20 (s20-camera-mirror): the live camera is a route of the operator listener and no operation. It is
   // accepted because its exclusion is written down, on every surface, and for no other reason.
-  it('the live camera route is no operation and has the written exclusion on every surface', async () => {
+  it('the live camera and room routes are no operation and has the written exclusion on every surface', async () => {
     expect(operations.get('calls.live.camera')).toBeUndefined();
     expect(EXCLUSIONS.find((e) => e.name === 'calls.live.camera')).toMatchObject({ cli: false, api: false, mcp: false });
+    expect(operations.get('calls.live.room')).toBeUndefined();
+    expect(EXCLUSIONS.find((e) => e.name === 'calls.live.room')).toMatchObject({ cli: false, api: false, mcp: false });
     const server = createOperatorServer({
       version: 'test',
       host: '127.0.0.1',
@@ -219,14 +223,20 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
       logger: captureLogger().log,
       api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
       control: createApiPlugin(operations, { home: join(tmpdir(), 'cardea-parity-stub') as HomePath, services: {} as never }),
-      liveMedia: liveMediaMount({ media: { camera: () => undefined } }),
+      liveMedia: liveMediaMount({ media: { camera: () => undefined, room: () => undefined } }),
     });
     try {
       await server.ready();
       const media = operatorRoutes(server).filter((route) => route.url.startsWith('/api/live/'));
       // A new media route needs its own written exclusion and a line here.
-      const excludedAs: Record<string, string> = { [LIVE_CAMERA_ROUTE]: 'calls.live.camera' };
-      expect(media).toEqual([{ method: 'GET', url: LIVE_CAMERA_ROUTE }]);
+      const excludedAs: Record<string, string> = {
+        [LIVE_CAMERA_ROUTE]: 'calls.live.camera',
+        [LIVE_ROOM_ROUTE]: 'calls.live.room',
+      };
+      expect(media).toEqual([
+        { method: 'GET', url: LIVE_CAMERA_ROUTE },
+        { method: 'GET', url: LIVE_ROOM_ROUTE },
+      ]);
       for (const route of media) {
         const name = excludedAs[route.url];
         expect(name && EXCLUSIONS.some((e) => e.name === name && !e.cli && !e.api && !e.mcp), route.url).toBe(true);
