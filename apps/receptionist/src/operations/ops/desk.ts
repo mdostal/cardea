@@ -13,19 +13,19 @@ import { INBOUND_TEXT_CAP } from '../../channels/text/limits.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { DESK_SIGNING_KEY, deskBridgeHelp } from '../../core/desk.js';
 import {
-  DESK_EVENT_TYPES,
-  DESK_HOLD_REASONS,
-  DESK_ITEM_STATES,
-  type DeskItem,
-  type DeskScreenResolution,
-} from '../../desk/intake.js';
-import {
   DESK_BACKLOG_MAX_LIMIT,
   type DeskBacklogRow,
   DeskCursorError,
   deskBacklogReport,
   listDeskBacklog,
 } from '../../desk/backlog.js';
+import {
+  DESK_EVENT_TYPES,
+  DESK_HOLD_REASONS,
+  DESK_ITEM_STATES,
+  type DeskItem,
+  type DeskScreenResolution,
+} from '../../desk/intake.js';
 import { DESK_CATEGORIES, DESK_CLASSES, deskRuleSchema, deskRulesSchema } from '../../desk/rules.js';
 import { DESK_INDEPENDENT_CHECKS, DESK_SCREEN_FINDINGS, DESK_UNSURE_REASONS } from '../../desk/screener.js';
 import { applyDeskRules, checkDeskProposal, DeskRulesError, readDeskRules } from '../../desk/store.js';

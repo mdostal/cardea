@@ -823,7 +823,13 @@ export interface DeskBacklogRow {
   failed: boolean;
   received_at: string;
   updated_at: string;
-  timeline: { seq: number; type: string; actor: 'router' | 'screener' | 'operator'; reason: string | null; at: string }[];
+  timeline: {
+    seq: number;
+    type: string;
+    actor: 'router' | 'screener' | 'operator';
+    reason: string | null;
+    at: string;
+  }[];
 }
 
 export interface DeskBacklogFilter {

@@ -524,9 +524,16 @@ describe('a browser signed in with a pairing code', () => {
     expect((await second.call('settings.show', { slug: 'third-desk' })).status).toBe(403);
   });
 
-  it('a session that reaches every receptionist reads the install desk backlog and report (S13.19)', async () => {
+  it('only a browser paired with --whole-install reads the install desk backlog and report (S13.19)', async () => {
     const p = await service();
-    const browser = await signInBrowser(p);
+    // Paired to every receptionist, but not to the install: still refused, counts included.
+    const everyone = await signInBrowser(p);
+    for (const name of ['desk.backlog.list', 'desk.backlog.report'] as const) {
+      const denied = await everyone.call(name, {});
+      expect(denied.status).toBe(403);
+      expect(JSON.stringify(denied.body)).not.toMatch(/items|totals|waiting/);
+    }
+    const browser = await signInBrowser(p, '--whole-install');
     const list = await browser.call('desk.backlog.list', { limit: 10 });
     expect(list.status, JSON.stringify(list.body)).toBe(200);
     expect(list.body.data).toEqual({ items: [], next: null });

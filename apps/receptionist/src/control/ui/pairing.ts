@@ -24,6 +24,11 @@ export interface PendingPairing {
   receptionists: readonly string[];
   /** The label `ui pair --name` gave; the browser's own label wins when it sends one. */
   name: string | null;
+  /**
+   * `ui pair --whole-install` (S13.19): the browser may run install-wide operations, such as the
+   * desk backlog, as an install-wide token can. Absent means no: a browser never gets it by default.
+   */
+  install?: boolean;
 }
 
 interface PairingRecord extends PendingPairing {
@@ -57,6 +62,7 @@ export function createPairing(home: HomePath, pending: PendingPairing, now: Date
     hash: hashOf(code),
     receptionists: [...pending.receptionists],
     name: pending.name,
+    ...(pending.install === true ? { install: true } : {}),
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + PAIRING_TTL_MS).toISOString(),
   };
@@ -92,7 +98,11 @@ export function redeemPairing(home: HomePath, code: string, now: Date = new Date
     if (!live) rmSync(join(home, PAIRING_FILE), { force: true });
     if (!matches || !live) return undefined;
     rmSync(join(home, PAIRING_FILE), { force: true });
-    return { receptionists: [...record.receptionists], name: typeof record.name === 'string' ? record.name : null };
+    return {
+      receptionists: [...record.receptionists],
+      name: typeof record.name === 'string' ? record.name : null,
+      ...(record.install === true ? { install: true } : {}),
+    };
   });
 }
 

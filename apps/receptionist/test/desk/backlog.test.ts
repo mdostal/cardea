@@ -63,7 +63,17 @@ async function install() {
     return run;
   };
   await must(['init', '--answers', h.answersFile(NO_PHONE)]);
-  await must(['receptionist', 'add', SCREEN, '--yes', '--brand', 'Second Desk', '--blurb', 'Second.', '--no-record-audio']);
+  await must([
+    'receptionist',
+    'add',
+    SCREEN,
+    '--yes',
+    '--brand',
+    'Second Desk',
+    '--blurb',
+    'Second.',
+    '--no-record-audio',
+  ]);
   const file = join(h.home, 'rules.json');
   writeFileSync(file, JSON.stringify(RULES));
   const set = await must(['desk', 'rules', 'set', '--base-revision', '0', '--file', file, '--json']);
@@ -171,7 +181,8 @@ async function busyDesk() {
   );
   ids.failed = stored.find((r) => r.dedupe_key === 'item:failed')?.id as string;
   ids.pending = stored.find((r) => r.dedupe_key === 'item:pending')?.id as string;
-  return { world, desk, ids, stored, minute };
+  type Key = 'lead1' | 'waiting' | 'lead2' | 'check' | 'other' | 'scam' | 'vetted' | 'failed' | 'pending';
+  return { world, desk, ids: ids as Record<Key, string>, stored, minute };
 }
 
 /** Every row of a paged read, following `next` until it ends. */
@@ -223,8 +234,20 @@ describe('S13.19 desk backlog', () => {
       updatedAt: `${DAY_1}T23:58:00.000Z`,
     });
     // The replays are in the timeline, but they are not a change.
-    expect(by[ids.lead1]?.timeline.map((s) => s.type)).toEqual(['received', 'assigned', 'delivered', 'duplicate', 'duplicate']);
-    expect(by[ids.waiting]).toMatchObject({ rule: 'scams', category: 'scam', receptionist: SCREEN, status: 'screening', waiting: true });
+    expect(by[ids.lead1]?.timeline.map((step: { type: string }) => step.type)).toEqual([
+      'received',
+      'assigned',
+      'delivered',
+      'duplicate',
+      'duplicate',
+    ]);
+    expect(by[ids.waiting]).toMatchObject({
+      rule: 'scams',
+      category: 'scam',
+      receptionist: SCREEN,
+      status: 'screening',
+      waiting: true,
+    });
     expect(by[ids.check]).toMatchObject({ rule: 'checks', category: 'reverse_call_check', status: 'delivered' });
     expect(by[ids.other]).toMatchObject({ rule: 'default', category: 'other', status: 'delivered' });
     expect(by[ids.scam]).toMatchObject({ category: 'scam', status: 'quarantined', outcome: 'scam', waiting: false });
@@ -257,7 +280,11 @@ describe('S13.19 desk backlog', () => {
     const times = row?.timeline.map((s) => Date.parse(s.at)) ?? [];
     expect([...times].sort((a, b) => a - b)).toEqual(times);
     const scam = (await listDeskBacklog(h.home, { now: world.now })).items.find((r) => r.id === ids.scam);
-    expect(scam?.timeline.at(-1)).toMatchObject({ type: 'quarantined', actor: 'operator', reason: 'impersonation_confirmed' });
+    expect(scam?.timeline.at(-1)).toMatchObject({
+      type: 'quarantined',
+      actor: 'operator',
+      reason: 'impersonation_confirmed',
+    });
   });
 
   it('filters by category and, independently, by waiting; each filter is a subset of the whole list', async () => {
@@ -286,7 +313,9 @@ describe('S13.19 desk backlog', () => {
       const paged = await all((cursor) => listDeskBacklog(h.home, { now: world.now, limit, cursor }));
       expect(paged).toEqual(everything);
     }
-    const leads = await all((cursor) => listDeskBacklog(h.home, { now: world.now, limit: 1, category: 'lead', cursor }));
+    const leads = await all((cursor) =>
+      listDeskBacklog(h.home, { now: world.now, limit: 1, category: 'lead', cursor }),
+    );
     expect(leads.map((r) => r.id)).toEqual(everything.filter((r) => r.category === 'lead').map((r) => r.id));
     // A cursor handed out before a new arrival still names the same place.
     const first = await listDeskBacklog(h.home, { now: world.now, limit: 3 });
@@ -410,7 +439,9 @@ describe('S13.19 desk backlog on every surface', () => {
       expect(JSON.parse(cli.out).items.map((r: { id: string }) => r.id)).toEqual(idsApi);
       const viaMcp = await s.mcp.callTool('desk.backlog.list', {});
       const text = viaMcp.content[0]?.text ?? '{}';
-      const body = JSON.parse(text.startsWith(MCP_UNTRUSTED_PREFACE) ? text.slice(MCP_UNTRUSTED_PREFACE.length + 1) : text);
+      const body = JSON.parse(
+        text.startsWith(MCP_UNTRUSTED_PREFACE) ? text.slice(MCP_UNTRUSTED_PREFACE.length + 1) : text,
+      );
       expect(body.data.items.map((r: { id: string }) => r.id)).toEqual(idsApi);
 
       const report = await s.api('desk.backlog.report', { day: DAY_2, category: 'scam' });
@@ -438,7 +469,11 @@ describe('S13.19 desk backlog on every surface', () => {
     await busyDesk();
     const s = await surfaces();
     try {
-      const { token } = createTokenRecord(h.home, { name: 'studio-only', scopes: ['read', 'admin'], receptionists: [SLUG] });
+      const { token } = createTokenRecord(h.home, {
+        name: 'studio-only',
+        scopes: ['read', 'admin'],
+        receptionists: [SLUG],
+      });
       for (const [name, args] of [
         ['desk.backlog.list', {}],
         ['desk.backlog.list', { waiting: true }],

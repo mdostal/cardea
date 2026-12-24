@@ -1,4 +1,4 @@
-// `cardea ui pair [--receptionist <slug>]… [--name <label>]` (ui-auth-session, UI.28). It prints the
+// `cardea ui pair [--receptionist <slug>]… [--whole-install] [--name <label>]` (ui-auth-session, UI.28). It prints the
 // operator UI address and a one-time pairing code, so it is not an operation and has no API or MCP
 // form; it is listed in operations/exclusions.ts. Trust rules: it runs only when stdout and stdin are
 // a terminal, so the code never lands in a file or a log; the code is printed once and only its
@@ -57,7 +57,7 @@ async function operatorOrigin(home: HomePath, services: UiPairIo['services']): P
 }
 
 export async function runUiPair(
-  opts: { home?: string; approveJoinerSignIn?: string; receptionist?: string[]; name?: string },
+  opts: { home?: string; approveJoinerSignIn?: string; receptionist?: string[]; name?: string; wholeInstall?: boolean },
   io: UiPairIo,
 ): Promise<void> {
   if (!io.isTerminal) {
@@ -73,12 +73,16 @@ export async function runUiPair(
   const known = (await io.services.listReceptionists(home)).map((r) => String(r.slug));
   if (opts.approveJoinerSignIn !== undefined) {
     const slug = opts.approveJoinerSignIn;
-    if (opts.name || opts.receptionist || !known.includes(slug))
+    if (opts.name || opts.receptionist || opts.wholeInstall || !known.includes(slug))
       throw new Error('Specify one known receptionist with --approve-joiner-sign-in alone.');
     io.write(
       `Approve one remote Google sign-in for ${slug}. Enter this code only in the signed-in operator UI within five minutes.\n${approveView(home, slug)}\n`,
     );
     return;
+  }
+  const install = opts.wholeInstall === true;
+  if (install && opts.receptionist !== undefined && opts.receptionist.length > 0) {
+    throw new Error('--whole-install pairs the whole install; it cannot be combined with --receptionist.');
   }
   const chosen =
     opts.receptionist === undefined || opts.receptionist.length === 0 ? known : [...new Set(opts.receptionist)];
@@ -91,10 +95,13 @@ export async function runUiPair(
   const phone = origin === undefined ? undefined : phoneAddress(origin);
   // Built before the code exists, from the address alone.
   const qr = phone === undefined ? undefined : addressQr(phone);
-  const code = createPairing(home, { receptionists: chosen, name: opts.name ?? null });
+  const code = createPairing(home, { receptionists: chosen, name: opts.name ?? null, ...(install ? { install } : {}) });
   io.write(
     `Open ${url} and sign in with this code:\n\n    ${formatCode(code)}\n\n` +
       `It works once, within ${PAIRING_TTL_MS / 60_000} minutes, for ${chosen.length === 0 ? 'no receptionist' : chosen.join(', ')}.\n` +
+      (install
+        ? 'It also allows install-wide views, such as the desk backlog and its daily report, across every receptionist.\n'
+        : '') +
       (everyAddress
         ? "The operator listener answers on every address: from another device, use this machine's network address instead of 127.0.0.1.\n"
         : '') +

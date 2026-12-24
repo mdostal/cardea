@@ -23,6 +23,8 @@ const listOutput = z.strictObject({
       installed: z.boolean(),
       /** Whether the session holds a push subscription (s12-push); revoking the session deletes it. */
       push: z.boolean(),
+      /** Paired with `ui pair --whole-install`: install-wide views such as the desk backlog are allowed (S13.19). */
+      install: z.boolean(),
       created_at: z.string(),
       expires_at: z.string(),
     }),
@@ -47,6 +49,7 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
         scopes: [...s.scopes],
         installed: s.installed,
         push: s.push,
+        install: s.install,
         created_at: s.createdAt,
         expires_at: s.expiresAt,
       })),

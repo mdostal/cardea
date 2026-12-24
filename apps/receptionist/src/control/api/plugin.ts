@@ -47,10 +47,14 @@ function tokenBindingFor(caller: BearerCaller): TokenBinding {
   if (caller.kind === 'operator') {
     return { id: caller.id ?? 'operator', scopes: OPERATION_SCOPES, receptionists: 'all' };
   }
+  // A browser paired with `ui pair --whole-install` holds install authority for operations, as an
+  // install-wide token does (S13.19). Every other browser keeps the receptionists it was paired to,
+  // so install-wide operations stay refused for it, even when that list names every receptionist.
+  const install = caller.kind === 'ui' && caller.install === true;
   return {
     id: caller.id,
     scopes: caller.scopes as readonly OperationScope[],
-    receptionists: caller.receptionists,
+    receptionists: install ? 'all' : caller.receptionists,
   };
 }
 

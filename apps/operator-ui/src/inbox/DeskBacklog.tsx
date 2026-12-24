@@ -149,7 +149,7 @@ export function DeskBacklog() {
       </div>
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
       {totals ? (
-        <p aria-label="Desk report totals">
+        <p data-desk-totals>
           {totals.day} UTC: {totals.totals.items} items (scam {totals.totals.categories.scam}, lead{' '}
           {totals.totals.categories.lead}, reverse-call check {totals.totals.categories.reverse_call_check}, other{' '}
           {totals.totals.categories.other}, not routed {totals.totals.categories.unrouted}). Waiting on you{' '}

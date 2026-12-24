@@ -20,7 +20,7 @@ import {
   type DeskItemState,
   withDeskRegistry,
 } from './intake.js';
-import { DESK_CATEGORIES } from './rules.js';
+import type { DESK_CATEGORIES } from './rules.js';
 
 export type DeskCategory = (typeof DESK_CATEGORIES)[number];
 

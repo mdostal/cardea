@@ -50,7 +50,12 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       const session = await readSession(presented);
       return session === undefined
         ? undefined
-        : { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
+        : {
+            id: session.id,
+            scopes: session.scopes,
+            receptionists: session.receptionists,
+            ...(session.install ? { install: true as const } : {}),
+          };
     },
     register(app: FastifyInstance) {
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
