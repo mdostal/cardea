@@ -23,7 +23,7 @@ const MORE = [
   'Waiting replies',
   'LinkedIn',
   'Talk',
-  'Character',
+  'Characters',
   'Settings',
   'Interviews',
 ];

@@ -150,3 +150,28 @@ it('S20 fetches the live camera copy with the bearer in the header, null when th
   expect(await load()).toBeNull();
   await expect(load()).rejects.toMatchObject({ code: 'bad_response' });
 });
+
+it('S20 fetches the meeting picture as a blob and the voice as a stream, with the bearer in the header', async () => {
+  const { fetch, seen } = fakeFetch([
+    new Response('jpg', { headers: { 'content-type': 'image/jpeg' } }),
+    json(404, { error: 'not_found' }),
+    new Response('ogg', { headers: { 'content-type': 'audio/webm;codecs=opus' } }),
+    json(404, { error: 'not_found' }),
+    new Response('<b>no</b>', { headers: { 'content-type': 'text/html' } }),
+  ]);
+  const client = createOperationsClient({ session: createMemorySession(TOKEN), fetch });
+  const signal = new AbortController().signal;
+  const room = await client.liveRoom('meet-one', signal);
+  expect(await room?.text()).toBe('jpg');
+  expect(seen[0]?.url).toBe('/api/live/meet-one/room');
+  expect(seen[0]?.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(await client.liveRoom('meet-one', signal)).toBeNull();
+
+  const voice = await client.liveVoice('meet-one', signal);
+  expect(voice?.type).toBe('audio/webm;codecs=opus');
+  expect(await new Response(voice?.body).text()).toBe('ogg');
+  expect(seen[2]?.url).toBe('/api/live/meet-one/voice');
+  expect(seen[2]?.url).not.toContain(TOKEN);
+  expect(await client.liveVoice('meet-one', signal)).toBeNull();
+  await expect(client.liveVoice('meet-one', signal)).rejects.toMatchObject({ code: 'bad_response' });
+});

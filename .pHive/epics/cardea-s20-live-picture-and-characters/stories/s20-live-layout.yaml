@@ -1,7 +1,12 @@
 id: s20-live-layout
 epic: cardea-s20-live-picture-and-characters
 title: 'The live view puts the picture, the character and the voice beside the transcript'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/screens/live-layout.test.tsx
+- apps/operator-ui/test/contract/browser-access.test.ts
+- apps/operator-ui/test/api/client.test.ts
+- apps/operator-ui/test/live/contract.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

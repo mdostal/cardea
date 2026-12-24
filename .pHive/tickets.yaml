@@ -332,6 +332,9 @@ tickets:
   PANT-3335:
     kind: test
     why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3363:
+    kind: plan
+    why: "Planned covering the meeting when the operator is late in cardea-s19-cover-when-late and proposed D111."
   PANT-3345:
     kind: plan
     why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D110."
@@ -365,3 +368,6 @@ tickets:
   PANT-3393:
     kind: fix
     why: "setup browser uses the home it is given with --home, never the usual one; proved by apps/receptionist/test/cli/setup-browser.test.ts."
+  PANT-3392:
+    kind: fix
+    why: "Before an OVH order the key's rights are read from OVH and each missing one named, a wrong key is told from an expired one, the checks run before the approval is used up so the same approval works once fixed, and the signature matches python-ovh's test vectors; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts and apps/receptionist/test/settings/where-own-server.test.ts."

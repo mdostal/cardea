@@ -26,6 +26,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // credits on one capped line and changes no setting.
   'character.voices': 'run',
   'character.sample': 'run',
+  // The Characters screen (PANT-3379): each assistant with the character it wears, and the library with
+  // where each character came from, its licence and likeness consent. Reading only; a session sees the
+  // assistants of its own receptionists' roles.
+  'character.show': 'run',
+  'assistants.list': 'run',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   'ui.sessions.list': 'run',
@@ -166,6 +171,19 @@ export function holdsProtectedValue(op: AnyOperation, input: unknown, registry: 
   const fields = secretFields(registry);
   return Object.keys(input).some((key) => secretFieldOf(fields, key) !== undefined);
 }
+
+/**
+ * The live picture and sound routes the live panel reads (s20-live-layout). They are not operations
+ * (control/exclusions.ts `calls.live.camera`, `calls.live.room`, `calls.live.voice`): each answers bytes
+ * from memory on the operator listener, to a session with `read_sensitive` and the conversation's
+ * receptionist. Like the operations above, a route reaches the browser only when a screen reads it
+ * (apps/operator-ui/test/contract/browser-access.test.ts).
+ */
+export const BROWSER_LIVE_ROUTES: readonly string[] = [
+  '/api/live/:session/camera',
+  '/api/live/:session/room',
+  '/api/live/:session/voice',
+];
 
 /**
  * A new receptionist's calendar link, typed in the browser (D41): the one protected value a browser

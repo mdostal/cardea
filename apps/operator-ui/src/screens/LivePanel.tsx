@@ -9,6 +9,9 @@
 // Under the transcript sit the controls (`TakeoverBar`: say a line, take over, put through, end); the
 // outcome card takes their place when the call ends.
 //
+// Beside the transcript (above it, collapsed, on a narrow screen) sits the media column: the meeting
+// picture, the character and its voice, each saying so when this kind of call has none (s20-live-layout).
+//
 // A meeting is a call like any other here, with a bar above it that says so and leaves it (j3-meetings-ui).
 //
 // `/live/:id` opens with that session selected: a handover push lands here (s12-push). While the caller
@@ -17,10 +20,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
 import type { CallSummary } from '../api/operations';
+import { useMediaQuery, WIDE } from '../app/media';
 import { useSelection, useServices } from '../app/services';
-import { CharacterPanel } from '../live/CharacterPanel';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
 import { LiveTranscript, PendingThoughts } from '../live/LiveTranscript';
+import { MediaColumn } from '../live/MediaColumn';
 import { MeetingBar } from '../live/MeetingBar';
 import { OutcomeCard } from '../live/OutcomeCard';
 import { RecordingToggle } from '../live/RecordingToggle';
@@ -114,6 +118,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
   const view = selectSession(state, chosen);
   const live = liveSessions(state);
   const [showTranslations, setShowTranslations] = useState(true);
+  const wide = useMediaQuery(WIDE);
   const translated = view?.lines.some((line) => line.kind !== 'event' && line.translation) ?? false;
 
   return (
@@ -137,16 +142,8 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
             </label>
           ) : null}
           {!view.outcome && <PendingThoughts lines={view.lines} />}
-          <div className="conversation-body">
-            {slug && (
-              <CharacterPanel
-                key={JSON.stringify([slug, view.session.id])}
-                slug={slug}
-                state={view?.characterState ?? 'idle'}
-                sessionId={view.session.id}
-                camera={view.camera}
-              />
-            )}
+          <div className={wide ? 'conversation-body' : 'conversation-body stacked'}>
+            {slug && <MediaColumn key={JSON.stringify([slug, view.session.id])} slug={slug} view={view} wide={wide} />}
             <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />
           </div>
           {view.outcome ? (

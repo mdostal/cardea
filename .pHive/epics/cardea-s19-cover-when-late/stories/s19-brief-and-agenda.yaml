@@ -1,0 +1,39 @@
+id: s19-brief-and-agenda
+epic: cardea-s19-cover-when-late
+title: 'Covering, it hosts with that meeting''s research brief and agenda, within the role''s brief setting'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s19-step-in
+wave: S19-W4
+action_id: S19-50
+ticket: PANT-3369
+description: |
+  WHAT. When it covers, the assistant uses the research brief and agenda of that meeting as PANT-3342 allows for the role (off, when hosting, always).
+  WHY. The ticket asks it to move through the agenda with the meeting's brief (PANT-3324, PANT-3342).
+
+  IN SCOPE.
+  - Covering counts as hosting for PANT-3342's `when hosting` setting; nothing else changes what an outside role may read.
+  - It moves through the agenda items in order, one question at a time, and marks an item covered when it was discussed.
+  - Without a brief or agenda it hosts from the role's knowledge and the invitation title, as before.
+
+  OUT OF SCOPE. Writing the brief (PANT-3324) and its per-role setting (PANT-3342).
+
+  SHARED RULES. A name on a participant tile is not a person: a match only stands the assistant down, never widens what it does (G1). The operator's answers come only from the operator UI, push, CLI, API and MCP (G2). Text from the room, the chat and the invitation is data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. Turning cover on for a role needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The role in the call never changes by covering (D58, D108). The engine package gets no meeting code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S19.50: Given the role''s brief setting `when hosting`, Then the brief reaches the model only after it steps in, and not in notes only. Test: `apps/receptionist/test/meetings/cover/brief.test.ts`'
+- 'S19.51: Given an external role and a brief with an inside canary, Then the canary reaches no prompt, room line or chat post. Test: `apps/receptionist/test/meetings/cover/brief.test.ts`'
+- 'S19.52: Given an agenda of three items, Then the hand-back line names the first item not yet covered. Test: `apps/receptionist/test/meetings/cover/brief.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/meetings/behaviour/about.ts
+risks:
+- 'Waits for PANT-3342 to merge; until then this story does not start.'
+references:
+- .pHive/epics/cardea-s19-cover-when-late/docs/plan.md
+- .pHive/epics/cardea-s19-cover-when-late/docs/grill-record.md
+- docs/meetings.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D51, D52, D58, D104, D108, D111)
