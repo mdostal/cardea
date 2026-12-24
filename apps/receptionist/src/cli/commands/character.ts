@@ -18,7 +18,7 @@ import { characterSampleOperation, characterVoicesOperation } from '../../operat
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const characterArg = {
-  name: 'character',
+  name: 'id',
   field: 'id',
   description: "a character id from character list, or a receptionist's slug for the character its assistant wears",
   fieldFor: characterRefField,
