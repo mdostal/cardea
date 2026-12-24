@@ -201,8 +201,7 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
-      // Assistants and roles (PANT-3333) are on the CLI, API and MCP; the Characters screen only lists them.
-      'assistants.compare',
+      // Assistants (PANT-3333): the Roles and Characters screens read them but do not store or remove one.
       'assistants.remove',
       'assistants.set',
       'booking.reschedule',
@@ -330,8 +329,6 @@ describe('a browser signed in with a pairing code', () => {
       'receptionist.remove',
       'receptionist.restore',
       'retention.run',
-      'roles.assign',
-      'roles.show',
       'roles.templates',
       'room_sound.add',
       'room_sound.set',
@@ -391,8 +388,11 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const before = (await browser.call('settings.show', { slug: SLUG })).body.data;
     const install = (await browser.call('settings.install.show')).body.data;
+    const roles = (await browser.call('roles.show')).body.data;
 
     for (const [name, input] of [
+      // A pairing change that crosses no wall still only waits for a person (PANT-3388).
+      ['roles.assign', { role: SLUG, audience: 'outside', default_assistant: SLUG, allowed: [], pick: 'one' }],
       ['settings.set', { slug: OTHER_SLUG, key: 'response_rules.may_respond', value: 'true' }],
       ['settings.set', { slug: SLUG, key: 'recording.audio_default', value: 'false' }],
       ['settings.install.set', { key: 'public_base_url', value: 'https://calls.example.com' }],
@@ -408,6 +408,7 @@ describe('a browser signed in with a pairing code', () => {
     }
     const waiting = await pending(browser);
     expect(waiting.map((a) => a.operation).sort()).toEqual([
+      'roles.assign',
       'settings.install.set',
       'settings.set',
       'settings.set',
@@ -420,6 +421,9 @@ describe('a browser signed in with a pairing code', () => {
     }
     expect((await browser.call('settings.show', { slug: SLUG })).body.data).toEqual(before);
     expect((await browser.call('settings.install.show')).body.data).toEqual(install);
+    expect((await browser.call('roles.show')).body.data).toEqual(roles);
+    expect(roles.roles.map((r: { role: string }) => r.role)).toContain(SLUG);
+    expect((await browser.call('assistants.compare', { role: SLUG })).status).toBe(200);
     // The terminal shows the same list.
     const listed = JSON.parse((await p.h.run(['approvals', 'list', '--json'])).out) as { approvals: unknown[] };
     expect(listed.approvals).toEqual((await browser.call('approvals.list')).body.data.approvals);

@@ -18,8 +18,10 @@ import { importCharacterFromFolder } from '../../src/character/store.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
+import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { assistantsListOperation } from '../../src/operations/ops/assistants.js';
+import { bindOperations, ForbiddenOperationError } from '../../src/operations/registry.js';
 import type { OperationContext, OperationServices } from '../../src/operations/types.js';
 import { defaultGreeting } from '../../src/screening/config.js';
 import { baseConfig } from '../screening/fixtures.js';
@@ -240,5 +242,35 @@ describe('the operations', () => {
       ['bo', ['desk']],
     ]);
     expect((await list([])).assistants).toEqual([]);
+  });
+
+  it('a token limited to some receptionists reads only its own roles and asks only for them (PANT-3388)', async () => {
+    const h = await settingsHome();
+    await h.add('team');
+    expect((await h.run(['assistants', 'set', 'ada', '--name', 'Ada'], person)).err).toBe('');
+    expect((await h.run(['roles', 'assign', 'team', '--audience', 'inside', '--default', 'ada'], person)).err).toBe('');
+
+    const services = {} as OperationServices;
+    const ctx = createOperationContext({ home: h.home, services, via: 'api', scopes: ['read', 'write'] });
+    const bound = bindOperations(operations, {
+      id: 'tok_studio',
+      scopes: ['read', 'write'],
+      receptionists: ['studio'],
+    });
+
+    const shown = (await bound.invoke(ctx, 'roles.show', {})) as { roles: { role: string }[] };
+    expect(shown.roles.map((r) => r.role)).toEqual(['studio']);
+    const listed = (await bound.invoke(ctx, 'assistants.list', {})) as {
+      assistants: { slug: string; roles: { role: string }[] }[];
+    };
+    // Another receptionist's assistants stay out, stored or not (PANT-3379).
+    expect(listed.assistants.map((a) => a.slug).sort()).toEqual(['studio']);
+    expect(listed.assistants.flatMap((a) => a.roles.map((r) => r.role))).toEqual(['studio']);
+    const compared = (await bound.invoke(ctx, 'assistants.compare', {})) as { roles: { role: string }[] };
+    expect(compared.roles.map((r) => r.role)).toEqual(['studio']);
+    await expect(bound.invoke(ctx, 'assistants.compare', { role: 'team' })).rejects.toThrow(/not a receptionist/);
+    await expect(
+      bound.invoke(ctx, 'roles.assign', { role: 'team', audience: 'inside', default_assistant: 'studio' }),
+    ).rejects.toThrow(ForbiddenOperationError);
   });
 });

@@ -1,6 +1,7 @@
 // The screens, one line each. A screen story replaces its placeholder by changing its own line only.
 import type { ComponentType, ReactNode } from 'react';
 import { Approvals } from '../screens/Approvals';
+import { AssistantsCompare } from '../screens/AssistantsCompare';
 import { CallsScreen } from '../screens/Calls';
 import { Characters } from '../screens/Characters';
 import { ContactCardScreen } from '../screens/ContactCard';
@@ -12,6 +13,7 @@ import { LinkedIn } from '../screens/LinkedIn';
 import { LivePanel } from '../screens/LivePanel';
 import { Meetings } from '../screens/Meetings';
 import { Messages } from '../screens/Messages';
+import { Roles } from '../screens/Roles';
 import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
 import { WaitingReplies } from '../screens/WaitingReplies';
@@ -45,6 +47,8 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/meetings', label: 'Meetings', screen: <Meetings />, bar: true },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/characters', pattern: '/characters/:id?', label: 'Characters', screen: <Characters /> },
+  { path: '/roles', label: 'Roles', screen: <Roles /> },
+  { path: '/assistants', label: 'Compare assistants', screen: <AssistantsCompare /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
   { path: '/interviews', label: 'Interviews', screen: <Interviews /> },
   {
