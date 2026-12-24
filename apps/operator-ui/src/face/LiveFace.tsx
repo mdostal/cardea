@@ -57,8 +57,9 @@ function frame(vrm: VRM, camera: THREE.PerspectiveCamera) {
   const head = at('head') ?? new THREE.Vector3(0, box.max.y - 0.1, 0);
   const hips = at('hips');
   const unit = Math.max(hips ? head.y - hips.y : (box.max.y - box.min.y) * 0.4, 0.2);
-  const top = Math.min(head.y + unit * 0.35, box.max.y + unit * 0.05);
-  const bottom = head.y - unit * 0.8;
+  // The top of the head (hair included) with a little room, and down to the middle of the chest.
+  const top = Math.min(box.max.y, head.y + unit * 0.7) + unit * 0.06;
+  const bottom = head.y - unit * 0.85;
   const centre = new THREE.Vector3(head.x, (top + bottom) / 2, head.z);
   const half = (top - bottom) / 2;
   const tan = Math.tan((FOV / 2) * DEG);
