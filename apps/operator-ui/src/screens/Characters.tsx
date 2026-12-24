@@ -384,8 +384,8 @@ function GiveCharacter({
         {side('New', next, 'none chosen')}
       </div>
       <p className="muted">
-        The new character applies to calls and meetings that start after the change is approved. One in progress
-        keeps the character it started with.
+        The new character applies to calls and meetings that start after the change is approved. One in progress keeps
+        the character it started with.
       </p>
       {problem && <p role="alert">{problem}</p>}
       {asked ? (

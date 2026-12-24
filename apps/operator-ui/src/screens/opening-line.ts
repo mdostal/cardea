@@ -12,7 +12,9 @@ const tidy = (name: string): string => name.replace(/\s+/g, ' ').trim().toLowerC
 /** The opening line from the `meetings.opening_line` setting, said by `name` for `answersFor`. */
 export function openingLine(setting: unknown, name: string, answersFor: string): string {
   const template = typeof setting === 'string' && setting !== 'default' ? setting : DEFAULT_MEETING_OPENING_LINE;
-  return (template === DEFAULT_MEETING_OPENING_LINE && tidy(name) === tidy(answersFor) ? NAMELESS_OPENING_LINE : template)
+  return (
+    template === DEFAULT_MEETING_OPENING_LINE && tidy(name) === tidy(answersFor) ? NAMELESS_OPENING_LINE : template
+  )
     .replaceAll('{name}', name)
     .replaceAll('{receptionistName}', name)
     .replaceAll('{answers_for}', answersFor)

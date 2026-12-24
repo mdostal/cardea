@@ -1,8 +1,8 @@
 // The opening line the Characters preview shows is the one the receptionist says (PANT-3380).
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_MEETING_OPENING_LINE as SERVER_DEFAULT,
   renderOpeningLine,
+  DEFAULT_MEETING_OPENING_LINE as SERVER_DEFAULT,
 } from '../../../receptionist/src/meetings/behaviour/lines.ts';
 import { DEFAULT_MEETING_OPENING_LINE, openingLine } from '../../src/screens/opening-line';
 
