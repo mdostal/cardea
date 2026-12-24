@@ -15,7 +15,7 @@ export const STORAGE_ADAPTER_CHOICES = ['storage.local', 'storage.folder'] as co
 export const STORAGE_STEP: CoreWizardStep = {
   id: STORAGE_STEP_ID,
   title: 'Where your data is kept',
-  help: 'The receptionist’s working files always stay on this machine. Choose where backups, exports and recordings are kept.',
+  help: 'This is for backups, exports and recordings. The files in daily use always stay on this machine.',
   fields: [
     {
       name: STORAGE_ADAPTER_KEY,
@@ -31,7 +31,7 @@ export const STORAGE_STEP: CoreWizardStep = {
 export const STORAGE_FOLDER_STEP: CoreWizardStep = {
   id: STORAGE_FOLDER_STEP_ID,
   title: 'Folder for backups and recordings',
-  help: 'Enter an absolute path to a folder or mounted disk. Live SQLite databases stay on this machine.',
+  help: 'Type the full path, for example a folder on a backup drive. The files in daily use stay on this machine.',
   fields: [
     {
       name: STORAGE_FOLDER_KEY,
@@ -43,7 +43,7 @@ export const STORAGE_FOLDER_STEP: CoreWizardStep = {
   check(answers) {
     const raw = answers[STORAGE_FOLDER_KEY];
     if (typeof raw !== 'string' || !isAbsolute(raw.trim())) {
-      return `${STORAGE_FOLDER_KEY} must be an absolute folder path.`;
+      return `${STORAGE_FOLDER_KEY} must be a full folder path, starting with /.`;
     }
     if (raw.includes('\0')) {
       return `${STORAGE_FOLDER_KEY} must not contain NUL bytes.`;

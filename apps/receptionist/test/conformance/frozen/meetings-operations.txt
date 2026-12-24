@@ -2171,7 +2171,7 @@
     "surfaces": {
       "cli": true,
       "api": true,
-      "mcp": false
+      "mcp": true
     },
     "scopes": [
       "write"

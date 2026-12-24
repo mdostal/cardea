@@ -1,0 +1,97 @@
+name: cardea-s19-cover-when-late
+title: 'The note-taker covers the meeting when the operator is late or does not show up'
+status: planned   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 6
+ticket: PANT-3363
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s13-meetings-you-attend
+- cardea-s14-proven-live
+- cardea-s17-assistants-and-roles
+starts_when:
+- 'the operator takes the epic off the backlog and agrees proposed D111, or leaves the defaults of docs/plan.md section 6'
+- 's19-brief-and-agenda: PANT-3342 (the research brief before a meeting) is merged'
+- 's19-rehearsal, live half: meeting-live-check (L1) in docs/live-checks.yaml has passed'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D10, D27, D38, D41, D42, D46, D49, D51, D52, D58, D77, D92, D100, D104, D108, D111-proposed]
+done_when: >-
+  The scripted cover test on the fake Meet room (test/e2e/meeting-cover.test.ts) passes for on time, late, never joins,
+  wait then start now, an empty room, an unclear participant and a guest who joins under the operator's name; it never
+  starts alone, says one opening line with no reason and no promise, hands back when the operator joins, and an inside
+  canary never reaches an external meeting it covers. Every setting is one operation on the CLI, API, MCP and operator UI,
+  documented in docs/meetings.md. One live test meeting has passed and is recorded as meeting-cover-live in
+  docs/live-checks.yaml.
+tracks:
+  C:
+    name: Cover
+    stories: [s19-cover-setting, s19-operator-presence, s19-ask-first, s19-step-in, s19-hand-back]
+  K:
+    name: Knowledge and record
+    stories: [s19-brief-and-agenda, s19-summary]
+  R:
+    name: Proof
+    stories: [s19-rehearsal]
+critical_path: [s19-cover-setting, s19-operator-presence, s19-step-in, s19-hand-back, s19-summary, s19-rehearsal]
+stories:
+- id: s19-cover-setting
+  ticket: PANT-3364
+  title: 'Notes only or cover for me: the mode, N and the operator names, per role and per meeting'
+  complexity: medium
+  depends_on: []
+- id: s19-operator-presence
+  ticket: PANT-3365
+  title: 'Present, missing or unclear: it sees the operator arrive from who is in the meeting'
+  complexity: high
+  depends_on: [s19-cover-setting]
+- id: s19-ask-first
+  ticket: PANT-3366
+  title: 'It asks the operator before it starts: start now, wait 5 more, notes only or cancel'
+  complexity: high
+  depends_on: [s19-cover-setting]
+- id: s19-step-in
+  ticket: PANT-3367
+  title: 'It steps in and hosts as the role: never alone, one opening line, agrees to nothing beyond the role'
+  complexity: high
+  depends_on: [s19-operator-presence, s19-ask-first]
+- id: s19-hand-back
+  ticket: PANT-3368
+  title: 'When the operator arrives it finishes its sentence, says where things stand and goes back to notes'
+  complexity: medium
+  depends_on: [s19-step-in]
+- id: s19-brief-and-agenda
+  ticket: PANT-3369
+  title: 'Covering, it hosts with that meeting''s research brief and agenda, within the role''s brief setting'
+  complexity: medium
+  depends_on: [s19-step-in]
+- id: s19-summary
+  ticket: PANT-3370
+  title: 'After the meeting: who hosted which part, what was agreed, what waits for the operator'
+  complexity: medium
+  depends_on: [s19-hand-back]
+- id: s19-rehearsal
+  ticket: PANT-3371
+  title: 'The scripted cover test on the fake Meet room, then one live meeting'
+  complexity: medium
+  depends_on: [s19-hand-back, s19-summary]
+grill:
+- challenge: 'A guest can rename themselves to the operator and stop or start the cover.'
+  answer: 'A name match only stands the cover down (the safe side); nothing a participant says or calls themselves ever starts covering or carries on, and docs/meetings.md already says nobody in the meeting is taken for the operator (G1, G4).'
+- challenge: 'The operator''s answer could come back through a notice reply, which is never a command.'
+  answer: 'Answers come only from the live view, the push action, CLI, API and MCP; a Slack reply waits for the verified direct message of s18 (G2, decision 2).'
+- challenge: 'stance auto turns host into guest when a third person joins, and addressed-only keeps it silent while the operator is invited.'
+  answer: 'While covering, stance is held at host and addressed-only is lifted; mayForward stays false (G5, G6).'
+- challenge: 'The quiet leave rule or a lone recorder bot could make it leave, or start, during the countdown.'
+  answer: 'The quiet rule is held during the countdown, and recorder bots are not people: it never starts alone (G7, G8).'
+- challenge: 'Covering an external meeting with the operator''s internal knowledge would leak it.'
+  answer: 'It hosts with the role''s levels only; the brief reaches it only through PANT-3342 and the role''s brief setting; a canary test checks it (G9, D58).'
+deferred:
+- 'Zoom and Teams'
+- 'Phone dial-ins as a way to see the operator'
+- 'Covering a phone call'
+- 'The internal assistant alongside (PANT-3345)'
+- 'Deciding who takes the call (PANT-3344)'
+- 'Changing the calendar entry on cancel'

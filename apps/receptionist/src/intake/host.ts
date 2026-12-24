@@ -2,7 +2,7 @@
 // monitor, recording and events as any conversation; none of the receptionist's own business: no
 // forwarding, booking, knowledge, caller memory or background brain, and nothing of its settings in the
 // rules. Speech-to-speech is refused, because there no code stands between the voice and the model.
-import type { ContactRef, ConversationLimits, Turn } from '@cardea/conversation';
+import type { ContactRef, ConversationLimits, ScriptedLines, TrustedRules, Turn } from '@cardea/conversation';
 import { LlmError } from '@cardea/conversation';
 import { createCallHost } from '../calls/host.js';
 import type { ConversationHostDeps, HostedConversation, HostMode, HostSessionInfo } from '../channels/host.js';
@@ -13,7 +13,11 @@ import { INTAKE_LIMITS, type IntakeSession } from './session.js';
 
 /** What the runtime hands the host for one interview. */
 export interface IntakeRun {
-  session: IntakeSession;
+  session: Pick<IntakeSession, 'mask' | 'opening' | 'model' | 'handler'> & Partial<Pick<IntakeSession, 'waitingUntil'>>;
+  /** The rules, fixed lines and limits of another kind of interview (the setup chat, PANT-3394); the interview's own when left out. */
+  rules?: TrustedRules;
+  lines?: ScriptedLines;
+  limits?: ConversationLimits;
   /** In a meeting: what it is and what is kept, said before the opening. */
   announced?: string;
 }
@@ -44,15 +48,14 @@ export async function beginIntake(
   if (deps.intake === undefined) throw new Error('This way in does not run setup interviews.');
   const config = bare(await deps.loadConfig());
   const sessionId = deps.newId();
-  const limits: ConversationLimits = INTAKE_LIMITS;
-  const { session, announced } = await deps.intake({ name, sessionId, contact });
+  const run = await deps.intake({ name, sessionId, contact });
+  const { session, announced, limits = INTAKE_LIMITS, lines = INTAKE_LINES, rules = intakeRules() } = run;
   const recording = await deps.recording?.begin({
     sessionId,
     channelSessionRef,
     cover: (turn: Turn) => session.mask(turn),
   });
   const model = session.model(await deps.llm());
-  const rules = intakeRules();
   const info: HostSessionInfo = Object.freeze({
     sessionId,
     contact,
@@ -61,7 +64,7 @@ export async function beginIntake(
     config,
     neverSay: [],
     limits,
-    refusal: INTAKE_LINES.refusal,
+    refusal: lines.refusal,
   });
   const calls = createCallHost({
     engine: {
@@ -75,7 +78,7 @@ export async function beginIntake(
       // The model has no action here: code ends the interview, and nothing else can be done in one.
       gate: (action) => (action.type === 'end' ? action : null),
       monitor: deps.monitorFactory(info),
-      scriptedLines: INTAKE_LINES,
+      scriptedLines: lines,
       protectedTexts: [rules.text],
     },
     finish: {
@@ -93,7 +96,12 @@ export async function beginIntake(
     sessionId: live.sessionId,
     handler: recording ? recording.handler(handler) : handler,
     signal: live.signal,
-    tick: () => live.tick(),
+    // Asked to wait: silence is not counted, the duration limit is.
+    tick: () => {
+      if (session.waitingUntil?.() !== undefined) live.noteActivity?.();
+      return live.tick();
+    },
+    waitingUntil: () => session.waitingUntil?.(),
     outcome: () => live.outcome(),
     noteInterrupted: (heard: string) => live.noteInterrupted?.(heard),
     noteActivity: () => live.noteActivity?.(),

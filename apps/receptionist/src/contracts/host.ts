@@ -7,6 +7,11 @@ export interface Offer {
   monthlyUsd: string;
 }
 export interface HostAdapter {
+  /**
+   * Checks the token can do `need` before anything is ordered or changed (and, to rent, that the account can pay).
+   * Throws `KeyProblem` naming the step to redo. Called before an approval is used up, so it can be retried.
+   */
+  check?(need: 'rent' | 'inspect' | 'release', token: Secret): Promise<void>;
   /** Every offer; the token only when the provider shows prices to an account. */
   list?(token?: Secret): Promise<Offer[]>;
   quote(region: string, token?: Secret, plan?: string): Promise<Offer>;
@@ -27,5 +32,16 @@ export class OrderNotPlaced extends Error {
     readonly tell?: string,
   ) {
     super(message);
+  }
+}
+
+/**
+ * The keys cannot do the operation, or the account cannot pay: nothing was ordered or changed (PANT-3392).
+ * `tell` names the step to redo, in Cardea's own words.
+ */
+export class KeyProblem extends OrderNotPlaced {
+  declare readonly tell: string;
+  constructor(message: string, tell: string) {
+    super(message, tell);
   }
 }

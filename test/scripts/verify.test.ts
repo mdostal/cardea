@@ -25,6 +25,7 @@ const STEPS = [
   'run acceptance:memory',
   'run acceptance:new-operator',
   'run acceptance:callers',
+  'run acceptance:agent',
   'run acceptance:inbound',
   'run acceptance:live',
   'run ui:e2e -w @cardea/operator-ui',

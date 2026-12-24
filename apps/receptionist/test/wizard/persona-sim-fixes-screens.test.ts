@@ -19,7 +19,7 @@ import {
   PUBLIC_ADDRESS_STEP,
   phoneIntentFrom,
 } from '../../src/wizard/steps/phone.js';
-import { RECORDING_REMINDER } from '../../src/wizard/steps/recording.js';
+import { MEETING_RECORDING_REMINDER, ONLY_TEXT_LINE, RECORDING_REMINDER } from '../../src/wizard/steps/recording.js';
 import { FORWARD_NUMBER_KEY, SCREENING_STEP, screeningBlock } from '../../src/wizard/steps/screening.js';
 import { stackHeader } from '../../src/wizard/steps/stack.js';
 import { BOOT_STEP, PLACE_STEP } from '../../src/wizard/steps/where.js';
@@ -83,7 +83,7 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
 
   it('f19, f14: the number screen is short, names no script field and says nothing is bought here', () => {
     expect(PHONE_NUMBER_STEP.help).not.toMatch(/phone\.buy|first_match|script|international form/);
-    expect(PHONE_NUMBER_STEP.help).toContain('nothing is bought until you pick one');
+    expect(PHONE_NUMBER_STEP.help).toContain('Nothing is bought until you pick one');
     expect(PHONE_NUMBER_STEP.help?.split('\n').length).toBeLessThanOrEqual(3);
   });
 
@@ -108,9 +108,9 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(BOOT_STEP.help).not.toMatch(/systemd|launchd|Dockerfile/);
   });
 
-  it('f25, f32: skipping where it runs says the receptionist has no model until one is chosen', () => {
-    const help = SETUP_CHOICES.find((choice) => choice.id === 'where')?.help ?? '';
-    expect(flat(help)).toContain('has no model, so it cannot talk with callers');
+  it('f25, f32: the model section says that without a model there is nobody to talk to', () => {
+    const help = SETUP_CHOICES.find((choice) => choice.id === 'model')?.help ?? '';
+    expect(flat(help)).toContain('Without one they cannot talk.');
   });
 
   it('f42, f26, f13: the call screen fills in the default, says what "at once" counts and has no "Auth Token"', () => {
@@ -163,6 +163,9 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
 
   it('f19: the recording screen starts with what is recorded and keeps consent', () => {
     expect(RECORDING_REMINDER.split('\n')[0]).toContain('Whether the sound of phone calls is recorded');
+    // PANT-3400: the install says plainly that only text is kept, and that audio is a choice.
+    expect(RECORDING_REMINDER.split('\n')[1]).toBe(ONLY_TEXT_LINE);
+    expect(MEETING_RECORDING_REMINDER.split('\n')[0]).toBe(ONLY_TEXT_LINE);
     expect(RECORDING_REMINDER).toMatch(/Consent:/);
   });
 
@@ -183,8 +186,8 @@ describe('persona simulation fixes: screens and copy (PANT-2746)', () => {
     expect(calendarForBooking({}, ['booking.calcom'])).toBeUndefined();
   });
 
-  it('f44: the name screen says what the one-line purpose is for', () => {
-    expect(flat(IDENTITY_STEP.help)).toContain('Callers do not hear it.');
+  it('f44: the one-line purpose is not asked; the roles say what each one is for', () => {
+    expect(IDENTITY_STEP.fields.find((field) => field.name === 'blurb')?.silent).toBe(true);
   });
 
   it('f46: the public address screen says what to move to when calls must never be missed', () => {
@@ -247,7 +250,7 @@ describe('PANT-3166 first setup', () => {
     expect(stepOf(custom, 'llm.google.model')?.fields[0]?.silent).toBeUndefined();
     expect(stepOf(answers, 'screening')?.fields.some((f) => f.name === 'brain.model')).toBe(false);
     expect(stepOf(custom, 'screening')?.fields.find((f) => f.name === 'brain.model')?.label).toBe(
-      'Background model name',
+      'Name of the second model (optional)',
     );
   });
 });

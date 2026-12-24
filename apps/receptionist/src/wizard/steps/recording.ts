@@ -18,27 +18,31 @@ export const MEETING_RECORD_AUDIO_KEY = 'meetings.record_audio';
 /** Shown on the review page when meetings are set up with a joiner that cannot record audio. */
 export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: not asked (the meeting joiner cannot record audio; transcript only).`;
 
+/** Said on both recording questions (PANT-3400): without audio, Cardea keeps text and nothing else. */
+export const ONLY_TEXT_LINE =
+  'Only text is kept unless you choose to record: the transcript and the notes of each call. Keeping audio is your choice.';
+
 /** The consent and retention reminder, shown with the question. */
 // The decision first, then patient and client data, then the details (PANT-2746, f30: seven of thirty
 // simulated personas skimmed past the legal text; f41: five hesitated over patient data).
 export const RECORDING_REMINDER = [
   'Whether the sound of phone calls is recorded. A written transcript is kept either way.',
+  // PANT-3400: plainly, what is kept without a recording.
+  ONLY_TEXT_LINE,
   `When audio is recorded, callers hear: "${RECORDING_ANNOUNCEMENT}"`,
-  'Patient or client details: recordings and transcripts can hold them. If your work has rules on',
-  'such records, choose do not record unless they allow it.',
-  'Retention: transcripts stay on this machine and recordings in your own phone carrier account,',
-  'until you delete them.',
-  'Consent: some places require that callers agree to a recording, not only hear about it; check',
-  'the rules where you and your callers are.',
+  'Patient or client details: a recording can hold them. If your work has rules on that, do not record unless they allow it.',
+  'Where it stays: the transcript on this machine, the recording in your own phone company account. You can delete both.',
+  'Consent: in some places callers must agree to a recording first. Check the rules where you and your callers are.',
   RECORDING_PATHS_TEXT,
-  'Changing this later needs your confirmation and is logged.',
+  'Changing this later needs your OK.',
 ].join('\n');
 
 /** Shown with the meeting audio recording question when the joiner can record. */
 export const MEETING_RECORDING_REMINDER = [
-  `When meeting audio is recorded, participants hear: "${MEETING_AUDIO_LINE}"`,
-  'Consent: check the rules where you and the participants are before turning meeting audio on.',
-  'Changing this later is a protected change: it needs your confirmation and is audited.',
+  ONLY_TEXT_LINE,
+  `When a meeting is recorded, everyone in it hears: "${MEETING_AUDIO_LINE}"`,
+  'Consent: check the rules where you and the others are before you turn this on.',
+  'Changing this later needs your OK.',
 ].join('\n');
 
 export const MEETING_RECORDING_STEP: CoreWizardStep = {
