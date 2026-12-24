@@ -1,6 +1,7 @@
 // PANT-3359 (D108): a mixed role on real calls. The pick is made before the first word and stays for the call;
 // whichever assistant answers, the role decides what is known, so an assistant that also holds another role
-// never brings that role's knowledge. The call record keeps the pick. Invented text only.
+// never brings that role's knowledge. The call record keeps the pick. PANT-3386: the assistants of a mix may
+// differ in voice, and each call greets as the one it is recorded with. Invented text only.
 import { firstNumberLimits, type KnowledgeNodeInput } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createSqliteGraphStorage } from '../../src/adapters/memory/builtin/index.js';
@@ -141,5 +142,60 @@ describe('a mixed role on calls (PANT-3359)', () => {
       await stores.closeAll();
       await system.close();
     }
+  });
+  it('greets each call as the assistant it is recorded with, when the mix differs in voice (PANT-3386)', async () => {
+    const h = await settingsHome();
+    const { operatorSegments: _segments, ...screening } = baseInput();
+    await h.storeRuleBlock('studio', 'screening', { version: 1, ...screening });
+    await ok(h, ['assistants', 'set', 'ada', '--name', 'Ada', '--voice-provider', 'openai', '--voice', 'alloy']);
+    await ok(h, ['assistants', 'set', 'bo', '--name', 'Bo', '--voice-provider', 'openai', '--voice', 'coral']);
+    await ok(h, [
+      ...['roles', 'assign', 'studio', '--audience', 'outside', '--default', 'ada', '--allow', 'bo'],
+      ...['--pick', 'mix', '--weight', 'ada=1', '--weight', 'bo=1'],
+    ]);
+    await ok(h, ['settings', 'set', 'studio', 'recording.audio_default', 'false']);
+
+    const llm = recordingModel([say('Thank you, I will pass that on.')]);
+    const opened = h.mechanism.open(h.home);
+    onCleanup(() => opened.close());
+    const runtime = await openReceptionistRuntime({
+      home: h.home,
+      slug: slug('studio'),
+      runtime: opened,
+      registry: h.mechanism.registry,
+      settings: storedSettings,
+      path: { channelId: 'channel.console', runtimeId: 'test', runtimeAudioRecording: false },
+      limits: firstNumberLimits,
+      llm,
+    });
+    onCleanup(() => runtime.close());
+
+    const system = await openSystemStore(h.home);
+    const stores = new ReceptionistStores(h.home, system);
+    onCleanup(async () => {
+      await stores.closeAll();
+      await system.close();
+    });
+    const store = await stores.get(slug('studio'));
+    const greeted = new Set<string>();
+    for (let i = 0; i < 12; i += 1) {
+      const contact = consoleContact(runtime.salt, `caller-v${i}`);
+      // The pick is made before the first line, and asking again for the same caller gives the same one.
+      const picked = await runtime.assistantFor({ contactId: contact.contactId });
+      expect((await runtime.screening({ contactId: contact.contactId })).assistantPick?.assistant).toBe(picked);
+      const live = await runtime.host.begin({ channelSessionRef: `voice-${i}`, contact });
+      const name = /this is (Ada|Bo)\b/.exec(live.openingLine ?? '')?.[1];
+      expect(name, live.openingLine).toBeDefined();
+      if (name === undefined) continue;
+      greeted.add(name);
+      expect(picked).toBe(name.toLowerCase());
+      await live.finish({ how: 'hangup' } as never);
+      const rows = await store.all<{ assistant: string; assistant_from: string }>(
+        'select assistant, assistant_from from calls where contact_id = ?',
+        [contact.contactId],
+      );
+      expect(rows).toEqual([{ assistant: name.toLowerCase(), assistant_from: 'mix' }]);
+    }
+    expect([...greeted].sort()).toEqual(['Ada', 'Bo']);
   });
 });
