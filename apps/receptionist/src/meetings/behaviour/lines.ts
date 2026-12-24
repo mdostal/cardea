@@ -49,7 +49,8 @@ export function renderOpeningLine(template: string, names: MeetingNames): string
 export const MEETING_AUDIO_LINE =
   'The audio of this meeting is being recorded, and I take notes. Say "stop recording" and both stop.';
 
-function keptLine({ notes, audio }: Kept): string {
+/** The recording notice: what is kept, and how to stop it. Said as it is after any opening, a cover one too. */
+export function meetingRecordingNotice({ notes, audio }: Kept): string {
   if (audio) {
     return MEETING_AUDIO_LINE;
   }
@@ -66,7 +67,7 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
     names.openingLine !== undefined
       ? renderOpeningLine(names.openingLine, names)
       : renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names);
-  return `${intro} ${keptLine(kept)}`;
+  return `${intro} ${meetingRecordingNotice(kept)}`;
 }
 
 /**

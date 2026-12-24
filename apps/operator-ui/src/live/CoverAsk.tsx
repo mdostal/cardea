@@ -24,6 +24,7 @@ const STOPPED: Record<string, string> = {
   notes_only: 'Taking notes only, as you asked.',
   said_wait: 'Taking notes only: you said to wait for you.',
   cancel: 'It told the meeting you cannot make it, and left.',
+  room_stop: 'Taking notes only: somebody in the meeting asked it to stop hosting.',
 };
 
 /** "10:05" in the browser's own time. */

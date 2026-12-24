@@ -673,12 +673,21 @@ export type MeetingKnockEvent = z.infer<typeof MeetingKnockEventSchema>;
 /**
  * Cover for me, ask first (s19-ask-first): where the assistant stands before it stands in for a late
  * operator. `asked` is the ask (people waiting, when it starts, the answers it takes); `reply` an
- * operator's answer or word ahead of time; `started` it stands in; `stopped` notes only, or it left.
+ * operator's answer or word ahead of time; `started` it stands in; `stopped` notes only, or it left; `room_stop`
+ * is somebody in the room asking it to stop hosting (s19-step-in).
  * Numbers and enums only: the meeting's title is the operator's own listing, never on this event.
  */
 export const COVER_EVENT_STEPS = ['asked', 'reply', 'started', 'stopped'] as const;
 export const COVER_EVENT_ANSWERS = ['start_now', 'wait_5', 'notes_only', 'cancel', 'late', 'wait'] as const;
-export const COVER_EVENT_WHYS = ['no_answer', 'start_now', 'said_late', 'notes_only', 'said_wait', 'cancel'] as const;
+export const COVER_EVENT_WHYS = [
+  'no_answer',
+  'start_now',
+  'said_late',
+  'notes_only',
+  'said_wait',
+  'cancel',
+  'room_stop',
+] as const;
 export const MeetingCoverEventSchema = z.strictObject({
   seq: z.number().int().positive(),
   scopeId: eventId(),
