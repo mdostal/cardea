@@ -16,6 +16,8 @@
 // - The operator's own tile counts as allowed only by their Meet name (s19 operator names), when that is
 //   set; otherwise they allow like anyone.
 
+import type { MeetingRoomAllowChange } from '../../../contracts/meeting.js';
+
 /** A participant tile as the page reads it: Meet's participant id and the name it shows. */
 export interface RoomTile {
   id: string;
@@ -24,15 +26,8 @@ export interface RoomTile {
   self?: boolean;
 }
 
-export const ROOM_ALLOW_BY = ['chat', 'voice', 'left'] as const;
-export type RoomAllowBy = (typeof ROOM_ALLOW_BY)[number];
-
 /** One change of the allowed list; `name` is the name Meet showed, untrusted. */
-export interface RoomAllowChange {
-  kind: 'allowed' | 'stopped';
-  by: RoomAllowBy;
-  name: string;
-}
+export type RoomAllowChange = MeetingRoomAllowChange;
 
 /** The one allow phrase, as `phraseWords` writes it. */
 export const ROOM_ALLOW_PHRASE = 'show my video';

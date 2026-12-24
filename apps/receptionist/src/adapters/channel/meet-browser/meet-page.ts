@@ -906,6 +906,13 @@ interface MeetWindow {
   lastId?: number;
 }
 
+/** The part of a DOM element that reading a participant tile needs. */
+interface TileElement extends CaptionElement {
+  parentElement: TileElement | null;
+  closest(selector: string): TileElement | null;
+  querySelectorAll(selector: string): ArrayLike<TileElement>;
+}
+
 /** The part of a DOM element that finding a tile needs. */
 interface Tile {
   querySelector(selector: string): unknown;
@@ -968,9 +975,30 @@ export function snapshot() {
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
   const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
+  // Who is in the meeting by participant id and the one name each tile shows (s20-guest-allow), read as
+  // the room picture reads them. A tile with no id or not exactly one name is left out: it is never allowed.
+  const tiles: { id: string; name: string }[] = [];
+  for (const tile of Array.from(document.querySelectorAll('[data-participant-id]')) as unknown as TileElement[]) {
+    if (tile.closest('[role="list"]') || tile.parentElement?.closest('[data-participant-id]')) continue;
+    const own = 'button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]';
+    if (tile.getAttribute('data-self') === 'true' || tile.querySelector(own)) continue;
+    const labels = new Set<string>();
+    for (const label of Array.from(tile.querySelectorAll('[data-participant-name], [data-self-name]'))) {
+      const text = (label.textContent ?? '').trim();
+      if (text) labels.add(text.slice(0, 120));
+    }
+    for (const more of Array.from(tile.querySelectorAll('button[aria-label^="More options for "]'))) {
+      const text = (more.getAttribute('aria-label') ?? '').slice('More options for '.length).trim();
+      if (text) labels.add(text.slice(0, 120));
+    }
+    const id = (tile.getAttribute('data-participant-id') ?? '').trim().slice(0, 256);
+    const name = labels.size === 1 ? [...labels][0] : undefined;
+    if (id && name) tiles.push({ id, name });
+  }
   return {
     ...(unreadable ? { unreadable: true } : {}),
     captions,
+    tiles,
     captionsOn,
     othersSpeaking,
     count: Number(count) || (complete ? roster.length : undefined),
