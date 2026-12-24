@@ -294,7 +294,21 @@ export function deskBacklogReport(
 ): Promise<DeskBacklogReport> {
   const start = Date.parse(`${day}T00:00:00.000Z`);
   if (!Number.isFinite(start) || iso(start).slice(0, 10) !== day) throw new RangeError(`not a UTC date: ${day}`);
-  const cutoff = start + DAY_MS;
+  return deskBacklogWindow(home, day, start, start + DAY_MS, options);
+}
+
+/**
+ * The same report over any window [start, cutoff) that `day` names: the operator's daily brief reports
+ * a local day, 23 to 25 hours long (PANT-3340), from this one report rather than a second one.
+ */
+export function deskBacklogWindow(
+  home: HomePath,
+  day: string,
+  start: number,
+  cutoff: number,
+  options: DeskBacklogFilter & { cursor?: string | undefined; limit?: number | undefined } = {},
+): Promise<DeskBacklogReport> {
+  if (!Number.isFinite(start) || !Number.isFinite(cutoff) || cutoff <= start) throw new RangeError('not a window');
   const after = options.cursor === undefined ? undefined : decodeDeskCursor(options.cursor);
   return withDeskRegistry(home, async (store) => {
     const totals: DeskBacklogTotals = {
