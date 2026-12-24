@@ -340,6 +340,9 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
     async recording() {
       throw new OperationError('no_audio', 'The demo calls have no recordings.', 404);
     },
+    async liveCamera() {
+      return null;
+    },
     async call<N extends OperationName>(
       name: N,
       input: OperationInput<N>,

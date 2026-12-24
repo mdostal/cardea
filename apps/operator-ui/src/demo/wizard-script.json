@@ -624,7 +624,8 @@
        "choices": [
         "incoming-calls",
         "full",
-        "internal-call-centre"
+        "internal-call-centre",
+        "cautious-screener"
        ],
        "default": "incoming-calls",
        "options": [
@@ -642,6 +643,11 @@
          "value": "internal-call-centre",
          "label": "Answer for a team",
          "about": "Answers for a team from its own records; setup then asks which memory to use."
+        },
+        {
+         "value": "cautious-screener",
+         "label": "Screen suspected scams",
+         "about": "Takes what the desk suspects, asks one careful question and waits for your own check."
         }
        ]
       }
