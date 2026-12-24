@@ -356,3 +356,6 @@ tickets:
   PANT-3358:
     kind: fix
     why: "Renting at OVH in setup is a walkthrough with links, takes the three keys of OVH's own key page, and checks them and the payment method before ordering; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts."
+  PANT-3392:
+    kind: fix
+    why: "Before an OVH order the key's rights are read from OVH and each missing one named, a wrong key is told from an expired one, the checks run before the approval is used up so the same approval works once fixed, and the signature matches python-ovh's test vectors; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts and apps/receptionist/test/settings/where-own-server.test.ts."
