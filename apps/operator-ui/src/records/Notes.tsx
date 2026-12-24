@@ -2,7 +2,14 @@
 // topics, and the action items with who owns each. Every line is model-written from caller words, so it
 // arrives under `untrusted` and is shown as text only.
 import { useEffect, useState } from 'react';
-import { type CallNotesOwner, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
+import { OperationError } from '../api/client';
+import {
+  type CallNotesKind,
+  type CallNotesOwner,
+  type OperationOutput,
+  type Untrusted,
+  untrustedAt,
+} from '../api/operations';
 import { useServices } from '../app/services';
 import { UntrustedText } from '../components/UntrustedText';
 
@@ -15,9 +22,13 @@ const OWNERS: Record<Exclude<CallNotesOwner, 'someone'>, string> = {
   unassigned: 'Nobody yet',
 };
 
-export function NotesPanel({ slug, id }: { slug: string; id: string }) {
+const KINDS: Record<CallNotesKind, string> = { request: 'Asked for', complaint: 'Complaint', agreed: 'Agreed' };
+
+export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: string; title?: string }) {
   const { client } = useServices();
   const [result, setResult] = useState<Result>();
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -45,9 +56,27 @@ export function NotesPanel({ slug, id }: { slug: string; id: string }) {
   };
   const topics = data.topics ?? [];
   const actions = data.actions ?? [];
+
+  // Sends the action items on through the dispatch webhook, where a pipeline can make tickets of them.
+  async function send() {
+    setSending(true);
+    setSent(null);
+    try {
+      const response = await client.call('calls.actions.send', { slug, id });
+      if (response.kind === 'done') {
+        const { sent: count, to } = response.data;
+        setSent(`Sent ${count} action ${count === 1 ? 'item' : 'items'} to ${to}.`);
+      }
+    } catch (err) {
+      // The service's own message says what is missing, for example a dispatch webhook.
+      setSent(err instanceof OperationError && err.message ? err.message : 'The action items could not be sent.');
+    } finally {
+      setSending(false);
+    }
+  }
   return (
     <section aria-label="Call notes">
-      <h2>Notes</h2>
+      <h2>{title}</h2>
       {data.state === 'waiting' ? <p>Writing notes. They appear here in a minute or two.</p> : null}
       {data.state === 'failed' ? <p>Notes could not be written. Check the model with cardea doctor.</p> : null}
       {data.state === 'written' ? (
@@ -72,16 +101,34 @@ export function NotesPanel({ slug, id }: { slug: string; id: string }) {
             <ul aria-label="Action items">
               {actions.map((action, a) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: as above.
-                <li key={a} data-owner={action.owner}>
+                <li key={a} data-owner={action.owner} data-kind={action.kind ?? 'agreed'}>
+                  <span className="small">{KINDS[action.kind ?? 'agreed']}:</span>{' '}
                   {text(`actions[${a}].text`, 'Action item')}{' '}
                   <span className="small muted">
                     Owner:{' '}
                     {action.owner === 'someone' ? text(`actions[${a}].owner_name`, 'Owner') : OWNERS[action.owner]}
+                    {action.from === 'circleback' ? ' · found by Circleback only' : null}
                   </span>
+                  {untrustedAt(untrusted, `actions[${a}].words`)?.text ? (
+                    <blockquote className="small">
+                      {text(`actions[${a}].words`, 'Their words')}
+                      {untrustedAt(untrusted, `actions[${a}].said_by`)?.text ? (
+                        <> ({text(`actions[${a}].said_by`, 'Said by')})</>
+                      ) : null}
+                    </blockquote>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
+          {actions.length > 0 ? (
+            <p>
+              <button type="button" onClick={send} disabled={sending}>
+                {sending ? 'Sending…' : 'Send to dispatch'}
+              </button>{' '}
+              {sent ? <span role="status">{sent}</span> : null}
+            </p>
+          ) : null}
         </>
       ) : null}
     </section>

@@ -4,7 +4,8 @@
 // - `approval`: an approval became pending (the approvals store tells the hook);
 // - `handover`: a live conversation asks for the operator (live-handover.ts sends it, urgent);
 // - `booking`: a conversation booked a slot; sent when the conversation ends, with its call id;
-// - `message`: a conversation ended with a message taken.
+// - `message`: a conversation ended with a message taken;
+// - `notes`: a call's notes and action items were written, with its call id (PANT-3400).
 //
 // The body is `{kind, id}` and nothing else (D77, D92); the click opens the screen for the kind with
 // the item selected, and that screen reads the rest with the session's own token. A push is never

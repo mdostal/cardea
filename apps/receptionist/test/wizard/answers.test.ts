@@ -73,7 +73,7 @@ describe('R0.16 answers file (B6.4)', () => {
       loadAnswersFile(writeAnswers(dir, ['slug: studio', 'recording:', '  audio_default: true']), testRegistry()),
     );
     expect(noBrand.field).toBe('brand');
-    expect(noBrand.message).toContain('brand is required (Name callers hear)');
+    expect(noBrand.message).toContain('brand is required (Business or personal name)');
 
     // An empty answer is no answer.
     const emptyBrand = refusal(() =>

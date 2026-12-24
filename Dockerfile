@@ -50,6 +50,9 @@ COPY packages/conversation/tsconfig.json packages/conversation/
 COPY packages/conversation/src packages/conversation/src
 COPY apps/receptionist/tsconfig.json apps/receptionist/
 COPY apps/receptionist/src apps/receptionist/src
+# The guides for AI agents, which the build copies into the application (scripts/copy-assets.mjs).
+COPY AGENTS.md llms.txt ./
+COPY skills skills
 # The engine and the application. The operator UI is not built: the operator listener does not serve
 # it yet, and its build reads the brand files under .pHive, which never enter the build context.
 RUN npm run build --workspace @cardea/conversation --workspace @cardea/receptionist

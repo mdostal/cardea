@@ -21,9 +21,8 @@ const seams = pack.seams;
 
 const { setPrivateUmask } = await import('../home/guards.js');
 const { startMcpStdio } = await import('../control/mcp/stdio.js');
-const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenVoice, cliOpenTalk, cliOpenTry } = await import(
-  './services.js'
-);
+const { cliWiring, cliStartService, cliMcpServices, cliStartMemoryServer, cliOpenVoice, cliOpenTalk, cliOpenTry } =
+  await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal, createPrompter } = await import('./prompt.js');
@@ -61,17 +60,23 @@ const program = createProgram({
     return service;
   },
   startMcp: async (home, scope) => {
+    const mcp = cliMcpServices(home, process.env, seams, (line) => void process.stderr.write(`${line}\n`));
     const result = await startMcpStdio({
       home,
       ops: operations,
-      services,
+      services: mcp.services,
       scope,
       stderr: (text) => void process.stderr.write(text),
     });
     if (!result.ok) return result.exitCode;
     const stop = () => {
-      void result.close().finally(() => process.exit(0));
+      void result
+        .close()
+        .then(() => mcp.close())
+        .finally(() => process.exit(0));
     };
+    // A client that goes away closes the pipe; what this process holds open must not keep it alive.
+    process.stdin.once('end', stop);
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
     return 0;

@@ -27,6 +27,7 @@
     "acceptance:live": "bash scripts/live-acceptance",
     "acceptance:personas": "node --import tsx scripts/research/persona-sim/replay.mjs",
     "acceptance:callers": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/test-pack-start.test.ts -t acceptance:callers",
+    "acceptance:agent": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/agent-setup.test.ts -t acceptance:agent",
     "acceptance:inbound": "vitest run --maxWorkers=1 --disableConsoleIntercept apps/receptionist/test/e2e/inbound-desk.test.ts -t acceptance:inbound",
     "scan": "node scripts/scan.mjs",
     "safety:live": "vitest run --project application test/safety-run/live.test.ts",

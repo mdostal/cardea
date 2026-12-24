@@ -27,7 +27,7 @@ export interface ReviewCard {
 
 export interface ReviewProps {
   cards: readonly ReviewCard[];
-  /** The label of the apply action ("Create the receptionist", "Apply"). */
+  /** The label of the apply action ("Create", "Apply"). */
   label: string;
   /** Runs the existing operations that apply the answers; the last result is shown. */
   apply(confirm: Confirm): Promise<CallResult<{ next?: string }>>;
@@ -64,7 +64,7 @@ export function Review({ cards, label, apply, onBack, finished: finishedPage }: 
   return (
     <section className="review" aria-labelledby="review-title">
       <h2 id="review-title">Review</h2>
-      <p>What will be created or changed. Nothing is written before you apply.</p>
+      <p>Check this before anything is made. Go back to change something.</p>
       <section className="review-cards" aria-label="Changes">
         {cards.map((card) => (
           <section key={card.title} className="card review-card" aria-label={card.title}>

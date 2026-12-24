@@ -200,8 +200,7 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
-      // Assistants and roles (PANT-3333) are on the CLI, API and MCP; setup is the only screen that shows them yet.
-      'assistants.list',
+      // Assistants and roles (PANT-3333) are on the CLI, API and MCP; the Characters screen only lists them.
       'assistants.remove',
       'assistants.set',
       'booking.reschedule',
@@ -219,7 +218,6 @@ describe('a browser signed in with a pairing code', () => {
       'character.import',
       'character.refresh',
       'character.remove',
-      'character.show',
       'character.validate',
       'contacts.add',
       'contacts.find',
@@ -339,6 +337,7 @@ describe('a browser signed in with a pairing code', () => {
       'settings.rules.show',
       'setup.apply',
       'setup.chrome',
+      'setup.overview',
       'status.get',
       'storage.backup',
       'storage.backups',

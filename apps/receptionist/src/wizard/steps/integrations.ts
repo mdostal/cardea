@@ -1,6 +1,6 @@
 // The Integrations section as one checklist (PANT-3161, walkthrough finding #1): which integrations to
 // connect, one box each, and only the ticked ones open their pickers. The less common ones sit under
-// "More integrations", closed by default. An integration left unticked is not asked about, so setup
+// "More tools", closed by default. An integration left unticked is not asked about, so setup
 // leaves it without an adapter, as "none" did before.
 import type { Answers } from '@cardea/conversation';
 import { choiceWords } from '../choice-words.js';
@@ -11,7 +11,7 @@ export const INTEGRATIONS_STEP_ID = 'integrations_connect';
 export const MORE_INTEGRATIONS_STEP_ID = 'integrations_more';
 export const MORE_INTEGRATIONS_KEY = 'integrations.more';
 
-/** Whether an integration is listed first rather than under "More integrations". */
+/** Whether an integration is listed first rather than under "More tools". */
 export const isMainIntegration = (capability: string): boolean => MAIN_INTEGRATIONS.includes(capability);
 
 /** The checkbox of one integration. */
@@ -35,7 +35,7 @@ export function ticked(answers: Answers, capability: string): boolean {
   return own === undefined ? chosen : own === true;
 }
 
-/** Whether the "More integrations" screen is shown: ticked, or not answered and one of them chosen before. */
+/** Whether the "More tools" screen is shown: ticked, or not answered and one of them chosen before. */
 export function showsMore(answers: Answers, capabilities: readonly string[]): boolean {
   const more = capabilities.filter((capability) => !isMainIntegration(capability));
   if (more.length === 0) return false;
@@ -63,8 +63,8 @@ export function integrationsStep(capabilities: readonly string[], answers: Answe
   const more = capabilities.filter((capability) => !isMainIntegration(capability));
   return {
     id: INTEGRATIONS_STEP_ID,
-    title: 'What to connect',
-    help: 'Tick what you want to connect; only those are asked about next. Leave a box empty to skip it; you can connect it later in settings.',
+    title: 'What do you want to connect?',
+    help: 'Tick what you use. You are only asked about those. You can connect the rest later.',
     fields: [
       ...main.map((capability) => box(capability, answers)),
       ...(more.length === 0
@@ -72,7 +72,7 @@ export function integrationsStep(capabilities: readonly string[], answers: Answe
         : [
             {
               name: MORE_INTEGRATIONS_KEY,
-              label: 'More integrations',
+              label: 'More tools',
               help: `Also show: ${more.map((capability) => choiceWords(capability).name.toLowerCase()).join(', ')}.`,
               kind: 'boolean' as const,
               required: true,
@@ -85,12 +85,12 @@ export function integrationsStep(capabilities: readonly string[], answers: Answe
   };
 }
 
-/** The second screen, once "More integrations" is ticked: the less common ones, each a box. */
+/** The second screen, once "More tools" is ticked: the less common ones, each a box. */
 export function moreIntegrationsStep(capabilities: readonly string[], answers: Answers): CoreWizardStep {
   return {
     id: MORE_INTEGRATIONS_STEP_ID,
-    title: 'More integrations',
-    help: 'Tick what you want to connect; only those are asked about next.',
+    title: 'More tools',
+    help: 'Tick what you use. You are only asked about those.',
     fields: capabilities
       .filter((capability) => !isMainIntegration(capability))
       .map((capability) => box(capability, answers)),

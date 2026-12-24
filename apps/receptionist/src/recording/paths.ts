@@ -11,20 +11,20 @@
 export type RecordingPath = 'phone' | 'browser_voice' | 'terminal' | 'text' | 'meeting';
 
 export const RECORDING_PATH_STATEMENTS: Readonly<Record<RecordingPath, string>> = Object.freeze({
-  phone: 'Phone: audio can be recorded through the carrier.',
-  browser_voice: 'Browser voice: transcript only.',
-  terminal: 'Terminal: transcript only.',
-  text: 'Text channels: transcript only.',
-  meeting: 'Meetings: transcript only, unless audio is turned on for meetings and the way in can record it.',
+  phone: 'Phone: the sound can be recorded, by your phone company.',
+  browser_voice: 'Voice in the browser: written transcript only.',
+  terminal: 'Typing at the terminal: written transcript only.',
+  text: 'Text messages: written transcript only.',
+  meeting: 'Meetings: written transcript only, unless you turn on recording for meetings.',
 });
 
 /** The statements, in the order the wizard shows them. */
 export const RECORDING_PATHS_TEXT = [
-  'What is recorded, by how a caller reaches the receptionist:',
+  'What is kept:',
   ...(['phone', 'browser_voice', 'terminal', 'text', 'meeting'] as const).map(
     (path) => `- ${RECORDING_PATH_STATEMENTS[path]}`,
   ),
-  'A caller can ask for recording to stop and it stops; nobody on a call can start it or change this setting.',
+  'A caller can ask to stop the recording, and it stops. Nobody on a call can start it.',
 ].join('\n');
 
 /** The channels whose carrier can record audio. Every other channel is transcript only. */
