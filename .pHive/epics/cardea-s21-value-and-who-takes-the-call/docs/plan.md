@@ -139,13 +139,13 @@ After each call the scoring step reads the outcome (the dispatch outcome, the ju
 
 | Story | What the operator sees when it is done | Depends on |
 |---|---|---|
-| `s21-value-rating` | Each new booking and mail thread has a rating with reasons and sources in the operator UI; a self-rating paragraph changes nothing but a red-flag line | PANT-3324 |
-| `s21-value-policy` | The operator sets thresholds, per-kind rules, pairs per outcome and calendar limits on every surface; the assignment follows them through the path rules | `s21-value-rating`, PANT-3337 |
-| `s21-suggest-confirm` | Every assignment waits in the UI and as a notice; confirm, change or drop; an unconfirmed one leaves the booking as it was | `s21-value-policy` |
-| `s21-autonomy-ladder` | `assign_and_tell` and `assign`, raised only at the terminal, lowered anywhere, with a suggested raise after a clean record | `s21-suggest-confirm` |
-| `s21-crm-gigradar` | The `crm` capability with `none` and `gigradar`; GigRadar's suggestion is one capped source line | `s21-value-rating`; the GigRadar side (decision 5) |
-| `s21-value-feedback` | After calls, proposed policy changes with a replay count; a person accepts | `s21-value-policy` |
-| `s21-value-rehearsal` | The fixture set of the done-when runs in `scripts/verify` | `s21-value-policy`, `s21-suggest-confirm`, `s21-crm-gigradar` |
+| `s21-value-rating` (PANT-3402) | Each new booking and mail thread has a rating with reasons and sources in the operator UI; a self-rating paragraph changes nothing but a red-flag line | PANT-3324 |
+| `s21-value-policy` (PANT-3403) | The operator sets thresholds, per-kind rules, pairs per outcome and calendar limits on every surface; the assignment follows them through the path rules | `s21-value-rating`, PANT-3337 |
+| `s21-suggest-confirm` (PANT-3404) | Every assignment waits in the UI and as a notice; confirm, change or drop; an unconfirmed one leaves the booking as it was | `s21-value-policy` |
+| `s21-autonomy-ladder` (PANT-3405) | `assign_and_tell` and `assign`, raised only at the terminal, lowered anywhere, with a suggested raise after a clean record | `s21-suggest-confirm` |
+| `s21-crm-gigradar` (PANT-3406) | The `crm` capability with `none` and `gigradar`; GigRadar's suggestion is one capped source line | `s21-value-rating`; the GigRadar side (decision 5) |
+| `s21-value-feedback` (PANT-3407) | After calls, proposed policy changes with a replay count; a person accepts | `s21-value-policy` |
+| `s21-value-rehearsal` (PANT-3408) | The fixture set of the done-when runs in `scripts/verify` | `s21-value-policy`, `s21-suggest-confirm`, `s21-crm-gigradar` |
 
 Critical path: `s21-value-rating` → `s21-value-policy` → `s21-suggest-confirm` → `s21-value-rehearsal`. `s21-crm-gigradar` and `s21-value-feedback` run beside it.
 

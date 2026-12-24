@@ -10,7 +10,7 @@ depends_on:
 - s21-crm-gigradar
 wave: S21-W5
 action_id: S21-07
-ticket: TBD
+ticket: PANT-3408
 description: |
   WHAT. The fixture set of plan section 10 run end to end: rating, outcome, pair, reasons, confirmation.
   WHY. This is the epic's done-when.

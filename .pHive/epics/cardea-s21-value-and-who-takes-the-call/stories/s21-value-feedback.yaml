@@ -8,7 +8,7 @@ depends_on:
 - s21-value-policy
 wave: S21-W3
 action_id: S21-06
-ticket: TBD
+ticket: PANT-3407
 description: |
   WHAT. After each call the scoring step (D106) sets the outcome (dispatch outcome, judge score, the operator's "worth it: yes/no" mark) beside the rating it had, and proposes value policy changes when a pattern holds.
   WHY. The outcome of each call feeds back, as a proposed rule change a person accepts.

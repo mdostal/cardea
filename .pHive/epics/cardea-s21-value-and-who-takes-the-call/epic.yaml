@@ -36,30 +36,37 @@ tracks:
 critical_path: [s21-value-rating, s21-value-policy, s21-suggest-confirm, s21-value-rehearsal]
 stories:
 - id: s21-value-rating
+  ticket: PANT-3402
   title: 'A rating with reasons and sources on every new booking and mail thread'
   complexity: high
   depends_on: []
 - id: s21-value-policy
+  ticket: PANT-3403
   title: 'The operator''s value policy decides the outcome and the pair, through the path rules'
   complexity: high
   depends_on: [s21-value-rating]
 - id: s21-suggest-confirm
+  ticket: PANT-3404
   title: 'Every assignment waits for the operator by default: confirm, change or drop it'
   complexity: medium
   depends_on: [s21-value-policy]
 - id: s21-autonomy-ladder
+  ticket: PANT-3405
   title: 'Assign and tell me, then assign: raised only at the terminal'
   complexity: medium
   depends_on: [s21-suggest-confirm]
 - id: s21-crm-gigradar
+  ticket: PANT-3406
   title: 'The crm capability: GigRadar suggests an outcome and a rating as one capped source'
   complexity: high
   depends_on: [s21-value-rating]
 - id: s21-value-feedback
+  ticket: PANT-3407
   title: 'Outcomes propose policy changes that a person accepts'
   complexity: medium
   depends_on: [s21-value-policy]
 - id: s21-value-rehearsal
+  ticket: PANT-3408
   title: 'The done-when fixture set runs in scripts/verify'
   complexity: medium
   depends_on: [s21-value-policy, s21-suggest-confirm, s21-crm-gigradar]

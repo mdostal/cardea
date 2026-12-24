@@ -7,7 +7,7 @@ methodology: bdd
 depends_on: []
 wave: S21-W1
 action_id: S21-01
-ticket: TBD
+ticket: PANT-3402
 description: |
   WHAT. Each new booking and each mail thread that may become a call gets a rating from 0 to 100 and a list of reasons. Each reason is one fact, its points and its source.
   WHY. The operator wants to see at a glance what a request is likely worth, and why.

@@ -8,7 +8,7 @@ depends_on:
 - s21-value-rating
 wave: S21-W2
 action_id: S21-02
-ticket: TBD
+ticket: PANT-3403
 description: |
   WHAT. One versioned install-wide value policy: thresholds, per-kind rules (exact match on event type, source, kind), the role and assistant pair per outcome, calendar limits and weights. From it each rated item gets an outcome (operator, together, assistant, decline_hold) and, except for `operator`, a pair.
   WHY. The rules are the operator's; Cardea applies them.

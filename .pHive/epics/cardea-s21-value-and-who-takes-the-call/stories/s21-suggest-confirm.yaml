@@ -8,7 +8,7 @@ depends_on:
 - s21-value-policy
 wave: S21-W3
 action_id: S21-03
-ticket: TBD
+ticket: PANT-3404
 description: |
   WHAT. On `suggest` (the default) each outcome is a pending suggestion. The operator confirms, changes or drops it in the operator UI or from a notice (push kind `approval`, id only, D92).
   WHY. Nothing is assigned without confirmation on the default setting.
