@@ -37,7 +37,7 @@ interface Step {
 async function receptionist(
   mode: 'hold' | 'book' | undefined,
   given: BookingAdapter,
-  options: { sender?: LinkSender; eventType?: string } = {},
+  options: { sender?: LinkSender; eventType?: string | null } = {},
 ) {
   // The call waits until the times have been fetched, not a fixed time, so a loaded machine does not
   // start the caller's turns before the offer exists.
@@ -59,7 +59,8 @@ async function receptionist(
   const settings = {
     'recording.audio_default': 'false',
     ...(mode ? { 'booking.mode': mode } : {}),
-    'booking.event_type': options.eventType ?? '101',
+    // `null`: no meeting type is chosen (PANT-3418).
+    ...(options.eventType === null ? {} : { 'booking.event_type': options.eventType ?? '101' }),
   };
   for (const [key, value] of Object.entries(settings)) {
     const set = await h.run(['settings', 'set', 'studio', key, value], h.person);
@@ -213,6 +214,23 @@ describe('booking through the app', () => {
       attendees: [{ email: 'alex@example.com' }],
       conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
     });
+  });
+
+  it('PANT-3418: Google booking with no meeting type chosen uses its one type and books', async () => {
+    const { adapter } = fakeGoogle();
+    const r = await receptionist(undefined, adapter, { eventType: null });
+    await r.call([WHO, PICK, ADDRESS, { caller: 'Yes.', pick: true }]);
+    expect(await r.list()).toMatchObject([{ state: 'requested', attendeeEmail: 'alex@example.com' }]);
+  });
+
+  it('PANT-3418: Cal.com with no meeting type chosen offers no times', async () => {
+    const { server, adapter } = await provider();
+    const r = await receptionist('book', adapter, { eventType: null });
+    await r.call([WHO], false);
+    const notices = JSON.stringify(r.asked.map((req) => req.input.context));
+    expect(notices).not.toContain('Available appointment times');
+    expect(await r.list()).toEqual([]);
+    expect(server.state.bookings.size).toBe(0);
   });
 
   it('D4.14: a caller picks a time, says an address, confirms it, and is booked', async () => {
