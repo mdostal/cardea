@@ -51,7 +51,7 @@ function google() {
 
 const withKey = async (h: { home: string }) =>
   appendFileSync(
-    join(h.home, 'receptionists', SLUG, 'secrets.env'),
+    join(h.home, 'secrets.env'),
     `\nCARDEA_SECRET__${SLUG.toUpperCase().replaceAll('-', '_H')}__STT_PGOOGLE__API_KEY=${KEY}\n`,
   );
 

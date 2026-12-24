@@ -22,8 +22,8 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { BookingSetting } from '../meetings/BookingMode';
 import { hasBrowserJoiner } from '../meetings/text';
-import { BookingMode } from '../settings/BookingMode';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
@@ -202,20 +202,15 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     groups.set(group, [...(groups.get(group) ?? []), row]);
   }
 
-  const bookingMode = settings.settings.find((row) => row.setting === 'booking.mode');
-
   return (
     <>
-      {bookingMode ? (
-        <BookingMode
-          key={String(bookingMode.value)}
-          mode={bookingMode.value === null ? null : String(bookingMode.value)}
-          changed={reload}
-          save={saving((value, confirm) =>
-            client.call('settings.set', { slug, key: 'booking.mode', value }, { confirm }),
-          )}
-        />
-      ) : null}
+      <BookingSetting
+        settings={settings.settings}
+        changed={reload}
+        set={(key, value, confirm) =>
+          saving((v: string, c) => client.call('settings.set', { slug, key, value: v }, { confirm: c }))(value, confirm)
+        }
+      />
       {settings.knowledge_entries?.length ? (
         <section className="card settings-group" aria-label="Knowledge entries">
           <h2>Knowledge entries</h2>

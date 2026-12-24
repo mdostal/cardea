@@ -9,6 +9,8 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 import { WAITING } from '../wizard/Review';
 
+const SETTING = 'booking.mode';
+
 export type BookingChoice = 'hold' | 'book';
 
 export const BOOKING_CHOICES: ReadonlyArray<{ value: BookingChoice; label: string; hint: string }> = [
@@ -99,5 +101,28 @@ export function BookingMode({
       ) : null}
       {saved.kind === 'failed' ? <StatusLine tone="bad">{saved.message}</StatusLine> : null}
     </section>
+  );
+}
+
+/** The setting above for one receptionist's settings, where it has one: the settings page itself names no setting. */
+export function BookingSetting({
+  settings,
+  set,
+  changed,
+}: {
+  settings: readonly { setting: string; value: unknown }[];
+  set(key: string, value: string, confirm: Confirm): Promise<CallResult<unknown>>;
+  changed(): void;
+}) {
+  const row = settings.find(({ setting }) => setting === SETTING);
+  if (row === undefined) return null;
+  const mode = row.value === null ? null : String(row.value);
+  return (
+    <BookingMode
+      key={String(mode)}
+      mode={mode}
+      changed={changed}
+      save={(value, confirm) => set(SETTING, value, confirm)}
+    />
   );
 }
