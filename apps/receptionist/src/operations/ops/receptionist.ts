@@ -35,24 +35,27 @@ function quoted(value: string): string {
 
 /**
  * What the person at the terminal approves: who is created, and every answer that made it wait for them.
- * The words given are quoted; nothing here is a protected value, which is never an answer.
+ * Names and choices are quoted. The operator's own lines (what it may offer, the greeting, each context
+ * line) are only named, never echoed: this summary goes back in the API and MCP answer, and those lines stay
+ * out of it (PANT-2946). The person sees the words themselves on the review at the terminal.
  */
 function addDetails(answers: Answers): string[] {
   const said = (key: string) => {
     const value = answers[key];
     return typeof value === 'string' && value.trim() !== '' ? quoted(value) : undefined;
   };
+  const given = (key: string) => (said(key) === undefined ? undefined : 'given');
   const parts = [
     `Create the receptionist ${said('brand') ?? 'without a name'} (${String(answers.slug)})`,
     ...[
       ['model', said('adapters.llm')],
       ['sound', said('persona.sound')],
-      ['may offer', said('persona.offers')],
-      ['greeting', said('screening.greeting')],
+      ['what it may offer', given('persona.offers')],
+      ['greeting', given('screening.greeting')],
       ['passes calls to', said('forward.number')],
       ...Object.keys(answers)
-        .filter((key) => key.startsWith('context_asks.'))
-        .map((key) => [key.slice('context_asks.'.length).replaceAll('_', ' '), said(key)] as const),
+        .filter((key) => key.startsWith('context_asks.') && typeof answers[key] === 'string')
+        .map((key) => [`${key.slice('context_asks.'.length).replaceAll('_', ' ')} line`, given(key)] as const),
     ].flatMap(([label, value]) => (value === undefined ? [] : [`${label} ${value}`])),
     ...(answers['recording.audio_default'] === true ? ['records call audio'] : []),
   ];

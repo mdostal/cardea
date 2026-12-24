@@ -365,6 +365,10 @@ describe('answers files written before PANT-3395 set up what they did', { timeou
 
     // From a browser, it waits as a pending approval; nothing is created.
     const post = await browser(h);
+    // Answers that could not work are refused with the reason before a person is asked (PANT-3396).
+    const incomplete = await post('receptionist.add', { slug: 'front', ...front });
+    expect(incomplete.status).toBe(400);
+    expect(JSON.stringify(incomplete.body)).toContain('recording.audio_default has no answer');
     const pending = await post('receptionist.add', { slug: 'front', ...front, 'recording.audio_default': false });
     expect(pending.status).toBe(202);
     expect(JSON.stringify(pending.body)).toContain('pending_approval');
