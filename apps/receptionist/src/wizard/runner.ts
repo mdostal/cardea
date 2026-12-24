@@ -358,6 +358,11 @@ async function keysAccepted(
     prompter.say([result.detail ?? `${adapter.guide.provider} accepted the key.`]);
     return true;
   }
+  // Nothing says the key is wrong (no step to do again): it is kept, never typed again for nothing.
+  if (result.redo === 0) {
+    prompter.say([result.reason, 'It is kept as you typed it.']);
+    return true;
+  }
   prompter.problem(checkFailureLines(adapter.guide, result));
   return !(await prompter.confirm('Type the keys again?'));
 }
