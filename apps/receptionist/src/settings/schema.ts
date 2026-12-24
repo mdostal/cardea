@@ -302,6 +302,8 @@ const push = z.strictObject({
   message: flag('push.message').optional(),
   // PANT-3400: a call's notes and action items are written.
   notes: flag('push.notes').optional(),
+  // PANT-3366: people wait in a meeting the operator is late for, and the assistant asks before it starts.
+  cover: flag('push.cover').optional(),
 });
 
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
