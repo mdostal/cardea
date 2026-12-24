@@ -494,8 +494,8 @@ export interface FallbackStatus {
 
 /** Cover for me (s19): what a meeting does when the operator is late, and where each value comes from. */
 export type CoverMode = 'notes' | 'cover';
-/** Answers to cover for me's ask (s19-ask-first), and the words said ahead of time. */
-export type CoverReply = 'start_now' | 'wait_5' | 'notes_only' | 'cancel';
+/** Answers to cover for me's ask (s19-ask-first), hand back and carry on (s19-hand-back), and the words said ahead of time. */
+export type CoverReply = 'start_now' | 'wait_5' | 'notes_only' | 'cancel' | 'hand_back' | 'carry_on';
 export type CoverSay = 'late' | 'wait';
 export interface CoverView {
   id?: string;
