@@ -368,7 +368,10 @@ export function Wizard({ slug, capability }: WizardProps) {
       : section !== undefined
         ? `${section.title} · step ${section.step} of ${section.of}`
         : choices.length > 0 && shown.choiceIndex === undefined && passedChoices < choices.length
-          ? 'Try it first'
+          ? // After the first section (the model) comes the test talk; the pages between later ones are settings.
+            passedChoices <= 1
+            ? 'Try it first'
+            : 'A few settings'
           : (steps[at]?.title ?? 'Final settings');
   const total = plan?.progress.total ?? 0;
   const title = capability ? `Reconfigure ${capability}` : 'Set up your assistants';

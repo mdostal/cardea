@@ -289,7 +289,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
   // Who answers, what they do, the name and what each may know come first (PANT-3395), one press each with the
   // default kept; the phone path also passes the model and says no to talking first.
   for (const [path, limit] of [
-    ['all-skip', 7],
+    ['all-skip', 5],
     ['phone', 14],
   ] as const) {
     it(`walks ${path} setup on ${size} in at most ${limit} presses plus recording consent`, async () => {

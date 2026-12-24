@@ -42,7 +42,7 @@ function browserHelp(text: string, slug: string | boolean | undefined) {
     .replace(/Press Enter for /gi, 'Choose ')
     .replace(/Press Enter to leave a line out/gi, 'Leave a line blank to omit it')
     .replace(/Press Enter to/gi, 'Choose No to')
-    .replace(/([^\n.!?:])\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
+    .replace(/([^\n])(?<![.!?:]["”)]?)\n(?!\n|\s*([-*•]|\d+\. )| {2})/g, '$1 ');
 }
 
 export function StepForm({
