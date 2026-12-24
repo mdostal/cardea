@@ -12,6 +12,7 @@ import type { StreamEvent } from '../../src/api/events';
 import type { TalkOutcome, VoiceMissing } from '../../src/api/operations';
 import {
   CALLER_NOTE,
+  GEMINI_LIVE_NOTE,
   PLAIN_HTTP_NOTE,
   TALK_BY_VOICE,
   Talk,
@@ -65,9 +66,10 @@ const FORWARD: TalkOutcome = {
   reached: 'unknown',
 };
 
-function setup(configured: boolean, missing?: VoiceMissing) {
+function setup(configured: boolean, missing?: VoiceMissing, via?: 'local' | 'gemini_live') {
   const { client, calls } = createFakeClient({
-    'talk.voice': () => (configured ? { configured } : { configured, ...(missing ? { missing } : {}) }),
+    'talk.voice': () =>
+      configured ? { configured, ...(via ? { via } : {}) } : { configured, ...(missing ? { missing } : {}) },
     'talk.start': () => ({ session_id: SESSION }),
     'talk.say': ({ session_id }) => ({
       kind: 'done',
@@ -177,6 +179,18 @@ describe('talk page', () => {
     expect((screen.getByRole('button', { name: TALK_BY_VOICE }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('on Gemini Live it says once that Google hears the voice, and only then', async () => {
+    setup(true, undefined, 'gemini_live');
+    await screen.findByRole('button', { name: TALK_BY_VOICE });
+    expect(screen.getAllByText(GEMINI_LIVE_NOTE)).toHaveLength(1);
+  });
+
+  it('on the local voice pair it says nothing about Google', async () => {
+    setup(true, undefined, 'local');
+    await screen.findByRole('button', { name: TALK_BY_VOICE });
+    expect(screen.queryByText(GEMINI_LIVE_NOTE)).toBeNull();
+  });
+
   it('when voice is not set up it says what is missing and leads to the setting or the key box', async () => {
     const runtime = setup(false, 'voice_runtime');
     expect(await screen.findByText(VOICE_MISSING_LINE.voice_runtime)).toBeTruthy();
@@ -233,12 +247,13 @@ describe('talk page', () => {
     // The answers the fakes give, with the marked fields put back as the server builds them.
     const answers = {
       'talk.voice': { configured: false, missing: 'speech_key' },
+      'talk.voice ': { configured: true, via: 'gemini_live' },
       'talk.start': { session_id: SESSION, opening_line: null },
       'talk.say': { session_id: SESSION, replies: [ENVELOPE_ONLY], outcome: null },
       'talk.end': { session_id: SESSION, outcome: FORWARD },
     };
     for (const [name, answer] of Object.entries(answers)) {
-      const parsed = byName.get(name)?.output.safeParse(answer);
+      const parsed = byName.get(name.trim())?.output.safeParse(answer);
       expect(parsed?.success, `${name} output: ${JSON.stringify(parsed?.error?.issues)}`).toBe(true);
     }
   });

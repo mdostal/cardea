@@ -35,6 +35,9 @@ export const VOICE_ADAPTER = 'voice_runtime.livekit';
 export const VOICE_LISTENING = 'Speak when you are ready. Speak over the receptionist to interrupt it.';
 export const PLAIN_HTTP_NOTE =
   'Talking by voice needs the microphone, and browsers only give it to a page on https or on the computer that runs Cardea. This page is on plain http from another device, so open Cardea at its https address, or on that computer.';
+/** Said once beside the voice button when Gemini Live answers (PANT-3420): Google hears the voice. */
+export const GEMINI_LIVE_NOTE =
+  "Talking by voice goes through Gemini Live on this receptionist's Google key, so Google hears your voice.";
 
 /** What is missing for voice, in one line; the page puts the way to fix it beside it. */
 export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
@@ -83,7 +86,8 @@ type Phase =
   | { kind: 'voice'; sessionId: string }
   | { kind: 'ended'; sessionId: string | null };
 
-type VoiceState = { kind: 'unknown' } | { kind: 'ready' } | { kind: 'missing'; missing?: VoiceMissing };
+type VoiceState =
+  { kind: 'unknown' } | { kind: 'ready'; via?: 'local' | 'gemini_live' } | { kind: 'missing'; missing?: VoiceMissing };
 
 function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
@@ -97,8 +101,12 @@ function useVoiceState(slug: string | null): [VoiceState, () => void] {
     client.call('talk.voice', { slug }).then(
       (result) => {
         if (asked !== latest.current || result.kind !== 'done') return;
-        const { configured, missing } = result.data;
-        setState(configured ? { kind: 'ready' } : { kind: 'missing', ...(missing ? { missing } : {}) });
+        const { configured, via, missing } = result.data;
+        setState(
+          configured
+            ? { kind: 'ready', ...(via ? { via } : {}) }
+            : { kind: 'missing', ...(missing ? { missing } : {}) },
+        );
       },
       () => {
         // Not reachable or not allowed: say nothing about voice.
@@ -330,6 +338,9 @@ function TalkWith({ slug }: { slug: string | null }) {
                   </Button>
                 ) : null}
               </div>
+              {voice.kind === 'ready' && voice.via === 'gemini_live' ? (
+                <p className="small muted talk-voice">{GEMINI_LIVE_NOTE}</p>
+              ) : null}
               {voice.kind === 'ready' && !microphoneAllowedHere() ? (
                 <p className="small muted talk-voice">{PLAIN_HTTP_NOTE}</p>
               ) : null}
