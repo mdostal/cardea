@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { approveCommand, TERMINAL_HINT } from './Approvals';
+import { BOOKING_CHOICES } from '../settings/BookingMode';
 
 const SAID = 'Said in the interview, untrusted data';
 
@@ -101,8 +102,12 @@ function CardForm({
         onChange={(event) => change({ booking: event.currentTarget.value as IntakeCard['booking'] })}
       >
         <option value="off">Off</option>
-        <option value="hold">Hold each one for a person</option>
-        <option value="book">Book straight into the calendar</option>
+        {BOOKING_CHOICES.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+            {choice.value === 'hold' ? ' (default)' : ''}
+          </option>
+        ))}
       </select>
 
       <label className="lbl" htmlFor={field('audience')}>

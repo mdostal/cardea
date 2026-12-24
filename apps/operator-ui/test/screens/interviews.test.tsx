@@ -106,6 +106,26 @@ describe('Interviews screen (S16-10)', () => {
     ]);
   });
 
+  it('offers booking in plain words, Ask me first by default or Book it straight away (PANT-3416)', async () => {
+    const calls = setup();
+    await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
+    await waitFor(() => expect(document.querySelectorAll('[data-card]')).toHaveLength(2));
+    const first = within(document.querySelector('[data-card="r1"]') as HTMLElement);
+    const meetings = first.getByLabelText('Meetings') as HTMLSelectElement;
+    expect([...meetings.options].map((option) => option.textContent)).toEqual([
+      'Off',
+      'Ask me first (default)',
+      'Book it straight away',
+    ]);
+    expect(meetings.value).toBe('hold');
+    await userEvent.selectOptions(meetings, 'book');
+    await waitFor(() => {
+      const reviews = calls.filter(({ name }) => name === 'intake.review');
+      const edits = (reviews.at(-1)?.input as { edits?: IntakeEdit[] } | undefined)?.edits ?? [];
+      expect(edits.find(({ id }) => id === 'r1')?.booking).toBe('book');
+    });
+  });
+
   it('sends the edits, and creating only makes a pending approval to confirm at a terminal', async () => {
     const calls = setup();
     await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
