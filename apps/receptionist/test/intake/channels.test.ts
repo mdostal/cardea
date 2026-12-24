@@ -37,7 +37,7 @@ function recordingCalendar(): { adapter: BookingAdapter; sent: BookingRequest[] 
 
 const SETUP: NewMeeting = {
   title: 'Getting started',
-  start: '2026-12-15T10:00:00.000Z',
+  start: '2030-12-15T10:00:00.000Z',
   eventTypeId: '101',
   attendees: [{ name: 'Alex Example', email: 'alex@example.com' }],
   setupLink: true,

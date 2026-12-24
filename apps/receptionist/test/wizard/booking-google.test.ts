@@ -175,7 +175,7 @@ describe('PANT-2726 booking.google in the wizard', () => {
     const service = createBookingService(store, adapter, { time_zone: 'UTC', meet_link: true });
     const held = await service.create({
       title: 'Planning',
-      start: '2026-12-15T10:00:00.000Z',
+      start: '2030-12-15T10:00:00.000Z',
       eventTypeId: eventType?.id ?? '',
       attendees: [
         { name: 'Alex Example', email: 'alex@example.com' },
@@ -193,12 +193,12 @@ describe('PANT-2726 booking.google in the wizard', () => {
     expect(insert?.url.searchParams.get('conferenceDataVersion')).toBe('1');
     expect(insert?.body).toMatchObject({
       summary: 'Planning',
-      end: { dateTime: '2026-12-15T10:45:00.000Z' },
+      end: { dateTime: '2030-12-15T10:45:00.000Z' },
       attendees: [{ email: 'alex@example.com' }, { email: 'sam@example.com' }],
       conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
     });
 
-    const moved = await service.reschedule(held.booking.id, { start: '2026-12-16T10:00:00.000Z' });
+    const moved = await service.reschedule(held.booking.id, { start: '2030-12-16T10:00:00.000Z' });
     expect(moved.ok).toBe(true);
     const patch = google.calls.find((c) => c.method === 'PATCH');
     expect(patch?.url.searchParams.get('sendUpdates')).toBe('all');
