@@ -444,8 +444,9 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
       ...one,
       next: one.connected ? null : nextOf(one.connection, first),
     }));
-    const { testCallsAfterApply } = await import('./intake-test-calls.js');
-    const test_calls = await testCallsAfterApply(
+    // Handed in with the services: the rehearsal reaches the stores, and the screens read this file for its shapes.
+    if (ctx.services.testCallsAfterApply === undefined) throw new OperationError('This build has no test calls.');
+    const test_calls = await ctx.services.testCallsAfterApply(
       ctx,
       created.map(({ slug }) => slug as Slug),
     );

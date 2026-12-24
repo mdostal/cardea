@@ -40,6 +40,7 @@ import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 import type { UpdateServices } from '../update/services.js';
 import type { WhereServices } from '../where/services.js';
+import type { ReceptionistTestCalls } from './ops/intake-test-call-output.js';
 
 import type { OperationScope } from './scopes.js';
 
@@ -605,6 +606,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * as made `by`, for the call `callId`. Absent in a stub.
    */
   improveHistory?(home: HomePath, slug: Slug, by: ImproveBy, callId?: string): Promise<ImproveStore>;
+  /** Rehearses the receptionists an interview just made and says what to try with each (S16-12). Absent in a stub. */
+  testCallsAfterApply?(ctx: OperationContext, slugs: readonly Slug[]): Promise<ReceptionistTestCalls[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   meetingDoctor?(home: HomePath, slug: Slug): Promise<DoctorFinding[]>;
   setupChrome?(home: HomePath): Promise<void>;

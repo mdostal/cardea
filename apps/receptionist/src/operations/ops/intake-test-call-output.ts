@@ -34,3 +34,5 @@ export const afterApplyOutput = z.strictObject({
   why: z.string().nullable(),
   offer: offerOutput,
 });
+
+export type ReceptionistTestCalls = z.infer<typeof afterApplyOutput>;
