@@ -40,10 +40,10 @@ interface Shared {
 const shared = new WeakMap<Client, Map<string, Shared>>();
 
 function entry(client: Client, slug: string): Shared {
-  let bySlug = shared.get(client);
-  if (!bySlug) shared.set(client, (bySlug = new Map()));
-  let found = bySlug.get(slug);
-  if (!found) bySlug.set(slug, (found = { read: null, at: 0, pending: null }));
+  const bySlug = shared.get(client) ?? new Map<string, Shared>();
+  shared.set(client, bySlug);
+  const found = bySlug.get(slug) ?? { read: null, at: 0, pending: null };
+  bySlug.set(slug, found);
   return found;
 }
 
