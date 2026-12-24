@@ -44,6 +44,7 @@ import { CHARACTER_LOCAL_ID } from '../adapters/character/local.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
 import type { Assistant } from '../assistants/model.js';
+import { ROLE_WAYS } from '../assistants/role-ways.js';
 import { removeAssistant, removePairing, writeAssistant, writePairing } from '../assistants/store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
@@ -451,9 +452,10 @@ export function planSetup(
       'A person must confirm brain.model at the terminal. Leave it blank and use cardea settings set afterwards.',
     );
   }
+  const way = ROLE_WAYS[role.template];
   let screening: Record<string, unknown>;
   try {
-    screening = screeningBlock(answers, brand.data);
+    screening = screeningBlock(answers, brand.data, way);
   } catch (error) {
     return refused(`the screening answers are not usable: ${text(error)}.`);
   }
@@ -678,7 +680,11 @@ export function planSetup(
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
         ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
-        role: { audience: role.audience, ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }) },
+        role: {
+          audience: role.audience,
+          ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }),
+          ...(way === undefined ? {} : { way: { purpose: way.purpose, playbook: way.playbook } }),
+        },
       },
     },
     role,

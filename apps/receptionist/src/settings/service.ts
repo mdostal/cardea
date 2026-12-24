@@ -355,7 +355,12 @@ export interface SeedChoices {
    * The role the wizard set up (PANT-3336, D108): its audience and, unless it keeps the owner default (the
    * receptionist's own entries only), the knowledge levels it is granted. Both are protected (D41).
    */
-  role?: { audience: PersonaAudience; knowledge?: readonly string[] };
+  role?: {
+    audience: PersonaAudience;
+    knowledge?: readonly string[];
+    /** The shipped way of working of a ready-made role (`assistants/role-ways.ts`). */
+    way?: { purpose: string; playbook: string };
+  };
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -461,6 +466,11 @@ export function withChoices(
     if (choices.role.audience !== 'outside') {
       document = withPersona(document, { audience: choices.role.audience });
       rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'persona.audience', to: choices.role.audience });
+    }
+    if (choices.role.way !== undefined) {
+      const { purpose, playbook } = choices.role.way;
+      document = withPersona(document, { purpose, playbook });
+      for (const key of ['persona.purpose', 'persona.playbook']) rows.push({ kind: SETTINGS_CHANGED, ...by, key });
     }
     if (choices.role.knowledge !== undefined) {
       document = { ...document, knowledge: { ...document.knowledge, levels: [...choices.role.knowledge] } };
