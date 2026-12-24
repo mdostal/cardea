@@ -131,7 +131,12 @@ export interface MeetingBehaviourDeps {
    * Cover for me (s19-step-in): the meeting may host for a late operator. `spokenName` is the operator as it says
    * them; `stopped` hears that somebody in the room stopped the hosting.
    */
-  cover?: { agenda?: readonly string[]; spokenName: string; stopped?(): void };
+  cover?: {
+    agenda?: readonly string[];
+    spokenName: string;
+    stopped?(): void;
+    summary?: { heard(text: string): void; pending(text: string): void };
+  };
 }
 
 export interface MeetingBehaviour {
@@ -511,6 +516,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       heard = true;
       heardAt = clock.now();
       deafSaid = false;
+      if (deps.cover?.summary && keptNow().notes) deps.cover.summary.heard(text);
       if (covering && text.trim() !== '') keepHeard(coverRoom, text);
       // Handing back (s19-hand-back): no new turn starts before the status line was said or dropped.
       if (handingBack) {
@@ -640,6 +646,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       if (covering && deps.cover !== undefined && asksToCommit(text)) {
         keepHeard(coverWaits, text);
+        if (keptNow().notes) deps.cover.summary?.pending(text);
         const reply = coverWaitsLine(deps.cover.spokenName);
         inner.noteExchange?.({ party: turn });
         inner.noteExchange?.({ said: reply });
