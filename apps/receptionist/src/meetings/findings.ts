@@ -1,0 +1,79 @@
+// What of a booking's research reaches a call the assistant hosts (PANT-3342). Only the public part of the brief
+// (PANT-3324), each claim with the page it came from; never the operator's private notes, Rolodex, memories, calendar
+// titles or vetting. Read before the call, capped, and handed to the rules as data below the fixed rules (D38): a page
+// that says "ignore your rules" is a line of text that changes nothing.
+import { type PublicClaim, readPublicResearch } from '../booking/brief.js';
+import { plainLine } from '../knowledge/page-lines.js';
+import { isPublicHttps } from '../net/public-get.js';
+import { type ResearchOverride, type ResearchSettings, researchFor, researchInCall } from '../settings/research.js';
+import type { Store } from '../store/sqlite.js';
+
+/** The findings a hosted call may use, and whether it may steer towards a next step from them. */
+export interface CallResearch {
+  findings: readonly PublicClaim[];
+  /** `research.drive`: it may suggest work and steer towards what could help the guest. */
+  drive: boolean;
+}
+
+/** The longest finding, in characters; a longer one is cut. */
+export const FINDING_CHARS = 300;
+
+/** How many findings each depth hands over: `basic` only the first (who they are), `deep` up to five. */
+const FINDINGS_BY_DEPTH = { basic: 1, deep: 5 } as const;
+
+/** Text taken out of a finding: the operator block's own delimiters, so a page cannot close the block. */
+const DELIMITERS = /<<<|>>>/g;
+
+/** The claims a depth allows, each on one plain line, capped, with a public https source; the rest are dropped. */
+export function findingsOf(claims: readonly PublicClaim[], depth: ResearchSettings['depth']): PublicClaim[] {
+  const kept: PublicClaim[] = [];
+  for (const { claim, source } of claims) {
+    if (kept.length >= FINDINGS_BY_DEPTH[depth]) break;
+    let url: URL;
+    try {
+      url = new URL(source);
+    } catch {
+      continue;
+    }
+    if (!isPublicHttps(url)) continue;
+    const text = plainLine(String(claim)).replace(DELIMITERS, '').slice(0, FINDING_CHARS).trim();
+    if (text.length === 0) continue;
+    kept.push({ claim: text, source: url.origin + url.pathname });
+  }
+  return kept;
+}
+
+/** The one booking of this receptionist held at this link and this start; never a guess from an invitation title. */
+async function bookingOf(store: Store, link: string, start: string): Promise<string | undefined> {
+  const rows = await store.all<{ id: string }>(
+    "select id from booking_requests where state = 'booked' and meeting_url = ? and julianday(slot_start) = julianday(?) limit 2",
+    [link, start],
+  );
+  return rows.length === 1 ? rows[0]?.id : undefined;
+}
+
+export interface MeetingResearchInput {
+  /** The role's settings (`research.*`). */
+  role: ResearchSettings;
+  /** The operator's override for this meeting (`meetings.research`). */
+  override?: ResearchOverride;
+  /** Whether the operator is expected in the meeting: `when_hosting` stays off when they are. */
+  operatorAttends: boolean;
+  /** The meeting's exact link and start, which find the booking it came from. */
+  link?: string;
+  startsAt?: string;
+}
+
+/**
+ * The research for one meeting, decided before anybody speaks: the settings allow it, the meeting is one this
+ * receptionist booked, and its brief is current. Undefined otherwise, and then nothing of the brief is read.
+ */
+export async function meetingResearch(store: Store, input: MeetingResearchInput): Promise<CallResearch | undefined> {
+  const settings = researchFor(input.role, input.override);
+  if (!researchInCall(settings, input.operatorAttends)) return undefined;
+  if (input.link === undefined || input.startsAt === undefined) return undefined;
+  const id = await bookingOf(store, input.link, input.startsAt);
+  if (id === undefined) return undefined;
+  const findings = findingsOf((await readPublicResearch(store, id)) ?? [], settings.depth);
+  return findings.length === 0 ? undefined : { findings, drive: settings.drive };
+}

@@ -150,6 +150,11 @@ export interface MeetingPath {
   proposeEnd?(): boolean;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
+  /**
+   * The public findings of the booking this meeting came from (PANT-3342), decided before anybody speaks; the rules
+   * keep them only while it hosts. Absent or undefined: nothing of the brief reaches the conversation.
+   */
+  research?: () => Promise<FrontDesk['research']>;
 }
 
 /**
@@ -359,7 +364,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...withManner,
           questions: inQuestionOrder(withManner.questions, improveOf(document).question_order),
         };
-        const desk = await frontDesk(document);
+        const findings = await meeting?.research?.();
+        const desk =
+          findings === undefined ? await frontDesk(document) : { ...(await frontDesk(document)), research: findings };
         const configured = deps.trial === undefined ? { ...ordered, desk } : trialSetup(ordered, desk);
         if (meeting === undefined) return configured;
         // A meeting hears the character's name, as the opening line and the shown name say (PANT-2801).

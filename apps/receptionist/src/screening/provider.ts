@@ -29,6 +29,12 @@ export interface ScreeningRulesProvider extends RulesProvider {
   readonly version: string;
 }
 
+function withoutResearch(desk: ScreeningConfig['desk']): { desk?: ScreeningConfig['desk'] } {
+  if (desk?.research === undefined) return desk === undefined ? {} : { desk };
+  const { research: _hostOnly, ...rest } = desk;
+  return { desk: rest };
+}
+
 /**
  * Builds the rules once, from the config as it is now. The chattiness comes from the config (the receptionist's
  * setting, else its character's) and adds its suffix to the version, so it is part of the rules hash.
@@ -39,8 +45,10 @@ function provide(
   answering?: AnsweringRules,
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
-  // A host puts nobody through, so its rules name no target and offer no transfer (PANT-3281).
-  const config = place === 'meeting_host' ? { ...given, forwardTargets: [] } : given;
+  // A host puts nobody through, so its rules name no target and offer no transfer (PANT-3281). Only a host uses the
+  // research of a booking (PANT-3342): anywhere else its findings are dropped before the rules are built.
+  const config =
+    place === 'meeting_host' ? { ...given, forwardTargets: [] } : { ...given, ...withoutResearch(given.desk) };
   const chattiness = chattinessOf(config);
   // What it offers when asked what it can do (PANT-3003): only what is on under these rules, whatever was written.
   const desk = deskFor(
