@@ -36,6 +36,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('update', 'verify.ts')]: 'the trusted Ed25519 public keys in release-keys/ (PEM files, never code)',
   [join('operations', 'ops', 'host.ts')]:
     'the host-pending-<label>.json records of rent orders with an unknown outcome in the Cardea home (JSON, never code)',
+  [join('character', 'library.ts')]:
+    'the character folders in the install library and the receptionist directories being migrated into it (data, never code)',
 };
 
 const LISTING_CALLS = ['readdir', 'readdirSync', 'opendir', 'opendirSync', 'glob', 'globSync'];
