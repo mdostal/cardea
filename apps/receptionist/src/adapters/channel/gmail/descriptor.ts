@@ -155,6 +155,8 @@ export function runMailbox(
     sendHeld: mail.sendHeld,
     /** Prepares a new mail as a held draft for a dispatch (PANT-2939); never sends it. */
     compose: mail.compose,
+    /** Sends the operator's daily brief to this mailbox's own address only (PANT-3340). */
+    toSelf: mail.toSelf,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {
       signal.addEventListener('abort', () => stop.abort(), { once: true });
       await runner.run(host, signal);

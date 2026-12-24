@@ -20,6 +20,7 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 /** Sample inputs that trigger `op.confirm.required(input) === true` for each confirm-declaring op. */
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'assistants.set': { assistant: 'front', name: 'Ada' },
+  'brief.daily.set': { to: 'channel', receptionist: 'studio', connection: 'channel.slack' },
   'assistants.remove': { assistant: 'front' },
   'roles.assign': { role: 'studio', audience: 'outside', default_assistant: 'front' },
   'numbers.assistant': { slug: 'studio', assistant: 'front' },
@@ -341,6 +342,19 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };
+      }
+      if (op.name === 'brief.daily.set') {
+        return {
+          settings: {
+            on: true,
+            destination: { kind: 'channel', receptionist: 'studio', connection: 'channel.slack' },
+            time: '08:00',
+            zone: 'UTC',
+            missed: 'late',
+            empty: 'send',
+            include_text: false,
+          },
+        };
       }
       if (op.name === 'update.mode' || op.name === 'update.window') {
         return { mode: 'notify', source: 'github:mdostal/cardea', meetingWindowMinutes: 90, tokenStored: false };

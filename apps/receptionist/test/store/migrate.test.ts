@@ -65,6 +65,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0016_desk_mail_calls.sql',
       '0017_character_library.sql',
       '0020_setup_chats.sql',
+      '0021_daily_brief.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');

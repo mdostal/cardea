@@ -83,6 +83,11 @@ export interface ChannelInstance {
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
+  /**
+   * Sends one mail to the connection's own mailbox address and nobody else (the daily brief, PANT-3340).
+   * Present on a Gmail connection.
+   */
+  toSelf?(subject: string, text: string): Promise<void>;
   /** The handlers of its public routes, when it serves any. */
   readonly routeHandlers?: unknown;
   /** Its connection to the platform, for an adapter that keeps one: `stopped` is one it gave up. */
