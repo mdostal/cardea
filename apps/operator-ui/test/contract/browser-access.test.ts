@@ -3,7 +3,7 @@
 // holds the list; this test reads the screens' source and fails when a screen calls an operation the
 // browser would be refused, or when the list names one that no screen calls.
 import { describe, expect, it } from 'vitest';
-import { BROWSER_OPERATIONS } from '../../../receptionist/src/control/ui/browser-operations.ts';
+import { BROWSER_LIVE_ROUTES, BROWSER_OPERATIONS } from '../../../receptionist/src/control/ui/browser-operations.ts';
 import { LINK, MARKER, meetingsHome, SPARE_JOINER } from '../../../receptionist/test/operations/meetings-home.ts';
 import { signInBrowser } from '../../../receptionist/test/support/browser-session.ts';
 import { SLUG } from '../../../receptionist/test/support/fake-providers.ts';
@@ -24,6 +24,15 @@ describe('what a signed-in browser may call', () => {
     }
     expect(called.has(ASKED_ONLY)).toBe(false);
     expect([...called, ASKED_ONLY].sort()).toEqual(Object.keys(BROWSER_OPERATIONS).sort());
+  });
+
+  it('reads the live picture and sound routes the list names, and no others (s20-live-layout)', () => {
+    const read = new Set<string>();
+    for (const source of Object.values(SOURCES)) {
+      for (const match of source.matchAll(/\/api\/live\/\$\{[^}]+\}\/([a-z]+)/g))
+        read.add(`/api/live/:session/${match[1]}`);
+    }
+    expect([...read].sort()).toEqual([...BROWSER_LIVE_ROUTES].sort());
   });
 
   it('the meetings screen can do what it shows', async () => {
