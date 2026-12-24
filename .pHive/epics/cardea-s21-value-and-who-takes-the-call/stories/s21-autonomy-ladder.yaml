@@ -1,0 +1,36 @@
+id: s21-autonomy-ladder
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'Assign and tell me, then assign: raised only at the terminal'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-suggest-confirm
+wave: S21-W4
+action_id: S21-04
+ticket: TBD
+description: |
+  WHAT. `value.autonomy` per receptionist and kind of item: `suggest`, `assign_and_tell`, `assign`.
+  WHY. The operator lets Cardea assign on its own once it has earned it, as elsewhere (D88).
+
+  IN SCOPE.
+  - `assign_and_tell`: assigned at once, with a notice; changeable until the call starts. `assign`: assigned at once, in the daily report.
+  - Raising is approval-required (D41, D93); lowering works anywhere.
+  - A thin rating and an over-the-limit item wait at every level. `decline_hold` only holds; it sends nothing.
+  - After a clean record per kind, Cardea suggests a raise; it never raises itself.
+
+  SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.14: Given a raise requested over the API or MCP, Then it is a pending approval until the terminal code is typed back. Test: `apps/receptionist/test/value/autonomy.test.ts`'
+- 'S21.15: Given `assign`, When a thin rating or a scam hold arrives, Then the thin one waits and the hold sends nothing. Test: `apps/receptionist/test/value/autonomy.test.ts`'
+- 'S21.16: Given ten confirmed suggestions of one kind with no change, Then a raise is suggested and the level is unchanged. Test: `apps/receptionist/test/value/autonomy.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations
+  - apps/receptionist/src/control
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109)

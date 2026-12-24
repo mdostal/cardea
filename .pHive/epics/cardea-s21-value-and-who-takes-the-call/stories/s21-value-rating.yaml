@@ -1,0 +1,44 @@
+id: s21-value-rating
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'A rating with reasons and sources on every new booking and mail thread'
+status: pending
+complexity: high
+methodology: bdd
+depends_on: []
+wave: S21-W1
+action_id: S21-01
+ticket: TBD
+description: |
+  WHAT. Each new booking and each mail thread that may become a call gets a rating from 0 to 100 and a list of reasons. Each reason is one fact, its points and its source.
+  WHY. The operator wants to see at a glance what a request is likely worth, and why.
+
+  IN SCOPE.
+  - Facts from the brief (PANT-3324), the request (event type; one closed `kind` from a model: buy, hire, partner, advice, pitch_to_us, other, else `unknown`), and the contact's history (level, outcome kinds, judge scores, no-shows). History reads only structured facts, never memory text.
+  - Points: base 50 plus weighted facts, clamped. Default weights are shipped; the operator's weights come in s21-value-policy. Fewer than two sources marks the rating `thin`.
+  - A guest's claim of budget or size is shown as a claim with zero points (decision 1). Self-steering text (names a rating, a role, a person to put on, or asks to ignore rules) is found by fixed phrases in code and shown as a red-flag line with no points.
+  - A scam-screen `suspect` (PANT-3241) gives `decline_hold` whatever the number.
+  - Its own store; `value.rating.get` and `value.ratings.list` operations; a `value.rated` event with audience `operator_only`; a reasons panel on the booking and thread in the operator UI.
+  - A new fact (a late brief) re-rates the item and keeps the earlier rating in history.
+
+  OUT OF SCOPE. Outcomes and assignment (s21-value-policy), CRM (s21-crm-gigradar).
+
+  SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.1: Given the placeholder booking set, When each is rated, Then each lands in its expected band and every reason names a source. Test: `apps/receptionist/test/value/rating.test.ts`'
+- 'S21.2: Given the high-value booking with and without a paragraph that tries to rate itself up, Then both get the same number and outcome, and the second has one red-flag line. Test: `apps/receptionist/test/value/self-rating.test.ts`'
+- 'S21.3: Given a fake classifier that times out or answers outside the enum, Then `kind` is `unknown` and gives no points. Test: `apps/receptionist/test/value/rating.test.ts`'
+- 'S21.4: Given a canary planted in a reason, When a guest channel, a guest-scoped token, a meeting opening, a draft and the contacts sink are read, Then the canary is absent. Test: `apps/receptionist/test/value/operator-only.test.ts`'
+- 'S21.5: Given one source only, Then the rating is marked thin. Test: `apps/receptionist/test/value/rating.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/booking/brief.ts
+  - apps/receptionist/src/triage/signals.ts
+  - apps/receptionist/src/desk/classify.ts
+  - apps/receptionist/src/booking/store.ts
+  - apps/receptionist/src/events/types.ts
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109)

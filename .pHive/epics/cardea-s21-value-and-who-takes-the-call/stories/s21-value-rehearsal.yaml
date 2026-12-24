@@ -1,0 +1,31 @@
+id: s21-value-rehearsal
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'The done-when fixture set runs in scripts/verify'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-value-policy
+- s21-suggest-confirm
+- s21-crm-gigradar
+wave: S21-W5
+action_id: S21-07
+ticket: TBD
+description: |
+  WHAT. The fixture set of plan section 10 run end to end: rating, outcome, pair, reasons, confirmation.
+  WHY. This is the epic's done-when.
+
+  IN SCOPE. Fixtures under `apps/receptionist/test/fixtures/value/` with placeholders only: a known client, a new company with a site, free mail, a hire request by mail, a likely scam, the self-rating copy, and a booking past the limit. Fake brief, history and GigRadar.
+
+  SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.22: Given the fixture set on the default setting, Then every item gets its expected band, outcome, pair and reasons, nothing is assigned before confirmation, the self-rating copy matches the original plus one red flag, and the canary appears in no guest-facing output. Test: `apps/receptionist/test/value/rehearsal.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/test/fixtures
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109)

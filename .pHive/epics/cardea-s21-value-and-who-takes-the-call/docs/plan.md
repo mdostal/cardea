@@ -145,7 +145,7 @@ After each call the scoring step reads the outcome (the dispatch outcome, the ju
 | `s21-autonomy-ladder` | `assign_and_tell` and `assign`, raised only at the terminal, lowered anywhere, with a suggested raise after a clean record | `s21-suggest-confirm` |
 | `s21-crm-gigradar` | The `crm` capability with `none` and `gigradar`; GigRadar's suggestion is one capped source line | `s21-value-rating`; the GigRadar side (decision 5) |
 | `s21-value-feedback` | After calls, proposed policy changes with a replay count; a person accepts | `s21-value-policy` |
-| `s21-value-rehearsal` | The fixture set of the done-when runs in `scripts/verify` | all of the above |
+| `s21-value-rehearsal` | The fixture set of the done-when runs in `scripts/verify` | `s21-value-policy`, `s21-suggest-confirm`, `s21-crm-gigradar` |
 
 Critical path: `s21-value-rating` → `s21-value-policy` → `s21-suggest-confirm` → `s21-value-rehearsal`. `s21-crm-gigradar` and `s21-value-feedback` run beside it.
 

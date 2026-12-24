@@ -1,0 +1,35 @@
+id: s21-value-feedback
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'Outcomes propose policy changes that a person accepts'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-value-policy
+wave: S21-W3
+action_id: S21-06
+ticket: TBD
+description: |
+  WHAT. After each call the scoring step (D106) sets the outcome (dispatch outcome, judge score, the operator's "worth it: yes/no" mark) beside the rating it had, and proposes value policy changes when a pattern holds.
+  WHY. The outcome of each call feeds back, as a proposed rule change a person accepts.
+
+  IN SCOPE.
+  - A "worth it" mark on the call record in the UI and as an operation.
+  - Proposals for a threshold, a weight or a per-kind rule, each with a replay count on a copy (how many past items would have moved).
+  - Value policy proposals are always `ask`; the receptionist never changes the policy.
+
+  SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.20: Given three assistant-run calls the operator marked worth it, Then one proposal to lower the operator threshold for that kind appears with its replay count, and the policy is unchanged until accepted. Test: `apps/receptionist/test/value/feedback.test.ts`'
+- 'S21.21: Given an improve setting of `auto`, Then a value policy proposal still waits for a person. Test: `apps/receptionist/test/value/feedback.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/core/improve.ts
+  - apps/receptionist/src/calls/judge.ts
+  - apps/receptionist/src/dispatch/types.ts
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109)
