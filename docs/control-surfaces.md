@@ -82,7 +82,7 @@ A token limited to named receptionists reaches only those: the registry refuses 
 
 ## Browser sessions
 
-A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`, `read_sensitive` and `write`, never `admin`, for the paired receptionists. Its scopes are not enough on their own: it may call only what `apps/receptionist/src/control/ui/browser-operations.ts` names, so a new operation never reaches a browser by accident.
+A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`, `read_sensitive` and `write`, never `admin`, for the paired receptionists. Its scopes are not enough on their own: it may call only what `apps/receptionist/src/control/ui/browser-operations.ts` names, so a new operation never reaches a browser by accident. An install-wide operation (`desk.backlog.list`, `desk.backlog.report`) also needs install authority, which a browser holds only when it was paired with `cardea ui pair --whole-install`; a session paired to some receptionists, or to every receptionist without that flag, gets 403 with no counts (S13.19).
 
 | Screen | Operations |
 | --- | --- |
