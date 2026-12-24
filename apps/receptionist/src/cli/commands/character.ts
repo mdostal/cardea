@@ -6,6 +6,7 @@ import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { openInBrowser, runFlayrLink } from '../../operations/interactive/flayr-link.js';
 import {
+  characterFlayrChangesOperation,
   characterImportOperation,
   characterListOperation,
   characterRefreshOperation,
@@ -13,7 +14,12 @@ import {
   characterShowOperation,
   characterValidateOperation,
 } from '../../operations/ops/character.js';
-import { characterFlayrStatusOperation, characterFlayrUnlinkOperation } from '../../operations/ops/character-flayr.js';
+import {
+  characterFlayrListOperation,
+  characterFlayrStatusOperation,
+  characterFlayrStillOperation,
+  characterFlayrUnlinkOperation,
+} from '../../operations/ops/character-flayr.js';
 import { characterGalleryOperation, characterPlaceOperation } from '../../operations/ops/character-images.js';
 import { characterRefField } from '../../operations/ops/character-ref.js';
 import { characterSampleOperation, characterVoicesOperation } from '../../operations/ops/character-voice.js';
@@ -59,7 +65,11 @@ export function registerCommands(program: Command): void {
     arguments: [{ ...characterArg, optional: true }],
     options: [slugOption],
   });
-  registerOperationCommand(character, characterRefreshOperation, { name: 'refresh', arguments: [slug] });
+  registerOperationCommand(character, characterRefreshOperation, {
+    name: 'refresh',
+    arguments: [{ ...characterArg, optional: true }],
+    options: [slugOption],
+  });
   registerOperationCommand(character, characterValidateOperation, { name: 'validate', arguments: [folderArg] });
   registerOperationCommand(character, characterImportOperation, {
     name: 'import',
@@ -70,6 +80,7 @@ export function registerCommands(program: Command): void {
       { flags: '--folder <path>', field: 'folder', description: 'path to a local character folder' },
       { flags: '--default', field: 'default', description: 'import the bundled default Doorway Voice character' },
       { flags: '--adapter <id>', field: 'adapter', description: 'character adapter id (default: character.local)' },
+      { flags: '--flayr <id>', field: 'flayr', description: "a character of this install's linked Flayr account" },
     ],
   });
   registerOperationCommand(character, characterRemoveOperation, {
@@ -128,4 +139,14 @@ export function registerCommands(program: Command): void {
     });
   registerOperationCommand(flayr, characterFlayrStatusOperation, { name: 'status' });
   registerOperationCommand(flayr, characterFlayrUnlinkOperation, { name: 'unlink' });
+  registerOperationCommand(flayr, characterFlayrListOperation, { name: 'list' });
+  registerOperationCommand(flayr, characterFlayrStillOperation, {
+    name: 'still',
+    arguments: [{ name: 'id', field: 'id', description: 'the Flayr character id, from `character flayr list`' }],
+  });
+  registerOperationCommand(flayr, characterFlayrChangesOperation, {
+    name: 'changes',
+    arguments: [{ ...characterArg, optional: true }],
+    options: [slugOption],
+  });
 }

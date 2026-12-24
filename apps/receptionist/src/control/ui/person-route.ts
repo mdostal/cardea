@@ -61,7 +61,11 @@ export function terminalOnly(op: AnyOperation | undefined, input: unknown, servi
     return true;
   }
   const parsed = op.input.safeParse(input);
-  return !parsed.success || (op.terminalSecrets?.(parsed.data, services) ?? []).length > 0;
+  return (
+    !parsed.success ||
+    (op.terminalSecrets?.(parsed.data, services) ?? []).length > 0 ||
+    (op.terminalOnlyWhen?.(parsed.data) ?? false)
+  );
 }
 
 const approvalBody = z.strictObject({

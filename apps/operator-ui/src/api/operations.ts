@@ -996,10 +996,41 @@ export interface Operations {
     };
   };
   // The install's linked Flayr account (s20-flayr-link). Never the key; unlinking waits for approval.
+  'character.flayr.changes': {
+    input: { id: string };
+    /** `preview` is Flayr's own text, under `untrusted`; `expect` goes back to `character.refresh`. */
+    output: {
+      receptionist: string | null;
+      id: string | null;
+      changed: string[];
+      preview: string;
+      expect: string;
+      worn_by: string[];
+    };
+  };
+  'character.flayr.list': {
+    input: Record<string, never>;
+    /** Each `name` is Flayr's own text, under `untrusted`. */
+    output: { characters: { id: string; name: string }[]; next: string };
+  };
+  'character.flayr.still': { input: { id: string }; output: { preview: string | null } };
   'character.flayr.status': { input: Record<string, never>; output: { linked: boolean; base_url: string } };
   'character.flayr.unlink': {
     input: Record<string, never>;
     output: { unlinked: boolean; revoked: boolean; next: string };
+  };
+  'character.import': {
+    /** From a browser only a Flayr character into the library; anything else is refused. */
+    input: { flayr: string };
+    output: {
+      receptionist: string | null;
+      id: string;
+      name: string;
+      adapter: string;
+      source: string;
+      fallbacks: string[];
+      next: string;
+    };
   };
   'character.place': {
     input: { slug: string; state: string; image: string };
@@ -1036,6 +1067,10 @@ export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
   // are absent from `data` unless null.
+  'character.refresh': {
+    input: { id: string; expect: string };
+    output: { receptionist: string | null; id: string | null; changed: string[] };
+  };
   'character.show': {
     input: { slug: string };
     output: {

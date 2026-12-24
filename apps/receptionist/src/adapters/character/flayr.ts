@@ -127,6 +127,33 @@ export async function listFlayr(key: Secret, base?: string) {
   return result.data.characters.map(({ id, name }) => ({ id, name: clean(name, caps.name) }));
 }
 
+/** The approved hero of an asset list: the canonical hero, or a hero row with no canonical tag. */
+function heroOf(assets: z.infer<typeof asset>[]) {
+  const approved = assets.filter(
+    (a) => a.approved && a.url && a.ipCheck?.status !== 'block' && a.role !== 'background',
+  );
+  return approved.find((a) => a.canonical === 'hero') ?? approved.find((a) => a.role === 'hero' && !a.canonical);
+}
+
+/**
+ * A Flayr character's hero still for the picker, as a data URL, or null when it has none. Bytes that are
+ * not a PNG, JPEG or WebP image are refused and never handed on.
+ */
+export async function flayrStill(key: Secret, characterId: string, base?: string): Promise<string | null> {
+  const selected = id.safeParse(characterId);
+  if (!selected.success) throw new Error('Invalid Flayr character id.');
+  const images = z
+    .object({ characterId: id, assets: z.array(asset) })
+    .safeParse(await readFlayr(key.reveal(), `/${selected.data}/assets`, base));
+  if (!images.success || images.data.characterId !== selected.data) throw new Error('Invalid Flayr character data.');
+  const url = heroOf(images.data.assets)?.url;
+  if (!url) return null;
+  const bytes = await readAsset(url);
+  const image = inspectImageBytes(bytes, 'still');
+  if (!image.ok) throw new Error('Flayr sent a picture that is not a PNG, JPEG or WebP image.');
+  return `data:image/${image.format};base64,${bytes.toString('base64')}`;
+}
+
 export const FLAYR_CLONE_NOTE =
   "This character speaks with a Flayr voice clone, which works only inside Flayr. Cardea imported the rest of the character and kept the receptionist's own voice.";
 
@@ -402,8 +429,7 @@ export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter
         throw new Error('Invalid Flayr character data.');
       const eligible = images.data.assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block');
       const approved = eligible.filter((a) => a.role !== 'background');
-      const hero =
-        approved.find((a) => a.canonical === 'hero') ?? approved.find((a) => a.role === 'hero' && !a.canonical);
+      const hero = heroOf(images.data.assets);
       const folder = mkdtempSync(join(tmpdir(), 'cardea-flayr-'));
       const cleanup = () => rmSync(folder, { recursive: true, force: true });
       try {
@@ -416,7 +442,9 @@ export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter
           if (!path) continue;
           expressions.push(path);
           // The first valid face in response order wins. Keep custom states in the expression gallery.
-          const state = CHARACTER_STATES.find((name) => name === a.state);
+          // Flayr calls the speaking state `talking`.
+          const tag = a.state === 'talking' ? 'speaking' : a.state;
+          const state = CHARACTER_STATES.find((name) => name === tag);
           if (state && !faces.has(state)) faces.set(state, path);
         }
         const { voice, warning } = gatewayVoice(bible.data.bible.voice);

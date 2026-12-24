@@ -3,7 +3,11 @@
 // holds the list; this test reads the screens' source and fails when a screen calls an operation the
 // browser would be refused, or when the list names one that no screen calls.
 import { describe, expect, it } from 'vitest';
-import { BROWSER_LIVE_ROUTES, BROWSER_OPERATIONS } from '../../../receptionist/src/control/ui/browser-operations.ts';
+import {
+  BROWSER_LIVE_ROUTES,
+  BROWSER_OPERATIONS,
+  browserRefusal,
+} from '../../../receptionist/src/control/ui/browser-operations.ts';
 import { LINK, MARKER, meetingsHome, SPARE_JOINER } from '../../../receptionist/test/operations/meetings-home.ts';
 import { signInBrowser } from '../../../receptionist/test/support/browser-session.ts';
 import { SLUG } from '../../../receptionist/test/support/fake-providers.ts';
@@ -29,6 +33,16 @@ describe('what a signed-in browser may call', () => {
   it('only asks for a character for an assistant (PANT-3380)', () => {
     // "Wear this" and "Change" on the Characters screen store a pending approval and change nothing.
     expect(BROWSER_OPERATIONS['assistants.set']).toBe('request');
+  });
+
+  it('imports from Flayr into the library and only asks for a refresh (s20-flayr-pick-import)', () => {
+    // The import runs after its confirmation; the server refuses any source but Flayr and any receptionist.
+    expect(BROWSER_OPERATIONS['character.import']).toBe('run');
+    expect(browserRefusal({ name: 'character.import' } as never, { flayr: 'two' })).toBeUndefined();
+    for (const input of [{ path: 'characters/desk' }, { flayr: 'two', slug: SLUG }, { default: true }])
+      expect(browserRefusal({ name: 'character.import' } as never, input)).toBeDefined();
+    // A refresh stores a pending approval.
+    expect(BROWSER_OPERATIONS['character.refresh']).toBe('request');
   });
 
   it('reads the live picture and sound routes the list names, and no others (s20-live-layout)', () => {
