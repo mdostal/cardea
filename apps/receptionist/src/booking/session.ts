@@ -354,9 +354,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
             ),
           ];
         if (lookup === 'failed')
-          return [
-            systemNotice(`${NO_CALENDAR}. Say that you cannot see free times right now and take a message.`),
-          ];
+          return [systemNotice(`${NO_CALENDAR}. Say that you cannot see free times right now and take a message.`)];
         if (lookup === 'ready' && availableSlots.length === 0)
           return [systemNotice(`${NO_FREE_TIMES} in the coming days. Say so and take a message.`)];
         return [];
