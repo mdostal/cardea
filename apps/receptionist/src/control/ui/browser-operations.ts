@@ -31,6 +31,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // assistants of its own receptionists' roles.
   'character.show': 'run',
   'assistants.list': 'run',
+  // The linked Flayr account on the Characters screen (s20-flayr-link). Linking is the person route
+  // /api/v1/ui/flayr; unlinking deletes a key, so the browser only asks for it.
+  'character.flayr.status': 'run',
+  'character.flayr.unlink': 'request',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may

@@ -32,6 +32,7 @@ export const characterFlayrUnlinkOperation: Operation<typeof empty, typeof unlin
   output: unlinkOutput,
   surfaces: { cli: true, api: true, mcp: true },
   class: 'approval_required',
+  installWide: true,
   scopes: ['write'],
   mutates: true,
   confirm: {
