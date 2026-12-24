@@ -313,3 +313,21 @@ checks:
     claims:
       - sip trunk
       - livekit sip
+
+  - id: meeting-cover-live
+    title: Cover for a late operator in Google Meet
+    criterion: >-
+      After meeting-live-check (L1) passes, use the operator's own Google Meet with one
+      tester and cover set to three minutes. The tester hears the recording notice.
+      Leave the operator push unanswered. At minute three the assistant opens once and
+      answers the tester. At minute five the operator joins. Verify the spoken hand-back,
+      private catch-up, return to notes and hosting intervals in the summary. Record the
+      tested commit, date and a link to redacted timing and outcome evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - cover for me
+      - hosts when you are late
