@@ -34,12 +34,20 @@ export const COVER_WAITS_MAX = 3;
 export type CoverPhase = 'waiting' | 'asked' | 'hosting' | 'notes' | 'left';
 
 /** Why it stood in, kept to notes, or left. */
-export type CoverWhy = 'no_answer' | 'start_now' | 'said_late' | 'notes_only' | 'said_wait' | 'cancel';
+export type CoverWhy =
+  | 'no_answer'
+  | 'start_now'
+  | 'said_late'
+  | 'notes_only'
+  | 'said_wait'
+  | 'cancel'
+  /** Somebody in the room asked it to stop hosting (s19-step-in). */
+  | 'room_stop';
 
 export type CoverDecision =
   | { type: 'asked'; waiting: number; startsAt: number; offers: readonly CoverReply[] }
   | { type: 'started'; why: Extract<CoverWhy, 'no_answer' | 'start_now' | 'said_late'> }
-  | { type: 'notes'; why: Extract<CoverWhy, 'notes_only' | 'said_wait'> }
+  | { type: 'notes'; why: Extract<CoverWhy, 'notes_only' | 'said_wait' | 'room_stop'> }
   | { type: 'cancelled' };
 
 export interface CoverClock {
@@ -79,6 +87,11 @@ export interface CoverAsk {
   reply(answer: CoverReply): CoverAnswerResult;
   say(word: CoverSay): CoverAnswerResult;
   status(): CoverStatus;
+  /**
+   * Somebody in the room asked it to stop hosting (s19-step-in): notes only for the rest of the meeting. It only
+   * ever takes hosting away, never starts it; false where it was not hosting.
+   */
+  stopHosting(): boolean;
   close(): void;
 }
 
@@ -131,7 +144,7 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
     settle('hosting');
     deps.on({ type: 'started', why });
   };
-  const notes = (why: Extract<CoverWhy, 'notes_only' | 'said_wait'>): void => {
+  const notes = (why: Extract<CoverWhy, 'notes_only' | 'said_wait' | 'room_stop'>): void => {
     settle('notes');
     deps.on({ type: 'notes', why });
   };
@@ -227,6 +240,11 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
       waiting,
       ...(said === undefined ? {} : { said }),
     }),
+    stopHosting() {
+      if (phase !== 'hosting') return false;
+      notes('room_stop');
+      return true;
+    },
     close() {
       if (timer !== undefined) clock.clearTimeout(timer);
       timer = undefined;

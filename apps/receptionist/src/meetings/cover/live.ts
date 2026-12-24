@@ -4,7 +4,8 @@
 // - the ask goes to the live view (a `meeting.cover` event), a push of kind `cover` whose body is the
 //   meeting id only (D77, D92), and a notice with a link on the operator's own channels. A push or a
 //   notice that fails changes nothing: the start at N stands, and the live view is the record;
-// - a start is the decision and its event only; what hosting does is s19-step-in;
+// - a start is its event, then `stepIn`: the meeting hosts for the operator (s19-step-in). Somebody in the
+//   room can stop that (`stopHosting`), which is published as `stopped` with `room_stop`;
 // - cancel says one fixed line in the room, then leaves. The calendar is never touched.
 //
 // Answers come only from the operator's surfaces (G2): `meetings.cover.reply` on the CLI, API, MCP, the
@@ -37,6 +38,8 @@ export interface CoverLiveDeps {
   speak(line: string): Promise<void>;
   /** Leaves the meeting because the operator asked. */
   leave(): Promise<void>;
+  /** It stands in now (s19-step-in): the meeting hosts for the operator and says its opening. */
+  stepIn?(): void;
   /** Receives failures, never anything that was said. */
   warn(error: unknown, message: string): void;
 }
@@ -90,6 +93,11 @@ export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
         }
         case 'started':
           event({ step: 'started', ...counts(), why: decision.why });
+          try {
+            deps.stepIn?.();
+          } catch (error) {
+            deps.warn(error, 'it could not step in');
+          }
           return;
         case 'notes':
           event({ step: 'stopped', ...counts(), why: decision.why });
@@ -123,6 +131,7 @@ export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
       return result;
     },
     status: () => attached.status(),
+    stopHosting: () => attached.stopHosting(),
     close: () => attached.close(),
   };
 }

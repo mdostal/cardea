@@ -269,7 +269,22 @@ cardea meetings cover say studio <id> late             # or wait; before or duri
 - **Say it ahead of time** with `meetings.cover.say`: `late` starts without asking once somebody is there; `wait` keeps notes only and sends no ask. A later word replaces an earlier one, and it is kept with the meeting.
 - **Joined late**: when it joins after N has passed, it asks at once and starts 2 minutes later unless you answer.
 - **A push or notice that fails changes nothing**: the start at N stands, and the live view still shows the ask.
-- **Every answer is audited** with who sent it and from which surface. Starting is only the decision and its `meeting.cover` event (`step` `asked`, `reply`, `started` or `stopped`, with numbers and codes only, never the title); what it does once it covers is the next story.
+- **Every answer is audited** with who sent it and from which surface. Starting is only the decision and its `meeting.cover` event (`step` `asked`, `reply`, `started` or `stopped`, with numbers and codes only, never the title); what it does once it covers is below.
+
+### It steps in
+
+When it starts (s19-step-in), it says one line, then the usual recording notice, and hosts for you as the role:
+
+> Hi, I'm Robin, Sam's AI assistant. Sam is running late, so we can go ahead and get started.
+
+The line is fixed in code, with the receptionist's name and your spoken name. It gives no reason and makes no promise that you will come.
+
+- **Never alone.** With only assistants and recorder bots in the room, nothing is asked and nothing starts. A bot it does not know by name counts as a person, because it cannot be told from one.
+- **The quiet rule waits.** While the start is counting down, or a wait runs, with people in the room, five quiet minutes do not send it away.
+- **It hosts.** While it covers it stays host even when a third person joins a meeting somebody else organises, and it answers questions to the room without being named. It still puts nobody through.
+- **As the role, never more.** It answers from the role's knowledge, rules and host permissions; covering changes neither the role nor its knowledge levels, so in a meeting with guests an inside role still reads only what a guest may hear. Asked to agree a price, a contract or a promise for you, it says "That waits for Sam. I have noted it for Sam." and notes it. A meeting time stays a booking hold.
+- **The room can stop it.** "Stop hosting" or "we will wait" gets "Of course. I will just take notes." once; after that it only takes notes, and does not host again in that meeting. The live view shows `stopped` with `room_stop`.
+- **Live state.** Stepping in is the `meeting.cover` event with `step` `started`; ending it is `stopped` with its reason.
 
 ## In the meeting
 

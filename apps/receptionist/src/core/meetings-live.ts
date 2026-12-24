@@ -605,6 +605,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           })
         : undefined;
     const stance = presence ? 'meeting' : settings.stance;
+    // The operator's name as it says it in the room while it covers (s19-step-in), as the ask says it.
+    const coverSpoken = settings.cover.operator_spoken_name ?? settings.cover.operator_names[0] ?? answersFor;
     const offers = new Set<string>();
     const behaviour = createMeetingBehaviour({
       names,
@@ -619,6 +621,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
       languages: meetingLanguages(translationOf(document)),
+      // Cover for me (s19-step-in): it can step in and host; somebody in the room can stop that.
+      ...(presence ? { cover: { spokenName: coverSpoken, stopped: () => void asking?.stopHosting() } } : {}),
     });
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     let findings: Promise<CallResearch | undefined> | undefined;
@@ -678,12 +682,13 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               facts: () => ({ id, leaveReason, ...(read === undefined ? {} : { research: read.findings }) }),
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
+              // Covering never puts anybody through: it hosts for an operator who is not there (G5).
               mayForward: !presence && expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
                 intake !== undefined
                   ? 'host'
-                  : stance === 'auto'
+                  : stance === 'auto' || presence
                     ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
                     : stance,
               announcement: () => meetingAnnouncement(names, held?.recording.kept(id)),
@@ -748,7 +753,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           ...(said === undefined ? {} : { said }),
           ...(title === undefined ? {} : { title: oneLine(title) }),
           timeZone: document.booking?.time_zone ?? machineTimeZone(),
-          spokenName: role.operator_spoken_name ?? role.operator_names[0] ?? answersFor,
+          spokenName: coverSpoken,
           clock,
           publish: (event) => live.bus.publishCover({ scopeId: slug, ...event }),
           push: async (meetingId) => deps.push?.(slug, meetingId),
@@ -761,6 +766,16 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             const held = runs.get(id);
             if (held !== undefined) held.leaving = true;
             await run.leave('operator');
+          },
+          // It stands in (s19-step-in): the opening, then the recording notice, said as its own lines.
+          stepIn() {
+            const lines = behaviour.stepIn();
+            void (async () => {
+              for (const line of lines) {
+                await run.output.speak(id, line);
+                if (sessionId !== undefined) held?.noteSaid(sessionId, line);
+              }
+            })().catch((error: unknown) => warn(error, 'the cover opening could not be said'));
           },
           warn,
         });
@@ -786,6 +801,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           };
     const run = createMeetingRunner({
       ...(presence ? { presence } : {}),
+      // People wait for the operator: the quiet rule does not send it away before it may step in (G7).
+      ...(cover === undefined
+        ? {}
+        : {
+            holdsQuiet() {
+              const now = cover.status();
+              return (now.phase === 'waiting' || now.phase === 'asked') && now.waiting > 0;
+            },
+          }),
       offers: (tool) => offers.has(tool),
       allowed,
       // An interview needs code between the voice and the model, so it hears captions and speaks by TTS.
