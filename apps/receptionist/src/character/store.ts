@@ -14,6 +14,7 @@ import {
   type ImportCharacterResult,
   type InstalledCharacter,
   importIntoLibrary,
+  isCharacterId,
   readCharacterDir,
   readLibraryCharacter,
   receptionistCharacterId,
@@ -64,6 +65,20 @@ export function readInstalledCharacter(
   const id = receptionistCharacterId(home, slug);
   if (id !== null) return readLibraryCharacter(home, id, onImage);
   return readCharacterDir(characterDirOf(home, slug), null, onImage);
+}
+
+/**
+ * Reads a character by its library id, or by a receptionist slug (the character its derived assistant wears).
+ * Ids and slugs never collide: an id has `_` or is `default`, which no slug may be.
+ */
+export function readCharacter(
+  home: HomePath,
+  idOrSlug: string,
+  onImage?: (id: string, bytes: Buffer) => void,
+): InstalledCharacter | null {
+  return isCharacterId(idOrSlug)
+    ? readLibraryCharacter(home, idOrSlug, onImage)
+    : readInstalledCharacter(home, idOrSlug, onImage);
 }
 
 /** Takes the character off `slug`'s derived assistant. The library keeps it for anyone else wearing it. */

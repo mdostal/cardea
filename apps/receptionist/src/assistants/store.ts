@@ -6,6 +6,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CharacterVoiceSchema } from '../character/format.js';
+import { readLibraryCharacter, receptionistCharacterId } from '../character/library.js';
+import { characterLibraryMigrated, migrateCharacterLibrary } from '../character/library-migration.js';
 import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
@@ -23,7 +25,7 @@ import {
 /** Why a change to the assistants or pairings was refused. */
 export class AssistantsError extends Error {
   constructor(
-    readonly code: 'unknown_role' | 'unknown_assistant' | 'in_use' | 'derived',
+    readonly code: 'unknown_role' | 'unknown_assistant' | 'unknown_character' | 'in_use' | 'derived',
     message: string,
   ) {
     super(message);
@@ -35,6 +37,7 @@ async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>)
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   try {
     await migrate(store, REGISTRY_MIGRATIONS);
+    await migrateCharacterLibrary(home, store);
     return await fn(store);
   } finally {
     await store.close();
@@ -45,6 +48,7 @@ interface AssistantRow {
   slug: string;
   name: string;
   personality_json: string | null;
+  character: string | null;
   character_of: string | null;
   voice_json: string | null;
   meeting_name: string | null;
@@ -70,13 +74,35 @@ function voiceOf(json: string | null): Assistant['voice'] {
   return parsed.success && Object.keys(parsed.data).length > 0 ? parsed.data : undefined;
 }
 
-function storedAssistant(row: AssistantRow): Assistant {
+/** Why the assistants could not be read: one still names `characterOf` after the library migration. */
+export class AssistantLoadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AssistantLoadError';
+  }
+}
+
+/**
+ * Before the library migration has run (it failed, or this registry predates it), an assistant's old
+ * `characterOf` still wears that receptionist's character. After it, `characterOf` is refused.
+ */
+function storedAssistant(home: HomePath, row: AssistantRow, migrated: boolean): Assistant {
+  let character = row.character;
+  if (row.character_of !== null) {
+    if (migrated) {
+      throw new AssistantLoadError(
+        `Assistant ${row.slug} still has characterOf (character_of = ${JSON.stringify(row.character_of)}), ` +
+          'which the character library replaced; set its character with cardea assistants set --character <id>.',
+      );
+    }
+    character ??= receptionistCharacterId(home, row.character_of);
+  }
   const voice = voiceOf(row.voice_json);
   return {
     slug: row.slug,
     name: row.name,
     personality: personalityOf(row.personality_json),
-    characterOf: row.character_of,
+    character,
     ...(voice === undefined ? {} : { voice }),
     ...(row.meeting_name === null ? {} : { meetingName: row.meeting_name }),
     derived: false,
@@ -103,12 +129,14 @@ export interface AssistantsState {
   pairings: RolePairing[];
 }
 
-async function state(store: Store): Promise<AssistantsState> {
+async function state(home: HomePath, store: Store): Promise<AssistantsState> {
+  const migrated = await characterLibraryMigrated(store);
   const stored = (
     await store.all<AssistantRow>(
-      'select slug, name, personality_json, character_of, voice_json, meeting_name from assistants order by slug',
+      `select slug, name, personality_json, character, character_of, voice_json, meeting_name
+         from assistants order by slug`,
     )
-  ).map(storedAssistant);
+  ).map((row) => storedAssistant(home, row, migrated));
   const rows = await store.all<PairingRow>(
     `select r.slug, r.brand, p.audience, p.default_assistant, p.allowed_json
        from receptionists r left join role_assistants p on p.receptionist_id = r.id
@@ -119,14 +147,20 @@ async function state(store: Store): Promise<AssistantsState> {
   // Each receptionist whose pairing still names its own slug, with no assistant stored under it, keeps its own.
   const derived: Assistant[] = rows
     .filter((row) => !known.has(row.slug) && pairings.some((p) => allowedAssistants(p).includes(row.slug)))
-    .map((row) => ({ slug: row.slug, name: row.brand, personality: {}, characterOf: row.slug, derived: true }));
+    .map((row) => ({
+      slug: row.slug,
+      name: row.brand,
+      personality: {},
+      character: receptionistCharacterId(home, row.slug),
+      derived: true,
+    }));
   const assistants = [...stored, ...derived].sort((a, b) => a.slug.localeCompare(b.slug));
   return { assistants, pairings };
 }
 
 /** Every assistant and every role's pairing, the derived ones included. */
 export function readAssistants(home: HomePath): Promise<AssistantsState> {
-  return withRegistry(home, state);
+  return withRegistry(home, (store) => state(home, store));
 }
 
 /** The same, or nothing stored when the install has no registry yet: a first setup creates none to read it. */
@@ -156,30 +190,27 @@ export async function readRole(
   return { pairing, assistants: current.assistants.filter((a) => names.has(a.slug)) };
 }
 
-/** Stores or replaces one assistant. `characterOf` must be a receptionist of this install. */
+/** Stores or replaces one assistant. `character` must be a character in this install's library. */
 export function writeAssistant(home: HomePath, assistant: Omit<Assistant, 'derived'>, now = Date.now()): Promise<void> {
   return withRegistry(home, async (store) => {
-    if (assistant.characterOf !== null) {
-      const owner = await store.get<{ slug: string }>(
-        "select slug from receptionists where slug = ? and state != 'removing'",
-        [assistant.characterOf],
+    if (assistant.character !== null && readLibraryCharacter(home, assistant.character) === null) {
+      throw new AssistantsError(
+        'unknown_character',
+        `There is no character ${assistant.character} in this install's library; cardea character list shows them.`,
       );
-      if (owner === undefined) {
-        throw new AssistantsError('unknown_role', `${assistant.characterOf} is not a receptionist of this install.`);
-      }
     }
     await store.run(
       `insert into assistants
-         (slug, name, personality_json, character_of, voice_json, meeting_name, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?)
+         (slug, name, personality_json, character, character_of, voice_json, meeting_name, created_at, updated_at)
+       values (?, ?, ?, ?, null, ?, ?, ?, ?)
        on conflict (slug) do update set name = excluded.name, personality_json = excluded.personality_json,
-         character_of = excluded.character_of, voice_json = excluded.voice_json,
+         character = excluded.character, character_of = null, voice_json = excluded.voice_json,
          meeting_name = excluded.meeting_name, updated_at = excluded.updated_at`,
       [
         assistant.slug,
         assistant.name,
         JSON.stringify(personalitySchema.parse(assistant.personality)),
-        assistant.characterOf,
+        assistant.character,
         assistant.voice === undefined ? null : JSON.stringify(CharacterVoiceSchema.parse(assistant.voice)),
         assistant.meetingName ?? null,
         now,
@@ -192,7 +223,7 @@ export function writeAssistant(home: HomePath, assistant: Omit<Assistant, 'deriv
 /** Removes one stored assistant; refused while any role uses it by default or allows it. */
 export function removeAssistant(home: HomePath, slug: string): Promise<void> {
   return withRegistry(home, async (store) => {
-    const current = await state(store);
+    const current = await state(home, store);
     const found = current.assistants.find((a) => a.slug === slug);
     if (found === undefined) throw new AssistantsError('unknown_assistant', `There is no assistant ${slug}.`);
     if (found.derived) {
@@ -219,7 +250,7 @@ export function removeAssistant(home: HomePath, slug: string): Promise<void> {
  */
 export function checkPairing(home: HomePath, next: Omit<RolePairing, 'derived'>): Promise<RolePairing[]> {
   return withRegistry(home, async (store) => {
-    const current = await state(store);
+    const current = await state(home, store);
     if (!current.pairings.some((p) => p.role === next.role)) {
       throw new AssistantsError('unknown_role', `${next.role} is not a receptionist of this install.`);
     }

@@ -185,7 +185,11 @@ export function contentHashOf(dir: string): string {
   for (const file of filesUnder(dir)) {
     if (file === SOURCE_META_FILE) continue;
     hash.update(`${file}\0`);
-    hash.update(createHash('sha256').update(readFileSync(join(dir, file))).digest('hex'));
+    hash.update(
+      createHash('sha256')
+        .update(readFileSync(join(dir, file)))
+        .digest('hex'),
+    );
     hash.update('\0');
   }
   const meta = readSourceJson(dir);

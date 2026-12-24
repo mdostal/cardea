@@ -2,11 +2,12 @@
 //
 // A role is a receptionist: its audience, job, knowledge levels, permissions, rules and memory, behind the
 // walls of D10, D58 and D103. An assistant is only a name and a manner: the name callers hear, a personality
-// and, optionally, the character of a receptionist whose installed character it wears. One assistant may hold
+// and, optionally, a character from the install's library that it wears (PANT-3378). One assistant may hold
 // several roles; each role has one default assistant and may allow others. Which pair answers is fixed per
 // call by what brought the call (a line, an invitation, a desk rule) and never by what the caller says.
 import { z } from 'zod';
 import type { CharacterVoice } from '../character/format.js';
+import { CHARACTER_ID_PATTERN } from '../character/library.js';
 import { stripControl } from '../screening/config.js';
 import { SCREENING_CAPS } from '../screening/index.js';
 import { parseSlug, type Slug } from '../store/slug.js';
@@ -42,6 +43,11 @@ export const assistantSlugField = z.string().transform((value, ctx): Slug => {
   return parsed.slug;
 });
 
+/** A character id in the install's library: `default`, or `chr_` and 16 hex digits (PANT-3378). */
+export const characterIdField = z
+  .string()
+  .regex(CHARACTER_ID_PATTERN, 'not a character id; cardea character list shows them');
+
 /** The name callers hear: one line, at most 60 characters. */
 export const assistantNameField = z
   .string()
@@ -70,8 +76,8 @@ export interface Assistant {
   /** The name callers hear. */
   name: string;
   personality: Personality;
-  /** The receptionist whose installed character (look, voice, manner) it wears; null wears none. */
-  characterOf: string | null;
+  /** The id of the library character (look, voice, manner) it wears; null wears none. */
+  character: string | null;
   /**
    * Its own voice (PANT-3338): the speech provider, model, voice and speaking style, in the character voice
    * format. Absent: the voice of the character it wears, or the role's speech settings when it wears none.

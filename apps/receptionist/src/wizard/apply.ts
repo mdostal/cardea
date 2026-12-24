@@ -830,7 +830,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
           slug: shared.slug,
           name: shared.name,
           personality: existing?.personality ?? {},
-          characterOf: existing?.characterOf ?? null,
+          character: existing?.character ?? null,
         });
         assistantBefore = { was: existing?.derived === false ? existing : undefined };
       }
