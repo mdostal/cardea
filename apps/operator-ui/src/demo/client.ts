@@ -343,6 +343,12 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
     async liveCamera() {
       return null;
     },
+    async liveRoom() {
+      return null;
+    },
+    async liveVoice() {
+      return null;
+    },
     async call<N extends OperationName>(
       name: N,
       input: OperationInput<N>,
