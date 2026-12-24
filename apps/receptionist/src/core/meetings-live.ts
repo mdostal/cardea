@@ -175,6 +175,7 @@ export function meetingLimits(maxMinutes: number): ConversationLimits {
 }
 
 interface Live {
+  agenda: readonly string[];
   presence?: OperatorPresence;
   guests: ReturnType<typeof admission>;
   slug: Slug;
@@ -263,10 +264,18 @@ const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
   throw new MeetingRefusal('There is no link and no number to join with.');
 };
 
-export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
+export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
+  const runs = new Map<string, Live>();
+  // PANT-3368 reads this snapshot at hand-back, even if the calendar has since changed.
+  const deps = {
+    coverAgenda(slug: Slug, id: string) {
+      const current = runs.get(id);
+      return current?.slug === slug ? current.agenda : [];
+    },
+    ...input,
+  };
   const { home, registry, live } = deps;
   const clock = deps.clock ?? processClock;
-  const runs = new Map<string, Live>();
   const starting = new Set<Promise<unknown>>();
   const watches = new Map<Slug, MeetingWatch>();
   let closing: Promise<void> | undefined;
@@ -946,6 +955,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         release();
       });
     runs.set(id, {
+      agenda,
       ...(presence ? { presence } : {}),
       guests,
       slug,

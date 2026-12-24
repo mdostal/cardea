@@ -203,6 +203,8 @@ type NameState = 'none' | 'asked' | 'correcting' | 'confirmed';
 
 export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehaviour {
   const { names, clock } = deps;
+  const topics = deps.cover?.agenda ?? [];
+  const discussed = new Set<string>();
   const keeper = createStanceKeeper({
     setting: deps.stance ?? 'meeting',
     organises: deps.organises === true,
@@ -211,8 +213,6 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /** It hosts for the late operator (s19-step-in); once somebody in the room stopped it, it only takes notes. */
   let covering = false;
   let coverStopped = false;
-  const topics = deps.cover?.agenda ?? [];
-  const discussed = new Set<string>();
   const stance = (): Stance => (covering ? 'host' : keeper.now());
   const deafNoticeMs = deps.deafNoticeMs ?? DEAF_NOTICE_MS;
   const keptNow = (): Kept => deps.kept?.() ?? { notes: true, audio: false };

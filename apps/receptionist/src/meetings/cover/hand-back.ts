@@ -181,15 +181,16 @@ export interface PauseClock {
 }
 
 /**
- * Waits for a pause in the room: true once nobody was heard for 1.5 seconds, false when 5 seconds pass first.
- * `lastHeardAt` is when anybody was last heard; the operator's first words may be on their way.
+ * Waits for a pause in the room: true once nobody was heard for 1.5 seconds since it began to wait, false when
+ * 5 seconds pass first. `lastHeardAt` is when anybody was last heard; on Meet captions the operator's first words
+ * arrive 4-5 seconds late, so it always waits the full pause, even after a quiet room.
  */
 export function waitForPause(clock: PauseClock, lastHeardAt: () => number): Promise<boolean> {
   const started = clock.now();
   return new Promise((resolve) => {
     const check = (): void => {
       const now = clock.now();
-      const quietFor = now - Math.max(lastHeardAt(), started - HAND_BACK_PAUSE_MS);
+      const quietFor = now - Math.max(lastHeardAt(), started);
       if (quietFor >= HAND_BACK_PAUSE_MS) {
         resolve(true);
         return;
