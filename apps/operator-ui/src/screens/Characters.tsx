@@ -1,9 +1,8 @@
 // The Characters screen (PANT-3379): each assistant with the character it wears, the library of
 // characters, and a page per character with its expressions, background, personality and voice.
 //
-// A character is named by the receptionist it is installed on, the form the character operations take
-// today (and keep as an alias once the install-wide library lands, s20-character-library). Names,
-// manner and licence text are operator text: they come back under `untrusted` and are shown only as
+// Match wearers by library id. Keep the accessible receptionist alias for scoped browser calls.
+// Names, manner and licence text are operator text: they come back under `untrusted` and are shown only as
 // text (D38, D47). Placing an image stays a pending approval (D41); giving a character to an assistant
 // is its own story (s20-give-to-assistant).
 import { useEffect, useState } from 'react';
@@ -29,7 +28,7 @@ interface AssistantRow {
   meetingName?: UntrustedValue;
   tone?: UntrustedValue;
   bio?: UntrustedValue;
-  characterOf: string | null;
+  character: string | null;
   voice: OwnVoice | null;
   roles: { role: string; audience: string; default: boolean }[];
 }
@@ -58,7 +57,7 @@ function assistantRows(data: OperationOutput<'assistants.list'>, untrusted: Untr
       meetingName: at('meeting_name', a.meeting_name),
       tone: at('tone', a.tone),
       bio: at('bio', a.bio),
-      characterOf: a.character_of,
+      character: a.character,
       voice: voice
         ? { assistant: a.slug, voice: voice.text, provider: at('voice.provider', a.voice?.provider)?.text ?? null }
         : null,
@@ -102,6 +101,7 @@ function useCharacters() {
       for (const { slug } of receptionists.data.receptionists) {
         const shown = await client.call('character.show', { slug }, { signal });
         if (shown.kind !== 'done' || !shown.data.installed) continue;
+        if (shown.data.id && rows.some((row) => row.show.id === shown.data.id)) continue;
         const gallery = await client.call('character.gallery', { slug }, { signal });
         rows.push({
           slug,
@@ -127,7 +127,7 @@ export function Characters() {
 
 function Overview() {
   const { assistants, characters, problem } = useCharacters();
-  const gallery = (slug: string | null) => characters?.find((c) => c.slug === slug)?.gallery;
+
   return (
     <section className="stack">
       <header className="screen-head">
@@ -143,23 +143,28 @@ function Overview() {
         {!assistants && !problem && <p role="status">Loading assistants…</p>}
         {assistants?.length === 0 && <p className="muted">No assistants yet.</p>}
         <div className="character-grid">
-          {assistants?.map((a) => (
-            <article className="character-card stack" key={a.slug} aria-label={`Assistant ${a.slug}`}>
-              {a.characterOf && <Still slug={a.characterOf} image={idleImage(gallery(a.characterOf))} />}
-              <h3>{a.name ? <UntrustedText inline {...a.name} label="Name" /> : a.slug}</h3>
-              {a.meetingName && <UntrustedText inline {...a.meetingName} label="Meeting name" />}
-              <p className="muted">
-                {a.roles.length === 0
-                  ? 'Holds no role'
-                  : `Roles: ${a.roles.map((r) => `${r.role}${r.default ? '' : ' (allowed)'}`).join(', ')}`}
-              </p>
-              {a.characterOf ? (
-                <Link href={`/characters/${encodeURIComponent(a.characterOf)}`}>Character: {a.characterOf}</Link>
-              ) : (
-                <p className="muted">Wears no character</p>
-              )}
-            </article>
-          ))}
+          {assistants?.map((a) => {
+            const worn = a.character && characters?.find((c) => c.show.id === a.character);
+            return (
+              <article className="character-card stack" key={a.slug} aria-label={`Assistant ${a.slug}`}>
+                {worn && <Still slug={worn.slug} image={idleImage(worn.gallery)} />}
+                <h3>{a.name ? <UntrustedText inline {...a.name} label="Name" /> : a.slug}</h3>
+                {a.meetingName && <UntrustedText inline {...a.meetingName} label="Meeting name" />}
+                <p className="muted">
+                  {a.roles.length === 0
+                    ? 'Holds no role'
+                    : `Roles: ${a.roles.map((r) => `${r.role}${r.default ? '' : ' (allowed)'}`).join(', ')}`}
+                </p>
+                {worn ? (
+                  <Link href={`/characters/${encodeURIComponent(worn.slug)}`}>Character: {worn.slug}</Link>
+                ) : a.character ? (
+                  <p>Character: {a.character}</p>
+                ) : (
+                  <p className="muted">Wears no character</p>
+                )}
+              </article>
+            );
+          })}
         </div>
       </section>
       <section className="stack" aria-label="Library">
@@ -170,7 +175,7 @@ function Overview() {
         )}
         <div className="character-grid">
           {characters?.map((c) => {
-            const wearers = (assistants ?? []).filter((a) => a.characterOf === c.slug);
+            const wearers = (assistants ?? []).filter((a) => a.character !== null && a.character === c.show.id);
             return (
               <article className="character-card stack" key={c.slug} aria-label={`Character ${c.slug}`}>
                 <Still slug={c.slug} image={idleImage(c.gallery)} />
@@ -269,8 +274,13 @@ function CharacterPage({ slug }: { slug: string }) {
       if (shown.status === 'fulfilled' && shown.value.kind === 'done')
         setShow({ data: shown.value.data, untrusted: shown.value.untrusted });
       if (images.status === 'fulfilled' && images.value.kind === 'done') setGallery(images.value.data);
+      const characterId = shown.status === 'fulfilled' && shown.value.kind === 'done' ? shown.value.data.id : null;
       if (listed.status === 'fulfilled' && listed.value.kind === 'done')
-        setWearers(assistantRows(listed.value.data, listed.value.untrusted).filter((a) => a.characterOf === slug));
+        setWearers(
+          assistantRows(listed.value.data, listed.value.untrusted).filter(
+            (a) => a.character !== null && a.character === characterId,
+          ),
+        );
       if ([shown, images, listed].some((part) => part.status === 'rejected')) setProblem(true);
     }
     void load();

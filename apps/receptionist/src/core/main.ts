@@ -1483,7 +1483,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (origin === undefined) return undefined;
       // A role paired with an assistant shows the character the assistant wears, or none (PANT-3338).
       const paired = await pairedPresence(origin.home, scope.id);
-      const wearer = paired === undefined ? scope.id : paired.characterOf;
+      const wearer = paired === undefined ? scope.id : paired.characterId;
       if (wearer === null) return undefined;
       return loadMeetCamera(origin.home, wearer, mode, (reason) =>
         opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),

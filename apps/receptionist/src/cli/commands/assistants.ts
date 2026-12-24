@@ -47,9 +47,9 @@ export function registerCommands(program: Command): void {
       { flags: '--tone <text>', field: 'tone', description: 'how it sounds, e.g. "warm and brief"' },
       { flags: '--bio <text>', field: 'bio', description: 'a short description of who it is' },
       {
-        flags: '--character-of <receptionist>',
-        field: 'character_of',
-        description: 'the receptionist whose installed character (look, voice, manner) it wears',
+        flags: '--character <id>',
+        field: 'character',
+        description: 'the library character (look, voice, manner) it wears; cardea character list shows them',
       },
       { flags: '--voice <voice>', field: 'voice', description: 'its own voice, on every role it holds' },
       {

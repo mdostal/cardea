@@ -305,6 +305,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0014_desk_screening.sql',
       '0015_role_mix.sql',
       '0016_desk_mail_calls.sql',
+      '0017_character_library.sql',
       '0020_setup_chats.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);

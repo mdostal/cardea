@@ -187,7 +187,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
   const named = async (id: string): Promise<void> => {
     const { assistants } = await readAssistants(ctx.home);
     if (assistants.some((known) => known.slug === slugOf(id) && !known.derived)) return;
-    await writeAssistant(ctx.home, { slug: slugOf(id), name: nameOf(id), personality: {}, characterOf: null });
+    await writeAssistant(ctx.home, { slug: slugOf(id), name: nameOf(id), personality: {}, character: null });
   };
 
   for (const role of roles) {

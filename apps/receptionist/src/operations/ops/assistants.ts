@@ -33,6 +33,7 @@ import {
   ASSISTANT_CAPS,
   assistantNameField,
   assistantSlugField,
+  characterIdField,
   meetingNameField,
   personalitySchema,
   ROLE_AUDIENCES,
@@ -80,7 +81,8 @@ const assistantOut = z.strictObject({
   name: operatorText,
   tone: operatorText.nullable(),
   bio: operatorText.nullable(),
-  character_of: z.string().nullable(),
+  /** The id of the library character it wears (PANT-3378); null wears none. */
+  character: z.string().nullable(),
   /** Its own voice (PANT-3338); null speaks with the worn character's voice, or the role's speech settings. */
   voice: z
     .strictObject({
@@ -104,7 +106,7 @@ const listOutput = z.strictObject({ assistants: z.array(assistantOut) });
 export const assistantsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'assistants.list',
   description:
-    "List this install's assistants: the name callers hear, the manner (tone and bio), the receptionist whose character it wears (its look), its own voice, the name a meeting shows, whether it is a receptionist's own derived one, and which roles use it by default or allow it. A token limited to some receptionists sees only the assistants their roles hold, and only those roles. Names and manner come back under untrusted.",
+    "List this install's assistants: the name callers hear, the manner (tone and bio), the library character it wears (its look), its own voice, the name a meeting shows, whether it is a receptionist's own derived one, and which roles use it by default or allow it. A token limited to some receptionists sees only the assistants their roles hold, and only those roles. Names and manner come back under untrusted.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -122,7 +124,7 @@ export const assistantsListOperation: Operation<typeof listInput, typeof listOut
         name: a.name,
         tone: a.personality.tone ?? null,
         bio: a.personality.bio ?? null,
-        character_of: a.characterOf,
+        character: a.character,
         voice:
           a.voice === undefined
             ? null
@@ -147,8 +149,8 @@ const setInput = z.strictObject({
   name: assistantNameField,
   tone: personalitySchema.shape.tone,
   bio: personalitySchema.shape.bio,
-  /** A receptionist of this install whose installed character it wears; absent wears none. */
-  character_of: assistantSlugField.optional(),
+  /** The id of a character in the install's library that it wears; absent wears none. */
+  character: characterIdField.optional(),
   /** Its own voice, used on every role it holds (PANT-3338); absent fields keep the worn character's. */
   voice_provider: CharacterVoiceSchema.shape.provider,
   voice_model: CharacterVoiceSchema.shape.model,
@@ -162,7 +164,7 @@ const changedOutput = z.strictObject({ slug: z.string(), status: z.enum(['stored
 export const assistantsSetOperation: Operation<typeof setInput, typeof changedOutput> = {
   name: 'assistants.set',
   description:
-    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, optionally the receptionist whose installed character it wears (its look on a meeting camera), optionally its own voice (speech provider, model, voice and speaking style) and the name a meeting shows. Voice, meeting name and look are the same on every role it holds. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name. Requires terminal confirmation or approval.",
+    "Store or replace one assistant: its slug, the name callers hear (at most 60 characters), an optional tone and bio, optionally the id of a library character it wears (its look on a meeting camera), optionally its own voice (speech provider, model, voice and speaking style) and the name a meeting shows. Voice, meeting name and look are the same on every role it holds. An assistant changes only who answers; what a role may know, say and do stays the role's. A receptionist's own assistant has its slug; storing that slug replaces its derived name. Requires terminal confirmation or approval.",
   input: setInput,
   output: changedOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -193,7 +195,7 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
         ...(input.tone === undefined ? {} : { tone: input.tone }),
         ...(input.bio === undefined ? {} : { bio: input.bio }),
       },
-      characterOf: input.character_of ?? null,
+      character: input.character ?? null,
       ...(voice === undefined ? {} : { voice }),
       ...(input.meeting_name === undefined ? {} : { meetingName: input.meeting_name }),
     }).catch(refused);

@@ -157,6 +157,7 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
     const inputs: Record<string, object> = {
+      'character.list': {},
       'receptionist.restore': { from: '/nonexistent' },
       'adapters.list': {},
       'adapters.show': { adapter: 'secrets.local' },
@@ -217,6 +218,7 @@ describe('a browser signed in with a pairing code', () => {
       'channels.disconnect',
       'channels.list',
       'character.import',
+      'character.list',
       'character.refresh',
       'character.remove',
       'character.validate',

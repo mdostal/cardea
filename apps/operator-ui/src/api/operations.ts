@@ -912,7 +912,8 @@ export interface Operations {
   };
   'character.place': {
     input: { slug: string; state: string; image: string };
-    output: { receptionist: string; state: string };
+    /** `character`: the library id placed on (PANT-3378); null for one still in the old layout. */
+    output: { receptionist: string | null; character: string | null; state: string };
   };
   'character.voices': {
     input: { slug: string; provider?: string };
@@ -948,6 +949,7 @@ export interface Operations {
     input: { slug: string };
     output: {
       receptionist: string;
+      id: string | null;
       installed: boolean;
       name?: string | null;
       adapter: string | null;
@@ -979,7 +981,7 @@ export interface Operations {
         name?: string;
         tone?: string | null;
         bio?: string | null;
-        character_of: string | null;
+        character: string | null;
         voice: {
           provider?: string | null;
           model?: string | null;

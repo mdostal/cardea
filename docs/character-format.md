@@ -120,9 +120,23 @@ The personality changes how the receptionist sounds and words things. It never c
 
 `cardea character voices <slug> [--provider google|openai]` lists the voices a speech adapter documents (Google's 30 prebuilt voices with Google's one-word note on each, such as `Achernar · Soft` or `Sulafat · Warm`; OpenAI's nine), and marks the one the character uses. The list comes from the adapter's `voices()`, never from the operation or the UI. `cardea character sample <slug> <voice> [--provider ...] [--model ...] [--text "..."]` has that voice say a line, by default the receptionist's opening line in its character's name, with the character's model and speaking style when the provider is the character's own. The line is capped at 300 characters: a longer `--text` is refused and a longer opening line is cut at a word. The audio is spoken with the operator's own configured speech key (the receptionist's speech key, or its model key of the same provider where it has none), cached under `<home>/receptionists/<slug>/voice-samples/<provider>/<voice>-<hash>.<wav|mp3>` (mode `0600`, keyed by provider, voice and a hash of the model, style and line), and a repeat plays from the cache with no provider call. A sample changes no setting: to choose a voice, set `voice.voice` in `character.yaml` and import the character again, or run `cardea settings wizard <slug> tts`. Making a new sample spends provider credits, so `character.sample` needs the `write` scope (it is not on the read-only MCP server and a `read` token cannot call it) and writes an audit row; it is not an approval-required change (D41) because it changes no setting. The operator UI's Characters screen shows the same list with a play button per voice on each character's page, and plays each wearing assistant's own voice the same way; a typed line over 300 characters is refused there before any call.
 
+## One library per install (PANT-3378)
+
+Characters live in one library per install, under `<home>/characters/<id>/`, in the format above and with the same checks. An id is `default` for the bundled character, or `chr_` and 16 random hex digits; it is generated on import and never taken from the imported text. An assistant wears a library character: `cardea assistants set <assistant> --character <id>`. A receptionist's own assistant wears the character imported onto it (`<home>/receptionists/<slug>/character-ref.json` holds the id).
+
+- `cardea character list` shows each id, name, adapter and source, and the assistants that wear it.
+- `cardea character import [<slug>] --folder <path>|--default` imports into the library. An identical character already there (same files, placements and background) is reused, not copied. With a receptionist named, its own assistant wears it; the character it wore before stays in the library.
+- `show`, `gallery`, `place` and `remove` take a character id. For one release they also take a receptionist's slug, positionally or as `--slug <receptionist>`, for the character that receptionist's own assistant wears.
+- `cardea character remove <id>` is refused while any assistant wears the character, and names them; the default character cannot be removed. `cardea character remove --slug <receptionist>` takes the character off that receptionist's own assistant and leaves it in the library.
+- `refresh`, `voices` and `sample` stay keyed by the receptionist: the Flayr key and speech keys belong to it.
+
+A character still holds only look, voice and capped manner text, never knowledge.
+
+The first start after upgrading moves each receptionist's `receptionists/<slug>/character/` into the library, keeps one copy of identical characters, points each receptionist's own assistant and each stored assistant at its library character, and records that it ran. It writes the library first and the pointers last, so if it stops halfway the old layout still works and the next start finishes it; running it again changes nothing. The old folders are kept under `<home>/characters/.before-library/` until the next release. After the move an assistant that still names `characterOf` refuses to load, naming the field.
+
 ## Default character
 
-Cardea ships a plain default character drawn from the Doorway Voice logo (`.pHive/brand/logo/`) in this exact format. It can be selected in the setup wizard or imported with `cardea character import <slug> --default`.
+Cardea ships a plain default character drawn from the Doorway Voice logo (`.pHive/brand/logo/`) in this exact format. It can be selected in the setup wizard or imported with `cardea character import <slug> --default` (library id `default`).
 
 ## Import from Flayr
 

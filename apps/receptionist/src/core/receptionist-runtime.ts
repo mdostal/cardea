@@ -41,7 +41,7 @@ import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
-import { readInstalledCharacter } from '../character/store.js';
+import { readCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
@@ -361,8 +361,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             `${slug} does not allow assistant ${paired.refused}; its default ${paired.assistant.slug} answers.`,
           );
         }
-        const characterOwner = paired === undefined ? slug : paired.assistant.characterOf;
-        const character = characterOwner === null ? null : readInstalledCharacter(home, characterOwner);
+        const characterOwner = paired === undefined ? slug : paired.assistant.character;
+        const character = characterOwner === null ? null : readCharacter(home, characterOwner);
         // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
         const unnamed = call === undefined && paired?.pairing.mix !== undefined && requested === undefined;
         const worn =

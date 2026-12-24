@@ -48,6 +48,7 @@ import { ROLE_WAYS } from '../assistants/role-ways.js';
 import { removeAssistant, removePairing, writeAssistant, writePairing } from '../assistants/store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
+import { receptionistCharacterId } from '../character/library.js';
 import { importCharacterFromFolder } from '../character/store.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import {
@@ -956,28 +957,6 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       }
     }
 
-    // The character chosen in this run is installed on the main receptionist; the assistant that usually answers it
-    // wears it, look and voice, or nobody would ever see or hear the choice.
-    const dressed = planned.characterImport !== undefined || input.answers[CHARACTER_MODE_KEY] === FLAYR;
-    for (const assistant of newAssistants) {
-      const existing = onFile.assistants.find((a) => a.slug === assistant.slug && !a.derived);
-      stage = `storing the assistant ${assistant.slug}`;
-      await writeAssistant(home, {
-        ...(existing ?? {}),
-        slug: assistant.slug,
-        name: assistant.name,
-        personality: assistant.personality,
-        characterOf: assistant.characterOf ?? (dressed && assistant.slug === roles[0]?.assistant ? slug : null),
-      });
-      storedAssistants.push({ slug: assistant.slug, was: existing });
-    }
-    for (const role of roles.filter(writesPairing)) {
-      stage = `pairing ${role.slug} with the assistant ${role.assistant}`;
-      await faults?.hit('at-pairing', role.slug);
-      await writePairing(home, pairingOf(role));
-      paired.push(role.slug);
-    }
-
     if (planned.characterImport !== undefined) {
       const fromDefault = planned.characterImport.from === 'default';
       stage = fromDefault ? 'importing the default character' : 'importing the character folder';
@@ -990,6 +969,30 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       if (!result.ok) {
         throw new Error(`Invalid character: ${result.errors.map((e) => `${e.file}: ${e.message}`).join('; ')}`);
       }
+    }
+
+    // The character chosen in this run is installed on the main receptionist; the assistant that usually answers it
+    // wears it, look and voice, or nobody would ever see or hear the choice.
+    const dressed = planned.characterImport !== undefined || input.answers[CHARACTER_MODE_KEY] === FLAYR;
+    for (const assistant of newAssistants) {
+      const existing = onFile.assistants.find((a) => a.slug === assistant.slug && !a.derived);
+      stage = `storing the assistant ${assistant.slug}`;
+      await writeAssistant(home, {
+        ...(existing ?? {}),
+        slug: assistant.slug,
+        name: assistant.name,
+        personality: assistant.personality,
+        character:
+          assistant.character ??
+          (dressed && assistant.slug === roles[0]?.assistant ? receptionistCharacterId(home, slug) : null),
+      });
+      storedAssistants.push({ slug: assistant.slug, was: existing });
+    }
+    for (const role of roles.filter(writesPairing)) {
+      stage = `pairing ${role.slug} with the assistant ${role.assistant}`;
+      await faults?.hit('at-pairing', role.slug);
+      await writePairing(home, pairingOf(role));
+      paired.push(role.slug);
     }
 
     stage = 'storing the install storage choice';

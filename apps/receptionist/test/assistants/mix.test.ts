@@ -1,10 +1,13 @@
 // PANT-3359 (D108): several assistants on one role. The weighted pick with a seeded picker, the same assistant
 // for a returning person, what a mix may hold, the call record of the pick and the comparison on fixture calls.
+
 import { describe, expect, it } from 'vitest';
 import { COMPARE_MIN_CALLS, compareAssistants } from '../../src/assistants/compare.js';
 import { pickAssistant, pickByWeight, type RolePairing, seededRandom } from '../../src/assistants/model.js';
 import { assistantForCall, readAssistants, writeAssistant, writePairing } from '../../src/assistants/store.js';
 import { recordCall } from '../../src/calls/sqlite-store.js';
+import { defaultCharacterDir } from '../../src/character/default.js';
+import { importCharacterFromFolder } from '../../src/character/store.js';
 import type { CallOutcome } from '../../src/contracts/index.js';
 import { assistantsCompareOperation } from '../../src/operations/ops/assistants.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
@@ -44,7 +47,7 @@ async function threeAssistants(h: SettingsHome): Promise<void> {
     ['bo', 'Bo'],
     ['cy', 'Cy'],
   ] as const) {
-    await writeAssistant(h.home, { slug: s, name, personality: {}, characterOf: null });
+    await writeAssistant(h.home, { slug: s, name, personality: {}, character: null });
   }
 }
 
@@ -98,11 +101,15 @@ describe('the store', () => {
     await expect(
       writePairing(h.home, { ...base, mix: { weights: { ada: 1, bo: 101 }, keepPerContact: true } }),
     ).rejects.toMatchObject({ code: 'bad_mix' });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: 'studio' });
+    importCharacterFromFolder(h.home as never, slug('studio') as never, defaultCharacterDir(), {
+      adapter: 'default',
+      source: 'default',
+    });
+    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, character: 'default' });
     await expect(
       writePairing(h.home, { ...base, mix: { weights: { ada: 1, bo: 1 }, keepPerContact: true } }),
     ).rejects.toMatchObject({ code: 'bad_mix' });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: null });
+    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, character: null });
     await writePairing(h.home, { ...base, mix: { weights: { ada: 3, bo: 1 }, keepPerContact: false } });
     expect((await readAssistants(h.home)).pairings.find((p) => p.role === 'studio')?.mix).toEqual({
       weights: { ada: 3, bo: 1 },
