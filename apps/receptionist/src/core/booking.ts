@@ -1,6 +1,6 @@
 // Composition root wiring for booking operations (d4-booking-contract, D4.16).
 import { refreshBrief, showBrief } from '../booking/brief.js';
-import { createBookingService, openBookingStore } from '../booking/index.js';
+import { createBookingService, NO_EVENT_TYPE, openBookingStore, withDefaultEventType } from '../booking/index.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { HomePath } from '../home/resolve.js';
@@ -35,7 +35,8 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
         } catch {
           adapter = undefined;
         }
-        const settings = bookingOf((await readSettings(db)).document);
+        // A calendar with one meeting type of its own books it when none is chosen (PANT-3418).
+        const settings = withDefaultEventType(bookingOf((await readSettings(db)).document), adapter);
         return await fn(
           createBookingService(store, adapter, {
             ...(settings.event_type ? { event_type: settings.event_type } : {}),
@@ -51,6 +52,26 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
   }
 
   return {
+    async cannotBook(home, raw) {
+      const parsed = parseSlug(raw);
+      if (!parsed.ok) throw new Error(parsed.reason);
+      const { slug } = parsed;
+      return withReceptionistFile(home, slug, async (db) => {
+        const settings = bookingOf((await readSettings(db)).document);
+        if (settings.mode === 'off' || settings.event_type) return null;
+        const runtime = deps.open(home);
+        try {
+          const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
+          // No booking calendar connected: there is nothing it was meant to book with.
+          if (!resolved.ok) return null;
+          return withDefaultEventType(settings, resolved.instance as BookingAdapter).event_type ? null : NO_EVENT_TYPE;
+        } catch {
+          return null;
+        } finally {
+          await runtime.close();
+        }
+      });
+    },
     async brief(home, raw, id, refresh) {
       const parsed = parseSlug(raw);
       if (!parsed.ok) throw new Error(parsed.reason);

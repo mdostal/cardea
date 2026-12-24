@@ -31,6 +31,8 @@ import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
 import { plannedCapabilities, plannedFor } from '../adapters/planned.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { NO_EVENT_TYPE, withDefaultEventType } from '../booking/event-type.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import { CalendarReadError } from '../contracts/calendar.js';
 import { writeAudit } from '../log/audit.js';
@@ -341,25 +343,37 @@ export async function homeAdapterFindings(
             const key = await runtime.access.secretsFor(row.slug, adapter).get('API_KEY');
             if (key) findings.push({ receptionist: row.slug, adapter: adapter.id, ...(await checkCircleback(key)) });
           }
-          if (adapter.id === 'booking.calcom' || adapter.id === 'booking.calendly') {
+          if (capability === BOOKING_CAPABILITY) {
             const stored = await receptionistSettings(home, row.slug);
             if (stored.ok) {
-              const cfg = bookingOf(stored.settings.document);
-              const fail = (message: string) =>
+              const fail = (message: string, fix?: string) =>
                 findings.push({
                   receptionist: row.slug,
                   adapter: adapter.id,
                   level: 'fail',
                   message,
-                  fix: 'Check the booking account and run cardea settings wizard ' + row.slug + ' booking.',
+                  fix: fix ?? 'Check the booking account and run cardea settings wizard ' + row.slug + ' booking.',
                 });
-              if (cfg.mode !== 'off') {
-                if (!cfg.event_type) fail('No booking event type is selected. Calls cannot offer times.');
+              const saved = bookingOf(stored.settings.document);
+              if (saved.mode !== 'off') {
+                let provider: BookingAdapter | undefined;
+                try {
+                  const resolved = await runtime.resolver.get(row.slug, capability);
+                  if (resolved.ok) provider = resolved.instance as BookingAdapter;
+                } catch {
+                  provider = undefined;
+                }
+                // A provider with a single meeting type offers it when none is chosen (PANT-3418).
+                const cfg = withDefaultEventType(saved, provider);
+                if (!cfg.event_type)
+                  fail(
+                    `${NO_EVENT_TYPE} Calls that ask for an appointment get a message taken instead.`,
+                    `Choose one: run cardea settings wizard ${row.slug} booking, or cardea settings set ${row.slug} booking.event_type <id>.`,
+                  );
+                else if (provider === undefined)
+                  fail('Booking provider could not list free times. Calls cannot offer appointments.');
                 else
                   try {
-                    const resolved = await runtime.resolver.get(row.slug, capability);
-                    if (!resolved.ok) throw new Error('booking unavailable');
-                    const provider = resolved.instance as BookingAdapter;
                     const now = Date.now();
                     await provider.slots(
                       {

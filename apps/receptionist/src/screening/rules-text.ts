@@ -7,7 +7,7 @@
 import type { WhenUnknown } from '../answers/rules.js';
 import { saysAutomated } from '../character/automated-line.js';
 import type { Chattiness, FrontDesk, PercentRange, ScreeningConfig } from '../contracts/index.js';
-import { FREE_TIMES } from './free-times.js';
+import { CHECKING_TIMES, FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
 
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
@@ -26,7 +26,7 @@ export const ACCOUNT_RULES_SUFFIX = '+accounts/1';
 export const MENTION_FIRST_RULES_SUFFIX = '+mention-first/1';
 
 /** Added to the version when the receptionist may offer free times and book one (`booking.mode`). */
-export const BOOKING_RULES_SUFFIX = '+booking/2';
+export const BOOKING_RULES_SUFFIX = '+booking/3';
 
 /** Added to the version when seller pitch/chance handling is enabled (`sellers.*`, D62). */
 export const SELLERS_RULES_SUFFIX = '+sellers/1';
@@ -328,7 +328,8 @@ const BOOKING = [
   'Name only times from that notice, with the day, as they are written there. If the caller wants another time, say that it is not free and offer the listed ones, or a message.',
   'When the caller picks a time for a new appointment, use the action "select" with its id in that same answer. Do not say yourself that anything is booked or requested. The system then asks for an email address, reads it back and tells the caller the result. When the caller says their address, write it in "facts" under "email", and their name under "name".',
   'To move the caller’s own appointment, use "booking_reschedule" with the chosen free time id only if the notice offers that action. Otherwise take a message. Never make a new booking for a move or discuss anyone else’s appointments.',
-  'While there is no such notice, no times are known: say that you cannot see free times right now and take a message.',
+  `While a notice says that ${CHECKING_TIMES.toLowerCase()}, go on with the next required question, or say that you are checking the calendar; never say that you cannot see the calendar or its times. Offer the times as soon as the "${FREE_TIMES}" notice is there.`,
+  'Only when a notice says that the calendar could not be read, or that there are no free times, say so and take a message.',
 ];
 
 // Seller pitch vs chance handling (D62, s6-pitch-or-chance). Reviewed sentence by sentence in docs/screening.md.

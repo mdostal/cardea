@@ -78,7 +78,13 @@ const toRow = (b: StoredBooking) => ({
 });
 
 const listInput = z.strictObject({ slug: slugField, limit: limitField });
-const listOutput = z.strictObject({ bookings: z.array(z.strictObject({ ...bookingFields, brief: outside() })) });
+const listOutput = z.strictObject({
+  bookings: z.array(z.strictObject({ ...bookingFields, brief: outside() })),
+  cannot_book: z
+    .string()
+    .nullable()
+    .describe('why the receptionist cannot book although a booking calendar is connected, or null (PANT-3418)'),
+});
 
 export const bookingListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'booking.list',
@@ -91,11 +97,13 @@ export const bookingListOperation: Operation<typeof listInput, typeof listOutput
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, limit }) {
+    const services = bookingServicesOf(ctx);
     return {
-      bookings: (await bookingServicesOf(ctx).list(ctx.home, slug, limit)).map((b) => ({
+      bookings: (await services.list(ctx.home, slug, limit)).map((b) => ({
         ...toRow(b),
         brief: b.brief ?? null,
       })),
+      cannot_book: (await services.cannotBook?.(ctx.home, slug)) ?? null,
     };
   },
 };
