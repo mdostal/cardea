@@ -12,8 +12,10 @@
 // also written as an .mp4. Nothing is kept of the throwaway homes;
 // their paths are shown as `<home>`. Needs Chromium, like `npm run ui:e2e`
 // (CARDEA_UI_E2E_CHROMIUM names one), and `script`, which macOS and Linux have.
+
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +56,7 @@ const quote = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
  * process group of its own for `stop`, with CARDEA_HOME set to `home`. Its input comes through `cat`: `script` on macOS takes a
  * pipe but not the socket Node gives a child.
  */
-function inTerminal(command: string[], home: string): ChildProcess {
+function inTerminal(command: string[], home: string, port?: number): ChildProcess {
   const line = `stty cols ${COLS} rows ${ROWS} 2>/dev/null; exec ${command.map(quote).join(' ')}`;
   const script =
     process.platform === 'darwin'
@@ -68,6 +70,7 @@ function inTerminal(command: string[], home: string): ChildProcess {
     env: {
       ...process.env,
       CARDEA_HOME: home,
+      ...(port === undefined ? {} : { CARDEA_PORT: String(port) }),
       TERM: 'xterm-256color',
       FORCE_COLOR: '1',
       COLUMNS: String(COLS),
@@ -142,17 +145,34 @@ async function recordPage(
   return target;
 }
 
+/** A port nothing listens on, so that a Cardea already running on this machine is left alone. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((done) => server.close(done));
+  return port;
+}
+
 /** The browser set-up: `cardea setup browser`, the code typed into the sign-in, the wizard walked. */
 async function recordBrowser(browser: Browser, cli: string[], out: string): Promise<string> {
   const home = mkdtempSync(join(tmpdir(), 'cardea-home-'));
-  const child = inTerminal([...cli, 'setup', 'browser', '--home', home], home);
+  const child = inTerminal([...cli, 'setup', 'browser', '--home', home], home, await freePort());
   try {
     const { url, code } = await new Promise<{ url: string; code: string }>((done, failed) => {
       let text = '';
+      // Its input stays open when the command stops, so its end is read from what it printed, or from the clock.
+      const late = setTimeout(() => failed(new Error(`cardea setup browser gave no code: ${text}`)), 120_000);
       const read = (chunk: Buffer) => {
         text += plainText(chunk.toString());
         const found = /Open (\S+) and sign in with this code:\s+(\S+)/.exec(text);
-        if (found?.[1] && found[2]) done({ url: found[1], code: found[2] });
+        if (found?.[1] && found[2]) {
+          clearTimeout(late);
+          done({ url: found[1], code: found[2] });
+        } else if (/^error: /m.test(text)) {
+          clearTimeout(late);
+          failed(new Error(`cardea setup browser stopped: ${text}`));
+        }
       };
       child.stdout?.on('data', read);
       child.stderr?.on('data', read);
