@@ -80,9 +80,9 @@ stories:
   depends_on: [s22-pantheon-run]
 grill:
 - challenge: 'talk.say is open to the API token and MCP; an AI client could drive the internal assistant and type yes.'
-  answer: 'The gate needs a talk opened at the terminal or by a signed-in browser person, and every turn from that same principal; API-token and MCP talks have no workspace (G1).'
+  answer: 'callerKind is added to the operation context by the control layers; the gate is a fixed list of channel and opener pairs, checked on every turn including the yes; API-token and MCP talks keep the guest view (G1, R2-2, R2-9).'
 - challenge: 'Planted text in a workspace answer could make the next request chain look-ups or start an action.'
-  answer: 'Answers are origin tool data; one look-up at most may follow an answer in a chain; an action always needs a fresh operator turn and a code-matched yes (G2).'
+  answer: 'Answers are origin tool data; no request until the operator speaks again; guest-derived knowledge drafts are not read on a workspace session; an action always needs a code-matched yes (G2, R2-8).'
 - challenge: 'The server''s tool list and descriptions are outside text and can change after setup.'
   answer: 'Descriptions never reach the model, the operator''s labels do; tools are fingerprinted at setup and a changed one is not called until looked at again (G3).'
 - challenge: 'A model-phrased read-back or a model-judged yes can be steered.'
@@ -91,6 +91,12 @@ grill:
   answer: 'No meetings in this epic; s22-meetings-alone comes later and only with a reliable roster (G5).'
 - challenge: 'Using the operator''s own Pantheon token would give Cardea everything the operator can do.'
   answer: 'A credential of its own, typed in the browser into the secret store, never read back; the live run is blocked until core-api can mint one (G6).'
+- challenge: 'The Talk page is opened as a guest path today, shared by every talk.start caller.'
+  answer: 'The inside view is chosen per session from its opener (R2-1).'
+- challenge: 'Do it, allow-list changes and server schemas were open doors (MCP confirm, re-marking an action, schema text to the model).'
+  answer: 'Do it is a person route and a D27 exclusion; allow-list changes are protected; offered schemas are rebuilt in code without free text (R2-3, R2-4, R2-5).'
+- challenge: 'The MCP server could ask Cardea''s model to answer it (sampling), or stream without end.'
+  answer: 'The client declares no capabilities and caps bytes while streaming (R2-6).'
 deferred:
 - 'Meetings, even with the operator alone (s22-meetings-alone, decision 3)'
 - 'Phone calls from the operator''s own number: caller id can be spoofed, so never'

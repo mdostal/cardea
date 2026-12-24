@@ -19,6 +19,8 @@ description: |
   - Job references per install, 30 days: tool, label, server id when returned, time, conversation. `workspace.jobs` lists them.
   - `status` runs the look-up the operator marked as the status tool for that action.
 
+  AFTER GRILL ROUND 2. Arguments too long to read back in full, or holding control, bidirectional or zero-width characters, are refused, not cut. The yes binds to a hash of (pinned tool, arguments); at execution the gate, audience, allow list and pin are checked again. On voice a yes counts only on a final transcript after the read-back finished, with no other speaker; proposed button-only on voice (decision 2). Do it and Cancel are a person route, refused for token, operator HTTP and MCP callers, a written D27 exclusion, single-use. Job references are per receptionist and the server id must match a strict pattern (R2-3, R2-7, R2-12).
+
   THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
 
   SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
@@ -28,6 +30,10 @@ acceptance_criteria:
 - 'S22.40: Given an action request, When the operator says yes, Then the fake server receives exactly the read-back arguments once. Test: `apps/receptionist/test/workspace/start-after-yes.test.ts`'
 - 'S22.41: Given "yes, and also delete the old one", "no", silence or a new topic, Then nothing starts. Test: `apps/receptionist/test/workspace/start-after-yes.test.ts`'
 - 'S22.42: Given a ticket started earlier, When the operator asks how it is going in a later conversation, Then the status tool is called with the stored id. Test: `apps/receptionist/test/workspace/start-after-yes.test.ts`'
+- 'S22.43: Given a read-back, When Do it is pressed over MCP, a token or the operator token over HTTP, Then it is refused; pressed twice by the ui person, Then the action runs once. Test: `apps/receptionist/test/workspace/start-after-yes.test.ts`'
+- 'S22.44: Given an argument longer than the read-back can show or holding a zero-width character, Then the action is refused before any read-back. Test: `apps/receptionist/test/workspace/start-after-yes.test.ts`'
+- 'S22.45: Given a yes, When the allow list or the tool pin changed between the read-back and the yes, Then nothing runs. Test: `apps/receptionist/test/workspace/start-after-yes.test.ts`'
+- 'S22.46: Given a server id that does not match the pattern, Then it is not stored, and references on one receptionist are not visible to another. Test: `apps/receptionist/test/workspace/start-after-yes.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/operations/ops/talk.ts

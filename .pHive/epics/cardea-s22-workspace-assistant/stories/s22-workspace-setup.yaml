@@ -21,6 +21,8 @@ description: |
 
   OUT OF SCOPE. Using it in a conversation.
 
+  AFTER GRILL ROUND 2. Every change to the allowed tools, their look-up or action marks and the status mapping is protected like workspace.set (R2-4).
+
   THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
 
   SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
@@ -30,6 +32,7 @@ acceptance_criteria:
 - 'S22.20: Given the settings page and the fake server, When the operator enters the address and credential and presses Test, Then the tools are listed as text and the key is in no response. Test: `apps/operator-ui/test/settings/workspace.test.tsx`'
 - 'S22.21: Given workspace.set over MCP, Then only a pending approval is stored. Test: `apps/receptionist/test/workspace/setup.test.ts`'
 - 'S22.22: Given a destructive tool on the server, Then it cannot be ticked. Test: `apps/operator-ui/test/settings/workspace.test.tsx`'
+- 'S22.23: Given workspace.tools over the API with a token, When it re-marks an action as a look-up, Then only a pending approval is stored and the tool still needs a yes. Test: `apps/receptionist/test/workspace/setup.test.ts`'
 context:
   key_files:
   - apps/operator-ui/src/settings

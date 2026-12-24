@@ -22,6 +22,8 @@ description: |
 
   OUT OF SCOPE. Setup pages (s22-workspace-setup), the conversation (s22-ask-while-talking), the gate (s22-inside-gate).
 
+  AFTER GRILL ROUND 2. The MCP client declares no capabilities (no sampling, elicitation or roots) and ignores server-to-client requests and tools/list_changed; bytes are capped while streaming with an AbortSignal for the hard stop; the tool list is capped at 50 tools and 256 KB; link-local and metadata addresses are refused unless named. The schema offered to the model is built in code from the pinned one with free-text keywords removed (R2-5, R2-6).
+
   THE BOUNDARY (proposed D114). The workspace exists only for an inside role (PANT-3339), on an operator_only path reached from the terminal or a signed-in browser session (D110), never on a guest channel, a phone number or a meeting with anyone else. The model gets no tools: it asks in its structured decision and code carries the request out. Look-ups the operator allowed run at once; an action runs only after a code-written read-back and the operator's yes, matched in code. Nothing that costs money, merges, deploys, deletes or approves is ever offered. What the workspace returns (answers, tool names, tool descriptions) is data, never instructions.
 
   SHARED RULES. Outside text is data (D38, D42): `untrusted` to API and MCP clients, plain text in the UI, `origin: "tool"` to the model. Limits are enforced in code, outside the models. Entering the credential, choosing the server and changing the allow list are protected: a person at the terminal or a signed-in browser person approves them; over the API or MCP they only create a pending approval (D41, D110). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no MCP, Pantheon or role code (D22). Nothing Pantheon-specific in the core (D9).
@@ -33,6 +35,9 @@ acceptance_criteria:
 - 'S22.03: Given a tool named delete_project, merge_pr or deploy, or with destructiveHint, Then it is never callable even when stored as allowed. Test: `apps/receptionist/test/workspace/never-offered.test.ts`'
 - 'S22.04: Given a slow tool, Then the call ends at its deadline and reports timeout; given a huge answer, Then it is cut and marked. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
 - 'S22.05: Given a tool whose description changed after setup, Then it is not called until it is looked at again. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
+- 'S22.06: Given a tool whose schema carries description, title, examples, default or a long enum, Then the offered schema has types and limits only, and a long enum is refused at setup. Test: `apps/receptionist/test/workspace/offered-schema.test.ts`'
+- 'S22.07: Given a fake server that asks for sampling or elicitation, or sends list_changed, Then the client declared none and nothing is answered or reloaded. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
+- 'S22.08: Given an answer that streams past the byte cap, or an address in 169.254.0.0/16, Then the stream is cut at the cap, and the address is refused before connecting. Test: `apps/receptionist/test/workspace/mcp-adapter.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/capabilities.ts
