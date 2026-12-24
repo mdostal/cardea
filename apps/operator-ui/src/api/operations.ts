@@ -1324,7 +1324,11 @@ export interface Operations {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
   };
-  'booking.list': { input: { slug: string; limit?: number }; output: { bookings: BookingRow[] } };
+  'booking.list': {
+    input: { slug: string; limit?: number };
+    /** `cannot_book`: why it cannot book although a booking calendar is connected, or null (PANT-3418). */
+    output: { bookings: BookingRow[]; cannot_book?: string | null };
+  };
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };

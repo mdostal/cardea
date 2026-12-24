@@ -1,0 +1,32 @@
+id: s11-booking-dead-ends
+epic: cardea-s11-install-and-launch
+title: "Booking dead ends from the live rehearsal: no meeting type, first reply, times, time zone"
+status: done
+ticket: PANT-3418
+proof:
+- apps/receptionist/test/booking/lookup.test.ts
+- apps/receptionist/test/booking/rules.test.ts
+- apps/receptionist/test/booking/through-the-app.test.ts
+- apps/receptionist/test/wizard/booking-google.test.ts
+- apps/receptionist/test/settings/show.test.ts
+- apps/operator-ui/test/bookings.test.tsx
+description: |
+  A live rehearsal found four ways a caller who wanted a time ended with a message instead:
+  1. Google booking connected with no `booking.event_type`: no times were offered and doctor said ok. Google's
+     one meeting type (`google-secondary-<minutes>m`) is now used when none is chosen. With no type for any
+     booking adapter, doctor fails with the fix and the Meetings screen says "It cannot book yet" with a link
+     to the booking setting (`booking.list` returns `cannot_book`).
+  2. The first reply said there was no calendar access while the lookup was still running. The notice now
+     says the times are being checked; the reply asks the next question or says it is checking, and only a
+     failed lookup (or no free times) lets it say the times cannot be seen. The host waits a moment for a
+     lookup that is about to answer.
+  3. Every offer was at 9:00 AM. Offers alternate between mornings and afternoons over different days, and a
+     stated wish ("Tuesday afternoon") is followed, also when said before the times arrived.
+  4. The time zone defaulted to UTC. It is now this machine's, or the one given in setup, and the setup review
+     shows it.
+acceptance_criteria:
+- "Google's one meeting type is chosen by default and books (through-the-app.test.ts, booking-google.test.ts)."
+- "No type for a booking adapter: doctor fails with the fix; the app says it cannot book yet with a link (booking-google.test.ts, through-the-app.test.ts, bookings.test.tsx)."
+- "While times are looked up the reply asks on or says it is checking; it says it cannot see the calendar only after a failed lookup, with a slow and a failing fake calendar (lookup.test.ts, rules.test.ts)."
+- "Offers spread over mornings and afternoons and follow a stated wish (lookup.test.ts)."
+- "The time zone defaults to the machine's or the one given in setup and is shown in the review (booking-google.test.ts, show.test.ts)."

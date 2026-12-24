@@ -21,7 +21,7 @@ import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { keyMayWait } from '../phone/carrier-keys.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
-import { bookingStep } from './booking-event.js';
+import { bookingStep, googleBookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
 import { guideStepId, withGuide } from './guide.js';
 import { homeCountry } from './number-format.js';
@@ -785,6 +785,7 @@ function resolve(
     else group.adapterSteps.push(...steps);
     if (chosen.id === 'booking.calcom' || chosen.id === 'booking.calendly')
       group.adapterSteps.push(coreStep(bookingStep));
+    if (chosen.id === 'booking.google') group.adapterSteps.push(coreStep(googleBookingStep));
     // Whatever the calendar, it is asked once whether the receptionist joins meetings from it, no by
     // default on the phone path (PANT-3161); which events are invitations follows a yes only.
     if (ask.capability === CALENDAR_CAPABILITY) {

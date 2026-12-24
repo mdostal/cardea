@@ -59,17 +59,26 @@ export function filterByNotice(slots: readonly BookingSlot[], nowMs: number, not
 
 /**
  * Picks at most one slot per day (in `timeZone`) for the first `maxCount` days that have a free
- * time; fills up from the earliest remaining slots only when there are fewer days.
+ * time, alternating mornings and afternoons where the day has both (PANT-3418): the first offer
+ * prefers a morning, each next one the other half of the day from the one before. Fills up from the
+ * earliest remaining slots only when there are fewer days.
  */
 export function pickSpreadSlots(eligible: readonly BookingSlot[], timeZone: string, maxCount: number): BookingSlot[] {
-  const picked: BookingSlot[] = [];
-  const seenDays = new Set<string>();
+  const days = new Map<string, BookingSlot[]>();
   for (const slot of eligible) {
-    if (picked.length >= maxCount) break;
     const { dayKey } = localParts(slot.start, timeZone);
-    if (seenDays.has(dayKey)) continue;
-    seenDays.add(dayKey);
-    picked.push(slot);
+    const day = days.get(dayKey);
+    if (day) day.push(slot);
+    else days.set(dayKey, [slot]);
+  }
+  const picked: BookingSlot[] = [];
+  let wantMorning = true;
+  for (const slots of days.values()) {
+    if (picked.length >= maxCount) break;
+    const chosen = slots.find((slot) => localParts(slot.start, timeZone).hour < 12 === wantMorning) ?? slots[0];
+    if (chosen === undefined) continue;
+    picked.push(chosen);
+    wantMorning = localParts(chosen.start, timeZone).hour >= 12;
   }
   if (picked.length < maxCount) {
     const pickedSet = new Set(picked);
