@@ -16,16 +16,22 @@ import type { OperationServices } from '../../src/operations/types.js';
 
 const SCRIPT_PATH = fileURLToPath(new URL('../../../operator-ui/src/demo/wizard-script.json', import.meta.url));
 
-/** What the demo visitor is shown as typed; every other step is answered the way Enter answers it. */
+/**
+ * What the demo visitor is shown as typed, and the one choice the demo makes for them: no phone number,
+ * which needs a carrier account. Every other step is answered the way the browser's main button answers it.
+ */
 const SCRIPTED: Record<string, string | boolean> = {
   brand: 'Example Studio',
   blurb: 'Answers the phone for a small design studio',
   'screening.fit_criteria': 'existing clients; new project enquiries',
+  'reach.phone': false,
 };
 
 interface NextReply {
   next: {
     id: string;
+    skipField?: string;
+    stack?: unknown[];
     fields: {
       name: string;
       kind: string;
@@ -33,6 +39,7 @@ interface NextReply {
       default?: string | boolean;
       suggested?: string | boolean;
       suggestedFrom?: string;
+      silent?: boolean;
     }[];
   } | null;
   problems: unknown[];
@@ -79,11 +86,15 @@ async function record(): Promise<{ scripted: Record<string, string | boolean>; t
       if (field.kind === 'secret' || answers[field.name] !== undefined) continue;
       // As in the browser: a field made from another is asked for again once that one is typed.
       if (field.suggestedFrom !== undefined && before[field.suggestedFrom] === undefined) continue;
+      // As in the browser: the main button sets a step up (or keeps the recommended set), and a field
+      // starts from its suggestion, else its default; a text field left alone is empty.
+      const start = (field.silent ? undefined : field.suggested) ?? field.default;
       answers[field.name] =
-        SCRIPTED[field.name] ??
-        field.default ??
-        field.suggested ??
-        (field.kind === 'boolean' ? false : field.kind === 'choice' ? (field.choices?.[0] ?? '') : '');
+        field.name === reply.next.skipField
+          ? reply.next.stack !== undefined
+          : (SCRIPTED[field.name] ??
+            start ??
+            (field.kind === 'boolean' ? false : field.kind === 'choice' ? (field.choices?.[0] ?? '') : ''));
       answered = true;
     }
     if (!answered) throw new Error(`stuck at ${reply.next.id}: ${JSON.stringify(reply.problems)}`);

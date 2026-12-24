@@ -2,7 +2,8 @@
  "scripted": {
   "brand": "Example Studio",
   "blurb": "Answers the phone for a small design studio",
-  "screening.fit_criteria": "existing clients; new project enquiries"
+  "screening.fit_criteria": "existing clients; new project enquiries",
+  "reach.phone": false
  },
  "turns": [
   {
@@ -5031,7 +5032,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none"
+    "adapters.llm": "llm.google"
    },
    "reply": {
     "next": {
@@ -5142,7 +5143,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5151,7 +5152,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5160,7 +5161,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5169,7 +5170,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5178,7 +5179,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5187,7 +5188,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5196,7 +5197,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5205,7 +5206,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -5317,8 +5331,8 @@
      "email"
     ],
     "progress": {
-     "index": 19,
-     "total": 38
+     "index": 21,
+     "total": 40
     },
     "problems": [
      {
@@ -5326,7 +5340,14 @@
       "message": "integrations.skip has no answer (Skip for now?)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -5350,7 +5371,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false
    },
    "reply": {
@@ -5489,7 +5510,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5498,7 +5519,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5507,7 +5528,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5516,7 +5537,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5525,7 +5546,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5534,7 +5555,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5543,7 +5564,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5552,7 +5573,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -5664,8 +5698,8 @@
      "email"
     ],
     "progress": {
-     "index": 20,
-     "total": 38
+     "index": 22,
+     "total": 40
     },
     "problems": [
      {
@@ -5681,7 +5715,14 @@
       "message": "integrations.more has no answer (More integrations)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -5705,7 +5746,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -5820,7 +5861,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5829,7 +5870,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5838,7 +5879,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5847,7 +5888,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5856,7 +5897,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5865,7 +5906,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5874,7 +5915,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -5883,7 +5924,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -5995,8 +6049,8 @@
      "email"
     ],
     "progress": {
-     "index": 21,
-     "total": 38
+     "index": 23,
+     "total": 40
     },
     "problems": [
      {
@@ -6004,7 +6058,14 @@
       "message": "character.skip has no answer (Skip for now?)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -6028,7 +6089,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -6167,7 +6228,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6176,7 +6237,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6185,7 +6246,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6194,7 +6255,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6203,7 +6264,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6212,7 +6273,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6221,7 +6282,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6230,7 +6291,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -6342,8 +6416,8 @@
      "email"
     ],
     "progress": {
-     "index": 23,
-     "total": 38
+     "index": 25,
+     "total": 40
     },
     "problems": [
      {
@@ -6351,7 +6425,14 @@
       "message": "character.mode has no answer (Does this receptionist have a character?)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -6375,7 +6456,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -6549,7 +6630,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6558,7 +6639,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6567,7 +6648,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6576,7 +6657,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6585,7 +6666,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6594,7 +6675,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6603,7 +6684,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6612,7 +6693,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -6724,8 +6818,8 @@
      "email"
     ],
     "progress": {
-     "index": 24,
-     "total": 38
+     "index": 26,
+     "total": 40
     },
     "problems": [
      {
@@ -6741,7 +6835,14 @@
       "message": "room_sound.level_dbfs has no answer (Level in dBFS)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -6765,7 +6866,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -6787,7 +6888,7 @@
      "choiceIndex": 4,
      "id": "choice.stack",
      "title": "How it is built",
-     "help": "The technical parts under the receptionist, listed for those who want to know; you do not need to understand them.\nNot sure? Keep the recommended set: it works as it is, and each line says what it costs. Choose each piece only to swap one you know.\nVoice · Listening and speaking: Not needed (recommended)\nVoice · Speech to text: Not needed (recommended)\nVoice · Text to speech: Not needed (recommended)\nThinking · Conversation model: None (chosen in Where it runs; recommended: Google Gemini)\nRemembering · Memory: Built-in memory (recommended) — Cost: none; runs inside Cardea.\nRemembering · Finding related notes: Not needed (recommended)\nStoring · Storage: This machine (recommended) — Cost: none; this machine’s disk.",
+     "help": "The technical parts under the receptionist, listed for those who want to know; you do not need to understand them.\nNot sure? Keep the recommended set: it works as it is, and each line says what it costs. Choose each piece only to swap one you know.\nVoice · Listening and speaking: Not needed (recommended)\nVoice · Speech to text: Not needed (recommended)\nVoice · Text to speech: Not needed (recommended)\nThinking · Conversation model: Google Gemini (recommended) — Cost: lowest per call of the hosted models. Speed: fast.\nRemembering · Memory: Built-in memory (recommended) — Cost: none; runs inside Cardea.\nRemembering · Finding related notes: Not needed (recommended)\nStoring · Storage: This machine (recommended) — Cost: none; this machine’s disk.",
      "fields": [
       {
        "name": "stack.recommended",
@@ -6837,11 +6938,12 @@
        "group": "Thinking",
        "capability": "llm",
        "label": "Conversation model",
-       "adapter": null,
+       "adapter": "llm.google",
        "recommended": "llm.google",
-       "state": "chosen",
+       "state": "recommended",
        "from": "Where it runs",
-       "adapterLabel": "None",
+       "note": "Cost: lowest per call of the hosted models. Speed: fast.",
+       "adapterLabel": "Google Gemini",
        "recommendedLabel": "Google Gemini"
       },
       {
@@ -6962,7 +7064,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6971,7 +7073,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6980,7 +7082,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6989,7 +7091,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -6998,7 +7100,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7007,7 +7109,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7016,7 +7118,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7025,7 +7127,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -7137,8 +7252,8 @@
      "email"
     ],
     "progress": {
-     "index": 25,
-     "total": 38
+     "index": 27,
+     "total": 40
     },
     "problems": [
      {
@@ -7146,7 +7261,14 @@
       "message": "stack.recommended has no answer (Use the recommended set?)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -7170,7 +7292,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -7285,7 +7407,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7294,7 +7416,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7303,7 +7425,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7312,7 +7434,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7321,7 +7443,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7330,7 +7452,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7339,7 +7461,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7348,7 +7470,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -7460,8 +7595,8 @@
      "email"
     ],
     "progress": {
-     "index": 30,
-     "total": 38
+     "index": 32,
+     "total": 40
     },
     "problems": [
      {
@@ -7473,7 +7608,14 @@
       "message": "screening.greeting has no answer (Greeting (empty: the standard one))."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -7497,7 +7639,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -7615,7 +7757,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7624,7 +7766,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7633,7 +7775,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7642,7 +7784,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7651,7 +7793,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7660,7 +7802,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7669,7 +7811,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7678,7 +7820,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -7790,8 +7945,8 @@
      "email"
     ],
     "progress": {
-     "index": 31,
-     "total": 38
+     "index": 33,
+     "total": 40
     },
     "problems": [
      {
@@ -7803,7 +7958,14 @@
       "message": "forward.label has no answer (What to call it)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -7827,7 +7989,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -7969,7 +8131,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7978,7 +8140,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7987,7 +8149,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -7996,7 +8158,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8005,7 +8167,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8014,7 +8176,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8023,7 +8185,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8032,7 +8194,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -8144,8 +8319,8 @@
      "email"
     ],
     "progress": {
-     "index": 32,
-     "total": 38
+     "index": 34,
+     "total": 40
     },
     "problems": [
      {
@@ -8157,7 +8332,14 @@
       "message": "persona.offers has no answer (Anything it should always offer? (Enter: what is turned on))."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -8181,7 +8363,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -8301,7 +8483,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8310,7 +8492,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8319,7 +8501,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8328,7 +8510,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8337,7 +8519,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8346,7 +8528,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8355,7 +8537,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8364,7 +8546,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -8476,8 +8671,8 @@
      "email"
     ],
     "progress": {
-     "index": 33,
-     "total": 38
+     "index": 35,
+     "total": 40
     },
     "problems": [
      {
@@ -8485,7 +8680,14 @@
       "message": "context_asks.now has no answer (Write the lines of a context-first ask now?)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -8509,7 +8711,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -8638,7 +8840,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8647,7 +8849,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8656,7 +8858,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8665,7 +8867,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8674,7 +8876,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8683,7 +8885,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8692,7 +8894,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8701,7 +8903,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -8813,8 +9028,8 @@
      "email"
     ],
     "progress": {
-     "index": 34,
-     "total": 38
+     "index": 36,
+     "total": 40
     },
     "problems": [
      {
@@ -8826,7 +9041,14 @@
       "message": "recording.announce has no answer (Tell callers the call is recorded)."
      }
     ],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [],
     "review_sections": []
    }
@@ -8850,7 +9072,7 @@
     "where.models": "hosted",
     "operator_address.provider": "none",
     "adapters.memory": "memory.builtin",
-    "adapters.llm": "none",
+    "adapters.llm": "llm.google",
     "integrations.skip": false,
     "integrations.calendar": false,
     "integrations.booking": false,
@@ -8956,7 +9178,7 @@
       "section": {
        "title": "Where it runs",
        "step": 1,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8965,7 +9187,7 @@
       "section": {
        "title": "Where it runs",
        "step": 2,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8974,7 +9196,7 @@
       "section": {
        "title": "Where it runs",
        "step": 3,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8983,7 +9205,7 @@
       "section": {
        "title": "Where it runs",
        "step": 4,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -8992,7 +9214,7 @@
       "section": {
        "title": "Where it runs",
        "step": 5,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -9001,7 +9223,7 @@
       "section": {
        "title": "Where it runs",
        "step": 6,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -9010,7 +9232,7 @@
       "section": {
        "title": "Where it runs",
        "step": 7,
-       "of": 8
+       "of": 9
       }
      },
      {
@@ -9019,7 +9241,20 @@
       "section": {
        "title": "Where it runs",
        "step": 8,
-       "of": 8
+       "of": 9
+      }
+     },
+     {
+      "id": "llm.google.model",
+      "title": "Google model"
+     },
+     {
+      "id": "llm.google.api_key",
+      "title": "Google API key",
+      "section": {
+       "title": "Where it runs",
+       "step": 9,
+       "of": 9
       }
      },
      {
@@ -9131,12 +9366,23 @@
      "email"
     ],
     "progress": {
-     "index": 38,
-     "total": 38
+     "index": 40,
+     "total": 40
     },
     "problems": [],
-    "protected_values": [],
+    "protected_values": [
+     {
+      "field": "llm.google.API_KEY",
+      "present": false,
+      "after_apply": true,
+      "command": "cardea settings wizard example-studio llm"
+     }
+    ],
     "review": [
+     "You can finish setup now and add keys later. Keys still needed: 1.",
+     "After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.",
+     "Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.",
+     "API key (Google): lets the receptionist think and talk with the model you chose. Setup finishes without it; until it is given, example-studio cannot hold a conversation. Type it in the terminal: cardea settings wizard example-studio llm",
      "Your receptionist",
      "Name callers hear: Example Studio",
      "Short name for commands: example-studio",
@@ -9156,6 +9402,7 @@
      "Where the model runs: Online, from a model provider (recommended)",
      "How will your phone reach Cardea: This computer only",
      "Memory: Built-in memory",
+     "Conversation model: Google Gemini",
      "Integrations",
      "Calendar: not now",
      "Booking service: not now",
@@ -9168,7 +9415,7 @@
      "Voice · Listening and speaking: Not needed (recommended)",
      "Voice · Speech to text: Not needed (recommended)",
      "Voice · Text to speech: Not needed (recommended)",
-     "Thinking · Conversation model: None (chosen in Where it runs; recommended: Google Gemini)",
+     "Thinking · Conversation model: Google Gemini (recommended)",
      "Remembering · Memory: Built-in memory (recommended)",
      "Remembering · Finding related notes: Not needed (recommended)",
      "Storing · Storage: This machine (recommended)",
@@ -9184,9 +9431,18 @@
      "Write the lines of a context-first ask now: later, in settings",
      "Call recording",
      "Record call audio: record",
-     "What this will cost you each month: nothing. No paid service is connected."
+     "What this will cost you each month: about $4.51 for 100 conversations (model $4.51), at typical prices as of December 2026. No phone number, so nothing for a number or call minutes. Billed by Google, not Cardea; twice the calls cost about twice as much."
     ],
     "review_sections": [
+     {
+      "title": "Keys still needed",
+      "lines": [
+       "You can finish setup now and add keys later. Keys still needed: 1.",
+       "After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.",
+       "Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.",
+       "API key (Google): lets the receptionist think and talk with the model you chose. Setup finishes without it; until it is given, example-studio cannot hold a conversation. Type it in the terminal: cardea settings wizard example-studio llm"
+      ]
+     },
      {
       "title": "Your receptionist",
       "lines": [
@@ -9223,7 +9479,8 @@
        "Start Cardea when this computer turns on: start it by hand",
        "Where the model runs: Online, from a model provider (recommended)",
        "How will your phone reach Cardea: This computer only",
-       "Memory: Built-in memory"
+       "Memory: Built-in memory",
+       "Conversation model: Google Gemini"
       ]
      },
      {
@@ -9253,7 +9510,7 @@
        "Voice · Listening and speaking: Not needed (recommended)",
        "Voice · Speech to text: Not needed (recommended)",
        "Voice · Text to speech: Not needed (recommended)",
-       "Thinking · Conversation model: None (chosen in Where it runs; recommended: Google Gemini)",
+       "Thinking · Conversation model: Google Gemini (recommended)",
        "Remembering · Memory: Built-in memory (recommended)",
        "Remembering · Finding related notes: Not needed (recommended)",
        "Storing · Storage: This machine (recommended)",
@@ -9294,7 +9551,7 @@
      {
       "title": "What it costs",
       "lines": [
-       "What this will cost you each month: nothing. No paid service is connected."
+       "What this will cost you each month: about $4.51 for 100 conversations (model $4.51), at typical prices as of December 2026. No phone number, so nothing for a number or call minutes. Billed by Google, not Cardea; twice the calls cost about twice as much."
       ]
      }
     ]

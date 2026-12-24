@@ -112,7 +112,21 @@ export function replayWizard(script: WizardScript, answers: WizardAnswers): Wiza
   }
   const turn = turns[reached];
   if (turn === undefined) throw new OperationError('internal_error', 'The demo has no recorded setup.', 500);
-  return substitute(turn.reply as WizardNext, swaps(script, answers));
+  return withScriptedStarts(script, substitute(turn.reply as WizardNext, swaps(script, answers)));
+}
+
+/**
+ * A choice the demo makes for the visitor (no phone number: that needs a carrier account) is what the
+ * step starts from, so the main button stays on the scripted path.
+ */
+function withScriptedStarts(script: WizardScript, reply: WizardNext): WizardNext {
+  const final = script.turns.at(-1)?.answers ?? {};
+  for (const field of reply.next?.fields ?? []) {
+    const value = script.scripted[field.name];
+    if ((field.kind === 'boolean' || field.kind === 'choice') && value !== undefined && final[field.name] === value)
+      field.suggested = value;
+  }
+  return reply;
 }
 
 const untrusted = (text: string, source: UntrustedText['source'] = 'assistant'): UntrustedText => ({

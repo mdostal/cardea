@@ -1,4 +1,4 @@
-/* The demo's banner: on every screen, above the app, never covering it. */
+/* The demo's banner: on every screen, above the app, and in view as the page scrolls. */
 .demo-banner {
   position: sticky;
   top: 0;
