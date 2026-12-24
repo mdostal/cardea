@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInMemoryStorage, createTestMemory } from '@cardea/conversation/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { NOTES_RULES_TEXT } from '../../src/calls/notes.js';
+import { type CallNotes, NOTES_RULES_TEXT, notesNotice } from '../../src/calls/notes.js';
 import { type CallFacts, createCallRecordsAccess, recordCall } from '../../src/calls/sqlite-store.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
@@ -228,7 +228,39 @@ describe('call notes (s7-call-notes)', () => {
     await t.store.run("update call_notes set state = 'written', result = ? where call_id = 'old'", [
       JSON.stringify({ topics: [], actions: [{ text: 'Call back.', owner: 'operator', ownerName: null }] }),
     ]);
-    expect((await t.read('old')).actions).toEqual([{ ...AGREED, owner: 'operator', owner_name: null, text: 'Call back.' }]);
+    expect((await t.read('old')).actions).toEqual([
+      { ...AGREED, owner: 'operator', owner_name: null, text: 'Call back.' },
+    ]);
+  });
+
+  it('PANT-3400 tells the operator once when the notes are written, with counts and a link only', async () => {
+    const t = await rig();
+    await t.record('told');
+    const model = fakeLlm({
+      topics: [{ title: attack, points: [attack] }],
+      actions: [
+        { text: attack, owner: 'operator', owner_name: null, kind: 'request', words: null },
+        { text: 'Call back.', owner: 'operator', owner_name: null, kind: 'complaint', words: null },
+        { text: 'Send it.', owner: 'caller', owner_name: null, kind: 'agreed', words: null },
+      ],
+    });
+    const told: Array<{ id: string; notes: CallNotes }> = [];
+    const deps = {
+      model: async () => model,
+      signal: new AbortController().signal,
+      written: (id: string, notes: CallNotes) => told.push({ id, notes }),
+    };
+    await writeWaitingNotes(t.store, deps);
+    await writeWaitingNotes(t.store, deps);
+    expect(told.map((x) => x.id)).toEqual(['told']);
+    const text = notesNotice(told[0]?.notes ?? { topics: [], actions: [] }, 'https://operator.example/ui/calls/told');
+    expect(text).toBe(
+      'Notes of a call are ready: 1 topic, 3 action items (1 request, 1 complaint).\nhttps://operator.example/ui/calls/told',
+    );
+    expect(text).not.toContain('Call back');
+    expect(notesNotice({ topics: [], actions: [] }, undefined)).toBe(
+      'Notes of a call are ready: 0 topics, 0 action items.',
+    );
   });
 
   it('S7.23 retention past the transcript period removes the notes', async () => {

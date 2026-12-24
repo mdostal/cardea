@@ -2,7 +2,13 @@
 // topics, and the action items with who owns each. Every line is model-written from caller words, so it
 // arrives under `untrusted` and is shown as text only.
 import { useEffect, useState } from 'react';
-import { type CallNotesKind, type CallNotesOwner, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
+import {
+  type CallNotesKind,
+  type CallNotesOwner,
+  type OperationOutput,
+  type Untrusted,
+  untrustedAt,
+} from '../api/operations';
 import { useServices } from '../app/services';
 import { UntrustedText } from '../components/UntrustedText';
 

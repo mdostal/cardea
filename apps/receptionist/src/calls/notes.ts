@@ -108,10 +108,7 @@ const comparable = (text: string) =>
  * The quote and its speaker when `words` is in one line of the call; undefined otherwise. Receptionist
  * lines do not count: the words of a request are those of the person who made it.
  */
-export function findWords(
-  turns: readonly StoredTurn[],
-  words: string,
-): { words: string; saidBy: string } | undefined {
+export function findWords(turns: readonly StoredTurn[], words: string): { words: string; saidBy: string } | undefined {
   const wanted = comparable(words);
   if (wanted.length < 2) return undefined;
   for (const turn of turns) {
@@ -165,6 +162,27 @@ export function capNotes(value: z.infer<typeof NotesSchema>, turns: readonly Sto
     ];
   });
   return { topics: topics.slice(0, NOTES_MAX_TOPICS), actions: actions.slice(0, NOTES_MAX_ACTIONS) };
+}
+
+/**
+ * The notice that tells the operator a call's notes are ready (PANT-3400): counts and a link only, never
+ * a line of the notes, which are caller words and stay behind the operator's own sign-in.
+ */
+export function notesNotice(notes: CallNotes, link: string | undefined): string {
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const requests = notes.actions.filter((a) => a.kind === 'request').length;
+  const complaints = notes.actions.filter((a) => a.kind === 'complaint').length;
+  const asks = [
+    requests && count(requests, 'request', 'requests'),
+    complaints && count(complaints, 'complaint', 'complaints'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const lines = [
+    `Notes of a call are ready: ${count(notes.topics.length, 'topic', 'topics')}, ${count(notes.actions.length, 'action item', 'action items')}${asks ? ` (${asks})` : ''}.`,
+  ];
+  if (link !== undefined) lines.push(link);
+  return lines.join('\n');
 }
 
 /** One model call for the notes. Throws on any failure, so the job counts it and tries again. */

@@ -11,6 +11,7 @@ const PUSH_KINDS = {
   // Bookings open in Calls until a bookings screen exists.
   booking: { title: 'New booking', body: 'A caller booked a slot.', screen: 'calls' },
   message: { title: 'Message taken', body: 'The receptionist took a message.', screen: 'messages' },
+  notes: { title: 'Call notes ready', body: 'The notes and action items of a call are ready.', screen: 'calls' },
 };
 // The ids the install hands out (`EVENT_ID_PATTERN`, approval ids in base64url).
 const ID = /^[A-Za-z0-9_][A-Za-z0-9_.:/-]{0,127}$/;

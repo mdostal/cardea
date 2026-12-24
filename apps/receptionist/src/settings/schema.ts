@@ -297,6 +297,8 @@ const push = z.strictObject({
   handover: flag('push.handover').optional(),
   booking: flag('push.booking').optional(),
   message: flag('push.message').optional(),
+  // PANT-3400: a call's notes and action items are written.
+  notes: flag('push.notes').optional(),
 });
 
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
