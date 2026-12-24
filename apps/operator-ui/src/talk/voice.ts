@@ -32,6 +32,22 @@ export interface VoiceOptions {
 export interface VoiceHandle {
   /** Ends the conversation: tells the server, then lets go of the microphone and the speaker. */
   end(): void;
+  /**
+   * How loud the assistant's audio is that is playing now, 0 to 1 (PANT-3421): the live face's mouth follows
+   * it, so it moves with the words heard and is still the moment the audio stops.
+   */
+  level(): number;
+}
+
+/** The loudness of what an analyser hears now, 0 to 1: the RMS of its latest window, scaled for speech. */
+export function levelOf(
+  analyser: Pick<AnalyserNode, 'fftSize' | 'getFloatTimeDomainData'>,
+  window: Float32Array,
+): number {
+  analyser.getFloatTimeDomainData(window as Float32Array<ArrayBuffer>);
+  let sum = 0;
+  for (let i = 0; i < window.length; i++) sum += (window[i] ?? 0) ** 2;
+  return Math.min(1, Math.sqrt(sum / Math.max(1, window.length)) * 4);
 }
 
 /** True where the browser lets a page use the microphone: https, or this computer's own address. */
@@ -67,6 +83,9 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
   let context: AudioContext | undefined;
   let nextAt = 0;
   const playing = new Set<AudioBufferSourceNode>();
+  // The assistant's audio passes through one analyser on its way out; it hears only what is playing.
+  let analyser: AnalyserNode | undefined;
+  let samples: Float32Array | undefined;
 
   const release = () => {
     for (const track of stream?.getTracks() ?? []) track.stop();
@@ -94,7 +113,7 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
     for (let i = 0; i < pcm.length; i++) channel[i] = (pcm[i] ?? 0) / 0x8000;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
+    source.connect(analyser ?? context.destination);
     source.onended = () => playing.delete(source);
     playing.add(source);
     source.start(nextAt);
@@ -117,6 +136,10 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
       context = new AudioContext();
     }
     void context.resume().catch(() => {});
+    analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.connect(context.destination);
+    samples = new Float32Array(analyser.fftSize);
     const rate = context.sampleRate;
     const input = context.createMediaStreamSource(stream);
     const processor = context.createScriptProcessor(1024, 1, 1);
@@ -167,6 +190,10 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
       if (done) return;
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'end' }));
       finish({ t: 'ended' });
+    },
+    level() {
+      if (done || !analyser || !samples || playing.size === 0) return 0;
+      return levelOf(analyser, samples);
     },
   };
 }
