@@ -661,3 +661,32 @@ export const MeetingKnockEventSchema = MeetingChatEventSchema.extend({
   untrusted: z.strictObject({ name: untrustedSchema('party') }),
 });
 export type MeetingKnockEvent = z.infer<typeof MeetingKnockEventSchema>;
+
+/**
+ * Cover for me, ask first (s19-ask-first): where the assistant stands before it stands in for a late
+ * operator. `asked` is the ask (people waiting, when it starts, the answers it takes); `reply` an
+ * operator's answer or word ahead of time; `started` it stands in; `stopped` notes only, or it left.
+ * Numbers and enums only: the meeting's title is the operator's own listing, never on this event.
+ */
+export const COVER_EVENT_STEPS = ['asked', 'reply', 'started', 'stopped'] as const;
+export const COVER_EVENT_ANSWERS = ['start_now', 'wait_5', 'notes_only', 'cancel', 'late', 'wait'] as const;
+export const COVER_EVENT_WHYS = ['no_answer', 'start_now', 'said_late', 'notes_only', 'said_wait', 'cancel'] as const;
+export const MeetingCoverEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('meeting.cover'),
+  data: z.strictObject({
+    step: z.enum(COVER_EVENT_STEPS),
+    waiting: count().max(999),
+    /** When it stands in if nothing changes, in ms since the epoch. */
+    startsAtMs: count(),
+    waitsLeft: count().max(3),
+    offers: z.array(z.enum(['start_now', 'wait_5', 'notes_only', 'cancel'])).max(4).optional(),
+    answer: z.enum(COVER_EVENT_ANSWERS).optional(),
+    why: z.enum(COVER_EVENT_WHYS).optional(),
+  }),
+  untrusted: untrusted({}).optional(),
+});
+export type MeetingCoverEvent = z.infer<typeof MeetingCoverEventSchema>;
