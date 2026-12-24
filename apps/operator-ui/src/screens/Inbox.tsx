@@ -5,13 +5,15 @@
 // it (`quarantine.release`). Taking over, handing back and releasing wait for a person at a terminal
 // (D41): they create a pending approval, which the person decides on the card (D110). What a card shows afterwards is
 // what `inbound.list` says, read again after each action and whenever the event stream reports triage,
-// an owner change or a channel note for this receptionist.
+// an owner change or a channel note for this receptionist. Below them, the install desk backlog
+// (S13.19) needs a device paired for the whole install.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallResult } from '../api/client';
 import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { DeskBacklog } from '../inbox/DeskBacklog';
 import { DeskReport } from '../inbox/DeskReport';
 import { type InboxAct, InboxCard } from '../inbox/InboxCard';
 import { LANES } from '../inbox/text';
@@ -84,6 +86,7 @@ export function Inbox() {
     return (
       <EmptyState title="Inbox">
         <p>Choose a receptionist to see its inbox.</p>
+        <DeskBacklog />
       </EmptyState>
     );
   }
@@ -208,6 +211,7 @@ export function Inbox() {
             );
           })
         : null}
+      <DeskBacklog />
     </section>
   );
 }

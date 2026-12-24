@@ -834,6 +834,40 @@ export interface ContactLevelsListOutput {
   contacts: ContactLevelRow[];
 }
 
+/** The four desk categories (S13.16). */
+export type DeskCategory = 'scam' | 'lead' | 'reverse_call_check' | 'other';
+
+/** One install desk item as `desk.backlog.list` and `desk.backlog.report` fold it (S13.19). */
+export interface DeskBacklogRow {
+  id: string;
+  source: 'linkedin';
+  rule: string | null;
+  revision: number;
+  category: DeskCategory | null;
+  receptionist: string | null;
+  outcome: 'scam' | 'unsure' | 'vetted_real' | null;
+  status: 'received' | 'assigned' | 'screening' | 'delivered' | 'held' | 'quarantined';
+  hold_reason: string | null;
+  waiting: boolean;
+  failed: boolean;
+  received_at: string;
+  updated_at: string;
+  timeline: {
+    seq: number;
+    type: string;
+    actor: 'router' | 'screener' | 'operator';
+    reason: string | null;
+    at: string;
+  }[];
+}
+
+export interface DeskBacklogFilter {
+  category?: DeskCategory;
+  waiting?: boolean;
+  cursor?: string;
+  limit?: number;
+}
+
 /** Setting up by chatting (PANT-3394). `value`, `you` and `assistant` are marked text, read from `untrusted`. */
 export type SetupSource = 'said' | 'assumed' | 'edited';
 export type SetupRoleKind = 'external-receptionist' | 'general-screener' | 'sales' | 'internal-assistant';
@@ -1403,6 +1437,18 @@ export interface Operations {
       waiting: number;
       quarantined: number;
       links: string[];
+    };
+  };
+  'desk.backlog.list': { input: DeskBacklogFilter; output: { items: DeskBacklogRow[]; next: string | null } };
+  'desk.backlog.report': {
+    input: DeskBacklogFilter & { day?: string };
+    output: {
+      day: string;
+      start: string;
+      cutoff: string;
+      totals: { items: number; categories: Record<DeskCategory | 'unrouted', number>; waiting: number };
+      items: DeskBacklogRow[];
+      next: string | null;
     };
   };
   'trust.list': {

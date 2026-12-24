@@ -232,7 +232,7 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.show',
       'contacts.sink.propose',
       'contacts.sink.show',
-      // The install desk (PANT-3239, PANT-3240) is on the CLI, API and MCP; the Inbox shows it later (S13.19).
+      // The install desk (PANT-3239, PANT-3240) is on the CLI, API and MCP; the Inbox shows its backlog (S13.19).
       'desk.connection.configure',
       'desk.connection.show',
       'desk.intake',
@@ -498,6 +498,11 @@ describe('a browser signed in with a pairing code', () => {
       ['talk.voice', { slug: SLUG }],
       // It does not reach every receptionist of the install, so it adds none.
       ['receptionist.add', { slug: 'third-desk', brand: 'Third', blurb: 'Third.', 'recording.audio_default': false }],
+      // Nor does it see the install desk backlog or its report, not even the counts (S13.19).
+      ['desk.backlog.list', {}],
+      ['desk.backlog.list', { waiting: true }],
+      ['desk.backlog.report', {}],
+      ['desk.backlog.report', { day: '2026-01-01', category: 'scam' }],
     ] as const) {
       const answer = await browser.confirmed(name, input);
       expect(answer.status, `${name} ${JSON.stringify(input)}`).toBe(403);
@@ -526,6 +531,28 @@ describe('a browser signed in with a pairing code', () => {
     // Another browser, paired before, does not gain it.
     const second = await signInBrowser(p, '--receptionist', SLUG);
     expect((await second.call('settings.show', { slug: 'third-desk' })).status).toBe(403);
+  });
+
+  it('a session that reaches every receptionist reads the install desk backlog and report; one for some does not (S13.19, D110)', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p);
+    const list = await browser.call('desk.backlog.list', { limit: 10 });
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(list.body.data).toEqual({ items: [], next: null });
+    const report = await browser.call('desk.backlog.report', { day: '2026-01-01' });
+    expect(report.status).toBe(200);
+    expect(report.body.data.totals).toEqual({
+      items: 0,
+      categories: { scam: 0, lead: 0, reverse_call_check: 0, other: 0, unrouted: 0 },
+      waiting: 0,
+    });
+    const scoped = await signInBrowser(p, '--receptionist', SLUG);
+    for (const name of ['desk.backlog.list', 'desk.backlog.report'] as const) {
+      const refused = await scoped.call(name, {});
+      expect(refused.status, name).toBe(403);
+      expect(refused.body.error.code).toBe('forbidden');
+      expect(JSON.stringify(refused.body)).not.toMatch(/items|totals|waiting/);
+    }
   });
 
   it('adds a receptionist with a model and browser voice: no key can come from here, so each waits for the terminal', async () => {

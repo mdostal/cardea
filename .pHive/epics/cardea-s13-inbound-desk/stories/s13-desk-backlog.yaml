@@ -1,0 +1,29 @@
+id: s13-desk-backlog
+epic: cardea-s13-inbound-desk
+title: "Trace desk decisions in the Inbox and the daily report (S13.19)"
+status: done
+ticket: PANT-3242
+proof:
+- apps/receptionist/test/desk/backlog.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
+- apps/receptionist/test/control/parity.test.ts
+- apps/operator-ui/test/inbox/desk-backlog.test.tsx
+description: |
+  `desk.backlog.list` folds the desk's append-only events (receipt, assignment, hold, hand-off,
+  outcome, retry, replay) into one row per item, including unmatched, pending and failed arrivals,
+  with source, item id, fired rule and revision, category, current receptionist, outcome, status,
+  the waiting-on-you flag and time; a row expands into its ordered actor (router, screener or
+  operator), reason and timestamp. The original category survives a hand-off. Rows page by a stable
+  cursor on receipt time and id and filter by one category (scam, lead, reverse-call check, other)
+  and, separately, by waiting. `desk.backlog.report` runs the same fold at the end of one UTC day:
+  every arrival or change in that day plus every item still waiting, once each, with totals and a
+  separate waiting count. Both are on the CLI, API, MCP and the Inbox page and are install-wide: a
+  token or browser session scoped to some receptionists is refused, counts included, and a browser
+  session that reaches every receptionist runs them, by the D110 rule on `dev`. Outside text never
+  enters a row; the UI shows every value as text. Per-receptionist reports and their recipients are
+  unchanged. The ticket and orchestration.md (PANT-3215) hold the full brief.
+acceptance_criteria:
+- "Inbox and daily report show the same item ids and timelines through all filters, paging and repeated events."
+- "One thread with two arrivals across the report cutoff, closed and waiting items: the report lists each change in the day and every waiting item once (G5)."
+- "A single-receptionist token or browser is refused the list, the report and their counts over the API and MCP; a browser session that reaches every receptionist reads both (D110)."
+- "A replay adds a timeline step but no row and no change; no outside text appears on any surface."

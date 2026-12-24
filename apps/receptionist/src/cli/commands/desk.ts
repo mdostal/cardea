@@ -1,7 +1,9 @@
-// `cardea desk …` (S13.16 PANT-3239, S13.17 PANT-3240, D103): thin wrappers over the desk rule operations; no logic here.
+// `cardea desk …` (S13.16 PANT-3239, S13.17 PANT-3240, S13.19 PANT-3242, D103): thin wrappers over the desk rule operations; no logic here.
 import type { Command } from 'commander';
-import { registerOperationCommand } from '../../operations/commander.js';
+import { type CommandOptionSpec, parseYesNo, registerOperationCommand } from '../../operations/commander.js';
 import {
+  deskBacklogListOperation,
+  deskBacklogReportOperation,
   deskConnectionConfigureOperation,
   deskConnectionShowOperation,
   deskItemShowOperation,
@@ -98,6 +100,33 @@ export function registerCommands(program: Command): void {
         field: 'reason',
         description: 'why it stays unsure: proof_missing, proof_conflicting, refused, ambiguous or timeout',
       },
+    ],
+  });
+  const backlog = desk
+    .command('backlog')
+    .description('Every desk item with who routed, screened or decided it; the whole install only.');
+  const filters: CommandOptionSpec[] = [
+    { flags: '--category <category>', field: 'category', description: 'scam, lead, reverse_call_check or other' },
+    {
+      flags: '--waiting <yes|no>',
+      field: 'waiting',
+      description: 'only items waiting on you (yes) or not (no)',
+      parse: parseYesNo,
+    },
+    { flags: '--cursor <cursor>', field: 'cursor', description: 'the next cursor a previous page printed' },
+    {
+      flags: '--limit <n>',
+      field: 'limit',
+      description: 'items per page (1 to 100, default 50)',
+      parse: (value: string) => Number(value),
+    },
+  ];
+  registerOperationCommand(backlog, deskBacklogListOperation, { name: 'list', options: filters });
+  registerOperationCommand(backlog, deskBacklogReportOperation, {
+    name: 'report',
+    options: [
+      { flags: '--day <YYYY-MM-DD>', field: 'day', description: 'the UTC day to report (default yesterday)' },
+      ...filters,
     ],
   });
 }
