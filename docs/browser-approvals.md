@@ -13,9 +13,10 @@ D41 keeps protected changes away from AI clients, because a model on the API or 
 - **Who.** A browser session (`ui` token, made with a one-time code printed at the terminal) that may write, from a page of the operator listener itself. The operator token, an API token and MCP are refused, and so is a page of another origin. A session limited to some receptionists decides only what is about those.
 - **Approving.** Wherever a change waits, the page shows what it changes, with **Approve** and **Turn it down**. Each change takes its own click; nothing is approved by going on to the next page. It is applied through the same path as `cardea approve`, once, and the audit names the browser session. No operation approves, so the operator API and MCP still have no way to do it.
 - **The model's key.** The setup chat's first step, and the page after the step by step setup, take the model and its key. The key goes from a password box into one request, is written to the secret store of the install, and is tried once against the model. It is in no page state, browser storage, address, answer, log line or audit row, and nothing reads it back. One key serves every receptionist of the install that uses that provider.
+- **Linking Flayr (s20-flayr-link, D112).** "Link Flayr" on the Characters screen starts an RFC 8628 device-code link for a session that reaches every receptionist: Cardea asks Flayr for a code, the page shows it and opens Flayr's link page, and Cardea polls Flayr until a read-only key arrives or the code runs out (ten minutes at most). The key goes from Flayr's answer straight to the install's secret store; the page only learns `waiting`, `linked`, `expired`, `denied` or `failed`. Unlinking from the browser is a request that waits for approval. `cardea character flayr link` does the same at a terminal.
 - **AI clients still only ask.** The operator API with a token, MCP and the setup chat's own model create pending approvals and never decide one or see a key.
 
-The two routes are `POST /api/v1/ui/approval` and `POST /api/v1/ui/model` (`apps/receptionist/src/control/ui/person-route.ts`). They are not operations.
+The three routes are `POST /api/v1/ui/approval`, `POST /api/v1/ui/model` and `POST /api/v1/ui/flayr` (`apps/receptionist/src/control/ui/person-route.ts`). They are not operations; starting a Flayr link is the written exclusion `character.flayr.link`.
 
 ## What stays at a terminal
 
@@ -23,7 +24,7 @@ The two routes are `POST /api/v1/ui/approval` and `POST /api/v1/ui/model` (`apps
 - A change that asks for a code there (the desk's rules) or is confirmed part by part (`cardea setup apply`).
 - A change that needs a key of its own typed with it (a text channel, a rented server, remote backup).
 - Admin changes outside setup: tokens, updates, backup and restore, removing a receptionist, letting another agent in, sharing or moving an install.
-- Keys other than the model's: the page shows the command for each.
+- Keys other than the model's: the page shows the command for each. A Flayr key is linked instead (above) or pasted in the setup wizard.
 
 A new admin operation stays at the terminal until it is named in `person-route.ts`.
 
