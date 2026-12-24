@@ -1,0 +1,24 @@
+id: s11-talk-by-voice-google
+epic: cardea-s11-install-and-launch
+title: "Talk by voice with the Google key the assistant already has"
+status: in_review
+ticket: PANT-3420
+proof:
+- apps/receptionist/test/core/stored-live-talk.test.ts
+- apps/receptionist/test/control/ui/voice-route.test.ts
+- apps/receptionist/test/operations/talk-ops.test.ts
+- apps/operator-ui/test/screens/talk.test.tsx
+description: |
+  Talk by voice (s11-talk-by-voice, PANT-3415) ran only on the local LiveKit pair, whose speech needs a
+  second provider account. Now a ready receptionist with a Google key (its own Gemini Live runtime key, or
+  its `llm.google` model's key) talks by voice through Gemini Live when no local voice pair runs, with no
+  second key and no extra service, on the same `GET /api/v1/ui/voice` route under the same rules.
+  `talk.voice` says which answers (`via: local | gemini_live`); the local pair stays the choice while it
+  runs. The page says once, in plain words, that Google hears the voice.
+acceptance_criteria:
+- "With no local voice pair and a ready receptionist with a Google key, talk.voice answers configured with via gemini_live and the page speaks through Live (talk-ops.test.ts, stored-live-talk.test.ts, talk.test.tsx)."
+- "Same trust rules as the LiveKit leg: the one route, a signed-in browser session with write, one conversation per session, operator audience, nothing recorded (voice-route.test.ts, stored-live-talk.test.ts)."
+- "The conversation shows in Calls and Live with its transcript (stored-live-talk.test.ts)."
+- "The page says once that Google hears the voice (talk.test.tsx)."
+- "LiveKit stays the choice when it is set up and running (talk-ops.test.ts)."
+- "Unit tests with a fake Live socket (stored-live-talk.test.ts); a real spoken check on a test copy, recorded in the PR."

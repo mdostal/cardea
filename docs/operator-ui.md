@@ -537,6 +537,14 @@ as a call when it ends. It needs no phone number and no public address.
   or answer. Audio is 16 kHz mono PCM16 both ways; the route plays the microphone into a new `talk-` room
   of the running voice pair, where the voice worker answers and is interrupted by speaking over it. The
   transcript and the character follow the session's event stream as in a typed conversation. End ends it.
+- **Talk by voice on the Google key** (PANT-3420): with no local voice pair running, a ready receptionist
+  with a Google key talks by voice through Gemini Live, with no second key and no extra service. The key is
+  its own Gemini Live runtime's, else its Google model's when `llm.google` is the model it answers with
+  (`apps/receptionist/src/core/stored-live-talk.ts`). `talk.voice` then answers `configured: true` with
+  `via: "gemini_live"` (`via: "local"` for the voice pair, which stays the choice while it runs). Same
+  route and rules as above: the browser's 16 kHz PCM goes to Live and its 24 kHz answer comes back at
+  16 kHz, operator audience only, nothing recorded (transcript only), one conversation per browser session.
+  The conversation shows in Calls and Live like any other. The page says once that Google hears the voice.
 - **When voice is not ready**: `talk.voice` answers `configured` and, when false, what is `missing`:
   `voice_runtime` (a link to that setting), `receptionist` (a link to Settings), `speech_key` (the key box
   for `voice_runtime.livekit` in the page, the terminal command second) or `not_running` (`cardea start`).
