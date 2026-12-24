@@ -368,3 +368,6 @@ tickets:
   PANT-3393:
     kind: fix
     why: "setup browser uses the home it is given with --home, never the usual one; proved by apps/receptionist/test/cli/setup-browser.test.ts."
+  PANT-3392:
+    kind: fix
+    why: "Before an OVH order the key's rights are read from OVH and each missing one named, a wrong key is told from an expired one, the checks run before the approval is used up so the same approval works once fixed, and the signature matches python-ovh's test vectors; proved by apps/receptionist/test/adapters/host-ovh-keys.test.ts and apps/receptionist/test/settings/where-own-server.test.ts."

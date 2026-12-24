@@ -1,7 +1,12 @@
 id: s20-characters-screen
 epic: cardea-s20-live-picture-and-characters
 title: 'The Characters screen: each assistant''s character, the library, expressions and voice preview'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/screens/characters.test.tsx
+- apps/operator-ui/test/contract/browser-access.test.ts
+- apps/receptionist/test/assistants/assistants.test.ts
+- apps/receptionist/test/live/browser-session.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
