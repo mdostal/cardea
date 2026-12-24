@@ -51,8 +51,7 @@ export async function checkGuide(
 ): Promise<GuideCheckResult | undefined> {
   if (guide.check === undefined) return undefined;
   if ((guide.checkFields ?? []).some((field) => !values[field])) return undefined;
-  const timed: GuideFetch = (url, init) =>
-    fetch(url, { ...init, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+  const timed: GuideFetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
   try {
     return await guide.check(values, timed);
   } catch (error) {
