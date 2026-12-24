@@ -12,12 +12,14 @@ From the repository root (Node 24.15 or newer):
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Builds the packages, then `vite build` for the UI into `apps/operator-ui/dist` |
+| `npm run build` | Builds the packages, then `vite build` for the UI into `apps/operator-ui/dist` and the demo into `apps/operator-ui/dist-demo` |
 | `npm test` | Every Vitest project, including `operator-ui` (happy-dom) |
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
 | `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls in a browser against the real service (see below) |
 | `npm run ui:e2e:phone -w @cardea/operator-ui` | The phone path end to end: address, sign-in, push, handover (see below) |
+| `npm run ui:e2e:demo -w @cardea/operator-ui` | The browser demo walked through set-up (see [demo.md](demo.md)) |
+| `npm run videos -w @cardea/operator-ui` | Records the browser and terminal set-up videos (see [demo.md](demo.md)) |
 | `npm run tokens -w @cardea/operator-ui` | Regenerates `src/styles/tokens.css` |
 | `npm run icons -w @cardea/operator-ui` | Regenerates the app icons in `public/` from the logo files |
 | `npm run dev -w @cardea/operator-ui` | Vite development server with the API proxy |

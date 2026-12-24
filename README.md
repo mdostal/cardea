@@ -6,6 +6,8 @@ Cardea is an open-source AI receptionist that you pull down and run yourself. It
 
 There are two ways in. If you have never used Node or git, use the one-line install; the second way is for developers.
 
+Want to see the set-up first? Each release carries a video of the browser set-up and a short one of the terminal, and `cardea demo` opens a demo in your browser with example data and scripted replies, no key needed. See [`docs/demo.md`](docs/demo.md).
+
 ### One line, no developer tools
 
 You need a Mac or a Linux computer and an internet connection; on Windows, install WSL first (search the Microsoft Store for "Ubuntu") and use its window. Open the Terminal app (on a Mac: Applications, Utilities, Terminal), paste this line and press Enter:
