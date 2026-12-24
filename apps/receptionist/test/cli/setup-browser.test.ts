@@ -7,14 +7,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createProgram } from '../../src/cli/program.js';
+import { cliServices } from '../../src/cli/services.js';
 import { isInitialised } from '../../src/core/init.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { secretsPath } from '../../src/home/token.js';
-import {
-  runSetupBrowser,
-  SETUP_BROWSER_LOG,
-  wizardAddress,
-} from '../../src/operations/interactive/setup-browser.js';
+import { operations } from '../../src/operations/index.js';
+import { runSetupBrowser, SETUP_BROWSER_LOG, wizardAddress } from '../../src/operations/interactive/setup-browser.js';
 import { freePort } from '../support/free-port.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { cardea, cardeaWith, startedServices } from './helpers.js';
@@ -184,7 +183,12 @@ describe('cardea setup browser with the port already taken', () => {
     const port = await freePort();
     const server = await foreignServer(port);
     try {
-      const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: home, CARDEA_PORT: String(port) }, 'setup', 'browser');
+      const run = await cardeaWith(
+        { isTerminal: true },
+        { CARDEA_HOME: home, CARDEA_PORT: String(port) },
+        'setup',
+        'browser',
+      );
       expect(run.exitCode).toBe(1);
       expect(run.err).toMatch(new RegExp(`port ${port} on 127\\.0\\.0\\.1 is already in use \\(EADDRINUSE\\)`));
       expect(run.out).not.toMatch(CODE);
@@ -200,7 +204,12 @@ describe('cardea setup browser with the port already taken', () => {
     const first = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: other, CARDEA_PORT: port }, 'setup', 'browser');
     expect(first.exitCode, first.err).toBe(0);
 
-    const run = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: freshHome(), CARDEA_PORT: port }, 'setup', 'browser');
+    const run = await cardeaWith(
+      { isTerminal: true },
+      { CARDEA_HOME: freshHome(), CARDEA_PORT: port },
+      'setup',
+      'browser',
+    );
     expect(run.exitCode).toBe(1);
     expect(run.err).toMatch(/EADDRINUSE/);
     expect(run.out).not.toMatch(CODE);
@@ -232,8 +241,20 @@ describe('cardea setup browser with the port already taken', () => {
 
 describe('cardea setup model --help', () => {
   it('names the command as it is typed', async () => {
-    const run = await cardea({ CARDEA_HOME: freshHome() }, 'setup', 'model', '--help');
-    expect(run.out).toContain('Usage: cardea setup model');
+    const program = createProgram({
+      registry: operations,
+      services: cliServices({}),
+      env: {},
+      stdout: () => undefined,
+      stderr: () => undefined,
+      setExitCode: () => undefined,
+    });
+    const setup = program.commands.find((c) => c.name() === 'init');
+    const model = setup?.commands.find((c) => c.name() === 'model');
+    const browser = setup?.commands.find((c) => c.name() === 'browser');
+    expect(model?.helpInformation()).toMatch(/^Usage: cardea setup model \[options\]/);
+    expect(browser?.helpInformation()).toMatch(/^Usage: cardea setup browser /);
+    expect(setup?.helpInformation()).toMatch(/^Usage: cardea init\|setup /);
   });
 });
 

@@ -16,10 +16,10 @@
 // this home's service, so starting still fails with the reason. When it does start the service, the
 // service's log goes to a file in the home, so no log line lands above the address.
 
+import { join } from 'node:path';
 import { formatStarted } from '../../cli/output.js';
 import { createPairing, formatCode, PAIRING_TTL_MS } from '../../control/ui/pairing.js';
 import { type PrepareResult, prepareInstance } from '../../core/init.js';
-import { join } from 'node:path';
 import { askService } from '../../home/ask-service.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { runningService } from '../../home/run-file.js';

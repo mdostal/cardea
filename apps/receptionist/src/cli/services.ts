@@ -160,7 +160,11 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
 
 /** An append-only private log file; a symlink in its place is refused. */
 function privateLogStream(path: string): NodeJS.WritableStream {
-  const fd = openSync(path, fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW, 0o600);
+  const fd = openSync(
+    path,
+    fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW,
+    0o600,
+  );
   return createWriteStream('', { fd });
 }
 
