@@ -24,7 +24,15 @@ import {
 import { browserScreen, loadPersonas } from './run.mjs';
 
 const recordings = JSON.parse(readFileSync(new URL('./answers.json', import.meta.url)));
-function reader(saved, registry) {
+function reader({ blurb: _blurb, ...recorded }, registry) {
+  // The study predates assistants. The one-line description is now file-only.
+  // Continue past the test talk so each person still sees their recorded phone and tools questions.
+  const saved = {
+    ...recorded,
+    'assistant.1.name': 'Robin',
+    'model.skip': recorded['adapters.llm'] === undefined,
+    'talk.first': false,
+  };
   const unused = new Set(Object.keys(saved));
   // The roles say what a receptionist is for now (PANT-3395), so nobody is asked for this line.
   unused.delete('blurb');
