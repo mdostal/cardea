@@ -20,7 +20,9 @@ const input = z.strictObject({
   actions: z
     .union([z.array(index).min(1).max(60), z.string().trim().min(1).max(200)])
     .optional()
-    .describe('the action items to send by their place in the notes, 0 first (comma-separated on the CLI); all when left out'),
+    .describe(
+      'the action items to send by their place in the notes, 0 first (comma-separated on the CLI); all when left out',
+    ),
 });
 const output = z.strictObject({ call_id: z.string(), sent: z.number().int(), to: z.string(), delivery: z.string() });
 
@@ -57,7 +59,9 @@ export const callsActionsSendOperation: Operation<typeof input, typeof output> =
     }
     if (row.state !== 'written' || !row.result) {
       throw new OperationError(
-        row.state === 'waiting' ? 'The notes of this call are still being written; try again in a minute.' : 'The notes of this call could not be written.',
+        row.state === 'waiting'
+          ? 'The notes of this call are still being written; try again in a minute.'
+          : 'The notes of this call could not be written.',
       );
     }
     const notes = JSON.parse(row.result) as CallNotes;
