@@ -153,3 +153,56 @@ it('without local voice running the page is told it is unavailable', async () =>
   await socket.said('unavailable');
   await socket.closing;
 });
+
+it('a leg chosen asynchronously (Gemini Live, PANT-3420) talks the same way, and none is unavailable', async () => {
+  const home = await initialised();
+  const voice = fakeLeg();
+  let live = true;
+  const app = uiServer(home, { voice: async () => (live ? voice.make() : undefined) });
+  await app.ready();
+  const { token } = await signIn(app, home);
+  const socket = await open(app);
+  socket.ws.send(JSON.stringify({ t: 'start', token, receptionist: 'studio' }));
+  await socket.said('session');
+  socket.ws.send(Buffer.from(new Int16Array(320).fill(99).buffer));
+  await expect.poll(() => socket.audio.length).toBe(1);
+  socket.ws.send(JSON.stringify({ t: 'end' }));
+  await socket.said('ended');
+  await socket.closing;
+
+  live = false;
+  const none = await open(app);
+  none.ws.send(JSON.stringify({ t: 'start', token, receptionist: 'studio' }));
+  await none.said('unavailable');
+  await none.closing;
+});
+
+it('a conversation ended while the leg is still being chosen cancels it', async () => {
+  const home = await initialised();
+  const voice = fakeLeg();
+  let choose: () => void = () => {};
+  const chosen = new Promise<void>((resolve) => {
+    choose = resolve;
+  });
+  let cancelled = 0;
+  let asked = 0;
+  const app = uiServer(home, {
+    voice: async () => {
+      asked++;
+      await chosen;
+      const leg = voice.make();
+      return { ...leg, cancel: () => void cancelled++ };
+    },
+  });
+  await app.ready();
+  const { token } = await signIn(app, home);
+  const socket = await open(app);
+  socket.ws.send(JSON.stringify({ t: 'start', token, receptionist: 'studio' }));
+  await expect.poll(() => asked).toBe(1);
+  socket.ws.send(JSON.stringify({ t: 'end' }));
+  await socket.said('ended');
+  await socket.closing;
+  choose();
+  await expect.poll(() => cancelled).toBe(1);
+  expect(voice.heard).toHaveLength(0);
+});

@@ -100,9 +100,10 @@ describe('talk operations', () => {
     const ended = await api.post('talk.end', { session_id: sessionId });
     expect(ended.data).toEqual({ session_id: sessionId, outcome: (last.data as { outcome: unknown }).outcome });
 
-    // talk.voice: a yes or no and what is missing (PANT-3415), never a link, an address or a token.
-    expect(outputNames('talk.voice')).toEqual(['configured', 'missing']);
-    expect((await api.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: true });
+    // talk.voice: a yes or no, who answers (PANT-3420) and what is missing (PANT-3415), never a link, an
+    // address or a token.
+    expect(outputNames('talk.voice')).toEqual(['configured', 'via', 'missing']);
+    expect((await api.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: true, via: 'local' });
     const offServices = await talkServices(false);
     const off = apiClient({ home, services: offServices }, { scopes: ['read'] });
     expect((await off.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: false });
@@ -111,6 +112,11 @@ describe('talk operations', () => {
       configured: false,
       missing: 'speech_key',
     });
+    // With no local pair, the receptionist's Google key lets Gemini Live answer; the local pair wins while it runs.
+    Object.assign(offServices.talk ?? {}, { voiceLive: async () => true });
+    expect((await off.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: true, via: 'gemini_live' });
+    Object.assign(deps.services.talk ?? {}, { voiceLive: async () => true });
+    expect((await api.post('talk.voice', { slug: 'studio' })).data).toEqual({ configured: true, via: 'local' });
     for (const name of TALK_OPS) {
       for (const key of outputNames(name)) expect(key).not.toMatch(/url|link|token|address|host|port|secret/i);
     }
