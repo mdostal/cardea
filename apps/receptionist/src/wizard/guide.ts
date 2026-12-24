@@ -1,7 +1,7 @@
 // An adapter's guide as setup shows it (PANT-3360): what it costs, numbered steps with the exact page
 // for each, which value goes in which box, and a live check of the typed keys with the step to redo.
 // The guide is data on the adapter's descriptor; this file only renders and runs it.
-import type { AdapterDescriptor, AdapterGuide, GuideCheckResult, GuideStep } from '@cardea/conversation';
+import type { AdapterDescriptor, AdapterGuide, GuideCheckResult, GuideFetch, GuideStep } from '@cardea/conversation';
 
 /** The adapter's wizard step that shows its guide: the one it names, else the first that asks for a key. */
 export function guideStepId(adapter: AdapterDescriptor<string>): string | undefined {
@@ -51,8 +51,8 @@ export async function checkGuide(
 ): Promise<GuideCheckResult | undefined> {
   if (guide.check === undefined) return undefined;
   if ((guide.checkFields ?? []).some((field) => !values[field])) return undefined;
-  const timed: typeof globalThis.fetch = (input, init) =>
-    fetch(input, { ...init, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+  const timed: GuideFetch = (url, init) =>
+    fetch(url, { ...init, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
   try {
     return await guide.check(values, timed);
   } catch (error) {

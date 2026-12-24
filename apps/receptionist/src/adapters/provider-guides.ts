@@ -3,7 +3,7 @@
 // Pages and formats were read on 2026-12-23; prices come from `prices.ts` or carry their own date. A format we
 // could not confirm is described loosely ("letters and digits") rather than guessed. Plivo and OVH keep their
 // guides beside their descriptors.
-import type { AdapterGuide, GuideStep, GuideValue } from '@cardea/conversation';
+import type { AdapterGuide, GuideFetch, GuideStep, GuideValue } from '@cardea/conversation';
 import { basic, probeKey } from './guide-probe.js';
 import { carrierPriceLine, deepgramPriceLine, GEMINI_LIVE_PRICE, PRICES_AS_OF, usd } from './prices.js';
 
@@ -138,7 +138,7 @@ const deepgramValue = (field: string): GuideValue => ({
   looksLike: 'A long run of letters and digits.',
 });
 
-const deepgramCheck = (key: string, redo: number, fetch: typeof globalThis.fetch) =>
+const deepgramCheck = (key: string, redo: number, fetch: GuideFetch) =>
   probeKey(
     {
       provider: 'Deepgram',

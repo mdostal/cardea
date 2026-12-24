@@ -37,7 +37,7 @@ describe('adapter guides (PANT-3360)', () => {
   });
 
   it('names only adapters that exist and still have no guide in the exemptions', () => {
-    const ids = new Set(ADAPTERS.map((adapter) => adapter.id));
+    const ids = new Set<string>(ADAPTERS.map((adapter) => adapter.id));
     for (const id of Object.keys(EXEMPT)) {
       expect(ids.has(id), id).toBe(true);
       expect(ADAPTERS.find((adapter) => adapter.id === id)?.guide, id).toBeUndefined();

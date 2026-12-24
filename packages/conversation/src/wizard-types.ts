@@ -72,7 +72,16 @@ export interface AdapterGuide {
   checkFields?: readonly string[];
   /**
    * A live check of the typed values against the provider, read-only. It must not buy, change or
-   * store anything; `fetch` is passed in so a test can stand in for the provider.
+   * store anything; `send` (the host's fetch) is passed in so a test can stand in for the provider.
    */
-  check?(values: Readonly<Record<string, string>>, fetch: typeof globalThis.fetch): Promise<GuideCheckResult>;
+  check?(values: Readonly<Record<string, string>>, send: GuideFetch): Promise<GuideCheckResult>;
 }
+
+/**
+ * The one request a guide's live check may make. The app passes the host's fetch in; the engine names
+ * no host globals, so this is only the shape a check uses.
+ */
+export type GuideFetch = (
+  url: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;

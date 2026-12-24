@@ -230,6 +230,7 @@ export type {
   AdapterGuide,
   Answers,
   GuideCheckResult,
+  GuideFetch,
   GuideStep,
   GuideValue,
   WizardField,

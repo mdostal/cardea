@@ -1,6 +1,6 @@
 // The live key check of an adapter's guide (PANT-3360): one read-only request to the provider, its
 // answer put in plain words with the guide step to do again. Nothing is bought, changed or stored.
-import type { GuideCheckResult } from '@cardea/conversation';
+import type { GuideCheckResult, GuideFetch } from '@cardea/conversation';
 
 /** What one live check asks of the provider: a read-only request, and the step to redo when the key is refused. */
 export interface KeyProbe {
@@ -20,7 +20,7 @@ export const basic = (user: string, password: string): string =>
   `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 
 /** Runs one probe and puts the provider's answer in plain words. */
-export async function probeKey(probe: KeyProbe, fetch: typeof globalThis.fetch): Promise<GuideCheckResult> {
+export async function probeKey(probe: KeyProbe, fetch: GuideFetch): Promise<GuideCheckResult> {
   const response = await fetch(probe.url, {
     method: probe.method ?? 'GET',
     headers: { accept: 'application/json', ...probe.headers },
