@@ -241,6 +241,7 @@ describe('a browser signed in with a pairing code', () => {
       'desk.paste',
       'desk.rules.set',
       'desk.rules.show',
+      'desk.screen.resolve',
       'dispatch.cancel',
       'dispatch.list',
       'dispatch.one_pager',
