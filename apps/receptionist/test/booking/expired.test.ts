@@ -31,7 +31,7 @@ describe('PANT-3416 an unanswered request whose time passed', () => {
     closers.push(async () => db.close());
     const adapter = calcomBookingAdapter(server);
     let clock = Date.parse('2026-12-14T10:00:00.000Z');
-    const service = createBookingService(store, adapter, { time_zone: 'UTC', now: () => clock });
+    const service = createBookingService(store, adapter, { time_zone: 'UTC', meet_link: true, now: () => clock });
 
     const session = createBookingSession({
       adapter,
