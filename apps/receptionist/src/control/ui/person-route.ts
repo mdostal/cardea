@@ -47,9 +47,9 @@ import {
   pollFlayrLink,
   startFlayrLink,
 } from '../../character/flayr-link.js';
-import type { HomePath } from '../../home/resolve.js';
 import { BookingError } from '../../contracts/booking.js';
 import { CALENDAR_GRANT_FIELD, CalendarReadError } from '../../contracts/calendar.js';
+import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
 import { slugField } from '../../operations/ops/fields.js';
@@ -353,13 +353,14 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     const slug = given.slug as Slug;
     const read = await receptionistSettings(home, slug);
     const chosen =
-      given.adapter ?? given[`adapters.${capability}`] ?? (read.ok ? read.settings.document.adapters[kind]?.id : undefined);
+      given.adapter ??
+      given[`adapters.${capability}`] ??
+      (read.ok ? read.settings.document.adapters[kind]?.id : undefined);
     if (chosen !== adapterId) return undefined;
     const answer = (field: string) => String(given[adapterFieldKey(adapterId, field)] ?? '').trim();
     const makeCalendar = kind === 'booking' && answer(BOOKING_GOOGLE_CALENDAR_FIELD) === '';
     const present = services.wizard?.secretPresent;
-    const granted =
-      present !== undefined && (await present(home, { slug, adapterId, name: CALENDAR_GRANT_FIELD }));
+    const granted = present !== undefined && (await present(home, { slug, adapterId, name: CALENDAR_GRANT_FIELD }));
     if (granted && !makeCalendar) return undefined;
     const clientId = answer(BOOKING_GOOGLE_CLIENT_FIELD);
     return { kind, adapterId, slug, clientId: isClientId(clientId) ? clientId : undefined, makeCalendar };
@@ -504,12 +505,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
    * first when Google would not accept it as it is: a loopback address works with a Desktop client as it is;
    * any other address must be registered for the client, or the change approved at the terminal.
    */
-  function googleReturn(
-    request: FastifyRequest,
-    id: string,
-    kind: ConsentKind,
-    terminal = `cardea approve ${id}`,
-  ) {
+  function googleReturn(request: FastifyRequest, id: string, kind: ConsentKind, terminal = `cardea approve ${id}`) {
     const host = validatedHost(request, deps.policy);
     const origin = request.headers.origin;
     const scheme = typeof origin === 'string' && origin.toLowerCase().startsWith('https://') ? 'https' : 'http';
@@ -560,7 +556,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           : 'This request does not say whose mail it is: ask again with operator and organisation in its settings.',
       );
     }
-    const back = googleReturn(request, opts.id);
+    const back = googleReturn(request, opts.id, 'gmail');
     if (back.redirect_uri === null || back.host === undefined) return apiError(reply, 'forbidden');
     if (!back.ready && !opts.registered) return apiError(reply, 'invalid_input', back.register ?? undefined);
     const typed = new Map(opts.secrets);
