@@ -31,6 +31,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // assistants of its own receptionists' roles.
   'character.show': 'run',
   'assistants.list': 'run',
+  // "Wear this" and "Change" on the Characters screen (PANT-3380): giving an assistant a character only asks.
+  // The approval lists every field it stores, so a name or voice sent with it is seen before it applies (D41).
+  'assistants.set': 'request',
+  // The linked Flayr account on the Characters screen (s20-flayr-link). Linking is the person route
+  // /api/v1/ui/flayr; unlinking deletes a key, so the browser only asks for it.
+  'character.flayr.status': 'run',
+  'character.flayr.unlink': 'request',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
@@ -59,6 +66,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'intake.list': 'run',
   'intake.review': 'run',
   'intake.apply': 'request',
+  'intake.test_calls': 'run',
   // Calls and messages. `calls.events` is also the event stream, which checks the same session.
   'calls.list': 'run',
   'calls.show': 'run',
@@ -101,6 +109,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.fallback.dismiss': 'run',
   'meetings.fallback.report': 'run',
   'meetings.fallback.status': 'run',
+  // Cover for me on a meeting card (s19): a meeting's own notes or cover. Cover for the role is the
+  // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
+  'meetings.cover': 'run',
+  'meetings.cover.status': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',
@@ -159,14 +171,32 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'contacts.card.remove': 'run',
   // Contact levels list (D55, D58, D68): people waiting at each level.
   'contacts.levels.list': 'run',
+  // The Roles screen (PANT-3388): each role's assistants, one or a weighted mix, and how each does. A browser
+  // only asks for a pairing change, always as a pending approval, and only for its own roles. `assistants.list` is above.
+  'roles.show': 'run',
+  'roles.assign': 'request',
+  'assistants.compare': 'run',
 };
 
 /** True when a browser session with `scopes` may send `op` at all. */
 export function browserMayCall(op: AnyOperation, scopes: readonly string[]): boolean {
   if (!Object.hasOwn(BROWSER_OPERATIONS, op.name)) return false;
-  // Only an operation that always waits for approval may be asked for without its own scope.
-  if (BROWSER_OPERATIONS[op.name] === 'request') return op.class === 'approval_required' && scopes.includes('write');
+  // Only an operation that waits for approval, always or when its change needs it, may be asked for without
+  // its own scope; from a browser it then always waits (`browserAsksOnly`).
+  if (BROWSER_OPERATIONS[op.name] === 'request') return asksForApproval(op) && scopes.includes('write');
   return op.scopes.every((scope) => scopes.includes(scope));
+}
+
+function asksForApproval(op: AnyOperation): boolean {
+  return op.class === 'approval_required' || op.approvalRequiredWhen !== undefined;
+}
+
+/**
+ * True when a browser may only ask for `op`: whatever its change, it is stored as a pending approval and
+ * nothing runs, since a session holds no `admin` scope (a conditional operation such as `roles.assign`).
+ */
+export function browserAsksOnly(op: AnyOperation): boolean {
+  return BROWSER_OPERATIONS[op.name] === 'request' && asksForApproval(op);
 }
 
 /** The fixed refusal of a protected value; it never repeats the value or the key. */

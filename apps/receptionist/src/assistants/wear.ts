@@ -8,7 +8,7 @@ import type { Assistant } from './model.js';
 
 /**
  * The role's setup worn by `assistant`. `character` is the persona of the character the assistant wears
- * (`characterOf`), if any; the role's own character is not carried over, since it is part of who answers.
+ * (`character`, a library id), if any; the role's own character is not carried over, since it is part of who answers.
  * The caller still hears whom the role answers for: `receptionistName` stays, and the assistant's name goes beside it.
  * A greeting the operator left to the default names both; a written one stays as written.
  */

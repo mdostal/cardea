@@ -10,13 +10,13 @@ import { type ConversationLimits, firstNumberLimits, type Registry } from '@card
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
-import { readMeetingAssistant } from '../assistants/meeting.js';
+import { type MeetingAssistantFrom, pickMeetingAssistant } from '../assistants/meeting.js';
 import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
-import { forwardReports, runtimeEventSink } from '../events/index.js';
+import { emitSafely, forwardReports, runtimeEventSink } from '../events/index.js';
 import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -28,11 +28,13 @@ import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import type { MeetingSource } from '../meetings/contact.js';
+import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import { organisedByAccount } from '../meetings/people.js';
 import { missingText } from '../meetings/readiness.js';
+import { readMeetingResearch } from '../meetings/research.js';
 import {
   createMeetingRunner,
   type MeetingRun,
@@ -49,6 +51,7 @@ import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntro
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
+import { researchOf } from '../settings/research.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
@@ -165,6 +168,8 @@ interface Opened {
   document: SettingsDocument;
   settings: MeetingSettings;
   assistant: string | undefined;
+  /** How the meeting's assistant was set: named by the operator, or picked from the role's mix (PANT-3387). */
+  assistantFrom: MeetingAssistantFrom | undefined;
   receptionistName: string;
   /** The name the meeting shows, as written: the assistant's, or `meetings.display_name` (PANT-3338). */
   displayName?: string;
@@ -360,7 +365,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         });
       // In a meeting the receptionist goes by its character's name when it has one (PANT-2801). A role paired
       // with an assistant goes by the assistant's name and shows the assistant's meeting name (PANT-3338).
-      const assistant = invitationId === undefined ? undefined : await readMeetingAssistant(store, invitationId);
+      // A mixed role picked the meeting's assistant when it was booked (PANT-3387); a meeting stored before the
+      // role had a mix gets its pick now, once, and keeps it.
+      const pick = invitationId === undefined ? undefined : await pickMeetingAssistant(home, slug, store, invitationId);
+      const assistant = pick?.assistant;
       const paired = await pairedPresence(home, slug, assistant);
       const { receptionistName, displayName } = meetingNamesOf(paired, () => ({
         receptionistName: meetingSpeakingName(ownName, readInstalledCharacter(home, slug), {
@@ -378,6 +386,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         document,
         settings,
         assistant,
+        assistantFrom: pick?.from,
         receptionistName,
         ...(displayName === undefined ? {} : { displayName }),
         answersFor: row.brand,
@@ -434,10 +443,28 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         },
         (tx, meetingId) => auditMeeting(tx, store.receptionistId, 'join', meetingId, by),
       );
+      // A mixed role picks for a join by hand too (PANT-3387): nobody booked it, so the pick is by weight.
+      const pick = await pickMeetingAssistant(home, slug, store, id);
+      const paired = pick === undefined ? undefined : await pairedPresence(home, slug, pick.assistant);
+      const names = meetingNamesOf(paired, () => ({
+        receptionistName: from.receptionistName,
+        displayName: from.displayName,
+      }));
+      const { displayName: _own, ...unnamed } = from;
+      const picked: Opened =
+        pick === undefined
+          ? from
+          : {
+              ...unnamed,
+              assistant: pick.assistant,
+              assistantFrom: pick.from,
+              receptionistName: names.receptionistName,
+              ...(names.displayName === undefined ? {} : { displayName: names.displayName }),
+            };
       return {
         ok: true,
         id,
-        state: await enter(slug, from, {
+        state: await enter(slug, picked, {
           id,
           source: sourceOf(way),
           target: way,
@@ -462,6 +489,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       document,
       settings,
       assistant,
+      assistantFrom,
       receptionistName,
       displayName,
       answersFor,
@@ -526,6 +554,27 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       languages: meetingLanguages(translationOf(document)),
     });
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
+    let findings: Promise<CallResearch | undefined> | undefined;
+    // What the call record lists after the call: the findings read for it, once they are in.
+    let read: CallResearch | undefined;
+    const researchOfMeeting = async (): Promise<CallResearch | undefined> => {
+      const occurrence = target.link === undefined ? undefined : await meetings.get(id).catch(() => undefined);
+      return meetingResearch(store, {
+        role: researchOf(document),
+        override: await readMeetingResearch(store, id),
+        operatorAttends: expected?.operatorAttends === true,
+        ...(target.link === undefined ? {} : { link: target.link }),
+        ...(occurrence === undefined ? {} : { startsAt: occurrence.startsAt }),
+      })
+        .then((research) => {
+          read = research;
+          return research;
+        })
+        .catch((error: unknown) => {
+          warn(error, 'the research for a meeting could not be read; the call goes on without it');
+          return undefined;
+        });
+    };
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
       async begin(init) {
@@ -549,15 +598,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 return voice.ok ? voice.adapterId : undefined;
               }),
             runtimeAudioRecording: recorder !== undefined,
-            // The assistant the operator named for this meeting (PANT-3337, D108); never the invitation's text.
+            // The assistant the operator named for this meeting (PANT-3337, D108), or the one a mixed role picked
+            // at booking (PANT-3387); never the invitation's text.
             ...(assistant === undefined ? {} : { assistant }),
+            ...(assistantFrom === 'mix' || assistantFrom === 'returning' ? { assistantFrom } : {}),
             meeting: {
               offers: (tool, on) => {
                 if (on) offers.add(tool);
                 else offers.delete(tool);
               },
               allowed,
-              facts: () => ({ id, leaveReason }),
+              facts: () => ({ id, leaveReason, ...(read === undefined ? {} : { research: read.findings }) }),
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
               mayForward: expected?.operatorAttends !== true,
@@ -573,6 +624,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
+              // The booking's public findings (PANT-3342), read once; never in a setup interview.
+              ...(intake === undefined ? { research: () => (findings ??= researchOfMeeting()) } : {}),
             },
           },
           ...(recorder === undefined ? {} : { recorder }),
@@ -646,6 +699,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       forwards: forwardReports(live.bus),
       onLeaving: (_id, reason) => {
         leaveReason = reason;
+      },
+      // Who allowed their own video into the room picture, on the stream and stored with the call; no picture.
+      onRoomAllow: (sessionId, change) => {
+        const session = live.bus.session(sessionId);
+        if (!session) return;
+        const untrusted = { name: untrustedText(change.name, 'party') };
+        const { by: via, notAllowed } = change;
+        if (change.kind === 'allowed' && via !== 'left')
+          emitSafely(live.bus, { ...session, type: 'room.allowed', data: { via, notAllowed }, untrusted });
+        else if (change.kind === 'stopped')
+          emitSafely(live.bus, { ...session, type: 'room.stopped', data: { via, notAllowed }, untrusted });
       },
       onText: (_id, media) => {
         const held = runs.get(id);

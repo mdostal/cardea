@@ -32,6 +32,14 @@ export function fakePerson(): PersonClient {
       },
     ],
     giveModel: async () => ({ answers: true }),
+    startFlayrLink: async () => ({
+      id: 'example-link-id-0000',
+      user_code: 'ABCD-EFGH',
+      verification_uri: 'https://flayr.example/link',
+      verification_uri_complete: 'https://flayr.example/link?code=ABCD-EFGH',
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+    }),
+    flayrLinkState: async () => 'linked',
   };
 }
 

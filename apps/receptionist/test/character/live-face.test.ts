@@ -15,7 +15,7 @@ import {
 } from '../../src/character/live-face/index.js';
 import { LIVE_FACE_MAX_VERTICES, readFaceModel } from '../../src/character/live-face/model.js';
 import { faceFrame, faceModelPayload } from '../../src/character/live-face/payload.js';
-import { characterDirOf, importCharacterFromFolder } from '../../src/character/store.js';
+import { importCharacterFromFolder, readInstalledCharacter } from '../../src/character/store.js';
 import { resolveHome } from '../../src/home/resolve.js';
 import { FACE_MODEL_MORPHS, faceModelBytes } from '../support/face-model.js';
 
@@ -204,7 +204,7 @@ describe('loadLiveFace (PANT-3170)', () => {
     const { home, dir } = installWithModel(faceModelBytes());
     const outside = join(dir, 'outside.glb');
     writeFileSync(outside, faceModelBytes({ color: [1, 0, 0, 1] }));
-    const installed = join(characterDirOf(home, 'studio'), 'head.glb');
+    const installed = join(readInstalledCharacter(home, 'studio')?.dir ?? '', 'head.glb');
     rmSync(installed);
     symlinkSync(outside, installed);
     const load = loadLiveFace(home, 'studio', {});

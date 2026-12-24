@@ -16,6 +16,7 @@
       "!.pHive",
       "!apps/operator-ui/src/styles/tokens.css",
       "!apps/receptionist/test/fixtures/meet",
+      "!apps/operator-ui/src/demo/wizard-script.json",
       "!apps/receptionist/scripts/research/model-study/report"
     ]
   },

@@ -11,12 +11,15 @@
   "scripts": {
     "tokens": "node scripts/tokens.mjs",
     "icons": "node scripts/icons.mjs",
-    "build": "node scripts/tokens.mjs && vite build",
+    "build": "node scripts/tokens.mjs && vite build && vite build --config vite.demo.config.ts",
+    "build:demo": "node scripts/tokens.mjs && vite build --config vite.demo.config.ts",
     "dev": "node scripts/tokens.mjs && vite",
     "test": "node scripts/tokens.mjs && vitest run --config ../../vitest.config.ts --project operator-ui",
     "ui:e2e": "node e2e/smoke.spec.ts",
     "ui:e2e:service": "vitest run --config e2e/vitest.config.ts e2e/real-service.e2e.ts e2e/pwa-install.e2e.ts",
-    "ui:e2e:phone": "node e2e/run-phone-path.mjs"
+    "ui:e2e:phone": "node e2e/run-phone-path.mjs",
+    "ui:e2e:demo": "node e2e/demo.spec.ts",
+    "videos": "node e2e/record-videos.ts"
   },
   "dependencies": {
     "@microsoft/fetch-event-source": "2.0.1",

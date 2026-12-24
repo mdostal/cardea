@@ -157,6 +157,7 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
     const inputs: Record<string, object> = {
+      'character.list': {},
       'receptionist.restore': { from: '/nonexistent' },
       'adapters.list': {},
       'adapters.show': { adapter: 'secrets.local' },
@@ -200,9 +201,8 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
-      // Assistants and roles (PANT-3333) are on the CLI, API and MCP; the Characters screen only lists them.
+      // Assistants (PANT-3333): the Roles and Characters screens read them but do not store or remove one.
       'assistants.remove',
-      'assistants.set',
       'booking.reschedule',
       'brief.refresh',
       'brief.show',
@@ -216,6 +216,7 @@ describe('a browser signed in with a pairing code', () => {
       'channels.disconnect',
       'channels.list',
       'character.import',
+      'character.list',
       'character.refresh',
       'character.remove',
       'character.validate',
@@ -264,6 +265,8 @@ describe('a browser signed in with a pairing code', () => {
       'inbound.cheatsheet',
       // The setup interview (PANT-3289) is on the CLI, API and MCP; the review screen comes with S16-10.
       'intake.draft',
+      // The rehearsal and the setup page lines (PANT-3292) are on the CLI, API and MCP; no screen shows them yet.
+      'intake.rehearse',
       'intake.remove',
       'intake.show',
       'intake.ways',
@@ -292,6 +295,8 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.joiners.sign_in',
       'meetings.joiners.status',
       'meetings.mode',
+      // One meeting's research override (PANT-3342) is on the CLI, API and MCP.
+      'meetings.research',
       'meetings.test_call',
       'meetings.test_call.correct',
       'meetings.test_call.result',
@@ -325,8 +330,6 @@ describe('a browser signed in with a pairing code', () => {
       'receptionist.remove',
       'receptionist.restore',
       'retention.run',
-      'roles.assign',
-      'roles.show',
       'roles.templates',
       'room_sound.add',
       'room_sound.set',
@@ -386,8 +389,11 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const before = (await browser.call('settings.show', { slug: SLUG })).body.data;
     const install = (await browser.call('settings.install.show')).body.data;
+    const roles = (await browser.call('roles.show')).body.data;
 
     for (const [name, input] of [
+      // A pairing change that crosses no wall still only waits for a person (PANT-3388).
+      ['roles.assign', { role: SLUG, audience: 'outside', default_assistant: SLUG, allowed: [], pick: 'one' }],
       ['settings.set', { slug: OTHER_SLUG, key: 'response_rules.may_respond', value: 'true' }],
       ['settings.set', { slug: SLUG, key: 'recording.audio_default', value: 'false' }],
       ['settings.install.set', { key: 'public_base_url', value: 'https://calls.example.com' }],
@@ -403,6 +409,7 @@ describe('a browser signed in with a pairing code', () => {
     }
     const waiting = await pending(browser);
     expect(waiting.map((a) => a.operation).sort()).toEqual([
+      'roles.assign',
       'settings.install.set',
       'settings.set',
       'settings.set',
@@ -415,6 +422,9 @@ describe('a browser signed in with a pairing code', () => {
     }
     expect((await browser.call('settings.show', { slug: SLUG })).body.data).toEqual(before);
     expect((await browser.call('settings.install.show')).body.data).toEqual(install);
+    expect((await browser.call('roles.show')).body.data).toEqual(roles);
+    expect(roles.roles.map((r: { role: string }) => r.role)).toContain(SLUG);
+    expect((await browser.call('assistants.compare', { role: SLUG })).status).toBe(200);
     // The terminal shows the same list.
     const listed = JSON.parse((await p.h.run(['approvals', 'list', '--json'])).out) as { approvals: unknown[] };
     expect(listed.approvals).toEqual((await browser.call('approvals.list')).body.data.approvals);

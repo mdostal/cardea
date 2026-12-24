@@ -1,0 +1,87 @@
+name: cardea-s21-value-and-who-takes-the-call
+title: 'Rate emails and bookings by likely value, and assign who takes the call'
+status: planned   # planned 2026-12-24 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 9
+ticket: PANT-3344
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s13-inbound-desk
+- cardea-s16-conversation-and-intake
+- cardea-s17-assistants-and-roles
+starts_when:
+- 'PANT-3324 (booking brief) and PANT-3337 (path rules name the assistant) are merged (both done)'
+- 'the operator takes the epic off the backlog, agrees proposed D113, and answers decisions 1 to 6 of docs/plan.md section 9'
+- 's21-crm-gigradar only: decision 5 names who builds the GigRadar read tool and where'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D10, D27, D38, D41, D47, D58, D61, D86, D87, D88, D92, D93, D103, D106, D108, D109, D113-proposed]
+done_when: >-
+  A fixture set of emails and bookings (placeholders only) is rated and assigned as expected, including one that tries
+  to rate itself up and gets the same number and outcome as its plain copy plus one red-flag line; every assignment
+  shows its reasons with sources; on the default setting nothing is assigned until the operator confirms; a canary in
+  the reasons appears in no guest-facing output.
+tracks:
+  R:
+    name: Rating and assignment
+    stories: [s21-value-rating, s21-value-policy, s21-suggest-confirm, s21-autonomy-ladder]
+  C:
+    name: CRM
+    stories: [s21-crm-gigradar]
+  F:
+    name: Feedback and proof
+    stories: [s21-value-feedback, s21-value-rehearsal]
+critical_path: [s21-value-rating, s21-value-policy, s21-suggest-confirm, s21-value-rehearsal]
+stories:
+- id: s21-value-rating
+  ticket: PANT-3402
+  title: 'A rating with reasons and sources on every new booking and mail thread'
+  complexity: high
+  depends_on: []
+- id: s21-value-policy
+  ticket: PANT-3403
+  title: 'The operator''s value policy decides the outcome and the pair, through the path rules'
+  complexity: high
+  depends_on: [s21-value-rating]
+- id: s21-suggest-confirm
+  ticket: PANT-3404
+  title: 'Every assignment waits for the operator by default: confirm, change or drop it'
+  complexity: medium
+  depends_on: [s21-value-policy]
+- id: s21-autonomy-ladder
+  ticket: PANT-3405
+  title: 'Assign and tell me, then assign: raised only at the terminal'
+  complexity: medium
+  depends_on: [s21-suggest-confirm]
+- id: s21-crm-gigradar
+  ticket: PANT-3406
+  title: 'The crm capability: GigRadar suggests an outcome and a rating as one capped source'
+  complexity: high
+  depends_on: [s21-value-rating]
+- id: s21-value-feedback
+  ticket: PANT-3407
+  title: 'Outcomes propose policy changes that a person accepts'
+  complexity: medium
+  depends_on: [s21-value-policy]
+- id: s21-value-rehearsal
+  ticket: PANT-3408
+  title: 'The done-when fixture set runs in scripts/verify'
+  complexity: medium
+  depends_on: [s21-value-policy, s21-suggest-confirm, s21-crm-gigradar]
+grill:
+- challenge: 'There is no crm capability; GigRadar is only a writer today.'
+  answer: 'A new read-only crm capability with none and gigradar adapters; the GigRadar read tool is decision 5 (G1).'
+- challenge: 'A guest can write their own value into a model''s estimate.'
+  answer: 'No model gives a number; one closed kind only; claims shown with zero points; self-steering text is a red flag (G2, G3, G4).'
+- challenge: 'GigRadar could put the internal role on an outside call or lift a scam hold.'
+  answer: 'CRM is one capped source and cannot do either; the wall check runs again on the call (G6).'
+- challenge: 'The rating could reach a guest through the stream, the contacts sink or a draft.'
+  answer: 'Own table, operator_only audience, canary test; the link choice leaks one bit and is accepted (G7, G8).'
+- challenge: 'Under assign, a scam hold could send a decline.'
+  answer: 'decline_hold only holds at every level; sending stays under D88 (G10).'
+deferred:
+- 'The sit-in that carries out together (s18, proposed D110)'
+- 'The assistant''s use of the research (PANT-3342)'
+- 'Deal values and pricing'

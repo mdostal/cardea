@@ -128,3 +128,21 @@ describe('Interviews screen (S16-10)', () => {
     });
   });
 });
+
+it('shows all test call results as text and refreshes after a real call', async () => {
+  const rows =
+    'example-one: rehearsed yes, score 85, real call done no, live no\nexample-two: rehearsed yes, score 60, real call done no, live no\nAdd <b>hours</b>';
+  let page = rows;
+  const { client, calls } = createFakeClient({
+    'intake.list': () => ({ interviews: [] }),
+    'intake.test_calls': () => ({ page }),
+  });
+  renderScreen(<Interviews />, { services: fakeServices({ client }) });
+  const panel = within(screen.getByRole('region', { name: 'Test calls' }));
+  await userEvent.click(panel.getByRole('button', { name: 'Show test calls' }));
+  expect((await panel.findByRole('status')).textContent).toBe(rows);
+  expect(calls.find((call) => call.name === 'intake.test_calls')?.input).toEqual({});
+  page = rows.replace('real call done no', 'real call done yes');
+  await userEvent.click(panel.getByRole('button', { name: 'Refresh test calls' }));
+  expect((await panel.findByRole('status')).textContent).toBe(page);
+});

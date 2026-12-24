@@ -39,6 +39,7 @@ import {
   meetingsChatListOperation,
   meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
+import { meetingsCoverOperation, meetingsCoverStatusOperation } from '../../operations/ops/meetings-cover.js';
 import {
   meetingsFallbackDismissOperation,
   meetingsFallbackReportOperation,
@@ -49,6 +50,7 @@ import {
   meetingsIntroDeclineOperation,
   meetingsModeOperation,
 } from '../../operations/ops/meetings-networking.js';
+import { meetingsResearchOperation } from '../../operations/ops/meetings-research.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 import {
   meetingsTestCallCorrectOperation,
@@ -173,6 +175,26 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(meetings, meetingsModeOperation, {
     name: 'mode',
     arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
+  });
+  // Cover for me (s19): a meeting's own; the role's are `settings set <slug> meetings.cover.*`.
+  const cover = meetings.command('cover').description('Notes only or cover for you when you are late, per meeting.');
+  registerOperationCommand(cover, meetingsCoverOperation, {
+    name: 'set',
+    arguments: [slug, id],
+    options: [
+      { flags: '--mode <mode>', field: 'mode', description: "notes, cover, or unset for the role's" },
+      {
+        flags: '--after-minutes <n>',
+        field: 'after_minutes',
+        description: "whole minutes from 1 to 30 it waits for you, or unset for the role's",
+        parse: (value: string) => (value === 'unset' ? value : Number(value)),
+      },
+    ],
+  });
+  registerOperationCommand(cover, meetingsCoverStatusOperation, {
+    name: 'status',
+    arguments: [slug],
+    options: [{ flags: '--id <id>', field: 'id', description: "a meeting id; default the role's own values" }],
   });
   const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
   registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });
@@ -328,6 +350,22 @@ export function registerCommands(program: Command): void {
     options: [
       { flags: '--assistant <assistant>', field: 'assistant', description: 'an assistant the role allows' },
       { flags: '--clear', field: 'clear', description: "back to the role's default assistant" },
+    ],
+  });
+  // What it found out about a guest, in this one meeting (PANT-3342).
+  registerOperationCommand(meetings, meetingsResearchOperation, {
+    name: 'research',
+    arguments: [slug, id],
+    options: [
+      { flags: '--in-calls <when>', field: 'in_calls', description: 'off, when_hosting or always' },
+      { flags: '--depth <depth>', field: 'depth', description: 'basic or deep' },
+      {
+        flags: '--drive <yes|no>',
+        field: 'drive',
+        description: 'yes: it may suggest work and steer to a next step; no: it only listens and answers',
+        parse: (value: string) => (value === 'yes' ? true : value === 'no' ? false : value),
+      },
+      { flags: '--clear', field: 'clear', description: "back to the role's research settings" },
     ],
   });
   const followup = meetings

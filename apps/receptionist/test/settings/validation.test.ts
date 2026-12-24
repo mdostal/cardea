@@ -19,7 +19,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'retention.card_follows_transcripts, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
-        'brain.model, brain.timeout_ms, brain.max_thoughts, improve.auto.examples, improve.auto.offer_wording, ' +
+        'brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, improve.auto.examples, improve.auto.offer_wording, ' +
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
         'improve.budget_cents, judge.model, ' +
         'text.idle_minutes, ' +
@@ -27,9 +27,10 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
         'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.hearing, meetings.listen, meetings.tools, meetings.stance, ' +
         'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, ' +
-        'meetings.when_not_ready, meetings.few_entries_ok, meetings.greet_arrivals, meetings.wait_for_people, ' +
+        'meetings.when_not_ready, meetings.few_entries_ok, meetings.greet_arrivals, meetings.wait_for_people, meetings.room_picture, ' +
         'meetings.networking.intro_text, meetings.networking.intro_links.add, meetings.networking.intro_links.remove, ' +
-        'meetings.networking.intro_post, meetings.networking.chat_invites, ' +
+        'meetings.networking.intro_post, meetings.networking.chat_invites, meetings.cover.mode, ' +
+        'meetings.cover.after_minutes, meetings.cover.operator_names, meetings.cover.operator_spoken_name, ' +
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +

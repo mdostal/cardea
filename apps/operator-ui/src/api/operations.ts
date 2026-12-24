@@ -492,6 +492,16 @@ export interface FallbackStatus {
   offered: boolean;
 }
 
+/** Cover for me (s19): what a meeting does when the operator is late, and where each value comes from. */
+export type CoverMode = 'notes' | 'cover';
+export interface CoverView {
+  id?: string;
+  mode: CoverMode;
+  mode_from: 'role' | 'meeting';
+  after_minutes: number;
+  after_minutes_from: 'role' | 'meeting';
+}
+
 /** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
 export interface CaptureSegmentRow {
   seq: number;
@@ -905,6 +915,54 @@ export interface SetupChatEdit {
   assistants?: string[];
 }
 
+/** One role's pairing: its audience, default and allowed assistants and how it picks (PANT-3388). */
+export interface RolePairing {
+  role: string;
+  audience: 'outside' | 'inside';
+  default_assistant: string;
+  allowed: string[];
+  derived: boolean;
+  pick: 'one' | 'mix';
+  mix: { weights: Record<string, number>; keep_per_contact: boolean } | null;
+}
+
+/** An assistant; the name and manner come back under `untrusted` (`assistants[0].name`). */
+export interface AssistantRow {
+  slug: string;
+  derived: boolean;
+  character: string | null;
+  roles: { role: string; audience: 'outside' | 'inside'; default: boolean }[];
+}
+
+/** How one assistant of a role does on its calls (`assistants.compare`). */
+export interface AssistantComparison {
+  assistant: string;
+  calls: number;
+  from_mix: number;
+  score: number | null;
+  scored_calls: number;
+  outcomes: { forwarded: number; message_taken: number; ended: number };
+  average_seconds: number | null;
+  hang_ups: number;
+  enough_calls: boolean;
+}
+
+export interface RoleComparison {
+  role: string;
+  verdict: string;
+  assistants: AssistantComparison[];
+}
+
+export interface RoleAssignInput {
+  role: string;
+  audience: 'outside' | 'inside';
+  default_assistant: string;
+  allowed: string[];
+  pick: 'one' | 'mix';
+  weights?: Record<string, number>;
+  keep_per_contact: boolean;
+}
+
 export interface Operations {
   'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
   'setup.chat.say': { input: { chat_id?: string; text: string }; output: SetupChat };
@@ -934,9 +992,16 @@ export interface Operations {
       };
     };
   };
+  // The install's linked Flayr account (s20-flayr-link). Never the key; unlinking waits for approval.
+  'character.flayr.status': { input: Record<string, never>; output: { linked: boolean; base_url: string } };
+  'character.flayr.unlink': {
+    input: Record<string, never>;
+    output: { unlinked: boolean; revoked: boolean; next: string };
+  };
   'character.place': {
     input: { slug: string; state: string; image: string };
-    output: { receptionist: string; state: string };
+    /** `character`: the library id placed on (PANT-3378); null for one still in the old layout. */
+    output: { receptionist: string | null; character: string | null; state: string };
   };
   'character.voices': {
     input: { slug: string; provider?: string };
@@ -972,6 +1037,7 @@ export interface Operations {
     input: { slug: string };
     output: {
       receptionist: string;
+      id: string | null;
       installed: boolean;
       name?: string | null;
       adapter: string | null;
@@ -1003,7 +1069,7 @@ export interface Operations {
         name?: string;
         tone?: string | null;
         bio?: string | null;
-        character_of: string | null;
+        character: string | null;
         voice: {
           provider?: string | null;
           model?: string | null;
@@ -1012,11 +1078,29 @@ export interface Operations {
         } | null;
         meeting_name?: string | null;
         derived: boolean;
-        roles: { role: string; audience: string; default: boolean }[];
+        roles: { role: string; audience: 'outside' | 'inside'; default: boolean }[];
       }[];
     };
   };
+  // "Wear this" and "Change" on the Characters screen (PANT-3380). A full replace: an absent field is cleared, so the
+  // screen sends every stored field back unchanged. From the browser it only asks.
+  'assistants.set': {
+    input: {
+      assistant: string;
+      name: string;
+      tone?: string;
+      bio?: string;
+      character?: string;
+      voice_provider?: string;
+      voice_model?: string;
+      voice?: string;
+      voice_instructions?: string;
+      meeting_name?: string;
+    };
+    output: { slug: string; status: 'stored' | 'removed' };
+  };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.review': {
     input: { slug: string; name: string; edits?: IntakeEdit[] };
@@ -1174,6 +1258,11 @@ export interface Operations {
   'meetings.fallback.report': { input: MeetingRef & { what?: 'removed' | 'not_invited' }; output: FallbackStatus };
   'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
   'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
+  'meetings.cover': {
+    input: MeetingRef & { mode?: CoverMode | 'unset'; after_minutes?: number | 'unset' };
+    output: { cover: CoverView; changed: boolean };
+  };
+  'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
@@ -1376,6 +1465,15 @@ export interface Operations {
       from: ThreadOwner | 'none';
       changed: boolean;
     };
+  };
+  'roles.show': { input: Record<string, never>; output: { roles: RolePairing[] } };
+  'roles.assign': {
+    input: RoleAssignInput;
+    output: { status: 'stored'; role: RolePairing; warning: string | null };
+  };
+  'assistants.compare': {
+    input: { role?: string; since?: string; from_mix_only?: boolean };
+    output: { min_calls: number; roles: RoleComparison[] };
   };
 }
 

@@ -31,6 +31,7 @@ import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { INTAKE_NAME, INTAKE_NAME_RULE } from '../../intake/store.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
+import { SETUP_CHAT_INTAKE, SETUP_CHAT_PAGE_PATH } from '../../setup-chat/call.js';
 import { parseSlug, type Slug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
 
@@ -176,6 +177,13 @@ function vouchable(opts: TalkOptions, io: TalkIo): string {
 }
 
 /** A setup interview runs on the stored receptionist's own model, and is kept in its file. */
+/** What a talk with an interview says first: where its result is read. */
+export function intakeBanner(slug: string, intake: string): string {
+  return intake === SETUP_CHAT_INTAKE
+    ? `Setting up on this call: the plan fills in on the start page in your browser (${SETUP_CHAT_PAGE_PATH}), and Create is pressed there.`
+    : `Setup interview ${intake}. Read it afterwards with: cardea intake show ${slug} ${intake}`;
+}
+
 export function checkIntake(opts: { intake?: string; config?: string; script?: string }): void {
   if (!INTAKE_NAME.test(opts.intake ?? '')) throw new TalkError(INTAKE_NAME_RULE);
   if (opts.config !== undefined || opts.script !== undefined) {
@@ -235,9 +243,7 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
       }
       const channel = session(stored.salt);
       if (opts.intake !== undefined) {
-        io.write(
-          `Setup interview ${opts.intake}. Read it afterwards with: cardea intake show ${slug.slug} ${opts.intake}`,
-        );
+        io.write(intakeBanner(slug.slug, opts.intake));
       }
       await channel.run(stored.host, io.signal ?? new AbortController().signal);
       if (!channel.outcome) throw new TalkError('cardea talk: the session ended without an outcome');

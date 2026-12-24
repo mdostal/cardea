@@ -12,7 +12,7 @@ import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { LIVE_CAMERA_ROUTE, liveMediaMount } from '../../src/http/live-media.js';
+import { LIVE_CAMERA_ROUTE, LIVE_ROOM_ROUTE, LIVE_VOICE_ROUTE, liveMediaMount } from '../../src/http/live-media.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import { operationOf, operationsOf } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
@@ -49,6 +49,10 @@ const EXPECTED_EXCLUSIONS = [
   'calls.recording.fetch',
   // s20-camera-mirror: the live camera is a route of the operator listener, on no surface.
   'calls.live.camera',
+  // s20-voice-listen: the live voice is a route of the operator listener, on no surface.
+  'calls.live.voice',
+  // s20-room-picture: the room picture is a route beside it, on no surface.
+  'calls.live.room',
   'receptionist.release',
   'meetings.admit',
   'meetings.decline',
@@ -56,6 +60,8 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.capture.start',
   'meetings.leave',
   'meetings.open',
+  // s20-flayr-link: a person starts a Flayr link at the terminal or in the browser; never the API or MCP.
+  'character.flayr.link',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);
@@ -208,15 +214,36 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
     });
   });
 
-  // S20 (s20-camera-mirror): the live camera is a route of the operator listener and no operation. It is
-  // accepted because its exclusion is written down, on every surface, and for no other reason.
-  it('the live camera route is no operation and has the written exclusion on every surface', async () => {
-    expect(operations.get('calls.live.camera')).toBeUndefined();
-    expect(EXCLUSIONS.find((e) => e.name === 'calls.live.camera')).toMatchObject({
-      cli: false,
+  // S20.82 (s20-flayr-link): a link stores a Flayr key at once (D112), so it is no operation; an MCP client that calls
+  // it is refused by the written exclusion, and status and unlink are the operations around it.
+  it('S20.82: an MCP client calling the Flayr link is refused by the written exclusion', async () => {
+    expect(operations.get('character.flayr.link')).toBeUndefined();
+    expect(EXCLUSIONS.find((e) => e.name === 'character.flayr.link')).toMatchObject({
+      cli: true,
       api: false,
       mcp: false,
     });
+    expect(COMMAND_EXCLUSIONS.some((e) => e.command === 'character flayr link')).toBe(true);
+    const mcp = createMcpServer(
+      operations,
+      { home: join(tmpdir(), 'cardea-parity-stub') as HomePath, services: {} as never },
+      { scope: 'full' },
+    );
+    expect(mcp.operations.map((op) => op.name)).not.toContain('character.flayr.link');
+    const call = await mcp.callTool('character.flayr.link', {});
+    expect(call.isError).toBe(true);
+    expect(JSON.parse(call.content[0]?.text ?? '{}').error.code).toBe('unsupported_surface');
+    expect(operations.get('character.flayr.status')?.surfaces).toEqual({ cli: true, api: true, mcp: true });
+    expect(operations.get('character.flayr.unlink')?.class).toBe('approval_required');
+  });
+
+  // S20 (s20-camera-mirror): the live camera is a route of the operator listener and no operation. It is
+  // accepted because its exclusion is written down, on every surface, and for no other reason.
+  it('the live camera, voice and room routes are no operations and have the written exclusion on every surface', async () => {
+    for (const name of ['calls.live.camera', 'calls.live.voice', 'calls.live.room']) {
+      expect(operations.get(name)).toBeUndefined();
+      expect(EXCLUSIONS.find((e) => e.name === name)).toMatchObject({ cli: false, api: false, mcp: false });
+    }
     const server = createOperatorServer({
       version: 'test',
       host: '127.0.0.1',
@@ -227,14 +254,22 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
         home: join(tmpdir(), 'cardea-parity-stub') as HomePath,
         services: {} as never,
       }),
-      liveMedia: liveMediaMount({ media: { camera: () => undefined } }),
+      liveMedia: liveMediaMount({ media: { camera: () => undefined, room: () => undefined, voice: () => undefined } }),
     });
     try {
       await server.ready();
       const media = operatorRoutes(server).filter((route) => route.url.startsWith('/api/live/'));
       // A new media route needs its own written exclusion and a line here.
-      const excludedAs: Record<string, string> = { [LIVE_CAMERA_ROUTE]: 'calls.live.camera' };
-      expect(media).toEqual([{ method: 'GET', url: LIVE_CAMERA_ROUTE }]);
+      const excludedAs: Record<string, string> = {
+        [LIVE_CAMERA_ROUTE]: 'calls.live.camera',
+        [LIVE_ROOM_ROUTE]: 'calls.live.room',
+        [LIVE_VOICE_ROUTE]: 'calls.live.voice',
+      };
+      expect(media).toEqual([
+        { method: 'GET', url: LIVE_CAMERA_ROUTE },
+        { method: 'GET', url: LIVE_ROOM_ROUTE },
+        { method: 'GET', url: LIVE_VOICE_ROUTE },
+      ]);
       for (const route of media) {
         const name = excludedAs[route.url];
         expect(name && EXCLUSIONS.some((e) => e.name === name && !e.cli && !e.api && !e.mcp), route.url).toBe(true);

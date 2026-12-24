@@ -1,12 +1,14 @@
-// What a signed-in person does in this browser and no operation can (D110): decide a waiting change, and give the
-// install's model its key. The two routes take the browser session only, so an API token, the setup chat or MCP
-// cannot use them. A key goes out once, in the body of one request, and no answer ever holds it.
+// What a signed-in person does in this browser and no operation can (D110): decide a waiting change, give the
+// install's model its key, and link the install's Flayr account (s20-flayr-link). The routes take the browser
+// session only, so an API token, the setup chat or MCP cannot use them. A key goes out once, in the body of one
+// request, and no answer ever holds it; a linked Flayr key never reaches the browser at all.
 import { OperationError } from './client';
 import type { Untrusted } from './operations';
 import type { Session } from './session';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
+export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 
 /** A waiting change, in Cardea's words, before it is decided. */
 export interface WaitingChange {
@@ -30,6 +32,17 @@ export interface ModelGiven {
   keys: Record<string, string>;
 }
 
+/** A started Flayr link: the code to type on Flayr's link page, and that page. */
+export interface FlayrLinkStarted {
+  id: string;
+  user_code: string;
+  verification_uri: string;
+  verification_uri_complete: string;
+  expires_at: string;
+}
+
+export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'failed';
+
 export interface PersonClient {
   look(id: string): Promise<WaitingChange>;
   /** Applies it; what the operation answered. */
@@ -38,6 +51,9 @@ export interface PersonClient {
   providers(): Promise<ModelProvider[]>;
   /** Stores the model and its key, then asks the model one short thing; why it did not answer, if it did not. */
   giveModel(given: ModelGiven): Promise<{ answers: boolean; problem?: string }>;
+  /** Asks Flayr for a link code; Cardea polls Flayr and stores the key itself. */
+  startFlayrLink(): Promise<FlayrLinkStarted>;
+  flayrLinkState(id: string): Promise<FlayrLinkState>;
 }
 
 export interface PersonClientOptions {
@@ -91,5 +107,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     },
     providers: async () => (await post<{ providers: ModelProvider[] }>(MODEL_ROUTE, {})).providers,
     giveModel: (given) => post(MODEL_ROUTE, given),
+    startFlayrLink: () => post<FlayrLinkStarted>(FLAYR_ROUTE, {}),
+    flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
   };
 }

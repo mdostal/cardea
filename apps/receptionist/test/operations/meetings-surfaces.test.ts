@@ -45,6 +45,9 @@ const PLAN = [
   ['meetings.mode', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', mode: 'networking' }],
   ['meetings.intro.approve', 'plain', 'write', false, ONE],
   ['meetings.intro.decline', 'plain', 'write', true, ONE],
+  // Cover for me (s19): a meeting's own cover; cover for the role is the protected setting.
+  ['meetings.cover', 'plain', 'write', true, { ...ONE, mode: 'notes' }],
+  ['meetings.cover.status', 'read', 'read', true, ONE],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -70,6 +73,8 @@ const PLAN = [
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
   // The assistant a meeting names (PANT-3337).
   ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
+  // One meeting's research override (PANT-3342): raising it waits for a person.
+  ['meetings.research', 'conditional', 'admin', true, { slug: 'studio', id: 'meeting-1', depth: 'deep' }],
 ] as const;
 
 const classOf = (name: string, input: Record<string, unknown>): string => {
@@ -109,6 +114,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.joiners.status',
         'meetings.test_calls',
         'meetings.chat.list',
+        'meetings.cover.status',
         'meetings.capture.status',
         'meetings.fallback.status',
       ]);

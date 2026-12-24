@@ -4,7 +4,13 @@
 // environment. The public address is the install setting, the contact salt and the screening rules
 // are the receptionist's own, the speech runtime is the one its settings name, and the recording
 // default is its stored choice.
-import { type ConversationLimits, firstNumberLimits, type Registry, type TtsAdapter } from '@cardea/conversation';
+import {
+  type ContactRef,
+  type ConversationLimits,
+  firstNumberLimits,
+  type Registry,
+  type TtsAdapter,
+} from '@cardea/conversation';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { PHONE_TWILIO_ID, type PhoneTwilioChannel } from '../adapters/channel/phone-twilio/adapter.js';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
@@ -42,6 +48,7 @@ import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
+import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
@@ -109,7 +116,13 @@ export async function storedRecorder(
 /** A phone channel's wiring: carrier speech, or on a Plivo line a runtime that takes the raw stream. */
 export type StoredPhoneWiring = Omit<PhoneTwilioWiring, 'runtime'> & {
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
+  /** The assistant this caller's call is recorded with, so its voice speaks (PANT-3386); undefined, the role's. */
+  callAssistant(contact: ContactRef): Promise<string | undefined>;
 };
+
+/** The call a contact is, for the receptionist runtime: a mixed role picks for it (PANT-3386). */
+const callOf = (contact: ContactRef | undefined): { contactId: string } | undefined =>
+  contact === undefined ? undefined : { contactId: contact.contactId };
 
 /** The receptionist's TTS voice for Live's fixed lines, when it has one that gives WAV. */
 async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>) {
@@ -224,8 +237,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       runtimeId: speechRuntime.runtimeId,
       runtimeAudioRecording: channelId === PHONE_TWILIO_ID && speechRuntime.capabilities.audioRecording,
       // A call that came back from a forward nobody answered opens with its own line.
-      opening: async (line, mode) => {
-        if (mode === 'message_only') return forwardFailedLine(await receptionist.screening());
+      opening: async (line, mode, contact) => {
+        if (mode === 'message_only') return forwardFailedLine(await receptionist.screening(callOf(contact)));
         return raw || speech.greetingMode === 'welcome' ? line : undefined;
       },
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
@@ -246,7 +259,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       settings: {
         publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
         contactSalt: async () => receptionist.salt,
-        screening: () => receptionist.screening(),
+        screening: (contact) => receptionist.screening(callOf(contact)),
       },
       runtime: speechRuntime,
       recording: receptionist.recording,
@@ -261,6 +274,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
     host: receptionist.host,
+    // The install desk may give a call on the install line to another receptionist (S13.20).
+    deskAnswer: deskCallAnswer(home, slug),
+    callAssistant: (contact) => receptionist.assistantFor({ contactId: contact.contactId }),
     // The operator's forwarding test of an old line came back to this number (s11-one-phone).
     forwardTestArrived: async (call) => {
       const file = await openReceptionistFile(home, slug);

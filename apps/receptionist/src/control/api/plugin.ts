@@ -29,6 +29,7 @@ import { checkSurfaceConfirm, extendInputWithConfirm } from '../confirm.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import {
+  browserAsksOnly,
   browserMayCall,
   heldCalendarLink,
   holdsProtectedValue,
@@ -56,6 +57,22 @@ function tokenBindingFor(caller: BearerCaller): TokenBinding {
     scopes: caller.scopes as readonly OperationScope[],
     receptionists: install ? 'all' : caller.receptionists,
   };
+}
+
+/**
+ * A browser session that reaches every receptionist holds the install (D110), as it does when it decides an
+ * approval: it may ask for an install-wide change. One paired for some receptionists still may not.
+ */
+async function withInstallReach(
+  binding: TokenBinding,
+  caller: BearerCaller,
+  op: AnyOperation,
+  deps: ApiDeps,
+): Promise<TokenBinding> {
+  if (caller.kind !== 'ui' || op.installWide !== true || binding.receptionists === 'all') return binding;
+  const reach = binding.receptionists;
+  const slugs = (await deps.services.listReceptionists(deps.home)).map((row) => row.slug);
+  return slugs.every((slug) => reach.includes(slug)) ? { ...binding, receptionists: 'all' } : binding;
 }
 
 /** Encapsulate the compilers, Swagger inventory and fallback under the operator API prefix. */
@@ -121,7 +138,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 });
                 return apiError(reply, 'unauthorized');
               }
-              const binding = tokenBindingFor(caller);
+              const binding = await withInstallReach(tokenBindingFor(caller), caller, op, deps);
               const bound = bindOperations(ops, binding);
               // A new receptionist's calendar link is the one protected value a browser may send (D41):
               // it leaves the answers here and only waits with the calendar's pending approval.
@@ -180,6 +197,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   approvals,
                   check: { home: deps.home, services: deps.services },
                   ...(held !== undefined ? { held } : {}),
+                  ...(caller.kind === 'ui' && browserAsksOnly(op) ? { always: true } : {}),
                 });
               } catch (error) {
                 if (error instanceof RefusedOperationError) return apiError(reply, 'invalid_input', error.message);

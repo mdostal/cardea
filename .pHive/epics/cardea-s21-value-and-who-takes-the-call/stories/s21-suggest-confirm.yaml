@@ -1,0 +1,40 @@
+id: s21-suggest-confirm
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'Every assignment waits for the operator by default: confirm, change or drop it'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s21-value-policy
+wave: S21-W3
+action_id: S21-03
+ticket: PANT-3404
+description: |
+  WHAT. On `suggest` (the default) each outcome is a pending suggestion. The operator confirms, changes or drops it in the operator UI or from a notice (push kind `approval`, id only, D92).
+  WHY. Nothing is assigned without confirmation on the default setting.
+
+  IN SCOPE.
+  - A suggestions list in the operator UI with the rating, reasons and the proposed pair; confirm, change (pick another outcome or allowed pair), drop.
+  - `value.suggestions.list`, `value.suggestion.confirm`, `value.suggestion.change`, `value.suggestion.drop`: confirmed operations, not approval-required.
+  - An unconfirmed suggestion at call time leaves the booking as it would be without this epic (decision 3).
+  - A re-rating that changes a confirmed assignment becomes a new suggestion; it is never applied silently.
+  - Counts of confirmations, changes and drops per kind, for s21-autonomy-ladder.
+
+  OUT OF SCOPE. Higher autonomy levels.
+
+  SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.10: Given the default setting, When the fixture set is rated, Then no booking''s role or assistant changes until a suggestion is confirmed. Test: `apps/receptionist/test/value/suggest.test.ts`'
+- 'S21.11: Given a confirmed suggestion, Then the meeting''s role and assistant are those of the suggestion. Test: `apps/receptionist/test/value/suggest.test.ts`'
+- 'S21.12: Given a suggestion nobody answered, When the call starts, Then it runs on its earlier path. Test: `apps/receptionist/test/value/suggest.test.ts`'
+- 'S21.13: Given a push for a suggestion, Then its body holds only the kind and an id. Test: `apps/receptionist/test/value/suggest.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/push
+  - apps/operator-ui
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109)

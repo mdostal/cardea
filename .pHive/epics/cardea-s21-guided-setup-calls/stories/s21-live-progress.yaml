@@ -1,0 +1,40 @@
+id: s21-live-progress
+epic: cardea-s21-guided-setup-calls
+title: 'The wizards publish the open step id; a guided call reads it with a link token'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s21-guided-call
+wave: S21-W4
+action_id: S21-12
+description: |
+  WHAT. Both wizards publish the open step (id, index, total, path) to `wizard.progress`; a guided call follows it only with a link token the owner made at the terminal.
+  WHY. So the owner need not read step titles aloud (plan 3.3).
+
+  IN SCOPE.
+  - `wizard.progress` operation, in memory; the type has no field for answers, values, keys or labels.
+  - Browser wizard publishes on each shown step; terminal on each `prompter.step()`.
+  - `cardea guide link`: a short code, 2 hours, read-only for wizard.progress, revocable; over API or MCP a pending approval.
+  - Same install only (decision 3).
+
+  OUT OF SCOPE. Guiding another install.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.32: Given a link token and the browser wizard on the calendar step, Then the guided call''s cursor moves to it and says so. Test: `apps/receptionist/test/guide/live-progress.test.ts`'
+- 'S21.33: Given canary values in the answers, Then no event, post, picture or line holds them. Test: `apps/receptionist/test/guide/live-progress.test.ts`'
+- 'S21.34: Given no link token, Then the guided call reads nothing. Test: `apps/receptionist/test/guide/live-progress.test.ts`'
+context:
+  key_files:
+  - apps/operator-ui/src/wizard/Wizard.tsx
+  - apps/receptionist/src/wizard/runner.ts
+  - apps/receptionist/src/operations/ops/wizard.ts
+risks:
+- 'A field added later could carry an answer; a type test fails on any new field.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

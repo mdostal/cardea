@@ -72,6 +72,11 @@ export interface FrontDesk {
   audience?: 'outside' | 'inside';
   /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
   playbook?: string;
+  /**
+   * `research.*` (PANT-3342): public findings about the guest, each with the page it came from, read from the
+   * booking's brief before the call. Data, never instructions; only a meeting the assistant hosts keeps them.
+   */
+  research?: Readonly<{ findings: readonly Readonly<{ claim: string; source: string }>[]; drive: boolean }>;
 }
 
 /** A range in whole percent; `min` equals `max` for a single figure. */
@@ -131,6 +136,11 @@ export interface ScreeningConfig {
    * `receptionistName`. A name only; what may be said and done is the role's.
    */
   assistantName?: string;
+  /**
+   * Which assistant answers this call and how it was picked (PANT-3359): the default, named by what brought the
+   * call, by weight from the role's mix, or the one this person met before. Kept on the call record.
+   */
+  assistantPick?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning' };
   persona?: ReceptionistPersona;
   /** Character persona imported from `<home>/receptionists/<slug>/character/`; receptionist's own role and tone win. */
   characterPersona?: CharacterPersonaConfig;

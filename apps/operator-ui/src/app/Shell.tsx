@@ -63,7 +63,7 @@ function NavItem({
 }
 
 function Switcher() {
-  const { client } = useServices();
+  const { client, setupPath = START_PATH } = useServices();
   const { slug, select } = useSelection();
   const [list, setList] = useState<readonly ReceptionistSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -77,8 +77,8 @@ function Switcher() {
   useEffect(() => {
     if (!none || location !== HOME || sentToSetup.current) return;
     sentToSetup.current = true;
-    navigate(START_PATH, { replace: true });
-  }, [none, location, navigate]);
+    navigate(setupPath, { replace: true });
+  }, [none, location, navigate, setupPath]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reread` changes only to read the list again.
   useEffect(() => {

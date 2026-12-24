@@ -47,6 +47,7 @@ import {
   channelsListOperation,
 } from './ops/channels.js';
 import { CHARACTER_OPERATIONS } from './ops/character.js';
+import { CHARACTER_FLAYR_OPERATIONS } from './ops/character-flayr.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
@@ -73,6 +74,7 @@ import {
   intakeShowOperation,
   intakeWaysOperation,
 } from './ops/intake.js';
+import { intakeRehearseOperation, intakeTestCallsOperation } from './ops/intake-test-calls.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
 import {
@@ -85,8 +87,10 @@ import { MEETING_CONTACT_OPERATIONS } from './ops/meeting-contacts.js';
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { MEETINGS_CAPTURE_OPERATIONS } from './ops/meetings-capture.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
+import { MEETINGS_COVER_OPERATIONS } from './ops/meetings-cover.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
+import { meetingsResearchOperation } from './ops/meetings-research.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
@@ -185,6 +189,8 @@ export const ALL_OPERATIONS = [
   intakeApplyOperation,
   intakeRemoveOperation,
   intakeWaysOperation,
+  intakeRehearseOperation,
+  intakeTestCallsOperation,
   callsJudgeOperation,
   callsScoreOperation,
   callsImproveOperation,
@@ -246,11 +252,13 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_TEST_CALL_OPERATIONS,
   ...MEETINGS_CHAT_OPERATIONS,
   ...MEETINGS_NETWORKING_OPERATIONS,
+  ...MEETINGS_COVER_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,
   ...MEETINGS_FALLBACK_OPERATIONS,
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
+  ...CHARACTER_FLAYR_OPERATIONS,
   ...ROOM_SOUND_OPERATIONS,
   ...POLICY_OPERATIONS,
   ...REPLIES_OPERATIONS,
@@ -273,6 +281,7 @@ export const ALL_OPERATIONS = [
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
+  meetingsResearchOperation,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

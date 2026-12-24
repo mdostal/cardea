@@ -29,6 +29,7 @@ tracks:
     - s11-planned-adapters
     - s11-seat-resources
     - s11-usage-facts
+    - s11-browser-demo
     - s11-agent-setup
   P:
     name: One phone

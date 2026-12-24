@@ -19,6 +19,8 @@ const LABELS = [
   'Meetings',
   'Talk',
   'Characters',
+  'Roles',
+  'Compare assistants',
   'Settings',
   'Interviews',
   'Approvals',

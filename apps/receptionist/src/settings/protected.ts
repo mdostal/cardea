@@ -22,7 +22,8 @@ export type ProtectedBlock =
   | 'context_asks'
   | 'brain'
   | 'judge'
-  | 'improve';
+  | 'improve'
+  | 'research';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -66,6 +67,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.few_entries_ok': 'meetings',
   'meetings.greet_arrivals': 'meetings',
   'meetings.wait_for_people': 'meetings',
+  // Shows the operator a picture of the meeting room (PANT-3375).
+  'meetings.room_picture': 'meetings',
   // Networking mode's intro: operator text and links posted to a meeting chat, and whether it waits (PANT-2766).
   'meetings.networking.intro_text': 'meetings',
   'meetings.networking.intro_links.add': 'meetings',
@@ -128,6 +131,11 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // raising the budget widens what the person agreed to, so an API or MCP client only asks (D41).
   'improve.bar': 'improve',
   'improve.budget_cents': 'improve',
+  // How much of a booking's public research reaches a call it hosts, and whether it may suggest work from it
+  // (PANT-3342): raising one widens what a guest hears, so an API or MCP client only asks (D41).
+  'research.in_calls': 'research',
+  'research.depth': 'research',
+  'research.drive': 'research',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
@@ -148,3 +156,10 @@ export const isRepliesHoldOff = (key: string, value: string): boolean => {
   const v = value.trim().toLowerCase();
   return v === 'off' || v === 'false';
 };
+
+/**
+ * Turning cover for me on (s19) lets the receptionist speak for the operator in a meeting they are late
+ * to, so it needs a person in the terminal (D41). Going back to notes never does.
+ */
+export const isCoverOn = (key: string, value: string): boolean =>
+  key === 'meetings.cover.mode' && value.trim().toLowerCase() === 'cover';

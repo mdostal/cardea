@@ -201,7 +201,40 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'intake.apply': {
     input: { slug: 'studio', name: 'first-interview' },
-    output: { created: [{ id: 'one', slug: 'front-desk' }], skipped: [], connections: [], next: 'cardea start' },
+    output: {
+      created: [{ id: 'one', slug: 'front-desk' }],
+      skipped: [],
+      connections: [],
+      test_calls: [
+        {
+          receptionist: 'front-desk',
+          rehearsal: null,
+          why: 'Choose a judge model first.',
+          offer: { items: [], book: 'cardea meetings test-call front-desk' },
+        },
+      ],
+      next: 'cardea start',
+    },
+  },
+  'intake.rehearse': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      rehearsal: {
+        callers: [{ kind: 'good_fit', score: 80 }],
+        score: 80,
+        areas: [{ area: 'answering', score: 80 }],
+        floors: [],
+        rounds: 0,
+        applied: 0,
+        proposed: 0,
+        held: [],
+        at_bar: true,
+        weak: [],
+      },
+      offer: { items: [], book: 'cardea meetings test-call studio' },
+      next: 'cardea meetings test-call studio',
+    },
   },
   'intake.remove': {
     input: { slug: 'studio', name: 'first-interview' },
@@ -875,6 +908,13 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', mode: 'networking' },
     output: { id: 'meeting-1', mode: 'networking', changed: true },
   },
+  'meetings.cover': {
+    input: { slug: 'studio', id: 'meeting-1', mode: 'notes' },
+    output: {
+      cover: { id: 'meeting-1', mode: 'notes', mode_from: 'meeting', after_minutes: 5, after_minutes_from: 'role' },
+      changed: true,
+    },
+  },
   'meetings.intro.approve': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', posted: true },
@@ -1367,6 +1407,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', default: true },
     output: {
       receptionist: 'studio',
+      id: 'default',
       name: 'Doorway',
       adapter: 'default',
       source: 'default',
@@ -1397,7 +1438,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'character.place': {
     input: { slug: 'studio', state: 'idle', image: 'a'.repeat(64) },
-    output: { receptionist: 'studio', state: 'idle' },
+    output: { receptionist: 'studio', character: 'default', state: 'idle' },
   },
   'character.refresh': {
     input: { slug: 'studio' },
@@ -1420,9 +1461,13 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea settings wizard studio tts',
     },
   },
+  'character.flayr.unlink': {
+    input: {},
+    output: { unlinked: true, revoked: true, next: 'cardea character flayr link' },
+  },
   'character.remove': {
     input: { slug: 'studio' },
-    output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
+    output: { receptionist: 'studio', character: 'default', removed: true, next: 'cardea settings show studio' },
   },
   'desk.connection.configure': { input: { mode: 'disconnect' }, output: { connection: null } },
   'desk.intake': {
@@ -1452,6 +1497,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sender_flags: [],
         hold_reason: null,
         reply_id: 'reply-1',
+        answer: null,
         received_at: '2026-12-14T10:00:00.000Z',
         updated_at: '2026-12-14T10:00:00.000Z',
         screener: null,
@@ -1482,6 +1528,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sender_flags: [],
         hold_reason: null,
         reply_id: 'reply-1',
+        answer: null,
         received_at: '2026-12-14T10:00:00.000Z',
         updated_at: '2026-12-14T10:00:00.000Z',
         screener: null,
@@ -1512,6 +1559,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sender_flags: [],
         hold_reason: 'unsure',
         reply_id: null,
+        answer: null,
         received_at: '2026-12-14T10:00:00.000Z',
         updated_at: '2026-12-14T10:00:00.000Z',
         screener: 'screen',
@@ -1530,7 +1578,15 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { role: 'studio', audience: 'outside', default_assistant: 'front' },
     output: {
       status: 'stored',
-      role: { role: 'studio', audience: 'outside', default_assistant: 'front', allowed: [], derived: false },
+      role: {
+        role: 'studio',
+        audience: 'outside',
+        default_assistant: 'front',
+        allowed: [],
+        derived: false,
+        pick: 'one',
+        mix: null,
+      },
       warning: null,
     },
   },
@@ -1541,6 +1597,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.assistant': {
     input: { slug: 'studio', id: 'meeting-1', assistant: 'front' },
     output: { receptionist: 'studio', id: 'meeting-1', assistant: 'front' },
+  },
+  'meetings.research': {
+    input: { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
+    output: { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } },
   },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },

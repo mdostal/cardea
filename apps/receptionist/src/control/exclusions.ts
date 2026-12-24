@@ -170,6 +170,26 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "a picture of a live conversation must not pass into a model or an MCP client's context",
   },
   {
+    name: 'calls.live.voice',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "the character's live voice is relayed in memory to the operator's live view only, while the operator listens; a sound stream has no place in the operator API's JSON envelope or a terminal, and the operator listener's voice route streams it behind the token and read_sensitive without storing it",
+    why_not_mcp: "the sound of a live conversation must not pass into a model or an MCP client's context",
+  },
+  {
+    // s20-room-picture: the operator UI shows it through GET /api/live/:session/room beside the camera route;
+    // it is a route, not an operation, on no surface.
+    name: 'calls.live.room',
+    cli: false,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      "a picture of a meeting room is kept in memory for the operator's live view only; it has no place in the operator API's JSON envelope or a terminal, and the operator listener's room route serves it behind the token and read_sensitive",
+    why_not_mcp: "a picture of the people in a live meeting must not pass into a model or an MCP client's context",
+  },
+  {
     name: 'receptionist.release',
     cli: false,
     api: true,
@@ -231,5 +251,17 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator opens a meeting from the operator API and the CLI.',
     why_not_mcp: `${WRITTEN_BY_ANYONE} pass on the link or the code of a meeting`,
+  },
+  // s20-flayr-link (D112 b): a Flayr link stores a read key at once, so only a person starts one: at the
+  // terminal (`cardea character flayr link`) or in the signed-in browser's own route. Status and unlink are operations.
+  {
+    name: 'character.flayr.link',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      'A link stores a Flayr key the moment it is approved (D112), so a person starts it: at the terminal or in a signed-in browser session (its own route, D110); a client with an API token never does.',
+    why_not_mcp:
+      'A model must never start a link that stores a key; a misled AI client could hand someone a code that links their Flayr account to this install.',
   },
 ];

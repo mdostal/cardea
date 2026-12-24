@@ -4,6 +4,8 @@
 // live, so the audio path never waits on the disk. Only `messages.read_at` changes afterwards.
 // Caller-derived columns are untrusted data; this module stores and returns them as text and
 // never interprets them.
+
+import type { PublicClaim } from '../booking/brief.js';
 import type {
   CallMemoryNote,
   CallOutcome,
@@ -15,6 +17,7 @@ import type {
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
+import { findingUses } from '../meetings/findings.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
@@ -51,8 +54,16 @@ export interface CallFacts {
   moreAudioRecordingIds?: readonly string[];
   /** How long after the call started the first audio recording began, in ms; set when it starts. */
   audioLeadMs?: number;
-  /** The meeting the conversation was held in, and why the receptionist left it. */
-  meeting?: { id: string; leaveReason: LeaveReason };
+  /**
+   * The meeting the conversation was held in, why the receptionist left it, and the public findings read for it
+   * (PANT-3342), if any.
+   */
+  meeting?: { id: string; leaveReason: LeaveReason; research?: readonly PublicClaim[] };
+  /**
+   * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
+   * pick is closed when the call is recorded, so that person's next call is a new one.
+   */
+  assistant?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning'; contactId: string };
   turns: readonly StoredTurn[];
 }
 
@@ -193,6 +204,25 @@ export async function recordCall(
         facts.meeting.leaveReason,
         call.callId,
       ]);
+      // Migration 0057: each finding the call had and the turn that mentioned it (PANT-3342).
+      for (const [idx, use] of findingUses(facts.meeting.research ?? [], turns).entries()) {
+        await tx.run('insert into call_research (call_id, idx, claim, source, said_at) values (?, ?, ?, ?, ?)', [
+          call.callId,
+          idx,
+          use.claim,
+          use.source,
+          use.saidAt ?? null,
+        ]);
+      }
+    }
+    // Columns of migration 0056; null for a call that wore no stored assistant.
+    if (facts.assistant !== undefined) {
+      await tx.run('update calls set assistant = ?, assistant_from = ? where id = ?', [
+        facts.assistant.assistant,
+        facts.assistant.from,
+        call.callId,
+      ]);
+      await tx.run('update assistant_picks set open = 0 where contact_id = ?', [facts.assistant.contactId]);
     }
     for (const turn of turns) {
       await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
@@ -460,6 +490,17 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
           ...(at_ms === null ? {} : { atMs: at_ms }),
         })),
       };
+    },
+    async research(id) {
+      const rows = await store.all<{ claim: string; source: string; said_at: number | null }>(
+        'select claim, source, said_at from call_research where call_id = ? order by idx',
+        [id],
+      );
+      return rows.map(({ claim, source, said_at }) => ({
+        claim,
+        source,
+        ...(said_at === null ? {} : { saidAt: said_at }),
+      }));
     },
     listUsage: ({ limit }) => listUsage(store, limit),
     async listEvents(callId, afterSeq, limit) {

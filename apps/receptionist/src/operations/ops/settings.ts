@@ -8,7 +8,13 @@ import { z } from 'zod';
 import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
-import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
+import {
+  isCoverOn,
+  isKeepPeriod,
+  isRepliesHoldOff,
+  type ProtectedBlock,
+  protectedBlockOf,
+} from '../../settings/protected.js';
 import type { Slug } from '../../store/slug.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
@@ -123,6 +129,8 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     'Change which second model thinks in the background during conversations (or turn it off). The conversation then also goes to that model, at its own cost; it never changes the fixed rules or what the receptionist may do.',
   judge:
     'Change which model scores finished calls (or turn it off). The transcript and notes of a call you have scored then go to that model, at its own cost; it never speaks to a caller.',
+  research:
+    'Change how much of the public research on a guest the assistant uses in calls it hosts (research.in_calls, research.depth), or whether it may suggest work from it (research.drive). Only what came from public pages is used; guests hear it.',
   improve:
     'Change whether the improvement loop may change this kind of setting on its own (auto) while a call scores below the bar, or must ask you first (ask). Every change it makes is kept in the history and undone with one command; it never changes the fixed rules or what the receptionist may do.',
 };
@@ -181,7 +189,7 @@ async function autonomyRaised(slug: Slug, key: string, value: string, check?: Ap
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes: true or false), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before a message is taken), memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the background brain (brain.model: off or a model name of the llm provider, terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes: true or false), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before a message is taken), memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the background brain (brain.model: off or a model name of the llm provider, terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -194,15 +202,17 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     protectedChange(key) !== undefined ||
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value) ||
+    isCoverOn(key, value) ||
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok} | sellers.* | speech.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | autonomy.<connection>=<a more autonomous mode>',
+    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | sellers.* | speech.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
       protectedChange(key) !== undefined ||
       mayShorten(key, value) ||
       isRepliesHoldOff(key, value) ||
+      isCoverOn(key, value) ||
       autonomyAsksAPerson(key, value),
     describe: ({ slug, key, value }) =>
       autonomyAsksAPerson(key, value)
@@ -213,10 +223,13 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
             ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
             : isRepliesHoldOff(key, value)
               ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
-              : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+              : isCoverOn(key, value)
+                ? `Let the receptionist cover for you (${key} cover): when you are late to a meeting it may speak for you there, not only take notes. Receptionist: ${slug}.`
+                : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
     scriptable: ({ key, value }) =>
       protectedChange(key) === undefined &&
       !isRepliesHoldOff(key, value) &&
+      !isCoverOn(key, value) &&
       !autonomyAsksAPerson(key, value) &&
       !(key === 'response_rules.may_respond' && value === 'true') &&
       !(key === 'contacts_sink.auto_send' && value === 'true'),
@@ -334,7 +347,9 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     required: ({ key }) => key === 'knowledge_levels',
     scriptable: false,
     describe: ({ key, value }) => {
-      if (key !== 'knowledge_levels') return 'Run settings.install.set.';
+      // Say what is set: an address such as flayr.base_url decides where a key is sent.
+      if (key !== 'knowledge_levels')
+        return `Run settings.install.set: ${key} to ${JSON.stringify(value.length > 200 ? `${value.slice(0, 200)}...` : value)}.`;
       try {
         const labels = catalogue(value).map(
           (l) => l.id + ' (' + l.name + ', ' + l.kind + (l.per_contact ? ', per contact' : '') + ')',

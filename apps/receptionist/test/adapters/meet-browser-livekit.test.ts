@@ -33,7 +33,7 @@ function liveKitPage() {
     nodes.push(made);
     return made;
   };
-  const tracks = { output: { id: 'output' }, heard: { id: 'heard' } };
+  const tracks = { output: { id: 'output' }, heard: { id: 'heard' }, tap: { id: 'tap' } };
   let destinations = 0;
   let level = 0;
   const handlers = new Map<string, (...args: unknown[]) => void>();
@@ -74,6 +74,8 @@ function liveKitPage() {
     RTCPeerConnection: typeof Peer;
     AudioWorkletNode: typeof Worklet;
     cardeaVoice: {
+      startVoiceCopy(): void;
+      stopVoiceCopy(): void;
       liveKit(join: { serverUrl: string; accessToken: string }): Promise<void>;
       leaveLiveKit(): Promise<void>;
       roomSound(encoded: string): Promise<void>;
@@ -102,7 +104,8 @@ function liveKitPage() {
     'AudioContext',
     class {
       createMediaStreamDestination = () => {
-        const track = destinations++ === 0 ? tracks.output : tracks.heard;
+        const track = [tracks.output, tracks.heard, tracks.tap][destinations++];
+        if (!track) throw new Error('Unexpected audio destination');
         return node(track.id, { stream: { clone: vi.fn(), getTracks: () => [track] } });
       };
       createAnalyser = () =>
@@ -138,6 +141,33 @@ function liveKitPage() {
     },
   };
 }
+
+it('starts one operator encoder only with a bridge and stops it without polling', () => {
+  vi.useFakeTimers();
+  const start = vi.fn();
+  const stop = vi.fn();
+  vi.stubGlobal(
+    'MediaRecorder',
+    class {
+      static isTypeSupported = () => true;
+      start = start;
+      stop = stop;
+    },
+  );
+  const page = liveKitPage();
+  const voice = page.top.cardeaVoice;
+  voice.startVoiceCopy();
+  expect(page.named('tap')).toHaveLength(0);
+  expect(vi.getTimerCount()).toBe(0);
+  Object.assign(page.top, { cardeaVoiceCopy: vi.fn() });
+  voice.startVoiceCopy();
+  voice.startVoiceCopy();
+  expect(page.named('tap')).toHaveLength(1);
+  expect(start).toHaveBeenCalledExactlyOnceWith(500);
+  voice.stopVoiceCopy();
+  expect(stop).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it('LK-M1 publishes the other participants’ audio to the room, never the bot’s own output', async () => {
   const page = liveKitPage();

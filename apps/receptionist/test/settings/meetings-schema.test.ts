@@ -32,9 +32,7 @@ describe('J3.129 settings: the meetings block', () => {
       const changed = await h.run([...command, mode], { confirm: async () => true });
       expect(changed.err).toBe('');
       expect(changed.code).toBe(0);
-      expect((await h.run(['settings', 'show', 'studio'])).out).toContain(
-        `meetings.hearing                    ${mode}`,
-      );
+      expect((await h.run(['settings', 'show', 'studio'])).out).toMatch(new RegExp(`meetings\\.hearing +${mode}\n`));
     }
   });
 
@@ -195,6 +193,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.few_entries_ok': false,
       'meetings.greet_arrivals': true,
       'meetings.wait_for_people': true,
+      'meetings.room_picture': 'off',
       'meetings.hearing': 'captions',
       'meetings.listen': 'conversation',
       'meetings.tools': 'default',
@@ -219,6 +218,10 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.networking.intro_links': 'none',
       'meetings.networking.intro_post': 'ask',
       'meetings.networking.chat_invites': false,
+      'meetings.cover.mode': 'notes',
+      'meetings.cover.after_minutes': 5,
+      'meetings.cover.operator_names': 'none',
+      'meetings.cover.operator_spoken_name': 'none',
     });
   });
 });

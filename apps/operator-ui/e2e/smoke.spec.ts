@@ -202,7 +202,7 @@ async function main() {
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator('.shell[data-layout="two-pane"]').waitFor();
     const side = page.getByRole('complementary').getByRole('navigation', { name: 'Main' });
-    if ((await side.getByRole('link').count()) !== 15) problems.push('the side navigation does not hold every screen');
+    if ((await side.getByRole('link').count()) !== 17) problems.push('the side navigation does not hold every screen');
     if (await side.getByRole('button', { name: 'More' }).count()) problems.push('More shows from 900 px');
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));

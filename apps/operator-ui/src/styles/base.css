@@ -79,6 +79,23 @@ code {
   margin-bottom: var(--space-4);
 }
 
+/* a wide table that scrolls on its own on a phone (the assistant comparison) */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.table-scroll th,
+.table-scroll td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
 /* buttons */
 .btn {
   font: var(--weight-semibold) var(--scale-base) / var(--lh-snug) var(--font-body);

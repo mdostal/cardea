@@ -8,11 +8,11 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CharacterVoice } from '../character/format.js';
-import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { type InstalledCharacter, readLibraryCharacter } from '../character/library.js';
 import type { HomePath } from '../home/resolve.js';
 import { INSTANCE_DB } from '../store/system-store.js';
 import type { Assistant } from './model.js';
-import { assistantForCall } from './store.js';
+import { assistantForCall, readRole } from './store.js';
 
 export interface AssistantPresence {
   /** The assistant's slug. */
@@ -21,24 +21,24 @@ export interface AssistantPresence {
   name: string;
   /** The name a meeting shows, as written; undefined shows `name` followed by "(AI assistant)". */
   meetingName: string | undefined;
-  /** The receptionist whose installed character it wears: its look on a meeting camera. Null wears none. */
-  characterOf: string | null;
+  /** The id of the library character it wears: its look on a meeting camera. Null wears none. */
+  characterId: string | null;
   character: InstalledCharacter | null;
   /** Its own voice, else the worn character's; undefined leaves the role's speech settings as they are. */
   voice: CharacterVoice | undefined;
 }
 
-/** The presence of one assistant, with `readCharacter` reading the installed character it wears. */
+/** The presence of one assistant, with `readCharacter` reading the library character it wears. */
 export function presenceOf(
-  assistant: Pick<Assistant, 'slug' | 'name' | 'characterOf' | 'voice' | 'meetingName'>,
-  readCharacter: (slug: string) => InstalledCharacter | null,
+  assistant: Pick<Assistant, 'slug' | 'name' | 'character' | 'voice' | 'meetingName'>,
+  readCharacter: (id: string) => InstalledCharacter | null,
 ): AssistantPresence {
-  const character = assistant.characterOf === null ? null : readCharacter(assistant.characterOf);
+  const character = assistant.character === null ? null : readCharacter(assistant.character);
   return {
     assistant: assistant.slug,
     name: assistant.name,
     meetingName: assistant.meetingName,
-    characterOf: assistant.characterOf,
+    characterId: assistant.character,
     character,
     voice: assistant.voice ?? character?.manifest.voice,
   };
@@ -58,7 +58,22 @@ export async function pairedPresence(
   if (!existsSync(join(home, INSTANCE_DB))) return undefined;
   const paired = await assistantForCall(home, role, requested);
   if (paired === undefined) return undefined;
-  return presenceOf(paired.assistant, (slug) => readInstalledCharacter(home, slug));
+  return presenceOf(paired.assistant, (id) => readLibraryCharacter(home, id));
+}
+
+/**
+ * The presence of one named assistant when it answers for `role` (PANT-3386): the assistant a mixed role
+ * picked for a call. Undefined when the role does not allow it, or it is the role's own derived assistant.
+ */
+export async function assistantPresence(
+  home: HomePath,
+  role: string,
+  assistant: string,
+): Promise<AssistantPresence | undefined> {
+  if (!existsSync(join(home, INSTANCE_DB))) return undefined;
+  const found = (await readRole(home, role))?.assistants.find((a) => a.slug === assistant);
+  if (found === undefined || (found.derived && found.slug === role)) return undefined;
+  return presenceOf(found, (id) => readLibraryCharacter(home, id));
 }
 
 /** The names a role goes by in a meeting: the one it speaks by, and the one shown when it is not the default. */

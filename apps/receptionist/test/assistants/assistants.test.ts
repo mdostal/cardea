@@ -13,17 +13,24 @@ import {
   writePairing,
 } from '../../src/assistants/store.js';
 import { wearAssistant } from '../../src/assistants/wear.js';
+import { defaultCharacterDir } from '../../src/character/default.js';
+import { importCharacterFromFolder } from '../../src/character/store.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { registerBearerAuth } from '../../src/http/auth.js';
+import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { assistantsListOperation } from '../../src/operations/ops/assistants.js';
+import { bindOperations, ForbiddenOperationError } from '../../src/operations/registry.js';
 import type { OperationContext, OperationServices } from '../../src/operations/types.js';
 import { defaultGreeting } from '../../src/screening/config.js';
 import { baseConfig } from '../screening/fixtures.js';
 import { settingsHome } from '../settings/helpers.js';
 
 const person = { confirm: async () => true };
+/** Puts the bundled default character (library id `default`) on `slug`'s own assistant. */
+const wearDefault = (home: string, slug: string) =>
+  importCharacterFromFolder(home as never, slug, defaultCharacterDir(), { adapter: 'default', source: 'default' });
 const atTerminal = {
   ...person,
   isTerminal: true,
@@ -64,9 +71,10 @@ describe('pairing rules', () => {
 describe('the store', () => {
   it('keeps an existing receptionist answering as it did: its name and character, locked to it', async () => {
     const h = await settingsHome();
+    wearDefault(h.home, 'studio');
     const state = await readAssistants(h.home);
     expect(state.assistants).toEqual([
-      { slug: 'studio', name: 'Example Studio', personality: {}, characterOf: 'studio', derived: true },
+      { slug: 'studio', name: 'Example Studio', personality: {}, character: 'default', derived: true },
     ]);
     expect(state.pairings).toEqual([
       { role: 'studio', audience: 'outside', defaultAssistant: 'studio', allowed: [], derived: true },
@@ -77,8 +85,9 @@ describe('the store', () => {
 
   it('pairs a role, refuses an assistant it does not allow, and keeps an assistant in use', async () => {
     const h = await settingsHome();
-    await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: { tone: 'warm' }, characterOf: 'studio' });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: null });
+    wearDefault(h.home, 'studio');
+    await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: { tone: 'warm' }, character: 'default' });
+    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, character: null });
     await writePairing(h.home, { role: 'studio', audience: 'outside', defaultAssistant: 'ada', allowed: [] });
 
     expect((await assistantForCall(h.home, 'studio'))?.assistant.name).toBe('Ada');
@@ -141,7 +150,8 @@ describe('the operations', () => {
     expect(await run('roles', 'templates')).toContain('internal-assistant');
     // One each.
     await run('assistants', 'set', 'ada', '--name', 'Ada');
-    await run('assistants', 'set', 'bo', '--name', 'Bo', '--character-of', 'desk');
+    wearDefault(h.home, 'desk');
+    await run('assistants', 'set', 'bo', '--name', 'Bo', '--character', 'default');
     await run('roles', 'assign', 'studio', '--audience', 'outside', '--default', 'ada');
     await run('roles', 'assign', 'desk', '--audience', 'outside', '--default', 'bo');
     expect((await assistantForCall(h.home, 'desk'))?.assistant.name).toBe('Bo');
@@ -214,8 +224,9 @@ describe('the operations', () => {
   it('lists for a token limited to some receptionists only the assistants their roles hold (PANT-3379)', async () => {
     const h = await settingsHome();
     await h.add('desk');
-    await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: {}, characterOf: 'studio' });
-    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, characterOf: 'desk' });
+    wearDefault(h.home, 'studio');
+    await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: {}, character: 'default' });
+    await writeAssistant(h.home, { slug: 'bo', name: 'Bo', personality: {}, character: 'default' });
     await writePairing(h.home, { role: 'studio', audience: 'outside', defaultAssistant: 'ada', allowed: [] });
     await writePairing(h.home, { role: 'desk', audience: 'outside', defaultAssistant: 'bo', allowed: ['ada'] });
     const list = (receptionists?: string[]) =>
@@ -231,5 +242,35 @@ describe('the operations', () => {
       ['bo', ['desk']],
     ]);
     expect((await list([])).assistants).toEqual([]);
+  });
+
+  it('a token limited to some receptionists reads only its own roles and asks only for them (PANT-3388)', async () => {
+    const h = await settingsHome();
+    await h.add('team');
+    expect((await h.run(['assistants', 'set', 'ada', '--name', 'Ada'], person)).err).toBe('');
+    expect((await h.run(['roles', 'assign', 'team', '--audience', 'inside', '--default', 'ada'], person)).err).toBe('');
+
+    const services = {} as OperationServices;
+    const ctx = createOperationContext({ home: h.home, services, via: 'api', scopes: ['read', 'write'] });
+    const bound = bindOperations(operations, {
+      id: 'tok_studio',
+      scopes: ['read', 'write'],
+      receptionists: ['studio'],
+    });
+
+    const shown = (await bound.invoke(ctx, 'roles.show', {})) as { roles: { role: string }[] };
+    expect(shown.roles.map((r) => r.role)).toEqual(['studio']);
+    const listed = (await bound.invoke(ctx, 'assistants.list', {})) as {
+      assistants: { slug: string; roles: { role: string }[] }[];
+    };
+    // Another receptionist's assistants stay out, stored or not (PANT-3379).
+    expect(listed.assistants.map((a) => a.slug).sort()).toEqual(['studio']);
+    expect(listed.assistants.flatMap((a) => a.roles.map((r) => r.role))).toEqual(['studio']);
+    const compared = (await bound.invoke(ctx, 'assistants.compare', {})) as { roles: { role: string }[] };
+    expect(compared.roles.map((r) => r.role)).toEqual(['studio']);
+    await expect(bound.invoke(ctx, 'assistants.compare', { role: 'team' })).rejects.toThrow(/not a receptionist/);
+    await expect(
+      bound.invoke(ctx, 'roles.assign', { role: 'team', audience: 'inside', default_assistant: 'studio' }),
+    ).rejects.toThrow(ForbiddenOperationError);
   });
 });

@@ -50,6 +50,7 @@ import {
 import { contextAsksBlock } from './context-asks.js';
 import { improveBlock } from './improve.js';
 import { personaBlock } from './persona.js';
+import { researchBlock } from './research.js';
 
 export {
   CHATTINESS,
@@ -423,6 +424,8 @@ export const MEETING_STANCE = STANCE_SETTINGS;
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
+/** Whether the seat sends the operator a picture of the meeting room (PANT-3375): never, or on the operator's ask. */
+export const ROOM_PICTURE = ['off', 'ask'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
@@ -435,6 +438,16 @@ export const INTRO_LINKS_MAX = 5;
 export const INTRO_LINK_MAX = 300;
 /** Whether the intro is approved by the operator first (the default, draft / hold) or posted by itself. */
 export const INTRO_POST = ['ask', 'auto'] as const;
+/**
+ * Cover for me (s19): whether the role only takes notes when the operator is late (the default) or may
+ * stand in for them, after how many whole minutes, and the names the operator joins under.
+ */
+export const COVER_MODES = ['notes', 'cover'] as const;
+export type CoverMode = (typeof COVER_MODES)[number];
+export const COVER_AFTER_MINUTES = { default: 5, min: 1, max: 30 } as const;
+export const COVER_OPERATOR_NAMES_MAX = 5;
+export const COVER_OPERATOR_NAME_MAX = 60;
+export const COVER_SPOKEN_NAME_MAX = 40;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -482,6 +495,11 @@ const meetingAddress = (key: string) =>
     .regex(MEETING_ADDRESS, `meetings.${key} must be an email address in lower case`);
 
 const noRepeats = (values: readonly string[]): boolean => new Set(values).size === values.length;
+
+const coverAfter = () =>
+  `meetings.cover.after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}`;
+const coverName = `meetings.cover.operator_names must be at most ${COVER_OPERATOR_NAMES_MAX} names, each 1 to ${COVER_OPERATOR_NAME_MAX} characters on one line without a comma`;
+const coverSpoken = `meetings.cover.operator_spoken_name must be 1 to ${COVER_SPOKEN_NAME_MAX} characters on one line`;
 
 const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
@@ -561,6 +579,7 @@ const meetings = z.strictObject({
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
   wait_for_people: flag('meetings.wait_for_people').optional(),
+  room_picture: meetingChoice('room_picture', ROOM_PICTURE),
   networking: z
     .strictObject({
       intro_text: z
@@ -578,6 +597,35 @@ const meetings = z.strictObject({
         .optional(),
       intro_post: z.enum(INTRO_POST).optional(),
       chat_invites: flag('meetings.networking.chat_invites').optional(),
+    })
+    .optional(),
+  cover: z
+    .strictObject({
+      mode: meetingChoice('cover.mode', COVER_MODES),
+      after_minutes: z
+        .number({ error: coverAfter })
+        .int({ error: coverAfter })
+        .min(COVER_AFTER_MINUTES.min, { error: coverAfter })
+        .max(COVER_AFTER_MINUTES.max, { error: coverAfter })
+        .optional(),
+      operator_names: z
+        .array(
+          z
+            .string()
+            .min(1, coverName)
+            .max(COVER_OPERATOR_NAME_MAX, coverName)
+            .regex(SINGLE_LINE, coverName)
+            .refine((name) => !name.includes(','), coverName),
+        )
+        .max(COVER_OPERATOR_NAMES_MAX, coverName)
+        .refine(noRepeats, 'meetings.cover.operator_names must hold each name once')
+        .optional(),
+      operator_spoken_name: z
+        .string()
+        .min(1, coverSpoken)
+        .max(COVER_SPOKEN_NAME_MAX, coverSpoken)
+        .regex(SINGLE_LINE, coverSpoken)
+        .optional(),
     })
     .optional(),
 });
@@ -765,6 +813,11 @@ export const settingsDocument = z.strictObject({
   context_asks: contextAsksBlock.optional(),
   /** The improvement loop (PANT-3316, D106). `improve.auto.*` are protected keys (D41). */
   improve: improveBlock.optional(),
+  /**
+   * The research brief in calls it hosts (PANT-3342): when the public part reaches the conversation, how much,
+   * and whether it may steer. Absent: `when_hosting`, `basic`, no steering. `research.*` are protected keys (D41).
+   */
+  research: researchBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -910,6 +963,8 @@ export interface MeetingSettings {
   few_entries_ok: boolean;
   greet_arrivals: boolean;
   wait_for_people: boolean;
+  /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
+  room_picture: (typeof ROOM_PICTURE)[number];
   /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
@@ -917,6 +972,14 @@ export interface MeetingSettings {
     intro_post: (typeof INTRO_POST)[number];
     /** Whether a chat line can invite the intro too; captions always can. Off: chat text never triggers a post. */
     chat_invites: boolean;
+  };
+  /** Cover for me (s19): the role's own mode and N; a meeting may override them (`meeting_cover`). */
+  cover: {
+    mode: CoverMode;
+    after_minutes: number;
+    operator_names: readonly string[];
+    /** The name it says aloud for the operator; undefined uses the first operator name. */
+    operator_spoken_name?: string;
   };
 }
 
@@ -972,14 +1035,27 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     few_entries_ok: stored.few_entries_ok ?? false,
     greet_arrivals: stored.greet_arrivals ?? true,
     wait_for_people: stored.wait_for_people ?? true,
+    room_picture: stored.room_picture ?? 'off',
     networking: {
       ...(stored.networking?.intro_text === undefined ? {} : { intro_text: stored.networking.intro_text }),
       intro_links: stored.networking?.intro_links ?? [],
       intro_post: stored.networking?.intro_post ?? 'ask',
       chat_invites: stored.networking?.chat_invites ?? false,
     },
+    cover: {
+      mode: stored.cover?.mode ?? 'notes',
+      after_minutes: stored.cover?.after_minutes ?? COVER_AFTER_MINUTES.default,
+      operator_names: stored.cover?.operator_names ?? [],
+      ...(stored.cover?.operator_spoken_name === undefined
+        ? {}
+        : { operator_spoken_name: stored.cover.operator_spoken_name }),
+    },
   };
 }
+
+/** The name it says aloud for the operator: the one set, else the first operator name, else none. */
+export const coverSpokenName = (cover: MeetingSettings['cover']): string | undefined =>
+  cover.operator_spoken_name ?? cover.operator_names[0];
 
 /** The retention periods of a document; every one is null, keep, unless the operator set it. */
 export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {

@@ -84,7 +84,7 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
   }
 });
 
-it('with no setting turned on, keeps a booking brief in the operator response and out of the opening and model requests', async () => {
+it('with no setting turned on, keeps a booking brief in the operator response, out of the opening, and only its public findings in a hosted call', async () => {
   const h = await behaviourHome({ decisions: [{ say: 'Welcome.', action: null }] });
   try {
     const event = h.calendar.events[0]!;
@@ -120,7 +120,12 @@ it('with no setting turned on, keeps a booking brief in the operator response an
     expect(h.spoken().length).toBeGreaterThan(0);
     await h.say('Read your research to me.');
     expect(h.modelRequests().length).toBeGreaterThan(0);
-    expect(JSON.stringify([h.spoken(), h.modelRequests()])).not.toContain(marker);
+    expect(JSON.stringify(h.spoken())).not.toContain(marker);
+    expect(JSON.stringify(h.modelRequests())).not.toContain(`${marker} private`);
+    // The receptionist hosts this booked meeting without the operator: on the default (`research.in_calls`
+    // `when_hosting`, PANT-3342) the public finding reaches the rules with its source, and nothing else of the brief.
+    const rules = h.modelRequests()[0]?.input.rules.text ?? '';
+    expect(rules).toContain(`- ${marker} public (source: https://studio.example/)`);
   } finally {
     await h.close();
   }
