@@ -165,7 +165,7 @@ const SHORT = 14;
 const short = (said: string): boolean => said.split(' ').length <= SHORT;
 
 const WAIT =
-  /\b(?:(?:be|im|i ll|ill) (?:right |straight )?back|brb|back in (?:a|one|two|five|a few) (?:sec|secs|second|seconds|minute|minutes|min|mins|moment|tick)|(?:give|bear with) me (?:a|one|two|five|a few|a couple of)? ?(?:sec|second|seconds|minute|minutes|min|mins|moment|tick)?|(?:hold|hang) on|one (?:sec|second|moment|minute|min)|just a (?:sec|second|moment|minute|min)|wait a (?:sec|second|moment|minute|min|bit)|(?:can|could) you (?:wait|hold)|please wait)\b/;
+  /\b(?:be (?:right |straight )?back|brb|back in (?:a|one|two|five|a few) (?:sec|secs|second|seconds|minute|minutes|min|mins|moment|tick)|bear with me|give me (?:(?:a|one|two|five|a few|a couple of) )?(?:sec|secs|second|seconds|minute|minutes|min|mins|moment|tick)|(?:hold|hang) on|one (?:sec|second|moment|minute|min)|just a (?:sec|second|moment|minute|min)|wait a (?:sec|second|moment|minute|min|bit)|(?:can|could) you (?:wait|hold)|please wait)\b/;
 /** "Hang on, I will be right back": they step away and the call stays open (PANT-3398). */
 export const asksToWait = (text: string): boolean => {
   const said = plain(text);
