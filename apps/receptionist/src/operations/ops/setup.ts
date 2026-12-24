@@ -8,6 +8,9 @@ import { z } from 'zod';
 import type { CommandOptionSpec } from '../commander.js';
 import type { OperationContext, OperationSetup, SetupNotes, SetupRequest } from '../types.js';
 
+/** The wizard's answer that keeps no call audio, for a setup nobody was asked about recording in (PANT-3394). */
+export const NOT_RECORDED = Object.freeze({ 'recording.audio_default': false });
+
 /** The flags every setup command takes, each mapped to its key in the answers document. No flag takes a protected value. */
 export const SETUP_OPTIONS: readonly CommandOptionSpec[] = [
   { flags: '--brand <name>', field: 'brand', description: 'the name callers hear' },
@@ -67,7 +70,10 @@ export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequ
       via: ctx.via,
       // Approving a request from the API or MCP is not reading the review: it does not count as one.
       ...(ctx.confirmedVia !== undefined && ctx.requestedVia === undefined ? { confirmedVia: ctx.confirmedVia } : {}),
+      ...(ctx.approvalId === undefined ? {} : { approvedRole: true as const }),
     },
+    // An approved request ran without the keys, which were never part of it.
+    ...(ctx.approvalId === undefined ? {} : { keysLater: true }),
     ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
   };
 }

@@ -255,7 +255,7 @@ async function runSetup(
     registry: core.registry,
     scripted: true,
     // The browser setup: its review lists each key still needed with the command that gives it.
-    keysLater: request.by.via === 'api',
+    keysLater: request.keysLater ?? request.by.via === 'api',
     answers: leftEmpty?.answers ?? request.answers,
     mnemosyneSpaces,
     ...(await rolesOption(home)),

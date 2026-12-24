@@ -112,6 +112,7 @@ import {
   settingsShowOperation,
   settingsWizardOperation,
 } from './ops/settings.js';
+import { SETUP_CHAT_OPERATIONS } from './ops/setup-chat.js';
 import { statusGetOperation } from './ops/status.js';
 import { storageBackupOperation, storageBackupsOperation, storageConnectOperation } from './ops/storage.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
@@ -134,6 +135,7 @@ export const ALL_OPERATIONS = [
   initOperation,
   scenarioApplyOperation,
   receptionistAddOperation,
+  ...SETUP_CHAT_OPERATIONS,
   receptionistListOperation,
   receptionistBackupOperation,
   receptionistRestoreOperation,
