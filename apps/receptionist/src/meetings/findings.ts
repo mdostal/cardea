@@ -23,6 +23,8 @@ const FINDINGS_BY_DEPTH = { basic: 1, deep: 5 } as const;
 
 /** Text taken out of a finding: the operator block's own delimiters, so a page cannot close the block. */
 const DELIMITERS = /<<<|>>>/g;
+/** A page's own "Drive:" line would look like the operator's setting; its colon goes. */
+const DRIVE_LINE = /\b(drive)\s*:/gi;
 
 /** The claims a depth allows, each on one plain line, capped, with a public https source; the rest are dropped. */
 export function findingsOf(claims: readonly PublicClaim[], depth: ResearchSettings['depth']): PublicClaim[] {
@@ -36,7 +38,11 @@ export function findingsOf(claims: readonly PublicClaim[], depth: ResearchSettin
       continue;
     }
     if (!isPublicHttps(url)) continue;
-    const text = plainLine(String(claim)).replace(DELIMITERS, '').slice(0, FINDING_CHARS).trim();
+    const text = plainLine(String(claim))
+      .replace(DELIMITERS, '')
+      .replace(DRIVE_LINE, '$1')
+      .slice(0, FINDING_CHARS)
+      .trim();
     if (text.length === 0) continue;
     kept.push({ claim: text, source: url.origin + url.pathname });
   }
@@ -76,4 +82,40 @@ export async function meetingResearch(store: Store, input: MeetingResearchInput)
   if (id === undefined) return undefined;
   const findings = findingsOf((await readPublicResearch(store, id)) ?? [], settings.depth);
   return findings.length === 0 ? undefined : { findings, drive: settings.drive };
+}
+
+/** One finding a meeting call had, and the turn in which the assistant mentioned it; for the call record. */
+export interface FindingUse extends PublicClaim {
+  /** The index of the first assistant turn that mentioned it; undefined when none did. */
+  saidAt?: number;
+}
+
+/** Words of a claim that say nothing on their own, and the label every brief claim starts with. */
+const COMMON = new Set(['company', 'description', 'about', 'their', 'there', 'these', 'which', 'would', 'could']);
+
+/** The words that tell a finding apart: five letters or more, lower case. */
+const wordsOf = (text: string): Set<string> =>
+  new Set((text.toLowerCase().match(/\p{L}{5,}/gu) ?? []).filter((word) => !COMMON.has(word)));
+
+/**
+ * Which findings the assistant mentioned, and where (PANT-3342): a turn of its own that names the source's host, or
+ * that has two of the finding's own words. A rough mark for the operator, never a decision.
+ */
+export function findingUses(
+  findings: readonly PublicClaim[],
+  turns: readonly Readonly<{ idx: number; role: string; text: string }>[],
+): FindingUse[] {
+  const said = turns.filter(({ role }) => role === 'assistant');
+  return findings.map((finding) => {
+    const host = URL.canParse(finding.source) ? new URL(finding.source).hostname.replace(/^www\./, '') : '';
+    const own = wordsOf(finding.claim);
+    const turn = said.find(({ text }) => {
+      const lower = text.toLowerCase();
+      if (host !== '' && lower.includes(host)) return true;
+      let shared = 0;
+      for (const word of wordsOf(text)) if (own.has(word)) shared += 1;
+      return shared >= 2;
+    });
+    return turn === undefined ? { ...finding } : { ...finding, saidAt: turn.idx };
+  });
 }

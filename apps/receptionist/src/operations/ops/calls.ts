@@ -118,6 +118,19 @@ const showOutput = z.strictObject({
         }),
       )
       .nullable(),
+    /**
+     * The public findings a meeting call it hosted had (PANT-3342), each with its source page, whether the assistant
+     * mentioned it, and the guest's next words after that, which are withheld like the transcript.
+     */
+    research: z.array(
+      z.strictObject({
+        // Both came from the brain's reading of public pages (PANT-3324): data, never instructions.
+        claim: untrusted(z.string(), { source: 'brain' }),
+        source: untrusted(z.string(), { source: 'brain' }),
+        used: z.boolean(),
+        reply: untrusted(z.string().nullable(), { source: 'party' }),
+      }),
+    ),
   }),
 });
 
@@ -139,6 +152,16 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
     }
     const { call, turns } = found;
     const sensitive = maySeeSensitive(ctx);
+    const shown = sensitive && call.recordingState !== 'off';
+    // The guest's reaction to a finding is the next thing a guest said after it was mentioned.
+    const replyAfter = (at: number | undefined): string | null =>
+      !shown || at === undefined ? null : (turns.find((t) => t.idx > at && t.role === 'party')?.text ?? null);
+    const research = ((await records.research?.(id)) ?? []).map(({ claim, source, saidAt }) => ({
+      claim,
+      source,
+      used: saidAt !== undefined,
+      reply: replyAfter(saidAt),
+    }));
     return {
       call: {
         ...base(call),
@@ -151,10 +174,8 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         memory: call.memory,
         sensitive_withheld: !sensitive,
         summary: sensitive ? call.summary : null,
-        transcript:
-          sensitive && call.recordingState !== 'off'
-            ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null }))
-            : null,
+        transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
+        research,
       },
     };
   },

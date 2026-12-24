@@ -530,6 +530,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     });
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     let findings: Promise<CallResearch | undefined> | undefined;
+    // What the call record lists after the call: the findings read for it, once they are in.
+    let read: CallResearch | undefined;
     const researchOfMeeting = async (): Promise<CallResearch | undefined> => {
       const occurrence = target.link === undefined ? undefined : await meetings.get(id).catch(() => undefined);
       return meetingResearch(store, {
@@ -538,10 +540,15 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         operatorAttends: expected?.operatorAttends === true,
         ...(target.link === undefined ? {} : { link: target.link }),
         ...(occurrence === undefined ? {} : { startsAt: occurrence.startsAt }),
-      }).catch((error: unknown) => {
-        warn(error, 'the research for a meeting could not be read; the call goes on without it');
-        return undefined;
-      });
+      })
+        .then((research) => {
+          read = research;
+          return research;
+        })
+        .catch((error: unknown) => {
+          warn(error, 'the research for a meeting could not be read; the call goes on without it');
+          return undefined;
+        });
     };
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
@@ -574,7 +581,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
                 else offers.delete(tool);
               },
               allowed,
-              facts: () => ({ id, leaveReason }),
+              facts: () => ({ id, leaveReason, ...(read === undefined ? {} : { research: read.findings }) }),
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
               mayForward: expected?.operatorAttends !== true,
