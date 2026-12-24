@@ -23,6 +23,11 @@ function isResult(value: unknown): value is CallResult<unknown> {
 export interface FakeOptions {
   /** Answers `client.recording`; without it every call has no recording. */
   recording?: (slug: string, id: string) => Blob | Promise<Blob>;
+  /** Answers `client.liveVoice`; without it no call has a live voice. */
+  liveVoice?: (
+    sessionId: string,
+    signal: AbortSignal,
+  ) => ReadableStream<Uint8Array<ArrayBuffer>> | Promise<ReadableStream<Uint8Array<ArrayBuffer>>>;
 }
 
 export function createFakeClient(
@@ -34,6 +39,10 @@ export function createFakeClient(
     async recording(slug, id) {
       if (!fake.recording) throw new OperationError('no_audio', 'no recording in the fake', 404);
       return fake.recording(slug, id);
+    },
+    async liveVoice(sessionId, signal) {
+      if (!fake.liveVoice) throw new OperationError('not_found', 'no live voice in the fake', 404);
+      return fake.liveVoice(sessionId, signal);
     },
     async characterImage(slug, image, signal) {
       const result = await client.call('character.gallery', { slug, image }, { signal });

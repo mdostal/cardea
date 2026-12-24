@@ -6,6 +6,8 @@
 // When translation is on (ui-translation) and the call has translated lines, a switch shows or hides
 // them; it changes only what this screen draws.
 //
+// The character's voice can be heard live with "Listen" where the call offers it (s20-voice-listen).
+//
 // Under the transcript sit the controls (`TakeoverBar`: say a line, take over, put through, end); the
 // outcome card takes their place when the call ends.
 //
@@ -28,6 +30,7 @@ import { liveSessions, reduceEvents, type SessionView, selectSession } from '../
 import { SessionSwitcher } from '../live/SessionSwitcher';
 import { TakeoverBar } from '../live/TakeoverBar';
 import { outcomeText } from '../live/text';
+import { VoiceListen } from '../live/VoiceListen';
 import { toOutcome } from '../records/text';
 
 function useLiveStream(store: EventStore, slug: string | null) {
@@ -126,6 +129,9 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
           <LiveHeader key={view.session.id} view={view} now={now} />
           <HandoverNote view={view} />
           {slug && !view.outcome ? <RecordingToggle key={`r-${view.session.id}`} slug={slug} view={view} /> : null}
+          {!view.outcome ? (
+            <VoiceListen key={`v-${view.session.id}`} sessionId={view.session.id} voice={view.voice} />
+          ) : null}
           {translated ? (
             <label className="translation-switch">
               <input

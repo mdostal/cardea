@@ -58,6 +58,8 @@ export interface OperationsClient {
   characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
   /** A phone call's recording from the operator listener's playback route; needs `read_sensitive`. */
   recording(slug: string, id: string, signal: AbortSignal): Promise<Blob>;
+  /** The character's voice in a live conversation, as it speaks (s20-voice-listen); streamed, never stored. */
+  liveVoice(sessionId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array<ArrayBuffer>>>;
   call<N extends OperationName>(
     name: N,
     input: OperationInput<N>,
@@ -231,5 +233,33 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     }
     return response.blob();
   }
-  return { characterImage, recording, call: call as OperationsClient['call'] };
+
+  async function liveVoice(sessionId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    const token = options.session.token();
+    if (!token) signOut(0);
+    let response: Response;
+    try {
+      // Not an operation either (control/exclusions.ts `calls.live.voice`): a live audio stream with the
+      // bearer in the header, read chunk by chunk and dropped as it plays.
+      response = await doFetch(`${base}/api/live/${encodeURIComponent(sessionId)}/voice`, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${token}`, accept: 'audio/*' },
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        signal,
+      });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      options.onNetworkError?.();
+      throw new OperationError('network', message('network', ''), 0);
+    }
+    if (response.status === 401) signOut(401);
+    if (!response.ok) throw new OperationError('not_found', 'No live voice for this call.', response.status);
+    if (!/^audio\//.test(response.headers.get('content-type') ?? '') || !response.body) {
+      throw new OperationError('bad_response', message('bad_response', ''), response.status);
+    }
+    return response.body;
+  }
+  return { characterImage, recording, liveVoice, call: call as OperationsClient['call'] };
 }

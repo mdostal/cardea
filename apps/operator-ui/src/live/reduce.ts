@@ -30,6 +30,7 @@ export const HANDLED_TYPES = [
   'memory.skipped',
   'elevation.state',
   'thought.changed',
+  'media.available',
 ] as const;
 
 export type HandledType = (typeof HANDLED_TYPES)[number];
@@ -156,6 +157,8 @@ export interface SessionView {
   handover: 'waiting' | 'taken' | 'message_taken' | 'ended' | null;
   /** True while the call has unlocked internal knowledge levels (PANT-2677). */
   elevated: boolean;
+  /** Whether the operator can hear the character's voice live (s20); null until the stream says. */
+  voice: boolean | null;
   outcome: Outcome | null;
 }
 
@@ -210,6 +213,7 @@ function emptyView(event: StreamEvent): SessionView {
     lengthEndsAt: null,
     handover: null,
     elevated: false,
+    voice: null,
     outcome: null,
   };
 }
@@ -221,6 +225,9 @@ function apply(view: SessionView, event: StreamEvent) {
   switch (event.type) {
     case 'character.state':
       if (typeof data.state === 'string') view.characterState = data.state;
+      break;
+    case 'media.available':
+      if (typeof data.voice === 'boolean') view.voice = data.voice;
       break;
     case 'session.started': {
       view.session.startedAt = time(event.at);
