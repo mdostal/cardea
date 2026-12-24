@@ -1,0 +1,195 @@
+// s19 (cover for me), s19-ask-first: it asks the operator before it starts, with fakes only.
+// - S19.20: N=5 and two guests at 10:03 → exactly one ask, "2 people are waiting" and "I start at 10:05".
+// - S19.21: wait_5 moves the start to 10:10; after three waits a fourth is refused.
+// - S19.22: start_now at 10:04 steps in at once; no answer steps in at 10:05.
+// - S19.23: meetings.cover.say wait the day before → it never hosts and sends no ask.
+// - S19.25: cancel → says the fixed line once and leaves.
+import { describe, expect, it } from 'vitest';
+import {
+  type CoverDecision,
+  type CoverSay,
+  coverAskLine,
+  coverCancelLine,
+  createCoverAsk,
+} from '../../../src/meetings/cover/ask.js';
+
+const ZONE = 'UTC';
+const at = (hhmm: string): number => Date.parse(`2026-12-24T${hhmm}:00Z`);
+
+function fakeClock(start: number) {
+  let now = start;
+  let seq = 0;
+  const timers = new Map<number, { due: number; fn: () => void }>();
+  return {
+    now: () => now,
+    setTimeout(fn: () => void, ms: number) {
+      seq += 1;
+      timers.set(seq, { due: now + ms, fn });
+      return seq;
+    },
+    clearTimeout(handle: unknown) {
+      timers.delete(handle as number);
+    },
+    /** Moves time to `to`, firing every timer due on the way, in order. */
+    advance(to: number) {
+      for (;;) {
+        const due = [...timers.entries()].filter(([, t]) => t.due <= to).sort((a, b) => a[1].due - b[1].due)[0];
+        if (due === undefined) break;
+        timers.delete(due[0]);
+        now = due[1].due;
+        due[1].fn();
+      }
+      now = to;
+    },
+    pending: () => timers.size,
+  };
+}
+
+function rig(opts: { joinedAt?: string; afterMinutes?: number; said?: CoverSay } = {}) {
+  const clock = fakeClock(at(opts.joinedAt ?? '09:59'));
+  const seen: CoverDecision[] = [];
+  const ask = createCoverAsk({
+    clock,
+    startsAt: at('10:00'),
+    afterMinutes: opts.afterMinutes ?? 5,
+    ...(opts.said === undefined ? {} : { said: opts.said }),
+    on: (d) => seen.push(d),
+  });
+  return { clock, ask, seen, asks: () => seen.filter((d) => d.type === 'asked') };
+}
+
+describe('s19-ask-first: the controller', () => {
+  it('S19.20: two guests at 10:03 get exactly one ask, naming them and the 10:05 start', () => {
+    const { clock, ask, asks } = rig();
+    clock.advance(at('10:02'));
+    expect(asks()).toHaveLength(0); // nobody besides the assistant: nothing is asked
+    ask.people(2);
+    clock.advance(at('10:03'));
+    ask.people(2);
+    clock.advance(at('10:04'));
+    expect(asks()).toHaveLength(1);
+    const one = asks()[0];
+    if (one?.type !== 'asked') throw new Error('no ask');
+    expect(one.startsAt).toBe(at('10:05'));
+    const line = coverAskLine(one.waiting, 'Weekly sync', one.startsAt, ZONE);
+    expect(line).toContain('2 people are waiting');
+    expect(line).toContain('I start at 10:05');
+    expect(line).toBe('2 people are waiting in Weekly sync. I start at 10:05.');
+    expect(coverAskLine(1, undefined, one.startsAt, ZONE)).toBe('1 person is waiting. I start at 10:05.');
+  });
+
+  it('asks at once when N is 2 or less, as soon as somebody is there', () => {
+    const { clock, ask, asks } = rig({ afterMinutes: 2 });
+    clock.advance(at('10:00'));
+    expect(asks()).toHaveLength(0);
+    ask.people(1);
+    expect(asks()).toHaveLength(1);
+  });
+
+  it('S19.21: wait_5 moves the start to 10:10; a fourth wait is refused and no longer offered', () => {
+    const { clock, ask, seen, asks } = rig();
+    ask.people(2);
+    clock.advance(at('10:03'));
+    const first = ask.reply('wait_5');
+    expect(first).toMatchObject({ ok: true, startsAt: at('10:10'), waitsLeft: 2 });
+    clock.advance(at('10:07'));
+    expect(asks()).toHaveLength(1);
+    clock.advance(at('10:08'));
+    expect(asks()).toHaveLength(2); // asked again two minutes before the new start
+    expect(ask.reply('wait_5')).toMatchObject({ ok: true, startsAt: at('10:15') });
+    const third = ask.reply('wait_5');
+    expect(third).toMatchObject({ ok: true, startsAt: at('10:20'), waitsLeft: 0 });
+    clock.advance(at('10:18'));
+    const last = asks().at(-1);
+    if (last?.type !== 'asked') throw new Error('no ask');
+    expect(last.offers).not.toContain('wait_5');
+    const fourth = ask.reply('wait_5');
+    expect(fourth.ok).toBe(false);
+    expect(ask.status().startsAt).toBe(at('10:20'));
+    expect(seen.some((d) => d.type === 'started')).toBe(false);
+  });
+
+  it('S19.22: start_now at 10:04 steps in at once', () => {
+    const { clock, ask, seen } = rig();
+    ask.people(2);
+    clock.advance(at('10:04'));
+    expect(ask.reply('start_now')).toMatchObject({ ok: true, phase: 'hosting' });
+    expect(seen.at(-1)).toEqual({ type: 'started', why: 'start_now' });
+    expect(clock.pending()).toBe(0);
+  });
+
+  it('S19.22: with no answer it steps in at 10:05', () => {
+    const { clock, ask, seen } = rig();
+    ask.people(2);
+    clock.advance(at('10:04'));
+    expect(seen.some((d) => d.type === 'started')).toBe(false);
+    clock.advance(at('10:05'));
+    expect(seen.at(-1)).toEqual({ type: 'started', why: 'no_answer' });
+    expect(ask.status().phase).toBe('hosting');
+  });
+
+  it('never starts alone: with nobody there the start waits, then it asks and starts 2 minutes later', () => {
+    const { clock, ask, seen, asks } = rig();
+    clock.advance(at('10:30'));
+    expect(seen).toHaveLength(0);
+    ask.people(1);
+    expect(asks()).toHaveLength(1);
+    expect(ask.status().startsAt).toBe(at('10:32'));
+    clock.advance(at('10:32'));
+    expect(seen.at(-1)).toEqual({ type: 'started', why: 'no_answer' });
+  });
+
+  it('a late join asks at once and starts 2 minutes later (G17)', () => {
+    const { clock, ask, seen, asks } = rig({ joinedAt: '10:12' });
+    ask.people(3);
+    expect(asks()).toHaveLength(1);
+    expect(ask.status().startsAt).toBe(at('10:14'));
+    clock.advance(at('10:14'));
+    expect(seen.at(-1)).toEqual({ type: 'started', why: 'no_answer' });
+  });
+
+  it('S19.23: said wait ahead of time → notes only, never an ask, never hosting', () => {
+    const { clock, ask, seen } = rig({ said: 'wait' });
+    ask.people(4);
+    clock.advance(at('11:00'));
+    expect(seen).toEqual([{ type: 'notes', why: 'said_wait' }]);
+    expect(ask.status().phase).toBe('notes');
+    expect(ask.reply('start_now').ok).toBe(false);
+  });
+
+  it('said late starts without asking once somebody is there; a later word replaces it', () => {
+    const late = rig({ said: 'late' });
+    late.clock.advance(at('09:59'));
+    expect(late.seen).toHaveLength(0);
+    late.ask.people(1);
+    expect(late.seen).toEqual([{ type: 'started', why: 'said_late' }]);
+
+    const changed = rig({ said: 'late' });
+    expect(changed.ask.say('wait')).toMatchObject({ ok: true, phase: 'notes' });
+    changed.ask.people(2);
+    expect(changed.seen).toEqual([{ type: 'notes', why: 'said_wait' }]);
+    expect(changed.ask.say('late').ok).toBe(false); // too late once it settled
+  });
+
+  it('S19.25: cancel leaves, once', () => {
+    const { clock, ask, seen } = rig();
+    ask.people(2);
+    clock.advance(at('10:03'));
+    expect(ask.reply('cancel')).toMatchObject({ ok: true, phase: 'left' });
+    expect(ask.reply('cancel').ok).toBe(false);
+    clock.advance(at('11:00'));
+    expect(seen.filter((d) => d.type === 'cancelled')).toHaveLength(1);
+    expect(seen.some((d) => d.type === 'started')).toBe(false);
+    expect(coverCancelLine('Sam')).toBe("Sam can't make it to this meeting. I will let Sam know you were here.");
+  });
+
+  it('notes_only keeps notes and is final', () => {
+    const { clock, ask, seen } = rig();
+    ask.people(2);
+    clock.advance(at('10:03'));
+    ask.reply('notes_only');
+    clock.advance(at('11:00'));
+    expect(seen.at(-1)).toEqual({ type: 'notes', why: 'notes_only' });
+    expect(ask.status().phase).toBe('notes');
+  });
+});
