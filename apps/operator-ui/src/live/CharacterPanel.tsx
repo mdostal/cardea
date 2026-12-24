@@ -170,6 +170,9 @@ export function CharacterPanel({
       <StateBadge state={state} />
       {/* Only beside a real conversation is there a camera the picture could be mistaken for. */}
       {sessionId ? <SourceLabel live={false} /> : null}
+      {model && face === 'failed' ? (
+        <span className="live-face-note">The 3D face cannot be drawn here, so the picture is shown.</span>
+      ) : null}
     </div>
   );
 }

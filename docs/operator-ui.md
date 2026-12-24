@@ -583,6 +583,30 @@ missing state, plain http, the stopped lines), and that the page sends what the 
 `test/talk-voice.test.ts` the voice module; `e2e/talk-voice.e2e.ts` a browser walk against the real
 service with a fake voice runtime: click, speak, hear, interrupt, end.
 
+## The character's live face
+
+A character with a 3D model (`models` in [character-format.md](character-format.md)) is drawn moving by
+`src/live/LiveFace.tsx` inside the character panel: large on Talk beside the transcript, in the live view, and on
+its own page with one button per state. The model comes from `GET /api/v1/characters/:ref/model` on the operator
+listener, behind the session, as one self-contained GLB within 50 MiB; the page fetches nothing the file names.
+`three` and `@pixiv/three-vrm` load only then, as a chunk of their own (`face-scene-*.js`) that the service
+worker does not precache.
+
+The face is moved by the meeting camera's own driver (`apps/receptionist/src/character/live-face/`), so a
+character looks the same in the app and in a meeting. The expression follows `character.state`. On Talk by voice
+the mouth takes its shapes from the audio playing, so it shuts when an interruption stops the audio.
+
+- No model: the still picture, unchanged. The still is also shown until the first frame is drawn.
+- Reduced motion: the expressions and the mouth only.
+- No WebGL, a model that cannot be read, or fewer than 12 frames a second after a coarser try: the still picture
+  and a line saying so.
+
+`test/live/live-face.test.tsx` covers the scene and the fallbacks. `npm run ui:e2e:face -w @cardea/operator-ui`
+(after `npm run build`, also part of `ui:e2e:service`) draws a small model built in the test in headless Chromium
+with software WebGL: `e2e/live-face.e2e.ts` checks every state and the voice, and `e2e/live-face-interrupt.e2e.ts`
+counts the red mouth's pixels every 10 ms and checks it is shut 150 ms after an interruption stops the audio.
+`CARDEA_UI_E2E_SHOTS=<folder>` saves a laptop and a 390 px picture.
+
 ## Development against a running listener
 
 ```

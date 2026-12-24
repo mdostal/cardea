@@ -1,13 +1,11 @@
-// The moving 3D face (PANT-3421) without a graphics card: what it adds to the driver, which model files it
-// accepts, and that the still picture stays when the model cannot be drawn. The drawing itself is checked in a
+// The moving 3D face (PANT-3421) without a graphics card: what it adds to the driver, and that the still picture stays when the model cannot be drawn. The drawing itself is checked in a
 // real browser by e2e/live-face.e2e.ts.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { faceModelBytes } from '../../../receptionist/test/support/face-model.ts';
 import { ServicesProvider } from '../../src/app/services';
 import { CharacterPanel } from '../../src/live/CharacterPanel';
-import { selfContainedGlb } from '../../src/live/face-gltf';
-import { listeningNod, pretendVoice } from '../../src/live/face-motion';
+import { listeningNod, mouthFor, pretendVoice } from '../../src/live/face-motion';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
@@ -41,7 +39,7 @@ function services() {
       }),
     },
     {
-      model: (slug) => {
+      characterModel: (slug) => {
         asked.push(slug);
         return buffer(faceModelBytes({ vrm: 1 }));
       },
@@ -68,21 +66,13 @@ describe('the face’s own small movements', () => {
   });
 });
 
-describe('the model file', () => {
-  it('passes a binary model through and packs a glTF with its data inside into one', () => {
-    const glb = buffer(faceModelBytes());
-    expect(selfContainedGlb(glb)).toBe(glb);
-    const packed = selfContainedGlb(buffer(faceModelBytes({ json: 'data-uri' })));
-    const head = new DataView(packed);
-    expect(head.getUint32(0, true)).toBe(0x46546c67);
-    expect(head.getUint32(8, true)).toBe(packed.byteLength);
-    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(packed, 20, head.getUint32(12, true))));
-    expect(json.buffers).toHaveLength(1);
-    expect(json.buffers[0].uri).toBeUndefined();
-  });
-
-  it('refuses a model that names a file outside itself', () => {
-    expect(() => selfContainedGlb(buffer(faceModelBytes({ json: 'external' })))).toThrow(/outside itself/);
+describe('a model with fewer mouth shapes', () => {
+  const said = { aa: 0, ih: 1, ou: 0, ee: 0, oh: 0 };
+  it('opens the nearest shape it has, so it never talks with its mouth shut', () => {
+    expect(mouthFor(said, () => true).ih).toBe(1);
+    expect(mouthFor(said, (shape) => shape !== 'ih')).toMatchObject({ ee: 0.9 });
+    expect(mouthFor(said, (shape) => shape === 'aa')).toEqual({ aa: 0.45 });
+    expect(mouthFor(said, () => false)).toEqual({});
   });
 });
 
@@ -100,6 +90,7 @@ describe('a character with a model, where it cannot be drawn', () => {
     expect(asked).toEqual(['front-desk']);
     expect(screen.getByAltText('Character idle')).toBeTruthy();
     expect(container.querySelector('.character-panel')?.getAttribute('data-source')).toBe('drawing');
+    expect(screen.getByText(/3D face cannot be drawn here/)).toBeTruthy();
   });
 
   it('offers every state on the character’s page', async () => {

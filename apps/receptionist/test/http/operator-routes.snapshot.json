@@ -3,7 +3,7 @@
   { "method": "GET", "url": "/api/live/:session/room" },
   { "method": "GET", "url": "/api/live/:session/voice" },
   { "method": "GET", "url": "/api/v1/calls/:slug/:id/recording" },
-  { "method": "GET", "url": "/api/v1/character/model" },
+  { "method": "GET", "url": "/api/v1/characters/:ref/model" },
   { "method": "GET", "url": "/api/v1/events/stream" },
   { "method": "GET", "url": "/api/v1/openapi.json" },
   { "method": "POST", "url": "/api/v1/operations/a2a.peers.add" },

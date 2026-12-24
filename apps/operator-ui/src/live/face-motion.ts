@@ -37,3 +37,39 @@ export interface PlayedSound {
   samples: Float32Array;
   rate: number;
 }
+
+const SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh'] as const;
+export type MouthShape = (typeof SHAPES)[number];
+/** The shapes that stand in for a missing one, nearest first. A smaller opening than `aa` stays smaller. */
+const STAND_INS: Record<MouthShape, readonly (readonly [MouthShape, number])[]> = {
+  aa: [['oh', 1]],
+  oh: [
+    ['ou', 0.9],
+    ['aa', 0.7],
+  ],
+  ou: [
+    ['oh', 0.7],
+    ['aa', 0.4],
+  ],
+  ee: [
+    ['ih', 0.9],
+    ['aa', 0.45],
+  ],
+  ih: [
+    ['ee', 0.9],
+    ['aa', 0.45],
+  ],
+};
+
+/** The mouth in the shapes this model has: one it lacks goes to the nearest it has, so it never talks shut. */
+export function mouthFor(
+  wanted: Readonly<Record<MouthShape, number>>,
+  has: (shape: MouthShape) => boolean,
+): Partial<Record<MouthShape, number>> {
+  const out: Partial<Record<MouthShape, number>> = {};
+  for (const shape of SHAPES) {
+    const [to, share] = has(shape) ? ([shape, 1] as const) : (STAND_INS[shape].find(([other]) => has(other)) ?? []);
+    if (to !== undefined && share !== undefined) out[to] = Math.min((out[to] ?? 0) + wanted[shape] * share, 1);
+  }
+  return out;
+}

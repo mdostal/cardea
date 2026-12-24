@@ -1069,8 +1069,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         }),
         events: streams,
         addressCheck: addressCheckMount(home),
-        characterModel: characterModelMount({ home }),
         liveMedia: liveMediaMount({ media }),
+        characterModels: characterModelMount({ home }),
         ...(services.recordingPlayback === undefined
           ? {}
           : { recordings: recordingPlaybackMount({ home, play: services.recordingPlayback }) }),

@@ -1,27 +1,49 @@
-// The character model route (PANT-3421): on the operator listener only, closed behind the token, `read` and the
-// receptionist, and it sends only the model the character's own folder holds.
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+// PANT-3421: the character model route sends the live face a character's own 3D model as one self-contained
+// GLB, behind the token and the receptionist, and refuses a model that names a file or address outside itself.
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { defaultCharacterDir } from '../../src/character/default.js';
+import { CHARACTER_MODEL_MAX_BYTES } from '../../src/character/format.js';
+import { modelForBrowser } from '../../src/character/model-file.js';
+import { importCharacterFromFolder } from '../../src/character/store.js';
+import { resolveHome } from '../../src/home/resolve.js';
 import type { TokenRecord } from '../../src/home/token.js';
-import { CHARACTER_MODEL_ROUTE, characterModelMount } from '../../src/http/character-model.js';
+import { characterModelMount } from '../../src/http/character-model.js';
 import { createOperatorServer } from '../../src/http/operator.js';
-import { createPublicServer } from '../../src/http/public.js';
-import { makeHome } from '../store/fixtures.js';
-import { installCharacterWithModel } from '../support/character-with-model.js';
-import { faceModelBytes } from '../support/face-model.js';
+import { faceModelBytes, glbOf } from '../support/face-model.js';
 import { bearer, captureLogger, RECEPTIONISTS, TOKEN, track } from './support.js';
 
+const tempDirs: string[] = [];
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
 const TOKENS: Record<string, TokenRecord> = {
-  'token-write-only-000000001': { id: 'tok_write', scopes: ['write'], receptionists: 'all' },
-  'token-read-annex-000000001': { id: 'tok_annex', scopes: ['read'], receptionists: ['annex'] },
   'token-read-studio-00000001': { id: 'tok_studio', scopes: ['read'], receptionists: ['studio'] },
-  'token-read-all-00000000001': { id: 'tok_all', scopes: ['read'], receptionists: 'all' },
+  'token-read-annex-000000001': { id: 'tok_annex', scopes: ['read'], receptionists: ['annex'] },
+  'token-write-only-000000001': { id: 'tok_write', scopes: ['write'], receptionists: 'all' },
 };
 
-function server() {
-  const home = makeHome();
-  mkdirSync(join(home, 'receptionists'), { recursive: true });
+/** An install with receptionist `studio` wearing a character, with `model` as its 3D model when given. */
+function install(model?: { bytes: Uint8Array; format: 'glb' | 'gltf' | 'vrm'; file: string }) {
+  const dir = mkdtempSync(join(tmpdir(), 'cardea-character-model-'));
+  tempDirs.push(dir);
+  mkdirSync(join(dir, 'receptionists'), { recursive: true });
+  const home = resolveHome({ env: { CARDEA_HOME: dir } });
+  const source = join(dir, 'source');
+  cpSync(defaultCharacterDir(), source, { recursive: true });
+  if (model) {
+    writeFileSync(join(source, model.file), model.bytes);
+    const yaml = readFileSync(join(source, 'character.yaml'), 'utf8');
+    writeFileSync(
+      join(source, 'character.yaml'),
+      `${yaml}models:\n  - format: ${model.format}\n    path: ${model.file}\n`,
+    );
+  }
+  const imported = importCharacterFromFolder(home, 'studio', source, { adapter: 'character.local', source: 'test' });
+  expect(imported.ok).toBe(true);
   const app = track(
     createOperatorServer({
       version: '9.9.9-test',
@@ -36,63 +58,83 @@ function server() {
             ? { id: 'tok_operator', scopes: ['read', 'read_sensitive', 'write', 'admin'], receptionists: 'all' }
             : TOKENS[presented],
       },
-      characterModel: characterModelMount({ home }),
+      characterModels: characterModelMount({ home }),
     }),
   );
-  const get = (query: string, token?: string) =>
-    app.inject({
-      method: 'GET',
-      url: `${CHARACTER_MODEL_ROUTE}${query}`,
-      headers: token === undefined ? {} : bearer(token),
-    });
-  return { home, get };
+  const get = (ref: string, headers: Record<string, string> = bearer(TOKEN)) =>
+    app.inject({ method: 'GET', url: `/api/v1/characters/${ref}/model`, headers });
+  return { home, app, get };
 }
 
 describe('the character model route (PANT-3421)', () => {
-  it('sends the model to a caller who may read the receptionist, and to nobody else', async () => {
-    const { home, get } = server();
-    const model = Buffer.from(faceModelBytes({ vrm: 1 }));
-    const { id } = installCharacterWithModel(home, 'studio', model, 'vrm');
-
-    expect((await get('?slug=studio')).statusCode).toBe(401);
-    expect((await get('?slug=studio', 'token-write-only-000000001')).statusCode).toBe(403);
-    expect((await get('?slug=studio', 'token-read-annex-000000001')).statusCode).toBe(403);
-    // A character named by its id belongs to no one receptionist.
-    expect((await get(`?id=${id}`, 'token-read-studio-00000001')).statusCode).toBe(403);
-
-    const sent = await get('?slug=studio', 'token-read-studio-00000001');
-    expect(sent.statusCode).toBe(200);
-    expect(sent.rawPayload.equals(model)).toBe(true);
-    expect(sent.headers['x-content-type-options']).toBe('nosniff');
-    expect(sent.headers['cache-control']).toBe('no-store');
-    expect((await get(`?id=${id}`, 'token-read-all-00000000001')).rawPayload.equals(model)).toBe(true);
+  it('sends a VRM as a GLB, with no-store and nosniff, to the operator', async () => {
+    const bytes = faceModelBytes({ vrm: 1 });
+    const { get } = install({ bytes, format: 'vrm', file: 'face.vrm' });
+    const answer = await get('studio');
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers['content-type']).toBe('model/gltf-binary');
+    expect(answer.headers['cache-control']).toBe('no-store');
+    expect(answer.headers['x-content-type-options']).toBe('nosniff');
+    expect(Buffer.compare(answer.rawPayload, Buffer.from(bytes))).toBe(0);
   });
 
-  it('answers 404 for no character, a bad name, or both names at once', async () => {
-    const { get } = server();
-    for (const query of ['', '?slug=studio', '?slug=../studio', '?id=../../etc', '?slug=studio&id=default']) {
-      expect((await get(query, TOKEN)).statusCode, query).toBe(404);
-    }
+  it('needs the token, `read` and the receptionist; the library id form needs all receptionists', async () => {
+    const { get } = install({ bytes: faceModelBytes(), format: 'glb', file: 'head.glb' });
+    expect((await get('studio', {})).statusCode).toBe(401);
+    expect((await get('studio', bearer('token-read-studio-00000001'))).statusCode).toBe(200);
+    expect((await get('studio', bearer('token-read-annex-000000001'))).statusCode).toBe(403);
+    expect((await get('studio', bearer('token-write-only-000000001'))).statusCode).toBe(403);
+    expect((await get('default', bearer('token-read-studio-00000001'))).statusCode).toBe(403);
+    expect((await get('..%2Fetc')).statusCode).toBe(404);
   });
 
-  it('never follows a model out of the character’s own folder', async () => {
-    const { home, get } = server();
-    const { dir } = installCharacterWithModel(home, 'studio', faceModelBytes(), 'glb');
-    writeFileSync(join(home, 'private.glb'), 'something else in the home');
-    rmSync(join(dir, 'head.glb'));
-    symlinkSync(join(home, 'private.glb'), join(dir, 'head.glb'));
-    const reply = await get('?slug=studio', TOKEN);
-    expect(reply.statusCode).toBe(404);
-    expect(reply.body).not.toContain('something else');
+  it('answers 404 for a character without a model, and for an unknown receptionist', async () => {
+    const { get } = install();
+    expect((await get('studio')).json()).toEqual({ error: 'no_model' });
+    expect((await get('nobody')).statusCode).toBe(404);
   });
 
-  it('is not on the public listener', async () => {
-    const pub = track(createPublicServer());
-    const reply = await pub.inject({
-      method: 'GET',
-      url: `${CHARACTER_MODEL_ROUTE}?slug=studio`,
-      headers: bearer(TOKEN),
+  it('packs glTF JSON with data-URI buffers into one GLB', async () => {
+    const { get } = install({ bytes: faceModelBytes({ json: 'data-uri' }), format: 'gltf', file: 'head.gltf' });
+    const answer = await get('studio');
+    expect(answer.statusCode).toBe(200);
+    expect(answer.rawPayload.readUInt32LE(0)).toBe(0x46546c67);
+    const length = answer.rawPayload.readUInt32LE(12);
+    const json = JSON.parse(answer.rawPayload.subarray(20, 20 + length).toString('utf8'));
+    expect(json.buffers).toEqual([{ byteLength: expect.any(Number) }]);
+    expect(JSON.stringify(json)).not.toContain('data:');
+  });
+});
+
+describe('modelForBrowser (PANT-3421)', () => {
+  it('refuses a buffer or an image outside the file, whatever the address', () => {
+    expect(modelForBrowser(Buffer.from(faceModelBytes({ json: 'external' })))).toEqual({
+      ok: false,
+      reason: 'the model names a file or address outside itself',
     });
-    expect(reply.statusCode).toBe(404);
+    const outside = glbOf(
+      { asset: { version: '2.0' }, buffers: [{ byteLength: 4 }], images: [{ uri: 'https://example.invalid/a.png' }] },
+      new Uint8Array(4),
+    );
+    expect(modelForBrowser(Buffer.from(outside))).toEqual({
+      ok: false,
+      reason: 'the model names a file or address outside itself',
+    });
+    const gltf = JSON.stringify({
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: 4, uri: 'data:application/octet-stream;base64,AAAAAA==' }],
+      images: [{ uri: 'data:text/html;base64,PHNjcmlwdD4=' }],
+    });
+    expect(modelForBrowser(Buffer.from(gltf)).ok).toBe(false);
+  });
+
+  it('refuses junk, a cut-short GLB and anything over the size limit', () => {
+    expect(modelForBrowser(Buffer.from('not a model')).ok).toBe(false);
+    const bytes = Buffer.from(faceModelBytes());
+    expect(modelForBrowser(bytes.subarray(0, bytes.length - 64)).ok).toBe(false);
+    expect(modelForBrowser(Buffer.alloc(CHARACTER_MODEL_MAX_BYTES + 1))).toEqual({
+      ok: false,
+      reason: 'the model is over 50 MiB',
+    });
   });
 });

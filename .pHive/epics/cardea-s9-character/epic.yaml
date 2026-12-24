@@ -34,8 +34,6 @@ tracks:
     - s9-character-voice
     - s9-meeting-camera
     - s9-live-face
-    - s9-live-face-voice
-    - s9-live-face-in-app
     - s9-operator-ui-character
 critical_path:
 - s9-character-format

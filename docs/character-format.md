@@ -182,6 +182,7 @@ A character package may include a full open-character profile alongside `states`
 - `wiki`: optional list of up to 16 UTF-8 markdown/text pages (`{ slug, title, path }`), each at most 64 KiB and contained inside the character folder.
 - `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel.
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
+  The operator UI draws the first model live (see [operator-ui.md](operator-ui.md#the-characters-live-face)); a VRM gives it expressions, eyes and natural arms.
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
 
@@ -226,4 +227,4 @@ When a character has a 3D model, the operator app draws it moving on Talk, in th
 
 The still picture shows until the first frame is drawn, and comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
 
-The model comes from `GET /api/v1/character/model?slug=<receptionist>` (or `?id=<character>`) on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models (D66).
+The model comes from `GET /api/v1/characters/<receptionist or character id>/model` on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models (D66).

@@ -37,7 +37,7 @@ vi.mock('../../src/talk/voice', () => ({
   microphoneAllowedHere: () => voice.allowed,
   startVoice: (options: VoiceOptions) => {
     voice.started.push(options as never);
-    return { end: () => voice.ended++ };
+    return { end: () => voice.ended++, level: () => 0 };
   },
 }));
 beforeEach(() => {

@@ -1667,6 +1667,17 @@ textarea.field {
 .character-panel .live-face[data-drawn="false"] {
   visibility: hidden;
 }
+/* Why the still picture stays; above the source label, which shows beside a conversation. */
+.character-panel .live-face-note {
+  position: absolute;
+  inset: auto var(--space-2) calc(var(--space-2) + 1.6rem);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
 .moving-face .character-panel {
   width: min(100%, 22rem);
 }

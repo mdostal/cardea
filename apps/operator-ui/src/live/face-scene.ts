@@ -2,8 +2,8 @@
 // hair, any other glTF model through its named face shapes. It holds three.js and three-vrm, so it is only
 // loaded when a character has a model (`LiveFace.tsx` imports it on demand).
 //
-// The model is a file somebody else made: it is parsed as data and may load nothing. `selfContainedGlb` refuses
-// a model that names another file, and the loader below may open only `blob:` and `data:` addresses.
+// The model is a file somebody else made: it is parsed as data and may load nothing. The listener's model
+// route refuses one that names another file, and the loader below may open only `blob:` and `data:` addresses.
 import { type VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import {
   AmbientLight,
@@ -25,7 +25,7 @@ import {
   type FaceControls,
 } from '../../../receptionist/src/character/live-face/controls';
 import type { FacePose } from '../../../receptionist/src/character/live-face/driver';
-import { selfContainedGlb } from './face-gltf';
+import { mouthFor } from './face-motion';
 
 export interface FaceScene {
   /** Moves the model to `pose` at `nowMs` and draws it. `still` leaves out breathing and swaying hair. */
@@ -112,7 +112,17 @@ function vrmRig(vrm: VRM): Rig {
     set('angry', weightOf(pose, 'browDown') * 0.6);
     set('surprised', (weightOf(pose, 'browUp') + weightOf(pose, 'eyesWide')) * 0.4);
     set('blink', weightOf(pose, 'blink'));
-    for (const shape of ['aa', 'ih', 'ou', 'ee', 'oh'] as const) set(shape, weightOf(pose, shape));
+    const shapes = mouthFor(
+      {
+        aa: weightOf(pose, 'aa'),
+        ih: weightOf(pose, 'ih'),
+        ou: weightOf(pose, 'ou'),
+        ee: weightOf(pose, 'ee'),
+        oh: weightOf(pose, 'oh'),
+      },
+      (shape) => (vrm.expressionManager?.getExpression(shape) ?? null) !== null,
+    );
+    for (const [shape, weight] of Object.entries(shapes)) set(shape, weight);
 
     // The neck takes a third of each turn, so the head does not swivel on a stiff neck.
     for (const [node, share] of [
@@ -214,7 +224,7 @@ function morphRig(root: Object3D): Rig {
 export async function openFaceScene(canvas: HTMLCanvasElement, bytes: ArrayBuffer): Promise<FaceScene> {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   try {
-    const rig = await rigOf(selfContainedGlb(bytes));
+    const rig = await rigOf(bytes);
     rig.root.traverse((node) => {
       // The face fills the picture, and a moved shape can leave the box it was measured with.
       node.frustumCulled = false;
