@@ -85,9 +85,10 @@ describe('UI.63 call detail', () => {
 
     // The caller label from the message, marked in its one-line form.
     const caller = await screen.findByLabelText('Caller');
-    const labels = [...caller.querySelectorAll('.untrusted.inline')];
-    expect(labels).toHaveLength(2);
-    expect(labels[0]?.textContent).toContain(`<b>Sam</b> ${HOSTILE}`);
+    expect(caller.querySelectorAll('.untrusted.inline')).toHaveLength(1);
+    // The caller's name is the title (PANT-3425), as text.
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.querySelector('.untrusted')?.textContent).toContain(`<b>Sam</b> ${HOSTILE}`);
 
     // The summary carries its own label.
     const summary = [...container.querySelectorAll('.untrusted')].find(
@@ -100,7 +101,7 @@ describe('UI.63 call detail', () => {
     expect(within(screen.getByRole('region', { name: 'Outcome' })).getByRole('heading').textContent).toBe(
       'Put through to front-desk',
     );
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Phone call/);
+    expect(container.querySelector('.call-when')?.textContent).toMatch(/^Phone call/);
     const technical = screen.getByTestId('technical-details') as HTMLDetailsElement;
     expect(technical.open).toBe(false);
     expect(technical.querySelector('summary')?.textContent).toBe('Technical details');

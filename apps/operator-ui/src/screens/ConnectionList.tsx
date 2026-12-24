@@ -7,6 +7,7 @@ import { reconfigurePath } from './Settings';
 type Row = SettingsView['adapters'][number];
 
 function Rows({ rows }: { rows: readonly Row[] }) {
+  if (rows.length === 0) return null;
   return (
     <ul className="connections">
       {rows.map((row) => (
@@ -29,12 +30,19 @@ export function ConnectionList({ adapters }: { adapters: readonly Row[] }) {
   // The key store is fixed and has nothing to choose.
   const named = adapters.filter((row) => row.label !== undefined && row.settings !== 'fixed');
   if (named.length === 0) return null;
-  const main = named.filter((row) => row.main);
+  const connected = named.filter((row) => row.main && row.adapter !== null);
+  const open = named.filter((row) => row.main && row.adapter === null);
   const more = named.filter((row) => !row.main);
   return (
     <section className="card settings-group" aria-label="Connections">
       <h2>Connections</h2>
-      <Rows rows={main} />
+      <Rows rows={connected} />
+      {open.length > 0 ? (
+        <>
+          <h3>Not connected yet</h3>
+          <Rows rows={open} />
+        </>
+      ) : null}
       {more.length > 0 ? (
         <details>
           <summary>More connections</summary>

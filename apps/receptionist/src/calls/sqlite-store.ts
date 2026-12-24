@@ -33,6 +33,7 @@ import type {
   StoredMessage,
   StoredTurn,
 } from './records.js';
+import { listPeople } from './people.js';
 import { listUsage } from './usage.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
@@ -354,6 +355,8 @@ interface CallRow {
   leave_reason: LeaveReason | null;
   caller_assurance: 'claimed' | 'carrier_attested' | 'verified';
   message_id: string | null;
+  message_summary: string | null;
+  caller_name: string | null;
 }
 
 interface ReviewRow {
@@ -380,7 +383,14 @@ const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.chan
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
   c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms,
   c.meeting_id, c.leave_reason, c.caller_assurance,
-  (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
+  (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
+  (select m.summary from messages m where m.call_id = c.id limit 1) as message_summary,
+  coalesce(
+    (select m.caller_name from messages m where m.call_id = c.id and m.caller_name is not null limit 1),
+    (select b.attendee_name from booking_requests b
+      where b.contact_id = c.contact_id and b.origin = 'caller' and b.created_at between c.started_at and c.ended_at
+      order by b.created_at desc limit 1)
+  ) as caller_name from calls c`;
 
 const toStoredMessage = (row: MessageRow): StoredMessage => ({
   id: row.id,
@@ -419,6 +429,8 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   meetingId: row.meeting_id,
   leaveReason: row.leave_reason,
   callerAssurance: row.caller_assurance,
+  callerName: row.caller_name,
+  messageSummary: row.message_summary,
 });
 
 const toMessageRecord = (m: StoredMessage): MessageRecord => ({
@@ -470,6 +482,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       const rows = await store.all<CallRow>(`${CALL_SELECT} order by c.ended_at desc, c.id desc limit ?`, [limit]);
       return rows.map(toStoredCall);
     },
+    listPeople: (opts) => listPeople(store, opts),
     comparison(id) {
       return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);
     },

@@ -2748,3 +2748,136 @@ h1 + .btn,
     text-decoration: underline;
   }
 }
+
+/* Lists of calls and people (PANT-3425): who and when on the first line, what about on the second, the rest small. */
+.call-row > a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  width: 100%;
+  min-width: 0;
+}
+
+.call-row.live-row > a {
+  display: flex;
+  align-items: center;
+}
+
+.call-row time {
+  font-family: var(--font-body);
+}
+
+.call-who,
+.call-about {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-about {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.call-meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.call-meta .badge {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.call-meta .badge svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.call-meta .duration {
+  margin-left: 0;
+}
+
+.filter-search {
+  flex: 1 1 14rem;
+}
+
+.filter-search .field {
+  width: 100%;
+}
+
+/* Home's line of how things stand */
+.state-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.state-strip a {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: var(--touch);
+  margin: 0;
+}
+
+/* Reading, and a read that failed */
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.skeleton-line {
+  height: 1em;
+  border-radius: var(--radius-large);
+  background: var(--color-border);
+  opacity: 0.6;
+}
+
+.skeleton-line:last-child {
+  width: 60%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-line {
+    animation: skeleton 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes skeleton {
+  to {
+    opacity: 0.25;
+  }
+}
+
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.call-when {
+  margin-top: 0;
+}
+
+/* Tabs that run past a phone's edge fade there, so it is plain that there are more. */
+@media (max-width: 899px) {
+  .section-tabs ul {
+    padding-right: var(--space-6);
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--space-6)), transparent);
+  }
+}

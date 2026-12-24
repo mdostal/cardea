@@ -142,7 +142,7 @@ function tryReplies(brand: string, line: string): string[] {
 
 const minutesAgo = (now: () => number, minutes: number) => new Date(now() - minutes * 60_000).toISOString();
 
-function exampleCalls(now: () => number): { calls: CallSummary[] } {
+function exampleCalls(now: () => number): { calls: CallSummary[]; untrusted: Untrusted } {
   const call = (id: string, startedMinutesAgo: number, outcome: CallSummary['outcome'], message: string | null) => ({
     id,
     started_at: minutesAgo(now, startedMinutesAgo),
@@ -170,6 +170,11 @@ function exampleCalls(now: () => number): { calls: CallSummary[] } {
       call('demo-call-2', 190, { kind: 'forwarded', targetId: 'owner', mode: 'cold', reached: 'yes' }, null),
       call('demo-call-3', 1500, { kind: 'ended', why: 'sales call declined' }, null),
     ],
+    untrusted: {
+      'calls[0].caller_name': untrusted('Sam Example', 'party'),
+      'calls[0].about': untrusted('Wants a quote for a new website and logo; free after 3 pm on weekdays.', 'summary'),
+      'calls[2].about': untrusted('Offered advertising; it said no, politely.', 'summary'),
+    },
   };
 }
 
@@ -273,7 +278,11 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'approvals.list':
         return { data: { approvals: [] } };
       case 'calls.list':
-        return { data: { calls: receptionists.length === 0 ? [] : exampleCalls(now).calls } };
+        if (receptionists.length === 0) return { data: { calls: [] } };
+        {
+          const { calls, untrusted: words } = exampleCalls(now);
+          return { data: { calls }, untrusted: words };
+        }
       case 'calls.live.list':
         return { data: { sessions: [] } };
       case 'meetings.list':

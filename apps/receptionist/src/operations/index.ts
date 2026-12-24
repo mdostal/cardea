@@ -50,6 +50,7 @@ import {
 import { CHARACTER_OPERATIONS } from './ops/character.js';
 import { CHARACTER_FLAYR_OPERATIONS } from './ops/character-flayr.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
+import { contactsListOperation } from './ops/contacts-list.js';
 import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
 import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
@@ -239,6 +240,7 @@ export const ALL_OPERATIONS = [
   ...KNOWLEDGE_OPERATIONS,
   ...KNOWLEDGE_DRAFT_OPERATIONS,
   ...CONTACTS_OPERATIONS,
+  contactsListOperation,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,
   ...CONTACTS_OUTBOX_OPERATIONS,

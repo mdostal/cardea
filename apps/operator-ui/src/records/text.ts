@@ -80,6 +80,11 @@ export function when(iso: string, now: Date = new Date()): string {
   return `${day}, ${time}`;
 }
 
+/** A list row's time with its day, today's too: "Today, 11:22 AM". */
+export function whenInList(iso: string, now: Date = new Date()): string {
+  return isToday(iso, now) ? `Today, ${when(iso, now)}` : when(iso, now);
+}
+
 /** A time zone as people say it ("Central Time"); the zone's own name where the browser has no words for it. */
 export function zoneWords(zone: string): string {
   try {

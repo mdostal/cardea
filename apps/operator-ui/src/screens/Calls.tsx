@@ -1,17 +1,19 @@
 // The call list: what the receptionist did while the operator was away (D35). Newest first, from
 // `calls.list`; each row has the time, the outcome in its semantic colour and the duration, and opens
-// the call detail. A call still in progress comes from the event stream and is pinned on top with the
+// the call detail. A row leads with who called and what about (PANT-3425), both the caller's own words, so the list
+// carries the one mark. A call still in progress comes from the event stream and is pinned on top with the
 // accent dot; it opens the live panel. Filters narrow by outcome and to today; "Load more" asks for
 // a longer page (`calls.list` takes a limit, up to 500).
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { createEventStore, useEvents } from '../api/events';
-import type { CallSummary } from '../api/operations';
+import { type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
-import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
+import { CheckIcon, InfoIcon, PauseIcon } from '../components/icons';
+import { Failed, Loading } from '../components/Loading';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
 import { channelText, clock } from '../live/text';
 import { channelName, outcomeWords } from '../records/plain';
@@ -24,6 +26,7 @@ import {
   outcomeTone,
   PAGE,
   when,
+  whenInList,
 } from '../records/text';
 import { CallDetail } from './CallDetail';
 
@@ -74,27 +77,71 @@ function LiveRow({ view, now }: { view: SessionView; now: Date }) {
   );
 }
 
-function CallRow({ call, now }: { call: CallSummary; now: Date }) {
+export interface ListedCall {
+  call: CallSummary;
+  name?: Untrusted[string];
+  about?: Untrusted[string];
+}
+
+/** Each call with who called and what about, from the list's `untrusted` part. */
+export function withWords(calls: readonly CallSummary[], untrusted: Untrusted): ListedCall[] {
+  return calls.map((call, i) => ({
+    call,
+    name: untrustedAt(untrusted, `calls[${i}].caller_name`),
+    about: untrustedAt(untrusted, `calls[${i}].about`),
+  }));
+}
+
+const OUTCOME_ICONS = { ok: CheckIcon, info: InfoIcon, warn: PauseIcon };
+
+/** One call as Home and the call list show it: who, what about, then when, where and how it ended. */
+export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
+  const { call, name, about } = row;
+  const tone = outcomeTone(call.outcome);
+  const Icon = OUTCOME_ICONS[tone];
   return (
     <li className="call-row" data-call={call.id} data-outcome={call.outcome.kind}>
       <Link href={`/calls/${encodeURIComponent(call.id)}`}>
-        <time dateTime={call.started_at}>{when(call.started_at, now)}</time>
-        <span className="who small muted">{channelName(call)}</span>
-        <span className={`badge ${outcomeTone(call.outcome)}`}>{outcomeWords(call.outcome)}</span>
-        <span className="duration">{duration(call.started_at, call.ended_at)}</span>
+        <strong className="call-who">
+          {name?.text ? (
+            <UntrustedText {...name} label="Caller" inline bare />
+          ) : call.path === 'meeting' ? (
+            'Meeting'
+          ) : (
+            'Unknown caller'
+          )}
+        </strong>
+        <time dateTime={call.started_at}>{whenInList(call.started_at, now)}</time>
+        {about?.text ? (
+          <span className="call-about">
+            <UntrustedText text={about.text} source="summary" label="About" inline bare />
+          </span>
+        ) : null}
+        <span className="call-meta small muted">
+          <span>{channelName(call)}</span>
+          <span className={`badge ${tone}`}>
+            <Icon />
+            {outcomeWords(call.outcome)}
+          </span>
+          <span className="duration">{duration(call.started_at, call.ended_at)}</span>
+        </span>
       </Link>
     </li>
   );
 }
 
+export const CALLS_MARK = 'Names and summaries are shown as text, from the caller';
+
 export function Calls({ now = systemNow }: CallsProps) {
   const { client } = useServices();
   const { slug } = useSelection();
   const [limit, setLimit] = useState(PAGE);
-  const [calls, setCalls] = useState<readonly CallSummary[] | null>(null);
+  const [calls, setCalls] = useState<readonly ListedCall[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [outcome, setOutcome] = useState<OutcomeFilter>('all');
   const [today, setToday] = useState(false);
+  const [search, setSearch] = useState('');
+  const [round, setRound] = useState(0);
   const live = useLive(slug);
   // Another receptionist: start again from the first page.
   const [listed, setListed] = useState(slug);
@@ -105,28 +152,33 @@ export function Calls({ now = systemNow }: CallsProps) {
   }
   const time = now();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` changes only to read the list again.
   useEffect(() => {
     if (!slug) return;
     let current = true;
     setFailed(false);
     client.call('calls.list', { slug, limit }).then(
       (result) => {
-        if (current && result.kind === 'done') setCalls(result.data.calls);
+        if (current && result.kind === 'done') setCalls(withWords(result.data.calls, result.untrusted));
       },
       () => current && setFailed(true),
     );
     return () => {
       current = false;
     };
-  }, [client, slug, limit]);
+  }, [client, slug, limit, round]);
 
   const shown = useMemo(() => {
     const day = now();
-    const sorted = [...(calls ?? [])].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+    const words = search.trim().toLowerCase();
+    const sorted = [...(calls ?? [])].sort((a, b) => Date.parse(b.call.started_at) - Date.parse(a.call.started_at));
     return sorted.filter(
-      (call) => (outcome === 'all' || call.outcome.kind === outcome) && (!today || isToday(call.started_at, day)),
+      ({ call, name, about }) =>
+        (outcome === 'all' || call.outcome.kind === outcome) &&
+        (!today || isToday(call.started_at, day)) &&
+        (words === '' || `${name?.text ?? ''} ${about?.text ?? ''}`.toLowerCase().includes(words)),
     );
-  }, [calls, outcome, today, now]);
+  }, [calls, outcome, today, search, now]);
 
   const more = calls !== null && calls.length >= limit && limit < MAX_PAGE;
 
@@ -134,6 +186,16 @@ export function Calls({ now = systemNow }: CallsProps) {
     <section aria-labelledby="screen-title" className="calls-screen">
       <h1 id="screen-title">Calls</h1>
       <div className="filters">
+        <label className="filter-search">
+          <span className="small muted">Search </span>
+          <input
+            className="field"
+            type="search"
+            placeholder="A name or a word"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
         <label>
           <span className="small muted">Outcome </span>
           <select className="field" value={outcome} onChange={(e) => setOutcome(e.target.value as OutcomeFilter)}>
@@ -156,17 +218,34 @@ export function Calls({ now = systemNow }: CallsProps) {
           </select>
         </label>
       </div>
-      {failed ? <StatusLine tone="warn">Calls unavailable</StatusLine> : null}
-      <ul className="calls" aria-label="Calls">
-        {live.map((view) => (
-          <LiveRow key={view.session.id} view={view} now={time} />
-        ))}
-        {shown.map((call) => (
-          <CallRow key={call.id} call={call} now={time} />
-        ))}
-      </ul>
+      {failed ? <Failed retry={() => setRound((n) => n + 1)}>The calls could not be read.</Failed> : null}
+      {calls === null && !failed ? <Loading what="calls" lines={5} /> : null}
+      {live.length > 0 ? (
+        <ul className="calls" aria-label="Live now">
+          {live.map((view) => (
+            <LiveRow key={view.session.id} view={view} now={time} />
+          ))}
+        </ul>
+      ) : null}
+      {shown.length > 0 ? (
+        <UntrustedCard mark={CALLS_MARK}>
+          <ul className="calls" aria-label="Calls">
+            {shown.map((row) => (
+              <CallRow key={row.call.id} row={row} now={time} />
+            ))}
+          </ul>
+        </UntrustedCard>
+      ) : null}
       {calls !== null && shown.length === 0 && live.length === 0 ? (
-        <EmptyState title="No calls">{calls.length === 0 ? 'No call has come in yet.' : 'No call matches.'}</EmptyState>
+        <EmptyState title="No calls">
+          {calls.length === 0 ? (
+            <>
+              No call has come in yet. <Link href="/talk">Talk to it yourself</Link> to see how one looks.
+            </>
+          ) : (
+            'No call matches.'
+          )}
+        </EmptyState>
       ) : null}
       {more ? (
         <Button variant="secondary" onClick={() => setLimit((n) => Math.min(MAX_PAGE, n + PAGE))}>

@@ -22,6 +22,7 @@ import { PendingNotice } from './PendingNotice';
 import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
 import { useSelection, useServices } from './services';
 import { useUnread } from './unread';
+import { useDocumentTitle } from './useDocumentTitle';
 
 export const POPOUT_NAME = 'cardea-live';
 export const POPOUT_FEATURES = 'popup,width=400,height=720';
@@ -57,6 +58,17 @@ function NavItem({ section, active }: { section: Section; active: boolean }) {
       </Link>
     </li>
   );
+}
+
+/** The open screen's own name, for the browser tab. */
+function useScreenLabel(section: Section | undefined): string | undefined {
+  const { parser } = useRouter();
+  const [location] = useLocation();
+  const screen = section?.screens.find((one) => matchRoute(parser, one.pattern ?? one.path, location)[0]);
+  if (screen) return screen.label;
+  if (location.startsWith(START_PATH)) return 'Set up';
+  if (location === DEVICES_PATH) return 'Devices';
+  return location === INSTALL_PATH ? 'Install the app' : undefined;
 }
 
 /** The screens of the open entry, as tabs, when it has more than one. */
@@ -220,6 +232,7 @@ export function Shell() {
   const wide = useMediaQuery(WIDE);
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
   const open = useActiveSection();
+  useDocumentTitle(useScreenLabel(open));
 
   const nav = (
     <nav aria-label="Main">

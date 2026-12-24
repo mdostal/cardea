@@ -56,6 +56,21 @@ export interface StoredCall {
   leaveReason: LeaveReason | null;
   /** How sure the receptionist was of who called, as the channel (or the operator at the terminal) said. */
   callerAssurance: ContactRef['assurance'];
+  /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
+  callerName?: string | null;
+  /** The summary of the message it led to, for a call kept without one of its own: untrusted text. */
+  messageSummary?: string | null;
+}
+
+/** One person a receptionist has talked to (PANT-3425). Every text is what the person gave: untrusted. */
+export interface StoredPerson {
+  contactId: string;
+  /** Newest first, each once. One device or number can be several people. */
+  names: readonly string[];
+  phone: string | null;
+  email: string | null;
+  lastAt: string;
+  conversations: number;
 }
 
 /** How a conversation reached the receptionist. */
@@ -138,6 +153,11 @@ export interface CallRecordsAccess {
     audit: { actor: AuditActor },
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
+  /** The people behind the calls, messages and booking requests, newest first (PANT-3425). */
+  listPeople?(opts: { limit: number; offset: number; search?: string }): Promise<{
+    people: StoredPerson[];
+    total: number;
+  }>;
   comparison?(id: string): Promise<ComparisonRow | undefined>;
   /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;

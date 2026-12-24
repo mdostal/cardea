@@ -297,6 +297,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'knowledge drafts': 'knowledge.drafts',
       'knowledge approve': 'knowledge.approve',
       'contacts add': 'contacts.add',
+      'contacts list': 'contacts.list',
       'contacts card show': 'contacts.card.show',
       'contacts card set': 'contacts.card.set',
       'contacts card remove': 'contacts.card.remove',

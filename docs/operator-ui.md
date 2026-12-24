@@ -413,13 +413,14 @@ to its line painting over 200 events; the target is 100 ms.
 wording helpers in `src/records/text.ts`) show what the receptionist did while nobody was watching.
 They show only what the operations return.
 
-- **Call list** (`calls.list`): newest first, one row per call with the time, the channel, the outcome
-  in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
-  ended amber) and the duration. Filters narrow by outcome and to today. `calls.list` has no cursor, so
+- **Call list** (`calls.list`): newest first, one row per call: who called and what about, then the time,
+  the channel, the outcome in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
+  ended amber) and the duration. A search box finds a loaded call by name or words; filters narrow by
+  outcome and to today. `calls.list` has no cursor, so
   "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
   the event stream: it is pinned on top with the accent dot and the caller through `UntrustedText`, and
-  opens the live panel. Finished rows carry no caller label, because `calls.list` returns no caller
-  text.
+  opens the live panel. The name and the summary's first sentence are marked fields, so the list carries one
+  "shown as text" mark; a device without `read_sensitive` sees "Unknown caller" and no summary.
 - **Call detail** (`calls.show`): the outcome and why, channel, runtime, model, the rules hash
   shortened to eight characters (the full value in its tooltip), the counters and the recording state.
   The transcript goes through the shared `Transcript`, each turn in its own labelled block, and the
@@ -434,6 +435,10 @@ They show only what the operations return.
   the call's `audio_lead_ms`, and the line playing is marked (`aria-current`). A line with no time has no
   button. A call kept as text only says "Transcript only" and has no player
   ([recording.md](recording.md#play-a-recording)).
+- **Contacts** (`contacts.list`, `src/screens/ContactList.tsx`): the people the receptionist has talked to,
+  newest first, with the names they gave, how to reach them, how many conversations and their level. The
+  search runs on the server over name, number and email. A row opens the person's card
+  (`/contacts/<id>`); looking a card up by id, number or email is one step further.
 - **Messages** (`messages.list`, up to 500): unread first, newest first within each group. Name,
   callback number, reason and note each sit in their own caller block, and the summary in its own
   "Summary written by Cardea" block. "Mark read" calls `messages.mark_read` and moves the message below

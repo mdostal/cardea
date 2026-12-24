@@ -11,7 +11,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { slugField } from './fields.js';
-import { limitField, recordIdField, summaryText } from './records.js';
+import { callerText, limitField, recordIdField, summaryText } from './records.js';
 
 const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -70,12 +70,35 @@ function base(call: StoredCall) {
 }
 
 const listInput = z.strictObject({ slug: slugField, limit: limitField });
-const listOutput = z.strictObject({ calls: z.array(z.strictObject(callFields)) });
+const listOutput = z.strictObject({
+  calls: z.array(
+    z.strictObject({
+      ...callFields,
+      /** Who it was and what about, both null without `read_sensitive` (PANT-3425). */
+      caller_name: callerText(),
+      about: summaryText().nullable(),
+    }),
+  ),
+});
 
-/** Lists one receptionist's calls, newest first, without any caller text. */
+/** The most of a summary a list row carries. */
+const ABOUT_CHARS = 200;
+
+/** The first sentence or so of a summary: what a list row says a call was about. */
+function aboutOf(call: StoredCall): string | null {
+  const text = (call.summary ?? call.messageSummary ?? '').replace(/\s+/g, ' ').trim();
+  if (text === '') return null;
+  if (text.length <= ABOUT_CHARS) return text;
+  const cut = text.slice(0, ABOUT_CHARS);
+  const sentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
+  return sentence >= 60 ? cut.slice(0, sentence + 1) : `${cut.slice(0, cut.lastIndexOf(' ')).trimEnd()}…`;
+}
+
+/** Lists one receptionist's calls, newest first. Who called and what about need `read_sensitive`. */
 export const callsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'calls.list',
-  description: "List a receptionist's calls, newest first, with how each ended.",
+  description:
+    "List a receptionist's calls, newest first, with how each ended and, with read_sensitive, who called and what about.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -84,7 +107,14 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
   mutates: false,
   async handler(ctx, { slug, limit }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
-    return { calls: (await records.listCalls({ limit })).map(base) };
+    const sensitive = maySeeSensitive(ctx);
+    return {
+      calls: (await records.listCalls({ limit })).map((call) => ({
+        ...base(call),
+        caller_name: sensitive ? (call.callerName ?? null) : null,
+        about: sensitive ? aboutOf(call) : null,
+      })),
+    };
   },
 };
 
