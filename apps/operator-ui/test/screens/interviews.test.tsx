@@ -106,7 +106,7 @@ describe('Interviews screen (S16-10)', () => {
     ]);
   });
 
-  it('sends the edits, and creating only makes a pending approval to confirm at a terminal', async () => {
+  it('sends the edits, and creating only makes a pending approval to approve on the page', async () => {
     const calls = setup();
     await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
     await waitFor(() => expect(document.querySelectorAll('[data-card]')).toHaveLength(2));
@@ -116,7 +116,7 @@ describe('Interviews screen (S16-10)', () => {
     const first = within(document.querySelector('[data-card="r1"]') as HTMLElement);
     await userEvent.click(first.getByLabelText(/Record call audio/));
     await userEvent.click(await screen.findByRole('button', { name: 'Create 1 receptionist' }));
-    expect((await screen.findByTestId('approve-command')).textContent).toBe('cardea approve ap_example');
+    expect(await screen.findByRole('button', { name: /Approve/ })).toBeTruthy();
     const applied = calls.find(({ name }) => name === 'intake.apply');
     expect(applied?.input).toEqual({
       slug: 'front-desk',

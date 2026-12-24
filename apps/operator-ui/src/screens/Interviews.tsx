@@ -2,8 +2,9 @@
 // answers nobody gave marked as assumed, every field editable, then the connections the drafts need, in order.
 // The drafted words came from a conversation: they are shown only through `UntrustedText`, and a field left
 // empty keeps the draft. "Create" sends `intake.apply`, which over the API only makes a pending approval:
-// the batch is created after a person confirms it once at a terminal (D41). This screen cannot approve.
+// the batch is created after the signed-in person approves it on this page (D110).
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import {
   type IntakeCard,
@@ -13,12 +14,13 @@ import {
   type Untrusted,
   untrustedAt,
 } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
-import { approveCommand, TERMINAL_HINT } from './Approvals';
+import { START_PATH } from '../setup/Start';
 
 const SAID = 'Said in the interview';
 
@@ -27,7 +29,7 @@ interface Review {
   untrusted: Untrusted;
 }
 
-type Outcome = { kind: 'pending'; id: string } | { kind: 'created'; slugs: string[]; next: string };
+type Outcome = { kind: 'pending'; id: string } | { kind: 'created'; slugs: string[] };
 
 const messageOf = (error: unknown, fallback: string) =>
   error instanceof OperationError || error instanceof Error ? error.message : fallback;
@@ -251,7 +253,7 @@ export function Interviews() {
       setOutcome(
         res.kind === 'pending_approval'
           ? { kind: 'pending', id: res.approval.id }
-          : { kind: 'created', slugs: res.data.created.map((one) => one.slug), next: res.data.next },
+          : { kind: 'created', slugs: res.data.created.map((one) => one.slug) },
       );
     } catch (err) {
       setError(messageOf(err, 'The receptionists were not created.'));
@@ -275,13 +277,13 @@ export function Interviews() {
       <h1 id="screen-title">Interviews</h1>
       <p className="small muted">
         Review what a setup interview drafted, change anything, and create all the receptionists at once. They are
-        created only after a person confirms the whole batch at a terminal; the connections come after.
+        created only after you approve the whole batch; the connections come after.
       </p>
       {error ? <StatusLine tone="warn">{error}</StatusLine> : null}
 
       {interviews === null ? null : interviews.length === 0 ? (
         <EmptyState title="No interviews yet">
-          Start one with <code>cardea talk {slug} --intake first-interview</code>.
+          <Link href={START_PATH}>Say what you want in the setup chat</Link>, and your assistants are drafted from it.
         </EmptyState>
       ) : (
         <ul className="row wrap" aria-label="Interviews">
@@ -341,12 +343,20 @@ export function Interviews() {
 
           {outcome?.kind === 'pending' ? (
             <div className="card">
-              <p>Nothing is created yet. {TERMINAL_HINT}</p>
-              <code data-testid="approve-command">{approveCommand(outcome.id)}</code>
+              <p>Nothing is created yet. Read it once more, then approve.</p>
+              <ApproveHere
+                id={outcome.id}
+                onApproved={(data) => {
+                  const made = (data as Partial<OperationOutput<'intake.apply'>> | null)?.created ?? [];
+                  setOutcome({ kind: 'created', slugs: made.map((one) => one.slug) });
+                }}
+                onRefused={() => setOutcome(null)}
+              />
             </div>
           ) : outcome?.kind === 'created' ? (
             <StatusLine tone="ok">
-              Created {outcome.slugs.join(', ')}. Next: <code>{outcome.next}</code>
+              Created{outcome.slugs.length > 0 ? ` ${outcome.slugs.join(', ')}` : ''}. Talk to each one next, then
+              connect what it needs under Settings.
             </StatusLine>
           ) : (
             <Button disabled={busy || data.receptionists.length === 0} onClick={() => void apply()}>
@@ -383,7 +393,7 @@ function TestCallStatus() {
   return (
     <section className="stack" aria-label="Test calls">
       <h2>Test calls</h2>
-      <p>After confirming setup at the terminal, check the scores for all receptionists.</p>
+      <p>Once they are created, check how each one did on its test calls.</p>
       <Button variant="secondary" disabled={busy} onClick={() => void refresh()}>
         {busy ? 'Loading test calls…' : page === null ? 'Show test calls' : 'Refresh test calls'}
       </Button>

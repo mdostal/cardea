@@ -13,6 +13,7 @@ import { createDemoClient, createDemoPerson } from './client';
 import { DemoBanner } from './DemoBanner';
 import '../styles/tokens.css';
 import '../styles/base.css';
+import '../styles/motion.css';
 import './demo.css';
 
 const client = createDemoClient({ delayMs: 150 });

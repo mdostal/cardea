@@ -1,0 +1,176 @@
+/* Motion (PANT-3424). Short, and only where it says something: which screen came, what was pressed, what just
+   arrived, that a call is live. Nothing moves on its own except a live call. Everything here is off for a person
+   who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --motion-quick: 120ms;
+    --motion-calm: 220ms;
+    --motion-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    interpolate-size: allow-keywords;
+  }
+
+  /* a screen change: the frame stays, the screen fades, the mark slides */
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--motion-quick);
+  }
+
+  .shell-main {
+    view-transition-name: screen;
+  }
+
+  ::view-transition-group(screen) {
+    animation-duration: 0s;
+  }
+
+  ::view-transition-old(screen),
+  ::view-transition-new(screen) {
+    height: auto;
+    width: auto;
+  }
+
+  ::view-transition-old(screen) {
+    animation: motion-leave 90ms ease-in both;
+  }
+
+  ::view-transition-new(screen) {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  .nav a[aria-current="page"]::before {
+    view-transition-name: menu-mark;
+  }
+
+  .section-tabs a[aria-current="page"]::after {
+    view-transition-name: tab-mark;
+  }
+
+  ::view-transition-group(menu-mark),
+  ::view-transition-group(tab-mark) {
+    animation-duration: var(--motion-calm);
+    animation-timing-function: var(--motion-out);
+  }
+
+  /* what is pressed answers the finger */
+  .btn,
+  .shell-main button:not([class]),
+  .nav a,
+  .nav-more,
+  .section-tabs a,
+  .account-menu > *,
+  .opt {
+    transition:
+      background-color var(--motion-quick) ease-out,
+      border-color var(--motion-quick) ease-out,
+      color var(--motion-quick) ease-out,
+      opacity var(--motion-quick) ease-out,
+      transform var(--motion-quick) var(--motion-out);
+  }
+
+  .btn:active:not(:disabled),
+  .talk-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* a sheet, a menu and a closed section open from where they belong */
+  .confirm-sheet[open],
+  .nav-sheet[open] {
+    animation: motion-sheet var(--motion-calm) var(--motion-out);
+  }
+
+  .account[open] > .account-menu {
+    transform-origin: top right;
+    animation: motion-menu var(--motion-quick) var(--motion-out);
+  }
+
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--motion-calm) var(--motion-out),
+      content-visibility var(--motion-calm) allow-discrete;
+  }
+
+  details[open]::details-content {
+    height: auto;
+    overflow: visible;
+  }
+
+  .account::details-content {
+    height: auto;
+    overflow: visible;
+    transition: none;
+  }
+
+  /* what just arrived: a new line, a waiting change, a finished step, a problem */
+  .transcript > li,
+  .pending-approval,
+  .pending-notice,
+  .call-alert,
+  .home-calls > li,
+  .inbox-cards > li {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  .home-calls > li:nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  .home-calls > li:nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  .home-calls > li:nth-child(n + 4) {
+    animation-delay: 90ms;
+  }
+
+  .next-steps [data-done="yes"] .step-mark svg {
+    animation: motion-check var(--motion-calm) var(--motion-out) both;
+  }
+
+  /* a call that is live breathes; an ended one is still */
+  .live-title .dot:not(.ended) {
+    animation: motion-live 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes motion-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes motion-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes motion-menu {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes motion-check {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes motion-live {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+}
