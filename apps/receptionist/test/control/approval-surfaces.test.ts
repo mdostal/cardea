@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { readInstalledCharacter } from '../../src/character/store.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
@@ -11,8 +12,10 @@ import { operations } from '../../src/operations/index.js';
 import { approvalRequiredList, createOperationRegistry } from '../../src/operations/registry.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { meetingsOf, type SettingsDocument } from '../../src/settings/schema.js';
+import { fakeFlayr, install } from '../adapters/flayr-fake.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome } from '../settings/helpers.js';
+import { exchange, pair, SAME_ORIGIN, signIn, uiServer } from './ui/support.js';
 
 const stubDeps = {
   home: '/tmp/cardea-surface-test' as HomePath,
@@ -80,7 +83,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "character.import",
-          "when": "always",
+          "when": "onto a receptionist (--slug) or from a local folder",
         },
         {
           "operation": "character.place",
@@ -414,5 +417,72 @@ describe('R0.18 approval-required surfaces', () => {
     });
     expect(approved.code, approved.err).toBe(0);
     expect(await roomPicture()).toBe('ask');
+  });
+
+  it('S20.92: a worn character refresh waits for browser approval from a session covering the install', async () => {
+    const { bible } = fakeFlayr();
+    const { h } = await install();
+    const worn = readInstalledCharacter(h.home, 'studio');
+    const id = worn?.id ?? '';
+    expect(id).not.toBe('');
+    const added = await h.run([
+      'receptionist',
+      'add',
+      'annex',
+      '--brand',
+      'Example Annex',
+      '--blurb',
+      'Front desk.',
+      '--no-record-audio',
+      '--yes',
+    ]);
+    expect(added.code, added.err).toBe(0);
+    const app = uiServer(h.home, { services: h.services as never });
+    try {
+      const { token } = await signIn(app, h.home);
+      const post = (url: string, payload: object, bearer = token) =>
+        app.inject({
+          method: 'POST',
+          url: `/api/v1/${url}`,
+          headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
+          payload,
+        });
+      bible.identity.name = 'Example Desk Renamed';
+      const changes = await post('operations/character.flayr.changes', { id });
+      expect(changes.statusCode, changes.body).toBe(200);
+      expect(changes.json().data).toMatchObject({
+        id,
+        worn_by: expect.arrayContaining(['studio']),
+        changed: expect.arrayContaining(['name']),
+      });
+
+      const fingerprint = changes.json().data.expect;
+      for (const input of [{ id }, { slug: 'studio', expect: fingerprint }]) {
+        const request = await post('operations/character.refresh', input);
+        expect(request.statusCode, request.body).toBe(202);
+        const approval = request.json().data.pending_approval.id;
+        const blocked = await post('ui/approval', { id: approval, decision: 'approve' });
+        expect(blocked.statusCode, blocked.body).toBe(403);
+        expect(blocked.json().error.message).toContain('terminal');
+      }
+      const asked = await post('operations/character.refresh', { id, expect: fingerprint });
+      expect(asked.statusCode, asked.body).toBe(202);
+      const pending = asked.json().data.pending_approval.id as string;
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe(worn?.manifest.name);
+      const { code } = await pair(h.home, '--receptionist', 'annex');
+      const limited = await exchange(app, { code, device: 'Annex only' });
+      expect(limited.statusCode).toBe(200);
+      const decision = { id: pending, decision: 'approve' };
+      const refused = await post('ui/approval', decision, limited.json().token);
+      expect(refused.statusCode, refused.body).toBe(403);
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe(worn?.manifest.name);
+
+      expect((await post('ui/approval', { id: pending, decision: 'show' })).json().terminal_only).toBe(false);
+      const approved = await post('ui/approval', decision);
+      expect(approved.statusCode, approved.body).toBe(200);
+      expect(readInstalledCharacter(h.home, 'studio')?.manifest.name).toBe('Example Desk Renamed');
+    } finally {
+      await app.close();
+    }
   });
 });

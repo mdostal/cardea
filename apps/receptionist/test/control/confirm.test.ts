@@ -83,6 +83,8 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'memory.cards.build': { slug: 'studio', dry_run: false },
   'memory.move': { slug: 'studio', to: 'memory.mnemosyne' },
   'where.service.remove': {},
+  // Into the library only: confirmed (s20-flayr-pick-import); onto a receptionist or from a folder it asks.
+  'character.import': { flayr: 'two' },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -262,6 +264,17 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'intake.remove') return { name: 'first-interview', removed: true };
+      if (op.name === 'character.import') {
+        return {
+          receptionist: null,
+          id: 'chr_0123456789abcdef',
+          name: 'Two',
+          adapter: 'character.flayr',
+          source: 'two',
+          fallbacks: [],
+          next: 'cardea character list',
+        };
+      }
       if (op.name === 'calls.improve.accept') {
         return { receptionist: 'studio', proposal: 'p1', version: 'v1', next: 'cardea calls improve-undo v1' };
       }

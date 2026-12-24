@@ -1,7 +1,7 @@
 id: s19-step-in
 epic: cardea-s19-cover-when-late
 title: 'It steps in and hosts as the role: never alone, one opening line, agrees to nothing beyond the role'
-status: pending
+status: done
 complexity: high
 methodology: bdd
 depends_on:
@@ -10,6 +10,9 @@ depends_on:
 wave: S19-W3
 action_id: S19-30
 ticket: PANT-3367
+proof:
+- apps/receptionist/test/meetings/cover/step-in.test.ts
+- apps/receptionist/test/meetings/cover/walls.test.ts
 description: |
   WHAT. When the operator is missing at the start time, the assistant opens with one line and hosts the meeting in full, by voice, with the role's own knowledge, rules and host permissions.
   WHY. The core of the ticket: "we can go ahead and get started".

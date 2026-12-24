@@ -1469,7 +1469,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'character.refresh': {
     input: { slug: 'studio' },
-    output: { receptionist: 'studio', changed: ['voice'] },
+    output: { receptionist: 'studio', id: null, changed: ['voice'] },
   },
   'character.sample': {
     input: { slug: 'studio', voice: 'Puck', text: 'Hello.' },
