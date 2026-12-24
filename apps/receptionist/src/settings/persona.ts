@@ -1,7 +1,7 @@
 // How a receptionist answers "what can you do" (PANT-3003): the `persona` block of its settings document.
 // Operator text only, below the fixed rules: what it offers (each tied to what it needs, so an offer that is
 // not on is never shown), example tasks for an internal receptionist (each tied to a knowledge level, so a
-// level it does not read is never shown, D58), whether it says "uhh" now and then (D56), and the department
+// level it does not read is never shown, D58), whether it says "hmm" now and then (D56), and the department
 // and purpose a meeting screener names. The playbook (PANT-3314) says how it runs a conversation; it is never said aloud. The operator's own words live in their install, never in the repo.
 import { z } from 'zod';
 import { type FrontDesk, OFFER_KINDS, type OfferKind } from '../contracts/screening.js';

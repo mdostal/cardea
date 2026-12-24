@@ -900,6 +900,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
     output: { id: 'meeting-1', state: 'joining', changed: true },
   },
+  'meetings.here': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', state: 'in_meeting', changed: true },
+  },
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
@@ -907,6 +911,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.mode': {
     input: { slug: 'studio', id: 'meeting-1', mode: 'networking' },
     output: { id: 'meeting-1', mode: 'networking', changed: true },
+  },
+  'meetings.cover.reply': {
+    input: { slug: 'studio', id: 'meeting-1', answer: 'start_now' },
+    output: { id: 'meeting-1', phase: 'hosting', starts_at: '2026-12-24T10:05:00.000Z', waits_left: 3 },
+  },
+  'meetings.cover.say': {
+    input: { slug: 'studio', id: 'meeting-1', say: 'late' },
+    output: { id: 'meeting-1', say: 'late', running: false },
   },
   'meetings.cover': {
     input: { slug: 'studio', id: 'meeting-1', mode: 'notes' },

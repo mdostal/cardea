@@ -92,6 +92,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.join': 'run',
   'meetings.tool': 'run',
   'meetings.admit': 'run',
+  'meetings.here': 'run',
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
@@ -113,6 +114,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
   'meetings.cover': 'run',
   'meetings.cover.status': 'run',
+  // Cover for me, ask first (s19-ask-first): the ask's buttons in the live view, and late or wait on the card.
+  'meetings.cover.reply': 'run',
+  'meetings.cover.say': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

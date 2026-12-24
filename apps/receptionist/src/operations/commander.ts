@@ -26,6 +26,11 @@ import type {
 } from './types.js';
 
 /** What `start` prints of the service it started. */
+/** How `setup browser` starts the service: its log goes to `logFile` instead of standard output (PANT-3410). */
+export interface ServiceStartOptions {
+  logFile?: string;
+}
+
 export interface RunningService {
   operatorUrl: string;
   publicUrl?: string;
@@ -46,7 +51,7 @@ export interface CliRuntime {
    * Starts the service on `home` and leaves it running; cli/main.ts supplies it and stops the
    * service on SIGINT or SIGTERM. Only `start` and `setup browser` call it.
    */
-  startService?(home: HomePath): Promise<RunningService>;
+  startService?(home: HomePath, opts?: ServiceStartOptions): Promise<RunningService>;
   /**
    * Starts the MCP stdio server on `home` with `scope`. Returns the exit code (0 on success).
    */

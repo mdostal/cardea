@@ -461,6 +461,7 @@ export function Wizard({ slug, capability }: WizardProps) {
                     later={laterParts(reviewCards)}
                     modelCommand={modelCommand}
                     keys={stillMissing}
+                    assistant={text(answers['assistant.1.name']) || undefined}
                   />
                 ),
               })}

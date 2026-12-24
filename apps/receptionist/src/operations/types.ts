@@ -953,6 +953,28 @@ export type MeetingCoverResult = { ok: true; cover: MeetingCoverView; changed: b
 /** The cover of a role or one of its meetings, or why there is none, in fixed text. */
 export type MeetingCoverStatusResult = { ok: true; cover: MeetingCoverView } | Refused;
 
+/**
+ * Where a meeting the operator is late for stands (PANT-3366): waiting for somebody, asked, hosting, notes
+ * only, or left. `startsAtMs` is when it starts unless the operator answers; `waitsLeft` how many more
+ * times it may wait 5 more minutes.
+ */
+export interface MeetingCoverAskView {
+  id: string;
+  phase: import('../meetings/cover/ask.js').CoverPhase;
+  startsAtMs: number;
+  waitsLeft: number;
+}
+
+/** What came of an answer to the cover ask (`meetings.cover.reply`), or why nothing was done, in fixed text. */
+export type MeetingCoverReplyResult = ({ ok: true } & MeetingCoverAskView) | Refused;
+
+/**
+ * What came of a word ahead (`meetings.cover.say late|wait`): it is kept for the meeting, and told to it
+ * when it is running now; or why nothing was done, in fixed text.
+ */
+export type MeetingCoverSayResult =
+  { ok: true; id: string; say: import('../meetings/cover/ask.js').CoverSay; running: boolean } | Refused;
+
 /** The operator's answer to an intro waiting in a meeting (PANT-2766). */
 export type IntroAnswer = 'approve' | 'decline';
 
@@ -988,6 +1010,7 @@ export interface HandJoin {
  * say so and store nothing.
  */
 export interface MeetingsServices {
+  here?(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
   /** What a receptionist still lacks to be sent into a meeting (PANT-3284); absent in a stub. */
@@ -1030,6 +1053,20 @@ export interface MeetingsServices {
   cover(home: HomePath, slug: Slug, change: MeetingCoverChange, by: ChangeBy): Promise<MeetingCoverResult>;
   /** The cover mode and N of a role, or of one of its meetings, and where each comes from (s19). */
   coverStatus(home: HomePath, slug: Slug, meeting: { id?: string }): Promise<MeetingCoverStatusResult>;
+  /** Answers the cover ask of a meeting the receptionist is in now (PANT-3366); it needs the running service. */
+  coverReply(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; answer: import('../meetings/cover/ask.js').CoverReply },
+    by: ChangeBy,
+  ): Promise<MeetingCoverReplyResult>;
+  /** Says ahead, or during, whether a late meeting starts without asking or keeps notes only (PANT-3366). */
+  coverSay(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; say: import('../meetings/cover/ask.js').CoverSay },
+    by: ChangeBy,
+  ): Promise<MeetingCoverSayResult>;
   /** Answers the intro waiting in a meeting the receptionist is in now; it needs the running service. */
   intro(
     home: HomePath,

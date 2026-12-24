@@ -44,7 +44,7 @@ describe('what the service tells (J3.105)', () => {
     await rig.send(moved(botId, ALEX, true));
     await rig.send(moved(botId, SAM, false));
     await rig.send(moved(botId, ALEX, false));
-    expect(states).toEqual(['participant_joined', 'participant_joined', 'alone']);
+    expect(states).toEqual(['participant_joined', 'participant_joined', 'participant_left', 'alone']);
   });
 
   it('counts the people besides itself, at every change and for whoever listens later (PANT-3281)', async () => {
@@ -55,12 +55,20 @@ describe('what the service tells (J3.105)', () => {
     await rig.send(moved(botId, SELF, true));
     await rig.send(moved(botId, SAM, true));
     const counts: number[] = [];
+    const rosters: [readonly string[], boolean][] = [];
+    result.media.onRoster?.((names, complete) => rosters.push([names, complete]));
     result.media.onPeople?.((others) => void counts.push(others));
     await rig.send(moved(botId, ALEX, true));
     await rig.send(moved(botId, ALEX, true));
     await rig.send(moved(botId, SAM, false));
     await rig.send(moved(botId, ALEX, false));
     expect(counts).toEqual([1, 2, 1, 0]);
+    expect(rosters).toEqual([
+      [['Sam Example'], true],
+      [['Sam Example'], false],
+      [[], false],
+      [[], true],
+    ]);
   });
 
   it('what is said before the runner listens is not lost', async () => {

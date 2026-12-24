@@ -363,6 +363,22 @@ export const meetingsToolOperation: Operation<typeof toolInput, typeof toolOutpu
     return { result };
   },
 };
+export const meetingsHereOperation: Operation<typeof oneInput, typeof actionOutput> = {
+  name: 'meetings.here',
+  description: 'Tell a running cover meeting you are here and keep taking notes.',
+  input: oneInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id }) {
+    const result = await meetingsOf(ctx).here?.(ctx.home, slug, id, changedBy(ctx));
+    if (!result) throw new RefusedOperationError('The running service is required.');
+    return acted(result);
+  },
+};
+
 const leaveInput = z.strictObject({ ...oneInput.shape, handed_over: z.boolean().default(false) });
 
 /** Leaves a meeting in progress, or stops a join under way. */
@@ -505,6 +521,7 @@ export const MEETINGS_OPERATIONS = [
   meetingsJoinOperation,
   meetingsAdmitOperation,
   meetingsToolOperation,
+  meetingsHereOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsJoinersAddOperation,

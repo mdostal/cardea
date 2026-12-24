@@ -27,6 +27,7 @@ const PLAN = [
   ['meetings.join', 'confirmed', 'write', true, JOIN],
   ['meetings.admit', 'confirmed', 'write', false, { ...ONE, name: 'Guest' }],
   ['meetings.tool', 'confirmed', 'write', true, { ...ONE, action: 'end_for_all' }],
+  ['meetings.here', 'plain', 'write', true, ONE],
   ['meetings.leave', 'plain', 'write', false, ONE],
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
@@ -48,6 +49,9 @@ const PLAN = [
   // Cover for me (s19): a meeting's own cover; cover for the role is the protected setting.
   ['meetings.cover', 'plain', 'write', true, { ...ONE, mode: 'notes' }],
   ['meetings.cover.status', 'read', 'read', true, ONE],
+  // Cover for me, ask first (s19-ask-first): the operator's answer, and late or wait ahead of time.
+  ['meetings.cover.reply', 'plain', 'write', true, { ...ONE, answer: 'start_now' }],
+  ['meetings.cover.say', 'plain', 'write', true, { ...ONE, say: 'late' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],

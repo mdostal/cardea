@@ -13,6 +13,7 @@ import { OPENED, openMeeting } from '../meetings/open';
 import { fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { MAX_PAGE } from '../records/text';
+import { CoverAsk } from './CoverAsk';
 import type { Clock } from './LiveHeader';
 import { currentMeeting } from './meeting';
 import { clock } from './text';
@@ -132,6 +133,16 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   if (current === null) return null;
   const { meeting, row, index } = current;
   const ref = { slug, id: meeting.id };
+  const presence = events.findLast(
+    (event) => event.type === 'cover.presence' && event.data.meetingId === meeting.id,
+  )?.data;
+  const here = async () => {
+    try {
+      await client.call('meetings.here', ref);
+    } catch (error) {
+      setSaid(refusal(error));
+    }
+  };
   const leaving = pressed === meeting.id;
 
   const waiting = new Set<string>();
@@ -233,6 +244,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           {fix}
         </p>
       ) : null}
+      {meeting.over ? null : <CoverAsk key={meeting.id} slug={slug} meetingId={meeting.id} events={events} />}
       {meeting.deaf !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="alert" data-hearing="lost">
           <StatusLine tone="warn" still>
@@ -246,6 +258,22 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           <Button variant={meeting.state === 'operator_asked' ? 'primary' : 'secondary'} onClick={open}>
             Open the meeting
           </Button>
+          {inside && presence && (
+            <>
+              <StatusLine tone="info">
+                {presence.reason === 'timeout'
+                  ? 'Nobody confirmed you were absent. Taking notes only.'
+                  : presence.state === 'present'
+                    ? 'You count as present. Taking notes only.'
+                    : presence.state === 'missing'
+                      ? 'You have not joined yet.'
+                      : 'Waiting to confirm whether you have joined.'}
+              </StatusLine>
+              <Button variant="secondary" onClick={here}>
+                I am here
+              </Button>
+            </>
+          )}
           {inside && (
             <details>
               <summary>Host controls</summary>

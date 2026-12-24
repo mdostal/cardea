@@ -1,0 +1,128 @@
+// Cover for me in a running meeting (s19-ask-first): turns what the ask controller decides into what the
+// operator sees and what the meeting does.
+//
+// - the ask goes to the live view (a `meeting.cover` event), a push of kind `cover` whose body is the
+//   meeting id only (D77, D92), and a notice with a link on the operator's own channels. A push or a
+//   notice that fails changes nothing: the start at N stands, and the live view is the record;
+// - a start is the decision and its event only; what hosting does is s19-step-in;
+// - cancel says one fixed line in the room, then leaves. The calendar is never touched.
+//
+// Answers come only from the operator's surfaces (G2): `meetings.cover.reply` on the CLI, API, MCP, the
+// live view and a push. Nothing here reads text written back to a notice, or anything said in the room.
+import type { MeetingCoverEvent } from '../../events/types.js';
+import { type CoverAsk, type CoverClock, type CoverSay, coverAskLine, coverCancelLine, createCoverAsk } from './ask.js';
+import type { OperatorPresence } from './presence.js';
+
+export interface CoverLiveDeps {
+  meetingId: string;
+  /** The scheduled start; for a meeting joined by hand, when it was joined. */
+  startsAt: number;
+  afterMinutes: number;
+  said?: CoverSay;
+  /** The invitation's title, said only to the operator; never in an event. */
+  title?: string;
+  timeZone: string;
+  /** The operator's name as the assistant says it in the room. */
+  spokenName: string;
+  clock: CoverClock;
+  /** The live view's event, published for the receptionist. */
+  publish(event: Pick<MeetingCoverEvent, 'meetingId' | 'type' | 'data'>): void;
+  /** A push of kind `cover` with the meeting id; may reject, which changes nothing. */
+  push?(meetingId: string): Promise<void>;
+  /** One line on the operator's notice channels; may reject, which changes nothing. */
+  notify?(text: string): Promise<void>;
+  /** The link a notice carries to the meeting in the operator UI, when the operator UI has an address. */
+  link?(meetingId: string): string | undefined;
+  /** Says one line in the room. */
+  speak(line: string): Promise<void>;
+  /** Leaves the meeting because the operator asked. */
+  leave(): Promise<void>;
+  /** Receives failures, never anything that was said. */
+  warn(error: unknown, message: string): void;
+}
+
+/** The people waiting for the operator: none once the operator is taken to be in the room (s19-operator-presence). */
+export function waitingForOperator(others: number, presence: Pick<OperatorPresence, 'current'> | undefined): number {
+  return presence?.current()?.state === 'present' ? 0 : others;
+}
+
+export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
+  const { meetingId } = deps;
+  let ask: CoverAsk | undefined;
+  const event = (data: MeetingCoverEvent['data']): void => {
+    try {
+      deps.publish({ meetingId, type: 'meeting.cover', data });
+    } catch (error) {
+      deps.warn(error, 'a cover event could not be published');
+    }
+  };
+  const counts = (): Pick<MeetingCoverEvent['data'], 'waiting' | 'startsAtMs' | 'waitsLeft'> => {
+    const status = ask?.status();
+    return {
+      waiting: Math.min(status?.waiting ?? 0, 999),
+      startsAtMs: Math.max(0, Math.round(status?.startsAt ?? deps.startsAt)),
+      waitsLeft: status?.waitsLeft ?? 0,
+    };
+  };
+  let cancelled = false;
+  ask = createCoverAsk({
+    clock: deps.clock,
+    startsAt: deps.startsAt,
+    afterMinutes: deps.afterMinutes,
+    ...(deps.said === undefined ? {} : { said: deps.said }),
+    on(decision) {
+      switch (decision.type) {
+        case 'asked': {
+          event({
+            step: 'asked',
+            ...counts(),
+            waiting: Math.min(decision.waiting, 999),
+            startsAtMs: Math.max(0, Math.round(decision.startsAt)),
+            offers: [...decision.offers],
+          });
+          deps.push?.(meetingId).catch((error: unknown) => deps.warn(error, 'the cover push could not be sent'));
+          const line = coverAskLine(decision.waiting, deps.title, decision.startsAt, deps.timeZone);
+          const link = deps.link?.(meetingId);
+          deps
+            .notify?.(link === undefined ? line : `${line} ${link}`)
+            .catch((error: unknown) => deps.warn(error, 'the cover notice could not be sent'));
+          return;
+        }
+        case 'started':
+          event({ step: 'started', ...counts(), why: decision.why });
+          return;
+        case 'notes':
+          event({ step: 'stopped', ...counts(), why: decision.why });
+          return;
+        case 'cancelled': {
+          event({ step: 'stopped', ...counts(), why: 'cancel' });
+          if (cancelled) return;
+          cancelled = true;
+          void (async () => {
+            await deps
+              .speak(coverCancelLine(deps.spokenName))
+              .catch((error: unknown) => deps.warn(error, 'the cancel line could not be said'));
+            await deps.leave().catch((error: unknown) => deps.warn(error, 'the meeting could not be left'));
+          })();
+          return;
+        }
+      }
+    },
+  });
+  const attached = ask;
+  return {
+    people: (others) => attached.people(others),
+    reply(answer) {
+      const result = attached.reply(answer);
+      if (result.ok) event({ step: 'reply', ...counts(), answer });
+      return result;
+    },
+    say(word) {
+      const result = attached.say(word);
+      if (result.ok) event({ step: 'reply', ...counts(), answer: word });
+      return result;
+    },
+    status: () => attached.status(),
+    close: () => attached.close(),
+  };
+}

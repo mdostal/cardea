@@ -52,6 +52,8 @@ export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached
 
 export type PolicyReason = (typeof POLICY_REASONS)[number];
 
+onRoster: fn<(cb: (names: readonly string[], complete: boolean) => void) => void>().optional(),
+
 removePerson: fn<(name: string) => Promise<void>>().optional(),
 
 removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),

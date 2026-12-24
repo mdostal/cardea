@@ -238,7 +238,7 @@ describe('PANT-3003 settings: persona', () => {
 
     const typed = await rulesOf('message');
     expect(typed).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}\n`);
-    expect(typed).not.toContain('"uhh"');
+    expect(typed).not.toContain('"hmm"');
 
     expect((await h.run(['settings', 'set', 'studio', 'persona.fillers', 'false'], person)).code).toBe(0);
     expect(await rulesOf()).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}\n`);

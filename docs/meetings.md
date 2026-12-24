@@ -246,6 +246,31 @@ cardea meetings cover status studio --id <id>                    # what it does,
 - **Your names.** `meetings.cover.operator_names` (up to 5, each up to 60 characters) are the names you go by, so the receptionist knows when someone means you. `meetings.cover.operator_spoken_name` (up to 40 characters) is the one it says aloud; unset, it is the first of your names.
 - **Everywhere the same.** The operations are on the CLI, the operator API and MCP (`meetings.cover` needs `write`, `meetings.cover.status` only `read`), and on the Meetings screen: a meeting still to come or under way shows what it does when you are late and a picker for "As the receptionist is set", "Notes only" and "Cover for me".
 
+### How cover checks whether you joined
+
+A meeting that starts with cover enabled begins as a guest, even if the usual stance would host. A matching participant name keeps the assistant on notes for the rest of the meeting. It ignores case, accents and spaces. Anyone can change a display name, so a match grants no authority to forward, take over or give commands.
+
+A partial name, initials, a suffix or a count without names leaves it unsure. A phone line also leaves it unsure. It asks the room once, “Has Sam joined yet?”, using your spoken name. A clear “no” keeps the original deadline. A “yes” or 20 seconds without a clear answer keeps it on notes and sends you a notice. Chat cannot answer. The live view uses `cover.presence` events. Names are marked as `untrusted`.
+
+Choose **I am here** in the live view to keep the assistant in the meeting taking notes. You can also run `cardea meetings here studio <id>` or call `meetings.here` with `slug` and `id` on the operator API or MCP with write scope. **I am in it, leave** also marks you present and sends the assistant out.
+
+### It asks you first
+
+With cover on, the receptionist asks you before it starts (s19-ask-first). Two minutes before N, or at once when N is 2 or less, and only when somebody other than an assistant or a recorder bot is in the meeting, it tells you "2 people are waiting in *title*. I start at 10:05." in three places: the live view, a push of kind `cover` (setting `push.cover`; the push carries the kind and the meeting id only), and a notice with a link to the live view on your notice channels.
+
+```sh
+cardea meetings cover reply studio <id> start_now      # or wait_5, notes_only, cancel
+cardea meetings cover say studio <id> late             # or wait; before or during the meeting
+```
+
+- **Answers come only from your own surfaces**: the live view's buttons, a push, the CLI, the operator API and MCP (`meetings.cover.reply`, `write`). Text written back to a notice, and anything said in the room or the chat, is never read as an answer.
+- **No answer starts it at N.** `wait_5` moves the start 5 minutes, three times at most; after that it is not offered. `start_now` starts at once (or as soon as somebody is there). `notes_only` keeps notes and does not ask again.
+- **`cancel`** says once "*Sam* can't make it to this meeting. I will let *Sam* know you were here." with your spoken name, then leaves. The calendar entry is not touched.
+- **Say it ahead of time** with `meetings.cover.say`: `late` starts without asking once somebody is there; `wait` keeps notes only and sends no ask. A later word replaces an earlier one, and it is kept with the meeting.
+- **Joined late**: when it joins after N has passed, it asks at once and starts 2 minutes later unless you answer.
+- **A push or notice that fails changes nothing**: the start at N stands, and the live view still shows the ask.
+- **Every answer is audited** with who sent it and from which surface. Starting is only the decision and its `meeting.cover` event (`step` `asked`, `reply`, `started` or `stopped`, with numbers and codes only, never the title); what it does once it covers is the next story.
+
 ## In the meeting
 
 What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:

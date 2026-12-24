@@ -134,11 +134,11 @@ describe('PANT-3007 try it now', () => {
 
     const [first, second] = rulesOf(llm);
     expect(first).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}\n`);
-    expect(first).toContain('"uhh"');
+    expect(first).toContain('"hmm"');
     // The tuning line is read by code, never by the model, and the conversation starts again with it.
     expect(llm.requests).toHaveLength(2);
     expect(second).toContain(`Rules version: ${RULES_VERSION}${SELLERS_RULES_SUFFIX}\n`);
-    expect(second).not.toContain('"uhh"');
+    expect(second).not.toContain('"hmm"');
     expect(out).toContain('(for this try) No more fillers: it does not say "uh" or "so".');
     expect(asked).toEqual(["Keep this in studio's settings: persona.fillers false?"]);
     expect(result).toEqual({ tried: [{ key: 'persona.fillers', value: 'false' }], kept: true });

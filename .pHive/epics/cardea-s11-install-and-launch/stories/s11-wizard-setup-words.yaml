@@ -1,0 +1,31 @@
+id: s11-wizard-setup-words
+epic: cardea-s11-install-and-launch
+title: "Browser setup: the key wording, the early test talk and the reply label"
+status: done
+ticket: PANT-3411
+proof:
+- apps/operator-ui/test/wizard/review-key-words.test.ts
+- apps/operator-ui/test/wizard/finished-talk.test.tsx
+- apps/receptionist/test/screening/front-desk.test.ts
+- apps/receptionist/test/wizard/review-cards.test.ts
+- apps/receptionist/test/demo/demo-script.test.ts
+description: |
+  Seen in the set-up videos. Four fixes to the browser wizard's words:
+  1. The review's "Keys still needed" card no longer says "never in the browser" and then asks for the
+     key in the browser (D110 allows the model key there). In the browser it says only that the next
+     screen asks for the model key; a key given at a terminal keeps its command. The terminal wizard's
+     review keeps its terminal words.
+  2. On the finished page the test talk is disabled with "Enter the key first" until the model key is
+     given.
+  3. In that test talk each reply is labelled with the assistant's name instead of "Receptionist reply,
+     untrusted data". It is still drawn as text through UntrustedText; the API and MCP keep the
+     `untrusted` field, and other screens keep the generic label.
+  4. The first answer no longer opens with "Uhh,". The cause was the filler rule line (fillers are on by
+     default, operator decision 17 Dec, and try-it previews spoken mode): it allowed "uhh" in any reply.
+     The rule now never allows a filler in the first reply and names "hmm" and "let me see" only
+     (`+fillers/2`).
+acceptance_criteria:
+- "The browser review's keys card names the next screen for the model key and never says 'never in the browser'; the terminal review is unchanged (review-key-words.test.ts)."
+- "The test talk is disabled with 'Enter the key first' until the model key is saved (finished-talk.test.tsx)."
+- "Replies in the test talk carry the assistant's name, are drawn as text, and other screens keep the generic label (finished-talk.test.tsx)."
+- "The filler rule forbids a filler in the first reply and does not offer 'uhh' (front-desk.test.ts)."

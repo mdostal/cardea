@@ -432,11 +432,15 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
             attribute(next, problem),
           );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
-    const sections =
-      next === null ? reviewSections(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [];
+    const reviewed = { ...answers, ...pendingAfterApply(held) };
+    // The terminal's words for `review`, the browser's for its cards (PANT-3411): only the keys card differs.
+    const sections = next === null ? reviewSections(steps, reviewed, adapterTitles(registry)) : [];
+    const cards = next === null ? reviewSections(steps, reviewed, adapterTitles(registry), 'browser') : [];
     // What the terminal says under its review: what else is made, what waits for a person (PANT-3395).
-    if (next === null && input.capability === undefined && plan.notes !== undefined)
+    if (next === null && input.capability === undefined && plan.notes !== undefined) {
       sections.push({ title: NOTES_SECTION_TITLE, lines: [...plan.notes] });
+      cards.push({ title: NOTES_SECTION_TITLE, lines: [...plan.notes] });
+    }
 
     return {
       next: shown,
@@ -452,7 +456,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       protected_values: [...held.values()].filter((value) => asked.has(value.field)),
       // The terminal's own review page; a key still to be typed after apply is listed with the command that gives it.
       review: reviewText(sections),
-      review_sections: sections,
+      review_sections: cards,
     };
   },
 };

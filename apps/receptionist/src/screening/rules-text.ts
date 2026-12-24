@@ -41,7 +41,7 @@ export const MEETING_RULES_SUFFIX = '+meeting/2';
  * Added to the version when the receptionist may use a spoken filler now and then (`persona.fillers`, PANT-3003):
  * on by default for a spoken conversation, never on a typed one. Bump it on any change to `FILLERS`.
  */
-export const FILLERS_RULES_SUFFIX = '+fillers/1';
+export const FILLERS_RULES_SUFFIX = '+fillers/2';
 
 /**
  * What is added to the version in a meeting where the receptionist takes part instead of screening
@@ -248,8 +248,9 @@ const FRONT_DESK = [
 ];
 
 // With `persona.fillers` on, in a spoken conversation only (PANT-3003, D56).
+// A polite front desk never opens with one, and "uhh" is not one it uses (PANT-3411).
 const FILLERS =
-  'You may begin a reply now and then with a short spoken filler such as "uhh" or "hmm", the way a person thinking out loud does: at most once in a reply, never in two replies in a row, and never in a closing line.';
+  'You may begin a reply now and then with a short spoken filler such as "hmm" or "let me see", the way a person thinking out loud does: at most once in a reply, never in your first reply, never in two replies in a row, and never in a closing line.';
 
 /** How much small talk, by `chattiness`. Small talk only answers the caller's; it never replaces the screening. */
 const SMALL_TALK: Readonly<Record<Chattiness, string>> = Object.freeze({

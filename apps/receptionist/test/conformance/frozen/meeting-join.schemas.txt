@@ -48,6 +48,7 @@
                 "type": "object",
                 "properties": {
                   "guests": {},
+                  "onRoster": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -82,6 +83,7 @@
               {
                 "type": "object",
                 "properties": {
+                  "onRoster": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -334,6 +336,7 @@
         "type": "object",
         "properties": {
           "guests": {},
+          "onRoster": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -368,6 +371,7 @@
       {
         "type": "object",
         "properties": {
+          "onRoster": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -410,6 +414,7 @@
     "type": "string",
     "enum": [
       "participant_joined",
+      "participant_left",
       "alone",
       "removed",
       "ended",
@@ -431,6 +436,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "onRoster": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},
@@ -460,6 +466,7 @@
     "type": "object",
     "properties": {
       "guests": {},
+      "onRoster": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},

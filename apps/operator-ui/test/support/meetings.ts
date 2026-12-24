@@ -10,6 +10,7 @@ import {
   meetingsAdmitOperation,
   meetingsApproveOperation,
   meetingsDeclineOperation,
+  meetingsHereOperation,
   meetingsJoinOperation,
   meetingsLeaveOperation,
   meetingsListOperation,
@@ -27,6 +28,7 @@ import {
 } from '../../../receptionist/src/operations/ops/meetings-chat.ts';
 import {
   meetingsCoverOperation,
+  meetingsCoverReplyOperation,
   meetingsCoverStatusOperation,
 } from '../../../receptionist/src/operations/ops/meetings-cover.ts';
 import {
@@ -48,6 +50,7 @@ export const MEETING_OPERATIONS = {
   meetingsDeclineOperation,
   meetingsJoinOperation,
   meetingsAdmitOperation,
+  meetingsHereOperation,
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsSyncOperation,
@@ -61,6 +64,7 @@ export const MEETING_OPERATIONS = {
   meetingsFallbackDismissOperation,
   meetingsFallbackStatusOperation,
   meetingsCoverOperation,
+  meetingsCoverReplyOperation,
   meetingsCoverStatusOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
@@ -204,6 +208,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         return moved(input.id, 'scheduled');
       case 'meetings.decline':
         return moved(input.id, 'declined');
+      case 'meetings.here':
       case 'meetings.admit':
         return { data: { id: input.id, state: 'in_meeting', changed: true }, untrusted: {} };
       case 'meetings.leave':
@@ -405,6 +410,11 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const at = String(input.id);
         return { data: { cover: { id: at, ...effectiveCover(server.cover, server.covers[at] ?? {}) } }, untrusted: {} };
       }
+      case 'meetings.cover.reply': {
+        const phase = input.answer === 'notes_only' ? 'notes' : input.answer === 'cancel' ? 'left' : 'hosting';
+        const data = { id: String(input.id), phase, starts_at: minutes(0), waits_left: 3 };
+        return { data: input.answer === 'wait_5' ? { ...data, phase: 'waiting' } : data, untrusted: {} };
+      }
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -503,6 +513,17 @@ export const meetingState = (meetingId: string, state: string, data: Record<stri
   meetingId,
   at: new Date().toISOString(),
   data: { state, ...data },
+  untrusted: {},
+});
+
+/** A `meeting.cover` as it comes off the stream: numbers and codes only. */
+export const meetingCover = (meetingId: string, data: Record<string, unknown>): StreamEvent => ({
+  seq: ++seq,
+  type: 'meeting.cover',
+  sessionId: '',
+  meetingId,
+  at: new Date().toISOString(),
+  data,
   untrusted: {},
 });
 

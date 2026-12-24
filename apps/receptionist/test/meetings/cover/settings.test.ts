@@ -182,3 +182,39 @@ describe('the effective cover, as a pure function (s19)', () => {
     });
   });
 });
+
+describe('cover for me: ask first over MCP (s19-ask-first)', () => {
+  async function audits(h: Awaited<ReturnType<typeof rig>>['h'], id: string) {
+    const file = await openReceptionistFile(h.home, STUDIO);
+    try {
+      return await file.store.all<{ reason: string; surface: string }>(
+        "select reason, surface from audit_log where kind = 'meeting_action' and subject_id = ? order by rowid",
+        [id],
+      );
+    } finally {
+      await file.close();
+    }
+  }
+
+  it('meetings.cover.say keeps the word ahead of the meeting, a later word replaces it, each audited', async () => {
+    const { h, call, meeting } = await rig();
+    const id = await meeting();
+    const wait = await call('meetings.cover.say', { slug: 'studio', id, say: 'wait' });
+    expect(wait.isError).toBe(false);
+    expect(wait.data).toEqual({ id, say: 'wait', running: false });
+    const late = await call('meetings.cover.say', { slug: 'studio', id, say: 'late' });
+    expect(late.data).toEqual({ id, say: 'late', running: false });
+    expect(await audits(h, id)).toEqual([
+      { reason: 'cover_say_wait', surface: 'mcp' },
+      { reason: 'cover_say_late', surface: 'mcp' },
+    ]);
+  });
+
+  it('meetings.cover.reply with no running service is refused, and nothing is answered', async () => {
+    const { call, meeting } = await rig();
+    const id = await meeting();
+    const refused = await call('meetings.cover.reply', { slug: 'studio', id, answer: 'start_now' });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('Cardea is not running');
+  });
+});

@@ -33,6 +33,9 @@ it('built setup browser --home prepares only the requested install', async () =>
   const [code] = await once(child, 'close');
   expect(code, errors).toBe(0);
   expect(output.includes('/ui/start')).toBe(true);
+  // The service's log goes to a file in the home, never above the address (PANT-3410).
+  expect(output.slice(0, output.indexOf('/ui/start'))).not.toMatch(/^\{/m);
+  expect(existsSync(join(given, 'setup-browser.log'))).toBe(true);
   expect(isInitialised(given)).toBe(true);
   expect(existsSync(join(data, 'cardea'))).toBe(false);
 });
