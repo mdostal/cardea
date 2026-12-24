@@ -1,11 +1,21 @@
-// Character operations (s9-character-format, D27, D41, D65):
-// character.show, character.validate, character.import (approval_required), character.remove (approval_required).
+// Character operations (s9-character-format, s20-character-library, D27, D41, D65):
+// character.list, character.show, character.validate, character.import (approval_required),
+// character.remove (approval_required). Characters live in the install's library and are named by id; the
+// slug form (`--slug <receptionist>`) names the character that receptionist's own assistant wears, for one
+// release (PANT-3378).
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
 import { defaultCharacterDir } from '../../character/default.js';
 import { CHARACTER_STATES, MOUTH_SHAPES, validateCharacterFolder } from '../../character/format.js';
-import { importCharacterFromFolder, readInstalledCharacter, removeInstalledCharacter } from '../../character/store.js';
+import {
+  DEFAULT_CHARACTER_ID,
+  deleteFromLibrary,
+  importIntoLibrary,
+  listLibrary,
+  readLibraryCharacter,
+} from '../../character/library.js';
+import { importCharacterFromFolder, removeInstalledCharacter } from '../../character/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import { characterGalleryOperation, characterPlaceOperation } from './character-images.js';
 import { characterRefreshOperation } from './character-refresh.js';
@@ -15,11 +25,57 @@ export { characterRefreshOperation };
 
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
+import { characterRef, characterRefFields, wearersOf } from './character-ref.js';
 import { slugField } from './fields.js';
 
-const showInput = z.strictObject({ slug: slugField });
+const listInput = z.strictObject({});
+const listOutput = z.strictObject({
+  characters: z.array(
+    z.strictObject({
+      id: z.string(),
+      name: untrusted(z.string(), { source: 'operator' }),
+      adapter: z.string(),
+      source: untrusted(z.string(), { source: 'operator' }),
+      /** The assistants wearing it: stored ones, and receptionists' own by their slug. */
+      worn_by: z.array(z.string()),
+    }),
+  ),
+});
+
+/** Lists the characters in the install's library and who wears each. */
+export const characterListOperation: Operation<typeof listInput, typeof listOutput> = {
+  name: 'character.list',
+  description:
+    "List the characters in this install's library: each id, name, adapter and source, and the assistants that wear it.",
+  input: listInput,
+  output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx) {
+    const characters = [];
+    for (const id of listLibrary(ctx.home)) {
+      const character = readLibraryCharacter(ctx.home, id);
+      if (character === null) continue;
+      characters.push({
+        id,
+        name: character.manifest.name,
+        adapter: character.source.adapter,
+        source: character.source.source,
+        worn_by: await wearersOf(ctx.home, id),
+      });
+    }
+    return { characters };
+  },
+};
+
+const showInput = z.strictObject(characterRefFields);
 const showOutput = z.strictObject({
-  receptionist: z.string(),
+  /** The receptionist named by `--slug`; null when the character was named by its id. */
+  receptionist: z.string().nullable(),
+  /** Its library id; null when none is installed, or it is still in the old per-receptionist layout. */
+  id: z.string().nullable(),
   installed: z.boolean(),
   name: untrusted(z.string(), { source: 'operator' }).nullable(),
   adapter: z.string().nullable(),
@@ -51,22 +107,24 @@ const showOutput = z.strictObject({
   models: z.array(z.strictObject({ format: z.string(), bytes: z.number() })),
 });
 
-/** Shows the character currently installed on a receptionist, if any. */
+/** Shows one library character, or the one a receptionist's own assistant wears. */
 export const characterShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'character.show',
   description:
-    'Show the character installed on a receptionist, its source, states, fallbacks and open-character profile.',
+    "Show a character from the library by its id, or by --slug <receptionist> the one that receptionist's own assistant wears: its source, states, fallbacks and open-character profile.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug }) {
-    const installed = readInstalledCharacter(ctx.home, slug);
+  async handler(ctx, { id, slug }) {
+    const ref = characterRef(ctx.home, { id, slug });
+    const installed = ref.character;
     if (!installed) {
       return {
-        receptionist: slug,
+        receptionist: ref.receptionist,
+        id: null,
         installed: false,
         name: null,
         adapter: null,
@@ -102,7 +160,8 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
       ? MOUTH_SHAPES.filter((shape) => installed.manifest.layers?.mouth?.[shape] !== undefined)
       : [];
     return {
-      receptionist: slug,
+      receptionist: ref.receptionist,
+      id: ref.id,
       installed: true,
       name: installed.manifest.name,
       adapter: installed.source.adapter,
@@ -175,14 +234,17 @@ export const characterValidateOperation: Operation<typeof validateInput, typeof 
 };
 
 const importInput = z.strictObject({
-  slug: slugField,
+  /** The receptionist whose own assistant wears it after the import; absent, it only goes into the library. */
+  slug: slugField.optional(),
   folder: z.string().min(1).max(1024).optional(),
   default: z.boolean().optional(),
   adapter: z.string().min(1).max(64).optional(),
 });
 
 const importOutput = z.strictObject({
-  receptionist: z.string(),
+  receptionist: z.string().nullable(),
+  /** Its library id: a new one, or that of an identical character already there. */
+  id: z.string(),
   name: z.string(),
   adapter: z.string(),
   source: z.string(),
@@ -190,11 +252,11 @@ const importOutput = z.strictObject({
   next: z.string(),
 });
 
-/** Imports a validated character into a receptionist's own directory (D41: approval_required over API/MCP). */
+/** Imports a validated character into the library (D41: approval_required over API/MCP). */
 export const characterImportOperation: Operation<typeof importInput, typeof importOutput> = {
   name: 'character.import',
   description:
-    'Import a character from a local folder (or the bundled default character) into a receptionist. Requires terminal confirmation or approval.',
+    "Import a character from a local folder (or the bundled default character) into this install's library, and with a receptionist named, put it on that receptionist's own assistant. An identical character already in the library is reused. Requires terminal confirmation or approval.",
   input: importInput,
   output: importOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -206,8 +268,8 @@ export const characterImportOperation: Operation<typeof importInput, typeof impo
     required: () => true,
     describe: ({ slug, folder, default: useDefault }) =>
       useDefault
-        ? `Import the default Doorway Voice character into ${slug}.`
-        : `Import the character from ${folder ?? '(folder)'} into ${slug}.`,
+        ? `Import the default Doorway Voice character into ${slug ?? 'the character library'}.`
+        : `Import the character from ${folder ?? '(folder)'} into ${slug ?? 'the character library'}.`,
     scriptable: false,
   },
   async handler(ctx, { slug, folder, default: useDefault, adapter }) {
@@ -222,38 +284,46 @@ export const characterImportOperation: Operation<typeof importInput, typeof impo
     const resolvedAdapter = useDefault ? 'default' : (adapter ?? CHARACTER_LOCAL_ID);
     const resolvedSource = useDefault ? 'default' : sourceFolder;
 
-    const imported = importCharacterFromFolder(ctx.home, slug, sourceFolder, {
-      adapter: resolvedAdapter,
-      source: resolvedSource,
-    });
+    const meta = { adapter: resolvedAdapter, source: resolvedSource };
+    const imported =
+      slug === undefined
+        ? importIntoLibrary(ctx.home, sourceFolder, meta)
+        : importCharacterFromFolder(ctx.home, slug, sourceFolder, meta);
 
     if (!imported.ok) {
       const detail = imported.errors.map((e) => `${e.file}: ${e.message}`).join('; ');
       throw new OperationError(`character validation failed: ${detail}`);
     }
 
+    const id = imported.character.id ?? '';
     return {
-      receptionist: slug,
+      receptionist: slug ?? null,
+      id,
       name: imported.character.manifest.name,
       adapter: imported.character.source.adapter,
       source: imported.character.source.source,
       fallbacks: [...imported.character.fallbacks],
-      next: `cardea character show ${slug}`,
+      next: `cardea character show ${slug ?? id}`,
     };
   },
 };
 
-const removeInput = z.strictObject({ slug: slugField });
+const removeInput = z.strictObject(characterRefFields);
 const removeOutput = z.strictObject({
-  receptionist: z.string(),
+  receptionist: z.string().nullable(),
+  character: z.string().nullable(),
   removed: z.boolean(),
   next: z.string(),
 });
 
-/** Removes the installed character from a receptionist (D41: approval_required over API/MCP). */
+/**
+ * Removes a character from the library, refused while any assistant wears it and for the default one; or, by
+ * --slug, takes the character off that receptionist's own assistant (D41: approval_required over API/MCP).
+ */
 export const characterRemoveOperation: Operation<typeof removeInput, typeof removeOutput> = {
   name: 'character.remove',
-  description: 'Remove the installed character from a receptionist. Requires terminal confirmation or approval.',
+  description:
+    "Remove a character from the library by its id; refused while any assistant wears it (naming them) and for the default character. With --slug <receptionist>, take the character off that receptionist's own assistant instead; the library keeps it. Requires terminal confirmation or approval.",
   input: removeInput,
   output: removeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -263,20 +333,44 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug }) => `Remove the installed character from ${slug}.`,
+    describe: ({ id, slug }) =>
+      id === undefined
+        ? `Remove the installed character from ${slug}.`
+        : `Remove character ${id} from the library.`,
     scriptable: false,
   },
-  async handler(ctx, { slug }) {
-    const { removed } = removeInstalledCharacter(ctx.home, slug);
+  async handler(ctx, { id, slug }) {
+    const ref = characterRef(ctx.home, { id, slug });
+    if (ref.receptionist !== null) {
+      const { removed } = removeInstalledCharacter(ctx.home, ref.receptionist);
+      return {
+        receptionist: ref.receptionist,
+        character: ref.id,
+        removed,
+        next: `cardea settings show ${ref.receptionist}`,
+      };
+    }
+    const character = id as string;
+    if (character === DEFAULT_CHARACTER_ID) {
+      throw new OperationError('The default character cannot be removed.');
+    }
+    const wearers = await wearersOf(ctx.home, character);
+    if (wearers.length > 0) {
+      throw new OperationError(
+        `Character ${character} is worn by ${wearers.join(', ')}; give ${wearers.length === 1 ? 'that assistant' : 'those assistants'} another character first.`,
+      );
+    }
     return {
-      receptionist: slug,
-      removed,
-      next: `cardea settings show ${slug}`,
+      receptionist: null,
+      character,
+      removed: deleteFromLibrary(ctx.home, character),
+      next: 'cardea character list',
     };
   },
 };
 
 export const CHARACTER_OPERATIONS = [
+  characterListOperation,
   characterGalleryOperation,
   characterPlaceOperation,
   characterRefreshOperation,
