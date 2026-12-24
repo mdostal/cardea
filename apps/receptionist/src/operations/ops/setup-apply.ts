@@ -145,6 +145,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
   }
   add('chattiness', document.chattiness, true);
   add('knowledge.levels', document.knowledge?.levels, true);
+  if (plan.role.allowed.length) add('role.allowed', plan.role.allowed, true);
   if (plan.role.assistant !== data.slug) add('role.assistant', plan.role.assistant, true);
   add('character', plan.characterImport, true);
   for (const secret of plan.secrets) if (!names.includes(secret.field)) add(secret.field, 'copy from wizard key', true);

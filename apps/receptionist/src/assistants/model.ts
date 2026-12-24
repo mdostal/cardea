@@ -112,7 +112,7 @@ export const ROLE_TEMPLATES = Object.freeze([
     title: 'General screener',
     audience: 'outside',
     knowledge: 'base',
-    about: 'Screens people outside with the base information only.',
+    about: 'Screens callers using only this receptionist’s own records.',
   },
   {
     id: 'sales',

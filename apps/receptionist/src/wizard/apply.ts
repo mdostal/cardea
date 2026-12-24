@@ -723,8 +723,8 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
   // pairing, so nothing is written for it. Any other pairing is written before the receptionist is marked ready,
   // and one that puts an assistant on both sides of the wall is taken only from a person at the prompt (D41).
   const role = planned.role;
-  const pairing = { role: slug, audience: role.audience, defaultAssistant: role.assistant, allowed: [] };
-  const writesRole = role.audience !== 'outside' || role.assistant !== slug;
+  const pairing = { role: slug, audience: role.audience, defaultAssistant: role.assistant, allowed: role.allowed };
+  const writesRole = role.audience !== 'outside' || role.assistant !== slug || role.allowed.length > 0;
   if (writesRole) {
     const crossings = wallCrossings({ ...pairing, derived: false }, onFile.pairings);
     if (crossings.length > 0 && !(ctx.by.via === 'cli' && ctx.by.confirmedVia === 'prompt')) {

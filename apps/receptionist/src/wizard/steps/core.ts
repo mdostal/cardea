@@ -4,7 +4,7 @@
 import type { Answers } from '@cardea/conversation';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
-import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
+import { brandField, slugField } from '../../operations/ops/fields.js';
 import { isCarrierKey } from '../../phone/carrier-keys.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
@@ -229,15 +229,7 @@ export const SHORT_NAME_HELP =
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
   title: 'Your receptionist',
-  // The name callers hear comes first; the short name for commands (the slug) follows it, filled in
-  // from that name (persona simulation, PANT-2702 f03: "slug" stopped two personas in three, then
-  // turning the name into lowercase with dashes did; PANT-2741).
-  help: [
-    'First the name callers hear, usually your business name.',
-    'Then a short name for commands and folders, filled in from the name (for "Example Tax Desk", example-tax-desk); you can change it.',
-    'Last, if you like, one line on what the receptionist is for: a note kept with it so you can tell your',
-    'receptionists apart. Callers do not hear it.',
-  ].join('\n'),
+  help: 'Give your assistant a name, such as Robin. Cardea suggests a short name for commands and folders. You can change it.',
   fields: [
     { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
     {
@@ -248,14 +240,12 @@ export const IDENTITY_STEP: CoreWizardStep = {
       help: SHORT_NAME_HELP,
       suggestedFrom: BRAND_KEY,
     },
-    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
   check(answers) {
     const problems = [
       [SLUG_KEY, firstIssue(slugField.safeParse(answers[SLUG_KEY]))],
       [BRAND_KEY, firstIssue(brandField.safeParse(answers[BRAND_KEY]))],
-      [BLURB_KEY, firstIssue(blurbField.safeParse(answers[BLURB_KEY]))],
     ].flatMap(([key, problem]) => (problem === undefined ? [] : [`${key}: ${problem}`]));
     return problems.length === 0 ? undefined : problems.join('; ');
   },
@@ -281,7 +271,7 @@ export function identityStep(answers: Answers, taken: readonly string[] = []): C
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
   title: 'What kind of receptionist',
-  help: 'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
+  help: 'Choose the tasks your assistant handles. You can try it before you turn on replies.',
   fields: [
     {
       name: TYPE_KEY,

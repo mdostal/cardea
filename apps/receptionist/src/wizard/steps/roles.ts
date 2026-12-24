@@ -17,6 +17,7 @@ import {
   wallWarning,
 } from '../../assistants/model.js';
 import { defaults as DEFAULT_LEVELS, isOutsideLevel } from '../../knowledge/catalogue.js';
+import { blurbField } from '../../operations/ops/fields.js';
 import { parseSlug } from '../../store/slug.js';
 import type { CoreWizardStep } from '../plan.js';
 
@@ -90,10 +91,7 @@ export function assistantStep(): CoreWizardStep {
   return {
     id: 'assistant',
     title: 'Assistants',
-    help: [
-      'An assistant is who answers: the name callers hear and a manner. A role is what is answered: the audience, the knowledge and the rules.',
-      'One each keeps every role locked to its own assistant. One for all roles lets the same assistant answer each role you set up; the walls between roles stay where they are.',
-    ].join('\n'),
+    help: 'Give this job its own assistant or share one across jobs. Run setup again to add another job. Each job keeps its own rules and memory.',
     fields: [
       {
         name: ASSISTANT_MODE_KEY,
@@ -103,8 +101,12 @@ export function assistantStep(): CoreWizardStep {
         choices: [...ASSISTANT_MODES],
         default: DEFAULT_ASSISTANT_MODE,
         options: [
-          { value: 'each', label: 'One each', about: 'Each role is locked to its own assistant.' },
-          { value: 'shared', label: 'One for all roles', about: 'One assistant holds every role you set up.' },
+          { value: 'each', label: 'One each', about: 'Use a separate assistant for each job.' },
+          {
+            value: 'shared',
+            label: 'One for all roles',
+            about: 'Create a shared assistant or reuse one you named earlier.',
+          },
         ],
       },
     ],
@@ -116,8 +118,8 @@ export function sharedAssistantStep(answers: Answers, onFile?: RolesOnFile): Cor
   const suggested = suggestedShared(answers, onFile);
   return {
     id: 'assistant.shared',
-    title: 'The assistant for all roles',
-    help: 'Name an assistant you already have to give it this role too, or a new short name to add one.',
+    title: 'Your shared assistant',
+    help: 'Use an existing short name or choose a new one. Use lowercase letters, numbers and dashes.',
     fields: [
       {
         name: ASSISTANT_SLUG_KEY,
@@ -147,7 +149,7 @@ export function roleStep(): CoreWizardStep {
   return {
     id: 'role',
     title: 'Role',
-    help: 'What this receptionist answers. Each role is a receptionist with its own audience, knowledge, rules and memory.',
+    help: 'Choose who the assistant helps and what it does for them.',
     fields: [
       {
         name: ROLE_TEMPLATE_KEY,
@@ -158,7 +160,15 @@ export function roleStep(): CoreWizardStep {
         default: DEFAULT_ROLE_TEMPLATE,
         options: ROLE_TEMPLATES.map((t) => ({ value: t.id, label: t.title, about: t.about })),
       },
+      {
+        name: 'blurb',
+        label: 'Private note to tell this job apart (optional)',
+        kind: 'text',
+        required: false,
+        help: 'For example, “Evening calls for the studio”. Callers never hear this.',
+      },
     ],
+    check: (given) => (blurbField.safeParse(given.blurb).success ? undefined : 'Keep the note to 280 characters.'),
   };
 }
 
@@ -180,27 +190,43 @@ export function pairingStep(answers: Answers, onFile?: RolesOnFile): CoreWizardS
   const choices = pairingChoices(answers, onFile);
   return {
     id: 'pairing',
-    title: 'Which assistant holds this role',
+    title: 'Who can do this job?',
     help: sharesAssistant(answers)
-      ? 'The assistant for all roles holds this one too, unless you choose another.'
-      : 'One each: this role is locked to its own assistant.',
+      ? 'Pick who answers by default. Tick anyone else who may cover this job.'
+      : 'Only this assistant can do this job.',
     fields: [
       {
         name: ROLE_ASSISTANT_KEY,
-        label: 'Assistant for this role',
+        label: 'Who answers by default?',
         kind: 'choice',
         required: true,
         choices,
         ...(choices[0] === undefined ? {} : { default: choices[0] }),
-        // One each leaves one choice, the role's own: it is taken without asking and shown on the review.
-        ...(choices.length === 1 ? { silent: true } : {}),
         options: choices.map((slug) => ({
           value: slug,
-          label: slug === ownSlug(answers) ? `${slug} (its own)` : slug,
+          label: assistantLabel(slug, answers, onFile),
         })),
       },
+      ...(choices.length > 1 ? choices : []).map((slug) => ({
+        name: 'role.allow.' + slug,
+        label: 'Allow ' + assistantLabel(slug, answers, onFile) + ' as a backup',
+        kind: 'boolean' as const,
+        display: 'checkbox' as const,
+        required: true,
+        default: false,
+      })),
     ],
   };
+}
+
+function assistantLabel(slug: string, answers: Answers, onFile?: RolesOnFile) {
+  const name =
+    slug === ownSlug(answers)
+      ? answers.brand
+      : slug === answers[ASSISTANT_SLUG_KEY]
+        ? answers[ASSISTANT_NAME_KEY]
+        : onFile?.assistants.find((a) => a.slug === slug)?.name;
+  return name ? `${name} (${slug})` : slug;
 }
 
 /** The knowledge levels an answer grants: `base` keeps the owner default (undefined), `none` grants none. */
@@ -230,29 +256,44 @@ function internalLevels(levels: readonly string[]): string[] {
   });
 }
 
+const descriptions: Record<string, [string, string]> = {
+  public: ['Public information', 'Facts anyone may hear, such as opening hours.'],
+  role: ['Contact records', 'Use details about a verified contact to guide decisions.'],
+  receptionist: ['Internal guidance', 'Use team notes to make decisions without quoting them.'],
+  private: ['Private notes', 'Use confidential information for the team only.'],
+};
+
+function knowledgeAnswer(answers: Answers) {
+  if (answers[ROLE_KNOWLEDGE_KEY] !== undefined) return answers[ROLE_KNOWLEDGE_KEY];
+  const start = startingKnowledge(answers);
+  const selected = DEFAULT_LEVELS.filter(({ id }) => answers['knowledge.' + id] ?? start.split(',').includes(id));
+  return selected.map((l) => l.id).join(',') || (start === BASE_KNOWLEDGE ? start : 'none');
+}
+
 export function knowledgeStep(answers: Answers): CoreWizardStep {
   const template = templateOf(answers);
+  const start = startingKnowledge(answers);
   return {
     id: 'knowledge',
     title: 'What this role knows',
-    help: [
-      `Knowledge levels: ${DEFAULT_LEVELS.map((level) => level.id).join(', ')}.`,
-      `${BASE_KNOWLEDGE} reads only this receptionist's own entries; none reads no shared level.`,
-      template.audience === 'outside'
-        ? 'A role for people outside reads only public levels.'
-        : 'A role for the team may read levels that must not leave.',
-    ].join(' '),
-    fields: [
-      {
-        name: ROLE_KNOWLEDGE_KEY,
-        label: 'Knowledge levels it reads',
-        kind: 'text',
-        required: true,
-        default: startingKnowledge(answers),
-      },
-    ],
+    help:
+      start === BASE_KNOWLEDGE
+        ? 'Leave all boxes empty to use only this assistant’s own records.'
+        : 'Tick the information this job needs. Leave all boxes empty to share nothing.',
+    fields:
+      answers[ROLE_KNOWLEDGE_KEY] !== undefined
+        ? [{ name: ROLE_KNOWLEDGE_KEY, label: 'Saved knowledge choices', kind: 'text', required: true, silent: true }]
+        : DEFAULT_LEVELS.filter((l) => template.audience === 'inside' || isOutsideLevel(l)).map(({ id }) => ({
+            name: 'knowledge.' + id,
+            label: descriptions[id]?.[0] ?? id,
+            help: descriptions[id]?.[1] ?? '',
+            kind: 'boolean',
+            display: 'checkbox',
+            required: true,
+            default: start.split(',').includes(id),
+          })),
     check(given) {
-      const knowledge = knowledgeOf(given[ROLE_KNOWLEDGE_KEY]);
+      const knowledge = knowledgeOf(knowledgeAnswer(given));
       if (!knowledge.ok) return knowledge.reason;
       const internal = templateOf(given).audience === 'outside' ? internalLevels(knowledge.levels ?? []) : [];
       return internal.length === 0
@@ -268,9 +309,10 @@ export interface RoleChoice {
   audience: RoleAudience;
   /** The assistant that holds the role; its own slug under "one each". */
   assistant: string;
+  allowed: string[];
   /** The grants, or undefined to keep the owner default. */
   knowledge: string[] | undefined;
-  /** The assistant for all roles, written before the pairing when it is not stored yet or its name changed. */
+  /** Your shared assistant, written before the pairing when it is not stored yet or its name changed. */
   shared?: { slug: string; name: string };
 }
 
@@ -281,11 +323,16 @@ export function readsInside(choice: Pick<RoleChoice, 'audience' | 'knowledge'>):
 
 export function roleChoiceOf(answers: Answers): RoleChoice {
   const template = templateOf(answers);
-  const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY] ?? startingKnowledge(answers));
+  const knowledge = knowledgeOf(knowledgeAnswer(answers));
   const shared = sharesAssistant(answers);
   const assistant =
     shared && typeof answers[ROLE_ASSISTANT_KEY] === 'string' ? answers[ROLE_ASSISTANT_KEY] : ownSlug(answers);
+  const allowed = Object.keys(answers)
+    .filter((key) => key.startsWith('role.allow.') && answers[key] === true)
+    .map((key) => key.slice('role.allow.'.length))
+    .filter((slug) => slug !== assistant);
   return {
+    allowed,
     template: template.id,
     audience: template.audience,
     assistant,
@@ -293,7 +340,7 @@ export function roleChoiceOf(answers: Answers): RoleChoice {
     ...(shared &&
     typeof answers[ASSISTANT_SLUG_KEY] === 'string' &&
     typeof answers[ASSISTANT_NAME_KEY] === 'string' &&
-    assistant === answers[ASSISTANT_SLUG_KEY]
+    (assistant === answers[ASSISTANT_SLUG_KEY] || allowed.includes(answers[ASSISTANT_SLUG_KEY]))
       ? { shared: { slug: answers[ASSISTANT_SLUG_KEY], name: answers[ASSISTANT_NAME_KEY].trim() } }
       : {}),
   };
@@ -302,7 +349,12 @@ export function roleChoiceOf(answers: Answers): RoleChoice {
 /** The pairing the answers write for this role. */
 export function pairingOf(answers: Answers): Omit<RolePairing, 'derived'> {
   const choice = roleChoiceOf(answers);
-  return { role: ownSlug(answers), audience: choice.audience, defaultAssistant: choice.assistant, allowed: [] };
+  return {
+    role: ownSlug(answers),
+    audience: choice.audience,
+    defaultAssistant: choice.assistant,
+    allowed: choice.allowed,
+  };
 }
 
 /** The assistants this role's pairing would put on both sides of the wall, given what is stored. */

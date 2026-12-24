@@ -39,7 +39,7 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
     if (!soundIsDefault(given) || !contextAsksAreEmpty(given)) return true;
     const role = roleChoiceOf(given);
     if (readsInside(role)) return true;
-    if (role.assistant === given.slug || check === undefined) return false;
+    if ((role.assistant === given.slug && role.allowed.length === 0) || check === undefined) return false;
     return roleWallCrossings(given, (await readAssistantsIfAny(check.home)).pairings).length > 0;
   },
   approvalRequiredWhenLabel:
