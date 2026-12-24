@@ -26,6 +26,7 @@ const MODEL_ONLY: Record<string, string | boolean> = {
   brand: 'Example Studio',
   slug: 'studio',
   type: 'full',
+  'model.skip': false,
   'phone.skip': true,
   'where.skip': true,
   'integrations.skip': true,
