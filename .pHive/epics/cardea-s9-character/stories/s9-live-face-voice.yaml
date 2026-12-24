@@ -1,0 +1,32 @@
+id: s9-live-face-voice
+epic: cardea-s9-character
+title: "Live face reads mouth shapes from the voice it plays, blends expressions and blinks at phrase ends"
+status: done
+ticket: PANT-3422
+proof:
+- apps/receptionist/test/character/live-face-voice.test.ts
+- apps/receptionist/test/character/live-face.test.ts
+- apps/receptionist/test/adapters/meet-browser-camera.test.ts
+depends_on:
+- s9-live-face
+description: |
+  Shipped as PANT-3422 (pull request #546) without a story file; written after the fact by
+  PANT-3419 so that story-status and docs-check pass on `dev` again, and so the record names the
+  ticket and the tests that prove it. The live face (`apps/receptionist/src/character/live-face/`)
+  now estimates the five VRM mouth shapes (aa, ih, ou, ee, oh) plus closed from the PCM being
+  played, 30 times a second, and eases between them. It works from the audio, not the text, so it
+  fits every voice adapter and language. Timed phonemes may be used when an adapter gives them,
+  but they are never required. Silence closes the lips within 80 ms. Expression changes blend over
+  200 to 400 ms. Brows and head react a little to stress in the voice. Gaze and blinks come at
+  natural times, deterministic with a seed. ARKit, OpenXR, VRoid/VRChat and VRM 0.x/1.0 names are
+  bound. The per-frame cost is in docs/research/live-face.md.
+acceptance_criteria:
+- "Synthetic vowels pick their own mouth shape, and silence closes within 80 ms. Test: apps/receptionist/test/character/live-face-voice.test.ts"
+- "Breath or noise between words does not make the mouth chatter. Test: apps/receptionist/test/character/live-face-voice.test.ts"
+- "An expression change blends over 200 to 400 ms, and speech keeps a trace of the expression. Test: apps/receptionist/test/character/live-face-voice.test.ts"
+- "A recorded sequence gives the same poses with the same seed, and blinks or gaze shifts come more often at a phrase end. Test: apps/receptionist/test/character/live-face-voice.test.ts"
+- "ARKit, OpenXR, VRoid/VRChat and VRM 0.x/1.0 names are bound, and a jaw-only model stays on jawOpen. Test: apps/receptionist/test/character/live-face-voice.test.ts"
+- "The existing live-face and headless meeting-camera tests still pass. Tests: apps/receptionist/test/character/live-face.test.ts, apps/receptionist/test/adapters/meet-browser-camera.test.ts"
+references:
+- docs/research/live-face.md
+- docs/meetings.md
