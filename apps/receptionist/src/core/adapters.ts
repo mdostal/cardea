@@ -13,6 +13,7 @@ import {
   type LlmAdapter,
   type MemoryCapability,
   type Registry,
+  type ResolveResult,
   type Resolver,
   type ResolverChoice,
   type Scope,
@@ -257,6 +258,11 @@ export interface HomeRuntime {
   memory(slug: string): MemoryCapability;
   /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
   readonly choose: ChooseAdapter;
+  /**
+   * The speech voice of one call (PANT-3386): with `assistant`, the voice of the assistant a mixed role picked
+   * for this call when it is not the role's default; otherwise the receptionist's own `tts`.
+   */
+  speech(slug: string, assistant?: string): Promise<ResolveResult>;
   /** Disposes one receptionist's adapters and closes its file; no other receptionist is touched (D10). */
   release(slug: Slug): Promise<void>;
   close(): Promise<void>;

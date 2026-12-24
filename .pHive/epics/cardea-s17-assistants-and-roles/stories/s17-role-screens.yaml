@@ -1,0 +1,16 @@
+ticket: PANT-3388
+status: done
+title: The operator sets a role's assistants and compares them in the browser
+plan:
+  - Add a Roles screen that ticks a role's assistants, chooses one or a mix, sets weights and keeps the same assistant for a returning caller.
+  - Add a comparison screen built on assistants.compare.
+  - Allow both operations in the browser session; a role change made there is always a pending approval.
+acceptance:
+  - A weighted mix sent from the browser becomes a pending approval and changes nothing until it is approved.
+  - A change that puts an assistant on both sides of the wall shows the warning before it is sent.
+  - The comparison shows calls, mix, score, outcomes, length, hang-ups and the verdict for each assistant.
+  - A token limited to some receptionists sees and asks for only its own roles.
+proof:
+  - apps/operator-ui/test/screens/roles.test.tsx
+  - apps/receptionist/test/assistants/assistants.test.ts
+  - apps/receptionist/test/live/browser-session.test.ts

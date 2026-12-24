@@ -51,9 +51,13 @@ export interface HostEventMeta {
   session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
   /**
    * The line the caller hears before saying anything, given the host's own; `undefined` when the
-   * channel says none. Without it, no opening line is published.
+   * channel says none. Without it, no opening line is published. `contact` is the caller the line is for.
    */
-  opening?(line: string, mode: 'screen' | 'message_only'): string | undefined | Promise<string | undefined>;
+  opening?(
+    line: string,
+    mode: 'screen' | 'message_only',
+    contact?: ContactRef,
+  ): string | undefined | Promise<string | undefined>;
   /** What to publish of a turn in place of its own text: the keys of a pairing code, covered. */
   covered?(sessionId: string, turn: Turn): string | undefined;
 }
@@ -308,7 +312,7 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
         untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
       });
       const line = conversation.openingLine;
-      const opening = line === undefined ? undefined : await meta.opening?.(line, mode);
+      const opening = line === undefined ? undefined : await meta.opening?.(line, mode, contact);
       // Turn 0: said before the caller's first turn.
       if (opening !== undefined) {
         emitSafely(bus, {
