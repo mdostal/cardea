@@ -18,6 +18,8 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
+import { CharacterFace } from '../face/CharacterFace';
+import { FACE_STATES } from '../face/states';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
 import { FlayrAccount } from './FlayrAccount';
@@ -185,7 +187,12 @@ function Overview() {
             const worn = a.character && characters?.find((c) => c.show.id === a.character);
             return (
               <article className="character-card stack" key={a.slug} aria-label={`Assistant ${a.slug}`}>
-                {worn && <Still slug={worn.slug} image={idleImage(worn.gallery)} />}
+                {worn &&
+                  (hasModel(worn.gallery) ? (
+                    <CharacterFace slug={worn.slug} state="idle" />
+                  ) : (
+                    <Still slug={worn.slug} image={idleImage(worn.gallery)} />
+                  ))}
                 <h3>{a.name ? <UntrustedText inline {...a.name} label="Name" /> : a.slug}</h3>
                 {a.meetingName && <UntrustedText inline {...a.meetingName} label="Meeting name" />}
                 <p className="muted">
@@ -523,10 +530,43 @@ function CharacterPage({ slug }: { slug: string }) {
         )}
       </header>
       {problem && <p className="muted">Could not load all of this character's details.</p>}
+      {hasModel(gallery) && <FacePreview slug={slug} />}
       {gallery && gallery.states.length > 0 && <Expressions slug={slug} gallery={gallery} />}
       {show?.data.installed && <Details slug={slug} show={show.data} untrusted={show.untrusted} wearers={wearers} />}
       <CharacterEditor slug={slug} />
       <CharacterVoices key={slug} slug={slug} own={wearers.flatMap((a) => (a.voice ? [a.voice] : []))} />
+    </section>
+  );
+}
+
+/** Whether the character has a 3D model, which the live face draws (PANT-3421). */
+function hasModel(gallery: Gallery | undefined): boolean {
+  return (gallery?.profile?.models.length ?? 0) > 0;
+}
+
+const FACE_STATE_LABELS: Readonly<Record<string, string>> = { confused: 'not sure' };
+
+/** The live face from the character's own model, with one button per conversation state. */
+function FacePreview({ slug }: { slug: string }) {
+  const [state, setState] = useState<string>('idle');
+  return (
+    <section className="stack face-preview" aria-label="Live face">
+      <h2>Live face</h2>
+      <p className="muted">Drawn from the character's own 3D model, as Talk and the live view show it.</p>
+      <CharacterFace slug={slug} state={state} />
+      <fieldset className="face-states">
+        <legend className="visually-hidden">State</legend>
+        {FACE_STATES.map((name) => (
+          <Button
+            key={name}
+            variant={name === state ? 'primary' : 'secondary'}
+            aria-pressed={name === state}
+            onClick={() => setState(name)}
+          >
+            {FACE_STATE_LABELS[name] ?? name}
+          </Button>
+        ))}
+      </fieldset>
     </section>
   );
 }

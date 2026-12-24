@@ -2,7 +2,7 @@
 // to its address; the signed-in token goes only in the first message; microphone audio is sent as
 // 16 kHz PCM after the session starts; End tells the server and lets go of the microphone.
 import { afterEach, expect, it, vi } from 'vitest';
-import { startVoice, toPcm16, VOICE_PATH, type VoiceNotice, voiceSocketUrl } from '../src/talk/voice';
+import { levelOf, startVoice, toPcm16, VOICE_PATH, type VoiceNotice, voiceSocketUrl } from '../src/talk/voice';
 
 it('the socket address is the page origin and the voice path, wss on https', () => {
   expect(voiceSocketUrl({ protocol: 'https:', host: 'cardea.example:8443' })).toBe(
@@ -59,6 +59,7 @@ it('sends the token in the first message only, audio after the session, and End 
     close = async () => {};
     createMediaStreamSource = node;
     createGain = node;
+    createAnalyser = () => ({ connect: () => {}, fftSize: 2048, getFloatTimeDomainData: () => {} });
     createScriptProcessor() {
       const processor = {
         connect: () => {},
@@ -92,6 +93,8 @@ it('sends the token in the first message only, audio after the session, and End 
   const audio = socket.sent.slice(1) as ArrayBuffer[];
   expect(audio).toHaveLength(3);
   expect(audio.every((b) => b.byteLength === 640)).toBe(true);
+  // Nothing of the assistant is playing yet, so the face's mouth is still.
+  expect(handle.level()).toBe(0);
 
   handle.end();
   expect(JSON.parse(socket.sent.at(-1) as string)).toEqual({ t: 'end' });
@@ -113,4 +116,15 @@ it('a refused microphone says so and opens no socket', async () => {
   startVoice({ slug: 'studio', token: 't', onNotice: (n) => notices.push(n) });
   await vi.waitFor(() => expect(notices).toEqual([{ t: 'failed', why: 'microphone' }]));
   expect(FakeSocket.last).toBeUndefined();
+});
+
+// PANT-3421: the live face's mouth follows the loudness of the assistant's audio that is playing now.
+it('measures the loudness of what is playing, 0 when silent, capped at 1', () => {
+  const analyserOf = (value: number) => ({
+    fftSize: 4,
+    getFloatTimeDomainData: (into: Float32Array) => into.fill(value),
+  });
+  expect(levelOf(analyserOf(0), new Float32Array(4))).toBe(0);
+  expect(levelOf(analyserOf(0.1), new Float32Array(4))).toBeCloseTo(0.4, 5);
+  expect(levelOf(analyserOf(0.9), new Float32Array(4))).toBe(1);
 });

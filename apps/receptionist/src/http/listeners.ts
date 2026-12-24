@@ -38,6 +38,8 @@ export interface StartListenersOptions {
   recordings?: OperatorRouteMount;
   /** The live camera route (s20-camera-mirror), for the operator listener only. */
   liveMedia?: OperatorRouteMount;
+  /** The character model route (PANT-3421), for the operator listener only. */
+  characterModels?: OperatorRouteMount;
   control?: FastifyPluginAsync;
 }
 
@@ -78,6 +80,7 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     ...(opts.addressCheck === undefined ? {} : { addressCheck: opts.addressCheck }),
     ...(opts.recordings === undefined ? {} : { recordings: opts.recordings }),
     ...(opts.liveMedia === undefined ? {} : { liveMedia: opts.liveMedia }),
+    ...(opts.characterModels === undefined ? {} : { characterModels: opts.characterModels }),
   });
   if (config.public === undefined) {
     await operator.listen(config.operator);

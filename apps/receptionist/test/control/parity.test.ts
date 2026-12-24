@@ -12,6 +12,7 @@ import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import { CHARACTER_MODEL_ROUTE, characterModelMount } from '../../src/http/character-model.js';
 import { LIVE_CAMERA_ROUTE, LIVE_ROOM_ROUTE, LIVE_VOICE_ROUTE, liveMediaMount } from '../../src/http/live-media.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import { operationOf, operationsOf } from '../../src/operations/commander.js';
@@ -53,6 +54,8 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.voice',
   // s20-room-picture: the room picture is a route beside it, on no surface.
   'calls.live.room',
+  // PANT-3421: the character model is a route of the operator listener for the live face, on no surface.
+  'characters.model',
   'receptionist.release',
   'meetings.admit',
   'meetings.decline',
@@ -240,7 +243,7 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
   // S20 (s20-camera-mirror): the live camera is a route of the operator listener and no operation. It is
   // accepted because its exclusion is written down, on every surface, and for no other reason.
   it('the live camera, voice and room routes are no operations and have the written exclusion on every surface', async () => {
-    for (const name of ['calls.live.camera', 'calls.live.voice', 'calls.live.room']) {
+    for (const name of ['calls.live.camera', 'calls.live.voice', 'calls.live.room', 'characters.model']) {
       expect(operations.get(name)).toBeUndefined();
       expect(EXCLUSIONS.find((e) => e.name === name)).toMatchObject({ cli: false, api: false, mcp: false });
     }
@@ -255,20 +258,25 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
         services: {} as never,
       }),
       liveMedia: liveMediaMount({ media: { camera: () => undefined, room: () => undefined, voice: () => undefined } }),
+      characterModels: characterModelMount({ home: join(tmpdir(), 'cardea-parity-stub') as HomePath }),
     });
     try {
       await server.ready();
-      const media = operatorRoutes(server).filter((route) => route.url.startsWith('/api/live/'));
+      const media = operatorRoutes(server).filter(
+        (route) => route.url.startsWith('/api/live/') || route.url === CHARACTER_MODEL_ROUTE,
+      );
       // A new media route needs its own written exclusion and a line here.
       const excludedAs: Record<string, string> = {
         [LIVE_CAMERA_ROUTE]: 'calls.live.camera',
         [LIVE_ROOM_ROUTE]: 'calls.live.room',
         [LIVE_VOICE_ROUTE]: 'calls.live.voice',
+        [CHARACTER_MODEL_ROUTE]: 'characters.model',
       };
       expect(media).toEqual([
         { method: 'GET', url: LIVE_CAMERA_ROUTE },
         { method: 'GET', url: LIVE_ROOM_ROUTE },
         { method: 'GET', url: LIVE_VOICE_ROUTE },
+        { method: 'GET', url: CHARACTER_MODEL_ROUTE },
       ]);
       for (const route of media) {
         const name = excludedAs[route.url];

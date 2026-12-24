@@ -551,6 +551,28 @@ missing state, plain http, the stopped lines), and that the page sends what the 
 `test/talk-voice.test.ts` the voice module; `e2e/talk-voice.e2e.ts` a browser walk against the real
 service with a fake voice runtime: click, speak, hear, interrupt, end.
 
+## The character's live face
+
+A character with a 3D model (`models` in [character-format.md](character-format.md)) is drawn live by
+`src/face/CharacterFace.tsx` on Talk (large, beside the transcript), in the live view and on Characters (a
+preview with one button per state, and on each assistant's card). The model comes from
+`GET /api/v1/characters/:ref/model` on the operator listener, behind the session, as one self-contained GLB
+within 50 MiB; the page fetches nothing the file names. `three` and `@pixiv/three-vrm` load only then, as a
+chunk of their own (`LiveFace-*.js`) that the service worker does not precache. The face follows
+`character.state`; on Talk by voice the mouth follows the loudness of the audio playing, so it shuts when an
+interruption stops the audio.
+
+- No model: the still picture, unchanged.
+- Reduced motion: the expressions and the mouth only.
+- No WebGL, or fewer than 24 frames a second in two 2 s measurements in a row: the picture and a line
+  saying so. A model the listener refuses shows the picture with its own line.
+
+`test/face/` covers state to expression and the fallbacks. `npm run ui:e2e:face -w @cardea/operator-ui`
+(`e2e/live-face.e2e.ts`, after `npm run build`, also part of `ui:e2e:service`) builds a small VRM in the test
+(`e2e/vrm-bust.ts`), talks by voice on Talk in headless Chromium with software WebGL, counts the red
+mouth's pixels every 10 ms, and checks the mouth moves with the speech and is shut 150 ms after the audio
+stops on an interruption. `CARDEA_UI_E2E_SHOTS=<folder>` saves a laptop and a 390 px picture.
+
 ## Development against a running listener
 
 ```

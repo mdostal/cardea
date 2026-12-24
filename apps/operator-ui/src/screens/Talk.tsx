@@ -21,7 +21,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { CharacterPanel } from '../live/CharacterPanel';
+import { CharacterFace } from '../face/CharacterFace';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { reduceEvents, selectSession } from '../live/reduce';
 import { targetLabel, words } from '../live/text';
@@ -212,6 +212,9 @@ function TalkWith({ slug }: { slug: string | null }) {
     });
   }
 
+  // The loudness of the assistant's voice playing now: the face's mouth follows it and shuts when it stops.
+  const voiceLevel = () => voiceHandle.current?.level() ?? 0;
+
   function endVoice() {
     voiceHandle.current?.end();
   }
@@ -278,10 +281,12 @@ function TalkWith({ slug }: { slug: string | null }) {
             <div className="live" data-session={sessionId}>
               <div className="conversation-body">
                 {slug && (
-                  <CharacterPanel
+                  <CharacterFace
                     key={JSON.stringify([slug, sessionId])}
                     slug={slug}
                     state={view?.characterState ?? 'idle'}
+                    size="large"
+                    level={phase.kind === 'voice' ? voiceLevel : undefined}
                   />
                 )}
                 <LiveTranscript key={sessionId} lines={view?.lines ?? []} />

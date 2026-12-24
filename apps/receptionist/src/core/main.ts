@@ -87,6 +87,7 @@ import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../e
 import { askService } from '../home/ask-service.js';
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
+import { characterModelMount } from '../http/character-model.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { liveMediaMount } from '../http/live-media.js';
 import { createPublicServer } from '../http/public.js';
@@ -1047,6 +1048,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         events: streams,
         addressCheck: addressCheckMount(home),
         liveMedia: liveMediaMount({ media }),
+        characterModels: characterModelMount({ home }),
         ...(services.recordingPlayback === undefined
           ? {}
           : { recordings: recordingPlaybackMount({ home, play: services.recordingPlayback }) }),

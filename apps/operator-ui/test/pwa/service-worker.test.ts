@@ -21,11 +21,14 @@ describe('UI.88 service worker', () => {
     const urls = [...precache.matchAll(/url:"([^"]+)"/g)].map((match) => match[1] as string);
     expect(urls.length).toBeGreaterThan(0);
 
-    // Every entry is a file of the build, and every file of the build except the worker is an entry.
+    // Every entry is a file of the build, and every file of the build except the worker is an entry, but for
+    // the live face's chunk (three.js, PANT-3421), which loads only when a character has a 3D model.
     const files = listFiles(dist);
     const runtime = files.filter((file) => file === 'sw.js' || /^workbox-[\w-]+\.js$/.test(file));
     expect(runtime).toHaveLength(2);
-    expect([...urls].sort()).toEqual(files.filter((file) => !runtime.includes(file)).sort());
+    const face = files.filter((file) => /^assets\/LiveFace-[\w-]+\.js$/.test(file));
+    expect(face).toHaveLength(1);
+    expect([...urls].sort()).toEqual(files.filter((file) => !runtime.includes(file) && !face.includes(file)).sort());
     for (const url of urls) {
       expect(url).not.toMatch(/^(\/|[a-z]+:)/i);
       expect(url).not.toMatch(/api/i);
