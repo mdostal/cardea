@@ -60,6 +60,18 @@ function setup(options: { models: boolean; model?: () => ArrayBuffer }) {
   return { services: fakeServices({ client }), models };
 }
 
+function Harness({ level }: { level: () => number }) {
+  const [state, setState] = useState('listening');
+  return (
+    <>
+      <button type="button" onClick={() => setState('confused')}>
+        next
+      </button>
+      <CharacterFace slug="front-desk" state={state} size="large" level={level} />
+    </>
+  );
+}
+
 it('a character without a model shows the picture and asks for no model', async () => {
   const { services, models } = setup({ models: false });
   renderScreen(<CharacterFace slug="front-desk" state="speaking" />, { services });
@@ -74,18 +86,7 @@ it('a character with a model draws it live and follows the state', async () => {
   const bytes = new ArrayBuffer(4);
   const { services, models } = setup({ models: true, model: () => bytes });
   const level = () => 0.5;
-  function Harness() {
-    const [state, setState] = useState('listening');
-    return (
-      <>
-        <button type="button" onClick={() => setState('confused')}>
-          next
-        </button>
-        <CharacterFace slug="front-desk" state={state} size="large" level={level} />
-      </>
-    );
-  }
-  renderScreen(<Harness />, { services });
+  renderScreen(<Harness level={level} />, { services });
   await screen.findByRole('img', { name: 'Character, listening' });
   expect(models).toEqual(['front-desk']);
   expect(drawn.at(-1)?.model).toBe(bytes);
