@@ -11,7 +11,7 @@ import { flayrBaseUrl, flayrLinked, readFlayrKey } from '../../character/flayr-a
 import { unlinkFlayr } from '../../character/flayr-link.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
-import { OperationError } from '../registry.js';
+import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 
 export const FLAYR_NOT_LINKED = 'No Flayr account is linked. Link it: cardea character flayr link';
@@ -19,21 +19,24 @@ export const FLAYR_NOT_LINKED = 'No Flayr account is linked. Link it: cardea cha
 /** The install's Flayr key and address, or the plain refusal when no account is linked. */
 export async function linkedFlayr(home: HomePath): Promise<{ key: Secret; base: string }> {
   const key = await readFlayrKey(home);
-  if (!key) throw new OperationError(FLAYR_NOT_LINKED);
+  if (!key) throw new RefusedOperationError(FLAYR_NOT_LINKED);
   return { key: Secret.of(key), base: await flayrBaseUrl(home) };
 }
 
 /**
  * Runs one Flayr read and says plainly why it failed. A 402 or 429 (no export quota) gets its own sentence and
- * is not asked again. The adapter's messages are fixed text, never Flayr's own words.
+ * is not asked again. The adapter's messages are fixed text, never Flayr's own words, so they reach API and
+ * browser callers as a refusal; anything else (a file or network error) stays a plain failure.
  */
 export async function fromFlayr<T>(read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (error) {
     if (error instanceof OperationError) throw error;
-    if (error instanceof FlayrCannotExportError) throw new OperationError(error.message);
-    throw new OperationError(error instanceof Error ? error.message : 'Flayr read failed.');
+    if (error instanceof FlayrCannotExportError) throw new RefusedOperationError(error.message);
+    if (error instanceof Error && /^(?:Invalid )?Flayr\b/.test(error.message))
+      throw new RefusedOperationError(error.message);
+    throw new OperationError('Flayr read failed.');
   }
 }
 
