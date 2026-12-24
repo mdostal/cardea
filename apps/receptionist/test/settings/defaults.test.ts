@@ -9,8 +9,14 @@ describe('R0.15 settings: defaults (B5.1)', () => {
     const h = await settingsHome();
     await h.add('everything', 'full');
     await h.add('team', 'internal-call-centre');
+    await h.add('screener', 'cautious-screener');
 
-    const expected = { studio: 'incoming-calls', everything: 'full', team: 'internal-call-centre' } as const;
+    const expected = {
+      studio: 'incoming-calls',
+      everything: 'full',
+      team: 'internal-call-centre',
+      screener: 'cautious-screener',
+    } as const;
     expect(Object.values(expected).sort()).toEqual([...TYPE_IDS].sort());
     for (const [name, type] of Object.entries(expected)) {
       const { document, revision } = await h.stored(name);

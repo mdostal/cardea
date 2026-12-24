@@ -91,7 +91,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
     expect(level.code).toBe(1);
     expect(level.err).toBe('error: level must be basic or responding\n');
     expect((await h.run(['settings', 'set', 'studio', 'type', 'nonsense'])).err).toBe(
-      'error: type must be incoming-calls, full, internal-call-centre\n',
+      'error: type must be incoming-calls, full, internal-call-centre, cautious-screener\n',
     );
     expect((await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'maybe'])).err).toBe(
       'error: response_rules.may_respond must be true or false\n',
