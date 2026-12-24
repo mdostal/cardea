@@ -18,7 +18,7 @@ describe('settings.show names the booking choice', () => {
         { setting: 'level', value: 'screening' },
         { setting: 'booking.mode', value: 'hold' },
       ]),
-      { slug: 'front-desk' },
+      { slug: 'front-desk' as never },
     );
     expect(out.booking_choice).toEqual({ setting: 'booking.mode', value: 'hold' });
     expect(settingsShowOperation.output.parse(out)).toEqual(out);
@@ -26,7 +26,7 @@ describe('settings.show names the booking choice', () => {
 
   it('leaves it out when there is no booking setting', async () => {
     const out = await settingsShowOperation.handler(ctxWith([{ setting: 'level', value: 'screening' }]), {
-      slug: 'front-desk',
+      slug: 'front-desk' as never,
     });
     expect(out).not.toHaveProperty('booking_choice');
   });
