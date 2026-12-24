@@ -26,6 +26,8 @@ import { browserScreen, loadPersonas } from './run.mjs';
 const recordings = JSON.parse(readFileSync(new URL('./answers.json', import.meta.url)));
 function reader(saved, registry) {
   const unused = new Set(Object.keys(saved));
+  // The roles say what a receptionist is for now (PANT-3395), so nobody is asked for this line.
+  unused.delete('blurb');
   const ids = registry.capabilities.flatMap((cap) => registry.byCapability(cap).map((a) => a.id));
   return {
     answer(field) {
@@ -38,6 +40,8 @@ function reader(saved, registry) {
       unused.delete(field.name);
       // The recordings are older than the assistants page (PANT-3395), which asks for a name first.
       if (/^assistant\.\d+\.name$/.test(field.name) && saved[field.name] === undefined) return 'Robin';
+      // They set the phone and the rest up before talking to it, which is now a choice of its own.
+      if (field.name === 'talk.first' && saved[field.name] === undefined) return false;
       // They kept the hosted default without a word before choosing a model of their own.
       if (field.name === 'where.models' && saved['adapters.llm'] !== undefined && saved[field.name] === undefined)
         return saved['adapters.llm'] === 'llm.openai-compatible' ? 'local' : 'hosted';

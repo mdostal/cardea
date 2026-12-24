@@ -69,27 +69,47 @@ export const SETUP_LIMITS: Readonly<ConversationLimits> = Object.freeze({
 
 const ChangeSchema = z.strictObject({
   what: z.enum(['company', 'assistant', 'role']),
-  id: z.string().max(80),
-  name: z.string().max(200),
-  manner: z.string().max(1000),
-  character: z.string().max(2000),
-  kind: z.enum(['', ...ROLE_KINDS]),
-  job: z.string().max(1000),
-  assistants: z.array(z.string().max(200)).max(16),
+  id: z.string(),
+  name: z.string(),
+  manner: z.string(),
+  character: z.string(),
+  // Not an empty string: a provider may refuse a schema with an empty choice in it.
+  kind: z.enum(['unknown', ...ROLE_KINDS]),
+  job: z.string(),
+  assistants: z.array(z.string()),
   sure: z.boolean(),
 });
 
-/** What the model answers each turn. */
+/**
+ * What the model answers each turn. It carries no lengths: Google refuses a schema with limits on nested lists
+ * ("too many states for serving"), so `within` holds the answer to them afterwards.
+ */
 export const SetupDecisionSchema = z.strictObject({
-  changes: z.array(ChangeSchema).max(24),
-  drop: z.array(z.string().max(80)).max(16),
+  changes: z.array(ChangeSchema),
+  drop: z.array(z.string()),
   asks: z.enum(['none', ...GAPS]),
   answers: z.boolean(),
   pause: z.boolean(),
   just_do_it: z.boolean(),
-  say: z.string().max(2000),
+  say: z.string(),
 });
 export type SetupDecision = z.infer<typeof SetupDecisionSchema>;
+
+/** The answer cut to what a turn may hold. */
+export const within = (given: SetupDecision): SetupDecision => ({
+  ...given,
+  changes: given.changes.slice(0, 24).map((one) => ({
+    ...one,
+    id: one.id.slice(0, 80),
+    name: one.name.slice(0, 200),
+    manner: one.manner.slice(0, 1000),
+    character: one.character.slice(0, 2000),
+    job: one.job.slice(0, 1000),
+    assistants: one.assistants.slice(0, 16).map((held) => held.slice(0, 200)),
+  })),
+  drop: given.drop.slice(0, 16).map((id) => id.slice(0, 80)),
+  say: given.say.slice(0, 2000),
+});
 
 const PAUSE =
   /\b(?:be right back|brb|right back|back in (?:a|one|two|five|ten|\d+) ?(?:min(?:ute)?s?|moments?|sec(?:ond)?s?|bit|few)?|(?:one|just a|give me a|hang on a|wait a|hold on a) (?:min(?:ute)?|moment|sec(?:ond)?)|hang on|hold on)\b/;
@@ -180,17 +200,17 @@ function applyChanges(draft: SetupDraft, given: SetupDecision, frozen: ReadonlyS
           .filter((held) =>
             draft.assistants.some((a) => a.id === held || a.name?.value.toLowerCase() === held.toLowerCase()),
           );
-        if (one.kind === '' && job === undefined && holders.length === 0) continue;
+        if (one.kind === 'unknown' && job === undefined && holders.length === 0) continue;
         // The same kind of role with no other job is the one already there, not a second one.
         const twin =
           id ??
-          (one.kind === ''
+          (one.kind === 'unknown'
             ? undefined
             : draft.roles.find((r) => r.kind?.value === one.kind && !job && !frozen.has(r.id))?.id);
         wanted = {
           what: 'role',
           ...(twin === undefined ? {} : { id: twin }),
-          ...(one.kind === '' ? {} : { kind: one.kind }),
+          ...(one.kind === 'unknown' ? {} : { kind: one.kind }),
           ...(job === undefined ? {} : { job }),
           ...(holders.length === 0 ? {} : { assistants: holders }),
         };
@@ -341,10 +361,11 @@ export function createSetupTurn(deps: SetupTurnDeps): SetupTurn {
           usage.outputTokens += answer.usage.outputTokens;
           const parsed = SetupDecisionSchema.safeParse(answer.value);
           if (!parsed.success) throw new LlmError('invalid_output', true, 'the setup answer had the wrong form');
+          const answered = within(parsed.data);
           // Decided on the draft as it is now, and again as it is stored: it may be edited by hand meanwhile.
-          const say = decide(await deps.read(), parsed.data, deps);
-          const pause = parsed.data.pause && parsed.data.changes.length === 0;
-          result = { commit: (draft) => void decide(draft, parsed.data, deps), pause };
+          const say = decide(await deps.read(), answered, deps);
+          const pause = answered.pause && answered.changes.length === 0;
+          result = { commit: (draft) => void decide(draft, answered, deps), pause };
           return as(say);
         } catch (error) {
           if (request.signal.aborted) throw error;

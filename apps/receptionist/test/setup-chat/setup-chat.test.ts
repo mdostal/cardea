@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { type LlmAdapter, LlmError, type LlmRequest, type LlmResponse, Secret } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { prepareInstance } from '../../src/core/init.js';
 import { createOperationContext } from '../../src/operations/context.js';
@@ -12,7 +13,13 @@ import { operations } from '../../src/operations/index.js';
 import { saveInstallModel } from '../../src/operations/interactive/setup-model.js';
 import { DEFAULT_NAME } from '../../src/setup-chat/draft.js';
 import { FAILED_LINES, GUESSED_LINE, READY_LINE, SETUP_SECRET_LINE } from '../../src/setup-chat/lines.js';
-import { claimsDone, type SetupDecision, stepsAway } from '../../src/setup-chat/session.js';
+import {
+  claimsDone,
+  type SetupDecision,
+  SetupDecisionSchema,
+  stepsAway,
+  within,
+} from '../../src/setup-chat/session.js';
 import { type FakeInstall, fakeInstall } from '../support/fake-providers.js';
 
 const KEY = 'SENTINEL-MODEL-KEY-0000000000000000';
@@ -29,7 +36,7 @@ const put = (what: Change['what'], id: string, more: Partial<Change> = {}): Chan
   name: '',
   manner: '',
   character: '',
-  kind: '',
+  kind: 'unknown',
   job: '',
   assistants: [],
   sure: true,
@@ -80,6 +87,23 @@ async function empty(withModel = true): Promise<{ h: FakeInstall; call(name: str
   return { h, call: (name, input = {}) => operations.invoke(ctx, `setup.chat.${name}`, input) };
 }
 const last = (out: Out): string => out.lines.at(-1).assistant;
+
+// A real Google model refused every turn over this, while the scripted model above took anything.
+it('asks the model in a form every provider takes, and holds the answer to its lengths afterwards', () => {
+  expect(JSON.stringify(z.toJSONSchema(SetupDecisionSchema))).not.toMatch(/"max(?:Items|Length)"|"enum":\[[^\]]*""/);
+  const long = 'x'.repeat(5000);
+  const cut = within({
+    changes: Array.from({ length: 99 }, () => put('role', long, { job: long, assistants: Array(99).fill(long) })),
+    drop: Array(99).fill(long),
+    asks: 'none',
+    answers: false,
+    pause: false,
+    just_do_it: false,
+    say: long,
+  });
+  expect([cut.changes.length, cut.changes[0]?.job.length, cut.changes[0]?.assistants.length]).toEqual([24, 1000, 16]);
+  expect([cut.drop.length, cut.drop[0]?.length, cut.say.length]).toEqual([16, 80, 2000]);
+});
 
 describe('the setup chat', () => {
   it('goes from the first words to a draft of two assistants and two roles, one question at a time', async () => {
