@@ -15,6 +15,7 @@ import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
+import { FlayrAccount } from './FlayrAccount';
 
 type Gallery = OperationOutput<'character.gallery'>;
 type Show = OperationOutput<'character.show'>;
@@ -196,6 +197,7 @@ function Overview() {
           })}
         </div>
       </section>
+      <FlayrAccount />
     </section>
   );
 }
