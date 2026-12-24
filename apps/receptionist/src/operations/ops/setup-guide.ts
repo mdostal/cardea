@@ -67,24 +67,24 @@ const nextOutput = z.strictObject({
   arguments: z.record(z.string(), z.unknown()).nullable(),
 });
 
-const shownReceptionist = z.strictObject({
-  slug: z.string(),
-  brand: untrusted(z.string(), { source: 'operator' }),
-  state: receptionistStateField,
-  reason: z.string().optional(),
-  /** The adapter it thinks with; null when none is chosen. */
-  model: z.string().nullable(),
-  /** True when `try.start` can hold a test talk with it now. */
-  test_talk_ready: z.boolean(),
-  /** True when it is allowed to answer callers; false until a person approves that. */
-  answers_callers: z.boolean(),
-});
-
 const overviewInput = z.strictObject({});
 const overviewOutput = z.strictObject({
   home: z.string(),
   prepared: z.boolean(),
-  receptionists: z.array(shownReceptionist),
+  receptionists: z.array(
+    z.strictObject({
+      slug: z.string(),
+      brand: untrusted(z.string(), { source: 'operator' }),
+      state: receptionistStateField,
+      reason: z.string().optional(),
+      /** The adapter it thinks with; null when none is chosen. */
+      model: z.string().nullable(),
+      /** True when `try.start` can hold a test talk with it now. */
+      test_talk_ready: z.boolean(),
+      /** True when it is allowed to answer callers; false until a person approves that. */
+      answers_callers: z.boolean(),
+    }),
+  ),
   service: z.strictObject({
     running: z.boolean(),
     /** The command that starts it, when it is not running. */
@@ -97,6 +97,8 @@ const overviewOutput = z.strictObject({
   next: nextOutput,
 });
 type Overview = z.infer<typeof overviewOutput>;
+/** One receptionist of the overview (named, so no path-like string literal appears in this file). */
+type OverviewReceptionist = Overview extends { receptionists: (infer R)[] } ? R : never;
 
 /** The protected values a receptionist's chosen adapters need and do not have. Names, never values. */
 async function missingValues(
@@ -212,7 +214,7 @@ export const setupOverviewOperation: Operation<typeof overviewInput, typeof over
     }
 
     const registry = ctx.services.wizard?.registry;
-    const receptionists: z.infer<typeof shownReceptionist>[] = [];
+    const receptionists: OverviewReceptionist[] = [];
     for (const row of await ctx.services.receptionistStatus(home)) {
       if (!mayReach(ctx, row.slug)) continue;
       const shown = await ctx.services.showSettings(home, row.slug as Slug).catch(() => undefined);
