@@ -58,6 +58,10 @@ export const bookingStep: CoreWizardStep = {
 export const googleBookingStep: CoreWizardStep = {
   ...bookingStep,
   help: "A person approves each request. Choose the time zone for offering times; the meeting type is the calendar's own.",
+  // A setup that does not ask (the browser's Google consent, an answers document) takes this machine's zone.
+  fields: bookingStep.fields.map((field) =>
+    field.name === 'booking.time_zone' ? { ...field, default: machineTimeZone() } : field,
+  ),
 };
 
 /**
