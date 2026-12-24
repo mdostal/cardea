@@ -196,12 +196,10 @@ export interface SetupRequest {
   secrets?: ReadonlyMap<string, Secret>;
   /**
    * True when the request came over the API or MCP, also once a person approved it: no key can come with it,
-   * so each one still needed is left for later, with the command a person gives it with (PANT-3396).
+   * so a key the install holds stands in, and any other is left for later with the command that gives it (PANT-3396).
    */
   keysLater?: boolean;
   by: SetupBy;
-  /** Keys this run cannot be given are left for later: a key the install holds stands in, and any other is listed. */
-  keysLater?: boolean;
 }
 
 export interface ReceptionistSummary {
