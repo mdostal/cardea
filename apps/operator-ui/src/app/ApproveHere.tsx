@@ -1,11 +1,13 @@
 // Decides one waiting change where the person meets it (D110): what will change, then Approve or Turn it down. Each
 // change takes its own click. What is decided at a terminal only shows the command instead, and so does a change
-// this page cannot read.
-import { useContext, useEffect, useState } from 'react';
+// this page cannot read. A change that takes a key (a new carrier, calendar or channel, PANT-3412) asks for it here,
+// in boxes the page never reads into its state; a wrong one is refused in plain words and typed again in place.
+import { type FormEvent, useContext, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { WaitingChange } from '../api/person';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
 import { ApprovalsContext } from './approvals';
 import { useServices } from './services';
 
@@ -40,11 +42,12 @@ export function ApproveHere({ id, label, brief = false, onApproved, onRefused }:
     };
   }, [person, id]);
 
-  const decide = async (yes: boolean) => {
+  const keys = change?.keys ?? [];
+  const decide = async (yes: boolean, typed?: Record<string, string>) => {
     setState('busy');
     setProblem(null);
     try {
-      const data = yes ? (await person.approve(id)).data : await person.refuse(id);
+      const data = yes ? (await person.approve(id, typed)).data : await person.refuse(id);
       setState(yes ? 'approved' : 'refused');
       approvals?.dismiss(id);
       approvals?.refresh();
@@ -54,6 +57,12 @@ export function ApproveHere({ id, label, brief = false, onApproved, onRefused }:
       setState('open');
       setProblem(error instanceof OperationError ? error.message : 'That did not work. Try again.');
     }
+  };
+
+  const approveWithKeys = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (state === 'busy') return;
+    void decide(true, takeKeys(event.currentTarget, keys));
   };
 
   if (state === 'approved') return <StatusLine tone="ok">Approved. It is in place now.</StatusLine>;
@@ -71,8 +80,15 @@ export function ApproveHere({ id, label, brief = false, onApproved, onRefused }:
       ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {change && !change.terminal_only ? (
-        <div className="approve-buttons">
-          <Button disabled={state === 'busy'} aria-label={named.yes} onClick={() => void decide(true)}>
+        <form className="approve-buttons" onSubmit={approveWithKeys} autoComplete="off">
+          {keys.length > 0 ? (
+            <div className="model-key">
+              <p className="small">Type the key with your approval. It is stored only once you approve.</p>
+              <KeyBoxes title="" keys={keys} disabled={state === 'busy'} />
+              <p className="small muted">{KEY_KEPT}</p>
+            </div>
+          ) : null}
+          <Button type="submit" disabled={state === 'busy'} aria-label={named.yes}>
             {state === 'busy' ? 'Working...' : 'Approve'}
           </Button>
           <Button
@@ -83,7 +99,7 @@ export function ApproveHere({ id, label, brief = false, onApproved, onRefused }:
           >
             Turn it down
           </Button>
-        </div>
+        </form>
       ) : change || problem ? (
         <p className="small">
           At a terminal on the machine that runs Cardea: <code>cardea approve {id}</code>

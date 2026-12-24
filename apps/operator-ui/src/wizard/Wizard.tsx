@@ -25,13 +25,16 @@ import { StepForm } from './StepForm';
 function missingKeys(values: WizardNext['protected_values'], slug: string, made: readonly MadeRole[]): MissingKey[] {
   const own = values
     .filter((v) => !v.present && !v.held_for_approval && !v.optional)
-    .map((v) => ({ adapter: v.field.replace(/\.[^.]+$/, ''), command: v.command }));
+    .filter((v) => !v.at_approval)
+    .map((v) => ({ adapter: v.field.replace(/\.[^.]+$/, ''), command: v.command, slug }));
   // The other roles name the same keys, each with its own short name in the command (PANT-3395).
   const adapterOf = (command: string, other: string) =>
     own.find((key) => key.command.replace(` ${slug} `, ` ${other} `) === command)?.adapter ?? '';
   const others = made
     .filter((one) => one.slug !== slug)
-    .flatMap((one) => one.key_commands.map((command) => ({ adapter: adapterOf(command, one.slug), command })));
+    .flatMap((one) =>
+      one.key_commands.map((command) => ({ adapter: adapterOf(command, one.slug), command, slug: one.slug })),
+    );
   return [...own, ...others];
 }
 

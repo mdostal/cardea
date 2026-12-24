@@ -61,6 +61,7 @@ import {
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   REVIEW_STEP,
+  SECRET_AT_APPROVAL,
   SECRET_LATER,
   SECRET_PROVIDED,
   SETUP_CHOICES,
@@ -293,7 +294,7 @@ export const NO_ADAPTER = 'none';
 const MEMORY_MNEMOSYNE = 'memory.mnemosyne';
 
 export type { ChoiceOption };
-export { laterCommand, SECRET_LATER, SECRET_PROVIDED };
+export { laterCommand, SECRET_AT_APPROVAL, SECRET_LATER, SECRET_PROVIDED };
 
 /** Every registered adapter's name by its id, as the review shows an adapter (PANT-2742). */
 export function adapterTitles(registry: Registry): Map<string, string> {

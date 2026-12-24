@@ -24,7 +24,7 @@ function visible(): boolean {
 }
 
 export function SecretHandOff({ field, held, refresh }: SecretHandOffProps) {
-  const waiting = held !== undefined && !held.present && !held.after_apply;
+  const waiting = held !== undefined && !held.present && !held.after_apply && !held.at_approval;
 
   useEffect(() => {
     if (!waiting) return;
@@ -43,6 +43,8 @@ export function SecretHandOff({ field, held, refresh }: SecretHandOffProps) {
       </pre>
       {held?.present ? (
         <StatusLine tone="ok">Set</StatusLine>
+      ) : held?.at_approval ? (
+        <StatusLine tone="info">Or type it in the page when you approve this change.</StatusLine>
       ) : held?.after_apply ? (
         <StatusLine tone="info">Run it once the receptionist is created; setup goes on without it.</StatusLine>
       ) : (

@@ -37,6 +37,12 @@ export const SECRET_LATER = '[later]';
 export const SECRET_PROVIDED = '[provided]';
 
 /**
+ * What the review of a Settings change shows for a key the person approving it types in the page (PANT-3412).
+ * Only `wizard.next` puts it in the answers it reviews; no run ever stores or applies it.
+ */
+export const SECRET_AT_APPROVAL = '[at-approval]';
+
+/**
  * True when the answers leave a carrier key for later: the phone path then waits for it. Another key
  * left for later (PANT-3163) does not hold up the phone.
  */
@@ -594,7 +600,8 @@ export function reviewSections(
     );
     for (const field of fields) {
       const value = answers[field.name] as AnswerValue;
-      lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? 'set' : shown(field, value)}`);
+      const secret = value === SECRET_AT_APPROVAL ? 'you type it in the page when you approve this change' : 'set';
+      lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? secret : shown(field, value)}`);
     }
   }
   // What it costs a month, after what it is (PANT-3164).
