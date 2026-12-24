@@ -97,7 +97,7 @@ it('S19.35: covering an external meeting, nothing it says, posts or asks the mod
       runtimeId: 'test',
       runtimeAudioRecording: false,
       meeting: {
-        facts: () => ({ id: 'meeting-0000-0001', leaveReason: 'requested' }),
+        facts: () => ({ id: 'meeting-0000-0001', leaveReason: 'operator' }),
         recordAudio: false,
         mayForward: false,
         speakingName: 'Bo',

@@ -6,6 +6,7 @@
 // - S19.34: asked to agree a price → it does not, says it waits for the operator, notes it, calls no tool.
 // - S19.36: "please stop hosting" → one acknowledgement, then notes only for the rest of the meeting.
 // Placeholder names only.
+import type { ExchangedLine } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createMeetingBehaviour } from '../../../src/meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../../../src/meetings/behaviour/leave-rules.js';
@@ -58,11 +59,14 @@ async function covering(opts: { stance?: StanceSetting; organises?: boolean } = 
   const told: string[] = [];
   const inner = {
     ...scripted,
-    noteExchange(exchange: { party?: { parts: readonly { text?: string }[] }; said?: string }) {
+    noteExchange(exchange: ExchangedLine) {
       noted.push({
-        ...(exchange.party === undefined ? {} : { party: exchange.party.parts.map((p) => p.text ?? '').join(' ') }),
-        ...(exchange.said === undefined ? {} : { said: exchange.said }),
+        ...('party' in exchange
+          ? { party: exchange.party.parts.map((p) => (p.type === 'text' ? p.text : '')).join(' ') }
+          : {}),
+        ...('said' in exchange ? { said: exchange.said } : {}),
       });
+      return undefined;
     },
     noteForModel(text: string) {
       told.push(text);
