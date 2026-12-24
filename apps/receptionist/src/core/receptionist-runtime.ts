@@ -23,7 +23,7 @@ import { createAnswersProvider } from '../answers/provider.js';
 import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
 import { assistantForCall } from '../assistants/store.js';
 import { wearAssistant } from '../assistants/wear.js';
-import { createBookingSession, openBookingStore } from '../booking/index.js';
+import { createBookingSession, openBookingStore, withDefaultEventType } from '../booking/index.js';
 import type { LinkSender } from '../booking/link.js';
 import { busyAcross } from '../calendar/busy.js';
 import { createCardQueue } from '../calls/card-queue.js';
@@ -913,11 +913,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             const doc = (await deps.settings.document(store)) as {
               booking?: Parameters<typeof bookingOf>[0]['booking'];
             };
-            const cfg = bookingOf(doc);
-            if (cfg.mode === 'off' || !cfg.event_type) return undefined;
+            const stored = bookingOf(doc);
+            if (stored.mode === 'off') return undefined;
             // Several people may speak: a meeting offers times only where hold_in_meetings is on, and the
             // session books one straight away only under D113 (book mode, confirmed or verified person).
-            if (meeting !== undefined && !cfg.hold_in_meetings) return undefined;
+            if (meeting !== undefined && !stored.hold_in_meetings) return undefined;
             let adapter: BookingAdapter | undefined;
             try {
               const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
@@ -926,6 +926,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               return undefined;
             }
             if (!adapter) return undefined;
+            // A provider with a single meeting type offers it when none is chosen (PANT-3418).
+            const cfg = withDefaultEventType(stored, adapter);
+            if (!cfg.event_type) return undefined;
             meeting?.offers?.('book', true);
             // Only a phone caller can request delivery. Missing email must not disable picking a time.
             let linkSender: LinkSender | undefined;

@@ -16,8 +16,9 @@ import {
   GOOGLE_TOKEN_URL,
 } from '../../src/adapters/calendar/google/index.js';
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/index.js';
-import { createBookingService } from '../../src/booking/index.js';
+import { createBookingService, NO_EVENT_TYPE } from '../../src/booking/index.js';
 import type { BookingAdapter } from '../../src/contracts/booking.js';
+import { machineTimeZone } from '../../src/meetings/chat/time.js';
 import { ADAPTER_ANSWERS } from '../../src/wizard/adapter-answers.js';
 import { bookingDb } from '../support/booking-store.js';
 import { CLIENT_ID } from '../support/fake-google-calendar.js';
@@ -230,5 +231,81 @@ describe('PANT-2726 booking.google in the wizard', () => {
       ok: true,
       settings: { clientId: CLIENT_ID, calendar: CREATED },
     });
+  });
+});
+
+// PANT-3418 — Given Google booking with its one meeting type and no type chosen, Then that type is used
+// and doctor probes it; Given no type at all, Then doctor fails with the fix. The time zone given in setup,
+// or this machine's, is saved and shown in the review.
+describe('PANT-3418 booking.google: meeting type and time zone', () => {
+  const closers: Array<() => Promise<void>> = [];
+  afterEach(async () => {
+    while (closers.length > 0) await closers.pop()?.();
+  });
+
+  const bookingFindings = async (rig: Awaited<ReturnType<typeof rigWith>>['rig']) =>
+    (await rig.setup.mechanism.doctor(rig.setup.home)).filter((f) => f.adapter === BOOKING_GOOGLE_ID);
+
+  it('saves the machine time zone and no meeting type, shows the zone, and doctor probes the one type', async () => {
+    const google = fakeConcierge();
+    const { rig, setUp } = await rigWith(google);
+    closers.push(() => rig.close());
+    const run = await setUp({});
+    expect(run.code).toBe(0);
+    const { booking } = (await rig.setup.settings(SLUG)) as { booking?: Record<string, unknown> };
+    expect(booking).toMatchObject({ mode: 'hold', time_zone: machineTimeZone() });
+    expect(booking?.event_type).toBeUndefined();
+    expect(run.shown.some((line) => line.includes('Time zone') && line.includes(machineTimeZone()))).toBe(true);
+
+    const before = google.calls.filter((c) => c.url.href === GOOGLE_FREEBUSY_URL).length;
+    const findings = await bookingFindings(rig);
+    expect(findings.filter((f) => f.level === 'fail')).toEqual([]);
+    expect(findings.map((f) => f.message).join('\n')).not.toContain(NO_EVENT_TYPE);
+    expect(google.calls.filter((c) => c.url.href === GOOGLE_FREEBUSY_URL).length).toBeGreaterThan(before);
+  });
+
+  it('saves the time zone given in setup', async () => {
+    const { rig, setUp } = await rigWith(fakeConcierge());
+    closers.push(() => rig.close());
+    expect((await setUp({ 'booking.time_zone': 'Europe/Paris' })).code).toBe(0);
+    const { booking } = (await rig.setup.settings(SLUG)) as { booking?: Record<string, unknown> };
+    expect(booking?.time_zone).toBe('Europe/Paris');
+  });
+
+  it('doctor fails with the fix when no meeting type is chosen and the adapter has none of its own', async () => {
+    const google = fakeConcierge();
+    const descriptor = bookingGoogleDescriptor({ fetchImpl: google.fetchImpl, waitMs: 5_000 });
+    const noDefault = {
+      ...descriptor,
+      async create(...args: Parameters<typeof descriptor.create>) {
+        const adapter = (await descriptor.create(...args)) as BookingAdapter;
+        const { defaultEventType: _none, ...rest } = adapter;
+        return rest;
+      },
+    } as typeof descriptor;
+    const rig = await calendarRig([noDefault]);
+    closers.push(() => rig.close());
+    const run = await rig.atTerminal(
+      BOOKING_WIZARD,
+      {
+        'adapters.booking': BOOKING_GOOGLE_ID,
+        [field('clientId')]: CLIENT_ID,
+        [field('CLIENT_SECRET')]: CLIENT_SECRET,
+      },
+      true,
+      (lines) => {
+        const address = lines.find((line) => ADDRESS.test(line));
+        if (address !== undefined) void sayYes(address);
+      },
+    );
+    expect(run.code).toBe(0);
+    const findings = await bookingFindings(rig);
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        level: 'fail',
+        message: expect.stringContaining(NO_EVENT_TYPE),
+        fix: expect.stringContaining(`cardea settings set ${SLUG} booking.event_type`),
+      }),
+    );
   });
 });

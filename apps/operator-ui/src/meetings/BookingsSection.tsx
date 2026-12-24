@@ -4,6 +4,7 @@
 // Every action runs through the existing `booking.*` operations; caller text is always rendered as
 // marked text via `UntrustedText`, never HTML.
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'wouter';
 import { type BookingRow, type BookingState, type Untrusted, untrustedAt } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
@@ -11,6 +12,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { MAX_PAGE, when } from '../records/text';
 import { BOOKINGS_CHANGED, bookingsChanged } from './held';
+import { reconfigurePath } from '../screens/Settings';
 import { NewMeetingForm, type NewMeetingInput } from './NewMeetingForm';
 import { refusal } from './text';
 
@@ -74,6 +76,8 @@ function guestFieldsOf(booking: BookingRow, at: string): Array<[string, 'name' |
 interface BookingListState {
   bookings: readonly BookingRow[];
   untrusted: Untrusted;
+  /** Why it cannot book although a booking calendar is connected, or null. */
+  cannotBook: string | null;
 }
 
 export function BookingsSection({ slug }: { slug: string }) {
@@ -101,7 +105,11 @@ export function BookingsSection({ slug }: { slug: string }) {
     try {
       const result = await client.call('booking.list', { slug, limit: MAX_PAGE });
       if (mine !== latest.current || result.kind !== 'done') return;
-      setList({ bookings: result.data.bookings, untrusted: result.untrusted });
+      setList({
+        bookings: result.data.bookings,
+        untrusted: result.untrusted,
+        cannotBook: result.data.cannot_book ?? null,
+      });
     } catch {
       // Keep quiet if booking operations are unavailable on this listener.
     }
@@ -198,6 +206,11 @@ export function BookingsSection({ slug }: { slug: string }) {
           </span>
         ) : null}
       </h2>
+      {list.cannotBook ? (
+        <StatusLine tone="warn">
+          {list.cannotBook} <Link href={reconfigurePath('booking')}>Choose the booking settings</Link>
+        </StatusLine>
+      ) : null}
       {said ? <StatusLine tone={said.tone}>{said.text}</StatusLine> : null}
       {creating ? (
         <NewMeetingForm busy={busy} onCreate={create} onClose={() => setCreating(false)} />

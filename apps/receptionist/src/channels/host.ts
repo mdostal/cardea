@@ -249,6 +249,8 @@ const partyText = (turn: Turn): string =>
 
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
+/** How long a reply waits for free times still being looked up before it goes on without them. */
+const BOOKING_LOOKUP_WAIT_MS = 1_000;
 
 /**
  * Said when the model gave no usable answer in time (PANT-3314). It was heard: the line does not claim it
@@ -436,6 +438,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         }
         if (contextHook) parts.push(...(await contextHook(turn)));
         if (bookingSession) {
+          // A lookup that answers within a moment is in this reply, not the next one (PANT-3418).
+          await bookingSession.settle(BOOKING_LOOKUP_WAIT_MS);
           bookingSession.heard(partyText(turn));
           parts.push(...bookingSession.contextParts());
         }

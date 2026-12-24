@@ -15,16 +15,16 @@ booking.event_type: "101"
 booking.time_zone: Europe/Paris
 ```
 
-For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FILE` and the full event type URI. Setup checks the event before saving. If calls stop offering times, run `cardea doctor`. It checks for a missing selection and asks the active provider for free times. An empty calendar response is valid.
+For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FILE` and the full event type URI. Setup checks the event before saving. If calls stop offering times, run `cardea doctor`. It checks for a missing selection and asks the active provider for free times. An empty calendar response is valid. With no meeting type chosen and none of the calendar's own, doctor fails and says how to choose one, and the Meetings screen says "It cannot book yet" with a link to the booking setting.
 
 | Setting | Default | |
 | --- | --- | --- |
 | `booking.mode` | `hold` | `hold`: you approve each request. `book`: booked during the call. `off`: never offered |
-| `booking.event_type` | none | The event ID or Calendly event type URI |
+| `booking.event_type` | none | The event ID or Calendly event type URI. Google booking uses its one meeting type when none is chosen |
 | `booking.days_ahead` | 14 | How far ahead times are offered, 1 to 90 |
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
-| `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
+| `booking.time_zone` | this machine's | The zone times are said in, named to the caller. Setup saves the one given, or this machine's, and shows it in the review |
 | `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. A meeting never sends a link. In `book` mode it books straight away only for a person who confirmed their own address in the meeting or is a verified inside person; every other time is held (D113). Change this at the terminal. |
 | `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
 | `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
@@ -34,13 +34,13 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 ## What the caller hears
 
 1. The required screening questions come first. A caller who has not answered them cannot book; code checks that, not the model.
-2. Up to three free times, with the day. Only free times: nothing else on the calendar, and no other caller.
+2. Up to three free times, with the day, spread over mornings and afternoons. A wish such as "Tuesday afternoon" is followed. Only free times: nothing else on the calendar, and no other caller.
 3. After they pick one, the receptionist asks for an email address and reads it back letter by letter. It is used only after the caller's own yes. After a no, that address is never used.
 4. The result, as a fixed sentence: "You are booked for ..." or "I have requested ... That is a request, not a booking: it waits for a yes, and the invitation goes out once it is approved."
 
 If the time was taken meanwhile, they hear that and two others. A caller without an email address is not turned away: the time is held for you, in `book` mode too.
 
-The times are looked up while the caller hears the greeting, so a slow provider never delays the answer. Until they are there, the receptionist takes a message as it would without booking.
+The times are looked up while the caller hears the greeting, so a slow provider never delays the answer. Until they are there, the receptionist goes on with its next question or says it is checking; it says it cannot see free times only when the lookup failed or found none.
 
 ## A link instead of a time
 
@@ -120,7 +120,7 @@ It asks for the OAuth client id and secret, then shows an address to open in a b
 | `booking.google.calendar` | The id of the receptionist's calendar; `primary` is refused |
 | `booking.google.slotMinutes` | Length of a meeting, 5 to 240 minutes, default 30 |
 
-The event type is `google-secondary-<minutes>m` (`google-secondary-30m` by default); set `booking.event_type` to it. Free times come from that calendar's free/busy. Each booking sends invitations to every attendee (`sendUpdates=all`), with a Google Meet link when `booking.meet_link` is on or the request asks for one. Moving and cancelling send updates.
+The event type is `google-secondary-<minutes>m` (`google-secondary-30m` by default); with no `booking.event_type` set, it is used, and setup saves none. Free times come from that calendar's free/busy. Each booking sends invitations to every attendee (`sendUpdates=all`), with a Google Meet link when `booking.meet_link` is on or the request asks for one. Moving and cancelling send updates.
 
 Not done yet: Google has no one-use booking link, so on a call the receptionist does not send one to a caller who would rather choose for themselves.
 

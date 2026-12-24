@@ -67,7 +67,8 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, revision, settings, adapters } = result;
-    const bookingChoice = settings.find((row) => row.setting === BOOKING_CHOICE_KEY);
+    // The terminal prints every row already; only the browser needs to be told which row this is.
+    const bookingChoice = ctx.via === 'cli' ? undefined : settings.find((row) => row.setting === BOOKING_CHOICE_KEY);
     return {
       receptionist,
       revision,
