@@ -28,6 +28,9 @@ import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import type { MeetingSource } from '../meetings/contact.js';
+import { type OperatorPresence, operatorPresence } from '../meetings/cover/presence.js';
+import { effectiveCover } from '../meetings/cover/settings.js';
+import { createMeetingCoverStore } from '../meetings/cover/store.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
@@ -49,7 +52,7 @@ import type { ChangeBy, HandJoin, IntroAnswer, MeetingActionResult, MeetingIntro
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
-import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
+import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -143,6 +146,7 @@ export function meetingLimits(maxMinutes: number): ConversationLimits {
 }
 
 interface Live {
+  presence?: OperatorPresence;
   guests: ReturnType<typeof admission>;
   slug: Slug;
   run: MeetingRun;
@@ -510,13 +514,45 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       settings.stance === 'auto' &&
       (organisedByAccount(invitation?.organiser, settings) ||
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
+    const cover =
+      intake === undefined && settings.cover.mode === 'cover'
+        ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
+        : undefined;
+    let sessionId: string | undefined;
+    const presence =
+      cover?.mode === 'cover'
+        ? operatorPresence({
+            deadline:
+              Date.parse((await meetings.get(id))?.startsAt ?? new Date(clock.now()).toISOString()) +
+              cover.after_minutes * MINUTE,
+            now: () => clock.now(),
+            names: settings.cover.operator_names,
+            spoken: coverSpokenName(settings.cover) ?? answersFor,
+            publish({ state, reason, name }) {
+              const session = sessionId && live.bus.session(sessionId);
+              if (session)
+                emitSafely(live.bus, {
+                  ...session,
+                  type: 'cover.presence',
+                  data: { meetingId: id, state, reason },
+                  untrusted: name ? { name: untrustedText(name, 'party') } : {},
+                });
+            },
+            notice() {
+              void deps
+                .notify?.(slug, 'I could not rule out that you joined. I am taking notes only.')
+                .catch((error) => warn(error, 'cover notice failed'));
+            },
+          })
+        : undefined;
+    const stance = presence ? 'meeting' : settings.stance;
     const offers = new Set<string>();
     const behaviour = createMeetingBehaviour({
       names,
       clock,
       listen: settings.listen,
       greetArrivals: settings.greet_arrivals,
-      stance: intake === undefined ? settings.stance : 'host',
+      stance: intake === undefined ? stance : 'host',
       ...(intake === undefined ? {} : { interview: true }),
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
@@ -560,14 +596,14 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
               facts: () => ({ id, leaveReason }),
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
-              mayForward: expected?.operatorAttends !== true,
+              mayForward: !presence && expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
                 intake !== undefined
                   ? 'host'
-                  : settings.stance === 'auto'
+                  : stance === 'auto'
                     ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
-                    : settings.stance,
+                    : stance,
               announcement: () => meetingAnnouncement(names, held?.recording.kept(id)),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
               ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
@@ -591,7 +627,9 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           },
         });
         held = await conversation;
-        return held.host.begin(intake === undefined ? init : { ...init, intake });
+        const begun = await held.host.begin(intake === undefined ? init : { ...init, intake });
+        sessionId = begun.sessionId;
+        return begun;
       },
     };
     const occurrence = expected && target.link ? await meetings.get(id) : undefined;
@@ -607,6 +645,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       }),
     );
     const run = createMeetingRunner({
+      ...(presence ? { presence } : {}),
       offers: (tool) => offers.has(tool),
       allowed,
       // An interview needs code between the voice and the model, so it hears captions and speaks by TTS.
@@ -737,7 +776,17 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         runs.delete(id);
         release();
       });
-    runs.set(id, { guests, slug, run, store, joiners, seat: takesSeat(joiners), leaving: false, finished });
+    runs.set(id, {
+      ...(presence ? { presence } : {}),
+      guests,
+      slug,
+      run,
+      store,
+      joiners,
+      seat: takesSeat(joiners),
+      leaving: false,
+      finished,
+    });
     return first;
   };
 
@@ -895,6 +944,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         if (stored === undefined) return { ok: false, reason: `There is no such meeting for ${slug}.` };
         return { ok: true, id, state: stored.state, changed: false };
       }
+      if (handedOver) held.presence?.here();
       const changed = !held.leaving;
       held.leaving = true;
       if (changed) await auditMeeting(held.store, held.store.receptionistId, 'leave', id, by);
