@@ -98,11 +98,26 @@ const ROOMS_EVERY = 5;
 /** How often, in reads, captions found off are turned on again (PANT-2804). */
 const CAPTIONS_EVERY = 25;
 
-async function humanCount(page: Controls, count: number | undefined) {
-  if (!count || count <= 1) return count;
+export function humanRoster(tiles: readonly { name: string; recorder: boolean }[]) {
+  return tiles.filter((tile) => !tile.recorder).map((tile) => tile.name);
+}
+
+async function humanCount(
+  page: Controls,
+  count: number | undefined,
+  report?: (names: readonly string[], complete: boolean) => void,
+) {
+  if (count === 1 || (!count && !report)) {
+    if (count === 1) report?.([], true);
+    return count;
+  }
   const there: unknown = await page.others().catch(() => undefined);
   const recorders = Array.isArray(there) ? there.filter(({ recorder }) => recorder).length : 0;
-  return Math.max(1, count - recorders);
+  if (report) {
+    const names = Array.isArray(there) ? humanRoster(there) : [];
+    report(names, count !== undefined && names.length + recorders === count - 1);
+  }
+  return count ? Math.max(1, count - recorders) : count;
 }
 
 export function mediaFor(
@@ -136,6 +151,7 @@ export function mediaFor(
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
   let people = initialCount;
+  let reportRoster: Parameters<typeof humanCount>[2];
   let speaking: AbortController | undefined;
   let timer: unknown;
   const emit = (event: MeetingStateSignal) => {
@@ -213,7 +229,7 @@ export function mediaFor(
       }
       misses = 0;
       // Recorders are no people: with only those left the receptionist is alone (D104).
-      const count = await humanCount(page, sample.count);
+      const count = await humanCount(page, sample.count, reportRoster);
       if (left.aborted) return;
       // A departure can mask an arrival. Compare consecutive lists, baseline after a
       // missing panel, and keep the headcount fallback for tabs without a roster.
@@ -222,6 +238,7 @@ export function mediaFor(
       roster = sample.roster && new Set(sample.roster);
       if (count === 1 && people !== 1) emit('alone');
       else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');
+      else if (count && people && count < people) emit('participant_left');
       if (count && count !== people) {
         people = count;
         for (const cb of counters) cb(people - 1);
@@ -318,6 +335,9 @@ export function mediaFor(
     onState(cb) {
       states.add(cb);
     },
+    onRoster(cb) {
+      reportRoster = cb;
+    },
     onPeople(cb) {
       counters.add(cb);
       if (people !== undefined) cb(people - 1);
@@ -392,6 +412,7 @@ export function liveKitMedia(text: TextMeetingMedia, room: GoogleMeetLiveKitRoom
   return {
     kind: 'runtime',
     welcomeMedia: () => text,
+    ...(text.onRoster ? { onRoster: text.onRoster } : {}),
     ...(text.onPeople ? { onPeople: text.onPeople } : {}),
     onState(cb) {
       text.onState(cb);

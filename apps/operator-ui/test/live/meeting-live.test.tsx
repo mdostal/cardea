@@ -153,3 +153,22 @@ describe('PANT-2804 a meeting the receptionist cannot hear', () => {
     expect(within(bar()).queryByRole('alert')).toBeNull();
   });
 });
+
+it('shows the silent room fallback and lets the operator confirm without leaving', async () => {
+  const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting' })]);
+  const { services } = panel(server);
+  push(services, [
+    meetingState('m-1', 'in_meeting'),
+    sessionStarted('s-1'),
+    {
+      ...sessionStarted('s-1'),
+      type: 'cover.presence',
+      data: { meetingId: 'm-1', state: 'present', reason: 'timeout' },
+    },
+  ]);
+  expect(bar().textContent).toContain('Taking notes only');
+  await userEvent.click(within(bar()).getByRole('button', { name: 'I am here' }));
+  await waitFor(() =>
+    expect(actions(server)).toEqual([{ name: 'meetings.here', input: { slug: 'front-desk', id: 'm-1' } }]),
+  );
+});

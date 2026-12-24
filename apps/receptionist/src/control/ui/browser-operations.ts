@@ -92,6 +92,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.join': 'run',
   'meetings.tool': 'run',
   'meetings.admit': 'run',
+  'meetings.here': 'run',
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',

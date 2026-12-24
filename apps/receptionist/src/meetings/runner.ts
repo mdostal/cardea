@@ -99,6 +99,7 @@ export interface MeetingLogEntry {
 }
 
 export interface MeetingRunnerDeps {
+  presence?: import('./cover/presence.js').OperatorPresence;
   offers?: (tool: Tool) => boolean;
   allowed?: (tool: Tool) => boolean;
   duplex?(): Promise<NonNullable<TextSessionDeps['duplex']>>;
@@ -253,6 +254,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let stopReason: MeetingStop | undefined;
       /** The reason of a run stopped before its conversation began. */
       const stoppedJoin = (): LeaveReason => (stopReason === 'drain' ? 'drain' : 'cancelled');
+      let unsubscribeAnswer: (() => void) | undefined;
       let unsubscribeRoom: (() => void) | undefined;
       let session: TextSession | undefined;
       let leaving: Promise<MeetingRunResult> | undefined;
@@ -523,6 +525,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             over ??= signal;
             if (live !== undefined) noteLeaving(signal);
             leaveWith(signal);
+          } else if (signal === 'participant_left') {
+            // The new roster follows. A departure must never trigger arrival behaviour.
+            return;
           } else if (signal === 'alone') {
             aloneSince ??= deps.clock.now();
             behaviour.alone();
@@ -760,6 +765,24 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         }
 
         const first = live;
+        const presence = deps.presence;
+        if (presence) {
+          if (media.onRoster) media.onRoster((names, complete) => presence.roster(names, complete));
+          else presence.roster(undefined);
+          if (media.kind === 'text')
+            media.onUtterance((line) => {
+              if (!welcoming && !changing && line.kind !== 'chat') presence.answer(line.text);
+            });
+          else {
+            unsubscribeAnswer?.();
+            unsubscribeAnswer = deps.events.subscribe(
+              { scopeId: deps.scopeId, sessionId: first.sessionId },
+              (event) => {
+                if (event.type === 'turn.heard' && event.untrusted?.text) presence.answer(event.untrusted.text.text);
+              },
+            );
+          }
+        }
         publish('in_meeting', { joinerId: entry.id });
         await store('in_meeting', { joinerId: entry.id });
 
@@ -894,6 +917,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             leaveWith(ending);
             return;
           }
+          presence?.tick();
           // Between rooms nobody is listening to what it is.
           if (welcoming || changing || fetching !== undefined || deps.holds?.(sessionNow()) === true) return;
           if (media.kind === 'runtime' && media.speak === undefined) return;
@@ -901,7 +925,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // while it is still saying something itself.
           const line =
             behaviour.dueAnnouncement() ??
-            (session?.speaking() === true ? undefined : behaviour.dueDeafNotice(aloneSince !== undefined));
+            (session?.speaking() === true
+              ? undefined
+              : ((aloneSince === undefined ? presence?.question() : undefined) ??
+                behaviour.dueDeafNotice(aloneSince !== undefined)));
           if (line === undefined) return;
           const spoken =
             session?.say(line, { whole: true }) ?? (media.kind === 'runtime' ? media.speak?.(line) : undefined);
@@ -1081,7 +1108,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         return left;
       }
 
-      const done = run().finally(() => unsubscribeRoom?.());
+      const done = run().finally(() => {
+        unsubscribeRoom?.();
+        unsubscribeAnswer?.();
+      });
       done.catch(() => {});
       const leaveFor = (reason: MeetingStop): Promise<MeetingRunResult> => {
         leaving ??= (async () => {

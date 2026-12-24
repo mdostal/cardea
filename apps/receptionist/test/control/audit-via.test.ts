@@ -900,6 +900,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
     output: { id: 'meeting-1', state: 'joining', changed: true },
   },
+  'meetings.here': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: { id: 'meeting-1', state: 'in_meeting', changed: true },
+  },
   'meetings.leave': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },

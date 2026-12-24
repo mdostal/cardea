@@ -368,6 +368,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       if (live) return live.admit(slug, decision, by);
       return forwarded(home, 'meetings.admit', { slug, ...decision, confirm: guestConfirmation(slug, decision) });
     },
+    async here(home, slug, id, by) {
+      const live = liveOf(home);
+      if (live) return live.here?.(slug, id, by) ?? UNKNOWN_ANSWER;
+      return forwarded(home, 'meetings.here', { slug, id });
+    },
     async leave(home, slug, meeting, by) {
       const live = liveOf(home);
       if (live !== undefined) return live.leave(slug, meeting, by);

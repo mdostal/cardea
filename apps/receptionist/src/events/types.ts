@@ -192,6 +192,14 @@ export const EVENT_SCHEMAS = {
     data: z.strictObject({ via: z.enum(['chat', 'voice', 'left']), notAllowed: count() }),
     untrusted: untrusted({ name: untrustedSchema('party') }),
   },
+  'cover.presence': {
+    data: z.strictObject({
+      meetingId: eventId(),
+      state: z.enum(['present', 'missing', 'unclear']),
+      reason: z.enum(['tile', 'operator', 'yes', 'timeout', 'near', 'unknown', 'waiting', 'no', 'absent']),
+    }),
+    untrusted: untrusted({ name: untrustedSchema('party') }),
+  },
   'session.started': {
     data: z.strictObject({
       contactId: eventId(),

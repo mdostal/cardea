@@ -225,6 +225,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings join': 'meetings.join',
       'meetings admit': 'meetings.admit',
       'meetings tool': 'meetings.tool',
+      'meetings here': 'meetings.here',
       'meetings leave': 'meetings.leave',
       'meetings open': 'meetings.open',
       'meetings test-call': 'meetings.test_call',

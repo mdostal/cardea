@@ -988,6 +988,7 @@ export interface HandJoin {
  * say so and store nothing.
  */
 export interface MeetingsServices {
+  here?(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
   /** What a receptionist still lacks to be sent into a meeting (PANT-3284); absent in a stub. */

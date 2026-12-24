@@ -132,6 +132,16 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
   if (current === null) return null;
   const { meeting, row, index } = current;
   const ref = { slug, id: meeting.id };
+  const presence = events.findLast(
+    (event) => event.type === 'cover.presence' && event.data.meetingId === meeting.id,
+  )?.data;
+  const here = async () => {
+    try {
+      await client.call('meetings.here', ref);
+    } catch (error) {
+      setSaid(refusal(error));
+    }
+  };
   const leaving = pressed === meeting.id;
 
   const waiting = new Set<string>();
@@ -246,6 +256,22 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           <Button variant={meeting.state === 'operator_asked' ? 'primary' : 'secondary'} onClick={open}>
             Open the meeting
           </Button>
+          {inside && presence && (
+            <>
+              <StatusLine tone="info">
+                {presence.reason === 'timeout'
+                  ? 'Nobody confirmed you were absent. Taking notes only.'
+                  : presence.state === 'present'
+                    ? 'You count as present. Taking notes only.'
+                    : presence.state === 'missing'
+                      ? 'You have not joined yet.'
+                      : 'Waiting to confirm whether you have joined.'}
+              </StatusLine>
+              <Button variant="secondary" onClick={here}>
+                I am here
+              </Button>
+            </>
+          )}
           {inside && (
             <details>
               <summary>Host controls</summary>
