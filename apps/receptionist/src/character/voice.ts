@@ -114,6 +114,11 @@ export function assistantVoiceScope(role: string, assistant: string): string {
   return JSON.stringify([role, assistant]);
 }
 
+/** Whether a resolver scope id is an `assistantVoiceScope` (a JSON pair) rather than a receptionist slug. */
+export function isAssistantVoiceScope(scopeId: string): boolean {
+  return scopeId.startsWith('[');
+}
+
 /** The role of an `assistantVoiceScope`, whose own settings and secrets the voice uses. */
 export function roleOfVoiceScope(scopeId: string): string {
   return (JSON.parse(scopeId) as [string, string])[0];

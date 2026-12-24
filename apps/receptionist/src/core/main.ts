@@ -62,6 +62,7 @@ import { readInstalledCharacter } from '../character/store.js';
 import {
   assistantVoiceChoose,
   assistantVoiceScope,
+  isAssistantVoiceScope,
   meetingBotVoiceFrom,
   meetingBotVoiceOf,
   roleOfVoiceScope,
@@ -1570,21 +1571,20 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     const chooser = opts.choose === undefined ? (stored?.chooser(home) ?? createSettingsChooser(home)) : undefined;
     const baseChoose = chooser === undefined ? fixed : withFixedSecrets(chooser.choose);
     const choose = withCharacterVoice(home, baseChoose);
+    const voiceChoose = assistantVoiceChoose(home, baseChoose);
+    // One resolver holds the role scopes and, beside them, one scope per role and assistant voice (PANT-3386):
+    // a mixed role's call speaks in the voice of the assistant it picked, and a call in one voice never retires
+    // the instance of a call in another. A voice scope uses its role's settings and secrets.
     const resolver = createResolver({
       registry,
-      choose,
+      choose: (scopeId, capability) =>
+        isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability),
       drainBeforeReplace: (capability) => capability === 'memory',
-      scopeFor: access.scopeFor,
-      onSelect: (scopeId, capability, sessionId, adapterId) =>
-        access.onSelect(scopeId, capability, sessionId, adapterId),
-      onDisposeError: (adapterId, error) => opts.logger?.warn({ err: error, adapterId }, 'adapter dispose failed'),
-    });
-    // A mixed role's call speaks in the voice of the assistant it picked (PANT-3386): one instance per role and
-    // assistant, beside the role's own, so a call in one voice never retires the instance of a call in another.
-    const voices = createResolver({
-      registry,
-      choose: assistantVoiceChoose(home, baseChoose),
-      scopeFor: (scopeId, adapter) => access.scopeFor(roleOfVoiceScope(scopeId), adapter),
+      scopeFor: (scopeId, adapter) =>
+        access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter),
+      onSelect: (scopeId, capability, sessionId, adapterId) => {
+        if (!isAssistantVoiceScope(scopeId)) access.onSelect(scopeId, capability, sessionId, adapterId);
+      },
       onDisposeError: (adapterId, error) => opts.logger?.warn({ err: error, adapterId }, 'adapter dispose failed'),
     });
     const voiceScopes = new Map<string, Set<string>>();
@@ -1601,7 +1601,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         if ((await assistantPresence(home, slug, assistant)) === undefined) return resolver.get(slug, 'tts');
         const scopeId = assistantVoiceScope(slug, assistant);
         voiceScopes.set(slug, (voiceScopes.get(slug) ?? new Set()).add(scopeId));
-        const own = await voices.get(scopeId, 'tts');
+        const own = await resolver.get(scopeId, 'tts');
         if (own.ok) return own;
         // A voice the role's adapter cannot speak leaves the call in the role's own voice, not the carrier's.
         opts.logger?.warn({ slug, assistant, reason: own.reason }, 'assistant voice unavailable; using the role voice');
@@ -1609,14 +1609,13 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       },
       async release(slug) {
         await resolver.release(slug);
-        await Promise.all([...(voiceScopes.get(slug) ?? [])].map((scopeId) => voices.release(scopeId)));
+        await Promise.all([...(voiceScopes.get(slug) ?? [])].map((scopeId) => resolver.release(scopeId)));
         voiceScopes.delete(slug);
         await access.release(slug);
       },
       async close() {
         await live.drain();
         await resolver.dispose();
-        await voices.dispose();
         await chooser?.close();
         await access.close();
       },
