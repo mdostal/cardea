@@ -332,6 +332,9 @@ tickets:
   PANT-3335:
     kind: test
     why: "The phone browser test runs with the headless shell, which always reports notifications as denied."
+  PANT-3344:
+    kind: plan
+    why: "Planned rating emails and bookings by likely value and assigning who takes the call in cardea-s21-value-and-who-takes-the-call (stories PANT-3402 to PANT-3408) and proposed D113."
   PANT-3363:
     kind: plan
     why: "Planned covering the meeting when the operator is late in cardea-s19-cover-when-late and proposed D111."
