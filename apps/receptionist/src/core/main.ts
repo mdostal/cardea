@@ -128,6 +128,7 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
+import { createSetupChats } from '../setup-chat/service.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -356,6 +357,12 @@ export function instanceServices(
   });
   return {
     ...coreServices,
+    // Setting up by chat (PANT-3394): what lasts of it is in the registry, so any process of this home can hold it.
+    setupChat: createSetupChats({
+      registry: mechanism.registry,
+      env,
+      warn: (error, message) => logger?.warn({ err: error }, message),
+    }),
     receptionistStatus,
     rotateOperatorToken,
     ...createSetupServices({

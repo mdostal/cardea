@@ -1,12 +1,15 @@
 import { z } from 'zod';
+import { wallWarning } from '../../assistants/model.js';
 import { readAssistantsIfAny } from '../../assistants/store.js';
+import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
+import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
 import { readsInside, roleChoiceOf, roleWallCrossings } from '../../wizard/steps/roles.js';
 import { soundIsDefault } from '../../wizard/steps/sound.js';
-import { ForbiddenOperationError, OperationError, RefusedOperationError } from '../registry.js';
+import { ForbiddenOperationError, OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
 import { answerValue, notesOf, plainSetup, setupNotes, setupRequest } from './setup.js';
@@ -15,6 +18,25 @@ import { answerValue, notesOf, plainSetup, setupNotes, setupRequest } from './se
 const addInput = z.object({ slug: slugField, brand: brandField, blurb: blurbField }).catchall(answerValue);
 
 const addOutput = z.strictObject({ slug: z.string(), recovered: z.boolean(), ...setupNotes, next: z.string() });
+
+/**
+ * The role a person has to approve, in plain words with the warning about the wall; undefined for a role that
+ * needs nobody (D41).
+ */
+async function roleInWords(answers: z.infer<typeof addInput>, home?: HomePath): Promise<string | undefined> {
+  const given = plainSetup.answers(answers);
+  const role = roleChoiceOf(given);
+  const crossings = home === undefined ? [] : roleWallCrossings(given, (await readAssistantsIfAny(home)).pairings);
+  if (!readsInside(role) && crossings.length === 0) return undefined;
+  const reads = readsInside(role)
+    ? `a role for the team that may read information that must not leave${role.knowledge === undefined ? '' : ` (${role.knowledge.join(', ')})`}`
+    : 'a role for people outside';
+  const name = role.shared?.name;
+  return [
+    `Create ${answers.slug}, ${reads}, held by assistant ${role.assistant}${name === undefined ? '' : ` ("${name}")`}.`,
+    ...(crossings.length === 0 ? [] : [wallWarning(answers.slug, crossings)]),
+  ].join(' ');
+}
 
 /**
  * Adds a receptionist with its own SQLite file to an initialised home, from the setup answers. A
@@ -44,11 +66,24 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   },
   approvalRequiredWhenLabel:
     'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, or a pairing across the wall',
+  approvalSummary: async (answers, check) => (await roleInWords(answers, check?.home)) ?? undefined,
   setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {
       const rows = await ctx.services.listReceptionists(ctx.home);
       if (rows.some((row) => !mayReach(ctx, row.slug))) throw new ForbiddenOperationError('receptionist.add');
+    }
+    if (ctx.approvalId !== undefined) {
+      // What was approved is what is made: a role that reads or crosses more now than its approval said is refused.
+      const id = ctx.approvalId;
+      const words = await roleInWords(answers, ctx.home);
+      const approved = await withApprovalsStore(ctx.home, (store) => store.get(id));
+      if (words !== undefined && approved?.summary !== words) {
+        throw new RejectedApprovalError(
+          'stale',
+          'The assistants and roles changed since this was asked for, so it was not applied. Ask for it again.',
+        );
+      }
     }
     const result = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, plainSetup.answers(answers)));
     if (!result.ok) {

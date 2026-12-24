@@ -371,6 +371,10 @@ function spacesOption(
   };
 }
 
+/** A person took the role itself: at the prompt, or by approving this very request at the terminal (D41). */
+const roleByPerson = (by: SetupBy | undefined): boolean =>
+  by?.via === 'cli' && (by.confirmedVia === 'prompt' || by.approvedRole === true);
+
 /**
  * Works out, from complete answers, what to create. Pure: nothing is read or written. An answer that
  * is not a question of the plan, an incomplete plan or anything that cannot be stored is refused here.
@@ -407,7 +411,7 @@ export function planSetup(
   const knowledge = knowledgeOf(answers[ROLE_KNOWLEDGE_KEY]);
   if (!knowledge.ok) return refused(knowledge.reason);
   const role = roleChoiceOf(answers);
-  if (readsInside(role) && !(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
+  if (readsInside(role) && !roleByPerson(by)) {
     return refused(
       `a role for the team, or one that reads an internal knowledge level, is confirmed at the terminal: run cardea setup there, or cardea roles assign ${slug.slug} and cardea settings set ${slug.slug} knowledge.levels afterwards.`,
     );
@@ -727,7 +731,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
   const writesRole = role.audience !== 'outside' || role.assistant !== slug;
   if (writesRole) {
     const crossings = wallCrossings({ ...pairing, derived: false }, onFile.pairings);
-    if (crossings.length > 0 && !(ctx.by.via === 'cli' && ctx.by.confirmedVia === 'prompt')) {
+    if (crossings.length > 0 && !roleByPerson(ctx.by)) {
       return refused(
         `${wallWarning(slug, crossings)} A person confirms this at the terminal; --yes does not apply (D41). Nothing was created.`,
       );

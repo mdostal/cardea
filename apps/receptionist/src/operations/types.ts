@@ -34,6 +34,7 @@ import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
+import type { SetupChats } from '../setup-chat/service.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
@@ -178,6 +179,12 @@ export interface SetupBy {
   actor: AuditActor;
   via: OperationVia;
   confirmedVia?: ConfirmedVia;
+  /**
+   * This very setup was asked for from a browser, the API or MCP and a person approved it at the terminal
+   * (`cardea approve`, D41), with the role in the words they approved. It counts for the role's audience,
+   * knowledge and pairing, and for nothing else.
+   */
+  approvedRole?: true;
 }
 
 export interface SetupRequest {
@@ -188,6 +195,8 @@ export interface SetupRequest {
    */
   secrets?: ReadonlyMap<string, Secret>;
   by: SetupBy;
+  /** Keys this run cannot be given are left for later: a key the install holds stands in, and any other is listed. */
+  keysLater?: boolean;
 }
 
 export interface ReceptionistSummary {
@@ -481,6 +490,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * how it sounds. Absent in a process that holds no sessions (the CLI): `cardea try <slug>` runs one in the terminal.
    */
   tryIt?: TrySessions;
+  /** The setup chat of an install, before or after there is a receptionist (PANT-3394). */
+  setupChat?: SetupChats;
   /**
    * The live calls of one receptionist, from the process that runs them (ui-event-store-ops).
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
@@ -1125,6 +1136,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   approvalRequiredWhen?: (input: z.infer<I>, check?: ApprovalCheck) => boolean | Promise<boolean>;
   /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
   approvalRequiredWhenLabel?: string;
+  /** What a person approves, in plain words, for an operation with no `confirm`; undefined for the usual line. */
+  approvalSummary?: (input: z.infer<I>, check?: ApprovalCheck) => string | undefined | Promise<string | undefined>;
   /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */
   outputByteCap?: number;
   /** Optional override for the largest request body the operator API takes for it (default 64 KiB). */

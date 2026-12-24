@@ -50,6 +50,8 @@ export function createProgram(runtime: CliRuntime): Command {
   const program = new Command('cardea')
     .description('Cardea, the AI receptionist.')
     .version(version, '-V, --version', 'Print the Cardea version.')
+    // Each command reads its own options; `setup` relies on it, see commands/init.ts.
+    .enablePositionalOptions()
     .configureOutput({
       writeOut: (text) => runtime.stdout(text),
       writeErr: (text) => runtime.stderr(text),
