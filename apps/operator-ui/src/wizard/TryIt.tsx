@@ -48,7 +48,16 @@ function greeting(untrusted: Untrusted, path: string): Line[] {
   return entry === undefined ? [] : [{ kind: 'receptionist', text: entry.text, truncated: entry.truncated }];
 }
 
-export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLabel?: string }) {
+export interface TryItProps {
+  slug: string;
+  startLabel?: string;
+  /** The assistant's name: when given, each reply is labelled with it instead of the generic tag (PANT-3411). */
+  name?: string | undefined;
+  /** Why the talk cannot start yet (e.g. the model key is missing): the start button is disabled and says so. */
+  disabledReason?: string | undefined;
+}
+
+export function TryIt({ slug, startLabel = TRY_TITLE, name, disabledReason }: TryItProps) {
   const { client } = useServices();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
@@ -140,7 +149,13 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
             // biome-ignore lint/suspicious/noArrayIndexKey: an append-only transcript
             <li key={index} data-kind={line.kind}>
               {line.kind === 'receptionist' ? (
-                <UntrustedText text={line.text} source="assistant" truncated={line.truncated} />
+                // Still a text node in the marked block; only the tag names who is talking.
+                <UntrustedText
+                  text={line.text}
+                  source="assistant"
+                  truncated={line.truncated}
+                  {...(name ? { label: name } : {})}
+                />
               ) : line.kind === 'you' ? (
                 <span>You: {line.text}</span>
               ) : (
@@ -153,9 +168,10 @@ export function TryIt({ slug, startLabel = TRY_TITLE }: { slug: string; startLab
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
       {sessionId === null ? (
         <div className="actions">
-          <Button disabled={busy} onClick={start}>
+          <Button disabled={busy || disabledReason !== undefined} onClick={start}>
             {lines.length > 0 ? 'Try again' : startLabel}
           </Button>
+          {disabledReason !== undefined ? <span className="small muted">{disabledReason}</span> : null}
         </div>
       ) : (
         <form className="talk-form" onSubmit={say}>

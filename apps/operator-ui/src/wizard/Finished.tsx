@@ -13,6 +13,8 @@ export const FINISHED_TITLE = 'Ready to talk';
 export const KEYS_TITLE = 'Made. It still needs a key';
 export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
 export const TALK_LABEL = 'Start a test talk';
+/** Shown by the disabled talk button while the model key is still missing (PANT-3411). */
+export const TALK_NEEDS_KEY = 'Enter the key first';
 
 export interface FinishedCommand {
   command: string;
@@ -78,6 +80,8 @@ export interface FinishedProps {
   later?: readonly LaterPart[];
   /** The command that sets up the AI model, when that was left for later: without one there is nobody to talk to. */
   modelCommand?: string | undefined;
+  /** The main assistant's name from the answers, used for a plain setup whose `made` list is empty. */
+  assistant?: string | undefined;
 }
 
 export function Finished({
@@ -89,6 +93,7 @@ export function Finished({
   made = [],
   later = [],
   modelCommand,
+  assistant,
 }: FinishedProps) {
   const { person } = useServices();
   const { select } = useSelection();
@@ -109,6 +114,9 @@ export function Finished({
     };
   }, [person, keys]);
   const needsModelKey = !modelReady && modelAdapter !== null;
+  // Known at once, before the provider list comes back: a model key is still missing, so there is nobody to talk to.
+  const modelKeyMissing = !modelReady && (modelAdapter !== null || keys.some((key) => key.adapter.startsWith('llm.')));
+  const talkName = made.find((one) => one.slug === talking)?.assistants[0] ?? (talking === slug ? assistant : undefined);
   const keyCommands = [...new Set(keys.filter((key) => key.adapter !== modelAdapter).map((key) => key.command))];
   const needsKeys = needsModelKey || keyCommands.length > 0;
   const rest = later.filter((part) => part.command !== modelCommand);
@@ -177,7 +185,15 @@ export function Finished({
           ))}
         </fieldset>
       ) : null}
-      {modelCommand === undefined ? <TryIt key={talking} slug={talking} startLabel={TALK_LABEL} /> : null}
+      {modelCommand === undefined ? (
+        <TryIt
+          key={talking}
+          slug={talking}
+          startLabel={TALK_LABEL}
+          name={talkName}
+          disabledReason={modelKeyMissing ? TALK_NEEDS_KEY : undefined}
+        />
+      ) : null}
       {rest.length > 0 ? (
         <>
           <h3>What you left for later</h3>
