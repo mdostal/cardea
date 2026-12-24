@@ -1,0 +1,41 @@
+id: s21-fix-booking-blocker
+epic: cardea-s21-guided-setup-calls
+title: 'The operator sees what blocks a time and may book over it'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S21-W1
+action_id: S21-03
+description: |
+  WHAT. `booking create` by the operator names what blocks a busy time and, with `--over-busy`, books over it.
+  WHY. An all-day out-of-office entry on the assistant's calendar made the operator's booking fail as "no longer available", with no reason and no way past (plan 9.4).
+
+  IN SCOPE.
+  - Google secondary calendar: when free/busy says busy, read the events of that window and return `busy` with each blocker: start, end, all-day, out-of-office, and the title (the assistant's own calendar; the operator may see it).
+  - `--over-busy` (CLI) and `over_busy` (API) book anyway. Over MCP the call stays a pending approval that shows the blocker.
+  - Cal.com and Calendly: the provider's refusal reason is shown; no book-over (their rule).
+  - A caller's booking is unchanged: busy stays `slot_taken`.
+
+  OUT OF SCOPE. Booking over the operator's main calendar. Changing what free/busy counts as busy.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.07: Given the fake Google calendar has an all-day out-of-office event, When the operator books inside it, Then the reply names the event as all-day out-of-office. Test: `apps/receptionist/test/booking/over-busy.test.ts`'
+- 'S21.08: Given the same, When the operator books with --over-busy, Then the booking is made. Test: `apps/receptionist/test/booking/over-busy.test.ts`'
+- 'S21.09: Given a caller asks for the same time, Then it is refused as slot_taken and no title is told. Test: `apps/receptionist/test/booking/over-busy.test.ts`'
+- 'S21.10: Given MCP books with over_busy, Then only a pending approval is created, showing the blocker. Test: `apps/receptionist/test/booking/over-busy.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/google/secondary-calendar.ts
+  - apps/receptionist/src/operations/ops/booking.ts
+  - apps/receptionist/src/booking/service.ts
+  - apps/receptionist/src/contracts/booking.ts
+risks:
+- 'An event title is private calendar text: it goes to the operator only, never to a caller or an outside event.'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)

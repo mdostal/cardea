@@ -338,6 +338,9 @@ tickets:
   PANT-3345:
     kind: plan
     why: "Planned the internal assistant on the operator's calls in cardea-s18-inside-assistant-on-calls and proposed D110."
+  PANT-3391:
+    kind: plan
+    why: "Planned guided setup calls (generated guide, showing steps in Meet, live wizard progress) and four fixes from the first guided call in cardea-s21-guided-setup-calls, and proposed D113."
   PANT-3325:
     kind: fix
     why: "A partner one-pager from a call becomes a contact entry held for the operator; proved by apps/receptionist/test/contacts-outbox/one-pager.test.ts."

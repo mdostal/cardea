@@ -1,0 +1,34 @@
+id: s21-present-spike
+epic: cardea-s21-guided-setup-calls
+title: 'Spike: can the Meet page present a canvas in real Chrome over CDP?'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S21-W2
+action_id: S21-08
+description: |
+  WHAT. A written answer, with a recorded try, on presenting a canvas stream through Meet's Present button by replacing `getDisplayMedia` as `getUserMedia` is replaced today.
+  WHY. Presenting is the preferred way to show a step and nothing in the repository presents (plan 4.1).
+
+  IN SCOPE.
+  - Try on the operator's own test meeting: the replaced call, the browser picker, Meet's acceptance, the tile seen by another attendee.
+  - Record the result and the steps in a doc; no product code.
+
+  OUT OF SCOPE. Product code. Zoom and Teams.
+
+  SHARED RULES. What the person on the call says, the meeting chat and a link code come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, plain text in the UI. The step cursor, the command check, the picture check and the chat limit are code, outside the model. Turning answering on, restarting, changing adapters and making a link token need a person at the terminal; over the API or MCP they only create a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). The engine package gets no wizard, meeting or guide code (D22). Nothing in the repository holds a real key, number, name or address: example data only.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S21.24: Given the spike is done, Then docs/research holds a yes or no with the steps tried and what Meet showed. Test: `docs/research/meet-present-canvas.md`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/camera.ts
+risks:
+- 'Meet may require a real user gesture for presenting; the answer may be no, then decision 1 is (b).'
+references:
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
+- .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)
