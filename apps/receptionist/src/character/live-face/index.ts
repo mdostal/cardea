@@ -7,8 +7,10 @@ import { createFaceDriver, createFrameBudget } from './driver.js';
 import { readFaceModel } from './model.js';
 import { faceModelPayload, type LiveFacePayload } from './payload.js';
 import { createFaceRenderer } from './renderer.js';
+import { createVoiceAnalyser } from './voice.js';
 
 export type { LiveFacePayload } from './payload.js';
+export { createVoiceAnalyser, phonemeVisemes, type VoiceAnalyser, type VoiceFrame } from './voice.js';
 
 export const LIVE_FACE_ID = 'character.live-face';
 /** The camera's frame budget at 15 fps. */
@@ -67,6 +69,7 @@ export interface LiveFaceKit {
   createFaceDriver: typeof createFaceDriver;
   createFrameBudget: typeof createFrameBudget;
   createFaceRenderer: typeof createFaceRenderer;
+  createVoiceAnalyser: typeof createVoiceAnalyser;
 }
 
 /** The page script that gives the Meet camera the live-face pieces as `window.cardeaLiveFaceKit`. */
@@ -77,6 +80,7 @@ export function liveFaceKitScript(): string {
     `    createFaceDriver: ${createFaceDriver.toString()},`,
     `    createFrameBudget: ${createFrameBudget.toString()},`,
     `    createFaceRenderer: ${createFaceRenderer.toString()},`,
+    `    createVoiceAnalyser: ${createVoiceAnalyser.toString()},`,
     '  };',
     '}',
   ].join('\n');
