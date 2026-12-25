@@ -36,9 +36,11 @@ async function slackRig() {
     },
   });
   const ignored: string[] = [];
+  const confirmed: string[] = [];
   const operatorReply = slackOperatorReplies({
     secrets,
-    reply: async (_slug, text) => replies.reply(text),
+    reply: async (_slug, text) => (await replies.reply(text)).message,
+    confirm: async (_slug, text) => void confirmed.push(text),
     ignored: async (_slug, reason) => {
       ignored.push(reason);
       replies.ignored(reason);
@@ -71,7 +73,7 @@ async function slackRig() {
     await running;
     await channel.dispose();
   };
-  return { fake, sessions, replies, published, outside, ignored, close };
+  return { fake, sessions, replies, published, outside, ignored, confirmed, close };
 }
 
 describe('S18.31: the verified operator in the verified DM is read by the assistant, not the conversation', () => {
@@ -88,6 +90,11 @@ describe('S18.31: the verified operator in the verified DM is read by the assist
       ['ask_about', 'applied'],
       ['stay_quiet', 'applied'],
     ]);
+    // Each is answered in the verified DM with its short fixed confirmation (s18-speak-up).
+    expect(r.confirmed).toEqual([
+      'The ask went to the outside step, which writes its own line from it.',
+      'It stays quiet for the rest of the call: no more notes and nothing said in the room.',
+    ]);
     // No guest conversation was begun and nothing was posted back as an answer.
     expect(r.sessions).toEqual([]);
     expect(r.fake.posts).toEqual([]);
@@ -99,6 +106,8 @@ describe('S18.31: the verified operator in the verified DM is read by the assist
     await r.fake.sendMessage({ channel: OPERATOR_DM, user: OPERATOR, text: 'Good morning' });
     await flushTicks();
     expect(r.published).toEqual([{ result: 'refused', reason: 'not_understood' }]);
+    expect(r.confirmed).toHaveLength(1);
+    expect(r.confirmed[0]).not.toContain('Good morning');
     expect(r.sessions).toEqual([]);
     expect(r.fake.posts).toEqual([]);
     await r.close();
@@ -120,6 +129,7 @@ describe('S18.32: anybody else, a channel or the meeting chat changes nothing, a
     expect(r.outside.asked).toEqual([]);
     expect(r.outside.stopped).toBe(0);
     expect(r.ignored).toEqual([reason, reason]);
+    expect(r.confirmed).toEqual([]);
     expect(r.published).toEqual([
       { result: 'ignored', reason },
       { result: 'ignored', reason },

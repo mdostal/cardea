@@ -34,6 +34,16 @@ export interface CompanionSit {
    * from the operator's verified destinations (s18-operator-replies), so it changes nothing and is only recorded.
    */
   chatReply?(): void;
+  /**
+   * Speaking up (s18-speak-up), when the role and the meeting allow a room line: it hears each spoken line and each
+   * look at who is speaking, to find a pause, with who spoke when the room shows it. Once listening stops it stops
+   * for good.
+   */
+  room?: {
+    heard(line: { text: string; speaker?: string }): void;
+    speaking(othersSpeaking: boolean): void;
+    stop(): void;
+  };
 }
 
 /** The three lines it may say, filled in. */

@@ -284,6 +284,7 @@ describe('a browser signed in with a pairing code', () => {
       'knowledge.update',
       'meetings.assistant',
       'meetings.chat.live',
+      'meetings.companion.room_line.approve',
       'meetings.contacts.approve',
       'meetings.contacts.edit',
       'meetings.contacts.extract',
