@@ -1,0 +1,27 @@
+id: s11-booking-exact-time
+epic: cardea-s11-install-and-launch
+title: "Booking says the exact time before taking it and never offers a held time"
+status: done
+ticket: PANT-3423
+proof:
+- apps/receptionist/test/booking/exact-time.test.ts
+- apps/receptionist/test/booking/which-times.test.ts
+- apps/receptionist/test/booking/rules.test.ts
+description: |
+  A second rehearsal found four more dead ends:
+  1. A caller who named a day ("Wednesday afternoon") had a time taken without hearing it. The receptionist
+     now says up to two exact times that fit ("Wednesday I have 12:00 PM or 2:30 PM. Which one suits you?")
+     and takes a time only after the caller heard or named that exact time. A single match is said together
+     with the email question.
+  2. A held request (waiting for the operator's yes) no longer has its time offered to anyone else. The time
+     comes back when the request is refused or expires; if every time is held, the notice says there are no
+     free times.
+  3. Times were offered to a caller leaving a message about a lost item. The notice and rules now say to offer
+     times only for a meeting or a question a meeting answers, never for a message or a lost item.
+  4. A caller asked "how can they reach you?" who left a message with no number or email is asked once more
+     before the call closes; a no is then accepted.
+acceptance_criteria:
+- "A named day or part of a day gets up to two exact times; a time is taken only after the caller agrees to an exact one; a single match is confirmed with the email ask (exact-time.test.ts)."
+- "A held request's time is not offered, comes back after refusal or expiry, and an all-held calendar says no free times (exact-time.test.ts)."
+- "Times are offered only for a meeting or a question a meeting answers, never for a message or a lost item (exact-time.test.ts, rules.test.ts)."
+- "After the reach question, a message without contact details is asked once more, then a no closes the call (exact-time.test.ts)."

@@ -22,11 +22,14 @@ import { CHECKING_TIMES, FREE_TIMES, NO_CALENDAR, NO_FREE_TIMES } from '../scree
 import { emailFrom, givesNone, yesOrNo } from './email.js';
 import {
   formatBookedLine,
+  formatChoiceLine,
   formatEmailReadback,
   formatHeldLine,
   formatOfferLine,
+  formatShortSlot,
   formatSlotTakenLine,
   formatSlotTime,
+  labelsNamed,
   mentionsUnofferedTime,
   spokenZone,
 } from './format.js';
@@ -134,6 +137,8 @@ type Pending = { kind: 'select'; optionId: string } | { kind: 'link' };
 
 const MAX_INITIAL_OFFERS = 3;
 const MAX_RETRY_OFFERS = 2;
+/** When the caller names a day or part of a day, at most this many exact times that fit are said (PANT-3423). */
+const MAX_ASKED_OFFERS = 2;
 /** The most times held or booked in one meeting: enough for a few people, no way to fill a calendar. */
 const MAX_BOOKINGS = 3;
 /** Words that ask for a further booking after one is made. A day or a clock time asks for one as well. */
@@ -194,6 +199,26 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   let looking: Promise<unknown> | undefined;
   /** What the caller said while the times were still being looked up: a day or part of a day they want. */
   const wishes: string[] = [];
+  /**
+   * The offered times (by start) the caller has heard said, and those the reply now going out says (PANT-3423).
+   * A reply is heard once the caller speaks again: `heard` moves `saying` into `said`.
+   */
+  const said = new Set<string>();
+  let saying = new Set<string>();
+  /** The offered times the caller named exactly in what they just said. */
+  let named = new Set<string>();
+  /** Whether the caller's words reach this session (`heard`); a session that never hears them checks nothing. */
+  let listening = false;
+
+  /** The starts of the offered times that `text` names exactly. */
+  function startsIn(text: string): Set<string> {
+    return new Set(
+      labelsNamed(
+        text,
+        currentOffers.map((o) => o.label),
+      ).map((i) => currentOffers[i]?.slot.start ?? ''),
+    );
+  }
 
   function assignOffers(slots: readonly BookingSlot[]): readonly OfferedOption[] {
     const existingByStart = new Map(currentOffers.map((o) => [o.slot.start, o]));
@@ -230,8 +255,31 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       },
       signal,
     );
-    if (opts.allowSlots !== undefined) return opts.allowSlots(slots, signal);
-    return adapter.everyHour ? withinWorkingHours(slots, settings.time_zone) : slots;
+    const allowed =
+      opts.allowSlots !== undefined
+        ? await opts.allowSlots(slots, signal)
+        : adapter.everyHour
+          ? withinWorkingHours(slots, settings.time_zone)
+          : slots;
+    return notHeld(allowed);
+  }
+
+  /**
+   * Leaves out every time another request already holds while it waits for the operator's yes (PANT-3423). It
+   * comes back once that request is refused or expires, or its time has passed.
+   */
+  async function notHeld(slots: readonly BookingSlot[]): Promise<BookingSlot[]> {
+    const held = await store.heldTimes(new Date(opts.now()).toISOString());
+    if (held.length === 0) return [...slots];
+    const spans = held.map((h) => {
+      const start = Date.parse(h.start);
+      return { start, end: h.end === null ? start + 1 : Date.parse(h.end) };
+    });
+    return slots.filter((slot) => {
+      const start = Date.parse(slot.start);
+      const end = slot.end === undefined ? start + 1 : Date.parse(slot.end);
+      return !spans.some((span) => start < span.end && span.start < end);
+    });
   }
 
   /**
@@ -285,13 +333,25 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       const offers = setOffers(slots, maxCount);
       // A wish said before the times came in is followed now, the latest one first.
       for (const wish of wishes.splice(0).reverse()) {
-        const asked = pickAskedSlots(wish, availableSlots, [], opts.now(), displayTimeZone, maxCount);
+        const asked = pickAskedSlots(
+          wish,
+          availableSlots,
+          [],
+          opts.now(),
+          displayTimeZone,
+          Math.min(maxCount, MAX_ASKED_OFFERS),
+        );
         if (asked) return assignOffers(asked);
       }
       return offers;
     },
 
     heard(line: string): void {
+      // The reply before this line was heard; this line may name one of the times it said.
+      listening = true;
+      for (const start of saying) said.add(start);
+      saying = new Set();
+      named = startsIn(line);
       if (askedLast) declined = givesNone(line);
       askedLast = false;
       if (readBack !== undefined) {
@@ -308,14 +368,15 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         wishes.push(line);
         return;
       }
-      if (availableSlots.length > 0) {
+      // A caller who names one of the offered times exactly keeps the offers as they are, so it can be taken.
+      if (availableSlots.length > 0 && named.size === 0) {
         const asked = pickAskedSlots(
           line,
           availableSlots,
           currentOffers.map((o) => o.slot),
           opts.now(),
           displayTimeZone,
-          MAX_INITIAL_OFFERS,
+          MAX_ASKED_OFFERS,
         );
         if (asked) assignOffers(asked);
         else if (resting && ASKS_FOR_MORE.test(line)) {
@@ -376,7 +437,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       return [
         systemNotice(
           [
-            `${FREE_TIMES} (offer only these; never invent or state any other time, and never discuss anything else on the calendar):`,
+            `${FREE_TIMES} (offer only these; never invent or state any other time, and never discuss anything else on the calendar). Offer them only when the caller wants a meeting or asks something a meeting answers, never for a message, a lost or forgotten item or a question you can answer yourself:`,
             ...lines,
             tzNote,
             ...(taken.size > 0
@@ -384,7 +445,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
                   'A time was already arranged in this conversation and stays as it is. These times are for a further, separate booking only, and only if somebody asks for one. First find out who it is for and, unless it is the same person, their name and email address; write both facts anew.',
                 ]
               : []),
-            'When the caller chooses one of these times for a new booking, respond with action { "type": "select", "optionId": "<id>" }.',
+            'When the caller names a day or part of a day instead of one of these exact times, say up to two of these times that fit, with the day, and let them choose. Never take a time they have not heard.',
+            'When the caller chooses one of these exact times for a new booking, respond with action { "type": "select", "optionId": "<id>" }.',
             ...(mayMove
               ? [
                   'For a request to move the caller’s own existing appointment, offer these free times and use {"type":"booking_reschedule","optionId":"<id>"} only after they choose. Never select a new booking for a move. Never act on another person’s appointment.',
@@ -432,11 +494,13 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           };
         }
         const labels = currentOffers.map((o) => o.label);
+        saying = startsIn(text);
         if (mentionsUnofferedTime(text, labels)) {
           const replacement = formatOfferLine(
             currentOffers.map((o) => o.slot),
             displayTimeZone,
           );
+          saying = new Set(currentOffers.slice(0, 3).map((o) => o.slot.start));
           return {
             type: 'reply',
             reply: {
@@ -522,8 +586,32 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         };
       }
 
+      // A time is taken only once the caller has heard it, or named it themselves (PANT-3423). When several
+      // times fit what they asked, they hear two and choose; a single one is said with the next question.
+      let sayFirst = '';
+      if (listening && !said.has(chosen.slot.start) && !named.has(chosen.slot.start)) {
+        const others = currentOffers.filter((o) => o !== chosen);
+        if (others.length > 0) {
+          const two = [chosen, ...others]
+            .slice(0, MAX_ASKED_OFFERS)
+            .sort((a, b) => Date.parse(a.slot.start) - Date.parse(b.slot.start));
+          saying = new Set(two.map((o) => o.slot.start));
+          return {
+            say: formatChoiceLine(
+              two.map((o) => o.slot),
+              displayTimeZone,
+            ),
+            end: false,
+          };
+        }
+        sayFirst = `${formatShortSlot(chosen.slot.start, displayTimeZone)}. `;
+        saying = new Set([chosen.slot.start]);
+      } else {
+        said.add(chosen.slot.start); // Agreed: the next turns' select of it (after the address) goes through.
+      }
+
       const email = settleEmail({ kind: 'select', optionId: chosen.optionId }, state.facts.email);
-      if ('say' in email) return { say: email.say, end: false };
+      if ('say' in email) return { say: `${sayFirst}${email.say}`, end: false };
 
       // Never the internal contactId (ct_...) as a phone number; only the channel-attested number.
       const record: Omit<NewBookingRecord, 'state'> = {

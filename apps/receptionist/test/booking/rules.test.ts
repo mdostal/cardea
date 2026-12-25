@@ -15,7 +15,7 @@ const rulesOf = (booking?: boolean, targets = true) => {
 describe('the rules with booking on', () => {
   it.each([true, false])('let the model offer and pick a time (a forward target: %s)', (targets) => {
     const text = rulesOf(true, targets);
-    expect(text.split('\n')[0]).toMatch(/\+booking\/3$/);
+    expect(text.split('\n')[0]).toMatch(/\+booking\/4$/);
     expect(text).toContain('You may arrange an appointment with the operator.');
     expect(text).toContain('one exception to the rules about availability, schedule, dates and commitments');
     expect(text).toContain('Your only actions are: select an offered time by its id, ');

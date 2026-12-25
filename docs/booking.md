@@ -34,9 +34,10 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 ## What the caller hears
 
 1. The required screening questions come first. A caller who has not answered them cannot book; code checks that, not the model.
-2. Up to three free times, with the day, spread over mornings and afternoons. A wish such as "Tuesday afternoon" is followed. Only free times: nothing else on the calendar, and no other caller.
-3. After they pick one, the receptionist asks for an email address and reads it back letter by letter. It is used only after the caller's own yes. After a no, that address is never used.
-4. The result, as a fixed sentence: "You are booked for ..." or "I have requested ... That is a request, not a booking: it waits for a yes, and the invitation goes out once it is approved."
+2. Up to three free times, with the day, spread over mornings and afternoons. A wish such as "Tuesday afternoon" gets up to two exact times that fit ("Wednesday I have 12:00 PM or 2:00 PM. Which one suits you?"). Only free times: nothing else on the calendar, no other caller, and no time held for a request that waits for your yes; a held time comes back when you turn the request down or it expires. Times are offered only to a caller who wants a meeting, never for a message or a lost item.
+3. A time is taken only once the caller heard it exactly. A caller who only named a day or a part of one hears the exact times first; when just one fits, it is said back together with the email question ("Wednesday at 2:30 PM. What email address ...").
+4. After they pick one, the receptionist asks for an email address and reads it back letter by letter. It is used only after the caller's own yes. After a no, that address is never used.
+5. The result, as a fixed sentence: "You are booked for ..." or "I have requested ... That is a request, not a booking: it waits for a yes, and the invitation goes out once it is approved."
 
 If the time was taken meanwhile, they hear that and two others. A caller without an email address is not turned away: the time is held for you, in `book` mode too.
 
@@ -187,8 +188,10 @@ With booking on, five instructions are added to the fixed rules (`BOOKING` in `a
 | --- | --- |
 | Offer the listed times after the required questions, and do not take a message for it. The one exception to the rules about availability, schedule, dates and commitments | The other rules forbid giving availability, so without this the model says that it cannot make appointments |
 | Name only listed times, with the day | A time nobody offered cannot be kept. Code replaces a reply that names another one |
+| Offer no times for a message, a lost or forgotten item or a question it can answer | A caller with a message did not ask for a meeting (PANT-3423) |
+| For a named day or part of a day, say up to two listed times that fit and let the caller choose | A day is not a time: the caller must hear the exact time before it is taken (PANT-3423) |
 | Use `booking_reschedule` only for the caller’s own appointment and an offered slot | A new booking would leave the old invitation in place |
-| Pick with the action `select`, never say that something is booked, write the address under `email` | The result is known only after the provider answered, so code says it |
+| Pick with the action `select` only once the caller agreed to an exact time they heard, never say that something is booked, write the address under `email` | The result is known only after the provider answered, so code says it |
 | Without the list, say that no times can be seen and take a message | The provider may be slow or down |
 
 ### Tried on real models

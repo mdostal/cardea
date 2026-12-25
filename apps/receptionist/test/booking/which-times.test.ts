@@ -157,7 +157,7 @@ describe('D4.20 & D4.21 which times are offered', () => {
         const say =
           seenNotices.length === 1
             ? 'We have Monday, December 14 at 3:00 PM, Tuesday, December 15 at 9:00 AM, or Wednesday, December 16 at 10:00 AM.'
-            : 'On Friday, December 18 we have 9:00 AM, 11:00 AM, or 2:00 PM.';
+            : 'On Friday, December 18 I have 9:00 AM or 11:00 AM. Which one suits you?';
         return {
           value: { say, action: null, facts: {} } as T,
           usage: { inputTokens: 10, outputTokens: 10 },
@@ -213,13 +213,13 @@ describe('D4.20 & D4.21 which times are offered', () => {
     expect(seenNotices[0]).toContain('Wednesday, December 16');
     expect(seenNotices[0]).not.toContain('Friday, December 18');
 
-    // Turn 2: caller asks for Friday -> notice now holds up to 3 Friday times, never the 4th (4:00 PM).
+    // Turn 2: caller asks for Friday -> notice now holds up to two Friday times (PANT-3423), never a third.
     const replies = await collectReplies(
       live.handler(partyTurn('sess-which-1', 'Do you have anything on Friday instead?'), AbortSignal.timeout(5_000)),
     );
     expect(seenNotices[1]).toContain('Friday, December 18 at 9:00 AM');
     expect(seenNotices[1]).toContain('Friday, December 18 at 11:00 AM');
-    expect(seenNotices[1]).toContain('Friday, December 18 at 2:00 PM');
+    expect(seenNotices[1]).not.toContain('2:00 PM');
     expect(seenNotices[1]).not.toContain('4:00 PM');
     expect(replies[0]).toContain('Friday, December 18');
   });

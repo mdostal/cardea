@@ -1,13 +1,34 @@
+import type { LlmAdapter, LlmRequest, TurnDecision } from '@cardea/conversation';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { bookingGoogleDescriptor } from '../../src/adapters/booking/google/descriptor.js';
 import { openBookingStore } from '../../src/booking/store.js';
+import { scriptedLlm } from '../../src/channels/scripted.js';
 import { withReceptionistFile } from '../../src/core/meetings-access.js';
 import { readSettings } from '../../src/settings/service.js';
 import { slug } from '../store/fixtures.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
 import { SLUG } from '../support/fake-providers.js';
 import { behaviourHome } from './behaviour-rig.js';
+
+/**
+ * The scripted decisions, with `{slot-1}` in a reply replaced by the first time the notice offers: the caller
+ * hears the time before "the first one" takes it (PANT-3423).
+ */
+function offering(decisions: readonly TurnDecision[]): LlmAdapter {
+  const inner = scriptedLlm(decisions);
+  return {
+    id: inner.id,
+    async generate<T>(req: LlmRequest<T>) {
+      const res = await inner.generate(req);
+      const value = res.value as { say?: unknown };
+      if (typeof value?.say !== 'string' || !value.say.includes('{slot-1}')) return res;
+      const notice = req.input.context.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+      const label = /^- slot-1: (.+)$/m.exec(notice)?.[1] ?? 'no time';
+      return { ...res, value: { ...value, say: value.say.replace('{slot-1}', label) } as T };
+    },
+  };
+}
 
 it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s', async (decision) => {
   const enabled = decision !== 'disabled';
@@ -30,15 +51,15 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
       'booking.event_type': 'google-secondary-30m',
       ...(enabled ? {} : { 'booking.hold_in_meetings': 'false' }),
     },
-    decisions: [
+    decisions: offering([
       {
-        say: 'Let me check.',
+        say: 'Let me check. I have {slot-1}. Does that suit you?',
         facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'book design' },
         action: null,
       },
       { say: 'One moment.', action: pick, facts: { email: 'riley@example.com' } },
       { say: 'Thank you.', action: pick },
-    ],
+    ]),
   });
   try {
     await h.arrive();
@@ -101,15 +122,15 @@ it.each(['confirmed', 'unconfirmed'] as const)('book straight away in a meeting 
       create: async () => adapter,
     },
     settings: { 'booking.mode': 'book', 'booking.event_type': 'google-secondary-30m' },
-    decisions: [
+    decisions: offering([
       {
-        say: 'Let me check.',
+        say: 'Let me check. I have {slot-1}. Does that suit you?',
         facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'book design' },
         action: null,
       },
       { say: 'One moment.', action: pick, facts: { email: 'riley@example.com' } },
       { say: 'Thank you.', action: pick },
-    ],
+    ]),
   });
   try {
     await h.arrive();

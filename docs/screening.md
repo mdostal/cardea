@@ -29,7 +29,7 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - does not deny being an automated assistant when sincerely asked, and never claims to be a human;
 - makes no promises, quotes no prices, gives no availability and shares nothing about the operator beyond who the operator serves (a receptionist you let answer questions may also say what your public entries say: [response-rules.md](response-rules.md));
 - asks the screening questions one at a time, in order, and skips any the caller already answered: before each reply code tells the model which question ids have an answer and which are left, never the answers themselves;
-- asks what the caller wants passed on, and how to reach them, before it takes a message, because taking a message ends the call;
+- asks what the caller wants passed on, and how to reach them, before it takes a message, because taking a message ends the call; a caller who gives no number or email is asked once more (code asks it when the model does not), and after a no the message is taken anyway;
 - takes a message when the caller has not answered the same question after three tries (code lets a question go after two: [below](#how-often-a-question-is-asked));
 - does not tell a caller that they do not fit, or why;
 - may tell a caller, when they ask, what they themselves said or were told before, as something it noted, and only a caller whose number the carrier vouches for ([memory.md](memory.md#what-may-be-said-from-memory));

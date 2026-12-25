@@ -247,6 +247,21 @@ export interface HostedConversationHost extends ConversationHost {
 const partyText = (turn: Turn): string =>
   turn.parts.map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : '')).join(' ');
 
+/** The one more ask for a way back, when a message holds none (PANT-3423). */
+const ASK_FOR_CONTACT = 'Before I pass this on, what number or email can they reach you on?';
+
+/** Whether the receptionist's last line asked how the caller can be reached ("how can they reach you?"). */
+function askedHowToReach(history: readonly { role: string; text: string }[]): boolean {
+  const last = history.findLast((line) => line.role === 'assistant');
+  return last !== undefined && CONTACT_QUESTION.test(last.text);
+}
+const CONTACT_QUESTION = /\b(?:reach (?:you|them)|(?:phone )?number|e-?mail|contact (?:you|details))\b/i;
+
+/** Whether any of `values` holds an email address or a phone number. */
+function reachable(values: readonly string[]): boolean {
+  return values.some((value) => /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) || (value.match(/\d/g)?.length ?? 0) >= 7);
+}
+
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
 /** How long a reply waits for free times still being looked up before it goes on without them. */
@@ -529,6 +544,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
             // Counted when it is said: the engine passes the line through `shapeReply`.
             askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
+            // After "how can they reach you?", a message with no way back gets one more ask (PANT-3423); then a no stands.
+            askBeforeMessage: (state, message) =>
+              policy.takingPart ||
+              identity !== undefined ||
+              !askedHowToReach(state.history) ||
+              reachable([...Object.values(message), ...Object.values(state.facts)])
+                ? undefined
+                : ASK_FOR_CONTACT,
             progressNotice: (state, party) => {
               progressFacts = state.facts;
               const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
