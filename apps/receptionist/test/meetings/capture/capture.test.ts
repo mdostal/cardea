@@ -359,7 +359,15 @@ describe('local capture feeds the inside step, opt-in (s18-notice)', () => {
     let stops = 0;
     const inside: CaptureLive['inside'] = async (_slug, meetingId) => {
       asked.push(meetingId);
-      return { own, step: { hear: ({ text }) => void heard.push(text), stop: () => void (stops += 1) } };
+      return {
+        own,
+        step: {
+          hear: ({ text }) => void heard.push(text),
+          stop: () => {
+            stops += 1;
+          },
+        },
+      };
     };
     return { inside, heard, asked, stops: () => stops };
   };

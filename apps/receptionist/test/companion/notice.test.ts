@@ -117,7 +117,12 @@ describe('the inside step while sitting in (s18-notice)', () => {
     let stops = 0;
     await run.sitIn({
       name: 'Bo',
-      inside: { hear: ({ text }) => void heard.push(text), stop: () => void (stops += 1) },
+      inside: {
+        hear: ({ text }) => void heard.push(text),
+        stop: () => {
+          stops += 1;
+        },
+      },
     });
     await settle();
     media.hear('The roadmap slipped a week.', 'Guest One');

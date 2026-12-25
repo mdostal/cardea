@@ -95,7 +95,7 @@ describe('S18.12: repeats are dropped, and the drop is recorded', () => {
       { kind: 'fact' as const, text: 'Their parent company is buying a competitor.', sources: ['b9', 'k:unknown'] },
       { kind: 'fact' as const, text: 'Nobody has said who signs the order.', sources: [] },
     ];
-    const model = fakeModel((_req, call) => ({ notes: call <= answers.length ? [answers[call - 1]!] : [] }));
+    const model = fakeModel((_req, call) => ({ notes: answers.slice(call - 1, call) }));
     const rig = insideRig({ model, sources: SOURCES, limits: { gapSeconds: 30 } });
     await rig.say('Hello all, shall we start with the pilot?', 40_000);
     await rig.say('Our shipping dates slipped because the warehouse moved.', 40_000);
