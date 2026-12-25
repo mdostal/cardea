@@ -1759,7 +1759,13 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'value.autonomy.set': {
     input: { slug: 'studio', kind: 'buy', level: 'suggest' },
-    output: { kind: 'buy', from: 'assistant_calls', to: 'suggest', changed: true, next: 'cardea value autonomy studio' },
+    output: {
+      kind: 'buy',
+      from: 'assistant_calls',
+      to: 'suggest',
+      changed: true,
+      next: 'cardea value autonomy studio',
+    },
   },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },

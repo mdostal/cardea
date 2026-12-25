@@ -267,7 +267,13 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'meetings.tool') return { result: 'ended' };
       if (op.name === 'value.autonomy.set')
-        return { kind: 'buy', from: 'assistant_calls', to: 'assign_and_tell', changed: true, next: 'cardea value autonomy frontdesk' };
+        return {
+          kind: 'buy',
+          from: 'assistant_calls',
+          to: 'assign_and_tell',
+          changed: true,
+          next: 'cardea value autonomy frontdesk',
+        };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('value.suggestion.'))
         return {

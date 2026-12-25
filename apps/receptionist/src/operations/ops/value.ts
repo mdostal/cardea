@@ -801,9 +801,7 @@ const autonomyShowOutput = z.strictObject({
   /** The level of every kind without its own: `*` when set, else what the policy's `confirm` stands for. */
   base: autonomyLevelOutput,
   /** The level in force for each request kind. */
-  kinds: z.array(
-    z.strictObject({ kind: z.enum(AUTONOMY_KINDS), level: autonomyLevelOutput, set_here: z.boolean() }),
-  ),
+  kinds: z.array(z.strictObject({ kind: z.enum(AUTONOMY_KINDS), level: autonomyLevelOutput, set_here: z.boolean() })),
   /** What each level does, fixed text. */
   levels: z.array(z.strictObject({ level: autonomyLevelOutput, what: z.string() })),
   /** Raises the record supports; each waits for a person. Nothing is raised by Cardea itself. */

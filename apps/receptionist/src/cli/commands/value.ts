@@ -2,6 +2,8 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
+  valueAutonomySetOperation,
+  valueAutonomyShowOperation,
   valueFeedbackMarkOperation,
   valuePolicyApplyOperation,
   valuePolicyGetOperation,
@@ -11,8 +13,6 @@ import {
   valueSuggestionChangeOperation,
   valueSuggestionConfirmOperation,
   valueSuggestionDropOperation,
-  valueAutonomySetOperation,
-  valueAutonomyShowOperation,
   valueSuggestionsListOperation,
 } from '../../operations/ops/value.js';
 
@@ -120,7 +120,11 @@ export function registerCommands(program: Command): void {
     name: 'autonomy-set',
     arguments: [
       slug,
-      { name: 'kind', field: 'kind', description: 'a request kind (buy, hire, partner, advice, pitch_to_us, other, unknown) or * for every kind' },
+      {
+        name: 'kind',
+        field: 'kind',
+        description: 'a request kind (buy, hire, partner, advice, pitch_to_us, other, unknown) or * for every kind',
+      },
       { name: 'level', field: 'level', description: 'suggest, assistant_calls (the default) or assign_and_tell' },
     ],
   });
