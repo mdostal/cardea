@@ -30,7 +30,7 @@ cardea settings set studio meetings.cover.operator_spoken_name Ada
 
 ## Your assistant sitting in
 
-The internal assistant that stays in a meeting with you (s18, [meetings.md](meetings.md#your-assistant-sitting-in)). Each default is the careful choice of proposed D118; every key is protected, so only a person at the terminal changes one (D41). `room_voice`, `ask_about` and `slack` are read by later s18 stories; they are settings now so the defaults are written down.
+The internal assistant that stays in a meeting with you (s18, [meetings.md](meetings.md#your-assistant-sitting-in)). Each default is the careful choice of proposed D118; every key is protected, so only a person at the terminal changes one (D41). `room_voice` and the room limits are read when the assistant [speaks up in the room](meetings.md#speaking-up-in-the-room); `ask_about` and `slack` are read by later s18 stories, and are settings now so the defaults are written down.
 
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|
