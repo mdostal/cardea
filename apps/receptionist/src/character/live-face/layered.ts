@@ -27,7 +27,11 @@ export interface LayeredFrame {
   eyes: string | undefined;
   brows: string | undefined;
   mouth: string | undefined;
-  /** Head movement: a shift as a fraction of the picture's height, and a tilt in degrees. */
+  /**
+   * Head movement on the screen: a shift right and down as a fraction of the picture's height, and a
+   * clockwise tilt in degrees. The pose is the 3D face's: on screen, yaw turns right, pitch nods up and roll
+   * tilts anticlockwise.
+   */
   head: { x: number; y: number; roll: number };
   /** Where the eyes look, as a fraction of the picture's height, on top of the head's own movement. */
   gaze: { x: number; y: number };
@@ -93,7 +97,11 @@ export function layeredFace(pose: LayeredPose, parts: LayeredParts = {}, reduced
 
   const head = reduced
     ? { x: 0, y: 0, roll: 0 }
-    : { x: (Number(pose.yaw) || 0) * 0.002, y: -(Number(pose.pitch) || 0) * 0.003, roll: Number(pose.roll) || 0 };
+    : {
+        x: (Number(pose.yaw) || 0) * 0.002,
+        y: -(Number(pose.pitch) || 0) * 0.003,
+        roll: -(Number(pose.roll) || 0) || 0,
+      };
   const gaze = reduced
     ? { x: 0, y: 0 }
     : { x: (w('lookRight') - w('lookLeft')) * 0.012, y: (w('lookDown') - w('lookUp')) * 0.008 };

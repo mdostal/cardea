@@ -122,7 +122,7 @@ describe('2D layered face (PANT-3430)', () => {
     const moving = layeredFace(pose, PARTS);
     expect(moving.head.x).toBeGreaterThan(0);
     expect(moving.head.y).toBeLessThan(0);
-    expect(moving.head.roll).toBe(4);
+    expect(moving.head.roll).toBe(-4);
     expect(moving.gaze.x).toBeGreaterThan(0);
     expect(moving.gaze.y).toBeLessThan(0);
     expect(moving.eyes).toBe('closed');

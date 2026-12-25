@@ -33,6 +33,32 @@ export function discPng(size: number, rgb: readonly [number, number, number], ma
   return rgbaPng(size, size, rows);
 }
 
+/**
+ * A `size`×`size` PNG, clear but for filled boxes (fractions of the size), drawn in order: a 2D face layer
+ * whose part sits in one place and whose colour names the variant (PANT-3430).
+ */
+export function boxPng(
+  size: number,
+  boxes: readonly { x0: number; y0: number; x1: number; y1: number; rgb: readonly [number, number, number] }[],
+): Buffer {
+  const rows: Buffer[] = [];
+  for (let y = 0; y < size; y += 1) {
+    const row = Buffer.alloc(1 + size * 4);
+    for (const box of boxes) {
+      if (y < box.y0 * size || y >= box.y1 * size) continue;
+      for (let x = Math.round(box.x0 * size); x < Math.round(box.x1 * size); x += 1) {
+        const at = 1 + x * 4;
+        row[at] = box.rgb[0];
+        row[at + 1] = box.rgb[1];
+        row[at + 2] = box.rgb[2];
+        row[at + 3] = 255;
+      }
+    }
+    rows.push(row);
+  }
+  return rgbaPng(size, size, rows);
+}
+
 /** Solid rectangular background for meeting camera tests. */
 export function solidPng(width: number, height: number, rgb: readonly [number, number, number]): Buffer {
   const row = Buffer.alloc(1 + width * 4);
