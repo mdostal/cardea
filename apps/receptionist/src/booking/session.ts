@@ -368,7 +368,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         wishes.push(line);
         return;
       }
-      if (availableSlots.length > 0) {
+      // A caller who names one of the offered times exactly keeps the offers as they are, so it can be taken.
+      if (availableSlots.length > 0 && named.size === 0) {
         const asked = pickAskedSlots(
           line,
           availableSlots,

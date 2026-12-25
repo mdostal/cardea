@@ -173,12 +173,15 @@ export function pickAskedSlots(
   });
   if (matches.length === 0) return undefined;
 
+  const picked =
+    targetDayKey !== undefined || weekday !== undefined
+      ? spreadInDay(matches, maxCount)
+      : pickSpreadSlots(matches, timeZone, maxCount);
+  // Nothing changes when these are the times already offered. Offers that do not fit the ask are dropped, also
+  // when the times that fit were offered among them (PANT-3423: "Wednesday" hears only Wednesday times).
   const currentStarts = new Set(currentSlots.map((s) => s.start));
-  if (!matches.some((m) => !currentStarts.has(m.start))) return undefined;
-
-  return targetDayKey !== undefined || weekday !== undefined
-    ? spreadInDay(matches, maxCount)
-    : pickSpreadSlots(matches, timeZone, maxCount);
+  if (picked.length === currentStarts.size && picked.every((s) => currentStarts.has(s.start))) return undefined;
+  return picked;
 }
 
 /** Times in one day at least this far apart, so two choices are a real choice ("12:00 or 2:00 PM"). */
