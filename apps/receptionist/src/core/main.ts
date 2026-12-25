@@ -27,6 +27,7 @@ import {
   livekitUnwired,
   loadMeetCamera,
   meetBrowserDescriptor,
+  meetCameraFace,
   meetBrowserUnwired,
   meetHostedUnwired,
   openSignInView,
@@ -52,6 +53,7 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
+import { readFace } from '../assistants/store.js';
 import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
@@ -1570,8 +1572,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const paired = await pairedPresence(origin.home, scope.id);
       const wearer = paired === undefined ? scope.id : paired.characterId;
       if (wearer === null) return undefined;
-      return loadMeetCamera(origin.home, wearer, mode, (reason) =>
-        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
+      // Picture, 2D or 3D, as the assistant's face is set (PANT-3429); the meeting is never held up for it.
+      const face = meetCameraFace(mode, await readFace(origin.home, paired?.assistant ?? scope.id));
+      return loadMeetCamera(origin.home, wearer, face, (reason) =>
+        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the 3D face cannot be drawn, so the camera falls back`),
       );
     },
     onJoinError(scope, { errorClass, message }) {

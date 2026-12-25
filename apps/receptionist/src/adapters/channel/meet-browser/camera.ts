@@ -3,6 +3,7 @@
 // Images stay under the receptionist's own directory and are passed as data URIs so the Meet page
 // never reaches back to the operator listener or local filesystem.
 
+import type { Face } from '../../../assistants/face.js';
 import { type CharacterStateCue, characterStateCues } from '../../../character/cues.js';
 import {
   CHARACTER_DEFAULT_BACKGROUND,
@@ -138,23 +139,34 @@ export function loadMeetCameraConfig(
 }
 
 /**
- * The Meet camera for the joiner's `meet_camera` setting: the stills, plus the character's live face for
- * `character.live-face`. The live face needs the stills to fall back on; a model that cannot be drawn
- * leaves the camera on the stills, and `onStills` hears why.
+ * The Meet camera for the assistant's face (PANT-3429): `picture` sends the still pictures only, `2d` adds the
+ * character's layered 2D art, and `3d` adds its live face on top of both. Whatever is added falls back to what
+ * is under it, so a model that cannot be drawn leaves the camera on the 2D art or the stills, and `onStills`
+ * hears why. The joiner's `meet_camera: character.live-face` asks for `3d` for every assistant (PANT-3170).
  */
 export function loadMeetCamera(
   home: Parameters<typeof readCharacter>[0],
   slug: string,
-  mode: MeetCameraMode,
+  face: Face,
   onStills: (reason: string) => void = () => {},
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): MeetCameraConfig | undefined {
-  const stills = loadMeetCameraConfig(home, slug);
-  if (stills === undefined || mode !== 'character.live-face') return stills;
-  const face = loadLiveFace(home, slug, env);
-  if (!face.ok) {
-    onStills(face.reason);
+  const loaded = loadMeetCameraConfig(home, slug);
+  if (loaded === undefined) return undefined;
+  if (face === 'picture') {
+    const { layers: _layers, ...stills } = loaded;
     return stills;
   }
-  return { ...stills, liveFace: face.payload };
+  if (face === '2d') return loaded;
+  const live = loadLiveFace(home, slug, env);
+  if (!live.ok) {
+    onStills(live.reason);
+    return loaded;
+  }
+  return { ...loaded, liveFace: live.payload };
+}
+
+/** The face the camera is asked for: the assistant's own, or `3d` when the joiner's `meet_camera` asks for it. */
+export function meetCameraFace(mode: MeetCameraMode, chosen: Face): Face {
+  return mode === 'character.live-face' ? '3d' : chosen;
 }
