@@ -4,18 +4,12 @@ Cardea is a receptionist you run yourself. It answers calls, joins meetings, for
 
 ## Install in five minutes
 
-1. Sign in to GitHub, [download Cardea](https://github.com/mdostal/cardea/archive/refs/heads/dev.zip) and unzip it. Find the **cardea-dev** folder that contains **scripts**.
-2. Open a command window in that folder.
-   - **Mac** — In Finder, right-click the folder and choose **New Terminal at Folder** under **Services**.
-   - **Linux** — Right-click inside the folder and choose **Open in Terminal**.
-   - **Windows** — Install Ubuntu for Windows (WSL) from the Microsoft Store and finish its first setup. In File Explorer, open the folder, type `wsl` in the address bar and press Enter.
-3. Paste this line and press Enter. Cardea downloads what it needs. Installation buys nothing.
-
-```text
-CARDEA_INSTALL_SOURCE="$PWD" bash scripts/install --browser
-```
-
-Keep the window open. Open the address it shows in your browser and enter the sign-in code. Choose [guided chat](docs/setup-chat.md) or follow the steps to create your receptionist.
+1. [Download Cardea](https://github.com/mdostal/cardea/archive/refs/heads/dev.zip). Sign in to GitHub if asked. Open the download, choose **Extract All** if prompted and open the **cardea-dev** folder.
+2. Start the installer for your computer. It buys nothing and can take a few minutes.
+   - **Mac** — Double-click **Install Cardea.command**.
+   - **Linux** — Right-click **Install Cardea.command** and choose **Run as a Program**. If needed, allow it to run under **Properties → Permissions**.
+   - **Windows** — Install **Ubuntu** from the Microsoft Store and open it once to finish setup. It lets Cardea run inside Windows. Then double-click **Install Cardea.cmd**.
+3. Leave the installer window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to create your receptionist.
 
 ## Install from a clone
 

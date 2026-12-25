@@ -27,7 +27,10 @@ describe('persona simulation fixes (S11.20)', () => {
       expect(install, name).not.toContain(name);
     }
     expect(install).not.toMatch(/npm ci|git clone|Node 24/);
-    expect(install).toContain('--browser');
+    expect(install).toContain('Install Cardea.command');
+    expect(install).toContain('Install Cardea.cmd');
+    expect(install).not.toMatch(/terminal|bash|command window/i);
+    expect(install).toContain('in your browser');
     expect(section('Install from a clone')).toContain('Open a terminal in the folder you cloned Cardea into');
     expect(section('The original vision')).toContain('Rolodex');
   });
