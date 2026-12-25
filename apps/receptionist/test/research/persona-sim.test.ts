@@ -8,6 +8,7 @@ import * as engine from '@cardea/conversation';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  browserReview,
   cleanText,
   findingsTable,
   loadPersonas,
@@ -174,6 +175,17 @@ describe('the runner with a fake model (S11.19)', () => {
     cards.filter((card) => card.front_end === front).slice(0, 1),
   );
   const out = join(work, 'out');
+
+  it('shows browser personas the review cards in order without the terminal transcript', () => {
+    const out = {
+      review: ['Open Terminal'],
+      review_sections: [
+        { title: 'Phone', lines: ['Open Settings'] },
+        { title: 'Calendar', lines: ['Connect'] },
+      ],
+    };
+    expect(browserReview(out)).toEqual(['Phone', 'Open Settings', 'Calendar', 'Connect']);
+  });
 
   it('names the modules it is given', () => {
     expect(Object.keys(modules).sort()).toEqual(Object.keys(MODULES).sort());

@@ -1,6 +1,6 @@
 // A small rigged head for the live-face tests (PANT-3170): a sphere with named morph targets, written as a
 // GLB (or glTF JSON with data-URI buffers), optionally as a VRM 0.x or 1.0 with expression presets and a
-// head bone. Big enough to show on a 1280x720 camera, small enough to build in a millisecond.
+// head bone, and optionally with a jaw bone and eyelid bones (PANT-3455). Big enough to show on a 1280x720 camera, small enough to build in a millisecond.
 
 export interface FaceModelOptions {
   /** Morph target names; each moves a different part of the sphere (see `delta`). */
@@ -20,7 +20,17 @@ export interface FaceModelOptions {
   segments?: number;
   /** Base colour of the head. */
   color?: [number, number, number, number];
+  /**
+   * A jaw bone under the head: `skin` skins the lower front of the sphere to it (a VRM names it its humanoid
+   * jaw), `child` hangs an unskinned copy of the sphere under it, as a creature's separate lower jaw.
+   */
+  jawBone?: 'skin' | 'child';
+  /** Upper eyelid bones, with the band of the sphere around the eyes skinned to them (needs `jawBone: 'skin'`). */
+  lidBones?: boolean;
 }
+
+/** Where the jaw bone sits, relative to the head centre: behind and a little below it. */
+export const FACE_MODEL_JAW = [0, -0.03, -0.02] as const;
 
 export const FACE_MODEL_MORPHS = [
   'jaw_drop',
@@ -79,7 +89,7 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
   const bufferViews: { buffer: 0; byteOffset: number; byteLength: number }[] = [];
   const accessors: Record<string, unknown>[] = [];
   let length = 0;
-  const view = (array: Float32Array | Uint16Array | Uint32Array) => {
+  const view = (array: Float32Array | Uint8Array | Uint16Array | Uint32Array) => {
     const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
     bufferViews.push({ buffer: 0, byteOffset: length, byteLength: bytes.length });
     const padded = new Uint8Array(Math.ceil(bytes.length / 4) * 4);
@@ -99,6 +109,47 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
     max: [RADIUS, CENTER_Y + RADIUS, RADIUS],
   });
   const index = accessor({ bufferView: view(indices), componentType: 5123, count: indices.length, type: 'SCALAR' });
+  // Skin joints: 0 the head, 1 the jaw, 2 and 3 the left and right upper eyelids.
+  const skinned = options.jawBone === 'skin';
+  const attributes: Record<string, number> = { POSITION: position };
+  if (skinned) {
+    const joints = new Uint8Array(count * 4);
+    const weights = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const x = positions[i * 3] ?? 0;
+      const y = (positions[i * 3 + 1] ?? 0) - CENTER_Y;
+      const z = positions[i * 3 + 2] ?? 0;
+      const front = z > 0.03;
+      let joint = 0;
+      if (y < -0.02 && front) joint = 1;
+      else if (options.lidBones && y > 0.01 && y < 0.05 && front) joint = x < 0 ? 2 : 3;
+      joints[i * 4] = joint;
+      weights[i * 4] = 1;
+    }
+    attributes.JOINTS_0 = accessor({ bufferView: view(joints), componentType: 5121, count, type: 'VEC4' });
+    attributes.WEIGHTS_0 = accessor({ bufferView: view(weights), componentType: 5126, count, type: 'VEC4' });
+  }
+  // Every joint only moves, so its inverse bind matrix moves back from where it sits.
+  const jointPlaces: [number, number, number][] = [
+    [0, CENTER_Y, 0],
+    [0, CENTER_Y + FACE_MODEL_JAW[1], FACE_MODEL_JAW[2]],
+    ...(options.lidBones
+      ? ([
+          [-0.03, CENTER_Y + 0.03, 0.07],
+          [0.03, CENTER_Y + 0.03, 0.07],
+        ] as [number, number, number][])
+      : []),
+  ];
+  const inverseBind = skinned
+    ? accessor({
+        bufferView: view(
+          Float32Array.from(jointPlaces.flatMap(([x, y, z]) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -x, -y, -z, 1])),
+        ),
+        componentType: 5126,
+        count: jointPlaces.length,
+        type: 'MAT4',
+      })
+    : undefined;
   const targets = names.map((name) => {
     const dense = new Float32Array(count * 3);
     const moved: number[] = [];
@@ -143,12 +194,36 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
     scenes: [{ nodes: [0] }],
     nodes: [
       { name: 'root', children: [1, 2] },
-      { name: 'face', mesh: 0, ...(options.translation ? { translation: options.translation } : {}) },
-      { name: 'head', translation: [0, CENTER_Y, 0] },
+      {
+        name: 'face',
+        mesh: 0,
+        ...(skinned ? { skin: 0 } : {}),
+        ...(options.translation ? { translation: options.translation } : {}),
+      },
+      {
+        name: 'head',
+        translation: [0, CENTER_Y, 0],
+        ...(options.jawBone ? { children: skinned && options.lidBones ? [3, 4, 5] : [3] } : {}),
+      },
+      ...(options.jawBone
+        ? [{ name: 'Jaw', translation: [...FACE_MODEL_JAW], ...(options.jawBone === 'child' ? { children: [4] } : {}) }]
+        : []),
+      ...(options.jawBone === 'child'
+        ? [{ name: 'lower_jaw', mesh: 0, translation: [0, -CENTER_Y - FACE_MODEL_JAW[1], -FACE_MODEL_JAW[2]] }]
+        : []),
+      ...(skinned && options.lidBones
+        ? [
+            { name: 'Eyelid_Upper_L', translation: [-0.03, 0.03, 0.07] },
+            { name: 'Eyelid_Upper_R', translation: [0.03, 0.03, 0.07] },
+          ]
+        : []),
     ],
+    ...(skinned
+      ? { skins: [{ joints: options.lidBones ? [2, 3, 4, 5] : [2, 3], inverseBindMatrices: inverseBind }] }
+      : {}),
     meshes: [
       {
-        primitives: [{ attributes: { POSITION: position }, indices: index, material: 0, targets }],
+        primitives: [{ attributes, indices: index, material: 0, targets }],
         extras: { targetNames: names },
       },
     ],
@@ -162,7 +237,7 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
     gltf.extensions = {
       VRMC_vrm: {
         specVersion: '1.0',
-        humanoid: { humanBones: { head: { node: 2 } } },
+        humanoid: { humanBones: { head: { node: 2 }, ...(options.jawBone ? { jaw: { node: 3 } } : {}) } },
         expressions: {
           preset: {
             aa: { morphTargetBinds: [{ node: 1, index: 0, weight: 1 }] },
@@ -181,7 +256,9 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
     gltf.extensionsUsed = ['VRM'];
     gltf.extensions = {
       VRM: {
-        humanoid: { humanBones: [{ bone: 'head', node: 2 }] },
+        humanoid: {
+          humanBones: [{ bone: 'head', node: 2 }, ...(options.jawBone ? [{ bone: 'jaw', node: 3 }] : [])],
+        },
         blendShapeMaster: {
           blendShapeGroups: [
             { presetName: 'a', binds: [{ mesh: 0, index: 0, weight: 100 }] },

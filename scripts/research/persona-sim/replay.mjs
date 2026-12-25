@@ -21,7 +21,7 @@ import {
   fetchFakeServer,
   stubModelServer,
 } from '../../../apps/receptionist/test/support/pack-servers.ts';
-import { browserScreen, loadPersonas } from './run.mjs';
+import { browserReview, browserScreen, loadPersonas } from './run.mjs';
 
 const recordings = JSON.parse(readFileSync(new URL('./answers.json', import.meta.url)));
 function reader({ blurb: _blurb, ...recorded }, registry) {
@@ -76,7 +76,7 @@ async function browser(home, services, read) {
     const out = await wizardNextOperation.handler({ home, services }, { answers });
     const step = out.next;
     if (!step) {
-      read.reviewed(out.review);
+      read.reviewed(browserReview(out));
       return answers;
     }
     assert(!visited.has(step.id), `${step.id} refused: ${JSON.stringify(out.problems)}`);

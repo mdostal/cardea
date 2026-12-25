@@ -93,14 +93,16 @@ describe('the review as short decision cards', () => {
     const cards = reply.review_sections;
     const text = reply.review.join('\n');
 
-    // The flat review is the cards as the terminal prints them; only the keys card is in the browser's words
-    // (PANT-3411), so every other card matches.
-    const others = cards.filter((card) => card.title !== KEYS_SECTION_TITLE);
-    const rest = reviewText(others);
-    expect(reply.review.slice(reply.review.length - rest.length)).toEqual(rest);
-    expect(reply.review.slice(0, reply.review.length - rest.length).length).toBe(
-      cards.find((card) => card.title === KEYS_SECTION_TITLE)?.lines.length ?? 0,
-    );
+    expect(reviewText(cards).join('\n')).not.toMatch(/terminal|cardea settings/i);
+    expect(text).toContain('cardea settings wizard');
+    for (const card of cards.filter(
+      (one) =>
+        one.title !== KEYS_SECTION_TITLE &&
+        one.title !== 'How it is built' &&
+        !one.lines[0]?.startsWith('Skipped for now.'),
+    )) {
+      expect(text).toContain(card.lines.join('\n'));
+    }
     expect(new Set(cards.map((card) => card.title)).size).toBe(cards.length);
     for (const card of cards) expect(card.lines.length, card.title).toBeGreaterThan(0);
 

@@ -280,3 +280,22 @@ The other 215 findings were each reported by four personas or fewer; they are in
 ## Cost
 
 Five live runs were made on `gemini-3.5-flash`: a three-persona trial (64 calls, 66652 tokens), a first full run that showed the runner looping on two screens (1134 calls, 1095140 tokens, discarded), the first run above, a first rerun that showed the matcher counting notes from other screens (746 calls, 718822 tokens, discarded) and the rerun above. Together about 3.4 million tokens in 3,559 calls; at flash-class prices, about two to four US dollars. The adapter reports tokens, not prices, so the price is an estimate.
+
+## Browser review and installer rerun (PANT-3452, 25 December 2026)
+
+The original 18 people behind f04, f14, f29, f58, f77, f114, f116 and f117 read the new review cards on gemini-3.5-flash, twice: once with a downloaded folder and a double-click launcher (380 calls, 364185 tokens), once with one pasted line that ends in the browser (433 calls, 417492 tokens). Browser participants saw the review cards instead of the CLI transcript. This is a simulated reading of the instructions, not an installation on each OS.
+
+| Finding | Launcher | One pasted line | Why it stays open after reading the notes |
+|---|---:|---:|---|
+| f04 | 14 | 13 | Terminal and, on Windows, Ubuntu still deter people. Six call it a blocker; at least three of those are on Windows and one is on a tablet. |
+| f14 | 2 | 1 | People still look for whether it will charge them. |
+| f29 | 0 | 5 | They see that keys are still needed on the next screen and expect more work. |
+| f58 | 0 | 0 | |
+| f77 | 0 | 0 | |
+| f114 | 1 | 1 | p06 still cannot find a browser voice test in the review. |
+| f116 | 0 | 0 | |
+| f117 | 0 | 3 | The same outstanding keys as f29. |
+
+The counts move by several people between runs of the same text, so small differences mean little. The one pasted line was kept: it does no worse, it needs no GitHub download, and an unsigned launcher is stopped by macOS. No wording removes f04 for somebody who will not open a terminal or has only a tablet; that takes a signed installer or Cardea run for them.
+
+The second run also showed one person choosing a model on their own computer and then Google, because Google carried the "(recommended)" mark. The mark is gone in that case.

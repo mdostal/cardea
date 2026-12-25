@@ -4,23 +4,22 @@ Cardea is an open-source AI receptionist that you pull down and run yourself. It
 
 ## Install in five minutes
 
-There are two ways in. If you have never used Node or git, use the one-line install; the second way is for developers.
+You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the line of step 1 into its window.
 
-Want to see the set-up first? Each release carries a video of the browser set-up and a short one of the terminal, and `cardea demo` opens a demo in your browser with example data and scripted replies, no key needed. See [`docs/demo.md`](docs/demo.md).
-
-### One line, no developer tools
-
-You need a Mac or a Linux computer and an internet connection; on Windows, install WSL first (search the Microsoft Store for "Ubuntu") and use its window. Open the Terminal app (on a Mac: Applications, Utilities, Terminal), paste this line and press Enter:
+1. Open **Terminal** (on a Mac: Applications, Utilities, Terminal). Paste this line and press Enter. It is the only thing you type there:
 
 ```text
-curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
+curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash -s -- --browser
 ```
 
-It puts everything Cardea needs in a folder of its own, including Node, so there is nothing else to install first. It asks for no administrator password and buys nothing. The first time, it takes a few minutes. Then the setup wizard starts in the same window: it asks one question at a time and, where it needs a key or a phone number, says where to get it. When it is done, open a new Terminal window: there `cardea start` runs your receptionist and `cardea ui pair` lets you use it in your browser. To update later, paste the same line again; your receptionists and keys are kept.
+2. Wait a few minutes. It brings everything Cardea needs, asks for no administrator password and buys nothing.
+3. Leave the window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to make your assistant.
 
-Rather set up in your browser? Paste the line with `--browser` at the end (`... | bash -s -- --browser`), or run `cardea setup browser` after an install with `--no-setup`. It prints an address and a sign-in code; open the address, type the code, and either [say what you want](docs/setup-chat.md) or go step by step. Where it needs a key, it shows the command to type in another Terminal window. The same one command works whether Cardea already runs in the background or not: when it does, `cardea setup browser` starts nothing and gives you the address and a code for it; when it does not, it starts Cardea in that window, so keep the window open while you use Cardea (Ctrl-C stops it, `cardea start` runs it again). Only a port held by another program stops it, with the reason.
+You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. To update, paste the same line again: your assistants and keys are kept.
 
-### From a clone (developers)
+Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data.
+
+## Install from a clone
 
 Prerequisites: **Node 24.15 or newer** and **git**.
 

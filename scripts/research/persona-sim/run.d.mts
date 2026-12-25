@@ -106,6 +106,7 @@ export declare function makeAsk(opts: { llm: object; engine: object; z: object; 
   match: (...args: unknown[]) => Promise<unknown>;
 };
 export declare function areaOf(step: string): string;
+export declare function browserReview(out: { review_sections: { title: string; lines: string[] }[] }): string[];
 export declare function installScreen(readme: string): string;
 export declare function wizardDeps(opts: {
   modules: Record<string, unknown>;

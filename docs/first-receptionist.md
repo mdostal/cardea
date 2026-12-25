@@ -6,7 +6,7 @@ After the wizard, `cardea start` and `cardea talk` read the receptionist from wh
 
 ## 1. Install
 
-Not a developer? The one-line install in the README ("One line, no developer tools") needs no Node and no git, builds Cardea and starts the wizard for you; go on at step 2 once it asks its first question.
+Not a developer? The one-line install in the README ("Install in five minutes") needs no Node and no git, builds Cardea and starts the wizard for you; go on at step 2 once it asks its first question.
 
 From a clone: Node 24.15 or newer.
 

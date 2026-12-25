@@ -83,9 +83,22 @@ it('names every role that was made and offers a talk with each (PANT-3395)', () 
   view.unmount();
 
   // Without a model there is nobody to talk to yet: the page says what to do instead of offering a talk.
-  renderWithServices(<Finished slug="studio" browserVoice={false} next={null} made={made} modelCommand={COMMAND} />);
+  renderWithServices(
+    <Finished
+      slug="studio"
+      browserVoice={false}
+      next={null}
+      made={made}
+      modelSkipped
+      later={['Phone', 'Calendar and other tools']}
+    />,
+  );
   expect(screen.getByRole('heading', { name: MODEL_TITLE })).toBeTruthy();
-  expect(screen.getByRole('list', { name: 'Set up the AI model' }).textContent).toBe(COMMAND);
+  expect(screen.getByRole('link', { name: 'Set up the AI model' }).getAttribute('href')).toBe(
+    '/settings/reconfigure/llm',
+  );
+  expect(screen.getByRole('list', { name: 'Left for later' }).textContent).toContain('Phone');
+  expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
   expect(screen.queryByRole('button', { name: TALK_LABEL })).toBeNull();
   expect(screen.queryByRole('group', { name: 'Who do you want to talk to?' })).toBeNull();
 });

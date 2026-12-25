@@ -458,7 +458,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       ...pendingAfterApply(held),
       ...Object.fromEntries(atApproval.map((field) => [field, SECRET_AT_APPROVAL])),
     };
-    // The terminal's words for `review`, the browser's for its cards (PANT-3411): only the keys card differs.
+    // The terminal's words for `review`, the browser's for its cards (PANT-3411).
     const sections = next === null ? reviewSections(steps, reviewed, adapterTitles(registry)) : [];
     const cards = next === null ? reviewSections(steps, reviewed, adapterTitles(registry), 'browser') : [];
     // What the terminal says under its review: what else is made, what waits for a person (PANT-3395).

@@ -40,22 +40,6 @@ export function finishedCommands(slug: string, browserVoice: boolean, next: stri
   return commands;
 }
 
-/** One part of setup left for later: what it is and the command that sets it up. */
-export interface LaterPart {
-  title: string;
-  command: string;
-}
-
-const LATER_LINE = /^Skipped for now\..*: (cardea .+)$/;
-
-/** The parts the review lists as skipped, with the commands it gives for them. */
-export function laterParts(cards: readonly { title: string; lines: readonly string[] }[]): LaterPart[] {
-  return cards.flatMap((card) => {
-    const command = card.lines.map((line) => LATER_LINE.exec(line)?.[1]).find((found) => found !== undefined);
-    return command === undefined ? [] : [{ title: card.title, command }];
-  });
-}
-
 /** A key still missing: the receptionist and adapter it belongs to and the command that gives it at a terminal. */
 export interface MissingKey {
   adapter: string;
@@ -79,10 +63,8 @@ export interface FinishedProps {
   keys?: readonly MissingKey[];
   /** Every role this setup made and who does it, the main one first (PANT-3395); empty for a plain one. */
   made?: readonly MadeRole[];
-  /** What was left for later, with the command for each. */
-  later?: readonly LaterPart[];
-  /** The command that sets up the AI model, when that was left for later: without one there is nobody to talk to. */
-  modelCommand?: string | undefined;
+  later?: readonly string[];
+  modelSkipped?: boolean;
   /** The main assistant's name from the answers, used for a plain setup whose `made` list is empty. */
   assistant?: string | undefined;
 }
@@ -95,7 +77,7 @@ export function Finished({
   keys = NO_KEYS,
   made = [],
   later = [],
-  modelCommand,
+  modelSkipped = false,
   assistant,
 }: FinishedProps) {
   const { person } = useServices();
@@ -131,10 +113,10 @@ export function Finished({
     .filter((key) => key.adapter !== modelAdapter)
     .filter((key, at, all) => all.findIndex((one) => one.command === key.command) === at);
   const needsKeys = needsModelKey || otherKeys.some((key) => !given.has(key.command));
-  const rest = later.filter((part) => part.command !== modelCommand);
+
   return (
     <section className="finished" aria-labelledby="finished-title">
-      <h2 id="finished-title">{modelCommand !== undefined ? MODEL_TITLE : needsKeys ? KEYS_TITLE : FINISHED_TITLE}</h2>
+      <h2 id="finished-title">{modelSkipped ? MODEL_TITLE : needsKeys ? KEYS_TITLE : FINISHED_TITLE}</h2>
       {made.length > 0 ? (
         <ul className="finished-commands" aria-label="What was made">
           {made.map((one) => (
@@ -148,18 +130,13 @@ export function Finished({
           ))}
         </ul>
       ) : null}
-      {modelCommand !== undefined ? (
-        <>
-          <p>
-            The model is the AI it thinks and talks with. On the computer running Cardea, open a terminal and run this.
-            It asks which model to use.
-          </p>
-          <ul className="finished-commands" aria-label="Set up the AI model">
-            <li>
-              <code>{modelCommand}</code>
-            </li>
-          </ul>
-        </>
+      {modelSkipped ? (
+        <p>
+          <Link href="/settings/reconfigure/llm" onClick={() => select(slug)}>
+            Set up the AI model
+          </Link>{' '}
+          to start a test talk.
+        </p>
       ) : null}
       {needsModelKey && modelAdapter ? (
         <>
@@ -195,7 +172,7 @@ export function Finished({
           </ul>
         </>
       ) : null}
-      {made.length > 1 && modelCommand === undefined ? (
+      {made.length > 1 && !modelSkipped ? (
         <fieldset>
           <legend>Who do you want to talk to?</legend>
           {made.map((one) => (
@@ -208,7 +185,7 @@ export function Finished({
           ))}
         </fieldset>
       ) : null}
-      {modelCommand === undefined ? (
+      {!modelSkipped ? (
         <TryIt
           key={talking}
           slug={talking}
@@ -217,21 +194,19 @@ export function Finished({
           disabledReason={modelKeyMissing ? TALK_NEEDS_KEY : undefined}
         />
       ) : null}
-      {rest.length > 0 ? (
+      {later.length > 0 ? (
         <>
           <h3>What you left for later</h3>
           <p>
-            Set these up when you are ready, in{' '}
+            Open{' '}
             <Link href="/settings" onClick={() => select(slug)}>
               Settings
             </Link>{' '}
-            or with these commands in a terminal.
+            and choose Connections when you are ready.
           </p>
-          <ul className="finished-commands" aria-label="Left for later">
-            {rest.map((part) => (
-              <li key={part.command}>
-                {part.title}: <code>{part.command}</code>
-              </li>
+          <ul aria-label="Left for later">
+            {later.map((title) => (
+              <li key={title}>{title}</li>
             ))}
           </ul>
         </>

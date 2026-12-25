@@ -3548,25 +3548,25 @@
      {
       "title": "Phone",
       "lines": [
-       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio numbers"
+       "Skipped for now. After setup, open Settings → Connections. Choose Phone line and messages: it gets the number and connects the calls."
       ]
      },
      {
       "title": "Where it runs",
       "lines": [
-       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio memory"
+       "Skipped for now. After setup, open Settings → Connections. Open More connections to change Where it runs or Memory."
       ]
      },
      {
       "title": "Calendar and other tools",
       "lines": [
-       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio calendar"
+       "Skipped for now. After setup, open Settings → Connections. Choose Meeting invitations to read your calendar or Booking calendar to book times."
       ]
      },
      {
       "title": "Character",
       "lines": [
-       "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio character"
+       "Skipped for now. After setup, open Settings → Connections. Choose Character."
       ]
      },
      {

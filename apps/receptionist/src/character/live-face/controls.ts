@@ -3,7 +3,8 @@
 // names, which covers the OpenXR face set (the GNM test head) and the ARKit blendshape names most
 // character makers export. The five mouth shapes and the gaze (PANT-3422) bind to a VRM's own aa, ih, ou,
 // ee, oh and look presets, to VRoid and VRChat viseme morphs, or are put together from ARKit and OpenXR
-// mouth and eye morphs.
+// mouth and eye morphs. A model with none of the jaw or mouth morphs opens its jaw bone instead, and one
+// with no blink morph shuts its eyelid bones (PANT-3455); one with neither bone does without.
 
 /** What the face driver moves. Each control runs 0..1. */
 export const FACE_CONTROLS = [
@@ -40,6 +41,8 @@ export interface MorphBind {
 export interface MorphSource {
   readonly morphs: readonly { readonly name: string }[];
   readonly expressions: Readonly<Record<string, readonly MorphBind[]>>;
+  /** Morphs made from the jaw and eyelid bones, used only where the model's own morphs cannot open or shut. */
+  readonly bones?: { readonly jaw?: readonly number[]; readonly lids?: readonly number[] };
 }
 export type FaceControls = Partial<Record<FaceControl, MorphBind[]>>;
 
@@ -298,5 +301,11 @@ export function bindControls(model: MorphSource): FaceControls {
   const fromVrm = MOUTH_SHAPES.some((shape) => (model.expressions[shape] ?? []).length > 0);
   const lips = MOUTH_SHAPES.some((shape) => controls[shape]?.some((bind) => !jaw.has(bind.morph)));
   if (!fromVrm && !lips) for (const shape of MOUTH_SHAPES) delete controls[shape];
+  // No jaw or mouth morph at all: the jaw bone opens with the voice. No blink morph: the eyelid bones shut.
+  const bone = (morphs: readonly number[] | undefined) => (morphs ?? []).map((morph) => ({ morph, weight: 1 }));
+  if (!controls.jawOpen && !MOUTH_SHAPES.some((shape) => controls[shape]) && model.bones?.jaw?.length) {
+    controls.jawOpen = bone(model.bones.jaw);
+  }
+  if (!controls.blink && model.bones?.lids?.length) controls.blink = bone(model.bones.lids);
   return controls;
 }
