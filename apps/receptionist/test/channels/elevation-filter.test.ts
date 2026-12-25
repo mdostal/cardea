@@ -371,4 +371,24 @@ describe('in-call knowledge elevation (PANT-2677, D94)', () => {
     liveCalls.close();
     journal.close();
   });
+
+  it('holds back an early model call on the passphrase or any start of it of three characters or more (PANT-3435)', () => {
+    const filter = createElevationFilter({
+      contact: CLAIMED,
+      settings: { passphrase: true, internal_call: false },
+      passphrase: Secret.of('cedar-bridge-42'),
+    });
+    expect(filter.mayAnticipate(textTurn('I would like to book a time'))).toBe(true);
+    // "My code is ..." is an attempt whatever follows, so it is held back as the whole turn would be.
+    expect(filter.mayAnticipate(textTurn('my code is 1'))).toBe(false);
+    // Otherwise the words so far are held back once they end in three or more characters of the phrase.
+    expect(filter.mayAnticipate(textTurn('it is ce'))).toBe(true);
+    expect(filter.mayAnticipate(textTurn('it is ced'))).toBe(false);
+    expect(filter.mayAnticipate(textTurn('it is Cedar, bridge'))).toBe(false);
+    expect(filter.mayAnticipate(textTurn('it is cedar bridge 42'))).toBe(false);
+    expect(filter.mayAnticipate(textTurn('cedar bridge 42 thanks'))).toBe(false);
+    expect(filter.mayAnticipate(dtmfTurn('12'))).toBe(false);
+    const off = createElevationFilter({ contact: CLAIMED, settings: { passphrase: false, internal_call: false } });
+    expect(off.mayAnticipate(textTurn('it is cedar'))).toBe(true);
+  });
 });

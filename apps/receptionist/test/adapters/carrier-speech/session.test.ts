@@ -37,6 +37,35 @@ describe('carrier speech session', () => {
     expect(relay.isOpen()).toBe(true);
   });
 
+  it('a quiet prompt lets the model start early, and is no turn (PANT-3435)', async () => {
+    const { call } = rig();
+    const { relay, conversation, events } = await call(scriptedModel(['Sure.']));
+    const early: unknown[] = [];
+    Object.assign(conversation, { anticipate: (turn: unknown) => early.push(turn) });
+    relay.raw(JSON.stringify({ type: 'prompt', voicePrompt: 'Book me in', last: false, quiet: true }));
+    await settle();
+    expect(early).toEqual([
+      {
+        sessionId: 'call-1',
+        contact: CONTACT,
+        modality: 'text',
+        parts: [{ type: 'text', text: 'Book me in', origin: 'party' }],
+      },
+    ]);
+    expect(Object.isFrozen(early[0])).toBe(true);
+    expect(conversation.turns).toHaveLength(0);
+    expect(relay.sent).toEqual([]);
+    expect(events).toEqual([]);
+    // A carrier's own partial prompt, without `quiet`, starts nothing early.
+    relay.say('Book', { last: false });
+    await settle();
+    expect(early).toHaveLength(1);
+    relay.say('Book me in');
+    await settle();
+    expect(conversation.turns).toHaveLength(1);
+    expect(relay.spoken()).toEqual(['Sure.']);
+  });
+
   it('caller text is always party data', async () => {
     const { call } = rig();
     const { relay, conversation } = await call(scriptedModel(['I can take a message.']));
