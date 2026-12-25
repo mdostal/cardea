@@ -5,6 +5,8 @@
 // twice and run twice (PANT-3076). Other files in `dist/` are left alone: a bundler may write them.
 // The receptionist package also gets the guides for AI agents from the root of the repository: `skills/`, AGENTS.md
 // and llms.txt, which `cardea mcp` serves as prompts and resources (PANT-3396). `dist/skills` is written afresh.
+// It also gets the rule table of the personal-data scan (scripts/scan-rules.mjs and the scrub it reads) in
+// `dist/share/`, so the lesson checker runs the same rules as the repository (s23-lesson-format, PANT-3495).
 // Usage: node scripts/copy-assets.mjs [package-dir ...]   (default: every apps/* and packages/* package)
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -15,6 +17,7 @@ const ASSET = /(?:\.(?:sql|yaml|png|wav)|^NOTICE)$/;
 const PRUNED = /\.sql$/;
 const root = fileURLToPath(new URL('..', import.meta.url));
 const GUIDES = ['skills', 'AGENTS.md', 'llms.txt'];
+const SCAN_RULES = ['scan-rules.mjs', 'scrub-host-paths.mjs'];
 
 function packageDirs() {
   return ['apps', 'packages'].flatMap((group) => {
@@ -54,6 +57,11 @@ for (const dir of dirs) {
       rmSync(target, { recursive: true, force: true });
       mkdirSync(dist, { recursive: true });
       cpSync(join(root, guide), target, { recursive: true });
+      copied += 1;
+    }
+    mkdirSync(join(dist, 'share'), { recursive: true });
+    for (const name of SCAN_RULES) {
+      copyFileSync(join(root, 'scripts', name), join(dist, 'share', name));
       copied += 1;
     }
   }

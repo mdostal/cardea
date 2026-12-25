@@ -410,3 +410,6 @@ tickets:
   PANT-3341:
     kind: plan
     why: "Planned the live call screen for the operator (quick notes, overview, research, asking Cardea) as a view on the event stream in cardea-s24-live-call-screen, and proposed D125."
+  PANT-3503:
+    kind: chore
+    why: "Retry of PANT-3404: merged dev into PR #588, renumbered its migration to 0025 and added confirm-test samples; the story is s21-suggest-confirm (PANT-3404)."

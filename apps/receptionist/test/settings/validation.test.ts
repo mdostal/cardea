@@ -17,7 +17,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'recording.audio_default, recording.per_call_override, recording.announce, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, ' +
         'retention.card_follows_transcripts, safety.rules_version, ' +
-        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
+        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
         'brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, improve.auto.examples, improve.auto.offer_wording, ' +
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
@@ -35,6 +35,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.companion.ask_about, meetings.companion.sit_in, meetings.companion.private_note, ' +
         'meetings.companion.notes_per_call, meetings.companion.note_gap_seconds, meetings.companion.spend_cents, ' +
         'meetings.companion.capture_feed, ' +
+        'meetings.companion.role_max_notes, meetings.companion.role_gap_seconds, meetings.companion.role_spend_cents, ' +
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +

@@ -21,6 +21,7 @@ import { readSyncState, writeSyncState } from '../meetings/sync-state.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import { applyBookingAssignment } from '../value/suggest.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ReadyGate } from './meeting-readiness.js';
 
@@ -96,6 +97,8 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
     async added(meeting, bookedEvent) {
       const contactId = bookedEvent === undefined ? undefined : await bookings.contactOfBookedEvent(bookedEvent);
       await pickMeetingAssistant(home, slug, store, meeting.id, contactId === undefined ? {} : { contactId });
+      // An assignment the operator confirmed for the booking (s21-suggest-confirm) names the meeting's assistant.
+      if (bookedEvent !== undefined) await applyBookingAssignment(home, slug, store, bookedEvent);
     },
     warn,
     store: meetings,

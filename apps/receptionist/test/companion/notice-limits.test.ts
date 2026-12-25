@@ -1,10 +1,24 @@
 // S18.11–S18.13 (s18-notice, PANT-3348): the inside step's limits are code. A fake model writes a note after
 // every pause; no more than the limit are kept and none comes sooner than the gap. A note that repeats an earlier
 // note, or a line already said, is dropped and the drop recorded. At the spend limit the step stops for the call
-// and the operator's stream says so. Placeholder data only.
+// and the operator's stream says so. The internal role may override each limit for itself (PANT-3493).
+// Placeholder data only.
 import { describe, expect, it } from 'vitest';
 import type { CompanionNoteEvent, CompanionStateEvent } from '../../src/events/types.js';
-import { NOTICE_GAP_SECONDS, NOTICE_NOTES, NOTICE_SPEND_CENTS } from '../../src/meetings/companion/notice.js';
+import { insideAssistant } from '../../src/meetings/companion/inside.js';
+import {
+  NOTICE_GAP_SECONDS,
+  NOTICE_NOTES,
+  NOTICE_SPEND_CENTS,
+  noticeLimitsOf,
+} from '../../src/meetings/companion/notice.js';
+import { noticeLimitsFor } from '../../src/meetings/companion/notice-sources.js';
+import { defaultSettings } from '../../src/settings/presets.js';
+import { meetingsOf, parseSettingsDocument } from '../../src/settings/schema.js';
+import { readSettings } from '../../src/settings/service.js';
+import { openReceptionistFile } from '../../src/store/receptionist-store.js';
+import type { Slug } from '../../src/store/slug.js';
+import { settingsHome } from '../settings/helpers.js';
 import { fakeModel, insideRig } from './rig.js';
 
 const SOURCES = { brief: ['The budget for the pilot is fixed for this quarter.'], agenda: ['Pilot'], knowledge: [] };
@@ -31,6 +45,10 @@ const WORDS = [
   'parking',
 ];
 const noteFor = (i: number) => `Ask them about ${WORDS[i % WORDS.length]} ${WORDS[(i + 7) % WORDS.length]} timing.`;
+
+/** A receptionist's settings with these companion keys, validated as stored. */
+const withCompanion = (companion: Record<string, unknown>) =>
+  parseSettingsDocument({ ...defaultSettings(), meetings: { companion } });
 
 const notesOf = (events: readonly unknown[]) =>
   (events as (CompanionNoteEvent | CompanionStateEvent)[]).filter(
@@ -125,5 +143,113 @@ describe('S18.13: the spend limit', () => {
     expect(stop?.audience).toBe('operator_only');
     expect(stop?.data).toEqual({ step: 'stopped', reason: 'spend_limit', notes: 0, spentCents: 6 });
     expect(statesOf(rig.events).filter((e) => e.data.step === 'stopped')).toHaveLength(1);
+  });
+});
+
+describe('S18.13a (PANT-3493): the internal role overrides the limits for itself', () => {
+  it("keeps at most the role's 2 notes while the meeting receptionist's value stays 5", async () => {
+    const receptionist = meetingsOf(withCompanion({})).companion;
+    const role = meetingsOf(withCompanion({ role_max_notes: 2 })).companion;
+    expect(receptionist.notes_per_call).toBe(5);
+    const limits = noticeLimitsOf(receptionist, role);
+    expect(limits).toEqual({ notesPerCall: 2, gapSeconds: 90, spendCents: 25 });
+
+    const model = fakeModel((_req, call) => ({ notes: [{ kind: 'question', text: noteFor(call), sources: ['b1'] }] }));
+    const rig = insideRig({ model, sources: SOURCES, limits });
+    for (let i = 0; i < 40; i++) await rig.say(`Point ${i} of the discussion goes here.`, 10_000);
+    expect(notesOf(rig.events)).toHaveLength(2);
+    expect(statesOf(rig.events).at(-1)?.data).toMatchObject({ step: 'stopped', reason: 'notes_limit', notes: 2 });
+
+    // The receptionist's own value is untouched: without the role's override, the same meeting keeps 5.
+    const plain = insideRig({
+      model: fakeModel((_r, call) => ({ notes: [{ kind: 'question', text: noteFor(call), sources: ['b1'] }] })),
+      sources: SOURCES,
+      limits: noticeLimitsOf(receptionist),
+    });
+    for (let i = 0; i < 60; i++) await plain.say(`Point ${i} of the discussion goes here.`, 10_000);
+    expect(notesOf(plain.events)).toHaveLength(5);
+  });
+
+  it("applies each limit the role sets, and the receptionist's value for each it leaves unset", () => {
+    const receptionist = meetingsOf(
+      withCompanion({ notes_per_call: 4, note_gap_seconds: 120, spend_cents: 50 }),
+    ).companion;
+    const gapOnly = meetingsOf(withCompanion({ role_gap_seconds: 300 }));
+    expect(noticeLimitsOf(receptionist, gapOnly.companion)).toEqual({
+      notesPerCall: 4,
+      gapSeconds: 300,
+      spendCents: 50,
+    });
+    const all = meetingsOf(withCompanion({ role_max_notes: 0, role_gap_seconds: 30, role_spend_cents: 200 }));
+    expect(noticeLimitsOf(receptionist, all.companion)).toEqual({ notesPerCall: 0, gapSeconds: 30, spendCents: 200 });
+    expect(noticeLimitsOf(receptionist, undefined)).toEqual({ notesPerCall: 4, gapSeconds: 120, spendCents: 50 });
+  });
+
+  it("holds the role's values to the same ranges", () => {
+    for (const companion of [
+      { role_max_notes: 13 },
+      { role_max_notes: -1 },
+      { role_gap_seconds: 29 },
+      { role_gap_seconds: 601 },
+      { role_spend_cents: 4 },
+      { role_spend_cents: 201 },
+      { role_spend_cents: 2.5 },
+    ]) {
+      expect(() => withCompanion(companion)).toThrow();
+    }
+  });
+
+  it("reads the override from the internal role's own settings, not the meeting receptionist's", async () => {
+    const h = await settingsHome();
+    await h.add('team');
+    const atTerminal = {
+      confirm: async () => true,
+      isTerminal: true,
+      ask: async (text: string) => /^Type "(.+?)"/.exec(text)?.[1] ?? 'yes',
+    };
+    for (const argv of [
+      ['assistants', 'set', 'iris', '--name', 'Iris'],
+      ['roles', 'assign', 'team', '--audience', 'inside', '--default', 'iris'],
+      ['settings', 'set', 'team', 'meetings.companion.role_max_notes', '2'],
+    ]) {
+      const run = await h.run(argv, atTerminal);
+      expect(run.err, argv.join(' ')).toBe('');
+    }
+    const inside = await insideAssistant(h.home);
+    expect(inside?.role).toBe('team');
+
+    const studio = await openReceptionistFile(h.home, 'studio' as Slug);
+    try {
+      const companion = meetingsOf((await readSettings(studio.store)).document).companion;
+      expect(companion.notes_per_call).toBe(5);
+      const meeting = { slug: 'studio' as Slug, store: studio.store, companion };
+      expect(await noticeLimitsFor(h.home, meeting, inside)).toEqual({
+        notesPerCall: 2,
+        gapSeconds: 90,
+        spendCents: 25,
+      });
+      // Without an internal role there is nothing to override.
+      expect(await noticeLimitsFor(h.home, meeting, undefined)).toEqual({
+        notesPerCall: 5,
+        gapSeconds: 90,
+        spendCents: 25,
+      });
+    } finally {
+      await studio.close();
+    }
+
+    // `default` drops the override and the meeting receptionist's value applies again.
+    expect(
+      (await h.run(['settings', 'set', 'team', 'meetings.companion.role_max_notes', 'default'], atTerminal)).err,
+    ).toBe('');
+    const again = await openReceptionistFile(h.home, 'studio' as Slug);
+    try {
+      const companion = meetingsOf((await readSettings(again.store)).document).companion;
+      expect(
+        (await noticeLimitsFor(h.home, { slug: 'studio' as Slug, store: again.store, companion }, inside)).notesPerCall,
+      ).toBe(5);
+    } finally {
+      await again.close();
+    }
   });
 });

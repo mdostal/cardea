@@ -57,8 +57,21 @@ export interface SlackTransport {
   ): Promise<void>;
   /** Posts a text message to a Slack channel or DM and returns the platform message ts. */
   postMessage(channel: string, text: string, threadTs?: string): Promise<{ ts: string }>;
+  /** Opens (or finds) the bot's direct message with one Slack user and returns its id (s18-private-notes). */
+  openDm?(userId: string): Promise<{ channel: string }>;
+  /** What kind of conversation an id names, and for a direct message, the one user in it. */
+  conversationInfo?(channel: string): Promise<SlackConversationInfo>;
   /** Releases any open connection. Idempotent. */
   disconnect?(): Promise<void>;
+}
+
+/** A Slack conversation as `conversations.info` describes it: only what deciding a note's destination needs. */
+export interface SlackConversationInfo {
+  readonly isIm: boolean;
+  readonly isMpim: boolean;
+  readonly isChannel: boolean;
+  /** The other person in a direct message. */
+  readonly user?: string;
 }
 
 export interface SlackChatSdkConfig {

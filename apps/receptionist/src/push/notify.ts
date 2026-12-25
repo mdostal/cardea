@@ -9,6 +9,8 @@
 // - `cover`: people wait in a meeting the operator is late for and the assistant asks before it
 //   starts, with the meeting id (PANT-3366).
 // - `request`: a booking was held for the operator's yes, with the request id (PANT-3416).
+// - `companion`: the internal assistant wrote a private note in a meeting, with the meeting id only, never
+//   the note (s18-private-notes).
 //
 // The body is `{kind, id}` and nothing else (D77, D92); the click opens the screen for the kind with
 // the item selected, and that screen reads the rest with the session's own token. A push is never

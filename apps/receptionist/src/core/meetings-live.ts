@@ -29,9 +29,10 @@ import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
-import { insideAssistant } from '../meetings/companion/inside.js';
-import { createInsideStep, type InsideStep, noticeEvents, noticeLimitsOf } from '../meetings/companion/notice.js';
-import { noticeSources } from '../meetings/companion/notice-sources.js';
+import type { PrivateNoteMode } from '../meetings/companion/delivery.js';
+import { type InsideAssistant, insideAssistant } from '../meetings/companion/inside.js';
+import { createInsideStep, type InsideStep, type KeptNote, noticeEvents } from '../meetings/companion/notice.js';
+import { noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
 import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
@@ -120,6 +121,11 @@ export interface LiveMeetingsDeps {
    * and agenda story fills them. Operator text: never read from the room.
    */
   coverAgenda?(slug: Slug, meetingId: string): readonly string[];
+  /**
+   * A private note the inside step kept (s18-private-notes), after it is on the operator's stream: to the verified
+   * Slack DM and a push of kind `companion`, nowhere else. `mode` is `meetings.companion.private_note`.
+   */
+  privateNote?(slug: Slug, meetingId: string, note: KeptNote, mode: PrivateNoteMode): void;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -1059,8 +1065,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
   /**
    * The inside step for a meeting the assistant sits in (s18-notice): it reads the call with the brief, the agenda
-   * and the inside levels granted for the operator alone, within the role's limits, and its notes go to the
-   * operator's stream only. Without a model it does not run; sitting in goes on all the same.
+   * and the inside levels granted for the operator alone, within the limits, and its notes go to the operator's
+   * stream only. Without a model it does not run; sitting in goes on all the same.
+   *
+   * The limits are the meeting receptionist's, each overridden by the internal role's own value when it sets one
+   * (PANT-3493). When the role's settings cannot be read the step does not start: an override may be the stricter.
    */
   const insideStepFor = async (
     {
@@ -1071,17 +1080,24 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }: { slug: Slug; store: ReceptionistStore; brief: readonly string[]; agenda: readonly string[] },
     id: string,
     settings: MeetingSettings,
+    inside: InsideAssistant | undefined,
   ): Promise<InsideStep | undefined> => {
-    if (settings.companion.notes_per_call === 0) return undefined;
+    const limits = await noticeLimitsFor(home, { slug, store, companion: settings.companion }, inside);
+    if (limits.notesPerCall === 0) return undefined;
     const model = await deps.runtime().resolver.get(slug, 'llm');
     if (!model.ok) return undefined;
     const sources = await noticeSources({ brief, agenda, search: levelSearchFor(store, 'operator_only') });
+    const events = noticeEvents(live.bus, slug, id);
     return createInsideStep({
       llm: model.instance as LlmAdapter,
       timers: clock,
       sources,
-      limits: noticeLimitsOf(settings.companion),
-      ...noticeEvents(live.bus, slug, id),
+      limits,
+      ...events,
+      onNote(note) {
+        events.onNote(note);
+        deps.privateNote?.(slug, id, note, settings.companion.private_note);
+      },
     });
   };
 
@@ -1108,7 +1124,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       listeningStopped(held.slug, id, 'no_inside_role');
       return false;
     }
-    const step = await insideStepFor({ ...held, brief: held.brief() }, id, settings).catch((error: unknown) => {
+    const step = await insideStepFor({ ...held, brief: held.brief() }, id, settings, inside).catch((error: unknown) => {
       deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
       return undefined;
     });
@@ -1221,7 +1237,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           return { step: held.inside, own: false };
         const meeting = await createMeetingStore(store).get(meetingId);
         if (meeting === undefined) return undefined;
-        const step = await insideStepFor({ slug, store, brief: [], agenda: meeting.agenda ?? [] }, meetingId, settings);
+        // Let lookup errors reach the capture handler so it skips the feed instead of bypassing a stricter role limit.
+        const inside = await insideAssistant(home);
+        const step = await insideStepFor(
+          { slug, store, brief: [], agenda: meeting.agenda ?? [] },
+          meetingId,
+          settings,
+          inside,
+        );
         return step === undefined ? undefined : { step, own: true };
       });
     },

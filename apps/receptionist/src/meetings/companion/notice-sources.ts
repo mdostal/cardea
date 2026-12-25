@@ -1,7 +1,13 @@
 // What the inside step (s18-notice) reads besides the meeting: the brief, the agenda, and the inside knowledge
 // levels the receptionist is granted for the operator alone (D58). Read once, when the assistant sits in.
+import type { HomePath } from '../../home/resolve.js';
 import type { LevelSearch } from '../../knowledge/levels.js';
-import type { NoticeSources } from './notice.js';
+import { type MeetingSettings, meetingsOf } from '../../settings/schema.js';
+import { readSettings } from '../../settings/service.js';
+import { openReceptionistFile, type ReceptionistStore } from '../../store/receptionist-store.js';
+import type { Slug } from '../../store/slug.js';
+import type { InsideAssistant } from './inside.js';
+import { type NoticeLimits, type NoticeSources, noticeLimitsOf } from './notice.js';
 
 /** Knowledge entries handed to the step, at most, and the characters kept of each. */
 export const NOTICE_KNOWLEDGE_ENTRIES = 8;
@@ -27,4 +33,24 @@ export async function noticeSources(input: {
       text: `${entry.title}: ${entry.body}`.slice(0, NOTICE_KNOWLEDGE_CHARS),
     })),
   };
+}
+
+/**
+ * The limits for one meeting (PANT-3493): the meeting receptionist's `meetings.companion.*`, each overridden by the
+ * internal role's own `role_*` value when it sets one, read from the role's own file. A failed read throws, so the
+ * step does not start: the override may be the stricter.
+ */
+export async function noticeLimitsFor(
+  home: HomePath,
+  meeting: { slug: Slug; store: ReceptionistStore; companion: MeetingSettings['companion'] },
+  inside: InsideAssistant | undefined,
+): Promise<NoticeLimits> {
+  if (inside === undefined) return noticeLimitsOf(meeting.companion);
+  if (inside.role === meeting.slug) return noticeLimitsOf(meeting.companion, meeting.companion);
+  const file = await openReceptionistFile(home, inside.role as Slug);
+  try {
+    return noticeLimitsOf(meeting.companion, meetingsOf((await readSettings(file.store)).document).companion);
+  } finally {
+    await file.close();
+  }
 }

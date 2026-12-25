@@ -199,9 +199,10 @@ selected:
 | `notes` | `/calls/<id>` (the call's notes and action items are written) |
 | `cover` | `/live/<meeting id>` (people wait in a meeting you are late for; the meeting bar shows the ask and its answers) |
 | `request` | `/inbox/<request id>` (a booking is held for your yes; the Inbox shows it first with **Approve** and **Turn it down**) |
+| `companion` | `/live/<meeting id>` (the internal assistant wrote you a private note; the push says "New note" and never holds the note) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`, `push.notes`, `push.cover`, `push.request`). When a call's notes are written, the operator's own channels also get
+`push.message`, `push.notes`, `push.cover`, `push.request`, `push.companion`). When a call's notes are written, the operator's own channels also get
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 

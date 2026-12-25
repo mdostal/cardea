@@ -58,7 +58,7 @@ export async function withRegistry<T>(home: HomePath, fn: (store: Store) => Prom
   }
 }
 
-async function active(store: Store): Promise<ActiveValuePolicy> {
+export async function active(store: Store): Promise<ActiveValuePolicy> {
   const row = await store.get<{ revision: number; policy_json: string; created_at: number }>(
     'select revision, policy_json, created_at from value_policy_revisions order by revision desc limit 1',
   );
