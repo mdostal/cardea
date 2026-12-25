@@ -1,0 +1,43 @@
+id: s24-rehearsal
+epic: cardea-s24-live-call-screen
+title: 'The scripted meeting on both window sizes, speed and spend measured with stand-ins, live checks written'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s24-own-notes
+- s24-ask-cardea
+- s24-research
+wave: S24-W5
+action_id: S24-07
+ticket: null
+description: |
+  WHAT. The epic's done-when line as one scripted run in `scripts/verify`, and the live checks.
+  WHY. Everything is tested with stand-ins; what needs a real call is listed as not proven live.
+
+  IN SCOPE.
+  - A scripted meeting on the fake Meet page with the seat sitting in, the fake model and the fake fetcher, driven in headless Chromium at 1920 x 1080 and 390 x 844: overview from the start, a point within target, an agreed and an open item with their lines, the brief, a lookup, an answer, a guest "stop recording" that stops every step.
+  - Speed of every target in plan 9.3 and spend against plan 9.4, measured for Cardea's own part and written to the run's output.
+  - s18-wall-attacks' canary test extended to every screen event type.
+  - `docs/live-checks.yaml` entries `live-screen-meet`, `live-screen-stop`, `live-screen-phone`, `live-screen-lookup`, `live-screen-cost`, each `not_run` with stand-in evidence only.
+  - `docs/operator-ui.md` and `docs/meetings.md` sections for the screen; D125 moved into the decisions doc only if the operator has agreed it.
+
+  OUT OF SCOPE. Running the live checks.
+
+  THE WALL (D58, D108, proposed D120). Every string a screen step writes, and every operator note, is registered with the call's wall (`InsideOutput.register`) before it is published; the outside step refuses input carrying five words in a row of them that nobody said. No screen step has a path to `calls.live.say`, the meeting chat or a guest channel. The operator is the only bridge.
+
+  SHARED RULES. Call text, participant names and page text come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, rendered through `UntrustedText`. Screen events are `operator_only` and published like `companion.note`. Limits are enforced in code, outside the models. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings only create a pending approval over the API and MCP (D41). The engine package gets no meeting or screen code (D22). No prices in Cardea (D8): spend is the internal estimate of `noticeCostCents`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S24.60: Given the scripted meeting at both sizes, Then every element of the done-when line is present and the run passes in scripts/verify. Test: `apps/receptionist/test/e2e/screen-rehearsal.test.ts`'
+- 'S24.61: Given every screen event type carrying a canary, Then the canary never appears in the room, the chat, a guest channel or the outside step input. Test: `apps/receptionist/test/safety/screen-wall-canary.test.ts`'
+- 'S24.62: Given docs/live-checks.yaml, Then the five live-screen entries exist with status not_run. Test: `apps/receptionist/test/docs/live-checks.test.ts`'
+context:
+  key_files:
+  - docs/live-checks.yaml
+  - apps/receptionist/test/e2e
+  - apps/receptionist/test/companion/rig.ts
+references:
+- .pHive/epics/cardea-s24-live-call-screen/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D38, D41, D42, D47, D58, D108, D109, proposed D125)
