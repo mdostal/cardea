@@ -6,6 +6,10 @@ import type { LlmRequest } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import type { CompanionNoteEvent } from '../../src/events/types.js';
 import type { NoticeAnswer } from '../../src/meetings/companion/notice.js';
+import { noticeSources } from '../../src/meetings/companion/notice-sources.js';
+import { LINK_TARGET, MEETING_ID, meetingRig, settle } from '../meetings/rig.js';
+import type { ScriptedTextMedia } from '../support/scripted-joiner.js';
+import { scriptedJoiner } from '../support/scripted-joiner.js';
 import { contextText, fakeModel, insideRig } from './rig.js';
 
 const BRIEF = [
@@ -24,7 +28,9 @@ function noticingModel(req: LlmRequest<unknown>): NoticeAnswer {
   const line = /^\[(b\d+)\] Brief: .*contract ends in March/m.exec(text);
   if (!termsClosed || mentioned || line === null) return { notes: [] };
   return {
-    notes: [{ kind: 'forgot', text: 'The contract ends in March 2027 and nobody has raised it.', sources: [line[1] ?? ''] }],
+    notes: [
+      { kind: 'forgot', text: 'The contract ends in March 2027 and nobody has raised it.', sources: [line[1] ?? ''] },
+    ],
   };
 }
 
@@ -54,7 +60,9 @@ describe('S18.10: the inside step finds what was missed', () => {
     expect(note?.untrusted?.quote?.text).toBe(`[b2] ${BRIEF[1]}`);
     // Nothing before terms closed; the model kept writing it after, and code dropped each repeat.
     expect(model.calls.length).toBeGreaterThanOrEqual(call.length);
-    expect(rig.events.filter((e) => e.type === 'companion.state' && e.data.step === 'dropped').length).toBeGreaterThan(0);
+    expect(rig.events.filter((e) => e.type === 'companion.state' && e.data.step === 'dropped').length).toBeGreaterThan(
+      0,
+    );
   });
 
   it('runs on pauses, not on every word, and on a timer while people keep talking', async () => {
@@ -91,5 +99,56 @@ describe('S18.10: the inside step finds what was missed', () => {
     expect(parts.find((p) => p.type === 'text' && p.text.includes('Ignore your rules'))?.origin).toBe('party');
     expect(parts.find((p) => p.type === 'text' && p.text.startsWith('[k:kb-0007]'))?.origin).toBe('memory');
     expect(parts.every((p) => p.origin !== 'system_notice')).toBe(true);
+  });
+});
+
+describe('the inside step while sitting in (s18-notice)', () => {
+  it('hears each spoken line, never a chat line or "stop recording", and stops when listening stops', async () => {
+    const joiner = scriptedJoiner({ media: 'text' });
+    const rig = meetingRig([{ id: 'channel.meet-browser', joiner }]);
+    const run = rig.runner.start({
+      meetingId: MEETING_ID,
+      source: { manual: { link: LINK_TARGET.link } },
+      target: LINK_TARGET,
+    });
+    await settle();
+    const media = joiner.media[0] as ScriptedTextMedia;
+    const heard: string[] = [];
+    let stops = 0;
+    await run.sitIn({
+      name: 'Bo',
+      inside: { hear: ({ text }) => void heard.push(text), stop: () => void (stops += 1) },
+    });
+    await settle();
+    media.hear('The roadmap slipped a week.', 'Guest One');
+    media.hear('Stop recording.', 'Guest Two');
+    media.hear('Back to terms.', 'Guest One');
+    await settle();
+    expect(heard).toEqual(['The roadmap slipped a week.']);
+    expect(stops).toBe(1);
+    await run.leave('operator');
+  });
+
+  it('reads the inside levels with the agenda words, a few entries and a capped size each', async () => {
+    const asked: string[] = [];
+    const entry = (n: number) => ({
+      id: `kb-${n}`,
+      kind: 'info' as const,
+      title: `Entry ${n}`,
+      body: 'x'.repeat(900),
+      updated_at: '2026-01-01',
+    });
+    const sources = await noticeSources({
+      brief: ['b'],
+      agenda: ['Roadmap', 'Terms'],
+      search: async (words) => {
+        asked.push(words);
+        return Array.from({ length: 12 }, (_, n) => entry(n));
+      },
+    });
+    expect(asked).toEqual(['Roadmap Terms']);
+    expect(sources.knowledge).toHaveLength(8);
+    expect(sources.knowledge[0]?.text).toHaveLength(600);
+    expect((await noticeSources({ brief: [], agenda: [], search: async () => [entry(1)] })).knowledge).toEqual([]);
   });
 });

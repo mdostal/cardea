@@ -6,7 +6,7 @@
 // meeting, the meeting's states and the conversation's record, goes through one connection.
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
-import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
+import { type ConversationLimits, firstNumberLimits, type LlmAdapter, type Registry } from '@cardea/conversation';
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import { GEMINI_LIVE_RUNTIME_ID, type GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -19,6 +19,7 @@ import type { LeaveReason } from '../contracts/meeting.js';
 import { emitSafely, forwardReports, runtimeEventSink } from '../events/index.js';
 import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
+import { levelSearchFor } from '../knowledge/public-knowledge.js';
 import { newOpaqueId } from '../log/audit.js';
 import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
@@ -29,6 +30,8 @@ import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '.
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
 import { insideAssistant } from '../meetings/companion/inside.js';
+import { createInsideStep, type InsideStep, noticeEvents, noticeLimitsOf } from '../meetings/companion/notice.js';
+import { noticeSources } from '../meetings/companion/notice-sources.js';
 import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
@@ -203,6 +206,10 @@ interface Live {
   intro?: AttachedIntro;
   /** Cover for me's ask, when the meeting covers for a late operator (s19-ask-first). */
   cover?: CoverAsk;
+  /** The findings read for the meeting so far, one line each: the inside step's brief (s18-notice). */
+  brief(): readonly string[];
+  /** The inside step, once the assistant sits in with a model to read for it (s18-notice). */
+  inside?: InsideStep;
 }
 
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
@@ -1015,6 +1022,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       leaving: false,
       finished,
       ...(cover === undefined ? {} : { cover }),
+      brief: () => (read?.findings ?? []).map((finding) => finding.claim),
     });
     return first;
   };
@@ -1031,6 +1039,29 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     } catch {
       // An invalid event is counted by the bus and dropped; it never fails a meeting.
     }
+  };
+
+  /**
+   * The inside step for a meeting the assistant sits in (s18-notice): it reads the call with the brief, the agenda
+   * and the inside levels granted for the operator alone, within the role's limits, and its notes go to the
+   * operator's stream only. Without a model it does not run; sitting in goes on all the same.
+   */
+  const insideStepFor = async (held: Live, id: string, settings: MeetingSettings): Promise<InsideStep | undefined> => {
+    if (settings.companion.notes_per_call === 0) return undefined;
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
+    if (!model.ok) return undefined;
+    const sources = await noticeSources({
+      brief: held.brief(),
+      agenda: held.agenda,
+      search: levelSearchFor(held.store, 'operator_only'),
+    });
+    return createInsideStep({
+      llm: model.instance as LlmAdapter,
+      timers: clock,
+      sources,
+      limits: noticeLimitsOf(settings.companion),
+      ...noticeEvents(live.bus, held.slug, id),
+    });
   };
 
   /**
@@ -1056,8 +1087,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       listeningStopped(held.slug, id, 'no_inside_role');
       return false;
     }
+    const step = await insideStepFor(held, id, settings).catch((error: unknown) => {
+      deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
+      return undefined;
+    });
     const sat = await held.run.sitIn({
       name: inside.name,
+      ...(step === undefined ? {} : { inside: { hear: (line) => step.hear(line), stop: () => step.stop() } }),
       ...(settings.companion.announcement === undefined ? {} : { announcement: settings.companion.announcement }),
       ...(settings.companion.not_person_line === undefined
         ? {}
@@ -1069,6 +1105,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
     // Nothing else of the receptionist's speaks or posts now: no intro to the chat, no cover asks.
     held.intro?.drop.decline();
+    if (step !== undefined) {
+      held.inside = step;
+      void held.finished.then(() => step.stop());
+    }
     return true;
   };
 

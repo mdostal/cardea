@@ -4,7 +4,20 @@
 import { describe, expect, it } from 'vitest';
 import { untrustedText } from '../../src/events/types.js';
 import { noticeEvents } from '../../src/meetings/companion/notice.js';
-import { bearer, FULL_TOKEN, fixture, memorySink, openStream, READ_TOKEN, SESSION, SLUG, started, streamPath, streamServer, until } from '../events-stream/support.js';
+import {
+  bearer,
+  FULL_TOKEN,
+  fixture,
+  memorySink,
+  openStream,
+  READ_TOKEN,
+  SESSION,
+  SLUG,
+  started,
+  streamPath,
+  streamServer,
+  until,
+} from '../events-stream/support.js';
 
 const CANARY = 'canary-contract-ends-march-0001';
 
@@ -54,7 +67,10 @@ describe('S18.14: companion.note is absent wherever a guest can read the stream'
     f.bus.publishCompanion({ ...note, data: { ...note.data, noteId: 'n2' } });
     expect(guest.text()).not.toContain('companion');
     expect(guest.text()).not.toContain(CANARY);
-    const frames = operator.text().split('\n\n').filter((b) => b.includes('event: companion.note'));
+    const frames = operator
+      .text()
+      .split('\n\n')
+      .filter((b) => b.includes('event: companion.note'));
     expect(frames).toHaveLength(2);
     expect(frames[0]).toContain(CANARY);
     expect(frames[0]).toContain('"source":"companion_note"');

@@ -61,17 +61,18 @@ export function fakeModel(
     calls,
     async generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>> {
       calls.push(req as LlmRequest<unknown>);
-      return { value: answer(req as LlmRequest<unknown>, calls.length) as T, usage, finishReason: 'stop', model: 'fake' };
+      return {
+        value: answer(req as LlmRequest<unknown>, calls.length) as T,
+        usage,
+        finishReason: 'stop',
+        model: 'fake',
+      };
     },
   };
 }
 
 /** An inside step wired to a real bus, with the operator's stream of companion events collected. */
-export function insideRig(opts: {
-  model: LlmAdapter;
-  sources: NoticeSources;
-  limits?: Partial<NoticeLimits>;
-}) {
+export function insideRig(opts: { model: LlmAdapter; sources: NoticeSources; limits?: Partial<NoticeLimits> }) {
   const timers = fakeTimers();
   const bus = createEventBus({ clock: timers });
   const events: CompanionEvent[] = [];
