@@ -59,6 +59,7 @@ import {
   roomPictureAskLine,
 } from './behaviour/lines.js';
 import { moderator, type RoomResult, type Tool, type ToolRequest, type ToolResult, tools } from './call-tools.js';
+import { looksLikeReply } from './companion/replies.js';
 import {
   type CompanionSit,
   companionAsk,
@@ -222,6 +223,12 @@ export interface MeetingRun {
    * this way in cannot (it has no text media, or it is leaving or between rooms); the caller then leaves.
    */
   sitIn(sit: CompanionSit): Promise<boolean>;
+  /**
+   * Says the operator's own line word for word while the assistant sits in (s18-operator-replies, "say: …"): the
+   * operator's word, never the assistant's, so it passes the gate that holds the assistant to its three lines.
+   * False when it does not sit in, or the run is over.
+   */
+  companionSay?(line: string): Promise<boolean>;
   readonly done: Promise<MeetingRunResult>;
 }
 
@@ -279,6 +286,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let tool: MeetingRun['tool'];
       let leaveNow: ((reason: LeaveReason) => Promise<StayResult>) | undefined;
       let sitInNow: ((sit: CompanionSit) => Promise<boolean>) | undefined;
+      let companionSayNow: ((line: string) => Promise<boolean>) | undefined;
       let inside: MeetingMedia | undefined;
       /** The one rejoin after a dropped connection was used (PANT-2764). */
       let rejoined = false;
@@ -968,8 +976,14 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             say(lines.lateArrival);
           });
           media.onUtterance((line) => {
-            // A chat line is dropped before anything reads it; once stopped it hears nothing more.
-            if (sitting === undefined || sitting.stopped || result !== undefined || line.kind === 'chat') return;
+            if (sitting === undefined || result !== undefined) return;
+            // A chat line is dropped before anything reads it. One that reads as a reply to the assistant is only
+            // recorded: a guest cannot steer it (s18-operator-replies). Once stopped it hears nothing more.
+            if (line.kind === 'chat') {
+              if (looksLikeReply(line.text)) sit.chatReply?.();
+              return;
+            }
+            if (sitting.stopped) return;
             const group = (media.guests?.() ?? 2) > 1;
             switch (companionAsk(line.text, sitting.name, group)) {
               case 'leave':
@@ -988,6 +1002,13 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 return;
             }
           });
+          companionSayNow = async (line) => {
+            if (sitting === undefined || result !== undefined) return false;
+            sitting.lastLine = deps.clock.now();
+            await media.speak(line);
+            said(line);
+            return true;
+          };
           publish('sitting_in', { joinerId: entry.id });
           say(lines.announcement);
           return true;
@@ -1253,6 +1274,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         done,
         tool: (input) => tool?.(input) ?? Promise.resolve('unavailable'),
         sitIn: (sit) => (leaving === undefined ? (sitInNow?.(sit) ?? Promise.resolve(false)) : Promise.resolve(false)),
+        companionSay: (line) =>
+          leaving === undefined ? (companionSayNow?.(line) ?? Promise.resolve(false)) : Promise.resolve(false),
         leave: leaveFor,
       };
     },

@@ -102,6 +102,7 @@ import { createLogger, type Logger } from '../log/logger.js';
 import { createProcessCaptureSource, pickCaptureSource } from '../meetings/capture/sources.js';
 import { createNoteDelivery, type NoteDelivery } from '../meetings/companion/delivery.js';
 import { noteSlackApi } from '../meetings/companion/slack-destination.js';
+import { slackOperatorReplies } from '../meetings/companion/slack-replies.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
@@ -785,6 +786,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
           peers: (slug) => createAgentPeers(home, slug),
           publicAddress: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
+          // The operator's private replies to the internal assistant, read before the Slack conversation
+          // (s18-operator-replies). Late-bound: the meetings are made below, and a message comes after start.
+          operatorReply: (slug, message) =>
+            slackOperatorReplies({
+              secrets: secretsBackend,
+              reply: (to, text) =>
+                meetings.companionReply(to as Slug, { text }, { actor: 'operator', via: 'api', client: 'slack' }),
+              ignored: (to, reason) => meetings.companionIgnored(to as Slug, reason),
+            })(slug, message),
           warn: warnFor,
         });
   // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.

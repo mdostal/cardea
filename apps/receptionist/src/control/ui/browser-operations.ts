@@ -141,6 +141,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.companion.slack.verify': 'request',
   'meetings.companion.slack.status': 'run',
   'meetings.companion.slack.clear': 'run',
+  // The operator's private replies in the live view (s18-operator-replies): its own words, so they run.
+  'meetings.companion.reply': 'run',
+  'meetings.companion.reply.ask': 'run',
+  'meetings.companion.reply.say': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

@@ -29,6 +29,11 @@ export interface CompanionSit {
    * listening stops. Its notes go to the operator only; nothing of it is said or posted.
    */
   inside?: { hear(line: { text: string }): void; stop(): void };
+  /**
+   * A meeting chat line that reads as a reply to the assistant ("stay quiet", "ask about …"): replies count only
+   * from the operator's verified destinations (s18-operator-replies), so it changes nothing and is only recorded.
+   */
+  chatReply?(): void;
 }
 
 /** The three lines it may say, filled in. */

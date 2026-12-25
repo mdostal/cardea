@@ -20,7 +20,7 @@ import { emitSafely, forwardReports, runtimeEventSink } from '../events/index.js
 import { untrustedText } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor } from '../knowledge/public-knowledge.js';
-import { newOpaqueId } from '../log/audit.js';
+import { MEETING_ACTION, newOpaqueId, writeAudit } from '../log/audit.js';
 import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
@@ -33,6 +33,7 @@ import type { PrivateNoteMode } from '../meetings/companion/delivery.js';
 import { type InsideAssistant, insideAssistant } from '../meetings/companion/inside.js';
 import { createInsideStep, type InsideStep, type KeptNote, noticeEvents } from '../meetings/companion/notice.js';
 import { noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
+import { type CompanionReplies, createCompanionReplies } from '../meetings/companion/replies.js';
 import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
@@ -67,6 +68,7 @@ import type {
   HandJoin,
   IntroAnswer,
   MeetingActionResult,
+  MeetingCompanionReplyResult,
   MeetingCoverReplyResult,
   MeetingIntroResult,
 } from '../operations/types.js';
@@ -154,6 +156,16 @@ export interface LiveMeetings {
   coverReply(slug: Slug, meeting: { id: string; answer: CoverReply }, by: ChangeBy): Promise<MeetingCoverReplyResult>;
   /** Tells a running meeting's ask what the operator said; false when this service runs no such meeting. */
   coverSay(slug: Slug, meetingId: string, say: CoverSay): boolean;
+  /**
+   * One private reply to the internal assistant in a meeting `slug` sits in (s18-operator-replies). Without an id
+   * it goes to the one meeting `slug` sits in now: the verified Slack DM names none. Audited, never with its text.
+   */
+  companionReply(slug: Slug, reply: { id?: string; text: string }, by: ChangeBy): Promise<MeetingCompanionReplyResult>;
+  /**
+   * A reply-like Slack message from anybody but the verified operator, or outside the verified DM: nothing changes,
+   * and the attempt is recorded in every meeting `slug` sits in now.
+   */
+  companionIgnored(slug: Slug, reason: 'other_user' | 'not_dm'): Promise<void>;
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
   /**
@@ -224,6 +236,8 @@ interface Live {
   brief(): readonly string[];
   /** The inside step, once the assistant sits in with a model to read for it (s18-notice). */
   inside?: InsideStep;
+  /** The operator's private replies, while the assistant sits in (s18-operator-replies). */
+  replies?: CompanionReplies;
 }
 
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
@@ -1128,8 +1142,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
       return undefined;
     });
+    const replies = repliesFor(held, id);
     const sat = await held.run.sitIn({
       name: inside.name,
+      // A guest typing a reply in the meeting chat changes nothing; the attempt is recorded.
+      chatReply() {
+        replies.ignored('meeting_chat');
+        void recordIgnored(held, id);
+      },
       ...(step === undefined ? {} : { inside: { hear: (line) => step.hear(line), stop: () => step.stop() } }),
       ...(settings.companion.announcement === undefined ? {} : { announcement: settings.companion.announcement }),
       ...(settings.companion.not_person_line === undefined
@@ -1144,10 +1164,39 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     held.intro?.drop.decline();
     if (step !== undefined) {
       held.inside = step;
+      replies.attachInside(step);
       void held.finished.then(() => step.stop());
     }
+    held.replies = replies;
     return true;
   };
+
+  /** The replies of one meeting the assistant sits in: every one goes to the operator's stream, never its text. */
+  const repliesFor = (held: Live, id: string): CompanionReplies =>
+    createCompanionReplies({
+      clock,
+      say: (line) => held.run.companionSay?.(line) ?? Promise.resolve(false),
+      publish(event) {
+        live.bus.publishCompanion({
+          scopeId: held.slug,
+          meetingId: id,
+          type: 'companion.state',
+          audience: 'operator_only',
+          data: { step: 'reply', ...event },
+        });
+      },
+    });
+
+  /** A reply-like message the companion did not take, as one audit row with no actor but the system. */
+  const recordIgnored = (held: Live, id: string) =>
+    writeAudit(held.store, {
+      kind: MEETING_ACTION,
+      actor: 'system',
+      receptionistId: held.store.receptionistId,
+      subjectId: id,
+      action: 'companion_reply_ignored',
+      at: new Date(clock.now()).toISOString(),
+    }).catch((error: unknown) => deps.warn(held.slug, error, 'an ignored reply could not be recorded'));
 
   /** Joins an invitation the calendar loop moved to `joining`. What fails before the door fails the meeting. */
   const enterInvitation = async (slug: Slug, meeting: StoredMeeting, target: MeetingTarget): Promise<void> => {
@@ -1421,6 +1470,51 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       if (held?.slug !== slug || held.cover === undefined) return false;
       held.cover.say(say);
       return true;
+    },
+    async companionReply(slug, { id, text }, by) {
+      const sitting = [...runs.entries()].filter(
+        ([runId, held]) => held.slug === slug && held.replies !== undefined && (id === undefined || runId === id),
+      );
+      const [found] = sitting;
+      if (found === undefined) {
+        return {
+          ok: false,
+          reason: 'The internal assistant is not sitting in that meeting now, so there is nothing to reply to.',
+        };
+      }
+      if (sitting.length > 1) {
+        return {
+          ok: false,
+          reason: 'The internal assistant sits in more than one meeting now: reply from the live view of one.',
+        };
+      }
+      const [meetingId, held] = found;
+      const replies = held.replies as CompanionReplies;
+      const outcome = await replies.reply(text);
+      await auditMeeting(
+        held.store,
+        held.store.receptionistId,
+        outcome.ok ? `companion_reply_${outcome.reply}` : 'companion_reply_refused',
+        meetingId,
+        by,
+      );
+      if (!outcome.ok) return { ok: false, reason: outcome.message };
+      return {
+        ok: true,
+        id: meetingId,
+        reply: outcome.reply,
+        quiet: outcome.quiet,
+        ...(outcome.limits === undefined ? {} : outcome.limits),
+        ...(outcome.held === undefined ? {} : { held: outcome.held }),
+        message: outcome.message,
+      };
+    },
+    async companionIgnored(slug, reason) {
+      for (const [meetingId, held] of runs) {
+        if (held.slug !== slug || held.replies === undefined) continue;
+        held.replies.ignored(reason);
+        await recordIgnored(held, meetingId);
+      }
     },
 
     joiner(slug, adapterId) {

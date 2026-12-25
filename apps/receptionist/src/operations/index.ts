@@ -91,6 +91,7 @@ import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { MEETINGS_CAPTURE_OPERATIONS } from './ops/meetings-capture.js';
 import { MEETINGS_CHAT_OPERATIONS } from './ops/meetings-chat.js';
 import { MEETINGS_COMPANION_OPERATIONS } from './ops/meetings-companion.js';
+import { MEETINGS_COMPANION_REPLY_OPERATIONS } from './ops/meetings-companion-replies.js';
 import { MEETINGS_COMPANION_SLACK_OPERATIONS } from './ops/meetings-companion-slack.js';
 import { MEETINGS_COVER_OPERATIONS } from './ops/meetings-cover.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
@@ -263,6 +264,7 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_COVER_OPERATIONS,
   ...MEETINGS_COMPANION_OPERATIONS,
   ...MEETINGS_COMPANION_SLACK_OPERATIONS,
+  ...MEETINGS_COMPANION_REPLY_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,
   ...MEETINGS_FALLBACK_OPERATIONS,
   ...MEETING_CONTACT_OPERATIONS,

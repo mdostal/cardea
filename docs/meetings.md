@@ -343,7 +343,7 @@ While your assistant sits in, it can also write you short private notes (s18, pr
 - **Limits, in code.** `meetings.companion.notes_per_call` (default 5, 0 to 12; 0 switches the notes off), `meetings.companion.note_gap_seconds` (default 90, 30 to 600) and `meetings.companion.spend_cents` (default 25, that is $0.25, from 5 to 200). At a limit it stops for the rest of the meeting, and a `companion.state` event says which limit (`notes_limit` or `spend_limit`). These are the settings of the receptionist whose meeting it is; the internal role can override each one for itself with `meetings.companion.role_max_notes`, `role_gap_seconds` and `role_spend_cents` (same ranges, protected, `default` to drop), set on the internal role. When its settings cannot be read, the notes do not start.
 - **No repeats, and sources named.** Code drops a note that names none of the lines it was given, repeats an earlier note, or says what somebody already said. Each drop is reported by reason, with no text.
 - **Local capture.** With `meetings.companion.capture_feed` on (off by default), a meeting captured locally on Linux also feeds the notes. Capture keeps its own confirmation and notice (D97); the setting only adds the feed.
-- **Not yet.** Replying to a note, and the assistant speaking to the room are later s18 stories.
+- **Not yet.** The assistant speaking to the room is a later s18 story. You can answer it privately; see [Answering your assistant](#answering-your-assistant).
 - **Not proven live yet.** Tested with stand-ins only; the live check is `companion-inside-notes` in [live-checks.yaml](live-checks.yaml).
 
 ### Where a note goes
@@ -357,6 +357,20 @@ A note goes to the live view always, to one verified Slack direct message when t
 - **Push says "new note" only.** A push to your devices (kind `companion`, switched with `push.companion`) holds the meeting id and nothing else; the live view reads the note.
 - **Over the API and MCP**, setting and verifying only create a pending approval (D41): the code is typed by the person approving it, at the terminal or with Approve in a signed-in browser (D110), never sent in the request that asks. A wrong code changes nothing and the approval waits to be tried again. `cardea meetings companion slack status <slug>` says `none`, `pending` or `verified`; `cardea meetings companion slack clear <slug>` removes it after its confirmation (`write` scope: it only narrows where notes go), and notes then wait in the live view only.
 - **Not proven live yet.** Tested with a stand-in Slack only; the live check is `companion-private-notes` in [live-checks.yaml](live-checks.yaml).
+
+### Answering your assistant
+
+You can answer the assistant sitting in, privately, while the meeting runs (s18, proposed [D126](deep-dive/02-decisions-and-open-questions.md)). The live view shows the controls under the meeting bar; the same replies come from your verified Slack direct message (see [Where a note goes](#where-a-note-goes)), `cardea meetings companion reply|ask|say <slug> <id> …` and the API.
+
+- **Stay quiet.** No further note and nothing said in the room for the rest of that meeting, enforced in code: both steps stop, a `companion.state` event says `operator_quiet`, and the live view says it is staying quiet. Every later reply in that meeting is refused.
+- **More, less.** Notes per call go up or down by one and the gap between notes by 30 seconds, held to their ranges: "more" at the top leaves the limit at the top.
+- **Useful, not useful.** Counted for scoring (D106); nothing else changes.
+- **Ask about ….** A request to the outside step to ask the room about a topic, in its own words with outside knowledge only (`meetings.companion.ask_about` `own_line`). Until the assistant may speak in the room, the ask is held. At most 200 characters.
+- **Say: ….** One line said word for word, under the rules of `calls.live.say`: at most 500 characters, nothing that looks like a key, one line every 2 seconds.
+- **What a reply cannot do.** It never changes rules, permissions, knowledge levels or the protected settings; a reply that asks to read a private level, turn the room voice on or change a rule is refused and nothing changes. MCP clients get `meetings.companion.reply` only: ask and say are the operator's words, never an AI client's ([control-surfaces.md](control-surfaces.md)).
+- **Only you.** In Slack only the verified user in the verified direct message is read, before the Slack conversation, which never answers it. Another Slack user, a channel or the meeting chat sending "stay quiet" or "ask about …" changes nothing; the attempt is audited as `companion_reply_ignored` with its reason, never its text. Applied and refused replies are audited the same way, with no text.
+- **Not yet.** Slack does not confirm a reply back in the direct message; the live view shows the outcome.
+- **Not proven live yet.** Tested with stand-ins only; the live check is `companion-operator-replies` in [live-checks.yaml](live-checks.yaml).
 
 ## In the meeting
 

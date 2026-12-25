@@ -55,6 +55,11 @@ export interface ChannelContext
   extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply'> {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
   stayOut?(person: string, thread: string): Promise<boolean>;
+  /**
+   * The internal assistant's private replies on Slack (s18-operator-replies): true when a message was the verified
+   * operator's reply in the verified DM, which the conversation then never answers.
+   */
+  operatorReply?(message: import('../adapters/channel/chat-sdk/types.js').SlackOperatorMessage): Promise<boolean>;
   mailbox?: {
     hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
     automatic?(

@@ -12,6 +12,7 @@ import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
 import { confirmation } from '../meetings/call-tools.js';
+import { replyText } from '../meetings/companion/replies.js';
 import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
@@ -28,6 +29,7 @@ import {
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
+import { CompanionReplyAnswerSchema } from '../operations/ops/meetings-companion-replies.js';
 import { CoverReplyAnswerSchema, CoverSayAnswerSchema } from '../operations/ops/meetings-cover.js';
 import { SyncAnswerSchema } from '../operations/ops/meetings-sync.js';
 import type {
@@ -519,6 +521,28 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const { id, posted } = answer.data;
       if (typeof id !== 'string' || typeof posted !== 'boolean') return UNKNOWN_ANSWER;
       return { ok: true, id, posted };
+    },
+
+    async companionReply(home, slug, meeting, by) {
+      const { id, ...reply } = meeting;
+      const live = liveOf(home);
+      if (live !== undefined) return live.companionReply(slug, { id, text: replyText(reply) }, by);
+      const answer =
+        reply.reply === 'ask_about'
+          ? await asked(home, 'meetings.companion.reply.ask', { slug, id, topic: reply.topic })
+          : reply.reply === 'say'
+            ? await asked(home, 'meetings.companion.reply.say', { slug, id, line: reply.line })
+            : await asked(home, 'meetings.companion.reply', { slug, id, reply: reply.reply });
+      if (!answer.ok) return answer;
+      const read = CompanionReplyAnswerSchema.safeParse(answer.data);
+      if (!read.success) return UNKNOWN_ANSWER;
+      const { notes_per_call: notesPerCall, gap_seconds: gapSeconds, ...rest } = read.data;
+      return {
+        ok: true,
+        ...rest,
+        ...(notesPerCall === undefined ? {} : { notesPerCall }),
+        ...(gapSeconds === undefined ? {} : { gapSeconds }),
+      };
     },
 
     async coverReply(home, slug, meeting, by) {

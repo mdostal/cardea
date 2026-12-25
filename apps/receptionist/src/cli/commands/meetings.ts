@@ -45,6 +45,11 @@ import {
   meetingsCompanionStatusOperation,
 } from '../../operations/ops/meetings-companion.js';
 import {
+  meetingsCompanionReplyAskOperation,
+  meetingsCompanionReplyOperation,
+  meetingsCompanionReplySayOperation,
+} from '../../operations/ops/meetings-companion-replies.js';
+import {
   meetingsCompanionSlackClearOperation,
   meetingsCompanionSlackSetOperation,
   meetingsCompanionSlackStatusOperation,
@@ -236,6 +241,23 @@ export function registerCommands(program: Command): void {
     options: [{ flags: '--series', field: 'series', description: "for every meeting of this meeting's series" }],
   });
   registerOperationCommand(companion, meetingsCompanionStatusOperation, { name: 'status', arguments: [slug, id] });
+  // The operator's private replies while it sits in (s18-operator-replies).
+  registerOperationCommand(companion, meetingsCompanionReplyOperation, {
+    name: 'reply',
+    arguments: [
+      slug,
+      id,
+      { name: 'reply', field: 'reply', description: 'stay_quiet, more, less, useful or not_useful' },
+    ],
+  });
+  registerOperationCommand(companion, meetingsCompanionReplyAskOperation, {
+    name: 'ask',
+    arguments: [slug, id, { name: 'topic', field: 'topic', description: 'what it should ask the room about' }],
+  });
+  registerOperationCommand(companion, meetingsCompanionReplySayOperation, {
+    name: 'say',
+    arguments: [slug, id, { name: 'line', field: 'line', description: 'one line, said word for word' }],
+  });
   // Where its private notes go (s18-private-notes): one verified Slack DM, or the live view only.
   const noteSlack = companion
     .command('slack')

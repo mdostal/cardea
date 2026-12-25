@@ -412,6 +412,18 @@ export interface PersonRow {
 export type CompanionSwitch = 'on' | 'off';
 /** Where a meeting's companion switch comes from. */
 export type CompanionSource = 'meeting' | 'series' | 'setting' | 'default';
+/** A ready word to the internal assistant sitting in (s18-operator-replies). */
+export type CompanionReadyReply = 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful';
+/** What the running service answers for a reply. */
+export interface CompanionReplyAnswer {
+  id: string;
+  reply: CompanionReadyReply | 'ask_about' | 'say';
+  quiet: boolean;
+  notes_per_call?: number;
+  gap_seconds?: number;
+  held?: boolean;
+  message: string;
+}
 
 /** The states a meeting is stored in. */
 export type MeetingState =
@@ -1496,6 +1508,12 @@ export interface Operations {
     output: { user: string; channel: string; verified: true };
   };
   'meetings.companion.slack.clear': { input: { slug: string }; output: { cleared: boolean } };
+  'meetings.companion.reply': {
+    input: MeetingRef & { reply: CompanionReadyReply };
+    output: CompanionReplyAnswer;
+  };
+  'meetings.companion.reply.ask': { input: MeetingRef & { topic: string }; output: CompanionReplyAnswer };
+  'meetings.companion.reply.say': { input: MeetingRef & { line: string }; output: CompanionReplyAnswer };
   'meetings.cover.reply': {
     input: MeetingRef & { answer: CoverReply };
     output: {

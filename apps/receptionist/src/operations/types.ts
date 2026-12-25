@@ -1034,6 +1034,26 @@ export type MeetingCoverReplyResult = ({ ok: true } & MeetingCoverAskView) | Ref
 export type MeetingCoverSayResult =
   { ok: true; id: string; say: import('../meetings/cover/ask.js').CoverSay; running: boolean } | Refused;
 
+/**
+ * What came of one private reply to the internal assistant (s18-operator-replies), or why nothing changed, in fixed
+ * text. Never the reply's own text.
+ */
+export type MeetingCompanionReplyResult =
+  | {
+      ok: true;
+      id: string;
+      reply: import('../events/types.js').CompanionReply;
+      /** True after "stay quiet": nothing more is noted or said in that meeting. */
+      quiet: boolean;
+      /** After "more" or "less": the inside step's limits now. */
+      notesPerCall?: number;
+      gapSeconds?: number;
+      /** After "ask about": held until the outside step runs (s18-speak-up). */
+      held?: boolean;
+      message: string;
+    }
+  | Refused;
+
 /** The operator's answer to an intro waiting in a meeting (PANT-2766). */
 export type IntroAnswer = 'approve' | 'decline';
 
@@ -1138,6 +1158,16 @@ export interface MeetingsServices {
     meeting: { id: string; say: import('../meetings/cover/ask.js').CoverSay },
     by: ChangeBy,
   ): Promise<MeetingCoverSayResult>;
+  /**
+   * One private reply to the internal assistant sitting in a meeting (s18-operator-replies); it needs the running
+   * service. A reply never changes rules, permissions, knowledge levels or the protected settings.
+   */
+  companionReply(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string } & import('../meetings/companion/replies.js').CompanionReplyInput,
+    by: ChangeBy,
+  ): Promise<MeetingCompanionReplyResult>;
   /** Answers the intro waiting in a meeting the receptionist is in now; it needs the running service. */
   intro(
     home: HomePath,
