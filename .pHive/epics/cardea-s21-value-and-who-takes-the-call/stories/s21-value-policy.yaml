@@ -1,7 +1,10 @@
 id: s21-value-policy
 epic: cardea-s21-value-and-who-takes-the-call
 title: 'The operator''s value policy decides the outcome and the pair, through the path rules'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/value/policy.test.ts
+- apps/receptionist/test/value/policy-walls.test.ts
 complexity: high
 methodology: bdd
 depends_on:
