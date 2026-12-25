@@ -158,12 +158,12 @@ const toBusy = (busy: BookingBusy, notice: string, canBookOver: boolean): z.infe
 });
 
 /** A busy refusal with the request still held returns it with `busy`; any other refusal is refused. */
-function busyResult(res: BookingActionResult, heldNotice: string): z.infer<typeof busyOutput> {
+function busyResult(res: BookingActionResult): z.infer<typeof busyOutput> {
   if (res.ok) {
     return {
       booking: toRow(res.booking),
       // Only a calendar that can book over answers `busyAt`, so a held meeting with `busy` can be.
-      busy: res.busy ? toBusy(res.busy, heldNotice, true) : null,
+      busy: res.busy ? toBusy(res.busy, HELD_OVER_BUSY, true) : null,
     };
   }
   if (res.busy && res.booking) {
@@ -175,9 +175,9 @@ function busyResult(res: BookingActionResult, heldNotice: string): z.infer<typeo
   throw new RefusedOperationError(res.reason);
 }
 
-/** Said with a meeting held over MCP that asked to book over a busy time (S21-03). */
+/** Said with a meeting held for approval at a busy time (S21-03). */
 const HELD_OVER_BUSY =
-  'The time is busy (see busy). Over MCP the meeting is only held: the operator approves it with booking approve --over-busy at the terminal or the operator API.';
+  'The time is busy. The meeting is only held. Use booking approve --over-busy at the terminal or over_busy on the operator API.';
 
 const approveInput = z.strictObject({
   slug: slugField,
@@ -203,7 +203,7 @@ export const bookingApproveOperation: Operation<typeof approveInput, typeof busy
       );
     }
     const res = await bookingServicesOf(ctx).approve(ctx.home, slug, id, email, { overBusy: over_busy === true });
-    return busyResult(res, HELD_OVER_BUSY);
+    return busyResult(res);
   },
 };
 
@@ -287,7 +287,7 @@ export const bookingCreateOperation: Operation<typeof createInput, typeof busyOu
       },
       { holdOnly: surfaceOf(ctx) === 'mcp', ...(input.over_busy ? { overBusy: true } : {}) },
     );
-    return busyResult(res, HELD_OVER_BUSY);
+    return busyResult(res);
   },
 };
 

@@ -444,23 +444,10 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
     async busyAt(time, signal): Promise<BookingBusy | undefined> {
       try {
         const endIso = time.end ?? new Date(Date.parse(time.start) + slotMs).toISOString();
-        const startMs = Date.parse(time.start);
-        const endMs = Date.parse(endIso);
-        const busy = await querySecondaryFreeBusy(options, {
-          calendarId: options.calendarId,
-          from: time.start,
-          to: endIso,
-          signal,
-        });
-        if (!busy.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) return undefined;
-        let blockers: BookingBlocker[] = [];
-        try {
-          blockers = await readBlockers(time.start, endIso, signal);
-        } catch (error) {
-          if (signal.aborted) throw error;
-        }
-        return { blockers };
+        await ensureFree(time.start, endIso, signal, undefined, 'explain');
+        return undefined;
       } catch (error) {
+        if (error instanceof BookingBusyError) return error.busy;
         throw toBookingError(error);
       }
     },

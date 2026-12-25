@@ -100,6 +100,16 @@ describe('S21-03 booking over a busy time', () => {
     expect(envelope.untrusted['busy.blockers[0].title']).toMatchObject({ text: TITLE, source: 'party' });
   });
 
+  it('shows the conflict in hold mode without bypassing approval', async () => {
+    const { service, inserts } = await setup();
+    expect(await service.create(MEETING)).toMatchObject({
+      ok: true,
+      booking: { state: 'requested' },
+      busy: { blockers: [{ title: TITLE }] },
+    });
+    expect(inserts()).toHaveLength(0);
+  });
+
   it('S21.08: with --over-busy (over_busy) the booking is made', async () => {
     const { services, inserts, store } = await setup();
     const out = await bookingCreateOperation.handler(

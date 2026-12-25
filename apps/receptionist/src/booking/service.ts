@@ -281,8 +281,8 @@ export function createBookingService(
       });
       const busyOptions: BusyOptions = options.overBusy ? { overBusy: true } : {};
       if (options.mode === 'book') return service.approve(held.id, undefined, signal, busyOptions);
-      // Held, but asked to book over (MCP, or create mode hold): the pending request shows what blocks it.
-      if (options.overBusy && adapter?.busyAt) {
+      // Show conflicts on pending requests without bypassing the configured approval mode.
+      if (adapter?.busyAt) {
         try {
           const busy = await adapter.busyAt(
             { start: held.slotStart, ...(held.slotEnd ? { end: held.slotEnd } : {}) },
