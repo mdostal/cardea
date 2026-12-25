@@ -232,6 +232,9 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.companion.note_gap_seconds': 90,
       'meetings.companion.spend_cents': 25,
       'meetings.companion.capture_feed': false,
+      'meetings.companion.role_max_notes': 'default',
+      'meetings.companion.role_gap_seconds': 'default',
+      'meetings.companion.role_spend_cents': 'default',
     });
   });
 });

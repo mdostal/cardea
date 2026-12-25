@@ -50,6 +50,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.admit': { slug: 'studio', id: 'meeting-1', name: 'Example Guest' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
+  'meetings.companion.slack.clear': { slug: 'studio' },
   'meetings.companion': { slug: 'studio', id: 'meeting-1', companion: 'on' },
   'meetings.contacts.extract': { slug: 'studio', id: 'meeting-1' },
   'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
@@ -86,6 +87,9 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'where.service.remove': {},
   // Into the library only: confirmed (s20-flayr-pick-import); onto a receptionist or from a folder it asks.
   'character.import': { flayr: 'two' },
+  'value.suggestion.confirm': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567' },
+  'value.suggestion.change': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567', outcome: 'operator' },
+  'value.suggestion.drop': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567' },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -262,6 +266,31 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'meetings.tool') return { result: 'ended' };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
+      if (op.name.startsWith('value.suggestion.'))
+        return {
+          suggestion: {
+            id: 'vs_0123456789abcdef01234567',
+            item: 'booking',
+            connection: '',
+            item_id: 'booking-1',
+            kind: 'other',
+            score: 75,
+            rating_version: 1,
+            policy_revision: 0,
+            proposed: 'operator',
+            proposed_to: null,
+            waits: true,
+            state: 'confirmed',
+            assigned: 'operator',
+            assigned_to: null,
+            rating: null,
+            created_at: '2026-12-25T10:00:00.000Z',
+            answered_at: '2026-12-25T10:01:00.000Z',
+          },
+          in_force: null,
+          meetings: [],
+        };
+      if (op.name === 'meetings.companion.slack.clear') return { cleared: true };
       if (op.name === 'meetings.companion')
         return { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };

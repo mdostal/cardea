@@ -43,6 +43,9 @@ The internal assistant that stays in a meeting with you (s18, [meetings.md](meet
 | `meetings.companion.notes_per_call` | `5` | 0 to 12 (0 is off) | yes | How many notes the inside step (s18-notice) keeps in one call; it stops at the limit. Proposed default (D121). |
 | `meetings.companion.note_gap_seconds` | `90` | 30 to 600 | yes | Seconds after a kept note before the inside step may keep another. Proposed default (D121). |
 | `meetings.companion.spend_cents` | `25` | 5 to 200 (cents) | yes | What the inside step may spend on the model in one call ($0.25; $0.05 to $2.00); it stops at the limit. Proposed default (D121). |
+| `meetings.companion.role_max_notes` | `default` | 0 to 12, or `default` | yes | Set on the internal role (the receptionist whose audience is `inside`): its own notes per call, overriding `meetings.companion.notes_per_call` of the receptionist whose meeting it sits in. `default` drops it. Read only on the internal role (PANT-3493, proposed D121). |
+| `meetings.companion.role_gap_seconds` | `default` | 30 to 600, or `default` | yes | The internal role's own gap between notes, overriding `meetings.companion.note_gap_seconds`. Read only on the internal role. |
+| `meetings.companion.role_spend_cents` | `default` | 5 to 200 (cents), or `default` | yes | The internal role's own spend per call, overriding `meetings.companion.spend_cents`. Read only on the internal role. |
 | `meetings.companion.capture_feed` | `false` | `true`, `false` | yes | Local capture (Linux) also feeds the inside step. Capture keeps its own confirmation and notice (D97). Off by default; proposed (D121). |
 
 The audit records each change with its value before and after.

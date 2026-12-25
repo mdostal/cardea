@@ -793,6 +793,41 @@ export type ThreadOwner = 'cardea' | 'other_tool' | 'operator';
  * and are in the envelope only.
  */
 export type ValueBand = 'operator' | 'together' | 'assistant';
+/** What a value policy decides for an item; `decline_hold` is the scam hold. */
+export type ValueOutcome = ValueBand | 'decline_hold';
+export type SuggestionState = 'pending' | 'auto' | 'confirmed' | 'changed' | 'dropped' | 'superseded';
+export interface ValuePair {
+  role: string;
+  assistant: string;
+}
+/**
+ * One value suggestion as `value.suggestions.list` returns it (s21-suggest-confirm, PANT-3404). `item_id`
+ * and the rating's outside text are in the envelope only (`suggestions[<i>].item_id`, `...rating.id`).
+ */
+export interface ValueSuggestionRow {
+  id: string;
+  item: 'booking' | 'thread';
+  connection: string;
+  item_id?: string;
+  kind: string;
+  score: number;
+  rating_version: number;
+  policy_revision: number;
+  proposed: ValueOutcome;
+  proposed_to: ValuePair | null;
+  waits: boolean;
+  state: SuggestionState;
+  assigned: ValueOutcome | null;
+  assigned_to: ValuePair | null;
+  rating: ValueRatingRow | null;
+  created_at: string;
+  answered_at: string | null;
+}
+export interface ValueSuggestionAnswer {
+  suggestion: ValueSuggestionRow;
+  in_force: { outcome: ValueOutcome; assigned_to: ValuePair | null; state: string } | null;
+  meetings: string[];
+}
 export interface ValueRatingRow {
   item: 'booking' | 'thread';
   connection: string;
@@ -1465,6 +1500,20 @@ export interface Operations {
     input: { slug: string; item?: 'booking' | 'thread'; band?: ValueBand; limit?: number };
     output: { ratings: ValueRatingRow[] };
   };
+  'value.suggestions.list': {
+    input: { slug: string; state?: SuggestionState | 'all'; limit?: number };
+    output: {
+      confirm: 'operator_calls' | 'every';
+      suggestions: ValueSuggestionRow[];
+      counts: { kind: string; confirmed: number; changed: number; dropped: number }[];
+    };
+  };
+  'value.suggestion.confirm': { input: { slug: string; id: string }; output: ValueSuggestionAnswer };
+  'value.suggestion.change': {
+    input: { slug: string; id: string; outcome: ValueBand; role?: string; assistant?: string };
+    output: ValueSuggestionAnswer;
+  };
+  'value.suggestion.drop': { input: { slug: string; id: string }; output: ValueSuggestionAnswer };
   'value.rating.get': {
     input: { slug: string; item: 'booking' | 'thread'; id: string; connection?: string; history?: boolean };
     output: { rating: ValueRatingRow; history: ValueRatingRow[] };
