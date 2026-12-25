@@ -556,6 +556,17 @@ every setting from `settings.show`, and applying runs the existing operations.
   the page keeps none of it. A wrong code says so and changes nothing. A channel or a group is refused in plain
   words before anything is asked. Clearing it (`meetings.companion.slack.clear`) only needs its confirmation.
   Tests: `test/screens/notes-destination.test.tsx`.
+- **Who takes a booking** (`src/value/BookingPolicy.tsx`, PANT-3506, D117): after Booking, in plain words and
+  for every receptionist of the install. From which number the person takes a booking (70 shipped; everything
+  below goes to the assistant), an optional together band (off, 45 offered, sitting in not built yet), the points
+  per fact and per kind (from `value.policy.get`, which serves the shipped ones too), the role and assistant per
+  outcome and the calendar limits. A low number never declines anybody, and the card says so. "What would change"
+  lists each difference; "Ask for approval" sends `value.policy.propose`, which from a browser stores the pending
+  `value.policy.apply`, approved in place. A stale revision is refused in plain words and nothing changes. Then,
+  per request kind of the selected receptionist, how far Cardea assigns on its own (`value.autonomy.set`: Ask me
+  every time, The assistant takes its own calls, Assign it and tell me): a raise waits for Approve in place, a
+  lowering takes effect after its confirmation, and a raise the record supports is offered, never made by Cardea.
+  Tests: `test/screens/booking-policy.test.tsx`.
 - **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
   model, and a device without them sees the operation's own refusal.
 
