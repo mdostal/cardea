@@ -469,6 +469,26 @@ checks:
     claims:
       - notes only you see
       - private notes
+  - id: companion-private-notes
+    tickets: [PANT-3349]
+    where: docs/meetings.md (Where a note goes); apps/receptionist/test/companion/slack-destination.test.ts, delivery.test.ts, slack-operations.test.ts; apps/operator-ui/test/screens/Companion.test.tsx (stand-ins only)
+    title: Private notes reach the live view and one verified Slack direct message, and nowhere else
+    criterion: >-
+      After companion-inside-notes passes, with a real Slack workspace connected to the receptionist: setting
+      a channel and a group DM as the destination is refused and neither gets a message; setting the
+      operator's own Slack user sends a code to that direct message, and typing it at the terminal verifies
+      it. In a real meeting each note then appears in the live view and as exactly one message in that
+      direct message (and under link_only, "New note" with a working link only). With the bot token revoked,
+      the next note shows "not delivered" in the live view and reaches no other Slack conversation. The push
+      to a signed-in phone says "New note" with no note text. Record the tested commit, date and a link to
+      redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - notes in slack
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)

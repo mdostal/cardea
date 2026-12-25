@@ -29,8 +29,15 @@ import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
+import type { PrivateNoteMode } from '../meetings/companion/delivery.js';
 import { insideAssistant } from '../meetings/companion/inside.js';
-import { createInsideStep, type InsideStep, noticeEvents, noticeLimitsOf } from '../meetings/companion/notice.js';
+import {
+  createInsideStep,
+  type InsideStep,
+  type KeptNote,
+  noticeEvents,
+  noticeLimitsOf,
+} from '../meetings/companion/notice.js';
 import { noticeSources } from '../meetings/companion/notice-sources.js';
 import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import type { MeetingSource } from '../meetings/contact.js';
@@ -120,6 +127,11 @@ export interface LiveMeetingsDeps {
    * and agenda story fills them. Operator text: never read from the room.
    */
   coverAgenda?(slug: Slug, meetingId: string): readonly string[];
+  /**
+   * A private note the inside step kept (s18-private-notes), after it is on the operator's stream: to the verified
+   * Slack DM and a push of kind `companion`, nowhere else. `mode` is `meetings.companion.private_note`.
+   */
+  privateNote?(slug: Slug, meetingId: string, note: KeptNote, mode: PrivateNoteMode): void;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -1076,12 +1088,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const model = await deps.runtime().resolver.get(slug, 'llm');
     if (!model.ok) return undefined;
     const sources = await noticeSources({ brief, agenda, search: levelSearchFor(store, 'operator_only') });
+    const events = noticeEvents(live.bus, slug, id);
     return createInsideStep({
       llm: model.instance as LlmAdapter,
       timers: clock,
       sources,
       limits: noticeLimitsOf(settings.companion),
-      ...noticeEvents(live.bus, slug, id),
+      ...events,
+      onNote(note) {
+        events.onNote(note);
+        deps.privateNote?.(slug, id, note, settings.companion.private_note);
+      },
     });
   };
 

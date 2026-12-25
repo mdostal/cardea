@@ -942,6 +942,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', companion: 'on' },
     output: { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true },
   },
+  'meetings.companion.slack.set': {
+    input: { slug: 'studio', destination: 'U12345678' },
+    output: {
+      user: 'U12345678',
+      channel: 'D12345678',
+      expires_at: '2026-12-25T12:10:00.000Z',
+      next: 'cardea meetings companion slack verify studio',
+    },
+  },
+  'meetings.companion.slack.verify': {
+    input: { slug: 'studio' },
+    output: { user: 'U12345678', channel: 'D12345678', verified: true },
+  },
+  'meetings.companion.slack.clear': {
+    input: { slug: 'studio' },
+    output: { cleared: true },
+  },
   'meetings.intro.approve': {
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', posted: true },

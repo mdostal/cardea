@@ -308,6 +308,8 @@ const push = z.strictObject({
   cover: flag('push.cover').optional(),
   // PANT-3416: a booking was held and waits for the operator's yes.
   request: flag('push.request').optional(),
+  // s18-private-notes: the internal assistant wrote a private note; the push says "new note" only.
+  companion: flag('push.companion').optional(),
 });
 
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
