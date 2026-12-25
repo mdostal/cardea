@@ -447,4 +447,3 @@ export function createOutsideStep(deps: OutsideStepDeps): OutsideStep {
     budget: () => ({ ...budget }),
   };
 }
-
