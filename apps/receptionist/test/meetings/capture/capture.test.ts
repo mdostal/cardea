@@ -3,7 +3,7 @@
 // speaker stays unknown, and a stop or an objection releases both streams. Invented names only.
 import { describe, expect, it } from 'vitest';
 import type { StreamingStt } from '../../../src/contracts/meeting.js';
-import { createMeetingCaptureServices, NOTICE_FIRST } from '../../../src/core/meetings-capture.js';
+import { type CaptureLive, createMeetingCaptureServices, NOTICE_FIRST } from '../../../src/core/meetings-capture.js';
 import { openCaptureSession } from '../../../src/meetings/capture/session.js';
 import { createFakeCaptureSource, pickCaptureSource } from '../../../src/meetings/capture/sources.js';
 import { NAMING_CONFIDENCE, noDiarizer, speakerOf } from '../../../src/meetings/capture/speakers.js';
@@ -149,7 +149,7 @@ describe('picking the audio source (PANT-2762)', () => {
 });
 
 /** One receptionist with one held meeting, and the capture services of a running service over it. */
-async function rig() {
+async function rig(inside?: CaptureLive['inside']) {
   let clock = NOON;
   const now = () => clock;
   const home = makeHome();
@@ -178,6 +178,7 @@ async function rig() {
       get diarizer() {
         return diarizer;
       },
+      ...(inside === undefined ? {} : { inside }),
     },
   });
   onCleanup(() => services.closeAll());
@@ -347,5 +348,58 @@ describe('local capture through the running service (PANT-2762, D97)', () => {
     await deleteMeetings(r.file.store, [r.id]);
     const left = async (table: string) => (await r.file.store.all(`select id from ${table}`)).length;
     expect([await left('meeting_captures'), await left('meeting_capture_segments')]).toEqual([0, 0]);
+  });
+});
+
+describe('local capture feeds the inside step, opt-in (s18-notice)', () => {
+  /** An inside step that keeps what it hears and counts its stops. */
+  const insideSpy = (own: boolean) => {
+    const heard: string[] = [];
+    const asked: string[] = [];
+    let stops = 0;
+    const inside: CaptureLive['inside'] = async (_slug, meetingId) => {
+      asked.push(meetingId);
+      return { own, step: { hear: ({ text }) => void heard.push(text), stop: () => void (stops += 1) } };
+    };
+    return { inside, heard, asked, stops: () => stops };
+  };
+
+  it('a refused start asks for no step; a started one feeds each segment, and the stop stops its own step', async () => {
+    const spy = insideSpy(true);
+    const r = await rig(spy.inside);
+    const refused = await r.services.start(r.home, r.slug, { id: r.id, tracks: 'room_and_mic', source: 'auto' }, BY);
+    expect(refused).toEqual({ ok: false, reason: NOTICE_FIRST });
+    expect(spy.asked).toEqual([]);
+
+    const started = await r.services.start(
+      r.home,
+      r.slug,
+      { id: r.id, tracks: 'room_and_mic', notice: 'aloud', source: 'auto' },
+      BY,
+    );
+    if (!started.ok) throw new Error(started.reason);
+    // The capture's own confirmation and notice are as they were (D97).
+    expect(started).toMatchObject({ notice: 'aloud' });
+    expect(spy.asked).toEqual([r.id]);
+    r.source.feed('room', chunk());
+    r.speech.streams[0]?.final(ORDERS);
+    r.speech.streams[1]?.final('Note to self.');
+    await r.written(2);
+    expect(spy.heard).toEqual([ORDERS, 'Note to self.']);
+    expect(spy.stops()).toBe(0);
+    await r.services.stop(r.home, r.slug, { id: r.id, reason: 'done' }, BY);
+    expect(spy.stops()).toBe(1);
+  });
+
+  it("a step that is the sitting-in assistant's is fed and left running at the stop", async () => {
+    const spy = insideSpy(false);
+    const r = await rig(spy.inside);
+    const started = await r.services.start(r.home, r.slug, { id: r.id, tracks: 'mic', source: 'auto' }, BY);
+    if (!started.ok) throw new Error(started.reason);
+    r.speech.streams[0]?.final('Remember the renewal.');
+    await r.written(1);
+    expect(spy.heard).toEqual(['Remember the renewal.']);
+    await r.services.stop(r.home, r.slug, { id: r.id, reason: 'done' }, BY);
+    expect(spy.stops()).toBe(0);
   });
 });

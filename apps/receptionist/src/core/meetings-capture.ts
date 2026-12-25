@@ -32,6 +32,7 @@ import {
   type OperatorStopReason,
 } from '../meetings/capture/types.js';
 import { createMeetingChatStore } from '../meetings/chat/store.js';
+import type { InsideStep } from '../meetings/companion/notice.js';
 import { createMeetingFallbackStore, type MeetingFallbackStore } from '../meetings/fallback/store.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
 import type { ChangeBy } from '../operations/types.js';
@@ -106,6 +107,14 @@ export interface CaptureLive {
   /** The receptionist's streaming speech adapter, when it has one. */
   speech(slug: Slug): Promise<StreamingStt | undefined>;
   diarizer?: Diarizer;
+  /**
+   * The inside step this capture feeds, with `meetings.companion.capture_feed` on (s18-notice); `own` when it was
+   * started for the capture, which then stops it. The capture's own confirmation and notice stay as they are (D97).
+   */
+  inside?(
+    slug: Slug,
+    meetingId: string,
+  ): Promise<{ step: Pick<InsideStep, 'hear' | 'stop'>; own: boolean } | undefined>;
 }
 
 /** The confirmation of a start: what is opened, in which meeting, and that the operator told everyone. */
@@ -260,6 +269,10 @@ export function createMeetingCaptureServices(
       const stt = await live.speech(slug).catch(() => undefined);
       const write = writer(home, slug);
       const { capture } = opened;
+      const inside = await live.inside?.(slug, request.id).catch(() => undefined);
+      const stopInside = () => {
+        if (inside?.own === true) inside.step.stop();
+      };
       let session: CaptureSession;
       try {
         session = openCaptureSession({
@@ -269,16 +282,23 @@ export function createMeetingCaptureServices(
           diarizer: live.diarizer ?? noDiarizer,
           participants: opened.participants,
           now,
-          segment: (segment) => void write((captures) => captures.addSegment(capture.id, request.id, segment)),
+          segment: (segment) => {
+            void write((captures) => captures.addSegment(capture.id, request.id, segment));
+            // Opt-in (s18-notice): what was captured is read by the inside step too, as outside text.
+            inside?.step.hear({ text: segment.text });
+          },
           stopped: (reason) => {
+            stopInside();
             if (sessions.get(key)?.capture === capture.id) sessions.delete(key);
             void write((captures) => captures.end(capture.id, reason));
           },
         });
       } catch {
+        stopInside();
         return { ok: false, reason: 'The audio source could not be opened; nothing was captured.' };
       }
       if (session.state().stopped !== null) {
+        stopInside();
         return { ok: false, reason: 'The audio source ended as it was opened; nothing was captured.' };
       }
       sessions.set(key, { capture: capture.id, session });

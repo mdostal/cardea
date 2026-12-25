@@ -148,6 +148,12 @@ export interface LiveMeetings {
   coverSay(slug: Slug, meetingId: string, say: CoverSay): boolean;
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
+  /**
+   * What local capture feeds when `meetings.companion.capture_feed` is on (s18-notice): the inside step already
+   * running while the assistant sits in (`own` false), or one started for the capture (`own` true, the capture
+   * stops it). Undefined with the setting off, no model, or the limits at 0.
+   */
+  insideFeed?(slug: Slug, meetingId: string): Promise<{ step: InsideStep; own: boolean } | undefined>;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */
   close(): Promise<void>;
 }
@@ -1046,21 +1052,26 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
    * and the inside levels granted for the operator alone, within the role's limits, and its notes go to the
    * operator's stream only. Without a model it does not run; sitting in goes on all the same.
    */
-  const insideStepFor = async (held: Live, id: string, settings: MeetingSettings): Promise<InsideStep | undefined> => {
+  const insideStepFor = async (
+    {
+      slug,
+      store,
+      brief,
+      agenda,
+    }: { slug: Slug; store: ReceptionistStore; brief: readonly string[]; agenda: readonly string[] },
+    id: string,
+    settings: MeetingSettings,
+  ): Promise<InsideStep | undefined> => {
     if (settings.companion.notes_per_call === 0) return undefined;
-    const model = await deps.runtime().resolver.get(held.slug, 'llm');
+    const model = await deps.runtime().resolver.get(slug, 'llm');
     if (!model.ok) return undefined;
-    const sources = await noticeSources({
-      brief: held.brief(),
-      agenda: held.agenda,
-      search: levelSearchFor(held.store, 'operator_only'),
-    });
+    const sources = await noticeSources({ brief, agenda, search: levelSearchFor(store, 'operator_only') });
     return createInsideStep({
       llm: model.instance as LlmAdapter,
       timers: clock,
       sources,
       limits: noticeLimitsOf(settings.companion),
-      ...noticeEvents(live.bus, held.slug, id),
+      ...noticeEvents(live.bus, slug, id),
     });
   };
 
@@ -1087,7 +1098,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       listeningStopped(held.slug, id, 'no_inside_role');
       return false;
     }
-    const step = await insideStepFor(held, id, settings).catch((error: unknown) => {
+    const step = await insideStepFor({ ...held, brief: held.brief() }, id, settings).catch((error: unknown) => {
       deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
       return undefined;
     });
@@ -1167,6 +1178,20 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
   return {
     home,
+
+    async insideFeed(slug, meetingId) {
+      return withReceptionistFile(home, slug, async (store) => {
+        const settings = meetingsOf((await readSettings(store)).document);
+        if (!settings.companion.capture_feed) return undefined;
+        const held = runs.get(meetingId);
+        if (held?.slug === slug && held.inside !== undefined && held.inside.stopped === undefined)
+          return { step: held.inside, own: false };
+        const meeting = await createMeetingStore(store).get(meetingId);
+        if (meeting === undefined) return undefined;
+        const step = await insideStepFor({ slug, store, brief: [], agenda: meeting.agenda ?? [] }, meetingId, settings);
+        return step === undefined ? undefined : { step, own: true };
+      });
+    },
 
     async start(slugs) {
       for (const slug of slugs) {
