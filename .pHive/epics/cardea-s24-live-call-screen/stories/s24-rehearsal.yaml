@@ -10,7 +10,6 @@ depends_on:
 - s24-research
 wave: S24-W5
 action_id: S24-07
-ticket: null
 description: |
   WHAT. The epic's done-when line as one scripted run in `scripts/verify`, and the live checks.
   WHY. Everything is tested with stand-ins; what needs a real call is listed as not proven live.

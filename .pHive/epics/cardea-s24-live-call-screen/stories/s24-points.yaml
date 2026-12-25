@@ -8,7 +8,6 @@ depends_on:
 - s24-listening-gate
 wave: S24-W3
 action_id: S24-04
-ticket: null
 description: |
   WHAT. An inside step of the internal role that writes quick points, keeps the agreed and open list, and lists names and hosts heard as lookup candidates. It also brings the screen's one spend limit.
   WHY. The issue's quick notes and the agreed and open part of the overview; questions 3 and 4 of the plan.

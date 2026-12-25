@@ -8,7 +8,6 @@ depends_on:
 - s24-points
 wave: S24-W4
 action_id: S24-05
-ticket: null
 description: |
   WHAT. The Cardea panel: s18's private notes as suggestions, and a box where the operator types a question that the ask step answers privately.
   WHY. The issue's back and forth with Cardea, none of it spoken or shown to others.

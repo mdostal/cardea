@@ -7,7 +7,6 @@ methodology: bdd
 depends_on: []
 wave: S24-W1
 action_id: S24-01
-ticket: null   # created when the operator agrees D125
 description: |
   WHAT. A new operator UI route `/screen/<meeting id>` with the four panels of plan section 4, fed by the existing event stream through the live panel's reducer. This story fills the overview from what exists (who is on, purpose, time left), shows the s18 private notes in the Cardea panel, and leaves empty states in the rest.
   WHY. The operator asked for one screen to keep open during a call; it must be a view on D46 to D48, not a second pipeline.

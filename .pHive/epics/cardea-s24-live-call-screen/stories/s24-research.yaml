@@ -8,7 +8,6 @@ depends_on:
 - s24-points
 wave: S24-W4
 action_id: S24-06
-ticket: null
 description: |
   WHAT. The research panel: the booking brief (D109), the names and hosts heard with a "Look up" button, and lookups with their source.
   WHY. The issue's research part; question 5 of the plan.

@@ -8,7 +8,6 @@ depends_on:
 - s24-screen-shell
 wave: S24-W2
 action_id: S24-02
-ticket: null
 description: |
   WHAT. One gate in code that every screen step asks before it runs, and the `screen.state` event that says why a step is stopped.
   WHY. Question 1 of the plan: the screen adds no listener. It is fed only where Cardea is already announced (D49, D52, D97, proposed D118).
