@@ -71,6 +71,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0024_value_feedback.sql',
       '0025_value_suggestions.sql',
       '0026_value_autonomy.sql',
+      '0027_share.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');

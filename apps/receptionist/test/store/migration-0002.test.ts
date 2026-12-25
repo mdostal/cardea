@@ -329,6 +329,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0024_value_feedback.sql',
       '0025_value_suggestions.sql',
       '0026_value_autonomy.sql',
+      '0027_share.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);

@@ -13,7 +13,7 @@ import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { HomePath } from '../store/slug.js';
 import { readCandidates } from './candidate-source.js';
 import { buildInstallIndex } from './install-index.js';
-import { type RestateResult, type Restater, restateCandidates } from './restate.js';
+import { candidateFrom, type RestateResult, type Restater, restateCandidates } from './restate.js';
 import { loadScanRules } from './rule-table.js';
 
 /** The wording of each screening question by id, in the receptionist's order; the defaults when none are stored. */
@@ -28,13 +28,17 @@ function questionsOf(document: ScreeningSettingsDocument): Record<string, string
   return questions;
 }
 
-/** The lessons the receptionist of `store` could share, checked against the install at `home`. Writes nothing. */
+/**
+ * The lessons the receptionist of `store` could share, checked against the install at `home`. Writes nothing. A
+ * candidate whose version or call is in `skip` (already in a share) is not restated, so nothing is spent on it again.
+ */
 export async function prepareLessons(
   home: HomePath,
   store: ReceptionistStore,
   restater: Restater,
+  skip: ReadonlySet<string> = new Set(),
 ): Promise<RestateResult> {
-  const { candidates } = await readCandidates(store);
+  const candidates = (await readCandidates(store)).candidates.filter((c) => !skip.has(candidateFrom(c)));
   const document = (await readSettings(store)).document as ScreeningSettingsDocument;
   return restateCandidates(restater, candidates, {
     check: { scanRules: loadScanRules(), privateIndex: await buildInstallIndex(home) },
