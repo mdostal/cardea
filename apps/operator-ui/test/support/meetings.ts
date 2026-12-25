@@ -27,6 +27,10 @@ import {
   meetingsChatListOperation,
 } from '../../../receptionist/src/operations/ops/meetings-chat.ts';
 import {
+  meetingsCompanionOperation,
+  meetingsCompanionStatusOperation,
+} from '../../../receptionist/src/operations/ops/meetings-companion.ts';
+import {
   meetingsCoverOperation,
   meetingsCoverReplyOperation,
   meetingsCoverStatusOperation,
@@ -66,6 +70,8 @@ export const MEETING_OPERATIONS = {
   meetingsCoverOperation,
   meetingsCoverReplyOperation,
   meetingsCoverStatusOperation,
+  meetingsCompanionOperation,
+  meetingsCompanionStatusOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -163,6 +169,8 @@ export interface MeetingsServer {
   cover: { mode: 'notes' | 'cover'; after_minutes: number; operator_names: string[] };
   /** Each meeting's own cover, by meeting id. */
   covers: Record<string, MeetingCoverOverride>;
+  /** Each meeting's own companion switch (s18-sit-in), by meeting id; off by default. */
+  companions: Record<string, 'on' | 'off'>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -410,6 +418,18 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const at = String(input.id);
         return { data: { cover: { id: at, ...effectiveCover(server.cover, server.covers[at] ?? {}) } }, untrusted: {} };
       }
+      case 'meetings.companion': {
+        const at = String(input.id);
+        const companion = input.companion === 'on' ? 'on' : 'off';
+        const changed = server.companions[at] !== companion;
+        server.companions[at] = companion;
+        return { data: { id: at, companion, source: 'meeting', changed }, untrusted: {} };
+      }
+      case 'meetings.companion.status': {
+        const at = String(input.id);
+        const own = server.companions[at];
+        return { data: { id: at, companion: own ?? 'off', source: own ? 'meeting' : 'default' }, untrusted: {} };
+      }
       case 'meetings.cover.reply': {
         const phase = input.answer === 'notes_only' ? 'notes' : input.answer === 'cancel' ? 'left' : 'hosting';
         const data = { id: String(input.id), phase, starts_at: minutes(0), waits_left: 3 };
@@ -440,6 +460,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     fallbacks: {},
     cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
     covers: {},
+    companions: {},
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -501,6 +522,7 @@ export const actions = (server: MeetingsServer): Ran[] =>
         'meetings.capture.status',
         'meetings.fallback.status',
         'meetings.cover.status',
+        'meetings.companion.status',
       ].includes(name),
   );
 

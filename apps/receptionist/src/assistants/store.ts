@@ -188,6 +188,11 @@ async function state(home: HomePath, store: Store): Promise<AssistantsState> {
   return { assistants, pairings };
 }
 
+/** The same against an open registry store, for a caller already inside its own transaction. */
+export function assistantsIn(home: HomePath, store: Store): Promise<AssistantsState> {
+  return state(home, store);
+}
+
 /** Every assistant and every role's pairing, the derived ones included. */
 export function readAssistants(home: HomePath): Promise<AssistantsState> {
   return withRegistry(home, (store) => state(home, store));

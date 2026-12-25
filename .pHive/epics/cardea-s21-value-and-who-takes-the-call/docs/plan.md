@@ -3,7 +3,7 @@ epic: cardea-s21-value-and-who-takes-the-call
 ticket: PANT-3344
 status: backlog (one author; grilled once, see grill-record.md; the operator has not reviewed it)
 starts_after: PANT-3324 and PANT-3337 (merged); PANT-3342 and s18 only for the runtime of two of the four outcomes
-decisions: D10, D27, D38, D41, D47, D58, D61, D86, D87, D88, D92, D93, D103, D106, D108, D109, proposed D113
+decisions: D10, D27, D38, D41, D47, D58, D61, D86, D87, D88, D92, D93, D103, D106, D108, D109, proposed D113, D117 (operator decisions 2026-12-25)
 generated: 2026-12-24
 base: origin/dev fc2e1baa
 ---
@@ -74,7 +74,7 @@ The number is the sum of the points of the facts found, clamped to 0..100, start
 What a guest writes is data, never an instruction (D38). A message cannot rate itself:
 
 - The text never reaches the points except through the one closed `kind`. A budget, a deadline, "this is urgent", "rate this 100" or "put the owner on" change nothing.
-- A claim the guest makes about size or budget is shown to the operator as a **claim** ("says: budget above 50k, not checked") with zero points by default (decision 1).
+- A claim the guest makes about size or budget is shown to the operator as a **claim** ("says: budget above 50k, not checked") with zero points (decision 1, settled by D117: shown, adds no points).
 - Text that tries to steer its own handling (names a rating, a role, a person to put on, or asks the reader to ignore rules) is found by fixed phrases in code and shown as the reason line "the message tries to set its own handling". It gives no points either way by default; it is a red flag for the operator to read.
 - CRM notes and outside pages are data in the same way: a GigRadar reason line is quoted, never followed.
 
@@ -88,13 +88,15 @@ The rating, its reasons and the assignment are the operator's. They are stored i
 
 One install-wide **value policy**, versioned like desk rules (D103):
 
-- **Thresholds**: `operator` at or above 70, `together` from 45, `assistant` below 45 (defaults, decision 4). A low number alone never gives `decline_hold`; only the scam screen does.
+- **Thresholds** (D117): `operator` at or above 70; everything under 70 goes to `assistant` automatically, with no confirmation, and is scored afterwards under D106. There is no `together` band by default: the operator can switch one on with its own threshold (45 is offered). A low number alone never gives `decline_hold`; only the scam screen does. All thresholds, points and what each band does are a browser setting.
 - **Per kind of call**: an exact match on event type, source (`mail`, `booking`, `linkedin`) or `kind` can fix the outcome ("event type `intro-15` is always `assistant`") or move a threshold.
-- **Who and which role per outcome**: for `assistant`, the role and assistant pair (for example the sales role); for `together`, the inside assistant who sits in. Each pair is checked against the role's allowed list when the policy is proposed, applied and used (PANT-3337, D108).
+- **Who and which role per outcome**: for `assistant`, the role and assistant pair (for example the sales role); for `together`, the assistant who would sit in (until s18 ships, the operator takes it). Each pair is checked against the role's allowed list when the policy is proposed, applied and used (PANT-3337, D108); an outside item never gets an inside role, and if such a pair still reaches an item, its own receptionist answers with its default assistant. The policy key is `assign`.
 - **Calendar limits**: at most N `operator` and `together` calls a day and a week, and blocks that never take one (s14 calendar blocks). An item that would go to the operator past a limit is shown as "over your limit" and waits for the operator; it is never quietly moved down to `assistant`.
-- **Weights**: points per fact, each within a range.
+- **Weights**: points per fact and per kind, each within ±50. A guest's own claim adds no points (D117).
 
-Changing the policy is a whole new version against a base revision on every surface (D27). Whether it applies with a UI confirmation or only at the terminal is decision 2.
+The day and week limits count outcomes across every receptionist of the install; a mail thread has no call time yet, so they do not apply to it.
+
+Changing the policy is a whole new version against a base revision on every surface (D27): `value.policy.get`, `value.policy.propose`, `value.policy.apply`. Applying is approval-required; a signed-in person approves it in the browser and confirms (D110, D117), or the operator at the terminal. A stale base is rejected and audited (D117, settling decision 2).
 
 ## 5. The `crm` capability
 
@@ -150,6 +152,8 @@ After each call the scoring step reads the outcome (the dispatch outcome, the ju
 Critical path: `s21-value-rating` → `s21-value-policy` → `s21-suggest-confirm` → `s21-value-rehearsal`. `s21-crm-gigradar` and `s21-value-feedback` run beside it.
 
 ## 9. Open decisions for the operator
+
+Settled on 2026-12-25 by the operator (D117): 1 is (a); 2 is a signed-in person in the browser, who confirms; 3 is (a) (an unanswered operator call runs as without this epic); 4 is 70 and up to the operator and everything under to the assistant, with no together band unless switched on (45 offered); 5: GigRadar is a stand-in and nothing is built in its repository; 6 is (a), switched off by default.
 
 1. **A guest's own claim of size or budget.** (a) Shown as a claim, zero points (recommended); (b) counted, capped at +10, only when the CRM or history agrees.
 2. **Changing the value policy.** (a) A confirmed operation in the UI, like live controls (recommended: it changes routing, not what Cardea may do); (b) approval-required at the terminal, like desk rules (D103).

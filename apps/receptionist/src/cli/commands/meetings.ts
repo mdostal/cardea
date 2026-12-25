@@ -41,6 +41,10 @@ import {
   meetingsChatLiveOperation,
 } from '../../operations/ops/meetings-chat.js';
 import {
+  meetingsCompanionOperation,
+  meetingsCompanionStatusOperation,
+} from '../../operations/ops/meetings-companion.js';
+import {
   meetingsCoverOperation,
   meetingsCoverReplyOperation,
   meetingsCoverSayOperation,
@@ -216,6 +220,16 @@ export function registerCommands(program: Command): void {
       { name: 'word', field: 'say', description: 'late (start without asking) or wait (notes only)' },
     ],
   });
+  // The internal assistant sitting in (s18-sit-in): a meeting's own switch, or its series'.
+  const companion = meetings
+    .command('companion')
+    .description('Whether the internal assistant stays in a meeting with you, listening only.');
+  registerOperationCommand(companion, meetingsCompanionOperation, {
+    name: 'set',
+    arguments: [slug, id, { name: 'switch', field: 'companion', description: 'on or off' }],
+    options: [{ flags: '--series', field: 'series', description: "for every meeting of this meeting's series" }],
+  });
+  registerOperationCommand(companion, meetingsCompanionStatusOperation, { name: 'status', arguments: [slug, id] });
   const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
   registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });
   registerOperationCommand(intro, meetingsIntroDeclineOperation, { name: 'decline', arguments: [slug, id] });

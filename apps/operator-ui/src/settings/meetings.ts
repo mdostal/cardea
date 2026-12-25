@@ -36,6 +36,12 @@ const PROTECTED: Readonly<Record<string, string>> = {
   [INTRO_LINKS]: '<https link>',
   'meetings.networking.intro_post': 'ask|auto',
   'meetings.networking.chat_invites': 'true|false',
+  'meetings.companion.announcement': '<line>',
+  'meetings.companion.not_person_line': '<line>',
+  'meetings.companion.room_voice': 'ask_first|within_limits',
+  'meetings.companion.ask_about': 'own_line|word_for_word',
+  'meetings.companion.sit_in': 'switched_on|every_attended',
+  'meetings.companion.private_note': 'full_note|link_only',
 };
 
 /** True for a meeting setting that only a person at the terminal changes; a list of joiners is one too. */

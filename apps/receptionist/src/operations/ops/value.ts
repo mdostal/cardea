@@ -3,14 +3,28 @@
 // (`read_sensitive`): a guest token never reads them. Fact names, notes, bands and red flags are fixed
 // words from code; a guest's claims, the place a fact was found and a mail thread's id can come from
 // outside, so the output marks them untrusted and the API and MCP return them in the `untrusted` envelope.
+// A CRM's notes and refs (s21-crm-gigradar) are marked the same way; its rating is operator-only like the rest.
 import { z } from 'zod';
+import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
 import type { Store } from '../../store/sqlite.js';
+import { DECISION_NOTE_TEXT, type DecisionNote, VALUE_OUTCOMES, valuePolicySchema } from '../../value/policy.js';
+import {
+  applyValuePolicy,
+  checkValueProposal,
+  PAIR_NOTE_TEXT,
+  type PairNote,
+  readValueOutcome,
+  readValuePolicy,
+  type StoredOutcome,
+  ValuePolicyError,
+} from '../../value/policy-store.js';
 import { currentRating, listRatings, ratingHistory, type StoredRating } from '../../value/store.js';
 import {
+  CRM_REFUSALS,
   RED_FLAG_NOTES,
   REQUEST_KINDS,
   VALUE_BANDS,
@@ -20,13 +34,31 @@ import {
   VALUE_RED_FLAGS,
   VALUE_SOURCES,
 } from '../../value/types.js';
-import { OperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
+import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 import { callerText, limitField, recordIdField } from './records.js';
 import { connectionField } from './threads.js';
 
 const KINDS = [...REQUEST_KINDS, 'unknown'] as const;
+
+const CRM_OUTCOMES = ['operator', 'together', 'assistant', 'decline_hold'] as const;
+const REFUSALS = Object.keys(CRM_REFUSALS) as [keyof typeof CRM_REFUSALS, ...(keyof typeof CRM_REFUSALS)[]];
+
+/** A CRM's suggestion (s21-crm-gigradar): checked values and fixed lines, with the CRM's own words as data. */
+const crmOutput = () =>
+  z
+    .strictObject({
+      rating: z.number().int().min(0).max(100),
+      outcome: z.enum(CRM_OUTCOMES).nullable(),
+      outcome_counts: z.boolean(),
+      role: z.string().nullable(),
+      assistant: z.string().nullable(),
+      refused: z.array(z.strictObject({ refusal: z.enum(REFUSALS), note: z.string() })),
+      notes: z.array(untrusted(z.string(), { source: 'party' })),
+      refs: z.array(untrusted(z.string(), { source: 'party' })),
+    })
+    .nullable();
 
 const ratingOutput = () =>
   z.strictObject({
@@ -49,6 +81,7 @@ const ratingOutput = () =>
         kind: z.enum(KINDS).nullable(),
         level: z.string().nullable(),
         found_in: callerText(),
+        crm: crmOutput(),
       }),
     ),
     claims: z.array(z.strictObject({ source: z.enum(VALUE_SOURCES), points: z.literal(0), text: callerText() })),
@@ -78,6 +111,19 @@ function present(r: StoredRating): RatingOut {
       kind: x.kind ?? null,
       level: x.level ?? null,
       found_in: x.ref,
+      crm:
+        x.crm === undefined
+          ? null
+          : {
+              rating: x.crm.rating,
+              outcome: x.crm.outcome,
+              outcome_counts: x.crm.outcomeCounts,
+              role: x.crm.role,
+              assistant: x.crm.assistant,
+              refused: x.crm.refused.map((refusal) => ({ refusal, note: CRM_REFUSALS[refusal] })),
+              notes: x.crm.notes,
+              refs: x.crm.refs,
+            },
     })),
     claims: r.claims.map((c) => ({ source: c.source, points: 0, text: c.text })),
     red_flags: r.redFlags.map((flag) => ({ flag, note: RED_FLAG_NOTES[flag] })),
@@ -101,7 +147,43 @@ const getInput = z.strictObject({
   connection: connectionField.optional(),
   history: z.boolean().default(false),
 });
-const getOutput = z.strictObject({ rating: ratingOutput(), history: z.array(ratingOutput()) });
+const outcomeOutput = z.strictObject({
+  outcome: z.enum(VALUE_OUTCOMES),
+  /** The band (`band:<from>`), the rule (`rule:<id>`) or the scam hold (`hold`) that decided. */
+  decided_by: z.string(),
+  over_limit: z.boolean(),
+  waits: z.boolean(),
+  /** The role and assistant that take it (`assign` in the policy); null for the operator and a hold. */
+  assigned: z.strictObject({ role: z.string(), assistant: z.string() }).nullable(),
+  notes: z.array(z.strictObject({ code: z.string(), note: z.string() })),
+  policy_revision: z.number().int().min(0),
+  rating_version: z.number().int(),
+  decided_at: z.string(),
+});
+
+const noteText = (code: DecisionNote | PairNote): string =>
+  code in DECISION_NOTE_TEXT ? DECISION_NOTE_TEXT[code as DecisionNote] : PAIR_NOTE_TEXT[code as PairNote];
+
+function presentOutcome(o: StoredOutcome): z.infer<typeof outcomeOutput> {
+  return {
+    outcome: o.outcome,
+    decided_by: o.by,
+    over_limit: o.overLimit,
+    waits: o.waits,
+    assigned: o.pair,
+    notes: o.notes.map((code) => ({ code, note: noteText(code) })),
+    policy_revision: o.policyRevision,
+    rating_version: o.ratingVersion,
+    decided_at: o.decidedAt,
+  };
+}
+
+const getOutput = z.strictObject({
+  rating: ratingOutput(),
+  history: z.array(ratingOutput()),
+  /** What the operator's value policy decides for it (s21-value-policy): computed and shown, not applied yet. */
+  outcome: outcomeOutput.nullable(),
+});
 
 export const valueRatingGetOperation: Operation<typeof getInput, typeof getOutput> = {
   name: 'value.rating.get',
@@ -123,7 +205,8 @@ export const valueRatingGetOperation: Operation<typeof getInput, typeof getOutpu
       throw new OperationError(
         `There is no value rating of ${item} ${id} for receptionist ${slug} yet; run cardea value list ${slug}.`,
       );
-    return { rating: present(current), history: earlier.map(present) };
+    const outcome = await readValueOutcome(ctx.home, slug, ref);
+    return { rating: present(current), history: earlier.map(present), outcome: outcome && presentOutcome(outcome) };
   },
 };
 
@@ -150,4 +233,162 @@ export const valueRatingsListOperation: Operation<typeof listInput, typeof listO
   },
 };
 
-export const VALUE_OPERATIONS = [valueRatingGetOperation, valueRatingsListOperation] as const;
+// ---------------------------------------------------------------------------------------------------------
+// The operator's value policy (s21-value-policy, PANT-3403, D117), install-wide:
+//
+//   value.policy.get      the active revision (the shipped policy is revision 0) and the open proposals
+//   value.policy.propose  checks a whole new policy against a base revision and stores a pending approval
+//   value.policy.apply    the approval itself: a person approves it at the terminal or, signed in, in the
+//                         browser (D110); it rechecks the base revision and the pairs, so a stale one is
+//                         rejected and audited (`approval_rejected`, reason `stale`)
+//
+// All three need install authority: a token limited to some receptionists is refused (D10, D58).
+
+export const VALUE_POLICY_APPLY = 'value.policy.apply';
+
+function requireInstallAuthority(ctx: OperationContext, operation: string): void {
+  if (ctx.receptionists !== undefined) throw new ForbiddenOperationError(operation);
+}
+
+const pendingField = z.strictObject({ id: z.string(), summary: z.string(), expires_at: z.string() });
+
+const policyGetInput = z.strictObject({});
+const policyGetOutput = z.strictObject({
+  /** 0 while the shipped policy is in force. */
+  revision: z.number().int().min(0),
+  policy: valuePolicySchema,
+  approved_at: z.string().nullable(),
+  /** Proposals waiting for a person; none of them changes any outcome yet. */
+  pending: z.array(pendingField),
+});
+
+export const valuePolicyGetOperation: Operation<typeof policyGetInput, typeof policyGetOutput> = {
+  name: 'value.policy.get',
+  description:
+    "Show this install's value policy: the bands (from which number the operator, together and the assistant take a booking), the per-kind rules, the pair per outcome, the calendar limits and the points per fact, with the revision and any proposals still waiting for approval. The shipped policy is revision 0: 70 and up goes to the operator, everything else to the assistant, with no together band.",
+  input: policyGetInput,
+  output: policyGetOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['read_sensitive'],
+  mutates: false,
+  async handler(ctx) {
+    requireInstallAuthority(ctx, 'value.policy.get');
+    const active = await readValuePolicy(ctx.home);
+    const pending = await withApprovalsStore(ctx.home, (store) => store.listPending());
+    return {
+      revision: active.revision,
+      policy: active.policy,
+      approved_at: active.approvedAt,
+      pending: pending
+        .filter((p) => p.operation === VALUE_POLICY_APPLY)
+        .map((p) => ({ id: p.id, summary: p.summary, expires_at: new Date(p.expiresAt).toISOString() })),
+    };
+  },
+};
+
+const policyChangeInput = z.strictObject({
+  /** The revision this proposal was made against; it applies only while that one is still active. */
+  base_revision: z.number().int().min(0),
+  /** The whole new policy, in the shape `value.policy.get` prints it. */
+  policy: valuePolicySchema,
+});
+const policyChangeOutput = z.strictObject({
+  /** `pending` when proposed; `applied` when a person approved it. */
+  status: z.enum(['pending', 'applied']),
+  /** The active revision after this call: unchanged while pending. */
+  revision: z.number().int().min(0),
+  pending_approval: pendingField.nullable(),
+});
+
+function policySummary(input: z.infer<typeof policyChangeInput>): string {
+  const p = input.policy;
+  const bands = [...p.bands]
+    .sort((a, b) => b.from - a.from)
+    .map((b) => `${b.outcome} from ${b.from}`)
+    .join(', ');
+  const n = p.rules.length;
+  const limits = [
+    p.limits.per_day === null ? null : `${p.limits.per_day} a day`,
+    p.limits.per_week === null ? null : `${p.limits.per_week} a week`,
+    p.limits.blocks.length === 0 ? null : `${p.limits.blocks.length} block(s)`,
+  ].filter((x) => x !== null);
+  return `Replace value policy revision ${input.base_revision}: ${bands}; ${n} rule${n === 1 ? '' : 's'}; limits ${limits.length === 0 ? 'none' : limits.join(', ')}.`;
+}
+
+async function proposePolicy(ctx: OperationContext, input: z.infer<typeof policyChangeInput>) {
+  // Checked now so a stale base or a pair that crosses the wall is said at once, then held for a person.
+  try {
+    await checkValueProposal(ctx.home, input.base_revision, input.policy);
+  } catch (error) {
+    if (error instanceof ValuePolicyError) throw new OperationError(error.message);
+    throw error;
+  }
+  const pending = await withApprovalsStore(ctx.home, (store) =>
+    store.request({ operation: VALUE_POLICY_APPLY, input, summary: policySummary(input), surface: ctx.via }),
+  );
+  return {
+    status: 'pending' as const,
+    revision: input.base_revision,
+    pending_approval: {
+      id: pending.id,
+      summary: pending.summary,
+      expires_at: new Date(pending.expiresAt).toISOString(),
+    },
+  };
+}
+
+export const valuePolicyProposeOperation: Operation<typeof policyChangeInput, typeof policyChangeOutput> = {
+  name: 'value.policy.propose',
+  description:
+    'Propose a whole new value policy for this install against a base revision. It is checked at once (the base must be the active revision; each pair must be an outside role and an assistant that role allows) and stored as a pending value.policy.apply approval. Outcomes keep the old revision until a person approves it at the terminal or, signed in, in the browser.',
+  input: policyChangeInput,
+  output: policyChangeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  scopes: ['admin'],
+  mutates: true,
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, 'value.policy.propose');
+    return proposePolicy(ctx, input);
+  },
+};
+
+export const valuePolicyApplyOperation: Operation<typeof policyChangeInput, typeof policyChangeOutput> = {
+  name: VALUE_POLICY_APPLY,
+  description:
+    'Apply a new value policy for this install against a base revision. Every surface only stores a pending approval; it applies when a person approves it at the terminal or, signed in, in the browser. At that moment the base revision and the pairs are checked again: a stale base is rejected and audited, and nothing changes.',
+  input: policyChangeInput,
+  output: policyChangeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  installWide: true,
+  class: 'approval_required',
+  scopes: ['admin'],
+  mutates: true,
+  confirm: { required: () => false, describe: policySummary, scriptable: false },
+  async handler(ctx, input) {
+    requireInstallAuthority(ctx, VALUE_POLICY_APPLY);
+    if (ctx.approvalId === undefined) return proposePolicy(ctx, input);
+    try {
+      const applied = await applyValuePolicy(ctx.home, {
+        baseRevision: input.base_revision,
+        policy: input.policy,
+        approvalId: ctx.approvalId,
+      });
+      return { status: 'applied', revision: applied.revision, pending_approval: null };
+    } catch (error) {
+      if (error instanceof ValuePolicyError) {
+        throw new RejectedApprovalError(error.code === 'stale' ? 'stale' : 'invalid', error.message);
+      }
+      throw error;
+    }
+  },
+};
+
+export const VALUE_OPERATIONS = [
+  valueRatingGetOperation,
+  valueRatingsListOperation,
+  valuePolicyGetOperation,
+  valuePolicyProposeOperation,
+  valuePolicyApplyOperation,
+] as const;

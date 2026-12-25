@@ -579,6 +579,13 @@ export const MEETING_STATES = [
   'in_room',
   'hearing_lost',
   'hearing_restored',
+  /**
+   * It stays as the operator's internal assistant, listening and silent (s18-sit-in). `listening_stopped` is an
+   * event only, with why: `stop_recording` or `asked_to_leave` from somebody in the meeting, or, when it did not
+   * sit in though the meeting was switched on, `no_inside_role` or `way_in_cannot_sit_in`.
+   */
+  'sitting_in',
+  'listening_stopped',
   /** The connection dropped (`lost`) and it is joining once more (PANT-2764). */
   'rejoining',
   'left',
@@ -589,6 +596,10 @@ export type MeetingState = (typeof MEETING_STATES)[number];
 /** Why the receptionist cannot hear a meeting (`hearing_lost`). */
 export const HEARING_CAUSES = ['captions_off', 'speech_not_captioned'] as const;
 export type HearingCause = (typeof HEARING_CAUSES)[number];
+
+/** Why the assistant sitting in stopped listening, or never sat in, besides being asked to leave (s18-sit-in). */
+export const COMPANION_STOPS = ['stop_recording', 'no_inside_role', 'way_in_cannot_sit_in'] as const;
+export type CompanionStop = (typeof COMPANION_STOPS)[number];
 
 /** The operator chose that a meeting waits while its receptionist is not ready for it (PANT-3284). */
 export const NOT_READY = 'not_ready';
@@ -604,6 +615,7 @@ export const MEETING_STATE_REASONS = [
     ...LeaveReasonSchema.options,
     ...POLICY_REASONS,
     ...HEARING_CAUSES,
+    ...COMPANION_STOPS,
     NOT_READY,
   ]),
 ] as [string, ...string[]];
@@ -621,7 +633,7 @@ export const MEETING_STATE_SCHEMAS = {
 };
 
 export type MeetingStateData = z.infer<typeof MEETING_STATE_SCHEMAS.data> & {
-  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason | HearingCause | typeof NOT_READY;
+  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason | HearingCause | CompanionStop | typeof NOT_READY;
 };
 
 /** A meeting state before the bus numbers and stamps it. */

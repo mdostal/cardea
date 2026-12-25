@@ -222,6 +222,12 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.cover.after_minutes': 5,
       'meetings.cover.operator_names': 'none',
       'meetings.cover.operator_spoken_name': 'none',
+      'meetings.companion.announcement': 'default',
+      'meetings.companion.not_person_line': 'default',
+      'meetings.companion.room_voice': 'ask_first',
+      'meetings.companion.ask_about': 'own_line',
+      'meetings.companion.sit_in': 'switched_on',
+      'meetings.companion.private_note': 'full_note',
     });
   });
 });

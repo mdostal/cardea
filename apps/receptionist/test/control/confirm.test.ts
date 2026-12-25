@@ -50,6 +50,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.admit': { slug: 'studio', id: 'meeting-1', name: 'Example Guest' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
+  'meetings.companion': { slug: 'studio', id: 'meeting-1', companion: 'on' },
   'meetings.contacts.extract': { slug: 'studio', id: 'meeting-1' },
   'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.reject': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
@@ -261,6 +262,8 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'meetings.tool') return { result: 'ended' };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
+      if (op.name === 'meetings.companion')
+        return { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true };
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'intake.remove') return { name: 'first-interview', removed: true };

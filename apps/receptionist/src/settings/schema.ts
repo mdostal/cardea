@@ -453,6 +453,20 @@ export const COVER_AFTER_MINUTES = { default: 5, min: 1, max: 30 } as const;
 export const COVER_OPERATOR_NAMES_MAX = 5;
 export const COVER_OPERATOR_NAME_MAX = 60;
 export const COVER_SPOKEN_NAME_MAX = 40;
+/**
+ * The internal assistant in a meeting the operator attends (s18-sit-in, proposed D118). The two lines are
+ * the operator's own text; the four choices are the plan's open decisions, each a setting with the plan's
+ * default first.
+ */
+export const COMPANION_LINE_MAX = 300;
+/** With the room voice on (s18-speak-up): ask the operator before each line, or speak within the limits. */
+export const COMPANION_ROOM_VOICE = ['ask_first', 'within_limits'] as const;
+/** What "ask about ..." does: the outside step writes its own line, or the words are said as they are. */
+export const COMPANION_ASK_ABOUT = ['own_line', 'word_for_word'] as const;
+/** Which meetings it sits in on: only those switched on, or every meeting the operator attends. */
+export const COMPANION_SIT_IN = ['switched_on', 'every_attended'] as const;
+/** What a verified Slack direct message gets: the full note, or only that there is one and a link. */
+export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -505,6 +519,13 @@ const coverAfter = () =>
   `meetings.cover.after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}`;
 const coverName = `meetings.cover.operator_names must be at most ${COVER_OPERATOR_NAMES_MAX} names, each 1 to ${COVER_OPERATOR_NAME_MAX} characters on one line without a comma`;
 const coverSpoken = `meetings.cover.operator_spoken_name must be 1 to ${COVER_SPOKEN_NAME_MAX} characters on one line`;
+const companionLine = (key: string) =>
+  z
+    .string()
+    .min(1, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
+    .max(COMPANION_LINE_MAX, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
+    .regex(SINGLE_LINE, `meetings.companion.${key} must be 1 to ${COMPANION_LINE_MAX} characters on one line`)
+    .optional();
 
 const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
@@ -631,6 +652,16 @@ const meetings = z.strictObject({
         .max(COVER_SPOKEN_NAME_MAX, coverSpoken)
         .regex(SINGLE_LINE, coverSpoken)
         .optional(),
+    })
+    .optional(),
+  companion: z
+    .strictObject({
+      announcement: companionLine('announcement'),
+      not_person_line: companionLine('not_person_line'),
+      room_voice: meetingChoice('companion.room_voice', COMPANION_ROOM_VOICE),
+      ask_about: meetingChoice('companion.ask_about', COMPANION_ASK_ABOUT),
+      sit_in: meetingChoice('companion.sit_in', COMPANION_SIT_IN),
+      private_note: meetingChoice('companion.private_note', COMPANION_PRIVATE_NOTE),
     })
     .optional(),
 });
@@ -988,6 +1019,15 @@ export interface MeetingSettings {
     /** The name it says aloud for the operator; undefined uses the first operator name. */
     operator_spoken_name?: string;
   };
+  /** The internal assistant sitting in (s18-sit-in): undefined lines use the built-in ones. */
+  companion: {
+    announcement?: string;
+    not_person_line?: string;
+    room_voice: (typeof COMPANION_ROOM_VOICE)[number];
+    ask_about: (typeof COMPANION_ASK_ABOUT)[number];
+    sit_in: (typeof COMPANION_SIT_IN)[number];
+    private_note: (typeof COMPANION_PRIVATE_NOTE)[number];
+  };
 }
 
 /** An intro link: https, a host, no credentials, one line. */
@@ -1056,6 +1096,14 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       ...(stored.cover?.operator_spoken_name === undefined
         ? {}
         : { operator_spoken_name: stored.cover.operator_spoken_name }),
+    },
+    companion: {
+      ...(stored.companion?.announcement === undefined ? {} : { announcement: stored.companion.announcement }),
+      ...(stored.companion?.not_person_line === undefined ? {} : { not_person_line: stored.companion.not_person_line }),
+      room_voice: stored.companion?.room_voice ?? 'ask_first',
+      ask_about: stored.companion?.ask_about ?? 'own_line',
+      sit_in: stored.companion?.sit_in ?? 'switched_on',
+      private_note: stored.companion?.private_note ?? 'full_note',
     },
   };
 }

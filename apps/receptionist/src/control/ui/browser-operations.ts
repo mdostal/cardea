@@ -132,6 +132,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Cover for me, ask first (s19-ask-first): the ask's buttons in the live view, and late or wait on the card.
   'meetings.cover.reply': 'run',
   'meetings.cover.say': 'run',
+  // The internal assistant sitting in (s18-sit-in): the switch on a meeting card. Its settings stay at the terminal.
+  'meetings.companion': 'run',
+  'meetings.companion.status': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',
