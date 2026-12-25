@@ -285,7 +285,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     expect(after?.p50).toBeGreaterThan(0);
   }, 60_000);
 
-  it('shows gaze, jaw and head motion separately on a bone-only camera track (PANT-3431)', async () => {
+  it('latency budgets and independent gaze, jaw and head motion on a bone-only camera track (PANT-3431)', async () => {
     const read = readFaceModel(faceModelBytes({ morphs: [], jawBone: 'skin', eyeBones: true }));
     if (!read.ok) throw new Error(read.reason);
     // Keep sampling through individual software WebGL stalls. Compare the median with the production budget.
@@ -324,7 +324,11 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     expect(changed(rest, await frame('rest'))).toBeLessThan(5);
     const timing = await stats(page);
     expect(timing?.onStills).toBe(false);
-    expect(timing?.p50).toBeLessThanOrEqual(LIVE_FACE_BUDGET_MS);
+    // Like the call latency checks, measure with one worker in the dedicated gate step.
+    if (process.env.CARDEA_LATENCY_BUDGETS === '1') {
+      console.info('Bone-only camera draw times (ms)', timing);
+      expect(timing?.p50).toBeLessThanOrEqual(LIVE_FACE_BUDGET_MS);
+    }
   }, 60000);
 
   it('falls back to the stills when frames miss the budget', async () => {
