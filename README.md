@@ -17,7 +17,7 @@ CARDEA_INSTALL_SOURCE="$PWD" bash scripts/install --browser
 
 Keep the window open. Open the address it shows in your browser and enter the sign-in code. Choose [guided chat](docs/setup-chat.md) or follow the steps to create your receptionist.
 
-## Install from a clone (developers)
+## Install from a clone
 
 Prerequisites: **Node 24.15 or newer** and **git**.
 

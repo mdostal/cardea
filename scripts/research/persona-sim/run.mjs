@@ -231,6 +231,11 @@ export function makeAsk({ llm, engine, z, maxOutputTokens = 900, timeoutMs = 60_
 
 // --- Screens ----------------------------------------------------------------------------------------
 
+/** Browser participants see the cards, including each heading, not the terminal transcript. */
+export function browserReview(out) {
+  return out.review_sections.flatMap((card) => [card.title, ...card.lines]);
+}
+
 /** The README's install block, as every persona reads it first. */
 export function installScreen(readme) {
   const [, rest = ''] = readme.split('\n## Install in five minutes\n');
@@ -450,7 +455,7 @@ async function browserRun({ persona, deps, run }) {
   let backs = 0;
   for (let shown = 0; shown < 80; shown += 1) {
     const out = await deps.next(answers);
-    if (out.next === null) return out.review;
+    if (out.next === null) return browserReview(out);
     const step = out.next;
     if (history.at(-1)?.step !== step.id) history.push({ step: step.id, answers });
     const refused = refusedStep === step.id ? out.problems.map((p) => p.message) : [];
