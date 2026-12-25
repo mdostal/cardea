@@ -5,6 +5,16 @@ import type { PlayedSound } from './face-motion';
 import { LiveFace } from './LiveFace';
 
 type Gallery = OperationOutput<'character.gallery'>;
+type FaceChoice = 'picture' | '2d' | '3d';
+
+/**
+ * How the assistant's face is drawn (PANT-3429): its own choice, or, from a listener that predates the choice,
+ * the old rule: a 3D model when there is one, else the layered art, else the picture.
+ */
+function chosenFace(gallery: Gallery): FaceChoice {
+  if (gallery.face) return gallery.face.chosen;
+  return gallery.profile?.models[0] ? '3d' : gallery.layers ? '2d' : 'picture';
+}
 
 /**
  * The words for each state, as the meeting camera draws them (`apps/receptionist/src/character/cues.ts`,
@@ -95,7 +105,8 @@ export function CharacterPanel({
   const { client } = useServices();
   const [gallery, setGallery] = useState<Gallery>();
   const [images, setImages] = useState(new Map<string, string>());
-  // A character with a 3D model is drawn moving; the still stands in until it is drawn, or when it cannot be.
+  // A 3D face is drawn moving; the still stands in until it is drawn, or when it cannot be (WebGL lost, or
+  // below the frame limit), and the call never waits for it.
   const [face, setFace] = useState<'opening' | 'drawn' | 'failed'>('opening');
   const live = useLiveCamera(sessionId, camera === true, pollMs);
   useEffect(() => {
@@ -110,7 +121,7 @@ export function CharacterPanel({
       // Load each distinct frame once for this session, including shared idle fallbacks and 2D layers.
       const ids = new Set(data.states.map((row) => row.image));
       if (data.background && !data.background.startsWith('#')) ids.add(data.background);
-      if (data.layers) {
+      if (data.layers && chosenFace(data) !== 'picture') {
         ids.add(data.layers.body);
         if (data.layers.eyes) for (const id of Object.values(data.layers.eyes)) if (id) ids.add(id);
         if (data.layers.brows) for (const id of Object.values(data.layers.brows)) if (id) ids.add(id);
@@ -141,17 +152,22 @@ export function CharacterPanel({
   const colour = background?.startsWith('#') ? background : undefined;
   const backdrop = background && images.get(background);
 
-  const model = gallery.profile?.models[0];
+  const chosen = chosenFace(gallery);
+  const model = chosen === '3d' ? gallery.profile?.models[0] : undefined;
   const moving = model !== undefined && face !== 'failed';
+  // The picture never shows the layered art; 2D shows it, and so does a 3D face falling back.
+  const layers = chosen === 'picture' ? undefined : gallery.layers;
   // Once the face is drawn the still under it goes; the backdrop stays, for a model has none of its own.
-  const still = moving && face === 'drawn' ? null : <Still gallery={gallery} state={state} images={images} />;
-  const idle = images.get(frame?.image ?? '') ?? (gallery.layers && images.get(gallery.layers.body));
+  const still =
+    moving && face === 'drawn' ? null : <Still gallery={gallery} layers={layers} state={state} images={images} />;
+  const idle = images.get(frame?.image ?? '') ?? (layers && images.get(layers.body));
   if (!frame || (!idle && !moving)) return null;
   return (
     <div
       className="character-panel"
       data-state={state}
       data-source={moving && face === 'drawn' ? 'face' : 'drawing'}
+      data-face={moving ? '3d' : layers && images.get(layers.body) ? '2d' : 'picture'}
       style={{ backgroundColor: colour }}
     >
       {backdrop && <img className="backdrop" src={backdrop} alt="" />}
@@ -171,16 +187,27 @@ export function CharacterPanel({
       {/* Only beside a real conversation is there a camera the picture could be mistaken for. */}
       {sessionId ? <SourceLabel live={false} /> : null}
       {model && face === 'failed' ? (
-        <span className="live-face-note">The 3D face cannot be drawn here, so the picture is shown.</span>
+        <span className="live-face-note">
+          The 3D face cannot be drawn here, so the {layers && images.get(layers.body) ? '2D face' : 'picture'} is shown.
+        </span>
       ) : null}
     </div>
   );
 }
 
-/** The character's own pictures for `state`: its layers one over another, or the one picture. */
-function Still({ gallery, state, images }: { gallery: Gallery; state: string; images: Map<string, string> }) {
+/** The character's own pictures for `state`: `layers` one over another when given, or the one picture. */
+function Still({
+  gallery,
+  layers,
+  state,
+  images,
+}: {
+  gallery: Gallery;
+  layers: Gallery['layers'];
+  state: string;
+  images: Map<string, string>;
+}) {
   const frame = gallery.states.find((row) => row.state === state) ?? gallery.states.find((row) => row.state === 'idle');
-  const { layers } = gallery;
   const bodySrc = layers && images.get(layers.body);
   if (layers && bodySrc) {
     const browKey =
