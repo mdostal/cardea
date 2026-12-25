@@ -127,6 +127,20 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     return live;
   }
 
+  /** The numbers the install's other receptionists answer: one number never rings two receptionists. */
+  async function takenByOthers(slug: Slug): Promise<Map<string, string>> {
+    const taken = new Map<string, string>();
+    for (const row of await services.listReceptionists(home)) {
+      if (row.slug === slug) continue;
+      const read = await receptionistSettings(home, row.slug as Slug);
+      const e164 = read.ok
+        ? (read.settings.document.adapters.numbers?.settings as Record<string, unknown> | undefined)?.e164
+        : undefined;
+      if (typeof e164 === 'string') taken.set(e164, row.slug);
+    }
+    return taken;
+  }
+
   /** What the receptionist's phone line is now: its carrier, its number and which keys are still missing. */
   async function lineOf(registry: Registry, slug: Slug) {
     const read = await receptionistSettings(home, slug);
@@ -284,12 +298,16 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     if (body.data.step === 'numbers') {
       const { country: where, area_code } = body.data;
       try {
-        const owned = phone.owned === undefined ? [] : await phone.owned(home, slug);
-        const offers = await phone.search(home, slug, {
+        const taken = await takenByOthers(slug);
+        const owned = (phone.owned === undefined ? [] : await phone.owned(home, slug)).filter(
+          (one) => !taken.has(one.e164),
+        );
+        const found = await phone.search(home, slug, {
           country: where,
           ...(area_code === undefined ? {} : { areaCode: area_code }),
           limit: 10,
         });
+        const offers = found.filter((offer) => !taken.has(offer.e164));
         return {
           number: line.number ?? null,
           owned: owned.map((one) => ({ e164: one.e164 })),
@@ -309,6 +327,10 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     if (e164 === undefined) return apiError(reply, 'invalid_input', 'That is not a phone number.');
     if (line.number !== undefined && line.number !== e164) {
       return apiError(reply, 'invalid_input', `${slug} already has the number ${line.number}; it gets no second one.`);
+    }
+    const other = (await takenByOthers(slug)).get(e164);
+    if (other !== undefined) {
+      return apiError(reply, 'invalid_input', `${e164} is ${other}'s number; one number rings one receptionist.`);
     }
     const by = changedBy(caller);
     let bought: Awaited<ReturnType<typeof phone.buy>>;

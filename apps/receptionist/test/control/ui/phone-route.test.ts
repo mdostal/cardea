@@ -153,6 +153,27 @@ it('a number the account already has is used, never bought', async () => {
   expect(company.bought).toEqual([]);
 });
 
+it("one number rings one receptionist: another receptionist's number is neither shown nor given", async () => {
+  const home = await initialised();
+  const { app, company } = phoneServer(home);
+  const post = poster(app);
+  const { token } = await signIn(app, home);
+  const use = { step: 'buy', number: OWNED, country: 'US', price: null, owned: true };
+  for (const receptionist of ['studio', 'annex']) {
+    const chose = await post(token, { step: 'carrier', receptionist, carrier: 'telnyx', keys: { API_KEY: GOOD } });
+    expect(chose.statusCode, chose.body).toBe(200);
+  }
+  expect((await post(token, { ...use, receptionist: 'studio' })).statusCode).toBe(200);
+
+  const shown = (await post(token, { step: 'numbers', receptionist: 'annex', country: 'US' })).json();
+  expect(shown.owned).toEqual([]);
+  const taken = await post(token, { ...use, receptionist: 'annex' });
+  expect(taken.statusCode).toBe(400);
+  expect(taken.json().error.message).toBe(`${OWNED} is studio's number; one number rings one receptionist.`);
+  expect((await numbersOf(home, 'annex')).numbers?.settings ?? {}).not.toHaveProperty('e164');
+  expect(company.bought).toEqual([]);
+});
+
 it('nobody but the signed-in person for the receptionist can use it', async () => {
   const home = await initialised();
   const { app, company, restarts } = phoneServer(home);
