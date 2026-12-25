@@ -12,6 +12,7 @@ import type { ConversationEventBus } from '../../events/bus.js';
 import type { LiveJournal } from '../../events/journal.js';
 import { type CallEvent, isKept } from '../../events/sqlite-event-store.js';
 import type {
+  CompanionEvent,
   ConversationEvent,
   MeetingChatEvent,
   MeetingCoverEvent,
@@ -170,6 +171,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         | MeetingKnockEvent
         | MeetingCoverEvent
         | ValueRatedEvent
+        | CompanionEvent
       )[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
@@ -221,6 +223,14 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
               else if (!closed) held.push(event);
             })
           : () => {};
+      // The inside step's notes (s18-notice): a receptionist-wide stream only, which needs `read_sensitive`.
+      const unsubscribeCompanion =
+        req.sessionId === undefined
+          ? deps.bus.subscribeCompanion({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
       const unsubscribeChat =
         req.sessionId === undefined
           ? deps.bus.subscribeChat({ scopeId: req.scopeId }, (event) => {
@@ -243,6 +253,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         unsubscribeKnock();
         unsubscribeCover();
         unsubscribeValue();
+        unsubscribeCompanion();
         clock.clearInterval(beat);
         held.length = 0;
         open.delete(entry);
