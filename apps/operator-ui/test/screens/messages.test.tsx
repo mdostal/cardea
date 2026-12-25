@@ -64,6 +64,17 @@ describe('messages inbox', () => {
     expect(navBadge()).toBe('2');
   });
 
+  it('marks every unread message with one button, which then goes away', async () => {
+    const { calls } = setup();
+    await waitFor(() => expect(navBadge()).toBe('3'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Mark all read' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Mark/ })).toBeNull());
+    expect(calls.filter((c) => c.name === 'messages.mark_read').map((c) => c.input)).toEqual(
+      ['m-1', 'm-3', 'm-4'].map((id) => ({ slug: 'front-desk', id })),
+    );
+    expect(navBadge()).toBeNull();
+  });
+
   it('UI.65 every caller-derived field is marked', async () => {
     const { container } = setup();
     await waitFor(() => expect(cards()).toHaveLength(4));

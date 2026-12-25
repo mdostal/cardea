@@ -186,9 +186,11 @@ it('the character talks with the audio and stops within 150 ms of an interruptio
   // The model is drawn live, from the listener's model route, with no fallback line.
   await page.locator('.character-panel canvas.live-face[data-drawn="true"]').waitFor();
   expect(await page.locator('.live-face-note').count()).toBe(0);
-  await settle(500);
-  const quiet = await since(page, Date.now() - 400);
-  expect(quiet.length).toBeGreaterThan(10);
+  await settle(100);
+  const drawn = Date.now();
+  await settle(400);
+  await expect.poll(async () => (await since(page, drawn)).length, { timeout: 10_000 }).toBeGreaterThan(10);
+  const quiet = await since(page, drawn);
   expect(Math.max(...quiet.map((s) => s.red))).toBe(0);
   step('the 3D face is drawn, mouth shut while nobody speaks');
 
@@ -198,11 +200,20 @@ it('the character talks with the audio and stops within 150 ms of an interruptio
   await expect
     .poll(async () => Math.max(0, ...(await since(page, spoke)).map((s) => s.red)), { timeout: 10_000 })
     .toBeGreaterThan(50);
-  await settle(1500);
-  const talking = (await since(page, spoke + 500)).map((s) => s.red);
-  const open = talking.filter((red) => red > 0).length / talking.length;
-  expect(open).toBeGreaterThan(0.5);
-  expect(new Set(talking.map((red) => Math.round(red / 20))).size).toBeGreaterThan(3);
+  // Over the last 1.5 s it is open most of the time, in more than three sizes. Asked until it holds, because a
+  // machine under load may draw only a few frames in any one stretch; a mouth stuck open never passes.
+  let talking: number[] = [];
+  let open = 0;
+  await expect
+    .poll(
+      async () => {
+        talking = (await since(page, Math.max(spoke + 500, Date.now() - 1500))).map((s) => s.red);
+        open = talking.length === 0 ? 0 : talking.filter((red) => red > 0).length / talking.length;
+        return open > 0.5 ? new Set(talking.map((red) => Math.round(red / 20))).size : 0;
+      },
+      { timeout: 15_000, interval: 250 },
+    )
+    .toBeGreaterThan(3);
   step(
     `the mouth moves with the words (open in ${Math.round(open * 100)}% of samples, up to ${Math.max(...talking)} px)`,
   );

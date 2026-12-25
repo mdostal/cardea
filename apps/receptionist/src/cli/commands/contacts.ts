@@ -19,6 +19,7 @@ import {
   contactsIdentitiesListOperation,
   contactsIdentitiesUnlinkOperation,
 } from '../../operations/ops/contacts-links.js';
+import { contactsListOperation } from '../../operations/ops/contacts-list.js';
 import {
   contactsOutboxDropOperation,
   contactsOutboxListOperation,
@@ -44,6 +45,15 @@ export function registerCommands(program: Command): void {
       email,
       phone,
       domain,
+    ],
+  });
+  registerOperationCommand(contacts, contactsListOperation, {
+    name: 'list',
+    arguments: [slugArg],
+    options: [
+      { flags: '--search <words>', field: 'search', description: 'words of a name, an email or a number' },
+      { flags: '--limit <n>', field: 'limit', description: 'at most this many people (1-200, default 50)' },
+      { flags: '--offset <n>', field: 'offset', description: 'skip this many, for the next page' },
     ],
   });
   registerOperationCommand(contacts, contactsShowOperation, {

@@ -5,16 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { BookingRow, MeetingRow } from '../../src/api/operations';
 import { createFakeClient, defaultHandlers, type Handlers } from '../support/fake-client';
-import {
-  callRecord,
-  callRow,
-  done,
-  ENDED,
-  FORWARDED,
-  messageRow,
-  messagesUntrusted,
-  messageText,
-} from '../support/records';
+import { callRow, done, ENDED, FORWARDED, messageRow, messagesUntrusted, messageText } from '../support/records';
 import { fakeServices, renderApp } from '../support/render';
 
 const outside = (text: string) => ({ text, source: 'party' as const, truncated: false });
@@ -58,13 +49,13 @@ function handlers(extra: Partial<Handlers> = {}): Handlers {
   const two = callRow(2, ENDED, 50);
   return {
     ...defaultHandlers(),
-    'calls.list': () => ({ calls: [one, two] }),
-    'calls.show': ({ id }) =>
+    'calls.list': () =>
       done(
-        { call: callRecord(id === one.id ? one : two, 2) },
-        id === one.id
-          ? { 'call.summary': { text: '<b>Wants</b> a quote for the roof', source: 'summary', truncated: false } }
-          : {},
+        { calls: [one, two] },
+        {
+          'calls[0].caller_name': outside('Dana <i>Example</i>'),
+          'calls[0].about': { text: '<b>Wants</b> a quote for the roof', source: 'summary', truncated: false },
+        },
       ),
     'replies.list': () => ({ replies: [] }),
     'messages.list': () => ({ messages: [] }),
@@ -133,6 +124,50 @@ describe('PANT-3419 Home', () => {
     await screen.findByText('Nothing waits for you');
   });
 
+  it('PANT-3425 says how things stand in one line, and puts what waits above what is left to set up', async () => {
+    const row = { ...callRow(3, ENDED, 1), started_at: new Date().toISOString() };
+    const fake = createFakeClient(
+      handlers({
+        'calls.list': () => done({ calls: [row] }, {}),
+        'booking.list': () => done({ bookings: [booking('bk-1', 'requested'), booking('bk-2', 'booked')] }, {}),
+        'settings.show': () => ({
+          receptionist: 'front-desk',
+          revision: 1,
+          settings: [{ setting: 'response_rules.may_respond', value: false }],
+          adapters: [],
+        }),
+      } as unknown as Partial<Handlers>),
+    );
+    renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
+    const strip = await screen.findByRole('list', { name: 'Right now' });
+    await waitFor(() => expect(strip.textContent).toContain('Not answering people yet'));
+    await waitFor(() => expect(strip.textContent).toMatch(/1 conversation today/));
+    await waitFor(() => expect(strip.textContent).toMatch(/1 booked ahead/));
+    const waiting = screen.getByRole('region', { name: 'Waiting for you' });
+    const steps = await screen.findByRole('region', { name: 'Get it ready' });
+    expect(waiting.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(waiting).queryByRole('heading', { name: /Waiting for your yes/ })).toBeNull();
+    expect(document.title).toBe('Home · Cardea');
+  });
+
+  it('PANT-3425 a list that could not be read offers another try', async () => {
+    let tries = 0;
+    const fake = createFakeClient(
+      handlers({
+        'calls.list': () => {
+          tries += 1;
+          if (tries <= 2) throw new Error('down');
+          return done({ calls: [callRow(4, ENDED, 5)] }, {});
+        },
+      } as unknown as Partial<Handlers>),
+    );
+    renderApp({ path: '/home', services: fakeServices({ client: fake.client }) });
+    const last = await screen.findByRole('region', { name: 'Last conversations' });
+    await within(last).findByText('The conversations could not be read.');
+    within(last).getByRole('button', { name: 'Try again' }).click();
+    await waitFor(() => expect(last.querySelectorAll('[data-call]')).toHaveLength(1));
+  });
+
   it("lists today's meetings, and the last conversations in plain words with a one-line summary as text", async () => {
     const fake = createFakeClient(
       handlers({
@@ -157,8 +192,13 @@ describe('PANT-3419 Home', () => {
     expect(first.textContent).not.toMatch(/carrier-speech|m-1|channel\./);
     await waitFor(() => expect(first.textContent).toContain('<b>Wants</b> a quote for the roof'));
     // The summary is text, never markup, and keeps its quiet mark for a screen reader.
-    expect(first.querySelector('b')).toBeNull();
-    expect(first.querySelector('.untrusted .visually-hidden')?.textContent).toMatch(/written by the model/i);
+    expect(first.querySelector('b, i')).toBeNull();
+    expect(first.textContent).toContain('Dana <i>Example</i>');
+    expect([...first.querySelectorAll('.untrusted .visually-hidden')].at(-1)?.textContent).toMatch(
+      /written by the model/i,
+    );
+    // One read for the whole list, not one more for each call (PANT-3425).
+    expect(fake.calls.filter((call) => call.name === 'calls.show')).toEqual([]);
     expect(within(first).getByRole('link').getAttribute('href')).toBe('/calls/c-0001');
     expect(last.querySelector('[data-call="c-0002"]')?.textContent).toContain('Ended: limit reached');
   });

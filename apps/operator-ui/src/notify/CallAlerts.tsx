@@ -80,10 +80,11 @@ export function CallAlerts() {
 
   useEffect(() => {
     if (shown.length === 0) return;
-    const before = document.title;
-    document.title = `${ALERT_TITLE_PREFIX}${before}`;
+    document.title = `${ALERT_TITLE_PREFIX}${document.title}`;
     return () => {
-      document.title = before;
+      // The screen may have changed meanwhile: only the mark goes.
+      if (document.title.startsWith(ALERT_TITLE_PREFIX))
+        document.title = document.title.slice(ALERT_TITLE_PREFIX.length);
     };
   }, [shown.length]);
 

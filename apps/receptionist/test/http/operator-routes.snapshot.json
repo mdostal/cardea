@@ -85,6 +85,7 @@
   { "method": "POST", "url": "/api/v1/operations/contacts.levels.list" },
   { "method": "POST", "url": "/api/v1/operations/contacts.levels.set" },
   { "method": "POST", "url": "/api/v1/operations/contacts.link" },
+  { "method": "POST", "url": "/api/v1/operations/contacts.list" },
   { "method": "POST", "url": "/api/v1/operations/contacts.outbox.drop" },
   { "method": "POST", "url": "/api/v1/operations/contacts.outbox.list" },
   { "method": "POST", "url": "/api/v1/operations/contacts.outbox.send" },

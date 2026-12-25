@@ -5,6 +5,7 @@ import { Route } from 'wouter';
 import { DEVICES_PATH, reconfigurePath, SETUP_PATH, Settings } from '../../src/screens/Settings';
 import { isProtected, PROTECTED_NOTE } from '../../src/settings/protected';
 import { WAITING } from '../../src/wizard/Review';
+import { openEverySetting } from '../support/every-setting';
 import { fakeServices } from '../support/render';
 import { renderScreen, SLUG } from '../support/screens';
 import { clientOver, fakePlan, needsConfirm, ok, pending } from '../support/wizard';
@@ -46,6 +47,10 @@ describe('UI.79 settings', () => {
 
     const row = (name: string) => container.querySelector(`[data-setting="${name}"]`) as HTMLElement;
     const shown = (name: string) => row(name).querySelector('[data-value]')?.textContent;
+    // The dozens of rows are drawn only once the list is opened (PANT-3425).
+    await waitFor(() => expect(container.querySelector('.every-setting')).toBeTruthy());
+    expect(row('brand')).toBeNull();
+    await openEverySetting(container);
     await waitFor(() => expect(row('brand')).toBeTruthy());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings');
     expect(screen.getByText('delivery').parentElement?.textContent).toContain('dispatch');

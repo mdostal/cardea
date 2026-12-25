@@ -81,10 +81,6 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
       data-approval-id={item.id}
       aria-current={selected ? 'true' : undefined}
     >
-      <p>
-        <code className="approval-id">{item.id}</code>
-        {item.operation ? <span className="small muted"> {item.operation}</span> : null}
-      </p>
       {item.untrustedSummary ? (
         <UntrustedText
           text={item.untrustedSummary.text}
@@ -104,6 +100,10 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
       <ApproveHere id={item.id} brief label={item.operation ?? item.id} />
       <details>
         <summary className="small">{TERMINAL_HINT}</summary>
+        <p className="small muted">
+          <code className="approval-id">{item.id}</code>
+          {item.operation ? ` ${item.operation}` : null}
+        </p>
         <CopyCommand command={approveCommand(item.id)} />
       </details>
     </li>

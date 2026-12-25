@@ -8,6 +8,7 @@ import { App } from './app/App';
 import { createReachability } from './app/reachability';
 import { registerServiceWorker } from './app/service-worker';
 import type { Services } from './app/services';
+import { applyTheme, savedTheme } from './app/theme';
 import { captureInstallPrompt } from './screens/InstallHint';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -38,6 +39,7 @@ const services: Services = {
 };
 
 captureInstallPrompt();
+applyTheme(savedTheme());
 // `vite dev` serves no worker.
 if (import.meta.env.PROD) registerServiceWorker(base);
 

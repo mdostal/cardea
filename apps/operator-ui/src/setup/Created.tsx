@@ -1,6 +1,8 @@
 // What Create made (PANT-3394), part by part, exactly as the operations report it: made, waiting for the person with
 // Approve beside it, or not made yet. Below it, a short test talk with what is there.
+
 import { useState } from 'react';
+import { Link } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
@@ -71,6 +73,15 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
         </Button>
       ) : null}
       <p className="small muted">Nobody outside gets an answer until you switch answering on under Settings.</p>
+      {left || waiting ? null : (
+        // The end of the setup leads on: the calendar, the phone line and the switch are on Home (PANT-3425).
+        <p className="created-next">
+          <Link href="/home" className="btn btn-primary">
+            Next: connect your calendar
+          </Link>{' '}
+          <span className="small muted">Home lists what is left, one step at a time.</span>
+        </p>
+      )}
       {talks.length > 1 ? (
         <label>
           <span className="small">Talk to </span>

@@ -67,8 +67,8 @@ describe('caller text is untrusted data (S1.57)', () => {
       marked += untrusted.filter((e) => String(e.text).includes(INJECTION)).length;
       expect(op.description).not.toContain(INJECTION);
     }
-    // caller_name, reason, note, summary twice (list, show) + call summary and one turn.
-    expect(marked).toBe(10);
+    // caller_name, reason, note, summary twice (list, show) + call summary and one turn + the call list's two and the call's own name.
+    expect(marked).toBe(13);
 
     // Errors name the field, not the value.
     const error = await invoke(ctx, 'messages.show', { slug: 'studio', id: INJECTION }).catch((e: unknown) => e);
@@ -101,8 +101,17 @@ describe('caller text is untrusted data (S1.57)', () => {
       { path: 'messages[].note', source: 'party' },
       { path: 'messages[].summary', source: 'summary' },
     ]);
-    expect(paths('calls.list')).toEqual([]);
+    expect(paths('calls.list')).toEqual([
+      { path: 'calls[].caller_name', source: 'party' },
+      { path: 'calls[].about', source: 'summary' },
+    ]);
+    expect(paths('contacts.list')).toEqual([
+      { path: 'people[].names[].name', source: 'party' },
+      { path: 'people[].phone', source: 'party' },
+      { path: 'people[].email', source: 'party' },
+    ]);
     expect(paths('calls.show')).toEqual([
+      { path: 'call.caller_name', source: 'party' },
       { path: 'call.summary', source: 'summary' },
       { path: 'call.transcript[].text', source: 'party' },
       { path: 'call.transcript[].speaker', source: 'party' },

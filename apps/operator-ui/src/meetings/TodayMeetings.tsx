@@ -4,6 +4,7 @@
 import { Link } from 'wouter';
 import { untrustedAt } from '../api/operations';
 import { EmptyState } from '../components/EmptyState';
+import { Loading } from '../components/Loading';
 import { UntrustedText } from '../components/UntrustedText';
 import { isToday, when } from '../records/text';
 import { platformText, stateText } from './text';
@@ -12,7 +13,7 @@ import { useMeetings } from './useMeetings';
 export function TodayMeetings({ slug, now = new Date() }: { slug: string; now?: Date }) {
   const { list, problem } = useMeetings(slug);
   if (problem === 'failed' || (problem === 'offline' && !list)) return <p className="muted">Meetings unavailable</p>;
-  if (!list) return <p className="muted">Loading meetings…</p>;
+  if (!list) return <Loading what="meetings" lines={2} />;
   const today = list.meetings
     .map((meeting, index) => ({ meeting, index }))
     .filter(({ meeting }) => isToday(meeting.starts_at, now))
