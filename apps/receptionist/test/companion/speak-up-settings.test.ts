@@ -95,7 +95,7 @@ async function sitting(role: CompanionRoomVoice, room: CompanionRoom) {
           outside: {
             async run() {
               asked += 1;
-              return { status: 'candidates', candidates: [{ text: LINE, reason: 'unanswered', by: 'room' }] };
+              return { status: 'candidates', candidates: [{ text: LINE, reason: 'promise', by: 'room' }] };
             },
           },
           deliver: (text, via) => run.companionRoomLine?.(text, via) ?? Promise.resolve(false),

@@ -52,7 +52,7 @@ function rig(opts: { mode?: RoomLineMode; via?: RoomLineVia; lines?: number; run
 
 const said = (text: string, by: RoomCandidate['by'] = 'room'): OutsideRun => ({
   status: 'candidates',
-  candidates: [{ text, reason: 'unanswered', by }],
+  candidates: [{ text, reason: 'promise', by }],
 });
 
 describe('S18.50 room voice off: nothing is said or posted', () => {
@@ -143,7 +143,7 @@ describe('S18.55 once the limit is reached, further candidates are dropped and r
         {
           status: 'candidates',
           candidates: [
-            { text: LINE, reason: 'unanswered', by: 'room' },
+            { text: LINE, reason: 'promise', by: 'room' },
             { text: OTHER, reason: 'fact', by: 'room' },
           ],
         },
