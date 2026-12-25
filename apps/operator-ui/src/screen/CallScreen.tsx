@@ -20,7 +20,7 @@ import { useMediaQuery } from '../app/media';
 import { useServices } from '../app/services';
 import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
-import { companionNotes, CompanionNotes } from '../live/CompanionNotes';
+import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
 import { type Clock, useNow } from '../live/LiveHeader';
 import { meetingFromEvents } from '../live/meeting';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
@@ -98,7 +98,13 @@ function Purpose({ shown, line }: { shown: Shown | null; line?: boolean }) {
   if (!purpose) return <span className="muted">{shown ? 'No purpose given' : 'Purpose not read yet'}</span>;
   return (
     <span className={line ? 'screen-one-line' : undefined}>
-      <UntrustedText text={purpose.text} source={purpose.source} truncated={purpose.truncated} label="Calendar title" inline />
+      <UntrustedText
+        text={purpose.text}
+        source={purpose.source}
+        truncated={purpose.truncated}
+        label="Calendar title"
+        inline
+      />
     </span>
   );
 }
@@ -119,7 +125,7 @@ function Band({
   const time = useNow(now, shown !== null);
   const meeting = shown?.data.meeting;
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the tap is for a touch screen; the keyboard has Escape and the button.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the tap is for a touch screen; the keyboard has Escape and the button inside.
     <header className="screen-band" data-blank={blank} onClick={toggle}>
       <strong className="screen-private">Private: do not share</strong>
       <span role="timer" aria-label="Time" data-timer>
@@ -142,7 +148,17 @@ function Band({
   );
 }
 
-function Overview({ shown, roster, events, id }: { shown: Shown | null; roster: Roster | null; events: readonly StreamEvent[]; id: string }) {
+function Overview({
+  shown,
+  roster,
+  events,
+  id,
+}: {
+  shown: Shown | null;
+  roster: Roster | null;
+  events: readonly StreamEvent[];
+  id: string;
+}) {
   const live = meetingFromEvents(events);
   const state = live?.id === id && !live.over ? live.state : null;
   const unnamed = roster ? Math.max(0, roster.count - roster.recorders - roster.names.length) : 0;
@@ -160,7 +176,9 @@ function Overview({ shown, roster, events, id }: { shown: Shown | null; roster: 
       ) : null}
       {roster === null ? (
         <p className="muted">
-          {shown?.data.live === false ? 'This server runs no meetings, so who is on is not known here.' : 'Nobody seen yet.'}
+          {shown?.data.live === false
+            ? 'This server runs no meetings, so who is on is not known here.'
+            : 'Nobody seen yet.'}
         </p>
       ) : (
         <>
@@ -173,7 +191,9 @@ function Overview({ shown, roster, events, id }: { shown: Shown | null; roster: 
               </li>
             ))}
           </ul>
-          {unnamed > 0 ? <p className="small muted">{unnamed === 1 ? '1 more, name not read' : `${unnamed} more, names not read`}</p> : null}
+          {unnamed > 0 ? (
+            <p className="small muted">{unnamed === 1 ? '1 more, name not read' : `${unnamed} more, names not read`}</p>
+          ) : null}
           {roster.recorders > 0 ? (
             <p className="small" data-recorders>
               {roster.recorders === 1 ? '1 recorder' : `${roster.recorders} recorders`}
@@ -202,7 +222,9 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
   const sittingIn = live?.id === id && live.state === 'sitting_in' && !live.over;
   if (streamed.size === 0 && earlier.length === 0) {
     return sittingIn ? (
-      <EmptyState title="No private notes yet">Cardea is listening and writes here when something is missing.</EmptyState>
+      <EmptyState title="No private notes yet">
+        Cardea is listening and writes here when something is missing.
+      </EmptyState>
     ) : (
       <EmptyState title="Cardea is not in this call, so no notes from it" />
     );
@@ -213,7 +235,9 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
         <ul className="screen-earlier" aria-label="Earlier notes">
           {earlier.map(({ note, text }) => (
             <li key={note.id} data-note={note.id}>
-              {text ? <UntrustedText text={text.text} source="companion_note" truncated={text.truncated} label="Note" /> : null}
+              {text ? (
+                <UntrustedText text={text.text} source="companion_note" truncated={text.truncated} label="Note" />
+              ) : null}
             </li>
           ))}
         </ul>
@@ -272,7 +296,12 @@ function Tabs({
             onClick={() => choose(panel)}
           >
             {LABELS[panel]}
-            {fresh > 0 ? <span className="badge info" aria-label={`${fresh} new`}>{` ${fresh}`}</span> : null}
+            {fresh > 0 ? (
+              <span className="badge info">
+                {` ${fresh}`}
+                <span className="visually-hidden"> new</span>
+              </span>
+            ) : null}
           </button>
         );
       })}

@@ -13,7 +13,8 @@ export interface Roster {
   complete: boolean;
 }
 
-const count = (value: unknown): number => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0);
+const count = (value: unknown): number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
 
 function namesIn(untrusted: Untrusted, prefix: string): UntrustedText[] {
   const names: { at: number; text: UntrustedText }[] = [];
@@ -85,5 +86,7 @@ export function peopleText(roster: Roster | null): string {
   if (roster === null) return 'Nobody seen yet';
   const people = roster.count - roster.recorders;
   const who = `${people} ${people === 1 ? 'person' : 'people'}`;
-  return roster.recorders === 0 ? who : `${who}, ${roster.recorders} ${roster.recorders === 1 ? 'recorder' : 'recorders'}`;
+  return roster.recorders === 0
+    ? who
+    : `${who}, ${roster.recorders} ${roster.recorders === 1 ? 'recorder' : 'recorders'}`;
 }
