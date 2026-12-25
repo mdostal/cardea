@@ -1284,6 +1284,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     warn: (slug) => logger.warn({ receptionist: slug }, 'value rating unavailable'),
     // A suggestion that waits for the operator (s21-suggest-confirm): kind `approval` and its id only (D92).
     ask: (slug, id) => void pushing?.notifier.notify('approval', id, slug),
+    // An operator call assigned at once under `assign_and_tell` (s21-autonomy-ladder): kind `booking`, id only.
+    tell: (slug, id) => void pushing?.notifier.notify('booking', id, slug),
   });
   const notetakers = startNotetakerWatch({
     home,

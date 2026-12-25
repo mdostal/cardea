@@ -45,6 +45,12 @@ export function startValue(opts: {
   warn: (slug: Slug) => void;
   /** Tells the operator about a suggestion that waits for them (push kind `approval`, its id only, D92). */
   ask?: (slug: Slug, suggestionId: string) => void;
+  /**
+   * Tells the operator about an operator or together call assigned at once under `assign_and_tell`
+   * (s21-autonomy-ladder): push kind `booking`, the suggestion's id only. They can change or drop it until the
+   * call starts.
+   */
+  tell?: (slug: Slug, suggestionId: string) => void;
   intervalMs?: number;
 }) {
   let closed = false;
@@ -84,6 +90,13 @@ export function startValue(opts: {
                 opts.ask?.(slug, suggestion.id);
               } catch {
                 // A push that fails leaves the suggestion in the list.
+              }
+            },
+            tell: (suggestion) => {
+              try {
+                opts.tell?.(slug, suggestion.id);
+              } catch {
+                // A notice that fails leaves the assignment in the list of auto ones.
               }
             },
           });

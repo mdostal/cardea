@@ -32,14 +32,15 @@ const DECIDE_LIMIT = 100;
 /**
  * Decides every current rating of one receptionist that has no outcome under the active policy yet, oldest
  * rated first, so the operator's places for a day go to items in the order they came, and turns each new one
- * into a suggestion; `ask` hears each one that waits for the operator. Returns the new outcomes.
+ * into a suggestion; `ask` hears each one that waits for the operator, and `tell` each operator or together call
+ * assigned at once under `assign_and_tell` (s21-autonomy-ladder). Returns the new outcomes.
  */
 export async function decideOutcomes(
   home: HomePath,
   slug: string,
   db: Store,
   now: () => number = () => Date.now(),
-  opts: { ask?: (suggestion: Suggestion) => void } = {},
+  opts: { ask?: (suggestion: Suggestion) => void; tell?: (suggestion: Suggestion) => void } = {},
 ): Promise<StoredOutcome[]> {
   const ratings = (await listRatings(db, { limit: DECIDE_LIMIT })).reverse();
   const created: StoredOutcome[] = [];
@@ -53,7 +54,8 @@ export async function decideOutcomes(
     const suggestion = suggested.suggestion;
     if (suggestion === null) continue;
     if (suggested.ask) opts.ask?.(suggestion);
-    else if (suggestion.item.kind === 'booking' && suggestion.assigned !== null) {
+    if (suggested.tell) opts.tell?.(suggestion);
+    if (!suggested.ask && suggestion.item.kind === 'booking' && suggestion.assigned !== null) {
       await applyToMeetings(db, slug, suggestion.item.id, {
         suggestion: suggestion.id,
         outcome: suggestion.assigned,

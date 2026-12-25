@@ -90,6 +90,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'value.suggestion.confirm': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567' },
   'value.suggestion.change': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567', outcome: 'operator' },
   'value.suggestion.drop': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567' },
+  'value.autonomy.set': { slug: 'frontdesk', kind: 'buy', level: 'assign_and_tell' },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -265,6 +266,14 @@ function makeRecordingRegistry(op: AnyOperation) {
         };
       }
       if (op.name === 'meetings.tool') return { result: 'ended' };
+      if (op.name === 'value.autonomy.set')
+        return {
+          kind: 'buy',
+          from: 'assistant_calls',
+          to: 'assign_and_tell',
+          changed: true,
+          next: 'cardea value autonomy frontdesk',
+        };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('value.suggestion.'))
         return {
@@ -280,6 +289,7 @@ function makeRecordingRegistry(op: AnyOperation) {
             proposed: 'operator',
             proposed_to: null,
             waits: true,
+            told: false,
             state: 'confirmed',
             assigned: 'operator',
             assigned_to: null,

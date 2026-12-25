@@ -295,6 +295,8 @@
   { "method": "POST", "url": "/api/v1/operations/update.source" },
   { "method": "POST", "url": "/api/v1/operations/update.window" },
   { "method": "POST", "url": "/api/v1/operations/usage.list" },
+  { "method": "POST", "url": "/api/v1/operations/value.autonomy.set" },
+  { "method": "POST", "url": "/api/v1/operations/value.autonomy.show" },
   { "method": "POST", "url": "/api/v1/operations/value.feedback.mark" },
   { "method": "POST", "url": "/api/v1/operations/value.policy.apply" },
   { "method": "POST", "url": "/api/v1/operations/value.policy.get" },

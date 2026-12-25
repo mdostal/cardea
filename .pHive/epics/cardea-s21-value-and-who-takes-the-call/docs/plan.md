@@ -121,11 +121,13 @@ The walls hold in code: an outside item never gets an inside role (PANT-3339's c
 
 `value.autonomy`, per receptionist and kind of item:
 
-- `suggest` (default): each outcome is a **suggestion**. Under D117 as amended (25 Dec 2026), the default (`value.policy` `confirm: operator_calls`) assigns an item under 70 to the assistant at once; only an operator call (70 and up), `together` when that band is switched on, and anything that waits (thin, a limit, a block) is pending until the operator confirms, changes or drops it in the operator UI, or from a notice (push kind `approval`, id only, D92). `confirm: every` ("every assignment waits for me") keeps every assignment pending. A re-rating that would change an assignment a person confirmed or changed is a new pending suggestion, never applied silently.
-- `assign_and_tell`: assigned at once, the operator gets a notice and can change it until the call starts.
-- `assign`: assigned at once; it shows in the daily report (D88).
+Amended for D117 and s21-autonomy-ladder (25 Dec 2026). Three levels; the kind's own level wins over `*`, and with neither set the policy's `confirm` stands for the level (`every` is `suggest`, `operator_calls` is `assistant_calls`):
 
-Raising the level is approval-required: the CLI, API and MCP only create a pending approval, and it takes effect when the operator types the terminal code back (D41, D93). Lowering it works anywhere. Cardea counts confirmations, changes and drops per kind and suggests a raise after a clean record; it never raises itself (D88). At every level, `decline_hold` only holds (quarantine as S13.18 does today); it sends no decline, and thin ratings wait.
+- `suggest` ("everything waits for me"): every outcome is a **suggestion**, pending until the operator confirms, changes or drops it in the operator UI or from a notice (push kind `approval`, id only, D92).
+- `assistant_calls` (the default): an item under 70 is assigned to the assistant at once, with no confirmation, and scored afterwards (D106). An operator call (70 and up), `together` when that band is switched on, and anything that waits (thin, a limit, a block) is pending until the operator answers it.
+- `assign_and_tell` ("assign mine too and tell me"): an operator call is assigned at once too; the operator gets a notice (push kind `booking`, id only) and can change or drop it until the call starts.
+
+A re-rating that would change an assignment a person confirmed or changed is a new pending suggestion, never applied silently. Raising the level above the one in force is approval-required: API and MCP calls only create a pending approval, applied when the operator types the terminal code back (D41, D93) or a signed-in person approves it in the browser (D110); at the CLI a person confirms it in an interactive terminal. Lowering works anywhere. Cardea counts confirmations, changes and drops per kind and suggests a raise after ten confirmed with none changed or dropped since the level was last set; it never raises itself (D88). At every level, `decline_hold` only holds (quarantine as S13.18 does today); it sends no decline, and thin ratings wait.
 
 ### 6.3 Before the outcome's runtime exists, and when nobody answered
 
@@ -146,7 +148,7 @@ As built (PANT-3407): the "worth it" mark is on the value item (the booking or t
 | `s21-value-rating` (PANT-3402) | Each new booking and mail thread has a rating with reasons and sources in the operator UI; a self-rating paragraph changes nothing but a red-flag line | PANT-3324 |
 | `s21-value-policy` (PANT-3403) | The operator sets thresholds, per-kind rules, pairs per outcome and calendar limits on every surface; the assignment follows them through the path rules | `s21-value-rating`, PANT-3337 |
 | `s21-suggest-confirm` (PANT-3404) | Operator calls (and every assignment, as a setting) wait in the UI and as a notice; items under 70 go to the assistant at once (D117); confirm, change or drop; an unconfirmed one leaves the booking as it was | `s21-value-policy` |
-| `s21-autonomy-ladder` (PANT-3405) | `assign_and_tell` and `assign`, raised only at the terminal, lowered anywhere, with a suggested raise after a clean record | `s21-suggest-confirm` |
+| `s21-autonomy-ladder` (PANT-3405) | `suggest`, `assistant_calls` (default) and `assign_and_tell`, raised only with a person's approval (terminal or browser), lowered anywhere, with a suggested raise after a clean record | `s21-suggest-confirm` |
 | `s21-crm-gigradar` (PANT-3406) | The `crm` capability with `none` and `gigradar`; GigRadar's suggestion is one capped source line | `s21-value-rating`; the GigRadar side (decision 5) |
 | `s21-value-feedback` (PANT-3407) | After calls, proposed policy changes with a replay count; a person accepts | `s21-value-policy` |
 | `s21-value-rehearsal` (PANT-3408) | The fixture set of the done-when runs in `scripts/verify` | `s21-value-policy`, `s21-suggest-confirm`, `s21-crm-gigradar` |

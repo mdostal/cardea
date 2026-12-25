@@ -542,3 +542,17 @@ checks:
     evidence: null
     claims:
       - GigRadar suggests
+  - id: value-assign-and-tell-notice
+    tickets: [PANT-3405]
+    where: .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md (6.2); apps/receptionist/test/value/autonomy.test.ts (fakes only)
+    title: Assign mine too and tell me
+    criterion: >-
+      With value.autonomy at assign_and_tell for a kind, a real booking from a real calendar connection that
+      rates 70 or more is assigned to the operator at once, a push notice (kind booking, id only) reaches the
+      operator's installed app, and the operator can change or drop the assignment from it until the booking's
+      start time, after which it is refused.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - assign mine too and tell me
