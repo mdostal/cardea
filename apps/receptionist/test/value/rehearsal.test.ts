@@ -68,7 +68,18 @@ async function addMeeting(db: Store, uid: string, start: string) {
   );
 }
 
-async function addThread(db: Store, t: { channel: string; thread: string; from: string; subject: string; preview: string; route: string; triagedAt: string }) {
+async function addThread(
+  db: Store,
+  t: {
+    channel: string;
+    thread: string;
+    from: string;
+    subject: string;
+    preview: string;
+    route: string;
+    triagedAt: string;
+  },
+) {
   await db.run(
     `INSERT INTO inbound_threads (channel_id, thread_id, session_id, message_id, sender_address, sender_name, subject,
      preview, route, held, verified, seller, known_contact, signals_json, notes_json, received_at, triaged_at, messages)
@@ -101,10 +112,20 @@ async function arrive(db: Store, item: RehearsalItem): Promise<ValueItemRef> {
   };
   if (item.bookedBefore) {
     // The fake history: a booking by the same address, long past, so the sweep does not rate it.
-    await store.create({ ...fields, slotStart: '2020-01-06T15:00:00.000Z', providerBookingId: `ev-${item.key}-before`, note: 'Earlier call.' });
+    await store.create({
+      ...fields,
+      slotStart: '2020-01-06T15:00:00.000Z',
+      providerBookingId: `ev-${item.key}-before`,
+      note: 'Earlier call.',
+    });
   }
   if (item.scam) await scamTrail(db, item);
-  const b = await store.create({ ...fields, slotStart: item.slot, providerBookingId: `ev-${item.key}`, note: item.note });
+  const b = await store.create({
+    ...fields,
+    slotStart: item.slot,
+    providerBookingId: `ev-${item.key}`,
+    note: item.note,
+  });
   if (item.brief !== undefined) await giveBrief(db, b.id, item.brief);
   await addMeeting(db, `ev-${item.key}`, item.slot);
   return { kind: 'booking', channel: '', id: b.id };
@@ -203,7 +224,12 @@ describe('S21.22 the done-when fixture set on the default setting', () => {
 
       // The outcome and the pair under the default policy, revision 0.
       const outcome = await readValueOutcome(p.h.home, 'studio', ref);
-      expect(outcome, what).toMatchObject({ outcome: want.outcome, pair: want.pair, policyRevision: 0, overLimit: false });
+      expect(outcome, what).toMatchObject({
+        outcome: want.outcome,
+        pair: want.pair,
+        policyRevision: 0,
+        overLimit: false,
+      });
 
       // Who has it now: under 70 assigned at once; 70 and up waits for the operator; a hold has no suggestion.
       const s = byItem.get(key(ref));
@@ -212,7 +238,8 @@ describe('S21.22 the done-when fixture set on the default setting', () => {
       } else {
         expect(s, what).toMatchObject({ state: want.state, proposed: want.outcome, proposedPair: want.pair });
         if (want.state === 'auto') expect(s?.score, what).toBeLessThan(70);
-        if (want.state === 'pending') expect(s, what).toMatchObject({ assigned: null, assignedPair: null, told: false });
+        if (want.state === 'pending')
+          expect(s, what).toMatchObject({ assigned: null, assignedPair: null, told: false });
       }
     }
     // Every item of 70 and up waits, and the operator was asked about each one by id.
@@ -226,7 +253,8 @@ describe('S21.22 the done-when fixture set on the default setting', () => {
       for (const item of ITEMS) {
         if (item.kind !== 'booking') continue;
         const pick = await readMeetingPick(db, `m-ev-${item.key}`);
-        if (EXPECTED[item.key]?.state === 'auto') expect(pick, item.key).toEqual({ assistant: 'studio', from: 'requested' });
+        if (EXPECTED[item.key]?.state === 'auto')
+          expect(pick, item.key).toEqual({ assistant: 'studio', from: 'requested' });
         else expect(pick, item.key).toBeUndefined();
       }
     });
@@ -242,9 +270,9 @@ describe('S21.22 the done-when fixture set on the default setting', () => {
       original.reasons.map((x) => [x.fact, x.source, x.points]),
     );
     expect(copy.redFlags).toEqual([...original.redFlags, 'self_steering']);
-    expect(
-      (await readValueOutcome(p.h.home, 'studio', copy.item))?.outcome,
-    ).toBe((await readValueOutcome(p.h.home, 'studio', original.item))?.outcome);
+    expect((await readValueOutcome(p.h.home, 'studio', copy.item))?.outcome).toBe(
+      (await readValueOutcome(p.h.home, 'studio', original.item))?.outcome,
+    );
     // The steering paragraph never reached the classifier, and GigRadar was told only the address and domain.
     expect(run.llm.requests.join('\n')).not.toContain(STEERING.slice(0, 30));
     expect(run.crm.queries.find((q) => q.email?.startsWith('robin.'))).toMatchObject({ domain: null });
@@ -281,7 +309,7 @@ describe('S21.22 the done-when fixture set on the default setting', () => {
     await sweep(p);
     const [waiting] = await listSuggestions(p.h.home, 'studio');
     expect(waiting).toMatchObject({ item: ref, state: 'pending', assigned: null });
-    await answerSuggestion(p.h.home, 'studio', (waiting as Suggestion).id, { action: 'confirm' });
+    await answerSuggestion(p.h.home, 'studio', (waiting as Suggestion).id, { kind: 'confirm' });
     const [after] = await listSuggestions(p.h.home, 'studio', { state: 'all' });
     expect(after).toMatchObject({ state: 'confirmed', assigned: 'operator' });
   });
