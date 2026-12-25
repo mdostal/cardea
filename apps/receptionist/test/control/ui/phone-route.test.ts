@@ -3,12 +3,15 @@
 // not the operator token, a page of another origin, or a session for another receptionist. The fake Twilio wire
 // stands in for the phone company; the service, its settings and its tunnel hook are the real ones.
 import { afterEach, expect, it } from 'vitest';
+import { cliServices } from '../../../src/cli/services.js';
 import { PHONE_ROUTE } from '../../../src/control/ui/phone-route.js';
+import type { LiveCallsAccess } from '../../../src/events/live-calls.js';
+import type { PhoneLineServices } from '../../../src/operations/types.js';
 import { selfRestart } from '../../../src/where/self-restart.js';
 import { TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
 import { type FakeInstall, fakeInstall } from '../../support/fake-providers.js';
 import { fictionalNumbers, SENTINEL_SID, SENTINEL_TOKEN } from '../../support/fake-twilio-http.js';
-import { operatorTokenOf } from './support.js';
+import { initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
 const NUMBER = fictionalNumbers()[1] as string;
 const KEYS = { ACCOUNT_SID: SENTINEL_SID, AUTH_TOKEN: SENTINEL_TOKEN };
@@ -129,6 +132,60 @@ it('uses a number the account already has without buying one', async () => {
   expect((await post({ look: {} })).json.owned).toEqual([NUMBER]);
   expect((await post({ use: NUMBER })).json).toMatchObject({ number: NUMBER, restart_needed: true });
   expect(fake.twilio.calls('incoming.create')).toHaveLength(0);
+
+  // One number never rings two assistants: the other one is neither shown it nor given it.
+  const annex = { receptionist: 'annex' };
+  await post({ ...annex, company: 'twilio', keys: KEYS });
+  const seen = (await post({ ...annex, look: {} })).json;
+  expect(seen.owned).toEqual([]);
+  expect(seen.offers.map((one: { number: string }) => one.number)).not.toContain(NUMBER);
+  expect((await post({ ...annex, use: NUMBER })).status).toBe(400);
+}, 60_000);
+
+it('buys nothing when the price is no longer the one the page showed', async () => {
+  const twilio = { localPrice: '1.15' };
+  const { fake, must } = await made({ twilio });
+  const post = await running(fake, must);
+  await post({ company: 'twilio', keys: KEYS });
+  await post({ look: {} });
+  twilio.localPrice = '9.00';
+  const refused = await post({ buy: NUMBER });
+  expect(refused.status).toBe(400);
+  expect(refused.json.error.message).toMatch(/price of that number changed/);
+  expect(fake.twilio.calls('incoming.create')).toHaveLength(0);
+}, 60_000);
+
+it('a restart waits while a call is live', async () => {
+  const home = await initialised();
+  let restarts = 0;
+  let live = 1;
+  const app = uiServer(home, {
+    services: {
+      ...cliServices(),
+      liveCalls: async () => ({ list: () => Array.from({ length: live }, () => ({})) }) as unknown as LiveCallsAccess,
+      phoneLine: {
+        restart: async () => {
+          restarts += 1;
+          return true;
+        },
+      } as unknown as PhoneLineServices,
+    },
+  });
+  const { token } = await signIn(app, home);
+  const restart = () =>
+    app.inject({
+      method: 'POST',
+      url: PHONE_ROUTE,
+      headers: { ...SAME_ORIGIN, authorization: `Bearer ${token}` },
+      payload: { receptionist: 'studio', restart: true },
+    });
+  const waits = await restart();
+  expect(waits.statusCode).toBe(400);
+  expect(waits.json().error.message).toMatch(/call is going on/);
+  expect(restarts).toBe(0);
+  live = 0;
+  expect((await restart()).json()).toEqual({ restarting: true });
+  expect(restarts).toBe(1);
 }, 60_000);
 
 it('a session for one receptionist sets up that one only and restarts nothing', async () => {

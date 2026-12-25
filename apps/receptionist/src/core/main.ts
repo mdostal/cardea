@@ -382,6 +382,14 @@ export function instanceServices(
     env,
     onSignInUrl: (url) => process.stderr.write(`Sign in to Tailscale at ${url}\n`),
   });
+  const setup = createSetupServices({
+    registry: mechanism.registry,
+    open: mechanism.open,
+    phone,
+    where,
+    operatorAddress,
+    mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+  });
   return {
     ...coreServices,
     // Setting up by chat (PANT-3394): what lasts of it is in the registry, so any process of this home can hold it.
@@ -392,14 +400,7 @@ export function instanceServices(
     }),
     receptionistStatus,
     rotateOperatorToken,
-    ...createSetupServices({
-      registry: mechanism.registry,
-      open: mechanism.open,
-      phone,
-      where,
-      operatorAddress,
-      mnemosyneSpaces: () => mnemosyneSpacesHere(env),
-    }),
+    ...setup,
     where,
     update,
     operatorAddress,
@@ -426,6 +427,7 @@ export function instanceServices(
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
     phoneLine: {
+      choose: (home, request) => setup.settingsWizard(home, request),
       asked: (home, slug) => phone.asked(home, slug),
       look: (home, slug, query) => phone.look(home, slug, query),
       line: (home, slug) => phone.line(home, slug),

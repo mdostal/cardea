@@ -152,6 +152,8 @@ export interface PhoneNumberServices {
 
 /** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
 export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line'> {
+  /** Chooses one adapter of the phone path (the company, its calls, the voice), as the person confirmed it. */
+  choose(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** Finds or buys the number `intent` names (at most one per receptionist) and stores it. */
   finish(home: HomePath, slug: Slug, by: ChangeBy, intent: PhoneIntent): Promise<PhoneSetupOutcome>;
   /** Whether Cardea runs as this machine's user service, so it can restart itself. */

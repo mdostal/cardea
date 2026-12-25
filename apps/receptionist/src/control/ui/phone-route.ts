@@ -3,7 +3,9 @@
 // - only a browser session that may write, from a page of this listener, and only for a receptionist it reaches.
 //   It is not an operation, so an API token, the operator token, MCP and the setup chat have no form of it;
 // - looking costs nothing. Buying is its own request, names the exact number, and is refused unless this same
-//   session was shown that number, with its price, in the last ten minutes;
+//   session was shown that number, with its price, in the last ten minutes, and the company still asks that price;
+// - a number another receptionist of the install answers is neither shown nor given;
+// - a restart waits while a call is live;
 // - a receptionist gets at most one number: one it has, or the account owns, is used and never bought again;
 // - an inside role answers the team only and gets no phone line (PANT-3339);
 // - a key goes to the secret store and is in no answer, log line or audit row.
@@ -211,7 +213,13 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
   }
 
   /** Stores the phone company: its numbers account, its calls, and the voice when none is chosen yet. */
-  async function connect(slug: Slug, company: Company, keys: Record<string, string>, by: ChangeBy): Promise<void> {
+  async function connect(
+    phone: PhoneLineServices,
+    slug: Slug,
+    company: Company,
+    keys: Record<string, string>,
+    by: ChangeBy,
+  ): Promise<void> {
     const line = await lineOf(slug);
     if (line.number !== undefined) throw new PhoneRefusal(`This assistant already has the number ${line.number}.`);
     if (line.channel !== null && !line.channel.startsWith('channel.phone-')) {
@@ -238,7 +246,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
         capability === NUMBERS_CAPABILITY
           ? new Map(Object.entries(account).map(([k, v]) => [adapterFieldKey(adapter, k), Secret.of(v)] as const))
           : undefined;
-      const result = await services.settingsWizard(home, {
+      const result = await phone.choose(home, {
         slug,
         capability,
         answers: { [adapterChoiceKey(capability)]: adapter, ...answers },
@@ -255,6 +263,40 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       [adapterFieldKey(company.channel, 'same_account_as_number')]: true,
     });
     if (speech !== undefined) await deps.saveKeys(home, slug, company.channel, new Map([[SPEECH_KEY, speech]]));
+  }
+
+  /** The numbers the install's other receptionists answer: one number never rings two of them. */
+  async function takenByOthers(slug: Slug): Promise<Set<string>> {
+    const others = (await services.listReceptionists(home)).filter((row) => row.slug !== slug);
+    const lines = await Promise.all(others.map((row) => lineOf(row.slug as Slug).catch(() => undefined)));
+    return new Set(lines.flatMap((line) => (line?.number === undefined ? [] : [line.number])));
+  }
+
+  async function callIsLive(): Promise<boolean> {
+    if (services.liveCalls === undefined) return false;
+    for (const { slug } of await services.listReceptionists(home)) {
+      if ((await services.liveCalls(home, slug as Slug)).list().length > 0) return true;
+    }
+    return false;
+  }
+
+  /** Asks the company once more just before a purchase: it goes ahead only at the price this session was shown. */
+  async function samePriceNow(
+    phone: PhoneLineServices,
+    slug: Slug,
+    number: string,
+    seen: { country: string; offers: NumberOffer[] },
+  ): Promise<void> {
+    const priceIn = (offers: NumberOffer[]) => {
+      const offer = offers.find((one) => one.e164 === number);
+      return offer && { amount: offer.monthlyPrice?.amount, currency: offer.monthlyPrice?.currency };
+    };
+    const found = await phone.look(home, slug, { country: seen.country, contains: number, limit: NUMBERS_SEARCH_CAP });
+    const [was, is] = [priceIn(seen.offers), priceIn(found.offers)];
+    if (is === undefined) throw new PhoneRefusal('That number is gone. Look for numbers again. Nothing was bought.');
+    if (was?.amount !== is.amount || was?.currency !== is.currency) {
+      throw new PhoneRefusal('The price of that number changed. Look for numbers again. Nothing was bought.');
+    }
   }
 
   /** The number this session was shown and may now have, or a refusal in plain words. */
@@ -314,6 +356,9 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
         // The whole install goes down for a moment: only for somebody who reaches all of it.
         const all = (await services.listReceptionists(home)).map((row) => row.slug);
         if (!all.every((one) => caller.receptionists.includes(one))) return apiError(reply, 'forbidden');
+        if (await callIsLive()) {
+          throw new PhoneRefusal('A call is going on. Restart when it has ended, so nobody is cut off.');
+        }
         return { restarting: await phone.restart() };
       }
       if ((await roleAudienceOf(home, slug)) === 'inside') {
@@ -325,7 +370,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       if ('company' in ask) {
         const company = COMPANIES.find((one) => one.id === ask.company);
         if (company === undefined) return apiError(reply, 'invalid_input');
-        await connect(slug, company, ask.keys, by);
+        await connect(phone, slug, company, ask.keys, by);
         return await view(phone, slug);
       }
       if ('look' in ask) {
@@ -335,12 +380,15 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
           ...(ask.look.area_code === undefined ? {} : { areaCode: ask.look.area_code }),
           limit: NUMBERS_SEARCH_CAP,
         });
-        shown.set(key, { at: now(), country: where, owned: found.owned, offers: found.offers });
+        const taken = await takenByOthers(slug);
+        const owned = found.owned.filter((one) => !taken.has(one));
+        const offers = found.offers.filter((one) => !taken.has(one.e164));
+        shown.set(key, { at: now(), country: where, owned, offers });
         return {
           account: found.account,
           trial: found.trial,
-          owned: found.owned,
-          offers: found.offers.map((offer) => ({
+          owned,
+          offers: offers.map((offer) => ({
             number: offer.e164,
             place: offer.locality ?? null,
             price: offer.monthlyPrice ?? null,
@@ -352,6 +400,10 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       const buying = 'buy' in ask;
       const number = buying ? ask.buy : ask.use;
       const seen = chosen(shown.get(key), number, buying);
+      if ((await takenByOthers(slug)).has(number)) {
+        throw new PhoneRefusal('Another assistant answers that number. Nothing was bought.');
+      }
+      if (buying && (await lineOf(slug)).number === undefined) await samePriceNow(phone, slug, number, seen);
       await finish(phone, slug, number, buying ? 'search_and_buy' : 'use_existing', seen.country, by);
       shown.delete(key);
       return await view(phone, slug);
