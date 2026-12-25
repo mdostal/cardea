@@ -12,14 +12,7 @@ import { domainOf, isFreeMail } from '../triage/signals.js';
 import { classifyRequestOutcome } from './kind.js';
 import { type FoundFact, rate } from './rate.js';
 import { screenText } from './steering.js';
-import {
-  clearKindTries,
-  currentRating,
-  readKindTries,
-  type StoredRating,
-  saveKindTries,
-  saveRating,
-} from './store.js';
+import { clearKindTries, currentRating, readKindTries, type StoredRating, saveKindTries, saveRating } from './store.js';
 import type { RequestKind, ValueClaim, ValueItemRef, ValueSource } from './types.js';
 
 export interface ValueDeps {
