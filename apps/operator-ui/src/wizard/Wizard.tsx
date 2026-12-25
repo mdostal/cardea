@@ -359,9 +359,14 @@ export function Wizard({ slug, capability }: WizardProps) {
   ];
 
   const all = plan?.steps ?? [];
-  // Keep skipped sections independently of the review wording.
+  // Talk first defers every section after the model on the server, without asking its skip question.
   const later = all
-    .filter((step) => step.skipField && answers[step.skipField] === true && step.skipField !== 'model.skip')
+    .filter(
+      (step) =>
+        step.skipField &&
+        step.skipField !== 'model.skip' &&
+        (answers[step.skipField] === true || answers['talk.first'] === true),
+    )
     .map((step) => step.title);
   const stillMissing = useMemo(
     () => missingKeys(plan?.protected_values ?? [], text(answers.slug), made),
