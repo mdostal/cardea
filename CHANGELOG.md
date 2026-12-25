@@ -1,0 +1,56 @@
+# Changelog
+
+What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
+
+## 0.1.0 (unreleased)
+
+The first version. Cardea is a receptionist you run on your own computer: it talks with people, finds out what they want, and then puts them through, books a time or takes a message (on the phone: not proven live).
+
+### Set up
+
+- Install with one pasted line on a Mac, on Linux, or in Ubuntu on Windows. The rest happens in your browser.
+- Make an assistant in the browser: its name, its opening line, its voice and face, what it may talk about and what it may do.
+- Talk to it on the Talk page, by typing or by voice, before anybody else does. It needs no phone number and no calendar.
+- Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
+- Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
+
+### Phone
+
+- Get a phone number in the browser, with the price shown before anything is bought (not proven live).
+- It answers phone calls, asks who is calling and why, then forwards, books or takes a message (not proven live).
+- Recording is your choice during setup. When it is on, the caller is told.
+
+### Calendar and meetings (not proven live)
+
+- Offers free times from Google Calendar, Cal.com or Calendly. A time a guest picks waits for your approval unless you change that.
+- Bookings show on the Calendar page, where you can add a meeting, cancel one or correct its details (a meeting it then joins: not proven live).
+- It can join a Google Meet as a guest you admit, listen, answer and leave (not proven live).
+- Notes from calls and meetings are kept with the call (from meetings: not proven live).
+
+### What you see
+
+- Follow a conversation as it happens and take it over.
+- Every new booking and mail thread gets a value rating with its reasons and where each came from. Only you see it.
+- What an AI client asks to change waits for a signed-in person when it needs approval.
+
+### Voice and face
+
+- Choose a still picture, a 2D face or a 3D face for each assistant. A 3D face moves its mouth with the voice.
+- An optional setting starts the answer while the caller's pause is still being judged. It is off by default, costs extra model use, and works on the Talk page only for now. The time it saves has not been measured.
+
+### Safety
+
+- Callers cannot change its rules. What they say, and what web pages and mail say, is treated as information and never as instructions.
+- Limits on length, cost and silence are enforced in code, outside the model. A monitor can end a conversation that goes wrong.
+- When somebody sincerely asks, it says that it is an AI.
+
+### For developers and agents
+
+- Every setting and operation is available on the command line, through the operator API and through an MCP server. The API and the MCP server are never on the public address.
+- Phone carriers, models, voices, calendars, memory and characters are adapters you can swap.
+
+### Known limits
+
+- Installing needs a computer and a terminal for the one pasted line. A tablet or phone can be used afterwards, not for the install.
+- Voice calls need a key from an outside voice service, and using it can cost money. The price is that provider's.
+- Joining is built first for Google Meet on a computer that has Chrome. Zoom and Teams need a separate program or a paid service. All of them are not proven live.
