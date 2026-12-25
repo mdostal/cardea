@@ -46,6 +46,8 @@ RUN npm ci --ignore-scripts
 
 COPY tsconfig.base.json ./
 COPY scripts/copy-assets.mjs scripts/
+# The personal-data scan's rule table, which the build copies beside the lesson checker (scripts/copy-assets.mjs).
+COPY scripts/scan-rules.mjs scripts/scrub-host-paths.mjs scripts/
 COPY packages/conversation/tsconfig.json packages/conversation/
 COPY packages/conversation/src packages/conversation/src
 COPY apps/receptionist/tsconfig.json apps/receptionist/
