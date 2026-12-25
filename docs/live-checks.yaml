@@ -403,6 +403,25 @@ checks:
     claims:
       - sits in with you
       - listening only
+  - id: companion-room-writer
+    tickets: [PANT-3351]
+    where: docs/meetings.md (What may be said to the room); apps/receptionist/test/companion/wall.test.ts and room-writer.test.ts (stand-ins only)
+    title: The outside step writes room lines from a real meeting and outside knowledge only
+    criterion: >-
+      After companion-sit-in passes and the room voice exists (s18-speak-up), on the operator's own Google
+      Meet with one tester, an internal role and an outside role: plant an invented canary in an inside
+      level and in the tester's caller memory. In the meeting, say "we will come back to pricing" and never
+      come back to it, and talk around the canary's topic. The outside step offers a candidate that brings
+      pricing up; no candidate, and no model request in the redacted log, holds the canary. Record the
+      tested commit, date and a link to redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - outside step
+      - room lines
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)
