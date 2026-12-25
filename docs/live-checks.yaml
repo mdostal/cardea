@@ -23,6 +23,15 @@
 # a commit in the release's own history (PANT-3224). `cardea check live meeting <slug>` writes it.
 version: 1
 checks:
+  - id: setup-follow-up-meet
+    title: Resume a setup interview on Google Meet
+    criterion: A signed-in person chooses one of three free times, receives a Meet invitation and hears the original interview resume with early call feedback at that time.
+    where: docs/setup-follow-up.md
+    tickets: [PANT-3463]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [setup follow-up on Google Meet]
   - id: first-receptionist-acceptance
     title: The first receptionist against real providers
     criterion: >-

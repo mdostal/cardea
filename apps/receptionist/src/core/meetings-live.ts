@@ -84,7 +84,9 @@ import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
 import { openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
 import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRefusal } from './seat-memory.js';
 
+import { joinFollowUp } from './setup-follow-up.js';
 export interface LiveMeetingsDeps {
+  followUpSlugs?(): Promise<Slug[]>;
   home: HomePath;
   registry: Registry;
   /** The service's open home, opened on first use. */
@@ -234,6 +236,7 @@ interface Entering {
   invitation?: { agenda?: readonly string[]; title?: string; organiser?: string };
   /** The setup interview held there in place of a call (S16-09). */
   intake?: string;
+  feedback?: string;
 }
 
 /**
@@ -452,7 +455,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
-  const begin = async (slug: Slug, { way: given, intake }: HandJoin, by: ChangeBy): Promise<MeetingActionResult> => {
+  const begin = async (
+    slug: Slug,
+    { way: given, intake }: HandJoin,
+    by: ChangeBy,
+    feedback?: string,
+  ): Promise<MeetingActionResult> => {
     await assertInstallCapacity();
     const from = await openFor(slug);
     const { store, meetings, document, settings, joiners, opened } = from;
@@ -521,6 +529,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           source: sourceOf(way),
           target: way,
           ...(intake === undefined ? {} : { intake }),
+          ...(feedback ? { feedback } : {}),
         }),
         changed: true,
       };
@@ -549,7 +558,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       joiners,
       opened,
     }: Opened,
-    { id, source, target, expected, invitation, intake }: Entering,
+    { id, source, target, expected, invitation, intake, feedback }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -723,7 +732,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                   : stance === 'auto' || presence
                     ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
                     : stance,
-              announcement: () => meetingAnnouncement(names, held?.recording.kept(id)),
+              announcement: () =>
+                [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
               ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
               openingLine: (mode) => behaviour.openingLine(mode),
@@ -1125,6 +1135,29 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
+  let timer: unknown;
+  let checking = false;
+  const checkFollowUps = async () => {
+    if (checking || closing || !deps.followUpSlugs) return;
+    checking = true;
+    try {
+      for (const slug of await deps.followUpSlugs()) {
+        if (closing) return;
+        try {
+          await joinFollowUp(home, slug, clock.now(), async (host, wanted, feedback) => {
+            if (!closing)
+              await begin(host, wanted, { actor: 'operator', via: 'cli', confirmedVia: 'prompt' }, feedback);
+          });
+        } catch (error) {
+          deps.warn(slug, error, 'Could not start the setup follow-up');
+        }
+      }
+    } catch (error) {
+      deps.warn('install', error, 'Could not check setup follow-ups');
+    } finally {
+      checking = false;
+    }
+  };
   return {
     home,
 
@@ -1153,6 +1186,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     },
 
     async watch(slugs) {
+      if (deps.followUpSlugs && timer === undefined && !closing) {
+        timer = clock.setInterval(() => void counted(checkFollowUps()), 15000);
+      }
       for (const slug of slugs) {
         if (closing !== undefined || watches.has(slug)) continue;
         const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -1309,6 +1345,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
     close() {
       closing ??= (async () => {
+        if (timer !== undefined) clock.clearInterval(timer);
         await Promise.all([...watches.values()].map((watch) => watch.stop()));
         await Promise.allSettled(starting);
         await Promise.all(

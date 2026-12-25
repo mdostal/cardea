@@ -12,6 +12,7 @@ import { operations } from '../../src/operations/index.js';
 import { saveInstallModel } from '../../src/settings/install-model.js';
 import { SETUP_HELPER_SLUG } from '../../src/setup-chat/helper.js';
 import type { Slug } from '../../src/store/slug.js';
+import { operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from '../control/ui/support.js';
 import { type FakeInstall, fakeInstall } from '../support/fake-providers.js';
 
 let install: FakeInstall | undefined;
@@ -123,6 +124,21 @@ it('what was said reaches the receptionist that is created, and answering caller
   expect(JSON.stringify(value('persona.playbook'))).toContain('Never talk about: supplier prices');
   // A caller gets nothing of it before a person switches answering on.
   expect(value('response_rules.may_respond')).toBe(false);
+  const server = uiServer(h.home);
+  const { token } = await signIn(server, h.home);
+  const remove = (bearer: string, confirm?: string) =>
+    server.inject({
+      method: 'POST',
+      url: '/api/v1/ui/remove-setup-helper',
+      headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
+      payload: { created: 'counter', interview: 'setup-1', confirm },
+    });
+  expect((await remove(operatorTokenOf(h.home), 'remove')).statusCode).toBe(403);
+  expect((await remove(token)).statusCode).toBe(400);
+  expect(await h.services.listReceptionists(h.home)).toHaveLength(2);
+  expect((await remove(token, 'remove')).json()).toEqual({ removed: true });
+  expect((await h.services.listReceptionists(h.home)).map((r) => r.slug)).toEqual(['counter']);
+  expect(await call('knowledge.list', { slug: 'counter' })).toEqual(facts);
 });
 
 describe('the interview and the loop monitor', () => {

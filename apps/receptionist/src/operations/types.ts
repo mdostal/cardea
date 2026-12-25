@@ -730,6 +730,11 @@ export interface RepliesServices {
 }
 
 export interface BookingServices {
+  setupFollowUp?(
+    home: HomePath,
+    slug: Slug,
+    choice?: { start: string; email: string },
+  ): Promise<{ times: string[]; booking?: string; link?: string } | null>;
   /**
    * Why the receptionist cannot book although a booking calendar is connected (PANT-3418), or null:
    * no meeting type is chosen and the calendar has none of its own.
