@@ -259,6 +259,7 @@ export function createBookingService(
       if (meeting.end !== undefined && Date.parse(meeting.end) <= Date.parse(meeting.start)) {
         return { ok: false, reason: 'The meeting must end after it starts.' };
       }
+      if (options.overBusy && adapter && !adapter.bookOverBusy) return { ok: false, reason: CANNOT_BOOK_OVER };
       const intakeCall = meeting.setupLink === true && !(await store.hasIntakeCall(first.email));
       const { title, note } = intakeCall
         ? intakeInvitation(meeting.title, meeting.note)

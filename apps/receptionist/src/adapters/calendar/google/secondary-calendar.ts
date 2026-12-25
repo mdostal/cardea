@@ -97,8 +97,8 @@ const BlockingEventSchema = z.object({
   summary: z.string().default(''),
   eventType: z.string().optional(),
   transparency: z.string().optional(),
-  start: z.object({ date: z.string().optional(), dateTime: z.iso.datetime({ offset: true }).optional() }),
-  end: z.object({ date: z.string().optional(), dateTime: z.iso.datetime({ offset: true }).optional() }),
+  start: z.object({ date: z.iso.date().optional(), dateTime: z.iso.datetime({ offset: true }).optional() }),
+  end: z.object({ date: z.iso.date().optional(), dateTime: z.iso.datetime({ offset: true }).optional() }),
 });
 
 const BlockingPageSchema = z.object({ items: z.array(z.unknown()).default([]) });
@@ -117,6 +117,7 @@ export function blockersOf(items: readonly unknown[], skip?: string): BookingBlo
     if (data === undefined || data.status === 'cancelled' || data.transparency === 'transparent') continue;
     if (skip !== undefined && data.id === skip) continue;
     const allDay = data.start.dateTime === undefined;
+    if (allDay !== (data.end.dateTime === undefined)) continue;
     const start = data.start.dateTime ?? data.start.date;
     const end = data.end.dateTime ?? data.end.date;
     if (start === undefined || end === undefined) continue;

@@ -299,7 +299,10 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
         if (status === 401 || status === 403) throw new BookingError('unauthorised');
         // The provider's own reason goes to the operator only, marked untrusted (S21-03).
         const providerReason = providerReasonOf(json);
-        const refused = new BookingBusyError({ blockers: [], ...(providerReason ? { providerReason } : {}) });
+        const refused =
+          request.onBusy === 'explain'
+            ? new BookingBusyError({ blockers: [], ...(providerReason ? { providerReason } : {}) })
+            : new BookingError('slot_taken');
         if (status === 409) throw refused;
         // Any 4xx on a slot that is no longer listed is treated as `slot_taken`.
         const slotTime = new Date(request.slot.start).getTime();
