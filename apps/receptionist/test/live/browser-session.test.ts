@@ -359,12 +359,6 @@ describe('a browser signed in with a pairing code', () => {
       'update.source',
       'update.window',
       'usage.list',
-      // Value policy (PANT-3403): shown, proposed and approved at the terminal, CLI, API or MCP; a signed-in person approves the change on the approvals screen (D117), but no screen edits it yet.
-      'value.autonomy.set',
-      'value.autonomy.show',
-      'value.policy.apply',
-      'value.policy.get',
-      'value.policy.propose',
       'value.rating.get',
       'where.model.check',
       'where.move',
