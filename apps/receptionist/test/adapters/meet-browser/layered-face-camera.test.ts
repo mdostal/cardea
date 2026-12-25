@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { installVoice, type MeetCameraBoot } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 import { liveFaceKitScript } from '../../../src/character/live-face/index.js';
 import { boxPng, discPng } from '../../support/png.js';
+import { VOWELS, vowel, wav } from '../../support/vowels.js';
 import { findChromium } from './chromium.js';
 
 const MEET_LINK = 'https://meet.google.com/abc-defg-hij';
@@ -71,49 +72,9 @@ function nearest(rgb: Rgb, colours: Record<string, Rgb>): string {
 }
 
 const SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh'] as const;
-const VOWELS: Record<(typeof SHAPES)[number], [number, number, number]> = {
-  aa: [800, 1250, 2600],
-  ih: [290, 2300, 3000],
-  ou: [330, 800, 2400],
-  ee: [480, 1900, 2600],
-  oh: [500, 880, 2500],
-};
-
-/** A sung vowel at 24 kHz as a 16-bit mono WAV, base64: harmonics of 120 Hz shaped by three formants. */
-function vowelWav(formants: [number, number, number], seconds: number): string {
-  const rate = 24_000;
-  const out = new Float32Array(Math.round(rate * seconds));
-  const bandwidths = [80, 100, 140];
-  const f0 = 120;
-  for (let h = 1; h * f0 < 4500; h++) {
-    const fh = h * f0;
-    let gain = 1 / h;
-    for (let k = 0; k < 3; k++) {
-      const f = formants[k] ?? 0;
-      gain /= Math.sqrt((fh * fh - f * f) ** 2 / f ** 4 + ((fh * (bandwidths[k] ?? 0)) / (f * f)) ** 2);
-    }
-    for (let i = 0; i < out.length; i++)
-      out[i] = (out[i] ?? 0) + gain * Math.sin((2 * Math.PI * fh * i) / rate + h * 1.3);
-  }
-  let peak = 0;
-  for (const v of out) peak = Math.max(peak, Math.abs(v));
-  const buf = Buffer.alloc(44 + out.length * 2);
-  buf.write('RIFF', 0, 'ascii');
-  buf.writeUInt32LE(36 + out.length * 2, 4);
-  buf.write('WAVE', 8, 'ascii');
-  buf.write('fmt ', 12, 'ascii');
-  buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20);
-  buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(rate, 24);
-  buf.writeUInt32LE(rate * 2, 28);
-  buf.writeUInt16LE(2, 32);
-  buf.writeUInt16LE(16, 34);
-  buf.write('data', 36, 'ascii');
-  buf.writeUInt32LE(out.length * 2, 40);
-  for (let i = 0; i < out.length; i++) buf.writeInt16LE(Math.round(((out[i] ?? 0) / peak) * 0.5 * 32767), 44 + i * 2);
-  return buf.toString('base64');
-}
+/** A sung vowel at 24 kHz as a WAV file, base64. */
+const vowelWav = (formants: [number, number, number], seconds: number) =>
+  wav(vowel(formants, 120, 24_000, seconds), 24_000).toString('base64');
 
 const FAKE_MEETING = `<!doctype html><html><body>
 <video id="tile" autoplay muted playsinline width="320" height="180"></video>
