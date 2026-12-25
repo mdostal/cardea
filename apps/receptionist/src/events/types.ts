@@ -789,7 +789,7 @@ export type CompanionSourceKind = (typeof COMPANION_SOURCE_KINDS)[number];
 /** Why the inside step dropped a note, or stopped for the call. */
 export const COMPANION_DROPS = ['no_source', 'repeat_note', 'already_said', 'gap', 'notes_limit'] as const;
 export type CompanionDrop = (typeof COMPANION_DROPS)[number];
-export const COMPANION_STEP_STOPS = ['spend_limit', 'notes_limit', 'listening_stopped'] as const;
+export const COMPANION_STEP_STOPS = ['spend_limit', 'notes_limit', 'listening_stopped', 'operator_quiet'] as const;
 export type CompanionStepStop = (typeof COMPANION_STEP_STOPS)[number];
 /**
  * Where a note went (s18-private-notes): `delivered` to the verified Slack DM, `not_delivered` when that DM
@@ -799,6 +799,26 @@ export const COMPANION_DELIVERY_STATES = ['delivered', 'not_delivered', 'waiting
 export type CompanionDeliveryState = (typeof COMPANION_DELIVERY_STATES)[number];
 export const COMPANION_DELIVERY_REASONS = ['no_destination', 'slack_failed', 'not_dm'] as const;
 export type CompanionDeliveryReason = (typeof COMPANION_DELIVERY_REASONS)[number];
+/** The operator's private replies to the internal assistant (s18-operator-replies). */
+export const COMPANION_REPLIES = ['stay_quiet', 'more', 'less', 'useful', 'not_useful', 'ask_about', 'say'] as const;
+export type CompanionReply = (typeof COMPANION_REPLIES)[number];
+/**
+ * What became of a reply: `applied`, `refused` (it asked for something a reply never changes, or came after "stay
+ * quiet"), or `ignored` (it did not come from a verified destination, or was not a reply).
+ */
+export const COMPANION_REPLY_RESULTS = ['applied', 'refused', 'ignored'] as const;
+export type CompanionReplyResult = (typeof COMPANION_REPLY_RESULTS)[number];
+export const COMPANION_REPLY_REASONS = [
+  'protected',
+  'quiet',
+  'not_understood',
+  'not_listening',
+  'line_refused',
+  'other_user',
+  'not_dm',
+  'meeting_chat',
+] as const;
+export type CompanionReplyReason = (typeof COMPANION_REPLY_REASONS)[number];
 
 /**
  * A note of the inside step (s18-notice): to the operator's stream only, like `value.rated`, never to
@@ -829,7 +849,8 @@ export type CompanionNoteEvent = z.infer<typeof CompanionNoteEventSchema>;
 /**
  * Where the inside step stands (s18-notice): `dropped` a note it wrote and code dropped (with why), `stopped`
  * the step is done for this call (with why: the spend limit is the one the live view must say), `delivery`
- * where one note went (s18-private-notes). Operator only.
+ * where one note went (s18-private-notes), `reply` what became of one operator reply (s18-operator-replies).
+ * Operator only.
  */
 export const CompanionStateEventSchema = z.strictObject({
   seq: z.number().int().positive(),
@@ -851,6 +872,15 @@ export const CompanionStateEventSchema = z.strictObject({
       noteId: eventId(),
       state: z.enum(COMPANION_DELIVERY_STATES),
       reason: z.enum(COMPANION_DELIVERY_REASONS).optional(),
+    }),
+    // A reply's text never rides on the event: a spoken line is input only, like `calls.live.say`.
+    z.strictObject({
+      step: z.literal('reply'),
+      reply: z.enum(COMPANION_REPLIES).optional(),
+      result: z.enum(COMPANION_REPLY_RESULTS),
+      reason: z.enum(COMPANION_REPLY_REASONS).optional(),
+      notesPerCall: count().max(99).optional(),
+      gapSeconds: count().max(100_000).optional(),
     }),
   ]),
 });
