@@ -69,6 +69,11 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.open',
   // s20-flayr-link: a person starts a Flayr link at the terminal or in the browser; never the API or MCP.
   'character.flayr.link',
+  // s24-own-notes: an own note is the operator's word on the call record; an MCP client never writes one.
+  'screen.note.add',
+  'screen.note.edit',
+  'screen.note.delete',
+  'screen.note.pin',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);
