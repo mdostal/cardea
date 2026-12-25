@@ -502,7 +502,7 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
       // a number's calls here are done by a person at this machine's terminal, never by a remote client.
       if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt') {
         throw new OperationError(
-          `Phone setup may buy a number and change where its calls go, so a person confirms it at the terminal: run cardea settings wizard ${input.slug} phone on the machine. Nothing was changed.`,
+          `Phone setup may buy a number and change where its calls go, so a person does it: in the signed-in browser under Settings, Phone line, or at the terminal with cardea settings wizard ${input.slug} phone. Nothing was changed.`,
         );
       }
       if (ctx.services.finishPhoneSetup === undefined) {

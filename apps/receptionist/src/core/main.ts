@@ -146,6 +146,8 @@ import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createUpdateServices } from '../update/services.js';
+import { localShell } from '../where/host.js';
+import { selfRestart } from '../where/self-restart.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';
@@ -422,6 +424,13 @@ export function instanceServices(
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
+    },
+    phoneLine: {
+      asked: (home, slug) => phone.asked(home, slug),
+      look: (home, slug, query) => phone.look(home, slug, query),
+      line: (home, slug) => phone.line(home, slug),
+      finish: (home, slug, by, intent) => phone.finish(home, slug, by, intent),
+      ...selfRestart(localShell(env)),
     },
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),

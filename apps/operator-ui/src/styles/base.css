@@ -2157,6 +2157,20 @@ textarea.field {
   width: 100%;
 }
 
+.phone-look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.phone-buy {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+}
+
 /* The screens of one menu entry, as tabs above the screen (PANT-3419). On a phone they scroll sideways. */
 .section-tabs ul {
   display: flex;
