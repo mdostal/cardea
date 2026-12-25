@@ -43,6 +43,8 @@ cardea assistants set ada --name "Ada" --character default \
 - **Meeting name**: a meeting shows `--meeting-name`; without one it shows the assistant's name followed by "(AI assistant)". The assistant speaks by its own name. A paired role's `meetings.display_name` is not used.
 - **Look**: the character it wears (`--character <id>`, an id from `cardea character list`) is on the meeting camera. An assistant that wears no character shows no character camera. On the Characters screen, **Change** on an assistant or **Wear this** on a character shows the assistant's meeting name and opening line with the current and the new character side by side; confirming asks for the change, which waits for `cardea approve` (or Approve in the page). Calls and meetings that start after the approval wear the new character; one in progress keeps its own.
 
+- **Face (PANT-3429)**: how the character is drawn on the Talk page and the meeting camera, one choice per assistant: `picture` (the still picture of each state, the default), `2d` (the character's layered 2D art) or `3d` (its 3D model). Set it with `cardea assistants face <assistant> <picture|2d|3d>`, or under **Face** on the character's page. A face the character has no files for cannot be chosen and says why ("the character has no 3D model"); `cardea assistants list` shows each assistant's choice, what is drawn and what each face needs. A face that cannot be drawn when it is shown, or that drops below the frame limit, falls back without holding up the call: 3D to 2D when the character has 2D art, then to the picture. An install that already had receptionists before this setting keeps its look: an assistant whose character has a 3D model starts on `3d`, one with only layered art on `2d`.
+
 So one assistant on two roles sounds the same and shows the same name on both. The role still decides knowledge, permissions and rules. A role with no stored pairing keeps its own name, character and voice.
 
 ## In the setup wizard
@@ -165,6 +167,7 @@ A receptionist set up before assistants existed keeps working unchanged. Its own
 | --- | --- | --- |
 | `assistants.list` | `cardea assistants list` | Every assistant and the roles it holds. |
 | `assistants.set` | `cardea assistants set <assistant>` | Stores or replaces an assistant. |
+| `assistants.face` | `cardea assistants face <assistant> <face>` | Chooses how the assistant's face is drawn: `picture`, `2d` or `3d`. |
 | `assistants.remove` | `cardea assistants remove <assistant>` | Removes an assistant that no role uses. |
 | `roles.templates` | `cardea roles templates` | The four ready-made roles. |
 | `roles.show` | `cardea roles show` | Each role's audience, default and allowed assistants. |

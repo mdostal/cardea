@@ -1600,6 +1600,19 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'assistants.face': {
+    input: { assistant: 'front', face: 'picture' },
+    output: {
+      slug: 'front',
+      face: 'picture',
+      face_drawn: 'picture',
+      faces: [
+        { face: 'picture', available: true, reason: null },
+        { face: '2d', available: false, reason: 'the character has no layered 2D art' },
+        { face: '3d', available: false, reason: 'the character has no 3D model' },
+      ],
+    },
+  },
   'assistants.remove': { input: { assistant: 'front' }, output: { slug: 'front', status: 'removed' } },
   'roles.assign': {
     input: { role: 'studio', audience: 'outside', default_assistant: 'front' },

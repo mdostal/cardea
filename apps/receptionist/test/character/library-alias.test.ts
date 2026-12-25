@@ -30,9 +30,13 @@ describe('the slug alias (PANT-3378)', () => {
     const { id, json } = await wearing();
     const byId = await json('character', 'gallery', id);
     expect((byId.images as unknown[]).length).toBeGreaterThan(0);
-    expect(await json('character', 'gallery', '--slug', 'studio')).toEqual(byId);
+    // Only the slug identifies a wearer. The character's own gallery stays the same.
+    const bySlug = await json('character', 'gallery', '--slug', 'studio');
+    const { face, ...gallery } = bySlug;
+    expect(face).toMatchObject({ assistant: 'studio', chosen: 'picture', drawn: 'picture' });
+    expect(gallery).toEqual(byId);
     // The positional takes either form.
-    expect(await json('character', 'gallery', 'studio')).toEqual(byId);
+    expect(await json('character', 'gallery', 'studio')).toEqual(bySlug);
     // A receptionist wearing none shows none.
     expect(await json('character', 'gallery', '--slug', 'desk')).toMatchObject({ images: [], states: [] });
   });

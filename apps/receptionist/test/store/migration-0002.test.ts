@@ -316,6 +316,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0017_character_library.sql',
       '0020_setup_chats.sql',
       '0021_daily_brief.sql',
+      '0022_assistant_faces.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -338,6 +339,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(Object.keys(upgraded).sort()).toEqual([
       'approval_secrets',
       'approvals',
+      'assistant_faces',
       'assistants',
       'daily_brief_config',
       'daily_brief_days',
@@ -359,7 +361,11 @@ describe('R0.4 forward migrations on an existing home', () => {
       'system_audit',
     ]);
     expect(upgraded.receptionists).toEqual(before.receptionists);
-    expect(upgraded.meta).toEqual(before.meta);
+    // An install that had receptionists keeps 3D faces: the first assistants read seeds them (PANT-3429).
+    expect(upgraded.meta).toEqual(
+      expect.arrayContaining([...(before.meta as unknown[]), { key: 'assistant_faces_seed', value: 'pending' }]),
+    );
+    expect(upgraded.meta).toHaveLength((before.meta as unknown[]).length + 1);
 
     // A re-run applies nothing and changes nothing.
     const again = await openSystemStore(home);

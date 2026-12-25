@@ -8,10 +8,12 @@ import { join } from 'node:path';
 import { CharacterVoiceSchema } from '../character/format.js';
 import { readLibraryCharacter, receptionistCharacterId } from '../character/library.js';
 import { characterLibraryMigrated, migrateCharacterLibrary } from '../character/library-migration.js';
+import { readInstalledCharacter } from '../character/store.js';
 import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
+import { DEFAULT_FACE, FACES, type Face, faceOptions } from './face.js';
 import {
   type Assistant,
   type AssistantFrom,
@@ -35,7 +37,8 @@ export class AssistantsError extends Error {
       | 'in_use'
       | 'derived'
       | 'bad_mix'
-      | 'not_allowed',
+      | 'not_allowed'
+      | 'face_unavailable',
     message: string,
   ) {
     super(message);
@@ -48,6 +51,7 @@ async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>)
   try {
     await migrate(store, REGISTRY_MIGRATIONS);
     await migrateCharacterLibrary(home, store);
+    await seedFaces(home, store);
     return await fn(store);
   } finally {
     await store.close();
@@ -266,7 +270,97 @@ export function removeAssistant(home: HomePath, slug: string): Promise<void> {
       );
     }
     await store.run('delete from assistants where slug = ?', [slug]);
+    await store.run('delete from assistant_faces where slug = ?', [slug]);
   });
+}
+
+/** The registry `meta` key migration 0022 sets on an install that had receptionists before faces were a choice. */
+export const FACES_SEED_MARKER = 'assistant_faces_seed';
+
+/**
+ * Once, on an install that predates the face choice (PANT-3429): every assistant whose character has a 3D model
+ * was drawn in 3D, so it keeps 3d, and one with layered 2D art and no model keeps 2d. Runs after the library
+ * migration, which settles what each one wears.
+ */
+async function seedFaces(home: HomePath, store: Store, now = Date.now()): Promise<void> {
+  const pending = async (s: Store) =>
+    (await s.get<{ value: string }>('select value from meta where key = ?', [FACES_SEED_MARKER])) !== undefined;
+  if (!(await pending(store))) return;
+  let current: AssistantsState;
+  try {
+    current = await state(home, store);
+  } catch (err) {
+    // An assistant that cannot be read is refused to every reader too; seed once it is fixed.
+    if (err instanceof AssistantLoadError) return;
+    throw err;
+  }
+  await store.transaction(async (tx) => {
+    if (!(await pending(tx))) return;
+    const wearing = new Map<string, string | null>(current.assistants.map((a) => [a.slug, a.character]));
+    for (const pairing of current.pairings) {
+      if (!wearing.has(pairing.role)) wearing.set(pairing.role, receptionistCharacterId(home, pairing.role));
+    }
+    for (const [slug, id] of wearing) {
+      const character = id === null ? readInstalledCharacter(home, slug) : readLibraryCharacter(home, id);
+      const has = (face: Face) => faceOptions(character).some((o) => o.face === face && o.available);
+      const face = has('3d') ? '3d' : has('2d') ? '2d' : null;
+      if (face === null) continue;
+      await tx.run(
+        'insert into assistant_faces (slug, face, updated_at) values (?, ?, ?) on conflict (slug) do nothing',
+        [slug, face, now],
+      );
+    }
+    await tx.run('delete from meta where key = ?', [FACES_SEED_MARKER]);
+  });
+}
+
+/**
+ * Each assistant's stored face choice, by slug; an assistant missing here is drawn as `DEFAULT_FACE`. An install
+ * with no registry yet has none, and reading creates none.
+ */
+export function readFaces(home: HomePath): Promise<Record<string, Face>> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve({});
+  return withRegistry(home, async (store) => facesIn(store));
+}
+
+async function facesIn(store: Store): Promise<Record<string, Face>> {
+  const rows = await store.all<{ slug: string; face: string }>('select slug, face from assistant_faces');
+  const faces: Record<string, Face> = {};
+  for (const row of rows) if ((FACES as readonly string[]).includes(row.face)) faces[row.slug] = row.face as Face;
+  return faces;
+}
+
+/** The face choice of one assistant, or `DEFAULT_FACE` when none is stored. */
+export async function readFace(home: HomePath, slug: string): Promise<Face> {
+  return (await readFaces(home))[slug] ?? DEFAULT_FACE;
+}
+
+/**
+ * Stores how assistant `slug` (stored or derived) is drawn. Refused for an assistant that is not here, and for a
+ * face its character has no files for, with the reason.
+ */
+export function writeFace(home: HomePath, slug: string, face: Face, now = Date.now()): Promise<Assistant> {
+  return withRegistry(home, async (store) => {
+    const current = await state(home, store);
+    const found = current.assistants.find((a) => a.slug === slug);
+    if (found === undefined) throw new AssistantsError('unknown_assistant', `There is no assistant ${slug}.`);
+    const option = faceOptions(wornCharacter(home, found)).find((o) => o.face === face);
+    if (option !== undefined && !option.available) {
+      throw new AssistantsError('face_unavailable', `${slug} cannot use the ${face} face: ${option.reason}.`);
+    }
+    await store.run(
+      `insert into assistant_faces (slug, face, updated_at) values (?, ?, ?)
+       on conflict (slug) do update set face = excluded.face, updated_at = excluded.updated_at`,
+      [slug, face, now],
+    );
+    return found;
+  });
+}
+
+/** The character an assistant wears: its library character, or a derived one's old-layout character. */
+export function wornCharacter(home: HomePath, assistant: Assistant) {
+  if (assistant.character !== null) return readLibraryCharacter(home, assistant.character);
+  return assistant.derived ? readInstalledCharacter(home, assistant.slug) : null;
 }
 
 /**
