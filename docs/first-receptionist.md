@@ -124,6 +124,8 @@ cardea settings wizard <slug> phone
 
 It asks you to confirm at the terminal, because it may buy the number. It can be run as often as needed: a number already bought or already on the account is used and never bought twice. The operator API and the MCP surface cannot run it and cannot buy or bind a number; a setup that reaches Cardea through them keeps the phone path pending for you to finish at the terminal.
 
+In the operator UI, **Settings > Phone line** does the same without a terminal: pick the phone company and paste its keys, pick a number with its monthly price, press Buy on the step that names both, then restart Cardea from the page ([browser approvals](browser-approvals.md)).
+
 ## 5. Add a text channel
 
 The same receptionist can answer in Slack, Telegram or Discord. Telegram is the shortest: it needs one token and no public address. At a terminal:
