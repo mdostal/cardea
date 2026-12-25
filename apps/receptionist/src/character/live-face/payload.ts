@@ -5,6 +5,7 @@ import type { FaceModel } from './model.js';
 
 /** One drawn part of the model; the arrays are base64 of little-endian Float32/Uint32 data. */
 export interface LiveFacePrimitive {
+  headWeights?: string;
   positions: string;
   normals: string;
   indices: string;
@@ -18,6 +19,7 @@ export interface LiveFacePrimitive {
 export interface LiveFacePayload {
   /** Shown on the camera when set, such as which stand-in test model is drawn. */
   notice?: string;
+  headPivot?: [number, number, number];
   primitives: LiveFacePrimitive[];
   /** Base colour textures as data URLs. */
   textures: string[];
@@ -77,7 +79,9 @@ export function faceModelPayload(model: FaceModel, notice?: string): LiveFacePay
   const text = notice ?? model.testModel;
   return {
     ...(text ? { notice: text } : {}),
+    ...(model.headPivot ? { headPivot: model.headPivot } : {}),
     primitives: model.primitives.map((p) => ({
+      ...(p.headWeights ? { headWeights: b64(p.headWeights) } : {}),
       positions: b64(p.positions),
       normals: b64(p.normals),
       indices: b64(p.indices),

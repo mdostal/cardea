@@ -42,7 +42,9 @@ export interface MorphSource {
   readonly morphs: readonly { readonly name: string }[];
   readonly expressions: Readonly<Record<string, readonly MorphBind[]>>;
   /** Morphs made from the jaw and eyelid bones, used only where the model's own morphs cannot open or shut. */
-  readonly bones?: { readonly jaw?: readonly number[]; readonly lids?: readonly number[] };
+  readonly bones?: Partial<
+    Record<'jaw' | 'lids' | 'lookLeft' | 'lookRight' | 'lookUp' | 'lookDown', readonly number[]>
+  >;
 }
 export type FaceControls = Partial<Record<FaceControl, MorphBind[]>>;
 
@@ -307,5 +309,9 @@ export function bindControls(model: MorphSource): FaceControls {
     controls.jawOpen = bone(model.bones.jaw);
   }
   if (!controls.blink && model.bones?.lids?.length) controls.blink = bone(model.bones.lids);
+  for (const direction of ['lookLeft', 'lookRight', 'lookUp', 'lookDown'] as const) {
+    const targets = model.bones?.[direction];
+    if (!controls[direction] && targets?.length) controls[direction] = bone(targets);
+  }
   return controls;
 }
