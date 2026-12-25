@@ -4,6 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { cliServices } from '../../src/cli/services.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
@@ -12,9 +13,10 @@ import { joinFollowUp } from '../../src/core/setup-follow-up.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { CONNECTIONS, planIntake } from '../../src/intake/apply.js';
 import { type Answer, type Checklist, emptyChecklist } from '../../src/intake/checklist.js';
-import { followUpOf, rememberFollowUp } from '../../src/intake/follow-up.js';
+import { followUpOf } from '../../src/intake/follow-up.js';
 import { operations } from '../../src/operations/index.js';
 import type { Slug } from '../../src/store/slug.js';
+import { operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from '../control/ui/support.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
@@ -228,19 +230,33 @@ it('F.1–2 books a Google slot and joins once under the original host and inter
         close: async () => {},
       }) as unknown as HomeRuntime,
   });
-  const offer = await book(h.home, slug);
+  const services = cliServices();
+  if (!services.booking) throw new Error('No booking service');
+  const server = uiServer(h.home, { services: { ...services, booking: { ...services.booking, setupFollowUp: book } } });
+  const { token } = await signIn(server, h.home);
+  const post = (bearer: string, choice?: { start: string; email: string }) =>
+    server.inject({
+      method: 'POST',
+      url: '/api/v1/ui/setup-follow-up',
+      headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
+      payload: { slug, choice },
+    });
+  expect((await post(operatorTokenOf(h.home))).statusCode).toBe(403);
+  const offer = (await post(token)).json<{ times: string[] }>();
   expect(offer?.times).toHaveLength(3);
   expect(event).toEqual({});
   const start = offer?.times[1];
   if (!start) throw new Error('missing slot');
-  const result = await book(h.home, slug, { start, email: 'owner@example.com' });
+  const choice = { start, email: 'owner@example.com' };
+  const result = (await post(token, choice)).json<{ booked: boolean; link: string }>();
+  expect(result.booked).toBe(true);
+  expect((await post(token, choice)).json()).toEqual({ available: false });
   expect(result?.link).toBe('https://meet.google.com/abc-defg-hij');
   expect(event).toMatchObject({
     start: { dateTime: start },
     conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
   });
-  if (!result?.booking) throw new Error('missing booking');
-  rememberFollowUp(h.home, slug, { ...plan, booking: result.booking });
+
   const joins: string[] = [];
   const join = async (host: Slug, wanted: { intake?: string; text: string }, feedback: string) => {
     joins.push(host);

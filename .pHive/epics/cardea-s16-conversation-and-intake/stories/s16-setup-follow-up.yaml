@@ -1,0 +1,20 @@
+id: s16-setup-follow-up
+epic: cardea-s16-conversation-and-intake
+title: Resume the setup interview on Google Meet
+ticket: PANT-3463
+status: done
+proof:
+- apps/receptionist/test/intake/apply.test.ts
+- apps/operator-ui/test/setup/follow-up.test.tsx
+- apps/receptionist/test/control/ui/route-inventory.test.ts
+complexity: medium
+methodology: bdd
+depends_on: [s16-intake-interview]
+description: |
+  After the approved interview creates receptionists, let the person book a follow-up on Home.
+  See docs/setup-follow-up.md for boundaries, the dependency on PANT-3461 and the D92 proposal.
+acceptance_criteria:
+- 'F.1: Offer three free times and book a Meet only on a browser click.'
+- 'F.2: Join at the booked time with early call feedback and the original interview.'
+- 'F.3: Plan the paired laptop helper and await agreement before implementation.'
+- 'F.4: Cover both flows with fixtures and leave the real meeting unproven.'
