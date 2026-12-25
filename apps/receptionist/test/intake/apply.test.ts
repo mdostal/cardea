@@ -8,7 +8,7 @@ import { cliServices } from '../../src/cli/services.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
-import { setupBooking } from '../../src/core/follow-up-booking.js';
+import { setupBooking } from '../../src/core/booking.js';
 import { joinFollowUp } from '../../src/core/setup-follow-up.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { CONNECTIONS, planIntake } from '../../src/intake/apply.js';
