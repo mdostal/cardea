@@ -199,6 +199,8 @@ export const MEETING_ACTIONS = [
   'companion_off',
   'companion_series_on',
   'companion_series_off',
+  /** It stayed in the meeting as the internal assistant when the operator came in (s18-sit-in). */
+  'companion_sit_in',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
