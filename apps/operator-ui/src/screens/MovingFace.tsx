@@ -22,7 +22,8 @@ export function MovingFace({ slug }: { slug: string }) {
     <section className="stack moving-face" aria-label="Moving face">
       <h2>Moving face</h2>
       <p className="muted">This is how it moves in a conversation. Choose what it is doing.</p>
-      <CharacterPanel slug={slug} state={state} />
+      {/* The model itself, whichever face the assistants wearing it chose (PANT-3429). */}
+      <CharacterPanel slug={slug} state={state} face="3d" />
       <fieldset className="row">
         <legend className="visually-hidden">What the face is doing</legend>
         {FACE_STATES.map(([id, label]) => (

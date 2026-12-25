@@ -1,6 +1,6 @@
 name: cardea-s21-value-and-who-takes-the-call
 title: 'Rate emails and bookings by likely value, and assign who takes the call'
-status: planned   # planned 2026-12-24 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 9
+status: in_progress   # s21-value-rating (PANT-3402) built; the rest are pending; planned 2026-12-24 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 9
 ticket: PANT-3344
 target_codebase: .
 methodology: bdd

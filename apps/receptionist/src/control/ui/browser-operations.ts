@@ -34,6 +34,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // "Wear this" and "Change" on the Characters screen (PANT-3380): giving an assistant a character only asks.
   // The approval lists every field it stores, so a name or voice sent with it is seen before it applies (D41).
   'assistants.set': 'request',
+  // The Face control on the character screen (PANT-3429): picture, 2D or 3D for one assistant. How it is drawn
+  // for the operator and in meetings, nothing callers hear, so it runs; a session reaches only its own roles'.
+  'assistants.face': 'run',
   // The linked Flayr account on the Characters screen (s20-flayr-link). Linking is the person route
   // /api/v1/ui/flayr; unlinking deletes a key, so the browser only asks for it.
   'character.flayr.status': 'run',
@@ -132,6 +135,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'booking.cancel': 'run',
   // The "New meeting" form (PANT-2718). `booking.reschedule` has no screen yet, so it stays off.
   'booking.create': 'run',
+  // The value rating with reasons on booking cards and inbox threads (s21-value-rating, PANT-3402): reading
+  // only, `read_sensitive`; `value.rating.get` has no screen of its own, so it stays off.
+  'value.ratings.list': 'run',
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',

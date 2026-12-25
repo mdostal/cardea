@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import type { ContactRef, Scope } from '@cardea/conversation';
+import type { ContactRef, LlmAdapter, Scope } from '@cardea/conversation';
 import {
   type AdapterDescriptor,
   createRegistry,
@@ -28,6 +28,7 @@ import {
   loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
+  meetCameraFace,
   meetHostedUnwired,
   openSignInView,
   phoneTwilioUnwired,
@@ -52,6 +53,7 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
+import { readFace } from '../assistants/store.js';
 import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
@@ -218,6 +220,7 @@ import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions, voiceMissing } from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
 import { rotateOperatorToken } from './token.js';
+import { startValue } from './value.js';
 import { version } from './version.js';
 import { openSampleSpeaker } from './voice-sample.js';
 
@@ -1224,6 +1227,21 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         : undefined,
     (slug) => logger.warn({ receptionist: slug }, 'booking research unavailable'),
   );
+  // The value rating of new bookings and mail threads (s21-value-rating, PANT-3402): operator only.
+  const value = startValue({
+    home,
+    slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    bus,
+    async model(slug) {
+      const runtime = mechanism.open(home);
+      const resolved = await runtime.resolver.get(slug, 'llm').catch(() => undefined);
+      return {
+        llm: resolved?.ok === true ? (resolved.instance as LlmAdapter) : undefined,
+        close: () => runtime.close(),
+      };
+    },
+    warn: (slug) => logger.warn({ receptionist: slug }, 'value rating unavailable'),
+  });
   const notetakers = startNotetakerWatch({
     home,
     slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
@@ -1273,6 +1291,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           comparisons.stop(),
           notetakers.stop(),
           briefs.stop(),
+          value.stop(),
           dispatches.stop(),
         ]);
         await stopHooks();
@@ -1581,8 +1600,13 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const paired = await pairedPresence(origin.home, scope.id);
       const wearer = paired === undefined ? scope.id : paired.characterId;
       if (wearer === null) return undefined;
-      return loadMeetCamera(origin.home, wearer, mode, (reason) =>
-        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the camera stays on stills`),
+      // Picture, 2D or 3D, as the assistant's face is set (PANT-3429); the meeting is never held up for it.
+      const face = meetCameraFace(mode, await readFace(origin.home, paired?.assistant ?? scope.id));
+      return loadMeetCamera(origin.home, wearer, face, (reason) =>
+        opts.logger?.warn(
+          { receptionist: scope.id, reason },
+          `${LIVE_FACE_ID}: the 3D face cannot be drawn, so the camera falls back`,
+        ),
       );
     },
     onJoinError(scope, { errorClass, message }) {

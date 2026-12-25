@@ -8,10 +8,20 @@
 // "Change" on an assistant and "Wear this" on a character open one chooser (PANT-3380): the assistant's meeting name
 // and opening line with the character it wears now and the new one, side by side. Confirming only asks:
 // `assistants.set` waits for `cardea approve` (or Approve here, D110), and a call in progress keeps its character.
+//
+// Each wearer's face (PANT-3429) is chosen on the character's page: the still picture, 2D or 3D, the same on the
+// Talk page and the meeting camera. A face the character has no files for is shown unavailable, with the reason.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { OperationError } from '../api/client';
-import type { OperationInput, OperationOutput, Untrusted, UntrustedText as UntrustedValue } from '../api/operations';
+import type {
+  FaceChoice,
+  FaceOption,
+  OperationInput,
+  OperationOutput,
+  Untrusted,
+  UntrustedText as UntrustedValue,
+} from '../api/operations';
 import { untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
@@ -27,6 +37,8 @@ import { openingLine } from './opening-line';
 
 type Gallery = OperationOutput<'character.gallery'>;
 type Show = OperationOutput<'character.show'>;
+type FaceOptions = FaceOption[];
+type Face = FaceChoice;
 
 /** How long "Play states" shows each state. */
 export const STATE_STEP_MS = 800;
@@ -40,6 +52,9 @@ interface AssistantRow {
   character: string | null;
   voice: OwnVoice | null;
   roles: { role: string; audience: string; default: boolean }[];
+  /** How its face is drawn, and what each face needs; absent from a listener that predates the choice. */
+  face?: Face;
+  faces?: FaceOptions;
   /**
    * What `assistants.set` stores for it now, sent back unchanged with a new character. Undefined when a field came
    * back cut short: sending it would store it cut short.
@@ -92,6 +107,7 @@ function assistantRows(data: OperationOutput<'assistants.list'>, untrusted: Untr
       character: a.character,
       voice: voice ? { assistant: a.slug, voice: voice.text, provider: kept.voice_provider?.text ?? null } : null,
       roles: a.roles,
+      ...(a.face && a.faces ? { face: a.face, faces: a.faces } : {}),
       stored,
     };
   });
@@ -526,9 +542,70 @@ function CharacterPage({ slug }: { slug: string }) {
       {problem && <p className="muted">Could not load all of this character's details.</p>}
       {gallery?.profile && gallery.profile.models.length > 0 && <MovingFace slug={slug} />}
       {gallery && gallery.states.length > 0 && <Expressions slug={slug} gallery={gallery} />}
+      {wearers.some((a) => a.faces) && <FacePicker wearers={wearers.filter((a) => a.faces)} />}
       {show?.data.installed && <Details slug={slug} show={show.data} untrusted={show.untrusted} wearers={wearers} />}
       <CharacterEditor slug={slug} />
       <CharacterVoices key={slug} slug={slug} own={wearers.flatMap((a) => (a.voice ? [a.voice] : []))} />
+    </section>
+  );
+}
+
+const FACE_LABELS: Readonly<Record<Face, string>> = { picture: 'Still picture', '2d': '2D', '3d': '3D' };
+
+/**
+ * One choice per wearer: how its face is drawn on the Talk page and the meeting camera. It takes effect on the
+ * next drawing, with no approval; a face the character has no files for cannot be picked, and says why.
+ */
+function FacePicker({ wearers }: { wearers: AssistantRow[] }) {
+  const { client } = useServices();
+  const [chosen, setChosen] = useState<Record<string, { face: Face; faces: FaceOptions }>>({});
+  const [busy, setBusy] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  async function choose(assistant: string, face: Face) {
+    setBusy(assistant);
+    setProblem(undefined);
+    try {
+      const result = await client.call('assistants.face', { assistant, face });
+      if (result.kind === 'done')
+        setChosen((previous) => ({ ...previous, [assistant]: { face: result.data.face, faces: result.data.faces } }));
+    } catch (error) {
+      setProblem(error instanceof OperationError ? error.message : 'Could not change the face. Try again.');
+    } finally {
+      setBusy(undefined);
+    }
+  }
+  return (
+    <section className="stack" aria-label="Face">
+      <h2>Face</h2>
+      <p className="muted">
+        How each assistant wearing this character is drawn on the Talk page and the meeting camera.
+      </p>
+      {wearers.map((a) => {
+        const { face, faces = [] } = chosen[a.slug] ?? a;
+        const name = a.name?.text ?? a.slug;
+        return (
+          <fieldset key={a.slug} className="stack" disabled={busy === a.slug}>
+            <legend>{name}'s face</legend>
+            {faces.map((option) => (
+              <label key={option.face}>
+                <input
+                  type="radio"
+                  name={`face-${a.slug}`}
+                  value={option.face}
+                  checked={face === option.face}
+                  disabled={!option.available}
+                  onChange={() => void choose(a.slug, option.face)}
+                />{' '}
+                {FACE_LABELS[option.face]}
+                {!option.available && option.reason ? (
+                  <span className="muted"> (unavailable: {option.reason})</span>
+                ) : null}
+              </label>
+            ))}
+          </fieldset>
+        );
+      })}
+      {problem && <p role="alert">{problem}</p>}
     </section>
   );
 }

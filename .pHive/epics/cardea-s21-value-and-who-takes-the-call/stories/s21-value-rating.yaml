@@ -1,7 +1,12 @@
 id: s21-value-rating
 epic: cardea-s21-value-and-who-takes-the-call
 title: 'A rating with reasons and sources on every new booking and mail thread'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/value/rating.test.ts
+- apps/receptionist/test/value/self-rating.test.ts
+- apps/receptionist/test/value/operator-only.test.ts
+- apps/operator-ui/test/value-reasons.test.tsx
 complexity: high
 methodology: bdd
 depends_on: []

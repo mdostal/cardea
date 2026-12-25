@@ -12,6 +12,7 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
+import { type RatedItem, ValueReasons } from '../value/ValueReasons';
 import { accountText, GMAIL_SEND_LATER, OWNER_TEXT, ROUTE_TEXT, ROUTE_TONE, SLOTS_LATER, signalText } from './text';
 
 /** What can be pressed on a card; the screen does it. */
@@ -37,9 +38,24 @@ export interface InboxCardProps {
   /** What became of the last action, in words. */
   outcome: { tone: 'ok' | 'bad'; text: string } | null;
   act(what: InboxAct): Promise<void>;
+  /** Its value rating with reasons (s21), when rated; operator only. */
+  value?: RatedItem | null;
+  /** The outside text of `value.ratings.list`, which keys the rating's. */
+  valueUntrusted?: Untrusted;
 }
 
-export function InboxCard({ row, index, untrusted, busy, pending, onDecided, outcome, act }: InboxCardProps) {
+export function InboxCard({
+  row,
+  index,
+  untrusted,
+  busy,
+  pending,
+  onDecided,
+  outcome,
+  act,
+  value = null,
+  valueUntrusted = {},
+}: InboxCardProps) {
   const title = useId();
   const sendNote = useId();
   const at = `threads[${index}]`;
@@ -109,6 +125,7 @@ export function InboxCard({ row, index, untrusted, busy, pending, onDecided, out
           ))}
         </ul>
       ) : null}
+      {value ? <ValueReasons rated={value} untrusted={valueUntrusted} /> : null}
       {row.route === 'escalate_or_book' && !quarantined ? <p className="small muted">{SLOTS_LATER}</p> : null}
 
       {reply && draft ? (

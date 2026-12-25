@@ -1,0 +1,87 @@
+// The value sweep (s21-value-rating, PANT-3402): every 30 seconds, rate new bookings and mail threads of
+// each ready receptionist, and rate again when a new fact is known (a brief that arrived late). Each new
+// rating goes to the operator's stream as `value.rated`, never to a guest-facing surface.
+import type { LlmAdapter } from '@cardea/conversation';
+import type { ConversationEventBus } from '../events/bus.js';
+import { contactLevelOf } from '../handover/store.js';
+import type { HomePath } from '../home/resolve.js';
+import type { Slug } from '../store/slug.js';
+import { sweepValue } from '../value/service.js';
+import type { StoredRating } from '../value/store.js';
+import { withReceptionistFile } from './meetings-access.js';
+
+/** The `value.rated` event for a stored rating: ids, enums and numbers only. */
+export function valueEvent(scopeId: string, r: StoredRating) {
+  return {
+    scopeId,
+    type: 'value.rated' as const,
+    audience: 'operator_only' as const,
+    data: {
+      itemKind: r.item.kind,
+      channel: r.item.channel,
+      itemId: r.item.id,
+      version: r.version,
+      score: r.score,
+      band: r.band,
+      thin: r.thin,
+      hold: r.hold,
+      kind: r.kind,
+      redFlags: r.redFlags.length,
+    },
+  };
+}
+
+export function startValue(opts: {
+  home: HomePath;
+  slugs: Slug[];
+  bus: Pick<ConversationEventBus, 'publishValue'>;
+  /** The receptionist's own model, opened for one sweep; `close` ends it. */
+  model: (slug: Slug) => Promise<{ llm: LlmAdapter | undefined; close: () => Promise<void> }>;
+  warn: (slug: Slug) => void;
+  intervalMs?: number;
+}) {
+  let closed = false;
+  let pending: Promise<void> | undefined;
+  async function run() {
+    for (const slug of opts.slugs) {
+      if (closed) return;
+      let close = async () => {};
+      try {
+        const model = await opts.model(slug);
+        close = model.close;
+        await withReceptionistFile(opts.home, slug, (store) =>
+          sweepValue(store, {
+            llm: model.llm,
+            levelOf: (contactId) => contactLevelOf(store, contactId),
+            onRated: (rating) => {
+              try {
+                opts.bus.publishValue(valueEvent(slug, rating));
+              } catch {
+                // An id the stream cannot carry stays in the store; the operations still show it.
+              }
+            },
+          }),
+        );
+      } catch {
+        opts.warn(slug);
+      } finally {
+        await close().catch(() => {});
+      }
+    }
+  }
+  function tick() {
+    pending ??= run().finally(() => {
+      pending = undefined;
+    });
+  }
+  const timer = setInterval(tick, opts.intervalMs ?? 30000);
+  timer.unref();
+  tick();
+  return {
+    async stop() {
+      closed = true;
+      clearInterval(timer);
+      await pending;
+    },
+  };
+}
