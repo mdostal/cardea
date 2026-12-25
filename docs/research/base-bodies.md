@@ -42,9 +42,12 @@ D65 says Cardea defines the format and imports characters through adapters; D66 
 
 ## Needs the operator
 
-- Which partner, if any, for the customisable bodies (MetaPerson, Avaturn, or free only).
-- Whether D66 may be amended so Cardea ships a few credited default bodies, or whether the bodies always come through a maker adapter.
-- Whether the customiser (shape, colour, texture) lives in Flayr, Atrium or Cardea.
+Settled on the ticket (24 December 2026): the paid customiser belongs in Flayr or Atrium (D8, D66), not in Cardea. The body library comes after the moving faces (PANT-3428 to PANT-3432) and does not hold up the first release. Until the founder answers, the plan is free bodies only.
+
+Still open for the founder:
+
+- A paid partner for the customisable bodies (MetaPerson or Avaturn), or free bodies only.
+- Whether D66 may be amended so Cardea ships a few credited free bodies, or whether the bodies always come through a maker adapter.
 
 ## Sources
 
