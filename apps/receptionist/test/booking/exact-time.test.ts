@@ -122,7 +122,8 @@ function scriptedModel(steps: readonly Step[]): { llm: LlmAdapter; notices: stri
         .map((p) => (p.type === 'text' ? p.text : ''))
         .join('\n');
       notices.push(notice);
-      const step = steps[Math.min(notices.length - 1, steps.length - 1)]!;
+      const step = steps[Math.min(notices.length - 1, steps.length - 1)];
+      if (step === undefined) throw new Error('no scripted step');
       const decided = step(notice);
       const value = { pitch: false, facts: {}, ...decided };
       return {
@@ -192,7 +193,7 @@ describe('PANT-3423 the caller hears the exact time before it is taken', () => {
       ),
     );
     // Up to two times that fit, with the day, and a question; nothing is held yet.
-    const offered = notices[0]!.split('\n').filter((l) => l.startsWith('- slot-'));
+    const offered = (notices[0] ?? '').split('\n').filter((l) => l.startsWith('- slot-'));
     expect(offered).toHaveLength(2);
     expect(notices[0]).toContain('say up to two of these times that fit, with the day');
     expect(first).toEqual(['Wednesday I have 12:00 PM or 2:00 PM. Which one suits you?']);
