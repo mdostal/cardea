@@ -226,7 +226,7 @@ describe('the checker decides (S23.23)', () => {
     host: 'Point the caller to example .com for the price list.',
     unknown_name: 'Say that Brightwater will ring back soon.',
     two_lines: 'Keep it short.\nThen stop.',
-    over_cap: `${'Keep replies short and kind. '.repeat(8)}`,
+    over_cap: `${'Keep replies short and warm. '.repeat(8)}`,
   };
 
   it('refuses each planted answer by code, with reasons and no text', async () => {
