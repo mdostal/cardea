@@ -8,6 +8,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
+import { PHONE_PATH, reconfigurePath } from '../screens/Settings';
 import { TryIt } from './TryIt';
 
 export const FINISHED_TITLE = 'Ready to talk';
@@ -16,6 +17,15 @@ export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
 export const TALK_LABEL = 'Start a test talk';
 /** Shown by the disabled talk button while the model key is still missing (PANT-3411). */
 export const TALK_NEEDS_KEY = 'Enter the key first';
+
+/** The parts the test talk left for later that the page offers first, right after the talk (PANT-3459). */
+export type ConnectPart = 'phone' | 'calendar';
+export const CONNECT_LABELS: Record<ConnectPart, string> = {
+  phone: 'Connect your phone',
+  calendar: 'Connect your calendar',
+};
+// Settings imports this page through the wizard, so its paths are read when the page renders.
+const connectHref = (part: ConnectPart): string => (part === 'phone' ? PHONE_PATH : reconfigurePath('booking'));
 
 export interface FinishedCommand {
   command: string;
@@ -64,6 +74,8 @@ export interface FinishedProps {
   /** Every role this setup made and who does it, the main one first (PANT-3395); empty for a plain one. */
   made?: readonly MadeRole[];
   later?: readonly string[];
+  /** The phone and the calendar when they were left for later: offered first after the test talk (PANT-3459). */
+  connect?: readonly ConnectPart[];
   modelSkipped?: boolean;
   /** The main assistant's name from the answers, used for a plain setup whose `made` list is empty. */
   assistant?: string | undefined;
@@ -77,6 +89,7 @@ export function Finished({
   keys = NO_KEYS,
   made = [],
   later = [],
+  connect = [],
   modelSkipped = false,
   assistant,
 }: FinishedProps) {
@@ -193,6 +206,17 @@ export function Finished({
           name={talkName}
           disabledReason={modelKeyMissing ? TALK_NEEDS_KEY : undefined}
         />
+      ) : null}
+      {connect.length > 0 ? (
+        <ul className="finished-connect" aria-label="Next">
+          {connect.map((part) => (
+            <li key={part}>
+              <Link href={connectHref(part)} onClick={() => select(slug)}>
+                {CONNECT_LABELS[part]}
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {later.length > 0 ? (
         <>
