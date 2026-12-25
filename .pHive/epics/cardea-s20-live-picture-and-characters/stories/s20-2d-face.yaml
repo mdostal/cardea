@@ -2,7 +2,7 @@ id: s20-2d-face
 epic: cardea-s20-live-picture-and-characters
 title: A moving 2D face drawn from layered character art
 ticket: PANT-3430
-status: in_review
+status: done
 proof:
 - apps/receptionist/test/character/live-face-layered.test.ts
 - apps/receptionist/test/adapters/meet-browser/layered-face-camera.test.ts
