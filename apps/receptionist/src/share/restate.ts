@@ -53,7 +53,7 @@ export interface RestateOptions {
   budgetCents: number;
   cardeaVersion: string;
   rulesVersion: string;
-  /** The wording of each screening question, by id; an id with no wording is told as it is. */
+  /** The wording of each screening question by id, in the receptionist's order; an id with no wording is told as it is. */
   questions: Readonly<Record<string, string>>;
 }
 
@@ -156,12 +156,16 @@ export async function restateCandidates(
       }
       continue;
     }
-    const wording = (id: string) => options.questions[id] ?? id;
+    // As the receptionist asks them: the ids of the order first, then the other questions in their place.
+    const asked = (order: readonly string[]) =>
+      [...order, ...Object.keys(options.questions).filter((id) => !order.includes(id))].map(
+        (id) => options.questions[id] ?? id,
+      );
     const answer = await ask(candidate, {
       kind: 'question_pattern',
       ...scores,
-      order_before: candidate.order_before.map(wording),
-      order_after: candidate.order_after.map(wording),
+      order_before: asked(candidate.order_before),
+      order_after: asked(candidate.order_after),
     });
     if (answer !== undefined)
       keep(candidate, { kind: 'question_pattern', ...fields, question: answer.question, text: textOf(answer) });
