@@ -728,3 +728,31 @@ export const MeetingCoverEventSchema = z.strictObject({
   untrusted: untrusted({ catchUp: untrustedSchema('summary') }).optional(),
 });
 export type MeetingCoverEvent = z.infer<typeof MeetingCoverEventSchema>;
+
+/**
+ * A booking or mail thread got a new value rating (s21-value-rating, PANT-3402): to the operator's
+ * stream only, like `meeting.cover`, never to `subscribe` or `subscribeAll`, so no guest-facing surface
+ * can see it. It carries ids, enums and numbers only; the reasons stay in the store behind
+ * `value.rating.get`, which needs `read_sensitive`.
+ */
+export const ValueRatedEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('value.rated'),
+  /** Operator only: a marker the stream and its tests can check. */
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    itemKind: z.enum(['booking', 'thread']),
+    channel: z.union([z.literal(''), eventId()]),
+    itemId: eventId(),
+    version: z.number().int().positive(),
+    score: z.number().int().min(0).max(100),
+    band: z.enum(['operator', 'together', 'assistant']),
+    thin: z.boolean(),
+    hold: z.enum(['decline_hold']).nullable(),
+    kind: z.enum(['buy', 'hire', 'partner', 'advice', 'pitch_to_us', 'other', 'unknown']),
+    redFlags: count().max(9),
+  }),
+});
+export type ValueRatedEvent = z.infer<typeof ValueRatedEventSchema>;

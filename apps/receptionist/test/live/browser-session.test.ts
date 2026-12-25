@@ -360,6 +360,7 @@ describe('a browser signed in with a pairing code', () => {
       'update.source',
       'update.window',
       'usage.list',
+      'value.rating.get',
       'where.model.check',
       'where.move',
       'where.receive',

@@ -14,6 +14,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { MAX_PAGE, when, zoneWords } from '../records/text';
 import { reconfigurePath } from '../screens/Settings';
+import { type RatedItem, useValueRatings, ValueReasons } from '../value/ValueReasons';
 import { BOOKINGS_CHANGED, bookingsChanged } from './held';
 import { NewMeetingForm, type NewMeetingInput } from './NewMeetingForm';
 import { refusal } from './text';
@@ -111,6 +112,8 @@ export function BookingsSection({ slug }: { slug: string }) {
   const latest = useRef(0);
   const running = useRef(false);
   const emailFieldId = useId();
+  // s21: the value rating of each booking, loaded again with the list.
+  const ratings = useValueRatings(slug, 'booking', list);
 
   // A notice links to a row that arrives after the browser first follows the fragment.
   const linked = list?.bookings.find(({ id }) => window.location.hash === `#${slug}/${id}`);
@@ -305,6 +308,9 @@ export function BookingsSection({ slug }: { slug: string }) {
                   })}
                 </UntrustedCard>
               </div>
+              {ratings?.bookings.has(booking.id) ? (
+                <ValueReasons rated={ratings.bookings.get(booking.id) as RatedItem} untrusted={ratings.untrusted} />
+              ) : null}
               {booking.invites_go_out !== undefined && !cancelled ? (
                 <p className="small muted" data-invites={booking.invites_go_out ? 'yes' : 'no'}>
                   {invitesLine(booking, hasEmail)}

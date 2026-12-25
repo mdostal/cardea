@@ -288,6 +288,8 @@
   { "method": "POST", "url": "/api/v1/operations/update.source" },
   { "method": "POST", "url": "/api/v1/operations/update.window" },
   { "method": "POST", "url": "/api/v1/operations/usage.list" },
+  { "method": "POST", "url": "/api/v1/operations/value.rating.get" },
+  { "method": "POST", "url": "/api/v1/operations/value.ratings.list" },
   { "method": "POST", "url": "/api/v1/operations/where.model.check" },
   { "method": "POST", "url": "/api/v1/operations/where.move" },
   { "method": "POST", "url": "/api/v1/operations/where.receive" },
