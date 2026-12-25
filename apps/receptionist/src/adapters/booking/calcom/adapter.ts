@@ -18,6 +18,7 @@ import { z } from 'zod';
 import {
   type BookedAppointment,
   type BookingAdapter,
+  BookingBusyError,
   BookingError,
   type BookingEventType,
   type BookingLink,
@@ -26,6 +27,7 @@ import {
   type BookingRescheduleRequest,
   type BookingSlot,
   type BookingWindow,
+  providerReasonOf,
 } from '../../../contracts/booking.js';
 import {
   type BookingCalcomSettings,
@@ -276,7 +278,10 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
       const { status, json } = await requestJson('POST', url, CALCOM_BOOKINGS_CREATE_VERSION, signal, body);
       if (status >= 400 && status < 500) {
         if (status === 401 || status === 403) throw new BookingError('unauthorised');
-        if (status === 409) throw new BookingError('slot_taken');
+        // The provider's own reason goes to the operator only, marked untrusted (S21-03).
+        const providerReason = providerReasonOf(json);
+        const refused = new BookingBusyError({ blockers: [], ...(providerReason ? { providerReason } : {}) });
+        if (status === 409) throw refused;
         // Any 4xx on a slot that is no longer listed is treated as `slot_taken`.
         const slotTime = new Date(request.slot.start).getTime();
         const checkFrom = new Date(slotTime - 60_000).toISOString();
@@ -287,7 +292,7 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
             signal,
           );
           const stillListed = remaining.some((s) => new Date(s.start).getTime() === slotTime);
-          if (!stillListed) throw new BookingError('slot_taken');
+          if (!stillListed) throw refused;
         } catch (checkErr) {
           if (checkErr instanceof BookingError && checkErr.reason === 'slot_taken') throw checkErr;
         }

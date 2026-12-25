@@ -4,14 +4,50 @@
 // `create` is the operator's own meeting (PANT-2718): held for approval unless the receptionist's
 // `booking.create_mode` is `book` and the call did not come over MCP. `reschedule` moves a booking at
 // the provider; one that cannot move bookings (Calendly) is cancelled and a new one-use link is minted.
-import type { BookingAdapter, BookingError, BookingLink } from '../contracts/booking.js';
+// A busy time (S21-03): the operator's create and approve say what blocks it (`busy`), and with `overBusy`
+// book over it where the calendar allows; a caller's booking never asks either and stays `slot_taken`.
+import {
+  type BookingAdapter,
+  type BookingBusy,
+  BookingBusyError,
+  type BookingError,
+  type BookingLink,
+} from '../contracts/booking.js';
 import { intakeInvitation } from '../intake/channels.js';
 import type { BookingStore, StoredBooking, StoredGuest } from './store.js';
 import { mayBeBooked } from './uncertain.js';
 
 /** `hold` keeps an operator-made meeting for approval; `book` books it at once (`booking.create_mode`). */
 export type CreateMode = 'hold' | 'book';
-export type BookingActionResult = { ok: true; booking: StoredBooking } | { ok: false; reason: string };
+/**
+ * `busy` is set when the time is busy (S21-03): on a refusal, with the request still held as `booking`;
+ * on a held meeting that asked to book over, so the pending approval shows what it would book over.
+ */
+export type BookingActionResult =
+  | { ok: true; booking: StoredBooking; busy?: BookingBusy }
+  | { ok: false; reason: string; busy?: BookingBusy; booking?: StoredBooking };
+
+/** Said to the operator when the receptionist's own calendar is busy at the time (S21-03). */
+export const BUSY_ON_CALENDAR =
+  "That time is busy on the receptionist's own calendar (see busy). The request is held: book over it with --over-busy (over_busy), or choose another time.";
+
+/** Said to the operator when Cal.com or Calendly refuse the time (S21-03). */
+export const PROVIDER_REFUSED =
+  'The booking provider refused the time (its reason is under busy). It cannot be booked over there; choose another time.';
+
+/** Said when booking over is asked of a calendar that decides what is free itself (S21-03). */
+export const CANNOT_BOOK_OVER =
+  'This calendar cannot book over a busy time: the booking provider decides what is free. Choose another time.';
+
+/** Said when booking over is asked for a caller's request (S21-03, G9). */
+export const ONLY_OPERATOR_OVER =
+  "Only a meeting you created can be booked over a busy time; a caller's request cannot.";
+
+/** How the operator asked to treat a busy time (S21-03). */
+export interface BusyOptions {
+  /** Book over a busy time where the calendar allows it; only the operator on the CLI or operator API. */
+  overBusy?: boolean;
+}
 
 const LOOK_FIRST =
   'It is not known whether the booking provider made this booking. Look in the calendar there; a minute after the attempt you can refuse the request here to clear it.';
@@ -36,7 +72,7 @@ export interface NewMeeting {
 }
 
 /** What `create` may do: `book` books straight away; MCP callers always get `hold`. */
-export interface CreateOptions {
+export interface CreateOptions extends BusyOptions {
   mode: CreateMode;
 }
 
@@ -58,7 +94,7 @@ export const RESCHEDULE_BY_LINK =
 export interface BookingService {
   list(limit?: number): Promise<StoredBooking[]>;
   /** `email` is the caller's address when the request has none, or a better one. */
-  approve(id: string, email?: string, signal?: AbortSignal): Promise<BookingActionResult>;
+  approve(id: string, email?: string, signal?: AbortSignal, busy?: BusyOptions): Promise<BookingActionResult>;
   refuse(id: string): Promise<BookingActionResult>;
   cancel(id: string, signal?: AbortSignal): Promise<BookingActionResult>;
   /** Holds a meeting for approval, or books it at once when `mode` is `book`. */
@@ -83,11 +119,22 @@ export function createBookingService(
       return store.list(limit);
     },
 
-    async approve(id: string, email?: string, signal = AbortSignal.timeout(10_000)): Promise<BookingActionResult> {
+    async approve(
+      id: string,
+      email?: string,
+      signal = AbortSignal.timeout(10_000),
+      busy?: BusyOptions,
+    ): Promise<BookingActionResult> {
       if (!adapter) return { ok: false, reason: 'No booking adapter is configured.' };
       await expire();
       const held = await store.get(id);
       if (held?.state === 'expired') return { ok: false, reason: EXPIRED };
+      // Without `busy` (a caller's own booking through the session) a busy time stays a plain refusal.
+      const onBusy = busy === undefined ? 'refuse' : busy.overBusy ? 'book' : 'explain';
+      if (onBusy === 'book' && held !== undefined) {
+        if (held.origin !== 'operator' || held.move) return { ok: false, reason: ONLY_OPERATOR_OVER };
+        if (!adapter.bookOverBusy) return { ok: false, reason: CANNOT_BOOK_OVER };
+      }
       if (held?.move) {
         if (
           held.state !== 'requested' ||
@@ -154,6 +201,7 @@ export function createBookingService(
             ...(existing.guests.length > 0 ? { guests: existing.guests } : {}),
             meetingLink: existing.meetingLink ?? settings.meet_link,
             reference: existing.id,
+            ...(onBusy === 'refuse' ? {} : { onBusy }),
           },
           signal,
         );
@@ -163,6 +211,15 @@ export function createBookingService(
       } catch (error) {
         if (mayBeBooked(error)) return { ok: false, reason: LOOK_FIRST };
         await store.releaseBookingClaim(id);
+        if (onBusy !== 'refuse' && error instanceof BookingBusyError) {
+          const still = await store.get(id);
+          return {
+            ok: false,
+            reason: adapter.bookOverBusy ? BUSY_ON_CALENDAR : PROVIDER_REFUSED,
+            busy: error.busy,
+            ...(still ? { booking: still } : {}),
+          };
+        }
         return { ok: false, reason: (error as BookingError).message };
       }
     },
@@ -221,8 +278,21 @@ export function createBookingService(
         origin: 'operator',
         ...(intakeCall ? { intakeCall } : {}),
       });
-      if (options.mode !== 'book') return { ok: true, booking: held };
-      return service.approve(held.id, undefined, signal);
+      const busyOptions: BusyOptions = options.overBusy ? { overBusy: true } : {};
+      if (options.mode === 'book') return service.approve(held.id, undefined, signal, busyOptions);
+      // Held, but asked to book over (MCP, or create mode hold): the pending request shows what blocks it.
+      if (options.overBusy && adapter?.busyAt) {
+        try {
+          const busy = await adapter.busyAt(
+            { start: held.slotStart, ...(held.slotEnd ? { end: held.slotEnd } : {}) },
+            signal,
+          );
+          if (busy) return { ok: true, booking: held, busy };
+        } catch {
+          // The request is held either way; what blocks it is read again when it is approved.
+        }
+      }
+      return { ok: true, booking: held };
     },
 
     async reschedule(id, to, signal = AbortSignal.timeout(10_000)) {

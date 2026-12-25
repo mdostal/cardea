@@ -12,8 +12,13 @@ export {
   type BookingActionResult,
   type BookingRescheduleResult,
   type BookingService,
+  BUSY_ON_CALENDAR,
+  type BusyOptions,
+  CANNOT_BOOK_OVER,
   createBookingService,
   type NewMeeting,
+  ONLY_OPERATOR_OVER,
+  PROVIDER_REFUSED,
   RESCHEDULE_BY_LINK,
 } from './service.js';
 export {

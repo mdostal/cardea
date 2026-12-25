@@ -99,12 +99,18 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
         );
       });
     },
-    approve: (home, slug, id, email) => withService(home, slug, (svc) => svc.approve(id, email)),
+    approve: (home, slug, id, email, busy) =>
+      withService(home, slug, (svc) => svc.approve(id, email, undefined, busy ?? {})),
     refuse: (home, slug, id) => withService(home, slug, (svc) => svc.refuse(id)),
     cancel: (home, slug, id) => withService(home, slug, (svc) => svc.cancel(id)),
     // MCP only ever holds: `holdOnly` overrides the receptionist's `booking.create_mode`.
     create: (home, slug, meeting, opts) =>
-      withService(home, slug, (svc, mode) => svc.create(meeting, { mode: opts?.holdOnly ? 'hold' : mode })),
+      withService(home, slug, (svc, mode) =>
+        svc.create(meeting, {
+          mode: opts?.holdOnly ? 'hold' : mode,
+          ...(opts?.overBusy ? { overBusy: true } : {}),
+        }),
+      ),
     reschedule: (home, slug, id, to) => withService(home, slug, (svc) => svc.reschedule(id, to)),
   };
 }
