@@ -460,6 +460,20 @@ export interface MeetingRow {
   organiser?: string | null;
 }
 
+/**
+ * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]` and
+ * `notes[<i>].note`.
+ */
+export interface ScreenShow {
+  meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
+  purpose_from: 'title' | 'none';
+  purpose?: string | null;
+  /** False when the server runs no meetings: `people` is then null and `notes` empty. */
+  live: boolean;
+  people: { names?: string[]; count: number; recorders: number; complete: boolean; at: string } | null;
+  notes: { id: string; kind: string; note?: string | null; at: string }[];
+}
+
 /** `meetings.show`: one meeting with its history; its way in is masked. */
 export interface MeetingRecord extends MeetingRow {
   link: string | null;
@@ -1497,6 +1511,8 @@ export interface Operations {
     input: MeetingRef;
     output: { id: string; companion: CompanionSwitch; source: CompanionSource };
   };
+  // The call screen's one read (s24-screen-shell); the purpose, the names and the notes are under `untrusted`.
+  'screen.show': { input: MeetingRef; output: ScreenShow };
   // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
   'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
   'meetings.companion.slack.set': {
