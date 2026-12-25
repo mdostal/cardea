@@ -146,7 +146,7 @@ describe('S18.13: the spend limit', () => {
   });
 });
 
-describe('PANT-3493: the internal role overrides the limits for itself', () => {
+describe('S18.13a (PANT-3493): the internal role overrides the limits for itself', () => {
   it("keeps at most the role's 2 notes while the meeting receptionist's value stays 5", async () => {
     const receptionist = meetingsOf(withCompanion({})).companion;
     const role = meetingsOf(withCompanion({ role_max_notes: 2 })).companion;
