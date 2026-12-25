@@ -316,6 +316,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0017_character_library.sql',
       '0020_setup_chats.sql',
       '0021_daily_brief.sql',
+      '0022_assistant_faces.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
