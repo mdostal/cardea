@@ -8,9 +8,8 @@ import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/recor
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
-import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
-import { maySeeSensitive, type Operation, type OperationContext, type StoredCall } from '../types.js';
+import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { slugField } from './fields.js';
 import { callerText, limitField, recordIdField, summaryText } from './records.js';
 
@@ -315,29 +314,19 @@ const notesOutput = z.strictObject({
 });
 
 /** The own notes of the meeting a call was held in, for the call record. */
-async function ownNotesOf(ctx: OperationContext, slug: Slug, call: StoredCall | undefined) {
-  if (!call?.meetingId) return {};
-  // Loaded here, not at the top: the operator UI's contract tests import this module's schemas in a browser setting.
-  const [{ openReceptionistFile }, { createScreenNoteStore }] = await Promise.all([
-    import('../../store/receptionist-store.js'),
-    import('../../screen/notes.js'),
-  ]);
-  const file = await openReceptionistFile(ctx.home, slug);
-  try {
-    const notes = await createScreenNoteStore(file.store).list(call.meetingId);
-    if (notes.length === 0) return {};
-    return {
-      own_notes: notes.map((note) => ({
-        id: note.id,
-        text: note.text,
-        pinned: note.pinned,
-        created_at: note.createdAt,
-        edited_at: note.editedAt,
-      })),
-    };
-  } finally {
-    await file.close();
-  }
+async function ownNotesOf(records: CallRecordsAccess, call: StoredCall | undefined) {
+  if (!call?.meetingId || !records.ownNotes) return {};
+  const notes = await records.ownNotes(call.meetingId);
+  if (notes.length === 0) return {};
+  return {
+    own_notes: notes.map((note) => ({
+      id: note.id,
+      text: note.text,
+      pinned: note.pinned,
+      created_at: note.createdAt,
+      edited_at: note.editedAt,
+    })),
+  };
 }
 
 export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutput> = {
@@ -363,9 +352,9 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
     const call = (await records.getCall(id))?.call;
     if (!row) {
       if (!call) throw new OperationError('No such call for this receptionist.');
-      return { state: 'unavailable', ...(await ownNotesOf(ctx, slug, call)) };
+      return { state: 'unavailable', ...(await ownNotesOf(records, call)) };
     }
-    const own = await ownNotesOf(ctx, slug, call);
+    const own = await ownNotesOf(records, call);
     if (row.state !== 'written' || !row.result)
       return { state: row.state === 'written' ? 'failed' : row.state, ...own };
     const notes = JSON.parse(row.result) as CallNotes;
