@@ -100,7 +100,10 @@ export function createSlackConnection(config: SlackConnectionConfig): SlackTrans
     },
 
     async conversationInfo(channel) {
-      const found = (await webClient.conversations.info({ channel })).channel;
+      // A direct message names its other person in `user`, which the client's type leaves out.
+      const found = (await webClient.conversations.info({ channel })).channel as
+        | (NonNullable<Awaited<ReturnType<typeof webClient.conversations.info>>['channel']> & { user?: unknown })
+        | undefined;
       return {
         isIm: found?.is_im === true,
         isMpim: found?.is_mpim === true,
