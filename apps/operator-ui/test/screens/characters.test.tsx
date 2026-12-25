@@ -210,14 +210,15 @@ it('PANT-3429 chooses how each wearer is drawn, with a face the character has no
     { face: '3d' as const, available: false, reason: 'the character has no 3D model' },
   ];
   const base = handlers();
-  const listed = base['assistants.list'] as () => { data: OperationOutput<'assistants.list'> };
+  type Listed = { kind: 'done'; data: OperationOutput<'assistants.list'>; untrusted: Untrusted };
+  const listed = base['assistants.list'] as unknown as () => Listed;
   const { client, calls } = createFakeClient({
     ...base,
-    'assistants.list': () => {
+    'assistants.list': (() => {
       const result = listed();
       result.data.assistants[0] = { ...result.data.assistants[0], face: 'picture', faces: faces(true) } as never;
       return result;
-    },
+    }) as Handlers['assistants.list'],
     'assistants.face': ({ assistant, face }) => ({ slug: assistant, face, face_drawn: face, faces: faces(true) }),
   });
   renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
