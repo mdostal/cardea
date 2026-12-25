@@ -12,7 +12,13 @@ import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
 import { buildWizardPlan, type PlanField } from '../../src/wizard/plan.js';
-import { KEYS_SECTION_TITLE, presetOf, reviewText } from '../../src/wizard/steps/core.js';
+import {
+  CONNECT_SECTION_TITLE,
+  CREATE_SECTION_TITLE,
+  KEYS_SECTION_TITLE,
+  presetOf,
+  reviewText,
+} from '../../src/wizard/steps/core.js';
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -95,12 +101,9 @@ describe('the review as short decision cards', () => {
 
     expect(reviewText(cards).join('\n')).not.toMatch(/terminal|cardea settings/i);
     expect(text).toContain('cardea settings wizard');
-    for (const card of cards.filter(
-      (one) =>
-        one.title !== KEYS_SECTION_TITLE &&
-        one.title !== 'How it is built' &&
-        !one.lines[0]?.startsWith('Skipped for now.'),
-    )) {
+    // The keys, the stack, what Create does and what to connect next have the browser's own words (PANT-3458).
+    const browserOnly = new Set([KEYS_SECTION_TITLE, 'How it is built', CREATE_SECTION_TITLE, CONNECT_SECTION_TITLE]);
+    for (const card of cards.filter((one) => !browserOnly.has(one.title))) {
       expect(text).toContain(card.lines.join('\n'));
     }
     expect(new Set(cards.map((card) => card.title)).size).toBe(cards.length);
