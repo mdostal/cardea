@@ -72,6 +72,7 @@ export {
   type ConversationMemory,
   createConversation,
   DEFAULT_MODEL_TIMEOUT_MS,
+  type EarlyAsk,
   type ExchangedLine,
   MEMORY_PART_MAX_CHARS,
   REMEMBERED_MAX_CHARS,

@@ -88,6 +88,7 @@ import {
   bookingOf,
   brainOf,
   chattinessSettingOf,
+  earlyAnswerOf,
   elevationOf,
   handoverWaitSecondsOf,
   mentionFirstOf,
@@ -976,6 +977,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
           ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
           mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
+          earlyAnswer: async () => earlyAnswerOf(await deps.settings.document(store)),
           recall: {
             memory,
             vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },

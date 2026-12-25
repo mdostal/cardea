@@ -232,6 +232,10 @@ function steered(
     outcome: () => (phase === 'model' ? inner.outcome() : phase === 'message' ? message?.outcome() : undefined),
     noteInterrupted: (heardText) => current().noteInterrupted?.(heardText),
     noteActivity: () => current().noteActivity?.(),
+    // Only while a model answers: a device asked or holding the call decides nothing early.
+    anticipate: (turn) => {
+      if (phase === 'model' || phase === 'message') current().anticipate?.(turn);
+    },
     noteExchange: (line) => current().noteExchange?.(line),
     finish(how) {
       finished ??= (async () => {

@@ -16,6 +16,8 @@ import {
   type ContentPart,
   type ConversationLimits,
   type ConversationMonitor,
+  createEarlyModel,
+  type EarlyAsk,
   type ExchangedLine,
   type LlmAdapter,
   LlmError,
@@ -128,6 +130,11 @@ export interface ConversationHostDeps {
   receptionistType?(): Promise<ReceptionistTypeId>;
   /** `memory.mention_first` as stored now: whether it may speak of an earlier conversation first. Absent: it waits. */
   mentionFirst?(): Promise<boolean>;
+  /**
+   * `speech.early_answer` as stored now (PANT-3435): whether a turn may start the model on the words heard
+   * so far while the end of the turn is still being decided. Absent, or failing: off. Never on a Live session.
+   */
+  earlyAnswer?(): Promise<boolean>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   /** Receptionist id, used to filter install memory when `callers.shared_memory` is off. */
@@ -414,7 +421,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
       const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
-      const model = await deps.llm();
+      // The early model call (PANT-3435) sits closest to the model, so every wrapper above it sees only the
+      // answer the turn takes: a dropped early answer never reaches the seller state or the recording.
+      const earlyAnswer = deps.realtime === undefined && (await deps.earlyAnswer?.().catch(() => false)) === true;
+      const turnModel = await deps.llm();
+      const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
       const llm =
         config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
@@ -437,25 +448,33 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // The facts as the engine last reported them, read by the desk notice of the same turn: the engine asks
       // for the progress notice before it asks for the context.
       let progressFacts: Readonly<Record<string, unknown>> = {};
+      // The same, as an early model call last saw them (PANT-3435); an early call moves nothing the turn reads.
+      let earlyFacts: Readonly<Record<string, unknown>> = {};
       let nextNotice: string | undefined;
       let nextData: string | undefined;
-      const combinedContextHook = async (turn: Turn): Promise<readonly ContentPart[]> => {
+      const combinedContextHook = async (turn: Turn, early?: EarlyAsk): Promise<readonly ContentPart[]> => {
         const parts: ContentPart[] = [];
         if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
         if (nextData !== undefined) parts.push({ type: 'text', text: nextData, origin: 'memory' });
-        nextData = undefined;
-        nextNotice = undefined;
+        // An early call reads the notice; only the turn's own call takes it.
+        if (early === undefined) {
+          nextData = undefined;
+          nextNotice = undefined;
+        }
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
         if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
-          const left = asked.askable(progressFacts, partyText(turn));
+          const left = asked.askable(early === undefined ? progressFacts : earlyFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
         }
         if (contextHook) parts.push(...(await contextHook(turn)));
         if (bookingSession) {
-          // A lookup that answers within a moment is in this reply, not the next one (PANT-3418).
-          await bookingSession.settle(BOOKING_LOOKUP_WAIT_MS);
-          bookingSession.heard(partyText(turn));
+          // A lookup that answers within a moment is in this reply, not the next one (PANT-3418). An early call
+          // neither waits nor tells the booking what was heard: the answer it gets is dropped if that changes.
+          if (early === undefined) {
+            await bookingSession.settle(BOOKING_LOOKUP_WAIT_MS);
+            bookingSession.heard(partyText(turn));
+          }
           parts.push(...bookingSession.contextParts());
         }
         parts.push(...policyParts);
@@ -552,14 +571,16 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               reachable([...Object.values(message), ...Object.values(state.facts)])
                 ? undefined
                 : ASK_FOR_CONTACT,
-            progressNotice: (state, party) => {
-              progressFacts = state.facts;
+            progressNotice: (state, party, early) => {
+              if (early === undefined) progressFacts = state.facts;
+              else earlyFacts = state.facts;
               const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
               const progress = policy.progressNotice(state.facts, known);
               return turn === undefined ? progress : `${progress} ${turn}`;
             },
             shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
             context: combinedContextHook,
+            ...(earlyAnswer ? { early: true } : {}),
             ...(recall === undefined ? {} : { rememberedContext: recall }),
             ...(brain === undefined ? {} : { brain }),
             monitor,
@@ -652,6 +673,16 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             }
           : {}),
         noteActivity: () => live.noteActivity?.(),
+        // Only words that hold no passphrase, keyed pairing code or start of either go to the model early (PANT-3435).
+        ...(earlyAnswer && live.anticipate !== undefined
+          ? {
+              anticipate: (turn: Turn) => {
+                if (pairing?.mask(turn) !== undefined) return;
+                if (elevation !== undefined && !elevation.mayAnticipate(turn)) return;
+                live.anticipate?.(turn);
+              },
+            }
+          : {}),
         // A line nobody answers here: an operator's takeover, or a message only observed (PANT-2937).
         noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),
