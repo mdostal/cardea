@@ -644,7 +644,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   noteSlack?(
     home: HomePath,
-    slug: Slug,
+    slug: string,
   ): Promise<import('../adapters/channel/chat-sdk/types.js').SlackTransport | undefined>;
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
