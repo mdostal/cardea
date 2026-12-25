@@ -20,13 +20,14 @@ import {
 } from '@cardea/conversation';
 import type { ContentPart } from '@cardea/conversation';
 import { z } from 'zod';
+import type { ConversationEventBus } from '../../events/bus.js';
 import type {
   CompanionDrop,
   CompanionNoteKind,
   CompanionSourceKind,
   CompanionStepStop,
 } from '../../events/types.js';
-import { COMPANION_NOTE_KINDS } from '../../events/types.js';
+import { COMPANION_NOTE_KINDS, untrustedText } from '../../events/types.js';
 import { plain } from '../behaviour/text.js';
 
 /** Notes kept per call: plan section 7 default 5, range 0 (off) to 12. */
@@ -371,6 +372,45 @@ export function createInsideStep(cfg: NoticeConfig): InsideStep {
     },
     get stopped() {
       return stopped;
+    },
+  };
+}
+
+/**
+ * The step's hooks as events on the operator's stream: `companion.note` for a kept note (the note and its quoted
+ * sources as untrusted text of the origin `companion_note`), `companion.state` for a drop and for the stop. A
+ * publish that fails changes nothing for the call.
+ */
+export function noticeEvents(
+  bus: Pick<ConversationEventBus, 'publishCompanion'>,
+  scopeId: string,
+  meetingId: string,
+): Pick<NoticeConfig, 'onNote' | 'onDrop' | 'onStop'> {
+  const publish = (event: Parameters<ConversationEventBus['publishCompanion']>[0]) => {
+    try {
+      bus.publishCompanion(event);
+    } catch {
+      // An invalid event is counted by the bus; the step goes on.
+    }
+  };
+  const base = { scopeId, meetingId, audience: 'operator_only' as const };
+  return {
+    onNote(note) {
+      publish({
+        ...base,
+        type: 'companion.note',
+        data: { noteId: note.id, kind: note.kind, sources: note.sources.map((s) => ({ kind: s.kind, ref: s.ref })) },
+        untrusted: {
+          note: untrustedText(note.text, 'companion_note'),
+          quote: untrustedText(note.sources.map((s) => `[${s.ref}] ${s.text}`).join('\n'), 'companion_note'),
+        },
+      });
+    },
+    onDrop(kind, reason) {
+      publish({ ...base, type: 'companion.state', data: { step: 'dropped', reason, kind } });
+    },
+    onStop(reason, notes, spentCents) {
+      publish({ ...base, type: 'companion.state', data: { step: 'stopped', reason, notes, spentCents } });
     },
   };
 }

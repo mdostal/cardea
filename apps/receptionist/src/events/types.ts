@@ -813,7 +813,8 @@ export const CompanionNoteEventSchema = z.strictObject({
       .min(1)
       .max(6),
   }),
-  untrusted: untrusted({ note: untrustedSchema('companion_note') }),
+  /** The note, and the source lines it names, quoted. */
+  untrusted: untrusted({ note: untrustedSchema('companion_note'), quote: untrustedSchema('companion_note') }),
 });
 export type CompanionNoteEvent = z.infer<typeof CompanionNoteEventSchema>;
 
