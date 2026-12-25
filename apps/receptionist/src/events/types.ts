@@ -941,6 +941,16 @@ export type ScreenStopCause = (typeof SCREEN_STOP_CAUSES)[number];
 export const SCREEN_HEARING = ['sitting_in', 'hosting', 'capture'] as const;
 export type ScreenHearing = (typeof SCREEN_HEARING)[number];
 
+/** What a screen step wrote and code dropped (s24-points): a quick point, an agreed/open item, a candidate. */
+export const SCREEN_DROPPED = ['point', 'item', 'candidate'] as const;
+export type ScreenDropped = (typeof SCREEN_DROPPED)[number];
+/**
+ * Why code dropped it: it names no line it was given (`none`), repeats an earlier one (`repeat`), is a candidate
+ * that is not a word or a host of a line (`not_heard`), or its lines were over 120 seconds old (`stale`).
+ */
+export const SCREEN_DROP_REASONS = ['none', 'repeat', 'not_heard', 'stale'] as const;
+export type ScreenDropReason = (typeof SCREEN_DROP_REASONS)[number];
+
 /**
  * Whether one step of the call screen may run in a meeting, and why not (s24-listening-gate). To the operator's
  * stream only, like `companion.state`. `beforeSeq` is the `seq` of the stop: the ask step may still read lines
@@ -961,6 +971,11 @@ export const ScreenStateEventSchema = z.strictObject({
     cause: z.enum(SCREEN_STOP_CAUSES).optional(),
     beforeSeq: z.number().int().positive().optional(),
     spentCents: count().max(100_000).optional(),
+    /** The screen's spend limit for the call, with `spentCents` (s24-points). */
+    limitCents: count().max(100_000).optional(),
+    /** What a step wrote and code dropped, with why (s24-points); the step goes on running. */
+    dropped: z.enum(SCREEN_DROPPED).optional(),
+    dropReason: z.enum(SCREEN_DROP_REASONS).optional(),
   }),
 });
 export type ScreenStateEvent = z.infer<typeof ScreenStateEventSchema>;
