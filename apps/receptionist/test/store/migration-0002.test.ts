@@ -142,6 +142,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0063',
       '0064',
       '0065',
+      '0066',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -327,6 +328,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0023_value_policy.sql',
       '0024_value_feedback.sql',
       '0025_value_suggestions.sql',
+      '0026_value_autonomy.sql',
       '0026_value_autonomy.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
