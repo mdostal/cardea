@@ -8,6 +8,7 @@ proof:
 - apps/receptionist/test/adapters/livekit/local-speech.test.ts
 - apps/receptionist/test/adapters/livekit/descriptor.test.ts
 - apps/receptionist/test/settings/wizard-stack-manual.test.ts
+- apps/operator-ui/test/screens/talk.test.tsx
 - apps/receptionist/test/e2e/new-operator.ts
 complexity: medium
 methodology: bdd
