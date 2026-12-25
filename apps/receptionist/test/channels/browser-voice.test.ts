@@ -11,9 +11,16 @@ const SECOND = Buffer.alloc(48_000, 1);
 
 function rig(speech?: Partial<BrowserVoiceOptions['speech']>) {
   const time = fakeClock();
-  const ears: { final(text: string): void; failed(): void; heard?(): void; pushed: number; closed: boolean }[] = [];
-  const listening: StreamingStt = (final, failed, heard) => {
-    const ear = { final, failed, ...(heard ? { heard } : {}), pushed: 0, closed: false };
+  const ears: {
+    final(text: string): void;
+    failed(): void;
+    heard?(): void;
+    quiet?(words: string): void;
+    pushed: number;
+    closed: boolean;
+  }[] = [];
+  const listening: StreamingStt = (final, failed, heard, quiet) => {
+    const ear = { final, failed, ...(heard ? { heard } : {}), ...(quiet ? { quiet } : {}), pushed: 0, closed: false };
     ears.push(ear);
     return {
       push: (samples) => {
@@ -97,6 +104,17 @@ it('hears the operator at the listener’s rate, and a word from them stops what
   ]);
   // Nothing is being said now, so the whole turn is no interruption.
   expect(r.frames.at(-1)?.voicePrompt).toBe('Stop, please.');
+});
+
+it('tells the words so far when the operator goes quiet, and the whole turn after (PANT-3435)', async () => {
+  const r = rig();
+  r.ears[0]?.quiet?.('Is Ada');
+  r.ears[0]?.quiet?.('   ');
+  r.ears[0]?.final('Is Ada in?');
+  expect(r.frames.filter((f) => f.type === 'prompt').map((f) => [f.type, f.voicePrompt, f.last, f.quiet])).toEqual([
+    ['prompt', 'Is Ada', false, true],
+    ['prompt', 'Is Ada in?', true, undefined],
+  ]);
 });
 
 it('a closing line is heard to its end before the page is told', async () => {

@@ -673,7 +673,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             }
           : {}),
         noteActivity: () => live.noteActivity?.(),
-        // Only words that hold no passphrase, keyed pairing code or start of either go to the model early (PANT-3435).
+        // Only words that hold no passphrase or start of one go to the model early (PANT-3435); a keyed pairing code
+        // is never text, and the engine starts nothing early on a keyed turn, but it is refused here as well.
         ...(earlyAnswer && live.anticipate !== undefined
           ? {
               anticipate: (turn: Turn) => {
