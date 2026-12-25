@@ -146,6 +146,8 @@ import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createUpdateServices } from '../update/services.js';
+import { localShell } from '../where/host.js';
+import { selfRestart } from '../where/self-restart.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';
@@ -380,6 +382,14 @@ export function instanceServices(
     env,
     onSignInUrl: (url) => process.stderr.write(`Sign in to Tailscale at ${url}\n`),
   });
+  const setup = createSetupServices({
+    registry: mechanism.registry,
+    open: mechanism.open,
+    phone,
+    where,
+    operatorAddress,
+    mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+  });
   return {
     ...coreServices,
     // Setting up by chat (PANT-3394): what lasts of it is in the registry, so any process of this home can hold it.
@@ -390,14 +400,7 @@ export function instanceServices(
     }),
     receptionistStatus,
     rotateOperatorToken,
-    ...createSetupServices({
-      registry: mechanism.registry,
-      open: mechanism.open,
-      phone,
-      where,
-      operatorAddress,
-      mnemosyneSpaces: () => mnemosyneSpacesHere(env),
-    }),
+    ...setup,
     where,
     update,
     operatorAddress,
@@ -422,6 +425,14 @@ export function instanceServices(
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
+    },
+    phoneLine: {
+      choose: (home, request) => setup.settingsWizard(home, request),
+      asked: (home, slug) => phone.asked(home, slug),
+      look: (home, slug, query) => phone.look(home, slug, query),
+      line: (home, slug) => phone.line(home, slug),
+      finish: (home, slug, by, intent) => phone.finish(home, slug, by, intent),
+      ...selfRestart(localShell(env)),
     },
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),

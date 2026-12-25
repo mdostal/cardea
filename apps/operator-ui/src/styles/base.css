@@ -2157,6 +2157,20 @@ textarea.field {
   width: 100%;
 }
 
+.phone-look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.phone-buy {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+}
+
 /* The screens of one menu entry, as tabs above the screen (PANT-3419). On a phone they scroll sideways. */
 .section-tabs ul {
   display: flex;
@@ -2977,6 +2991,42 @@ h1 + .btn,
   padding: 2px 0;
   border: 0;
   background: none;
+}
+
+/* Calendar bookings: the guest's fields read as the same rows (PANT-3434) */
+.booking-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.booking-fields .untrusted {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+
+.booking-fields .untrusted .tag {
+  margin-bottom: 0;
+}
+
+/* a booking with nothing left to do (started, cancelled) leaves no empty action row */
+.booking-fields ~ .meeting-actions:empty {
+  display: none;
+}
+
+/* the New meeting button keeps its distance from the first booking's rule */
+.bookings-new {
+  margin-bottom: var(--space-4);
+}
+
+[data-video-link] a {
+  overflow-wrap: anywhere;
 }
 
 .message-fields .untrusted:first-of-type {

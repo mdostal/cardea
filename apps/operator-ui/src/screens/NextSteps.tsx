@@ -7,7 +7,7 @@ import { type Connections, useConnections } from '../app/connections';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { CheckIcon } from '../components/icons';
-import { reconfigurePath, SETTINGS_PATH } from './Settings';
+import { PHONE_PATH, reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const NEXT_STEPS_KEY = 'cardea.ui.next-steps';
 
@@ -19,7 +19,7 @@ interface Step {
   href: string;
 }
 
-function stepsOf(connections: Connections, talked: boolean): Step[] {
+function stepsOf(connections: Connections, talked: boolean, phone: boolean): Step[] {
   return [
     {
       done: talked,
@@ -36,11 +36,11 @@ function stepsOf(connections: Connections, talked: boolean): Step[] {
       href: reconfigurePath('booking'),
     },
     {
-      done: connections.has('channel'),
+      done: phone,
       title: 'Give it a phone line',
-      about: 'Buy a number or use one you have, without leaving this page.',
+      about: 'Buy a number or use one you have.',
       action: 'Set up',
-      href: reconfigurePath('channel'),
+      href: PHONE_PATH,
     },
     {
       done: connections.answering,
@@ -76,12 +76,30 @@ function useTalked(slug: string): boolean | null {
   return talked;
 }
 
+/** Whether calls reach it. Where the phone page is not open to this session, a connected line counts. */
+function usePhoneReady(slug: string): boolean | null {
+  const { person } = useServices();
+  const [ready, setReady] = useState<boolean | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    person.phoneLine(slug).then(
+      (line) => live && setReady(line.ready || line.inside),
+      () => live && setReady(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [person, slug]);
+  return ready ?? null;
+}
+
 export function NextSteps({ slug }: { slug: string }) {
   const connections = useConnections(slug);
   const talked = useTalked(slug);
+  const phone = usePhoneReady(slug);
   const [hidden, setHidden] = useState(false);
   if (!connections || talked === null || hidden || putAway(slug)) return null;
-  const steps = stepsOf(connections, talked);
+  const steps = stepsOf(connections, talked, phone ?? connections.has('channel'));
   const left = steps.filter((step) => !step.done).length;
   if (left === 0) return null;
   const next = steps.findIndex((step) => !step.done);

@@ -10,6 +10,46 @@ export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 export const KEY_ROUTE = '/api/v1/ui/key';
+export const PHONE_ROUTE = '/api/v1/ui/phone';
+
+/** A phone company this page can connect, with the keys it asks for. */
+export interface PhoneCompany {
+  id: string;
+  title: string;
+  about: string;
+  /** What the company usually charges, in the server's words; null when it is not known. */
+  cost: string | null;
+  keys: KeyField[];
+}
+
+/** How one receptionist's phone line stands (PANT-3453). */
+export interface PhoneLine {
+  /** It works for the team only, so it gets no phone number. */
+  inside: boolean;
+  company: string | null;
+  connected: boolean;
+  number: string | null;
+  ready: boolean;
+  restart_needed: boolean;
+  can_restart: boolean;
+  problem: string | null;
+  companies: PhoneCompany[];
+}
+
+export interface PhoneOffer {
+  number: string;
+  place: string | null;
+  price: { amount: string; currency: string } | null;
+}
+
+/** The numbers a person picks from. Names of places come from the phone company and are shown as text. */
+export interface PhoneNumbers {
+  account: string;
+  trial: boolean;
+  owned: string[];
+  offers: PhoneOffer[];
+  prices_on_request: boolean;
+}
 
 /** One key an adapter takes (PANT-3412): what it is in one sentence and where to get it, from the adapter. */
 export interface KeyField {
@@ -96,6 +136,17 @@ export interface PersonClient {
   /** Asks Flayr for a link code; Cardea polls Flayr and stores the key itself. */
   startFlayrLink(): Promise<FlayrLinkStarted>;
   flayrLinkState(id: string): Promise<FlayrLinkState>;
+  phoneLine(receptionist: string): Promise<PhoneLine>;
+  /** Checks the company's keys and connects it. Buys nothing. */
+  connectPhone(receptionist: string, company: string, keys: Record<string, string>): Promise<PhoneLine>;
+  /** The numbers the account has and the ones on offer. Buys nothing. */
+  phoneNumbers(receptionist: string, look: { country?: string; area_code?: string }): Promise<PhoneNumbers>;
+  /** Takes a number the account already has. */
+  takePhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
+  /** Buys exactly this number: the phone company charges for it each month. */
+  buyPhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
+  /** Restarts Cardea; false when it must be restarted by hand. */
+  restart(receptionist: string): Promise<boolean>;
   /** The keys a receptionist's carrier, calendar, joiner or channel takes. */
   adapterKeys(receptionist: string, adapter: string): Promise<AdapterKeys>;
   /** Checks the keys with the provider where it can, then stores them; nothing is stored when one is wrong. */
@@ -165,6 +216,13 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     giveModel: (given) => post(MODEL_ROUTE, given),
     startFlayrLink: () => post<FlayrLinkStarted>(FLAYR_ROUTE, {}),
     flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
+    phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
+    connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
+    phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),
+    takePhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, use: number }),
+    buyPhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, buy: number }),
+    restart: async (receptionist) =>
+      (await post<{ restarting: boolean }>(PHONE_ROUTE, { receptionist, restart: true })).restarting,
     adapterKeys: (receptionist, adapter) => post<AdapterKeys>(KEY_ROUTE, { receptionist, adapter }),
     giveKeys: (receptionist, adapter, keys) => post(KEY_ROUTE, { receptionist, adapter, keys }),
   };

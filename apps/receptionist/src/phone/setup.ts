@@ -14,7 +14,7 @@ import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber } from './bind.js';
 import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
-import { readPhoneSetup, writePhoneSetup } from './setup-state.js';
+import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
 export interface PhoneSetupCore {
@@ -54,6 +54,10 @@ export interface PhoneSetup {
   bind(home: HomePath, slug: Slug): Promise<NumberBound>;
   /** The receptionist's own number and numbers adapter id, as far as they are set up. */
   line(home: HomePath, slug: Slug): Promise<{ adapterId?: string; e164?: string }>;
+  /** What was asked for and how it stands, as the last setup run kept it. */
+  asked(home: HomePath, slug: Slug): Promise<PhoneSetupState | undefined>;
+  /** The carrier account, the numbers it owns and, with a query, the numbers on offer. Read-only at the carrier. */
+  look(home: HomePath, slug: Slug, query?: NumberSearch): Promise<PhoneLook>;
   /** Whether the receptionist's carrier account owns `e164`. */
   carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
 }
@@ -63,6 +67,16 @@ export interface NumberSearch {
   areaCode?: string;
   contains?: string;
   limit: number;
+}
+
+/** What a person picks a number from (PANT-3453). */
+export interface PhoneLook {
+  account: string;
+  trial: boolean;
+  owned: string[];
+  offers: NumberOffer[];
+  /** The carrier publishes no prices, so an offer without one is not a free number. */
+  pricesOnRequest: boolean;
 }
 
 /** `kept`: the receptionist already had this number; `owned`: the account had it; `bought`: purchased now. */
@@ -189,6 +203,29 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     },
     async carrierOwns(home, slug, e164) {
       return withNumbers(home, slug, async ({ numbers }) => (await numbers.list()).some((n) => n.e164 === e164));
+    },
+    async asked(home, slug) {
+      const system = await openSystemStore(home);
+      const stores = new ReceptionistStores(home, system);
+      try {
+        return await readPhoneSetup(await stores.get(slug));
+      } finally {
+        await stores.closeAll();
+        await system.close();
+      }
+    },
+    async look(home, slug, query) {
+      return withNumbers(home, slug, async ({ numbers }) => {
+        const account = await numbers.connect();
+        const owned = (await numbers.list()).map((number) => number.e164);
+        return {
+          account: account.accountLabel,
+          trial: account.trial,
+          owned,
+          offers: query === undefined ? [] : await numbers.search(query),
+          pricesOnRequest: numbers.pricesOnRequest === true,
+        };
+      });
     },
     async defer(home, slug, intent, reason) {
       const system = await openSystemStore(home);
