@@ -123,6 +123,7 @@ export interface FlayrLinkStarted {
 export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'failed';
 
 export interface FollowUpOffer {
+  host?: string;
   available: boolean;
   times?: string[];
   booked?: boolean;

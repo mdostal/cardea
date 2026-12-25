@@ -28,7 +28,7 @@ const HEAD = {
 };
 const said = (text: string) => ({ text, source: 'party' as const, truncated: false });
 
-function open(more: Handlers) {
+function open(more: Handlers, person: Parameters<typeof fakeServices>[0] = {}) {
   const { client, calls } = createFakeClient({
     'setup.talk.start': () => READY,
     'talk.voice': () => ({ configured: true, heard_by: 'google' }),
@@ -76,7 +76,7 @@ function open(more: Handlers) {
     }),
     ...more,
   });
-  renderScreen(<Start />, { services: fakeServices({ client }), path: '/start/talk' });
+  renderScreen(<Start />, { services: fakeServices({ client, ...person }), path: '/start/talk' });
   return calls;
 }
 
@@ -128,4 +128,30 @@ describe('setting up by talking', () => {
     expect(calls.find(({ name }) => name === 'intake.apply')?.input).toEqual({ slug: 'setup-helper', name: 'setup-1' });
     expect(screen.queryByRole('link', { name: /Try it/ })).toBeNull();
   });
+});
+
+it('offers a follow-up on the finished setup page for the receptionist just made', async () => {
+  open(
+    {
+      'setup.talk.start': () => ({ ...READY, finished: true }),
+      'intake.apply': () => ({
+        created: [{ id: 'r1', slug: 'studio' }],
+        skipped: [],
+        connections: [],
+        next: 'calendar',
+      }),
+    },
+    {
+      person: {
+        setupFollowUp: async (slug) => ({
+          available: slug === 'studio',
+          host: 'setup-helper',
+          times: ['2030-01-02T10:00:00Z'],
+        }),
+      },
+    },
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Create 1 receptionist' }));
+  expect(await screen.findByRole('heading', { name: /Talk again on Google Meet about studio/ })).toBeTruthy();
+  expect(screen.getByText('cardea meetings joiners add setup-helper channel.meet-browser')).toBeTruthy();
 });

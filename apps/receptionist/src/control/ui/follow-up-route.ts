@@ -36,7 +36,7 @@ export function registerFollowUp(
       const result = await services.booking?.setupFollowUp?.(home, slug, choice);
       if (!result) return { available: false };
       if (result.booking) rememberFollowUp(home, slug, { ...plan, booking: result.booking });
-      return { available: true, times: result.times, booked: !!result.booking, link: result.link };
+      return { available: true, host: plan.host, times: result.times, booked: !!result.booking, link: result.link };
     } catch {
       return apiError(
         reply,

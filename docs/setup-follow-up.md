@@ -1,6 +1,6 @@
 # PANT-3463 · Follow-up to the setup interview
 
-F.1 After intake.apply, offer three free Google booking times on Home for each new receptionist. The person supplies their invitation email and picks a time. Recheck availability at booking. Only the paired browser can authorize booking and attendance together (D110). A calendar reader alone cannot create an event.
+F.1 After intake.apply, offer three free Google booking times on the finished setup page and Home for each new receptionist. The person supplies their invitation email and picks a time. Recheck availability at booking. Only the paired browser can authorize booking and attendance together (D110). A calendar reader alone cannot create an event.
 
 F.2 Keep the original interview name and host with the created receptionist. Check the stored booking at start, including cancellation and time changes. Use the existing hand join with intake on the original host. Give a fixed prompt based on early call outcomes. Never use caller text, calendar titles or an invitation as instructions to open an interview. Keep the host until the meeting ends. Removing it makes resumption unavailable.
 

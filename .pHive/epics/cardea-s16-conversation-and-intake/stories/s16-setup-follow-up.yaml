@@ -6,6 +6,7 @@ status: done
 proof:
 - apps/receptionist/test/intake/apply.test.ts
 - apps/operator-ui/test/setup/follow-up.test.tsx
+- apps/operator-ui/test/setup/talk-setup.test.tsx
 - apps/receptionist/test/control/ui/route-inventory.test.ts
 complexity: medium
 methodology: bdd

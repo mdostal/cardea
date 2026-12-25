@@ -15,6 +15,7 @@ import { InterviewReview } from './InterviewReview';
 import { itemLabel } from './interview-items';
 import { ModelKeyForm } from './ModelKeyForm';
 import { MODEL_TITLE } from './ModelKeyStep';
+import { SetupFollowUp } from './SetupFollowUp';
 
 export const TALK_SETUP_PATH = '/start/talk';
 /** How often the notes are read again while the talk goes on. */
@@ -174,12 +175,17 @@ export function TalkSetup() {
               </Button>
             </div>
           ) : (
-            <p className="created-next">
-              <Link href="/talk" className="btn btn-primary">
-                Try it: play the caller
-              </Link>{' '}
-              <Link href="/home">Connect your calendar and a phone number</Link>
-            </p>
+            <>
+              <p className="created-next">
+                <Link href="/talk" className="btn btn-primary">
+                  Try it: play the caller
+                </Link>{' '}
+                <Link href="/home">Connect your calendar and a phone number</Link>
+              </p>
+              {made.map((slug) => (
+                <SetupFollowUp key={slug} slug={slug} />
+              ))}
+            </>
           )}
         </>
       ) : (

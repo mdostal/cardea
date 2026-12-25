@@ -37,7 +37,13 @@ export function SetupFollowUp({ slug }: { slug: string }) {
   if (!offer?.available) return null;
   return (
     <section className="card stack">
-      <h2>Talk again on Google Meet</h2>
+      <h2>Talk again on Google Meet about {slug}</h2>
+      {offer.host && !problem && (!offer.booked || offer.link) ? (
+        <p>
+          Keep Cardea running. If {offer.host} cannot join by link yet, set it up at the terminal before the call with{' '}
+          <code>cardea meetings joiners add {offer.host} channel.meet-browser</code>.
+        </p>
+      ) : null}
       {offer.booked ? (
         <StatusLine tone={offer.link ? 'ok' : 'warn'}>
           {offer.link ? (
@@ -52,10 +58,7 @@ export function SetupFollowUp({ slug }: { slug: string }) {
         <StatusLine tone="warn">Check Bookings before trying again. Refresh to see free times.</StatusLine>
       ) : offer.times?.length ? (
         <>
-          <p>
-            Review the first calls and finish any open questions. Keep your setup helper and Cardea running with Google
-            Meet set up. Choose a time to book and let the helper join.
-          </p>
+          <p>Review the first calls and finish any open questions. Choose a time to book and let the helper join.</p>
           <label>
             Send my invitation to
             <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
