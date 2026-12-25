@@ -11,7 +11,7 @@ import type { HomePath } from '../home/resolve.js';
 import type { BookingServices } from '../operations/types.js';
 import { refusalOf } from '../policy/slots.js';
 import { readCalendarPolicy } from '../policy/store.js';
-import { type BookingCreateMode, bookingOf, bookingOf } from '../settings/schema.js';
+import { type BookingCreateMode, bookingOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { parseSlug } from '../store/slug.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
