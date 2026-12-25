@@ -10,6 +10,7 @@
 // phone call. An operator who takes one over writes through the running channel's own `send`.
 // Nothing here reads what a party wrote.
 import type { AdapterDescriptor, Registry, Scope } from '@cardea/conversation';
+import type { SlackOperatorMessage } from '../adapters/channel/chat-sdk/types.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost } from '../contracts/channel.js';
@@ -50,6 +51,8 @@ export interface ConnectedSideDeps {
   peers?(slug: Slug): AgentPeers;
   /** The install's public address as stored now. */
   publicAddress?(): Promise<string | undefined>;
+  /** The internal assistant's private replies on a receptionist's Slack (s18-operator-replies). */
+  operatorReply?(slug: Slug, message: SlackOperatorMessage): Promise<boolean>;
   /** Test seam: the host a channel's sessions begin on, in place of the receptionist's own. */
   host?(slug: Slug, entry: ChannelEntry): Promise<{ host: ConversationHost; close(): Promise<void> }>;
   /** Test seam: the domain lookup inbound triage asks, in place of RDAP. */
@@ -158,6 +161,12 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact, pairing: pairing.text }),
           ...(deps.peers === undefined ? {} : { peers: deps.peers(slug) }),
           ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
+          ...(deps.operatorReply === undefined
+            ? {}
+            : {
+                operatorReply: (message: SlackOperatorMessage) =>
+                  deps.operatorReply?.(slug, message) ?? Promise.resolve(false),
+              }),
           bindRoute: (adapterId) => bindRoute(slug, adapterId),
           // Every mail Cardea sends passes the leak guard with this receptionist's own policy (PANT-2940).
           async outbound(draft, refused) {

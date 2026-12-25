@@ -95,6 +95,20 @@ export interface SlackChatSdkConfig {
   readonly reconnectMaxMs?: number;
   /** Called when a non-fatal error occurs (never receives secrets). */
   readonly onError?: (error: unknown) => void;
+  /**
+   * Reads a message before the conversation does (s18-operator-replies): true when it was the operator's private
+   * reply to the internal assistant, so the conversation never answers it. `user` and `channel` are Slack's ids.
+   */
+  readonly operatorReply?: (message: SlackOperatorMessage) => Promise<boolean>;
+}
+
+/** One person's Slack message, as the internal assistant's replies read it. The text is the sender's own. */
+export interface SlackOperatorMessage {
+  user: string;
+  channel: string;
+  /** A direct message with the receptionist. */
+  direct: boolean;
+  text: string;
 }
 
 /** A Telegram account as the Bot API sends it. The names are the person's own text: never identity. */

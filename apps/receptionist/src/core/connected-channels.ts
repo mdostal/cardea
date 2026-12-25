@@ -130,6 +130,8 @@ export interface ConnectedChannelsDeps {
   peers?: AgentPeers;
   /** The install's public address as stored now. */
   publicAddress?(): Promise<string | undefined>;
+  /** The internal assistant's private replies on Slack (s18-operator-replies), read before the conversation. */
+  operatorReply?(message: import('../adapters/channel/chat-sdk/types.js').SlackOperatorMessage): Promise<boolean>;
   /** Makes sure the public routes of a channel that serves any are bound to this receptionist. */
   bindRoute?(adapterId: string): Promise<void>;
   /**
@@ -273,6 +275,9 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         ...(deps.pairing === undefined ? {} : { pairing: deps.pairing }),
         ...(deps.peers === undefined ? {} : { peers: deps.peers }),
         ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
+        ...(deps.operatorReply === undefined || adapter.id !== 'channel.slack'
+          ? {}
+          : { operatorReply: deps.operatorReply }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: key } }),
         ...(account === undefined ? {} : { account }),
         outbound: async (draft) => {
