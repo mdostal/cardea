@@ -3504,7 +3504,7 @@
      "Short name: example-studio",
      "Front desk may use: Public information",
      "The AI model",
-     "Where the model runs: Online, from an AI company (recommended)",
+     "Where the model runs: online, at Google",
      "Conversation model: Google Gemini",
      "Phone",
      "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio numbers",
@@ -3521,10 +3521,18 @@
     ],
     "review_sections": [
      {
+      "title": "When you press Create",
+      "lines": [
+       "Cardea makes the assistant. Then you can talk to it here in the browser, by voice or by typing.",
+       "Creating it charges nothing."
+      ]
+     },
+     {
       "title": "Keys still needed",
       "lines": [
        "You can finish setup now and add keys later. Keys still needed: 1.",
-       "API key (Google): lets your assistants think and talk with the model you chose. Setup finishes without it; until it is given, your assistants cannot hold a conversation. The next screen asks for it."
+       "The next page has a box for each key and a link to where to get it. The assistant already exists by then.",
+       "A key from your Google account (API key): lets your assistants think and talk with the model you chose. Setup finishes without it; until it is given, your assistants cannot hold a conversation."
       ]
      },
      {
@@ -3541,32 +3549,18 @@
      {
       "title": "The AI model",
       "lines": [
-       "Where the model runs: Online, from an AI company (recommended)",
+       "Where the model runs: online, at Google",
        "Conversation model: Google Gemini"
       ]
      },
      {
-      "title": "Phone",
+      "title": "Connect these next",
       "lines": [
-       "Skipped for now. After setup, open Settings → Connections. Choose Phone line and messages: it gets the number and connects the calls."
-      ]
-     },
-     {
-      "title": "Where it runs",
-      "lines": [
-       "Skipped for now. After setup, open Settings → Connections. Open More connections to change Where it runs or Memory."
-      ]
-     },
-     {
-      "title": "Calendar and other tools",
-      "lines": [
-       "Skipped for now. After setup, open Settings → Connections. Choose Meeting invitations to read your calendar or Booking calendar to book times."
-      ]
-     },
-     {
-      "title": "Character",
-      "lines": [
-       "Skipped for now. After setup, open Settings → Connections. Choose Character."
+       "You can talk to it without these. Connect each one when you want it, in Settings → Connections.",
+       "Phone: gives you a number people can call. Press Connect beside Phone line and messages.",
+       "Where it runs: runs it on this computer and keeps its memory here until you change it. Open More connections and press Change beside Memory.",
+       "Calendar and other tools: lets it read your meeting invitations and book times. Press Connect beside Meeting invitations or Booking calendar.",
+       "Character: gives it a picture for video meetings and a voice of its own. Press Connect beside Character."
       ]
      },
      {

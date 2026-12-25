@@ -525,7 +525,13 @@ every setting from `settings.show`, and applying runs the existing operations.
   (one transactional apply, so pressing it again never adds the receptionist twice),
   `settings.wizard` for one capability. A write that asks for confirmation shows the exact text and is
   resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
-  with Approve and Turn it down, and goes on to the finished page once it is approved.
+  with Approve and Turn it down, and goes on to the finished page once it is approved. The browser's
+  cards (PANT-3458) start, for a new receptionist, with "When you press Create" (it is made, then you
+  can talk to it here by voice or typing; creating it charges nothing); say where the model really runs
+  for the adapter picked, and that conversations go to that company when "own computer" was chosen with
+  an online model; list each key once with the account it belongs to in plain words (a Calendly key
+  used for both calendar and booking is one line); and gather parts left for later in one "Connect
+  these next" card naming each part's button in Settings → Connections.
 - **Try it now** (`TryIt.tsx`, PANT-3007): after a new receptionist is applied, a card offers a short
   typed try through `try.start`, `try.say` and `try.end`, with no memory and nothing stored. The
   receptionist's lines are drawn only from the envelope's `untrusted` part, as text. A line such as

@@ -378,9 +378,14 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(review).toContain('Number: Buy a new number');
         expect(review).not.toMatch(/reach\.phone|number_choice|search_and_buy/);
       } else {
+        // One card says what each skipped part gives and where its button is (PANT-3458).
+        expect(review).toContain('When you press Create');
+        expect(review).toContain('Creating it charges nothing.');
+        expect(review).toContain('Connect these next');
         for (const choice of ['The AI model', 'Phone', 'Where it runs', 'Calendar and other tools', 'Character']) {
-          expect(review).toContain(`${choice}\nSkipped for now. After setup, open Settings`);
+          expect(review).toContain(`\n${choice}: `);
         }
+        expect(review).not.toContain('Skipped for now');
         expect(review).not.toMatch(/terminal|cardea settings/);
       }
       step(`${path} on ${size}: ${presses.length} presses plus recording consent to Create`);
