@@ -183,6 +183,7 @@ export function noticeRoom(input: OutsideInput): RoomReason[] {
   const reasons: RoomReason[] = [];
   if (input.askAbout !== undefined) reasons.push({ kind: 'ask', ask: input.askAbout });
   const lines = input.transcript;
+  const own = input.ownLines.map(plain);
   const later = (from: number) => lines.slice(from + 1).map((l) => plain(l.text));
   const raised = new Set<string>();
   lines.forEach((line, i) => {
@@ -192,24 +193,27 @@ export function noticeRoom(input: OutsideInput): RoomReason[] {
       const main = topic.split(' ');
       if (later(i).some((text) => main.some((w) => holds(text, w)))) continue;
       raised.add(topic);
+      // Already brought up by one of its own lines.
+      if (own.some((said) => main.every((w) => holds(said, w)))) continue;
       reasons.push({ kind: 'promise', topic });
     }
   });
+  const open: RoomReason[] = [];
   lines.forEach((line, i) => {
     for (const question of line.text.split(/(?<=\?)/).filter((part) => part.trim().endsWith('?'))) {
       const asked = contentWords(question);
       if (asked.length === 0) continue;
       const answered = lines.slice(i + 1).some((l) => l.who !== line.who && asked.some((w) => holds(plain(l.text), w)));
-      if (!answered) reasons.push({ kind: 'question', question: oneLine(question).slice(0, LINE_MAX_CHARS) });
+      const text = oneLine(question).slice(0, LINE_MAX_CHARS);
+      if (!answered && !own.some((said) => holds(said, plain(text)))) open.push({ kind: 'question', question: text });
     }
   });
+  // The latest open questions first: the meeting is still nearest to them.
+  reasons.push(...open.reverse());
   const said = plain(lines.map((l) => l.text).join(' '));
   const fact = input.knowledge.find((f) => contentWords(`${f.title} ${f.body}`).some((w) => holds(said, w)));
   if (fact !== undefined) reasons.push({ kind: 'fact', fact });
-  const own = input.ownLines.map(plain);
-  return reasons
-    .filter((r) => r.kind !== 'promise' || !own.some((line) => r.topic.split(' ').every((w) => holds(line, w))))
-    .slice(0, REASONS_MAX);
+  return reasons.slice(0, REASONS_MAX);
 }
 
 /** A line the outside step would like said to the room, and why. Nothing here says or posts it. */
@@ -280,6 +284,7 @@ function oneLine(text: string): string {
 export function roomLine(text: string): string {
   const line = oneLine(text)
     .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
     .trim();
   const sentences = line.match(/[^.!?]+[.!?]*/g) ?? [];
   const two = sentences.slice(0, 2).join('').trim();
