@@ -47,7 +47,7 @@ import {
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import type { ForwardReports } from '../events/instrument.js';
-import type { MeetingState } from '../events/types.js';
+import { MEETING_PEOPLE_MAX, type MeetingState, untrustedText } from '../events/types.js';
 import type { OperatorOutput } from '../takeover/service.js';
 import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
 import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
@@ -135,7 +135,8 @@ export interface MeetingRunnerDeps {
   clock: MeetingRunnerClock;
   store: MeetingStorePort;
   host: ConversationHost;
-  events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'>;
+  /** `publishPeople` sends who is on to the operator's call screen (s24-screen-shell); without it, nothing is sent. */
+  events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> & Partial<Pick<ConversationEventBus, 'publishPeople'>>;
   admitWaitSeconds?: number;
   operatorWaitSeconds?: number;
   /**
@@ -254,6 +255,34 @@ function endHowFor(reason: LeaveReason): EndHow {
 }
 
 const STOPPED = Symbol('stopped');
+
+/**
+ * Who is on, for the operator's call screen (s24-screen-shell): the whole roster as one `meeting.people`, sent
+ * only when it changed. Names are outside text; the first `MEETING_PEOPLE_MAX` are sent, the count says the rest.
+ */
+function peoplePublisher(deps: MeetingRunnerDeps, meetingId: string) {
+  const publishPeople = deps.events.publishPeople;
+  if (publishPeople === undefined) return undefined;
+  let last = '';
+  return (names: readonly string[], complete: boolean, recorders: number) => {
+    const shown = names.slice(0, MEETING_PEOPLE_MAX).map((name) => untrustedText(name, 'party'));
+    const key = JSON.stringify([shown, complete, recorders, names.length]);
+    if (key === last) return;
+    last = key;
+    try {
+      publishPeople({
+        scopeId: deps.scopeId,
+        meetingId,
+        type: 'meeting.people',
+        audience: 'operator_only',
+        data: { people: Math.min(names.length, 999), recorders: Math.min(recorders, 999), complete },
+        untrusted: Object.fromEntries(shown.map((text, n) => [`names[${n}]`, text])),
+      });
+    } catch {
+      // An invalid event is counted by the bus and dropped; it never fails a meeting.
+    }
+  };
+}
 
 export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
   const admitWaitMs = (deps.admitWaitSeconds ?? DEFAULT_ADMIT_WAIT_SECONDS) * 1000;
@@ -796,9 +825,14 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
         const first = live;
         const presence = deps.presence;
+        const people = peoplePublisher(deps, meetingId);
+        if (media.onRoster && (presence || people))
+          media.onRoster((names, complete, recorders) => {
+            presence?.roster(names, complete);
+            people?.(names, complete, recorders ?? 0);
+          });
         if (presence) {
-          if (media.onRoster) media.onRoster((names, complete) => presence.roster(names, complete));
-          else presence.roster(undefined);
+          if (!media.onRoster) presence.roster(undefined);
           if (media.kind === 'text')
             media.onUtterance((line) => {
               if (!welcoming && !changing && line.kind !== 'chat') presence.answer(line.text);

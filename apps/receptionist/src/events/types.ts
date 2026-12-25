@@ -886,3 +886,35 @@ export const CompanionStateEventSchema = z.strictObject({
 });
 export type CompanionStateEvent = z.infer<typeof CompanionStateEventSchema>;
 export type CompanionEvent = CompanionNoteEvent | CompanionStateEvent;
+
+// --- Who is on (s24-screen-shell) ----------------------------------------------------------------
+
+/** The most names one `meeting.people` carries; a bigger room is shown as a count past these. */
+export const MEETING_PEOPLE_MAX = 50;
+/** The untrusted key of the n-th name, a JSON path like the operation envelope's (`names[0]`). */
+export const MEETING_PEOPLE_KEY = /^names\[(?:\d|[1-4]\d)\]$/;
+
+/**
+ * Who is on a meeting the assistant is in (s24-screen-shell): the whole roster each time it changes, never a
+ * diff, so a screen that missed one still shows the room. To the operator's stream only, like `companion.note`,
+ * never to `subscribe` or `subscribeAll`. `data` holds counts only: the people besides the assistant, how many
+ * of them are recorders (their names are not sent) and whether every name could be read. Each name is outside
+ * text of the origin `party`, keyed `names[<n>]`.
+ */
+export const MeetingPeopleEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('meeting.people'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    people: count().max(999),
+    recorders: count().max(999),
+    complete: z.boolean(),
+  }),
+  untrusted: z
+    .record(z.string().regex(MEETING_PEOPLE_KEY), untrustedSchema('party'))
+    .refine((names) => Object.keys(names).length <= MEETING_PEOPLE_MAX),
+});
+export type MeetingPeopleEvent = z.infer<typeof MeetingPeopleEventSchema>;
