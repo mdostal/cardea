@@ -11,6 +11,8 @@ import {
   valueSuggestionChangeOperation,
   valueSuggestionConfirmOperation,
   valueSuggestionDropOperation,
+  valueAutonomySetOperation,
+  valueAutonomyShowOperation,
   valueSuggestionsListOperation,
 } from '../../operations/ops/value.js';
 
@@ -111,4 +113,15 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(value, valueSuggestionDropOperation, { name: 'drop', arguments: [slug, id] });
+
+  // The autonomy ladder (s21-autonomy-ladder, PANT-3405): a raise asks a person at this terminal.
+  registerOperationCommand(value, valueAutonomyShowOperation, { name: 'autonomy', arguments: [slug] });
+  registerOperationCommand(value, valueAutonomySetOperation, {
+    name: 'autonomy-set',
+    arguments: [
+      slug,
+      { name: 'kind', field: 'kind', description: 'a request kind (buy, hire, partner, advice, pitch_to_us, other, unknown) or * for every kind' },
+      { name: 'level', field: 'level', description: 'suggest, assistant_calls (the default) or assign_and_tell' },
+    ],
+  });
 }
