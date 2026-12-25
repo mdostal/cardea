@@ -170,6 +170,8 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3430 2D layered face on the Meet c
     for (const s of list) counts.set(look(s), (counts.get(look(s)) ?? 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   };
+  /** A state's look: the most common one, leaving out blink frames (a blink can land in any window). */
+  const steady = (list: Sample[]) => mostly(list.filter((s) => nearest(s.eyes, EYE_COLOURS) !== 'closed'));
 
   it('blinks: the eyes close fully and open again', async () => {
     const page = await meeting();
@@ -225,8 +227,8 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3430 2D layered face on the Meet c
     const looks: Record<string, string | undefined> = {};
     for (const state of ['idle', 'listening', 'thinking', 'pleased', 'sorry', 'confused', 'goodbye']) {
       await page.evaluate((s) => window.cardeaCamera?.setState(s), state);
-      await pause(500);
-      looks[state] = mostly(await samples(page, (await now(page)) - 150));
+      await pause(700);
+      looks[state] = steady(await samples(page, (await now(page)) - 350));
     }
     await page.evaluate(() => window.cardeaCamera?.setState('speaking'));
     const from = await now(page);
