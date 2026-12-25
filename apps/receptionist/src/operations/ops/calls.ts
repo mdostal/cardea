@@ -8,8 +8,6 @@ import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/recor
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
-import { createScreenNoteStore } from '../../screen/notes.js';
-import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext, type StoredCall } from '../types.js';
@@ -319,6 +317,11 @@ const notesOutput = z.strictObject({
 /** The own notes of the meeting a call was held in, for the call record. */
 async function ownNotesOf(ctx: OperationContext, slug: Slug, call: StoredCall | undefined) {
   if (!call?.meetingId) return {};
+  // Loaded here, not at the top: the operator UI's contract tests import this module's schemas in a browser setting.
+  const [{ openReceptionistFile }, { createScreenNoteStore }] = await Promise.all([
+    import('../../store/receptionist-store.js'),
+    import('../../screen/notes.js'),
+  ]);
   const file = await openReceptionistFile(ctx.home, slug);
   try {
     const notes = await createScreenNoteStore(file.store).list(call.meetingId);
