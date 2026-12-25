@@ -110,6 +110,15 @@ describe('layer 4, unknown proper nouns (S23.6)', () => {
     expect(rulesOf('Thank them, then name Oakridge Dental once', 'proper_noun')).toEqual(['capitalized_word']);
   });
 
+  it('refuses a mid-sentence name after a placeholder', () => {
+    expect(rulesOf('Ask {company}. xxxxxxx Acme', 'proper_noun')).toEqual(['capitalized_word']);
+    expect(rulesOf('{caller} Acme', 'proper_noun')).toEqual(['capitalized_word']);
+  });
+
+  it('passes the first word of a new sentence after a placeholder', () => {
+    expect(refusals({ ...STYLE_NOTE, text: 'Ask {company}. Then wait.' })).toEqual([]);
+  });
+
   it('refuses a capitalized common word mid-sentence (grill G5)', () => {
     expect(rulesOf('Ask if Rose can take it', 'proper_noun')).toEqual(['capitalized_word']);
   });
