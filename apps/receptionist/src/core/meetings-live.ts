@@ -35,6 +35,7 @@ import { type InsideAssistant, insideAssistant } from '../meetings/companion/ins
 import { createInsideStep, type InsideStep, type KeptNote, noticeEvents } from '../meetings/companion/notice.js';
 import { noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
 import { createOutsideStep, outsideReader } from '../meetings/companion/outside.js';
+import { collectCompanion } from '../meetings/companion/record.js';
 import { type CompanionReplies, createCompanionReplies } from '../meetings/companion/replies.js';
 import { createSpeakUp, type RoomLineEvent, type RoomLineVia, type SpeakUp } from '../meetings/companion/speak-up.js';
 import { companionOf, createMeetingCompanionStore, roomOutputOf } from '../meetings/companion/store.js';
@@ -658,6 +659,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
         : undefined;
     let sessionId: string | undefined;
+    let history: ReturnType<typeof collectCompanion> | undefined;
     let asking: CoverAsk | undefined;
     const presence =
       covering?.mode === 'cover'
@@ -774,7 +776,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 else offers.delete(tool);
               },
               allowed,
-              facts: () => ({ id, leaveReason, ...(read === undefined ? {} : { research: read.findings }) }),
+              facts: () => ({
+                id,
+                leaveReason,
+                companion: history?.events ?? [],
+                ...(read === undefined ? {} : { research: read.findings }),
+              }),
               // An interview may hear a password before code takes it out of the text: its sound is never kept.
               recordAudio: intake === undefined && settings.record_audio,
               // Covering never puts anybody through: it hosts for an operator who is not there (G5).
@@ -814,6 +821,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         held = await conversation;
         const begun = await held.host.begin(intake === undefined ? init : { ...init, intake });
         sessionId = begun.sessionId;
+        history = collectCompanion(live.bus, slug, id, () => held?.recording.kept(id)?.notes === true);
         return begun;
       },
     };
@@ -1047,6 +1055,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const finished = run.done
       .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
       .then(async () => {
+        history?.close();
         cover?.close();
         const intro = runs.get(id)?.intro;
         intro?.close();

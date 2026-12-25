@@ -118,6 +118,7 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     const opened = deps.streams.open(
       {
         tokenId: principal.tokenId,
+        restricted: principal.receptionists !== 'all',
         scopeId: slug.slug,
         ...(session === undefined ? {} : { sessionId: session }),
         ...(afterSeq === undefined ? {} : { afterSeq }),
@@ -132,7 +133,12 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     // A stream outlives the request that opened it, so the token is checked again while it is open.
     const recheck = setInterval(async () => {
       const current = await deps.authorize(request).catch(() => undefined);
-      if (current === undefined || !mayStream(current, slug.slug)) opened.stream.close();
+      if (
+        current === undefined ||
+        !mayStream(current, slug.slug) ||
+        (principal.receptionists === 'all' && current.receptionists !== 'all')
+      )
+        opened.stream.close();
     }, deps.recheckMs ?? STREAM_RECHECK_MS);
     recheck.unref();
     raw.on('close', () => {

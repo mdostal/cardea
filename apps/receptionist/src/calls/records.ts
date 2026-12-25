@@ -150,6 +150,7 @@ export interface StoredCallScore {
 
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
+  companion?(id: string): Promise<import('../meetings/companion/record.js').CompanionEntry[]>;
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
   getMessage(id: string): Promise<StoredMessage | undefined>;
   /** Sets `read_at` once and writes the `message_read` audit row in the same transaction; undefined when no such message. */
