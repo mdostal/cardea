@@ -4,6 +4,7 @@
 // words from code; a guest's claims, the place a fact was found and a mail thread's id can come from
 // outside, so the output marks them untrusted and the API and MCP return them in the `untrusted` envelope.
 import { z } from 'zod';
+import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
@@ -19,7 +20,6 @@ import {
   VALUE_RED_FLAGS,
   VALUE_SOURCES,
 } from '../../value/types.js';
-import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
