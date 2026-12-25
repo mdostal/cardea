@@ -114,7 +114,9 @@ export function ApproveHere({
         <form className="approve-buttons" onSubmit={approveWithKeys} autoComplete="off">
           {keys.length > 0 ? (
             <div className="model-key">
-              <p className="small">{keyNote ?? 'Type the key with your approval. It is stored only once you approve.'}</p>
+              <p className="small">
+                {keyNote ?? 'Type the key with your approval. It is stored only once you approve.'}
+              </p>
               <KeyBoxes title="" keys={keys} disabled={state === 'busy'} />
               {keyNote === undefined ? <p className="small muted">{KEY_KEPT}</p> : null}
             </div>

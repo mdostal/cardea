@@ -9,12 +9,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cliServices } from '../../src/cli/services.js';
 import { withApprovalsStore } from '../../src/control/approvals/store.js';
 import { APPROVAL_ROUTE } from '../../src/control/ui/person-route.js';
-import { openStore } from '../../src/store/sqlite.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import type { Slug } from '../../src/store/slug.js';
+import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
+import { initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from '../control/ui/support.js';
 import { captureLogger } from '../http/support.js';
-import { SAME_ORIGIN, initialised, operatorTokenOf, signIn, uiServer } from '../control/ui/support.js';
 import { type MeetingsHome, meetingsHome, person } from '../operations/meetings-home.js';
 import { SLUG } from '../support/fake-providers.js';
 import { CHANNEL, fakeSlack, GROUP, OPERATOR, OPERATOR_DM } from './fake-slack.js';
@@ -141,9 +141,7 @@ describe('meetings.companion.slack in the browser (PANT-3505)', () => {
     const shown = await decide(verifyId, 'show');
     expect(shown.body.terminal_only).toBe(false);
     expect(shown.body.keys).toEqual([expect.objectContaining({ name: 'CODE', required: true })]);
-    expect((await decide(verifyId, 'approve')).body.error.message).toBe(
-      'Type the six-digit code from Slack first.',
-    );
+    expect((await decide(verifyId, 'approve')).body.error.message).toBe('Type the six-digit code from Slack first.');
 
     const wrong = await decide(verifyId, 'approve', { CODE: code === '000000' ? '111111' : '000000' });
     expect(wrong.status).toBe(400);

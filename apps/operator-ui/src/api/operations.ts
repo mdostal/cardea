@@ -1477,7 +1477,10 @@ export interface Operations {
     input: { slug: string; destination: string };
     output: { user: string; channel: string; expires_at: string; next: string };
   };
-  'meetings.companion.slack.verify': { input: { slug: string }; output: { user: string; channel: string; verified: true } };
+  'meetings.companion.slack.verify': {
+    input: { slug: string };
+    output: { user: string; channel: string; verified: true };
+  };
   'meetings.companion.slack.clear': { input: { slug: string }; output: { cleared: boolean } };
   'meetings.cover.reply': {
     input: MeetingRef & { answer: CoverReply };
