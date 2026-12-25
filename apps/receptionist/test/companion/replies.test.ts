@@ -23,7 +23,7 @@ const notesOf = (events: readonly unknown[]) =>
     (e): e is CompanionNoteEvent => e.type === 'companion.note',
   );
 
-function replies(opts: { say?: (line: string) => Promise<boolean> } = {}) {
+function replies(opts: { say?: (line: string) => Promise<boolean>; secrets?: readonly string[] } = {}) {
   let now = Date.parse('2026-12-25T10:00:00.000Z');
   const published: ReplyEvent[] = [];
   const said: string[] = [];
@@ -37,6 +37,7 @@ function replies(opts: { say?: (line: string) => Promise<boolean> } = {}) {
         return true;
       }),
     publish: (e) => published.push(e),
+    ...(opts.secrets && { secrets: () => opts.secrets ?? [] }),
   });
   return {
     r,
@@ -129,6 +130,19 @@ describe('S18.30: "stay quiet" means no further note or room line', () => {
     expect(t.said).toHaveLength(1);
     // No published event carries the text of a reply.
     expect(JSON.stringify(t.published)).not.toContain('notes today');
+  });
+
+  it('a "say:" line that holds a value the receptionist keeps secret is refused, and nothing is said', async () => {
+    // A held value that does not look like a key: only the held list can catch it.
+    const t = replies({ secrets: ['harbour lantern seven'] });
+    expect(await t.r.reply('say: The code is harbour lantern seven.')).toMatchObject({
+      ok: false,
+      reason: 'line_refused',
+    });
+    expect(t.said).toEqual([]);
+    expect(JSON.stringify(t.published)).not.toContain('lantern');
+    t.tick(2_000);
+    expect(await t.r.reply('say: The code is on its way.')).toMatchObject({ ok: true, reply: 'say' });
   });
 
   it('an ask waits for the outside step, then goes to it', async () => {

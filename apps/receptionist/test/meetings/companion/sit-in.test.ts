@@ -12,7 +12,7 @@ import {
   quietMedia,
 } from '../../../src/meetings/companion/sit-in.js';
 import { LINK, type MeetingsHome, meetingsHome, OTHER_SLUG, person } from '../../operations/meetings-home.js';
-import { SLUG } from '../../support/fake-providers.js';
+import { MODEL_KEY, SLUG } from '../../support/fake-providers.js';
 import { type ScriptedTextMedia, scriptedJoiner, scriptedTextMedia } from '../../support/scripted-joiner.js';
 import { LINK_TARGET, MEETING_ID, meetingRig, settle } from '../rig.js';
 
@@ -208,5 +208,30 @@ describe('"I am in it" in the running service (s18-sit-in)', () => {
     expect(await home.states()).toEqual([['ended', 'handed_over']]);
     expect(media.spoken.slice(spoken)).not.toContain(LINES.announcement);
     expect((await home.audit()).map((row) => row.reason)).not.toContain('companion_sit_in');
+  });
+});
+
+describe('the operator\'s "say:" in the running service (s18-operator-replies, s18-speak-up)', () => {
+  it('a line holding a value the receptionist keeps is refused and nothing is said', async () => {
+    const { service, id, media } = await joinedService();
+    await service.confirmed('meetings.companion', { slug: SLUG, id, companion: 'on' });
+    await service.call('meetings.leave', { slug: SLUG, id, handed_over: true });
+    await expect.poll(() => media.spoken.at(-1)).toBe(LINES.announcement);
+    const spoken = media.spoken.length;
+
+    const refused = await service.confirmed('meetings.companion.reply.say', {
+      slug: SLUG,
+      id,
+      line: `The model key is ${MODEL_KEY}.`,
+    });
+    expect(refused.status, JSON.stringify(refused.body)).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(refused.body)).not.toContain(MODEL_KEY);
+    await settle();
+    expect(media.spoken.slice(spoken)).toEqual([]);
+
+    // A line with nothing held in it is said word for word.
+    const said = await service.confirmed('meetings.companion.reply.say', { slug: SLUG, id, line: 'Back in a moment.' });
+    expect(said.status, JSON.stringify(said.body)).toBe(200);
+    await expect.poll(() => media.spoken.slice(spoken)).toEqual(['Back in a moment.']);
   });
 });
