@@ -1,6 +1,8 @@
 // The lesson record (s23-lesson-format, S23.1 to S23.3): four closed kinds, nothing free-form.
 import { describe, expect, it } from 'vitest';
+import { JUDGE_AREAS } from '../../src/calls/judge-facts.js';
 import {
+  LESSON_AREAS,
   LESSON_CAPS,
   LESSON_FORMAT,
   lessonFileText,
@@ -17,6 +19,10 @@ const fieldsOf = (value: unknown) => {
 };
 
 describe('the lesson record (S23.1)', () => {
+  it('names the areas of the scorecard', () => {
+    expect([...LESSON_AREAS]).toEqual([...JUDGE_AREAS]);
+  });
+
   it('parses a lesson of each of the four kinds', () => {
     for (const lesson of CLEAN) expect(parseLesson(lesson)).toEqual({ ok: true, lesson });
   });

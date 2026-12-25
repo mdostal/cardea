@@ -10,6 +10,8 @@ import { lessonFileText } from '../../apps/receptionist/src/share/lesson.js';
 import { STYLE_NOTE } from '../../apps/receptionist/test/share/fixtures.js';
 
 const script = fileURLToPath(new URL('../../scripts/lesson-check.mjs', import.meta.url));
+// The files live in a scratch directory, so tsx is named by where the repository installed it.
+const tsx = import.meta.resolve('tsx');
 const scratch: string[] = [];
 afterAll(() => {
   for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
@@ -26,7 +28,7 @@ function home(files: Record<string, string>) {
 }
 
 function run(cwd: string, args: string[] = []) {
-  const result = spawnSync(process.execPath, ['--import', 'tsx', script, ...args], {
+  const result = spawnSync(process.execPath, ['--import', tsx, script, ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, CARDEA_LESSON_CHECKER: 'src' },

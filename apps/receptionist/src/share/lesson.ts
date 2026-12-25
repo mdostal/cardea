@@ -7,7 +7,6 @@
 import { randomBytes } from 'node:crypto';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
-import { JUDGE_AREAS, type JudgeArea } from '../calls/judge-facts.js';
 
 export const LESSON_FORMAT = 'cardea-lesson/1';
 
@@ -22,6 +21,21 @@ export const QUESTION_KINDS = ['purpose', 'timing', 'budget', 'who', 'other'] as
 
 /** The phrase patterns of apps/receptionist/src/calls/judge-facts.ts a `scoring_correction` may point at. */
 export const SCORING_MEASURES = ['GOODBYE', 'END_REQUEST', 'NO_ANSWER', 'THANKS', 'OFFER', 'READ_BACK'] as const;
+
+/**
+ * The areas of the scorecard, as in `JUDGE_AREAS` of apps/receptionist/src/calls/judge-facts.ts (a test keeps them
+ * equal). Written out so the checker imports no engine and scripts/lesson-check.mjs runs on its source unbuilt.
+ */
+export const LESSON_AREAS = [
+  'answering',
+  'moving_on',
+  'hearing_speed',
+  'notes',
+  'opening',
+  'showing',
+  'ending',
+  'manner',
+] as const;
 
 export const SCORING_DIRECTIONS = ['too_harsh', 'too_lenient'] as const;
 
@@ -53,7 +67,7 @@ const score = z.number().int().min(0).max(100);
 
 const common = {
   language: z.literal('en'),
-  area: z.enum(JUDGE_AREAS as readonly [JudgeArea, ...JudgeArea[]]),
+  area: z.enum(LESSON_AREAS),
   score_before: score,
   score_after: score,
   held_calls: z.number().int().min(0).max(LESSON_CAPS.heldCalls),
