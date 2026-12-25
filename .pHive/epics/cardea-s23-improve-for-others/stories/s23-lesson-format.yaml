@@ -1,8 +1,14 @@
 id: s23-lesson-format
 epic: cardea-s23-improve-for-others
 title: 'The lesson record, its placeholders and the shared checker (layers 1, 2, 4), used by Cardea and by scripts/lesson-check.mjs'
-status: in_progress
+status: done
 ticket: PANT-3495
+proof:
+- apps/receptionist/test/share/lesson.test.ts
+- apps/receptionist/test/share/lesson-check.test.ts
+- apps/receptionist/test/share/scan-rules.test.ts
+- test/scripts/copy-assets.test.ts
+- test/scripts/lesson-check.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

@@ -59,7 +59,5 @@ for (const file of files) {
     console.log(`${shown} ${lesson} ${r.layer} ${r.field} ${r.rule}`);
   }
 }
-console.log(
-  `lesson-check: ${files.length} file(s) checked, ${refused > 0 ? `${refused} refused` : 'none refused'}`,
-);
+console.log(`lesson-check: ${files.length} file(s) checked, ${refused > 0 ? `${refused} refused` : 'none refused'}`);
 process.exit(refused > 0 ? 1 : 0);

@@ -2,8 +2,8 @@
 // all in code. The planted texts are invented; texts a scan rule hits are built at run time so this file passes the
 // repository's own scan.
 import { describe, expect, it } from 'vitest';
-import { type CheckContext, checkLesson, checkLessonFile, type Refusal } from '../../src/share/lesson-check.js';
 import { LESSON_FORMAT } from '../../src/share/lesson.js';
+import { type CheckContext, checkLesson, checkLessonFile, type Refusal } from '../../src/share/lesson-check.js';
 import { loadScanRules } from '../../src/share/scan-rules.js';
 import { CLEAN, QUESTION_PATTERN, RULE_WORDING, SCORING_PHRASE, STYLE_NOTE } from './fixtures.js';
 
@@ -29,9 +29,9 @@ describe('clean lessons (S23.7)', () => {
   });
 
   it('passes short numbers and ordinary punctuation', () => {
-    expect(refusals({ ...STYLE_NOTE, text: 'Keep it to 2 questions; then say: "Thanks, I will pass that on."' })).toEqual(
-      [],
-    );
+    expect(
+      refusals({ ...STYLE_NOTE, text: 'Keep it to 2 questions; then say: "Thanks, I will pass that on."' }),
+    ).toEqual([]);
   });
 });
 

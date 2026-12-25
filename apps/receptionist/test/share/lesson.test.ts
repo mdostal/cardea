@@ -5,6 +5,7 @@ import {
   LESSON_AREAS,
   LESSON_CAPS,
   LESSON_FORMAT,
+  type LessonFile,
   lessonFileText,
   newShareId,
   parseLesson,
@@ -93,7 +94,11 @@ describe('a scoring correction (S23.2)', () => {
 });
 
 describe('the lesson file (S23.3)', () => {
-  const file = { format: LESSON_FORMAT, share_id: 'a1b2c3d4e5f60718', lessons: [STYLE_NOTE, SCORING_DIRECTION] };
+  const file: LessonFile = {
+    format: LESSON_FORMAT,
+    share_id: 'a1b2c3d4e5f60718',
+    lessons: [STYLE_NOTE, SCORING_DIRECTION],
+  };
 
   it('holds a format, a share id and 1 to 5 lessons', () => {
     expect(parseLessonFile(file).ok).toBe(true);
