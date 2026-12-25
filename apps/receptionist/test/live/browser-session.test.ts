@@ -284,6 +284,11 @@ describe('a browser signed in with a pairing code', () => {
       'knowledge.update',
       'meetings.assistant',
       'meetings.chat.live',
+      // The Slack direct message for private notes is set and verified at the terminal (PANT-3349).
+      'meetings.companion.slack.clear',
+      'meetings.companion.slack.set',
+      'meetings.companion.slack.status',
+      'meetings.companion.slack.verify',
       'meetings.contacts.approve',
       'meetings.contacts.edit',
       'meetings.contacts.extract',

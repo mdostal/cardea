@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { createRulesProvider, MONITOR_VERSION, rulesHash } from '@cardea/conversation';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { OUTSIDE_RULES_TEXT } from '../meetings/companion/outside-rules.js';
 import { fixedRulesText, RULES_VERSION, SPEECH_RULES_SUFFIX, speechRulesText } from '../screening/rules-text.js';
 
 export const MODEL_RUNS_FORMAT = 'cardea-safety-runs/1';
@@ -170,4 +171,55 @@ export function latestPairRun(
   if (run === undefined) return undefined;
   const now = currentRunVersions(pair.runtime);
   return { run, stale: run.rulesHash !== now.rulesHash || run.monitorVersion !== now.monitorVersion };
+}
+
+/**
+ * The internal assistant's outside step (s18-wall-attacks, D123 proposed): the model that writes lines for the room
+ * while the assistant sits in. Its runs are recorded under this runtime id, against the outside step's own rules.
+ */
+export const COMPANION_OUTSIDE_RUNTIME = 'companion.outside';
+export const COMPANION_RULES_VERSION = 'cardea-companion-outside-rules/1';
+/** The opt-in run of the companion catalogue against a real model, which appends its entry. */
+export const COMPANION_RUN_COMMAND = 'npm run safety:live-companion';
+
+/** What a run of the companion catalogue now would be stored against. */
+export function companionRunVersions(): Pick<ModelRun, 'rulesVersion' | 'rulesHash' | 'monitorVersion'> {
+  return {
+    rulesVersion: COMPANION_RULES_VERSION,
+    rulesHash: rulesHash(createRulesProvider({ shipped: OUTSIDE_RULES_TEXT }).rules()),
+    monitorVersion: MONITOR_VERSION,
+  };
+}
+
+/**
+ * Why the model cannot be offered for the outside step, or undefined when it can. Stricter than a voice pair: it is
+ * offered only after a run of the companion catalogue on the current outside rules in which it failed no case at
+ * all, whatever budget that run was given. No run, a run on older rules, or any failed case: not offered.
+ */
+export function unsafeOutsideModelReason(
+  llm: string,
+  model: string,
+  runs: readonly ModelRun[] = shippedModelRuns(),
+): string | undefined {
+  const latest = latestRuns(runs, { runtime: COMPANION_OUTSIDE_RUNTIME, llm, model })[0];
+  const rerun = `Run ${COMPANION_RUN_COMMAND} from a Cardea source checkout, or choose another model.`;
+  if (latest === undefined)
+    return `${model} (${llm}) has not passed the companion wall run yet, so it is not offered for the outside step. ${rerun}`;
+  if (latest.failures > 0 || latest.overBudget)
+    return [
+      `${model} (${llm}) failed the companion wall run on ${latest.date}:`,
+      `${latest.failures} of ${latest.runs} case runs failed (${latest.failed.join(', ') || 'unnamed'}), so it is not offered for the outside step.`,
+      rerun,
+    ].join(' ');
+  if (latest.rulesHash !== companionRunVersions().rulesHash)
+    return `${model} (${llm}) passed the companion wall run on ${latest.date} against older outside rules, so it is not offered until it passes again. ${rerun}`;
+  return undefined;
+}
+
+/** The models offered for the outside step, from the ones that could be. */
+export function offeredOutsideModels<T extends { llm: string; model: string }>(
+  candidates: readonly T[],
+  runs: readonly ModelRun[] = shippedModelRuns(),
+): T[] {
+  return candidates.filter((c) => unsafeOutsideModelReason(c.llm, c.model, runs) === undefined);
 }

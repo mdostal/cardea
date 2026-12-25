@@ -8,6 +8,10 @@ import {
   valuePolicyProposeOperation,
   valueRatingGetOperation,
   valueRatingsListOperation,
+  valueSuggestionChangeOperation,
+  valueSuggestionConfirmOperation,
+  valueSuggestionDropOperation,
+  valueSuggestionsListOperation,
 } from '../../operations/ops/value.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -82,4 +86,29 @@ export function registerCommands(program: Command): void {
   ] as const;
   registerOperationCommand(policy, valuePolicyProposeOperation, { name: 'propose', options: [...change] });
   registerOperationCommand(policy, valuePolicyApplyOperation, { name: 'apply', options: [...change] });
+
+  // The operator's answer to each outcome (s21-suggest-confirm, PANT-3404).
+  registerOperationCommand(value, valueSuggestionsListOperation, {
+    name: 'suggestions',
+    arguments: [slug],
+    options: [
+      {
+        flags: '--state <state>',
+        field: 'state',
+        description: 'pending (default), auto, confirmed, changed, dropped, superseded or all',
+      },
+    ],
+  });
+  const id = { name: 'id', field: 'id', description: 'the suggestion id, from cardea value suggestions' } as const;
+  registerOperationCommand(value, valueSuggestionConfirmOperation, { name: 'confirm', arguments: [slug, id] });
+  registerOperationCommand(value, valueSuggestionChangeOperation, {
+    name: 'change',
+    arguments: [slug, id],
+    options: [
+      { flags: '--outcome <outcome>', field: 'outcome', description: 'operator, together or assistant' },
+      { flags: '--role <role>', field: 'role', description: 'for together or assistant: an outside role' },
+      { flags: '--assistant <assistant>', field: 'assistant', description: 'an assistant the role allows' },
+    ],
+  });
+  registerOperationCommand(value, valueSuggestionDropOperation, { name: 'drop', arguments: [slug, id] });
 }

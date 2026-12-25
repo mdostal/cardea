@@ -859,6 +859,24 @@ const companionNumber = (
   write: (document, value) => withCompanion(document, { [key]: value }),
 });
 
+/**
+ * The internal role's own value for one of those limits (PANT-3493): a whole number in the same range, or `default`
+ * to drop it so the meeting receptionist's value applies again.
+ */
+const companionRoleNumber = (
+  key: 'role_max_notes' | 'role_gap_seconds' | 'role_spend_cents',
+  range: { min: number; max: number },
+): Settable<number | null> => ({
+  allowed: `a whole number from ${range.min} to ${range.max}, or default (the meeting receptionist's value)`,
+  parse: (value) => {
+    if (value.trim() === 'default') return null;
+    const n = /^(?:0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
+    return n >= range.min && n <= range.max ? n : INVALID;
+  },
+  read: (document) => meetingsOf(document).companion[key] ?? null,
+  write: (document, value) => withCompanion(document, { [key]: value ?? undefined }),
+});
+
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
@@ -1434,6 +1452,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).companion.capture_feed,
     write: (document, value) => withCompanion(document, { capture_feed: value }),
   } satisfies Settable<boolean>,
+  'meetings.companion.role_max_notes': companionRoleNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
+  'meetings.companion.role_gap_seconds': companionRoleNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
+  'meetings.companion.role_spend_cents': companionRoleNumber('role_spend_cents', COMPANION_SPEND_CENTS),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1862,6 +1883,12 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.companion.note_gap_seconds', value: meetings.companion.note_gap_seconds },
     { setting: 'meetings.companion.spend_cents', value: meetings.companion.spend_cents },
     { setting: 'meetings.companion.capture_feed', value: meetings.companion.capture_feed },
+    { setting: 'meetings.companion.role_max_notes', value: meetings.companion.role_max_notes ?? 'default' },
+    {
+      setting: 'meetings.companion.role_gap_seconds',
+      value: meetings.companion.role_gap_seconds ?? 'default',
+    },
+    { setting: 'meetings.companion.role_spend_cents', value: meetings.companion.role_spend_cents ?? 'default' },
   ];
 }
 

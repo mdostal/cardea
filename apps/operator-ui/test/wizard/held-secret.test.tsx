@@ -5,7 +5,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { FINISHED_TITLE } from '../../src/wizard/Finished';
-import { HELD_CARD_TITLE, HELD_NOTE, heldWhat } from '../../src/wizard/HeldSecret';
+import { HELD_NOTE, heldWhat } from '../../src/wizard/HeldSecret';
 import { Wizard } from '../../src/wizard/Wizard';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';

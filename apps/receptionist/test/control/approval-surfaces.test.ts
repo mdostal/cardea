@@ -166,6 +166,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "public=true",
         },
         {
+          "operation": "meetings.companion.slack.set",
+          "when": "always",
+        },
+        {
+          "operation": "meetings.companion.slack.verify",
+          "when": "always",
+        },
+        {
           "operation": "meetings.joiners.add",
           "when": "always",
         },
