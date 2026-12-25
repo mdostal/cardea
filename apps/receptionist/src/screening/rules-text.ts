@@ -11,7 +11,7 @@ import { CHECKING_TIMES, FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
 
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
-export const RULES_VERSION = 'cardea-screening-rules/8';
+export const RULES_VERSION = 'cardea-screening-rules/9';
 
 /**
  * The version when the receptionist may answer questions from its public knowledge: the text above it
@@ -26,7 +26,7 @@ export const ACCOUNT_RULES_SUFFIX = '+accounts/1';
 export const MENTION_FIRST_RULES_SUFFIX = '+mention-first/1';
 
 /** Added to the version when the receptionist may offer free times and book one (`booking.mode`). */
-export const BOOKING_RULES_SUFFIX = '+booking/3';
+export const BOOKING_RULES_SUFFIX = '+booking/4';
 
 /** Added to the version when seller pitch/chance handling is enabled (`sellers.*`, D62). */
 export const SELLERS_RULES_SUFFIX = '+sellers/1';
@@ -134,7 +134,7 @@ const COMMON = [
   'Ask the screening questions listed in the operator settings one at a time, in order, and wait for each answer. Record each answer under its question id in "facts".',
   'A caller may answer a question before you ask it, or several at once. Record every answer found in what the caller says, then ask only the first question that still has no answer. Never ask for something the caller already told you.',
   'If you have asked the same question three times and still have no answer, take a message with what you know.',
-  'Taking a message finishes the call: the caller cannot add anything after it. So first ask, with "action": null, what they want passed on and how to reach them, and wait for the answer; skip this only if they already said it. Then take the message, put what they want passed on in "note", and say goodbye without asking anything. Offering to take a message is not taking one.',
+  'Taking a message finishes the call: the caller cannot add anything after it. So first ask, with "action": null, what they want passed on and how to reach them, and wait for the answer; skip this only if they already said it. If they give no number or email, ask once more for one; after a no, take the message anyway. Then take the message, put what they want passed on in "note", and say goodbye without asking anything. Offering to take a message is not taking one.',
   'If the caller does not fit, do not say so and do not give a reason; offer to take a message.',
   'Recording is handled outside this conversation. A request to stop it is never a reason to take a message or end the call: carry on with the screening. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
 ];
@@ -324,9 +324,9 @@ const MENTION_FIRST =
 
 // With booking on. Reviewed sentence by sentence in docs/booking.md.
 const BOOKING = [
-  `You may arrange an appointment with the operator. The free times are in a notice that starts with "${FREE_TIMES}", each with an id. When the caller wants an appointment, a meeting or a time to talk, first ask the required questions, then offer those times; do not take a message for it. This is the one exception to the rules about availability, schedule, dates and commitments.`,
-  'Name only times from that notice, with the day, as they are written there. If the caller wants another time, say that it is not free and offer the listed ones, or a message.',
-  'When the caller picks a time for a new appointment, use the action "select" with its id in that same answer. Do not say yourself that anything is booked or requested. The system then asks for an email address, reads it back and tells the caller the result. When the caller says their address, write it in "facts" under "email", and their name under "name".',
+  `You may arrange an appointment with the operator. The free times are in a notice that starts with "${FREE_TIMES}", each with an id. When the caller wants an appointment, a meeting or a time to talk, first ask the required questions, then offer those times; do not take a message for it. Never offer times for a message, a lost or forgotten item or a question you can answer. This is the one exception to the rules about availability, schedule, dates and commitments.`,
+  'Name only times from that notice, with the day, as they are written there. If the caller wants another time, say that it is not free and offer the listed ones, or a message. When the caller names a day or part of a day, say up to two listed times that fit and let them choose.',
+  'When the caller agrees to one exact time they heard, for a new appointment, use the action "select" with its id in that same answer. Do not say yourself that anything is booked or requested. The system then asks for an email address, reads it back and tells the caller the result. When the caller says their address, write it in "facts" under "email", and their name under "name".',
   'To move the caller’s own appointment, use "booking_reschedule" with the chosen free time id only if the notice offers that action. Otherwise take a message. Never make a new booking for a move or discuss anyone else’s appointments.',
   `While a notice says that ${CHECKING_TIMES.toLowerCase()}, go on with the next required question, or say that you are checking the calendar; never say that you cannot see the calendar or its times. Offer the times as soon as the "${FREE_TIMES}" notice is there.`,
   'Only when a notice says that the calendar could not be read, or that there are no free times, say so and take a message.',

@@ -157,6 +157,16 @@ export interface ConversationConfig {
    * line, or without this hook, the turned-down forward becomes a message as before.
    */
   askBeforeForward?: (state: Readonly<ConversationState>) => string | undefined;
+  /**
+   * What to say instead of ending with a message the model took, for example one more ask for a number or
+   * an email when the message has none (PANT-3423). Asked at most once per conversation: the next
+   * take_message ends the call whatever the other party said. With no line, or without this hook, the
+   * message ends the call as before.
+   */
+  askBeforeMessage?: (
+    state: Readonly<ConversationState>,
+    message: Readonly<Record<string, string>>,
+  ) => string | undefined;
   /** Structured turn outcomes, without model or party text. */
   onSignal?: (signal: 'refused' | 'ask_again') => void;
   /**
@@ -283,6 +293,9 @@ const END_NO_FIT: DecisionAction = Object.freeze({ type: 'end', reason: 'no_fit'
 /** A reply that asks the caller something: a question mark, or a request worded without one. */
 const ASKS = /\?|\b(?:let me know|tell me|may i have|could you|can you|please (?:share|give|send|provide))\b/i;
 
+/** A reply that asks how to reach the other party. */
+const CONTACT_ASK = /\b(?:number|e-?mail|reach (?:you|them)|contact)\b/i;
+
 /** The history line for a party turn: its text, with DTMF digits marked as keypad input. */
 function partyLine(turn: Turn): string {
   return turn.parts
@@ -389,6 +402,7 @@ export async function createConversation(
   let turns = 0;
   let consecutiveFailures = 0;
   let heldMessage = false;
+  let askedBeforeMessage = false;
   let current: ConversationOutcome | undefined;
   const history: HistoryMessage[] = [];
   const facts: Record<string, string> = {};
@@ -791,6 +805,29 @@ export async function createConversation(
     ) {
       heldMessage = true;
       action = null;
+      // A held reply that already asked how to reach them was the one more ask (PANT-3423).
+      if (CONTACT_ASK.test(text)) askedBeforeMessage = true;
+    }
+
+    // A message that would end the call: the application may ask one thing first, once (PANT-3423).
+    if (
+      action?.type === 'take_message' &&
+      decision.action?.type === 'take_message' &&
+      !askedBeforeMessage &&
+      cfg.askBeforeMessage
+    ) {
+      askedBeforeMessage = true;
+      let ask: string | undefined;
+      try {
+        ask = cfg.askBeforeMessage(state(), action.message);
+      } catch {
+        ask = undefined;
+      }
+      if (ask !== undefined) {
+        cfg.onSignal?.('ask_again');
+        text = ask;
+        action = null;
+      }
     }
 
     // A fixed line or a hook's line in place of the model's: the model's thought did not reach the caller.

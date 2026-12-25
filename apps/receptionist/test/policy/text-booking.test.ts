@@ -34,7 +34,11 @@ const IN_BLOCK = '2026-12-15T13:00:00.000Z';
 const AFTERNOON = '2026-12-15T20:00:00.000Z';
 const SENDER: ContactRef = { contactId: 'ct_eeeeeeeeeeeeeeeeeeeeeeee', assurance: 'claimed' };
 
-type Step = { says: string; note?: Record<string, string>; pick?: boolean };
+/** `offer`: the reply says the first offered time, so the caller has heard it before a pick (PANT-3423). */
+type Step = { says: string; note?: Record<string, string>; pick?: boolean; offer?: boolean };
+
+/** The first time the notice in the latest prompt offers, as `- slot-1: Tuesday, December 15 at 8:00 PM`. */
+const firstOffer = (prompt: string | undefined): string | undefined => /- slot-1: ([^\\\n"]+)/.exec(prompt ?? '')?.[1];
 
 async function receptionist(opts: {
   kind: 'message' | 'live';
@@ -154,11 +158,14 @@ async function receptionist(opts: {
       await new Promise((done) => setTimeout(done, 50));
       const said: string[] = [];
       for (const step of steps) {
-        decide = () => ({
-          say: 'One moment.',
-          action: step.pick ? { type: 'select', optionId: 'slot-1' } : null,
-          facts: { ...step.note },
-        });
+        decide = () => {
+          const offered = step.offer ? firstOffer(prompts.at(-1)) : undefined;
+          return {
+            say: offered === undefined ? 'One moment.' : `I have ${offered}. Does that suit you?`,
+            action: step.pick ? { type: 'select', optionId: 'slot-1' } : null,
+            facts: { ...step.note },
+          };
+        };
         const events = await runTurn(live.handler, partyTurn(live.sessionId, SENDER, step.says));
         said.push(
           events
@@ -176,6 +183,7 @@ async function receptionist(opts: {
 const WHO: Step = {
   says: 'This is Alex Example from Example Retail. Could we set up a meeting?',
   note: { name: 'Alex Example', company: 'Example Retail' },
+  offer: true,
 };
 const PICK: Step = { says: 'The first one, please.', pick: true };
 const NO_ADDRESS: Step = { says: 'I would rather not give an address.', pick: true };

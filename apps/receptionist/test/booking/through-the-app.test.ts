@@ -33,6 +33,14 @@ interface Step {
   pick?: boolean;
   link?: boolean;
   say?: string;
+  /** The model's reply names the first offered time (PANT-3423: a time is taken only once the caller heard it). */
+  offer?: boolean;
+}
+
+/** The label of the first offered time in a model request's notices, if any. */
+function firstOffer(req: LlmRequest<TurnDecision>): string | undefined {
+  const notices = req.input.context.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
+  return /- slot-1: (.+)/.exec(notices)?.[1];
 }
 
 async function receptionist(
@@ -132,8 +140,12 @@ async function receptionist(
       await new Promise((done) => setTimeout(done, 20));
       const said: string[] = [];
       for (const step of steps) {
-        decide = () => ({
-          say: step.say ?? 'One moment.',
+        decide = (req) => ({
+          say:
+            step.say ??
+            (step.offer && firstOffer(req) !== undefined
+              ? `I have ${firstOffer(req)}. Does that suit you?`
+              : 'One moment.'),
           action: step.link ? { type: 'send_link' } : step.pick ? { type: 'select', optionId: 'slot-1' } : null,
           facts: { ...step.note },
         });
@@ -160,6 +172,7 @@ async function provider(slots = [TEN, '2026-12-16T11:00:00.000Z']) {
 const WHO: Step = {
   caller: 'This is Alex Example from Example Retail. Can I come by?',
   note: { name: 'Alex Example', company: 'Example Retail' },
+  offer: true,
 };
 const PICK: Step = { caller: 'The first one, please.', pick: true };
 const ADDRESS: Step = {

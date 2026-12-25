@@ -179,6 +179,11 @@ export interface BookingStore {
   markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
   /** Marks every unanswered request whose time has come `expired`; returns how many changed (PANT-3416). */
   expirePast(now?: string): Promise<number>;
+  /**
+   * The times held by requests still waiting for the operator's yes, and by bookings under way, that end after
+   * `now` (PANT-3423): never offered to another caller while they are held.
+   */
+  heldTimes(now: string): Promise<Array<{ start: string; end: string | null }>>;
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
   /** The provider's ids of the events booked and not cancelled: what the meetings sync takes as booked here (PANT-3220). */
   bookedEventIds(): Promise<Set<string>>;
@@ -327,6 +332,15 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
         [now, now],
       );
       return res.changes;
+    },
+
+    async heldTimes(now: string): Promise<Array<{ start: string; end: string | null }>> {
+      const rows = await store.all<{ slot_start: string; slot_end: string | null }>(
+        `SELECT slot_start, slot_end FROM booking_requests
+         WHERE state IN ('requested', 'booking') AND julianday(coalesce(slot_end, slot_start)) > julianday(?)`,
+        [now],
+      );
+      return rows.map((row) => ({ start: row.slot_start, end: row.slot_end }));
     },
 
     async countBookedOnDay(utcDatePrefix: string): Promise<number> {
