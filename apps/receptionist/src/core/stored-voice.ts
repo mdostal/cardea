@@ -6,11 +6,21 @@ import {
   SipSettingsSchema,
   sipChannel,
 } from '../adapters/channel/phone-sip/descriptor.js';
-import { LiveKitSettingsSchema, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import {
+  type LiveKitSettings,
+  LiveKitSettingsSchema,
+  speechKeyOf,
+} from '../adapters/voice-runtime/livekit/descriptor.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { phoneRooms } from '../adapters/voice-runtime/livekit/phone.js';
+import {
+  type Fetch,
+  LOCAL_SPEECH,
+  speechServerReachable,
+  unreachableSpeech,
+} from '../adapters/voice-runtime/livekit/speech-server.js';
 import { readLineAssistant } from '../assistants/store.js';
-import type { VoiceMissing } from '../channels/local/types.js';
+import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
@@ -20,7 +30,13 @@ import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
 import type { StartHook } from './start-hooks.js';
 
-type VoiceDeps = Pick<ReceptionistRuntimeDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'>;
+type VoiceDeps = Pick<
+  ReceptionistRuntimeDeps,
+  'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'
+> & {
+  /** Asks the speech server of your own whether it answers; the global fetch unless a test hands one. */
+  fetch?: Fetch;
+};
 
 export interface StoredVoice extends VoiceReceptionist {
   close(): Promise<void>;
@@ -31,20 +47,56 @@ export interface StoredVoice extends VoiceReceptionist {
  * checks; `not_running` when all of it is there and this service did not start it. Reads no key.
  */
 export async function voiceMissing(
-  deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'>,
+  deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'> & { fetch?: Fetch },
 ): Promise<VoiceMissing> {
-  const { home, slug, runtime, registry } = deps;
+  const { slug, runtime, registry } = deps;
   const adapter = registry.get(LIVEKIT_START_HOOK);
   if (!adapter) return 'voice_runtime';
-  const choice = await runtime.choose(slug, 'voice_runtime');
-  if (choice?.adapterId !== adapter.id) {
-    const doc = await readReceptionistFile(home, slug, (store) => deps.settings.document(store));
-    const block = doc.response_rules?.local_voice as Record<string, unknown> | undefined;
-    if (block?.version !== 1 || block.enabled !== true || block.adapter !== adapter.id) return 'voice_runtime';
-  }
+  const raw = await storedVoiceSettings(deps);
+  if (raw === undefined) return 'voice_runtime';
   if ((await runtime.access.receptionist(slug))?.state !== 'ready') return 'receptionist';
-  if (!(await runtime.access.secretsFor(slug, adapter).get(SPEECH_KEY_SECRET))) return 'speech_key';
+  const speechKey = speechKeyOf(raw.settings);
+  if (speechKey.required && !(await runtime.access.secretsFor(slug, adapter).get(speechKey.name))) return 'speech_key';
+  // A speech server of your own that does not answer is said as such, never replaced by OpenAI (PANT-3460).
+  const server = ownSpeechServer(raw.settings);
+  if (server !== undefined && !(await speechServerReachable(server, deps.fetch))) return 'speech_server';
   return 'not_running';
+}
+
+/**
+ * The stored LiveKit settings of the receptionist's browser voice: the voice_runtime choice when it is the
+ * LiveKit pair, else the enabled `response_rules.local_voice` block; undefined when neither is there.
+ */
+export async function storedVoiceSettings(
+  deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'>,
+): Promise<{ settings: unknown } | undefined> {
+  const { home, slug, runtime, registry } = deps;
+  const adapter = registry.get(LIVEKIT_START_HOOK);
+  if (!adapter) return undefined;
+  const choice = await runtime.choose(slug, 'voice_runtime');
+  if (choice?.adapterId === adapter.id) return { settings: choice.settings };
+  const doc = await readReceptionistFile(home, slug, (store) => deps.settings.document(store));
+  const block = doc.response_rules?.local_voice as Record<string, unknown> | undefined;
+  if (block?.version !== 1 || block.enabled !== true || block.adapter !== adapter.id) return undefined;
+  return { settings: block.settings };
+}
+
+/** The address of the speech server of your own the settings choose, or undefined for OpenAI. */
+function ownSpeechServer(raw: unknown): string | undefined {
+  const parsed = LiveKitSettingsSchema.safeParse(raw ?? {});
+  return parsed.success ? speechServerOf(parsed.data) : undefined;
+}
+
+function speechServerOf(settings: LiveKitSettings): string | undefined {
+  return settings.stt.provider === LOCAL_SPEECH ? (settings.speechServer?.baseUrl ?? undefined) : undefined;
+}
+
+/** Whose service hears the receptionist's running local voice: OpenAI, or the operator's own speech server. */
+export async function storedVoiceHeardBy(
+  deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'>,
+): Promise<VoiceHeardBy> {
+  const raw = await storedVoiceSettings(deps);
+  return raw !== undefined && ownSpeechServer(raw.settings) !== undefined ? 'own_server' : 'openai';
 }
 
 /**
@@ -60,20 +112,19 @@ export async function openStoredVoice(
   const { home, slug, runtime, registry } = deps;
   const adapter = registry.get(LIVEKIT_START_HOOK);
   if (!adapter) return;
-  const choice = await runtime.choose(slug, 'voice_runtime');
-  let raw: unknown;
-  if (choice?.adapterId === adapter.id) raw = choice.settings;
-  else {
-    const doc = await readReceptionistFile(home, slug, (store) => deps.settings.document(store));
-    const block = doc.response_rules?.local_voice as Record<string, unknown> | undefined;
-    if (block?.version !== 1 || block.enabled !== true || block.adapter !== adapter.id) return;
-    raw = block.settings;
-  }
-  const settings = LiveKitSettingsSchema.parse(raw);
+  const raw = await storedVoiceSettings(deps);
+  if (raw === undefined) return;
+  const settings = LiveKitSettingsSchema.parse(raw.settings);
   const row = await runtime.access.receptionist(slug);
   if (row?.state !== 'ready') throw new Error(`${slug} is not ready. Run cardea doctor.`);
-  const speechKey = (await runtime.access.secretsFor(slug, adapter).get(SPEECH_KEY_SECRET))?.reveal();
-  if (!speechKey) throw new Error(`Set up the browser voice key for ${slug} in the setup wizard.`);
+  const keyName = speechKeyOf(settings);
+  // A speech server of your own may need no key; OpenAI always does (PANT-3460).
+  const speechKey = (await runtime.access.secretsFor(slug, adapter).get(keyName.name))?.reveal() ?? '';
+  if (keyName.required && !speechKey) throw new Error(`Set up the browser voice key for ${slug} in the setup wizard.`);
+  const server = speechServerOf(settings);
+  // Never fall back to OpenAI: an unreachable server of your own keeps the voice off and says why.
+  if (server !== undefined && !(await speechServerReachable(server, deps.fetch)))
+    throw new Error(unreachableSpeech(server));
   const serverBinary = settings.serverBinary ?? (await voiceServerBinary({}, home, signal ? { signal } : {}));
   const opened = await openReceptionistRuntime({
     ...deps,
@@ -84,7 +135,7 @@ export async function openStoredVoice(
       runtimeAudioRecording: false,
     },
     limits: TALK_LIMITS,
-    extraSecrets: [speechKey],
+    extraSecrets: speechKey ? [speechKey] : [],
     ...(trial === undefined ? {} : { trial }),
   });
   let labels = new Map<string, string>();
@@ -145,7 +196,7 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
       assistant: () => readLineAssistant(home, slug),
     },
     limits: firstNumberLimits,
-    extraSecrets: [speechKey, password],
+    extraSecrets: speechKey ? [speechKey, password] : [password],
   });
   let labels = new Map<string, string>();
   return {
@@ -211,7 +262,10 @@ export function storedVoiceHook(
             await hook.stop().finally(() => desk.close());
           });
         } catch (err) {
-          ctx.log.warn({ slug, err }, 'local voice unavailable; check the browser voice settings');
+          ctx.log.warn(
+            { slug, err, reason: err instanceof Error ? err.message : String(err) },
+            'local voice unavailable; check the browser voice settings',
+          );
         }
       }
     },

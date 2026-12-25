@@ -20,6 +20,8 @@ it('S11.26 choose each piece: LiveKit voice and a local model are set after thei
     'character.skip': true,
     'stack.recommended': false,
     'adapters.voice_runtime': 'voice_runtime.livekit',
+    // A local model suggests local speech (PANT-3460); this test takes OpenAI's instead.
+    'voice_runtime.livekit.stt_provider': 'openai',
     // The key check refuses an empty key once, then takes one.
     'voice_runtime.livekit.OPENAI_API_KEY': ['', 'placeholder-speech-key'],
     'voice_runtime.livekit.fetch_server': true,

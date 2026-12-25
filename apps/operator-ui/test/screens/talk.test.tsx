@@ -165,6 +165,22 @@ describe('talk page', () => {
     expect(voice.started).toHaveLength(0);
   });
 
+  it('a speech server of your own: says the audio stays home, and when it cannot be reached (PANT-3460)', async () => {
+    const { client } = createFakeClient({ 'talk.voice': () => ({ configured: true, heard_by: 'own_server' }) });
+    const own = renderScreen(<Talk />, { services: fakeServices({ client }) });
+    expect(await screen.findByText(VOICE_HEARD_BY.own_server)).toBeTruthy();
+    expect(screen.queryByText(VOICE_HEARD_BY.openai)).toBeNull();
+    own.unmount();
+
+    setup(false, 'speech_server');
+    expect(await screen.findByText(VOICE_MISSING_LINE.speech_server)).toBeTruthy();
+    expect(VOICE_MISSING_LINE.speech_server).toContain('Cardea does not send the audio anywhere else.');
+    expect(screen.getByRole('link', { name: 'Choose the speech provider' }).getAttribute('href')).toMatch(
+      /\/settings\/reconfigure\/voice_runtime$/,
+    );
+    expect(screen.queryByRole('button', { name: TALK_BY_VOICE })).toBeNull();
+  });
+
   it('says why voice stopped before it started', async () => {
     setup(true);
     const user = userEvent.setup({ delay: null });

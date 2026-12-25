@@ -4,6 +4,7 @@
 import type { Answers } from '@cardea/conversation';
 import { BOOKING_CALENDLY_REQUIRED_SCOPES } from '../../adapters/booking/calendly/settings.js';
 import { CALENDLY_REQUIRED_SCOPES } from '../../adapters/calendar/calendly/settings.js';
+import { AUDIO_STAYS, AUDIO_TO_OPENAI, LOCAL_SPEECH } from '../../adapters/voice-runtime/livekit/speech-server.js';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
@@ -744,10 +745,60 @@ export function reviewSections(
         lines.push(...(modelPlaceLines(answers, named) ?? []));
     }
   }
+  const audio = audioLines(answers);
+  if (audio.length > 0) sections.push({ title: AUDIO_SECTION_TITLE, lines: audio });
   // What it costs a month, after what it is (PANT-3164).
   const cost = monthlyCostLine(steps, answers);
   if (cost !== undefined) sections.push({ title: COST_SECTION_TITLE, lines: [cost] });
   return sections.filter((section) => section.lines.length > 0);
+}
+
+export const AUDIO_SECTION_TITLE = 'Where the audio goes';
+export const NOTHING_LEAVES = 'Neither the audio nor the text leaves your own machines.';
+const SPEECH_PROVIDER_KEY = 'voice_runtime.livekit.stt_provider';
+
+/**
+ * Parts that keep everything on the operator's own computer or server (PANT-3460). Any other chosen adapter
+ * (a phone company, an online calendar, a hosted model or memory) sends something to someone else.
+ */
+const STAYS_HOME: ReadonlySet<string> = new Set([
+  LOCAL_MODEL_ADAPTER,
+  'embeddings.openai-compatible',
+  'voice_runtime.livekit',
+  'memory.builtin',
+  'secrets.local',
+  'storage.local',
+  'storage.folder',
+  'character.local',
+  'room_sound.clips',
+  'translation.llm',
+  'contacts_sink.none',
+]);
+
+/**
+ * What receives the audio, for the review (PANT-3460): OpenAI or the operator's own speech server. With a
+ * local model and local speech it also says that nothing leaves the operator's machines, but only when every
+ * chosen part keeps it there: a phone company, an online calendar or any other online part does not.
+ */
+export function audioLines(answers: Answers): string[] {
+  const speech = answers[SPEECH_PROVIDER_KEY];
+  if (typeof speech !== 'string' || speech === '') return [];
+  const local = speech === LOCAL_SPEECH;
+  const lines = [local ? AUDIO_STAYS : AUDIO_TO_OPENAI];
+  if (local && everyPartStaysHome(answers)) lines.push(NOTHING_LEAVES);
+  return lines;
+}
+
+function everyPartStaysHome(answers: Answers): boolean {
+  if (answers['adapters.llm'] !== LOCAL_MODEL_ADAPTER) return false;
+  if (answers['reach.phone'] === true) return false;
+  const number = answers[PHONE_NUMBER_KEY];
+  if (typeof number === 'string' && number !== '') return false;
+  return Object.entries(answers).every(([key, value]) => {
+    if (!(key.startsWith('adapters.') || key === STORAGE_ADAPTER_KEY)) return true;
+    if (value === undefined || value === 'none' || value === '') return true;
+    return typeof value === 'string' && STAYS_HOME.has(value);
+  });
 }
 
 /**

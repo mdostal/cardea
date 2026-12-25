@@ -333,3 +333,19 @@ checks:
     claims:
       - cover for me
       - hosts when you are late
+
+  - id: local-speech-server
+    tickets: [PANT-3460]
+    where: docs/adapters.md (Speech on your own computer); apps/receptionist/test/adapters/livekit/speech-server-standin.test.ts (stand-in only)
+    title: Browser voice through a speech server of your own
+    criterion: >-
+      With a local model and a speech server of your own (Speaches on localhost) chosen in the wizard, a
+      spoken talk on the Talk page is transcribed and answered through that server, no request leaves the
+      machine, and stopping the server turns the voice off with the speech_server message in doctor, at
+      start and on the Talk page, never falling back to OpenAI.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - speech server of your own
+      - local speech

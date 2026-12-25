@@ -354,7 +354,7 @@ export interface SettingChange {
  * is simulated: `target_label` is the configured target's label, never a number.
  */
 /** What a receptionist lacks for voice on the Talk page (PANT-3415). */
-export type VoiceMissing = 'voice_runtime' | 'receptionist' | 'speech_key' | 'not_running';
+export type VoiceMissing = 'voice_runtime' | 'receptionist' | 'speech_key' | 'speech_server' | 'not_running';
 
 export type TalkOutcome =
   | {
@@ -1536,7 +1536,7 @@ export interface Operations {
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
   'talk.voice': {
     input: { slug: string };
-    output: { configured: boolean; heard_by?: 'openai' | 'google'; missing?: VoiceMissing };
+    output: { configured: boolean; heard_by?: 'openai' | 'own_server' | 'google'; missing?: VoiceMissing };
   };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
