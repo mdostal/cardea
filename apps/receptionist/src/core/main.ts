@@ -827,6 +827,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         warnFor(slug, error, 'a private note could not be delivered');
       });
     },
+    // A room line waiting for the operator's yes (s18-speak-up): to the verified Slack DM with how to approve it.
+    roomLine: (slug, id, { lineId, text }) => {
+      const approve = `cardea meetings companion approve ${slug} ${id} ${lineId}`;
+      const body = `It would like to say in the room, if you say yes within a minute:\n> ${text}\nApprove in the live view or run: ${approve}`;
+      void noteDelivery?.tell(slug, body).catch((error: unknown) => {
+        warnFor(slug, error, 'a room line could not be sent for approval');
+      });
+    },
     readiness: readinessWith(mechanism),
     async harvest(slug, id) {
       const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {
