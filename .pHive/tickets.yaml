@@ -398,3 +398,6 @@ tickets:
   PANT-3454:
     kind: study
     why: "Who could supply ready-made 3D bodies, with their licence terms; the library itself is not built."
+  PANT-3432:
+    kind: study
+    why: "Compare picture, layered 2D and VRM rendering on Talk and the meeting camera. The replay and results in docs/research/face-comparison.md leave application behaviour unchanged."
