@@ -27,13 +27,34 @@ export const VALUE_KIND_RULES_TEXT = [
 const RULES: TrustedRules = createRulesProvider({ shipped: VALUE_KIND_RULES_TEXT }).rules();
 const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
 
+/**
+ * What one classification came to. `answered` is false when no answer came back (no model, a failure or a
+ * timeout), so the kind is still owed and may be asked again; an answer outside the list is `answered`.
+ */
+export interface KindOutcome {
+  kind: RequestKind;
+  answered: boolean;
+  /** Whether a model call was made. */
+  called: boolean;
+}
+
 /** One bounded call, no tools and no history; `unknown` on anything but one valid enum value. */
 export async function classifyRequest(
   llm: LlmAdapter | undefined,
   text: string,
   timeoutMs = VALUE_KIND_TIMEOUT_MS,
 ): Promise<RequestKind> {
-  if (llm === undefined || text.trim() === '') return 'unknown';
+  return (await classifyRequestOutcome(llm, text, timeoutMs)).kind;
+}
+
+/** As `classifyRequest`, and says whether the model answered at all. */
+export async function classifyRequestOutcome(
+  llm: LlmAdapter | undefined,
+  text: string,
+  timeoutMs = VALUE_KIND_TIMEOUT_MS,
+): Promise<KindOutcome> {
+  if (text.trim() === '') return { kind: 'unknown', answered: true, called: false };
+  if (llm === undefined) return { kind: 'unknown', answered: false, called: false };
   try {
     const signal = AbortSignal.timeout(timeoutMs);
     const call = llm.generate({
@@ -51,8 +72,8 @@ export async function classifyRequest(
     });
     const response = await Promise.race([call, timeout]);
     const parsed = RequestKindSchema.safeParse(response.value);
-    return parsed.success ? parsed.data.kind : 'unknown';
+    return { kind: parsed.success ? parsed.data.kind : 'unknown', answered: true, called: true };
   } catch {
-    return 'unknown';
+    return { kind: 'unknown', answered: false, called: true };
   }
 }

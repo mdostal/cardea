@@ -173,6 +173,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0061',
       '0062',
       '0063',
+      '0064',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
