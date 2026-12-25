@@ -384,8 +384,23 @@ describe('PANT-3423 a message without a way back gets one more ask', () => {
     expect(closed).toEqual(['All right, I will pass it on as it is. Goodbye.']);
   });
 
+  it('does not ask when nobody asked how they can be reached', async () => {
+    const { llm } = scriptedModel([
+      () => ({
+        say: 'Thank you, I will pass that on. Goodbye.',
+        action: { type: 'take_message', message: { note: 'The delivery will be a day late.' } },
+      }),
+    ]);
+    const live = await hostWith(llm).begin({ channelSessionRef: 'ch-1', contact, mode: 'screen' });
+    const said = await replies(
+      live.handler(partyTurn('Tell them the delivery will be a day late.'), AbortSignal.timeout(5_000)),
+    );
+    expect(said).toEqual(['Thank you, I will pass that on. Goodbye.']);
+  });
+
   it('does not ask again when the message holds a number', async () => {
     const { llm } = scriptedModel([
+      () => ({ say: 'Of course. What should I pass on, and how can they reach you?', action: null }),
       () => ({
         say: 'Thank you, I will pass that on. Goodbye.',
         action: {
@@ -395,6 +410,7 @@ describe('PANT-3423 a message without a way back gets one more ask', () => {
       }),
     ]);
     const live = await hostWith(llm).begin({ channelSessionRef: 'ch-1', contact, mode: 'screen' });
+    await replies(live.handler(partyTurn('Could you leave them a message?'), AbortSignal.timeout(5_000)));
     const said = await replies(
       live.handler(
         partyTurn('Tell them the delivery will be a day late, they can call me on +44 20 7946 0123.'),
