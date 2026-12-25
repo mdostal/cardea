@@ -179,7 +179,7 @@ const addInput = z.strictObject({ slug: slugField, id: recordIdField, text: note
 /** Adds one own note to a meeting's screen. */
 export const screenNoteAddOperation: Operation<typeof addInput, typeof noteOutput> = {
   name: 'screen.note.add',
-  description: `Add your own note to a meeting's call screen, marked as yours. Every open screen shows it within a second when the running service has the meeting; it stays on the call record after the call. At most ${SCREEN_NOTE_MAX_CHARS} characters. Cardea never says, sends or hands a note to a model.`,
+  description: `Add your own note to a meeting's call screen, marked as yours. Every open screen shows it within a second when the running service has the meeting; it stays on the call record after the call. At most 2000 characters. Cardea never says, sends or hands a note to a model.`,
   input: addInput,
   output: noteOutput,
   surfaces: EXCLUDED,

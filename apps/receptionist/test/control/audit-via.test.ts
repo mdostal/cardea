@@ -1833,6 +1833,49 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { source: 'folder:/var/lib/cardea-releases' },
     output: { mode: 'off', source: 'github:mdostal/cardea', meetingWindowMinutes: 60, tokenStored: false },
   },
+  'screen.note.add': {
+    input: { slug: 'studio', id: 'meeting-1', text: 'Ask about the dates' },
+    output: {
+      note: {
+        id: 'note_1',
+        text: 'Ask about the dates',
+        pinned: false,
+        created_at: '2026-12-24T10:00:00.000Z',
+        edited_at: null,
+      },
+      live: false,
+    },
+  },
+  'screen.note.edit': {
+    input: { slug: 'studio', id: 'meeting-1', note: 'note_1', text: 'Ask about the dates' },
+    output: {
+      note: {
+        id: 'note_1',
+        text: 'Ask about the dates',
+        pinned: false,
+        created_at: '2026-12-24T10:00:00.000Z',
+        edited_at: null,
+      },
+      live: false,
+    },
+  },
+  'screen.note.pin': {
+    input: { slug: 'studio', id: 'meeting-1', note: 'note_1' },
+    output: {
+      note: {
+        id: 'note_1',
+        text: 'Ask about the dates',
+        pinned: false,
+        created_at: '2026-12-24T10:00:00.000Z',
+        edited_at: null,
+      },
+      live: false,
+    },
+  },
+  'screen.note.delete': {
+    input: { slug: 'studio', id: 'meeting-1', note: 'note_1' },
+    output: { id: 'note_1', deleted: true, live: false },
+  },
   'update.migrate': { input: {}, output: { migrated: [], failed: [] } },
   'update.auto': { input: {}, output: { mode: 'off', lines: [] } },
 };
