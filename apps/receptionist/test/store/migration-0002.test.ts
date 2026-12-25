@@ -139,6 +139,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0060',
       '0061',
       '0062',
+      '0063',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -223,6 +224,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'schema_migrations',
       'settings',
       'thread_owners',
+      'value_ratings',
     ]);
     // The adapter_kv table has exactly the shape the memory story builds on.
     expect(await store.get("select sql from sqlite_master where name = 'adapter_kv'")).toEqual({
