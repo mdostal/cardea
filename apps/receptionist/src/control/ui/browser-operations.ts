@@ -132,6 +132,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'booking.cancel': 'run',
   // The "New meeting" form (PANT-2718). `booking.reschedule` has no screen yet, so it stays off.
   'booking.create': 'run',
+  // The value rating with reasons on booking cards and inbox threads (s21-value-rating, PANT-3402): reading
+  // only, `read_sensitive`; `value.rating.get` has no screen of its own, so it stays off.
+  'value.ratings.list': 'run',
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',

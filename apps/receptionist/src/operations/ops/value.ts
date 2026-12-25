@@ -1,8 +1,8 @@
 // The value rating operations (s21-value-rating, PANT-3402, D27): read the rating of a booking or a
 // mail thread, with its reasons and their sources, and list the current ratings. Operator only
 // (`read_sensitive`): a guest token never reads them. Fact names, notes, bands and red flags are fixed
-// words from code; a guest's claims and the place a fact was found can come from outside, so the
-// output marks them untrusted and the API and MCP return them in the `untrusted` envelope.
+// words from code; a guest's claims, the place a fact was found and a mail thread's id can come from
+// outside, so the output marks them untrusted and the API and MCP return them in the `untrusted` envelope.
 import { z } from 'zod';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
@@ -19,6 +19,7 @@ import {
   VALUE_RED_FLAGS,
   VALUE_SOURCES,
 } from '../../value/types.js';
+import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
@@ -31,7 +32,7 @@ const ratingOutput = () =>
   z.strictObject({
     item: z.enum(VALUE_ITEM_KINDS),
     connection: z.string(),
-    id: z.string(),
+    id: untrusted(z.string(), { source: 'party' }),
     version: z.number().int(),
     score: z.number().int().min(0).max(100),
     band: z.enum(VALUE_BANDS),

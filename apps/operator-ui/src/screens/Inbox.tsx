@@ -19,6 +19,7 @@ import { HeldBookings } from '../inbox/HeldBookings';
 import { type InboxAct, InboxCard } from '../inbox/InboxCard';
 import { LANES } from '../inbox/text';
 import { refusal } from '../meetings/text';
+import { threadKey, useValueRatings } from '../value/ValueReasons';
 
 export const INBOX_PATH = '/inbox';
 
@@ -49,6 +50,8 @@ export function Inbox() {
   const [outcomes, setOutcomes] = useState<Record<string, { tone: 'ok' | 'bad'; text: string }>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // s21: the value rating of each thread, loaded again with the inbox.
+  const ratings = useValueRatings(slug, 'thread', loaded);
 
   const reload = useCallback(
     async (current: string, quiet = false) => {
@@ -204,6 +207,8 @@ export function Inbox() {
                           }}
                           outcome={outcomes[key] ?? null}
                           act={(what) => run(row, thread, what)}
+                          value={ratings?.threads.get(threadKey(row.connection, thread)) ?? null}
+                          valueUntrusted={ratings?.untrusted ?? {}}
                         />
                       );
                     })}

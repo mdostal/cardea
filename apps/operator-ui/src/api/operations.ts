@@ -757,6 +757,38 @@ export type ThreadOwner = 'cardea' | 'other_tool' | 'operator';
  * One inbound thread as `inbound.list` returns it. Thread id, sender, subject, preview and the draft
  * are marked: the API returns them only in `untrusted` (`threads[<i>].sender`, ...).
  */
+/**
+ * One value rating as `value.ratings.list` returns it (s21-value-rating, PANT-3402). Notes, bands and red
+ * flags are fixed words from code; `id`, each reason's `found_in` and each claim's `text` came from outside
+ * and are in the envelope only.
+ */
+export type ValueBand = 'operator' | 'together' | 'assistant';
+export interface ValueRatingRow {
+  item: 'booking' | 'thread';
+  connection: string;
+  /** In the envelope only. */
+  id?: string;
+  version: number;
+  score: number;
+  band: ValueBand;
+  thin: boolean;
+  hold: 'decline_hold' | null;
+  kind: 'buy' | 'hire' | 'partner' | 'advice' | 'pitch_to_us' | 'other' | 'unknown';
+  sources: Array<'brief' | 'request' | 'history'>;
+  reasons: Array<{
+    fact: string;
+    source: 'brief' | 'request' | 'history';
+    points: number;
+    note: string;
+    kind: string | null;
+    level: string | null;
+    found_in?: string | null;
+  }>;
+  claims: Array<{ source: 'brief' | 'request' | 'history'; points: 0; text?: string | null }>;
+  red_flags: Array<{ flag: 'self_steering' | 'scam_suspect'; note: string }>;
+  rated_at: string;
+}
+
 export interface InboxThreadRow {
   connection: string;
   account: string | null;
@@ -1350,6 +1382,14 @@ export interface Operations {
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
+  };
+  'value.ratings.list': {
+    input: { slug: string; item?: 'booking' | 'thread'; band?: ValueBand; limit?: number };
+    output: { ratings: ValueRatingRow[] };
+  };
+  'value.rating.get': {
+    input: { slug: string; item: 'booking' | 'thread'; id: string; connection?: string; history?: boolean };
+    output: { rating: ValueRatingRow; history: ValueRatingRow[] };
   };
   'booking.list': {
     input: { slug: string; limit?: number };
