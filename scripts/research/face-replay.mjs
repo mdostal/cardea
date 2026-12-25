@@ -159,23 +159,23 @@ async function camera(page, home, face) {
 export async function replay(page, app, meeting, face) {
   const home = app.phone.h.home;
   if (meeting) return camera(page, home, face);
-  const assets = [];
-  page.on('response', (response) => {
+  // Count decoded chunks as they arrive. Chromium can evict response bodies during playback.
+  const network = await page.context().newCDPSession(page);
+  const assets = new Set();
+  let bytes = 0;
+  network.on('Network.responseReceived', ({ requestId, response }) => {
     if (
-      /^(image\/|model\/|application\/octet-stream)/.test(response.headers()['content-type'] ?? '') ||
-      new URL(response.url()).pathname.includes('/assets/face-scene-')
-    ) {
-      assets.push(response);
-    }
+      /^(image\/|model\/|application\/octet-stream)/.test(response.mimeType) ||
+      new URL(response.url).pathname.includes('/assets/face-scene-')
+    )
+      assets.add(requestId);
   });
+  network.on('Network.dataReceived', ({ requestId, dataLength }) => {
+    if (assets.has(requestId)) bytes += dataLength;
+  });
+  await network.send('Network.enable');
   const startup = await talk(page, home, face);
-  return {
-    startup,
-    async download() {
-      const bodies = await Promise.all(assets.map((response) => response.body()));
-      return bodies.reduce((sum, body) => sum + body.length, 0);
-    },
-  };
+  return { startup, download: () => bytes };
 }
 
 export async function play(page, app, meeting) {
