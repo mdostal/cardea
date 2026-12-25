@@ -29,7 +29,10 @@ findings:
     personas: 7
     blocked: 3
     summary: The review shows required keys as not set without saying when and how they are typed.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
     accepted: null
   - id: f47
     personas: 4
@@ -62,13 +65,19 @@ findings:
     personas: 3
     blocked: 1
     summary: Skipping where it runs leaves the conversation model unset in the review.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
     accepted: null
   - id: f77
     personas: 2
     blocked: 1
     summary: The review shows the calendar as none after another calendar was asked for.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
     accepted: null
   - id: f78
     personas: 2
@@ -98,13 +107,19 @@ findings:
     personas: 1
     blocked: 1
     summary: The review shows the character as none after a character was set up.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
     accepted: null
   - id: f117
     personas: 1
     blocked: 1
     summary: The review shows missing keys with no way to enter them.
-    status: open
+    status: fixed
+    fixed_by:
+      ticket: PANT-3458
+      test: apps/receptionist/test/wizard/review-next-steps.test.ts
     accepted: null
   - id: f118
     personas: 1
