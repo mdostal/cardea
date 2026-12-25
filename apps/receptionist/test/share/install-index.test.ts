@@ -40,7 +40,6 @@ async function insertRow(store: Store, table: string, values: Record<string, unk
 
 async function seedHome(): Promise<Fixture> {
   const f = await homeWith(['front-desk']);
-  await f.registry.close();
   const store = await f.stores.get(f.slugs['front-desk'] as Slug);
   await store.run('update profile set brand = ?, blurb = ?', ['Quillfeather Roofing', 'Roof repairs in Thornbury']);
   const document = {

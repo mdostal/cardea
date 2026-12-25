@@ -57,6 +57,8 @@ function windowsOf(digits: string): string[] {
 }
 
 const PHONE_LIKE = /\+?\d[\d\s().\-–—/]*\d/g;
+/** A stored date or time (every row has one): not a number of anyone's, and left out so it cannot refuse lessons. */
+const DATE_TIME = /\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?/g;
 
 /** Collects an index from stored text. Nothing it is given is kept other than the folded sets. */
 export class PrivateIndexBuilder {
@@ -85,7 +87,7 @@ export class PrivateIndexBuilder {
   }
 
   private addNumbersOf(text: string): void {
-    for (const match of text.matchAll(PHONE_LIKE)) {
+    for (const match of text.replace(DATE_TIME, ' ').matchAll(PHONE_LIKE)) {
       const digits = match[0].replace(/\D/g, '');
       if (digits.length >= NUMBER_DIGITS) for (const window of windowsOf(digits)) this.numbers.add(window);
     }
