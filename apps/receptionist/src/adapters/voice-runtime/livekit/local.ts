@@ -330,7 +330,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
  * server of your own: its address and its own key, and no OPENAI_API_KEY at all, so nothing can reach OpenAI.
  */
 export function speechEnv(settings: LiveKitSettings, speechKey: string): Record<string, string> {
-  if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer !== null)
+  if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer !== undefined)
     return { CARDEA_SPEECH_BASE_URL: settings.speechServer.baseUrl, CARDEA_SPEECH_KEY: speechKey };
   return { OPENAI_API_KEY: speechKey };
 }

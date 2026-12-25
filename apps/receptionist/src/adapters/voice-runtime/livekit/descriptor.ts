@@ -84,7 +84,7 @@ export const LiveKitSettingsSchema = z
       .nullable()
       .default(null),
     /** The address of a speech server of your own: the same rules as a local model's (PANT-3460). */
-    speechServer: z.strictObject({ baseUrl: baseUrlSchema }).nullable().default(null),
+    speechServer: z.strictObject({ baseUrl: baseUrlSchema }).optional(),
   })
   .superRefine((settings, ctx) => {
     if (settings.stt.provider !== settings.tts.provider)
@@ -93,7 +93,7 @@ export const LiveKitSettingsSchema = z
         path: ['tts', 'provider'],
         message: 'stt and tts must use the same speech provider',
       });
-    if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer === null)
+    if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer === undefined)
       ctx.addIssue({
         code: 'custom',
         path: ['speechServer'],

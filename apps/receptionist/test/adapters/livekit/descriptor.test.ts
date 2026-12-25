@@ -9,6 +9,7 @@ import {
   LiveKitSettingsSchema,
   livekitRuntimeDescriptor,
   SPEECH_KEY_SECRET,
+  SPEECH_SERVER_KEY_SECRET,
 } from '../../../src/adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_SERVER_PINS } from '../../../src/adapters/voice-runtime/livekit/pins.js';
 import { CAPABILITY_IDS } from '../../../src/capabilities.js';
@@ -80,8 +81,11 @@ describe('LiveKit runtime descriptor', () => {
     expect(LiveKitSettingsSchema.safeParse({ serverBinary: 'bin/livekit-server' }).success).toBe(false);
     expect(LiveKitSettingsSchema.safeParse({ endpointingDelayMs: 10 }).success).toBe(false);
 
-    // The one secret, receptionist-only.
-    expect(descriptor.secrets).toEqual([expect.objectContaining({ name: SPEECH_KEY_SECRET, receptionistOnly: true })]);
+    // Two optional secrets, receptionist-only: OpenAI's key, or your own speech server's (PANT-3460).
+    expect(descriptor.secrets).toEqual([
+      expect.objectContaining({ name: SPEECH_KEY_SECRET, receptionistOnly: true, required: false }),
+      expect.objectContaining({ name: SPEECH_SERVER_KEY_SECRET, receptionistOnly: true, required: false }),
+    ]);
 
     // A speech provider choice and a binary step.
     const steps = descriptor.wizardSteps.map((step) => step.id);
@@ -100,23 +104,21 @@ describe('LiveKit runtime descriptor', () => {
     );
 
     const fresh = home();
-    // No binary yet: a note, since the voice page fetches it. No key: a failure naming the fix.
+    // No binary yet: a note, since the voice page fetches it. The speech key is `speechFindings` (PANT-3460).
     let findings = await descriptor.doctor(doctorContext(fresh.dir, []));
-    expect(findings.map((f) => f.level)).toEqual(['note', 'fail']);
+    expect(findings.map((f) => f.level)).toEqual(['note']);
     expect(findings[0]?.message).toMatch(/not installed yet; cardea talk --voice downloads it/);
-    expect(findings[1]?.fix).toMatch(/`cardea settings wizard front-desk voice_runtime`/);
 
     // A binary whose hash does not match.
     install(fresh.home, Buffer.from('#!/bin/sh\necho tampered\n'));
     findings = await descriptor.doctor(doctorContext(fresh.dir, [SPEECH_KEY_SECRET]));
     expect(findings[0]).toMatchObject({ level: 'fail', message: expect.stringMatching(/SHA-256/) });
     expect(findings[0]?.fix).toMatch(/set CARDEA_LIVEKIT_SERVER/);
-    expect(findings[1]?.level).toBe('ok');
 
     // The pinned binary and the key: all ok.
     install(fresh.home, FAKE_SERVER);
     findings = await descriptor.doctor(doctorContext(fresh.dir, [SPEECH_KEY_SECRET]));
-    expect(findings.map((f) => f.level)).toEqual(['ok', 'ok']);
+    expect(findings.map((f) => f.level)).toEqual(['ok']);
 
     // A platform with no pinned release: the fix is the installed-path setting.
     const mac = livekitRuntimeDescriptor({ platform: 'darwin', arch: 'arm64', pins: PINS });
