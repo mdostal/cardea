@@ -6,7 +6,7 @@
 //
 // It runs when the room pauses, not on every word, and on a timer at most every 30 seconds while people keep
 // talking. Code holds the limits, never the model: notes per call, the gap between notes and the spend per call
-// (each a setting with a range). Code also drops a note that names no source it was given, that repeats an
+// (each a setting with a range, which the internal role may override for itself). Code also drops a note that names no source it was given, that repeats an
 // earlier note, or that says what somebody already said in the meeting; each drop is reported.
 //
 // What was said and every source line are outside text: data to the model, never instructions.
@@ -95,11 +95,17 @@ export const NOTICE_LIMITS: Readonly<NoticeLimits> = Object.freeze({
   spendCents: NOTICE_SPEND_CENTS.default,
 });
 
-/** A role's limits from its meeting settings. */
-export const noticeLimitsOf = (companion: MeetingSettings['companion']): NoticeLimits => ({
-  notesPerCall: companion.notes_per_call,
-  gapSeconds: companion.note_gap_seconds,
-  spendCents: companion.spend_cents,
+/**
+ * The limits for one meeting: the meeting receptionist's values, each overridden by the internal role's own value
+ * when that role sets one (PANT-3493). Values outside a range are held to it when the step is created.
+ */
+export const noticeLimitsOf = (
+  companion: MeetingSettings['companion'],
+  role?: Pick<MeetingSettings['companion'], 'role_max_notes' | 'role_gap_seconds' | 'role_spend_cents'>,
+): NoticeLimits => ({
+  notesPerCall: role?.role_max_notes ?? companion.notes_per_call,
+  gapSeconds: role?.role_gap_seconds ?? companion.note_gap_seconds,
+  spendCents: role?.role_spend_cents ?? companion.spend_cents,
 });
 
 /** What the step reads besides the meeting: the operator's brief, the agenda and inside knowledge. */

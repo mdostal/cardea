@@ -1,7 +1,7 @@
 id: s18-notice
 epic: cardea-s18-inside-assistant-on-calls
 title: 'The inside step finds what was missed, within limits and without repeats'
-status: done   # built 2026-12-25 (PANT-3348) with stand-ins; limits are install-wide protected settings (proposed D121); not proven live (companion-inside-notes)
+status: done   # built 2026-12-25 (PANT-3348) with stand-ins; limits are protected settings of the meeting receptionist, which the internal role may override for itself (PANT-3493, proposed D121); not proven live (companion-inside-notes)
 proof:
 - apps/receptionist/test/companion/notice.test.ts
 - apps/receptionist/test/companion/notice-limits.test.ts
@@ -13,7 +13,9 @@ depends_on:
 - s18-sit-in
 wave: S18-W2
 action_id: S18-02
-ticket: PANT-3348
+tickets:
+- PANT-3348
+- PANT-3493   # the internal role overrides the limits for itself
 description: |
   WHAT. An inside step reads the call as it goes, with the brief (PANT-3324), the agenda and the inside levels of the internal role, and writes short notes of three kinds: forgot, question, fact. Local capture feeds it too.
   WHY. This is what the operator asked for: something that notices what was missed. It must be few and useful, not a stream.
@@ -39,6 +41,7 @@ acceptance_criteria:
 - 'S18.11: Given a fake model that writes a note after every pause, Then no more than the limit are kept and none comes sooner than the gap. Test: `apps/receptionist/test/companion/notice-limits.test.ts`'
 - 'S18.12: Given a note that repeats an earlier note or a line already said, Then it is dropped and the drop is recorded. Test: `apps/receptionist/test/companion/notice-limits.test.ts`'
 - 'S18.13: Given the spend limit is reached, Then the step stops for the call and the live view says so. Test: `apps/receptionist/test/companion/notice-limits.test.ts`'
+- 'S18.13a (PANT-3493): Given the internal role sets `meetings.companion.role_max_notes` 2 and the meeting receptionist keeps `notes_per_call` 5, Then at most 2 notes are kept, and the receptionist''s value stays 5. Test: `apps/receptionist/test/companion/notice-limits.test.ts`'
 - 'S18.14: Given a `companion.note` event, When a guest channel or a guest-scoped token reads the stream, Then it is absent. Test: `apps/receptionist/test/events/companion-audience.test.ts`'
 context:
   key_files:
