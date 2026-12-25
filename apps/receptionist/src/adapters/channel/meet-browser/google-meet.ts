@@ -105,17 +105,17 @@ export function humanRoster(tiles: readonly { name: string; recorder: boolean }[
 async function humanCount(
   page: Controls,
   count: number | undefined,
-  report?: (names: readonly string[], complete: boolean) => void,
+  report?: (names: readonly string[], complete: boolean, recorders: number) => void,
 ) {
   if (count === 1 || (!count && !report)) {
-    if (count === 1) report?.([], true);
+    if (count === 1) report?.([], true, 0);
     return count;
   }
   const there: unknown = await page.others().catch(() => undefined);
   const recorders = Array.isArray(there) ? there.filter(({ recorder }) => recorder).length : 0;
   if (report) {
     const names = Array.isArray(there) ? humanRoster(there) : [];
-    report(names, count !== undefined && names.length + recorders === count - 1);
+    report(names, count !== undefined && names.length + recorders === count - 1, recorders);
   }
   return count ? Math.max(1, count - recorders) : count;
 }

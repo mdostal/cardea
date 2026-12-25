@@ -498,6 +498,31 @@ Tests: J3.111 to J3.118 in `test/screens/Meetings.*.test.tsx`, `test/live/meetin
 `test/pwa/meeting-notify.test.ts` and `test/screens/Settings.meetings.test.tsx`; J3.142 in
 `test/contract/browser-access.test.ts` runs every action against the real operator listener.
 
+## Call screen
+
+`/screen/<meeting id>?receptionist=<slug>` (`src/screen/`, s24-screen-shell, proposed D125) is one window to keep
+open during a meeting, on a second monitor or a phone. "Call screen" on the meeting bar and on a meeting card
+that is coming up or under way opens it in a new window (`noopener`). It is behind the signed-in session like every
+screen, on the operator listener only; the guest listener answers 404.
+
+- **Its data** is `screen.show` once (the meeting's times, the purpose, the last roster and private notes the
+  running service saw) and the receptionist's own event stream after that: `meeting.people` for who is on,
+  `meeting.state` for whether the assistant sits in, `companion.note` for Cardea's notes. No pipeline of its own.
+- **The band**: "Private: do not share", the time left until the scheduled end (then "Over by N min", or the time
+  since the start when no end is known) as a `timer` that is never a live region, how many are on with recorders
+  apart, and the purpose: the operator's own calendar title, or "No purpose given". Escape, a tap on the band or
+  its button blanks every panel until pressed again; Cardea cannot know what is being shared.
+- **Panels**: Notes, Overview, Research and Cardea, each one `aria-live="polite"` region. Overview lists who is
+  on through `UntrustedText`, recorders apart, and marks the assistant "AI, listening" while it sits in. Cardea
+  shows the private notes of this meeting, earlier ones from `screen.show` included, or says Cardea is not in
+  this call. Notes and Research wait for their stories. The transcript stays on the live panel, linked below.
+- **Layout**: three columns from 1280 px; from 768 px Notes and Cardea side by side with Overview and Research
+  in tabs under the band; under 768 px the band and four tabs with counts of what is new since each was open.
+
+Not proven live: `live-screen-meet` and `live-screen-phone` in [live-checks.yaml](live-checks.yaml). Names come
+from the joiner's participant list; the operator's own name is among them, unmarked. The hosted joiner reports no
+recorders. Tests: S24.01 to S24.05 in `test/screen/`.
+
 ## Setup wizard and settings
 
 `/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`

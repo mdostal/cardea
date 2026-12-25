@@ -75,9 +75,10 @@ describe('J3.111 the Meetings screen', () => {
       within(card(id))
         .getAllByRole('button')
         .map((button) => button.textContent);
-    expect(buttons('m-held-1')).toEqual(['Approve', 'Decline', 'Open the meeting', 'Details']);
-    expect(buttons('m-soon')).toEqual(['Decline', 'Open the meeting', 'Details']);
-    expect(buttons('m-in')).toEqual(['Open the meeting', 'I am in it, leave', 'Leave', 'Details']);
+    // A meeting coming up or under way offers the call screen too (s24-screen-shell).
+    expect(buttons('m-held-1')).toEqual(['Approve', 'Decline', 'Open the meeting', 'Call screen', 'Details']);
+    expect(buttons('m-soon')).toEqual(['Decline', 'Open the meeting', 'Call screen', 'Details']);
+    expect(buttons('m-in')).toEqual(['Open the meeting', 'I am in it, leave', 'Leave', 'Call screen', 'Details']);
     expect(buttons('m-missed-on')).toEqual(['Join now', 'Details']);
     expect(buttons('m-missed')).toEqual(['Details']);
 

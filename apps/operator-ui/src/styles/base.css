@@ -3091,3 +3091,108 @@ h1 + .btn,
 .messages-screen > .btn {
   margin-bottom: var(--space-4);
 }
+
+/* the call screen (s24-screen-shell): a window of its own on a second monitor or a phone */
+.call-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 100vh;
+  padding: var(--space-3);
+  background: var(--color-bg);
+}
+
+.screen-band {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-warn);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.screen-band[data-blank="true"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-raised);
+}
+
+.screen-private {
+  color: var(--color-warn);
+}
+
+.screen-band [role="timer"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.screen-band .btn {
+  margin-left: auto;
+}
+
+.screen-one-line {
+  min-width: 0;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.screen-columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  flex: 1;
+}
+
+.call-screen[data-layout="two-columns"] .screen-columns {
+  grid-template-columns: 1fr 1fr;
+}
+
+.call-screen[data-layout="three-columns"] .screen-columns {
+  grid-template-columns: 1fr 1.2fr 1fr;
+}
+
+.screen-middle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.screen-panel {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.screen-panel h2 {
+  font-size: var(--role-h4);
+}
+
+.screen-panel h3 {
+  margin-top: var(--space-3);
+  font-size: var(--role-body);
+}
+
+.screen-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.screen-people,
+.screen-earlier {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.screen-foot {
+  margin-top: auto;
+}

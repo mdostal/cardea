@@ -1,0 +1,417 @@
+// The call screen (s24-screen-shell): one window to keep open during a meeting, on a second monitor or a phone.
+// It is a view on the live panel's event stream (D46 to D48), not a second pipeline: `screen.show` answers once
+// with the meeting's times, its purpose and what the running service last saw, and the stream's `meeting.people`,
+// `meeting.state` and `companion.note` events keep it current.
+//
+// - The band: "Private: do not share", the time left (a `timer`, never a live region), how many are on and the
+//   purpose. Escape, or a tap on the band, blanks every panel until pressed again; Cardea cannot know what the
+//   operator shares, so this is the guard.
+// - Four panels, each one `aria-live="polite"` region: Notes and Research wait for their producers (later
+//   stories), Overview lists who is on, Cardea shows the inside step's private notes.
+// - 1280 px and wider: three columns. From 768 px: Notes and Cardea side by side, Overview and Research in tabs
+//   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
+//
+// Names, the purpose and the notes are outside text and go through `UntrustedText` only.
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'wouter';
+import { createEventStore, type EventStore, type StreamEvent, useEvents } from '../api/events';
+import { type ScreenShow, type Untrusted, untrustedAt } from '../api/operations';
+import { useMediaQuery } from '../app/media';
+import { useServices } from '../app/services';
+import { EmptyState } from '../components/EmptyState';
+import { UntrustedText } from '../components/UntrustedText';
+import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
+import { type Clock, useNow } from '../live/LiveHeader';
+import { meetingFromEvents } from '../live/meeting';
+import { peopleText, type Roster, rosterOf, timeText } from './overview';
+
+/** The second monitor: three columns. */
+export const SCREEN_THREE = '(min-width: 1280px)';
+/** A tablet or a narrow window: two columns. Under it, a phone: the band and four tabs. */
+export const SCREEN_TWO = '(min-width: 768px)';
+
+export type ScreenPanel = 'notes' | 'cardea' | 'overview' | 'research';
+const LABELS: Record<ScreenPanel, string> = {
+  notes: 'Notes',
+  cardea: 'Cardea',
+  overview: 'Overview',
+  research: 'Research',
+};
+const PHONE_TABS: readonly ScreenPanel[] = ['notes', 'cardea', 'overview', 'research'];
+const SIDE_TABS: readonly ScreenPanel[] = ['overview', 'research'];
+
+type Shown = { data: ScreenShow; untrusted: Untrusted };
+
+function useStream(store: EventStore, slug: string | null) {
+  const { openStream } = useServices();
+  const last = useRef(slug);
+  useEffect(() => {
+    // Another receptionist's events never mix in; a store handed in with events keeps them on first open.
+    if (last.current !== slug) store.clear();
+    last.current = slug;
+    if (!slug) return;
+    const handle = openStream({ slug, onEvent: (event) => store.add(event) });
+    return () => handle.close();
+  }, [store, slug, openStream]);
+}
+
+function useShown(slug: string | null, id: string) {
+  const { client } = useServices();
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    setShown(null);
+    setFailed(null);
+    if (!slug) return;
+    let live = true;
+    client.call('screen.show', { slug, id }).then(
+      (answer) => {
+        if (live && answer.kind === 'done') setShown({ data: answer.data, untrusted: answer.untrusted });
+      },
+      (error: unknown) => {
+        if (live) setFailed(error instanceof Error ? error.message : 'The meeting could not be read.');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, id]);
+  return { shown, failed };
+}
+
+/** Blanks on Escape until Escape again, wherever the focus is. */
+function useBlank(): [boolean, () => void] {
+  const [blank, setBlank] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      setBlank((was) => !was);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return [blank, () => setBlank((was) => !was)];
+}
+
+function Purpose({ shown, line }: { shown: Shown | null; line?: boolean }) {
+  const purpose = shown ? untrustedAt(shown.untrusted, 'purpose') : undefined;
+  if (!purpose) return <span className="muted">{shown ? 'No purpose given' : 'Purpose not read yet'}</span>;
+  return (
+    <span className={line ? 'screen-one-line' : undefined}>
+      <UntrustedText
+        text={purpose.text}
+        source={purpose.source}
+        truncated={purpose.truncated}
+        label="Calendar title"
+        inline
+      />
+    </span>
+  );
+}
+
+function Band({
+  shown,
+  roster,
+  now,
+  blank,
+  toggle,
+}: {
+  shown: Shown | null;
+  roster: Roster | null;
+  now: Clock;
+  blank: boolean;
+  toggle(): void;
+}) {
+  const time = useNow(now, shown !== null);
+  const meeting = shown?.data.meeting;
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the tap is for a touch screen; the keyboard has Escape and the button inside.
+    <header className="screen-band" data-blank={blank} onClick={toggle}>
+      <strong className="screen-private">Private: do not share</strong>
+      <span role="timer" aria-label="Time" data-timer>
+        {meeting ? timeText(time, meeting.starts_at, meeting.ends_at) : '…'}
+      </span>
+      <span data-people>{peopleText(roster)}</span>
+      <Purpose shown={shown} line />
+      <button
+        type="button"
+        className="btn btn-secondary"
+        aria-pressed={blank}
+        onClick={(event) => {
+          event.stopPropagation();
+          toggle();
+        }}
+      >
+        {blank ? 'Show panels' : 'Hide panels'}
+      </button>
+    </header>
+  );
+}
+
+function Overview({
+  shown,
+  roster,
+  events,
+  id,
+}: {
+  shown: Shown | null;
+  roster: Roster | null;
+  events: readonly StreamEvent[];
+  id: string;
+}) {
+  const live = meetingFromEvents(events);
+  const state = live?.id === id && !live.over ? live.state : null;
+  const unnamed = roster ? Math.max(0, roster.count - roster.recorders - roster.names.length) : 0;
+  return (
+    <>
+      <h3>Who is on</h3>
+      {state === 'sitting_in' ? (
+        <p data-assistant>
+          Your assistant <span className="badge info">AI, listening</span>
+        </p>
+      ) : state !== null && state !== 'joining' && state !== 'waiting' ? (
+        <p data-assistant>
+          Your receptionist <span className="badge info">AI, in the meeting</span>
+        </p>
+      ) : null}
+      {roster === null ? (
+        <p className="muted">
+          {shown?.data.live === false
+            ? 'This server runs no meetings, so who is on is not known here.'
+            : 'Nobody seen yet.'}
+        </p>
+      ) : (
+        <>
+          <ul className="screen-people" aria-label="People">
+            {roster.names.map((name, index) => (
+              // The roster is the whole list each time; its order is its key.
+              // biome-ignore lint/suspicious/noArrayIndexKey: names may repeat and carry no id.
+              <li key={index}>
+                <UntrustedText text={name.text} source="party" truncated={name.truncated} label="Name" inline />
+              </li>
+            ))}
+          </ul>
+          {unnamed > 0 ? (
+            <p className="small muted">{unnamed === 1 ? '1 more, name not read' : `${unnamed} more, names not read`}</p>
+          ) : null}
+          {roster.recorders > 0 ? (
+            <p className="small" data-recorders>
+              {roster.recorders === 1 ? '1 recorder' : `${roster.recorders} recorders`}
+            </p>
+          ) : null}
+        </>
+      )}
+      <h3>Purpose</h3>
+      <p>
+        <Purpose shown={shown} />
+      </p>
+      <h3>Agreed and still open</h3>
+      <p className="muted">Nothing yet.</p>
+    </>
+  );
+}
+
+function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
+  const mine = useMemo(() => events.filter((event) => event.meetingId === id), [events, id]);
+  const streamed = new Set(companionNotes(mine).map((note) => note.id));
+  // Notes written before this window opened come from `screen.show`; the stream has only the ones since.
+  const earlier = (shown?.data.notes ?? [])
+    .map((note, index) => ({ note, text: shown ? untrustedAt(shown.untrusted, `notes[${index}].note`) : undefined }))
+    .filter(({ note }) => !streamed.has(note.id));
+  const live = meetingFromEvents(events);
+  const sittingIn = live?.id === id && live.state === 'sitting_in' && !live.over;
+  if (streamed.size === 0 && earlier.length === 0) {
+    return sittingIn ? (
+      <EmptyState title="No private notes yet">
+        Cardea is listening and writes here when something is missing.
+      </EmptyState>
+    ) : (
+      <EmptyState title="Cardea is not in this call, so no notes from it" />
+    );
+  }
+  return (
+    <>
+      {earlier.length > 0 ? (
+        <ul className="screen-earlier" aria-label="Earlier notes">
+          {earlier.map(({ note, text }) => (
+            <li key={note.id} data-note={note.id}>
+              {text ? (
+                <UntrustedText text={text.text} source="companion_note" truncated={text.truncated} label="Note" />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <CompanionNotes events={mine} />
+    </>
+  );
+}
+
+function Panel({ name, blank, children }: { name: ScreenPanel; blank: boolean; children: ReactNode }) {
+  return (
+    <section className="screen-panel" data-panel={name} aria-label={LABELS[name]}>
+      <h2>{LABELS[name]}</h2>
+      <div aria-live="polite" data-live-region>
+        {blank ? <p className="muted screen-blank">Hidden. Press Escape or tap the band to show.</p> : children}
+      </div>
+    </section>
+  );
+}
+
+/** How many items each panel holds, for the counts of what is new on a phone. */
+function itemCounts(roster: Roster | null, events: readonly StreamEvent[], id: string, shown: Shown | null) {
+  const notes = new Set([
+    ...companionNotes(events.filter((event) => event.meetingId === id)).map((note) => note.id),
+    ...(shown?.data.notes ?? []).map((note) => note.id),
+  ]);
+  const rosters = events.filter((event) => event.type === 'meeting.people' && event.meetingId === id).length;
+  return { notes: 0, cardea: notes.size, overview: rosters + (roster && rosters === 0 ? 1 : 0), research: 0 };
+}
+
+function Tabs({
+  tabs,
+  open,
+  choose,
+  counts,
+  seen,
+}: {
+  tabs: readonly ScreenPanel[];
+  open: ScreenPanel;
+  choose(panel: ScreenPanel): void;
+  counts: Record<ScreenPanel, number>;
+  seen: Record<ScreenPanel, number>;
+}) {
+  return (
+    <div className="screen-tabs" role="tablist" aria-label="Panels">
+      {tabs.map((panel) => {
+        const fresh = panel === open ? 0 : Math.max(0, counts[panel] - seen[panel]);
+        return (
+          <button
+            key={panel}
+            type="button"
+            role="tab"
+            className={panel === open ? 'btn btn-primary' : 'btn btn-secondary'}
+            aria-selected={panel === open}
+            data-tab={panel}
+            onClick={() => choose(panel)}
+          >
+            {LABELS[panel]}
+            {fresh > 0 ? (
+              <span className="badge info">
+                {` ${fresh}`}
+                <span className="visually-hidden"> new</span>
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface CallScreenProps {
+  slug: string | null;
+  id: string;
+  /** The clock of the band's timer; tests pass a fake one. */
+  now?: Clock;
+  /** The event store; tests and replays pass one. */
+  store?: EventStore;
+}
+
+export function CallScreen({ slug, id, now = Date.now, store: given }: CallScreenProps) {
+  const [own] = useState(createEventStore);
+  const store = given ?? own;
+  useStream(store, slug);
+  const events = useEvents(store);
+  const { shown, failed } = useShown(slug, id);
+  const roster = useMemo(() => rosterOf(events, id, shown), [events, id, shown]);
+  const [blank, toggle] = useBlank();
+  const three = useMediaQuery(SCREEN_THREE);
+  const two = useMediaQuery(SCREEN_TWO);
+  const layout = three ? 'three-columns' : two ? 'two-columns' : 'tabs';
+
+  const counts = itemCounts(roster, events, id, shown);
+  const [open, setOpen] = useState<ScreenPanel>('overview');
+  const [seen, setSeen] = useState<Record<ScreenPanel, number>>({ notes: 0, cardea: 0, overview: 0, research: 0 });
+  const countsRef = useRef(counts);
+  countsRef.current = counts;
+  useEffect(() => {
+    setSeen((was) => (was[open] === counts[open] ? was : { ...was, [open]: counts[open] }));
+  }, [open, counts[open]]);
+  const choose = (panel: ScreenPanel) => {
+    setSeen((was) => ({ ...was, [panel]: countsRef.current[panel] }));
+    setOpen(panel);
+  };
+
+  useEffect(() => {
+    const before = document.title;
+    document.title = 'Call screen · Cardea';
+    return () => {
+      document.title = before;
+    };
+  }, []);
+
+  const panel = (name: ScreenPanel) => (
+    <Panel key={name} name={name} blank={blank}>
+      {name === 'overview' ? (
+        <Overview shown={shown} roster={roster} events={events} id={id} />
+      ) : name === 'cardea' ? (
+        <Cardea shown={shown} events={events} id={id} />
+      ) : name === 'notes' ? (
+        <EmptyState title="No quick notes yet">Points from Cardea and your own notes will show here.</EmptyState>
+      ) : (
+        <EmptyState title="No brief for this meeting" />
+      )}
+    </Panel>
+  );
+
+  if (!slug) {
+    return (
+      <main className="call-screen" data-layout={layout}>
+        <EmptyState title="No receptionist chosen">
+          Open the call screen from the live panel or a meeting card. <Link href="/live">Go to the live panel</Link>
+        </EmptyState>
+      </main>
+    );
+  }
+
+  const tabOpen = layout === 'two-columns' && !SIDE_TABS.includes(open) ? 'overview' : open;
+  return (
+    <main className="call-screen" data-layout={layout} data-meeting={id} aria-label="Call screen">
+      <h1 className="visually-hidden">Call screen</h1>
+      <Band shown={shown} roster={roster} now={now} blank={blank} toggle={toggle} />
+      {failed ? (
+        <p className="small" role="alert">
+          {failed}
+        </p>
+      ) : null}
+      {layout === 'three-columns' ? (
+        <div className="screen-columns">
+          {panel('notes')}
+          <div className="screen-middle">
+            {panel('overview')}
+            {panel('research')}
+          </div>
+          {panel('cardea')}
+        </div>
+      ) : layout === 'two-columns' ? (
+        <>
+          <Tabs tabs={SIDE_TABS} open={tabOpen} choose={choose} counts={counts} seen={seen} />
+          {panel(tabOpen)}
+          <div className="screen-columns">
+            {panel('notes')}
+            {panel('cardea')}
+          </div>
+        </>
+      ) : (
+        <>
+          <Tabs tabs={PHONE_TABS} open={open} choose={choose} counts={counts} seen={seen} />
+          {panel(open)}
+        </>
+      )}
+      <p className="small screen-foot">
+        The transcript is on the <Link href="/live">live panel</Link>.
+      </p>
+    </main>
+  );
+}

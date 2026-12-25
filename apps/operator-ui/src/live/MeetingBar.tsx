@@ -13,6 +13,7 @@ import { OPENED, openMeeting } from '../meetings/open';
 import { fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { MAX_PAGE } from '../records/text';
+import { openCallScreen, useScreenBase } from '../screen/route';
 import { CompanionReplies } from './CompanionReplies';
 import { CoverAsk } from './CoverAsk';
 import type { Clock } from './LiveHeader';
@@ -89,6 +90,7 @@ export interface MeetingBarProps {
 }
 
 export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
+  const base = useScreenBase();
   const { client } = useServices();
   const { ask, sheet } = useAsk();
   const told = useMemo(() => events.filter(({ type }) => type === 'meeting.state'), [events]);
@@ -274,6 +276,9 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         <div className="meeting-actions">
           <Button variant={meeting.state === 'operator_asked' ? 'primary' : 'secondary'} onClick={open}>
             Open the meeting
+          </Button>
+          <Button variant="secondary" data-call-screen onClick={() => openCallScreen(base, slug, meeting.id)}>
+            Call screen
           </Button>
           {inside && presence && (
             <>
