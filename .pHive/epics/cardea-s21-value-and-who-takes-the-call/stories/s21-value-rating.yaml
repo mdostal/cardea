@@ -1,7 +1,7 @@
 id: s21-value-rating
 epic: cardea-s21-value-and-who-takes-the-call
 title: 'A rating with reasons and sources on every new booking and mail thread'
-status: pending
+status: done
 complexity: high
 methodology: bdd
 depends_on: []
