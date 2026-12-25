@@ -1,0 +1,25 @@
+id: s11-browser-phone-line
+epic: cardea-s11-install-and-launch
+title: "Browser setup: a phone line from Settings, without a terminal"
+status: done
+ticket: PANT-3453
+proof:
+- apps/receptionist/test/control/ui/phone-route.test.ts
+- apps/operator-ui/test/screens/phone-line.test.tsx
+- apps/operator-ui/test/contract/phone-line.test.ts
+- apps/operator-ui/e2e/phone-line.e2e.ts
+depends_on:
+- s11-browser-adapter-keys
+description: |
+  Settings > Phone line (`/ui/settings/phone`, route POST /api/v1/ui/phone) lets a signed-in person (D110)
+  pick the phone company, paste its keys (checked before they are kept), list the numbers the account has
+  and the ones on offer with their monthly price, and confirm the number in its own step: the Buy press names
+  the number and the price just shown, and the purchase goes ahead only while the carrier still offers that
+  number at exactly that price. A receptionist gets at most one number, a number another receptionist
+  answers is never offered or given, and an inside role gets no phone line. The page restarts Cardea when it
+  runs as the systemd service and otherwise says how; a restart waits while a call is live. The operator
+  token, API tokens, MCP and the setup chat cannot use it. Docs: docs/browser-approvals.md,
+  docs/first-receptionist.md, D110 amendment in docs/deep-dive/02-decisions-and-open-questions.md.
+acceptance_criteria:
+- "The route tests with a fake phone company, the page tests and the client contract test under proof pass in scripts/verify."
+- "The browser walk (npm run ui:e2e:service -w @cardea/operator-ui) passes on a rehearsal copy with a fake Twilio."
