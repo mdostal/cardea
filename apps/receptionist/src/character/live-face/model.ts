@@ -454,7 +454,9 @@ function parse(bytes: Uint8Array): FaceModel {
   const placeOf = (index: number): [number, number, number] | undefined => {
     const world = worldOf.get(index);
     if (!world) return undefined;
-    return vrm0 ? [-(world[12] ?? 0), world[13] ?? 0, -(world[14] ?? 0)] : [world[12] ?? 0, world[13] ?? 0, world[14] ?? 0];
+    return vrm0
+      ? [-(world[12] ?? 0), world[13] ?? 0, -(world[14] ?? 0)]
+      : [world[12] ?? 0, world[13] ?? 0, world[14] ?? 0];
   };
   const head = headNode === undefined ? undefined : placeOf(headNode);
   /** Whether `bone` is `index` or one of its ancestors. */
@@ -473,7 +475,9 @@ function parse(bytes: Uint8Array): FaceModel {
     gltf.extensions?.VRMC_vrm?.humanoid?.humanBones?.jaw?.node ??
     gltf.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === 'jaw')?.node ??
     named(JAW_NAME, NOT_JAW)[0];
-  const lidNodes = named(LID_NAME, NOT_LID).filter((i) => !named(LID_NAME, NOT_LID).some((o) => o !== i && carries(o, i)));
+  const lidNodes = named(LID_NAME, NOT_LID).filter(
+    (i) => !named(LID_NAME, NOT_LID).some((o) => o !== i && carries(o, i)),
+  );
   const rigBones: { kind: 'jaw' | 'lids'; node: number; pivot: [number, number, number]; turn: number }[] = [];
   for (const [kind, list, turn] of [
     ['jaw', jawNode === undefined ? [] : [jawNode], JAW_BONE_TURN],
@@ -606,7 +610,11 @@ function parse(bytes: Uint8Array): FaceModel {
         for (let i = 0; i < count; i++) {
           const w = Math.min(weights[i] ?? 0, 1);
           if (w < SKIN_EPSILON) continue;
-          const p: [number, number, number] = [positions[i * 3] ?? 0, positions[i * 3 + 1] ?? 0, positions[i * 3 + 2] ?? 0];
+          const p: [number, number, number] = [
+            positions[i * 3] ?? 0,
+            positions[i * 3 + 1] ?? 0,
+            positions[i * 3 + 2] ?? 0,
+          ];
           const [dx, dy, dz] = hingeDelta(p, bone.pivot, bone.turn, w);
           if (Math.abs(dy) > MORPH_EPSILON || Math.abs(dz) > MORPH_EPSILON) {
             moved.push(i);
