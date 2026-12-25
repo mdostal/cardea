@@ -12,6 +12,8 @@ import { StatusLine } from '../components/StatusLine';
 import { refusal } from '../meetings/text';
 
 const READY: readonly { reply: CompanionReadyReply; label: string }[] = [
+  { reply: 'read', label: 'Mark latest note read' },
+  { reply: 'decline', label: 'Decline pending line' },
   { reply: 'more', label: 'More' },
   { reply: 'less', label: 'Less' },
   { reply: 'useful', label: 'Useful' },
@@ -19,6 +21,8 @@ const READY: readonly { reply: CompanionReadyReply; label: string }[] = [
 ];
 
 const DONE: Record<string, string> = {
+  read: 'Latest note marked as read.',
+  decline: 'Room line declined.',
   more: 'More notes, within the set range.',
   less: 'Fewer notes, within the set range.',
   useful: 'Counted as useful.',

@@ -271,6 +271,36 @@ export function CallDetail({ id }: { id: string }) {
       {summary && !withheld ? (
         <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
       ) : null}
+      {!withheld && record?.companion?.length ? (
+        <section aria-label="Private assistant history">
+          <h2>Private assistant history</h2>
+          <ol>
+            {record.companion.map((entry, i) => {
+              const path = `call.companion[${i}]`;
+              const words =
+                untrustedAt(loaded.untrusted, `${path}.note`) ?? untrustedAt(loaded.untrusted, `${path}.line`);
+              const label = [
+                entry.note_id,
+                entry.line_id,
+                entry.kind,
+                entry.reply,
+                entry.state,
+                entry.via,
+                entry.reason,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+                .replaceAll('_', ' ');
+              return (
+                <li key={`${entry.at}-${i}`}>
+                  <time dateTime={entry.at}>{new Date(entry.at).toLocaleTimeString()}</time> {label}
+                  {words ? <p>{words}</p> : null}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ) : null}
       {!withheld && slug ? <NotesPanel key={`notes:${slug}:${id}`} slug={slug} id={id} /> : null}
       <h2>Transcript</h2>
       {withheld ? (

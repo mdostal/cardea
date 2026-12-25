@@ -1335,6 +1335,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       clock,
       // Unread, only secret-shaped text is refused, as the warning at sit-in says.
       secrets: () => secrets ?? [],
+      latestNote: () => held.inside?.notes.at(-1)?.id,
+      decline: () => speakUp?.decline() ?? false,
       async say(line) {
         const said = (await held.run.companionSay?.(line)) ?? false;
         // A line the operator had said is never said again by speaking up.
@@ -1347,7 +1349,15 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           meetingId: id,
           type: 'companion.state',
           audience: 'operator_only',
-          data: { step: 'reply', ...event },
+          data: {
+            step: 'reply',
+            ...event,
+            ...(['useful', 'not_useful', 'stay_quiet', 'read', 'ask_about', 'say'].includes(event.reply ?? '') &&
+            event.result === 'applied' &&
+            held.inside?.notes.length
+              ? { noteId: held.inside.notes.at(-1)?.id }
+              : {}),
+          },
         });
       },
     });

@@ -800,7 +800,17 @@ export type CompanionDeliveryState = (typeof COMPANION_DELIVERY_STATES)[number];
 export const COMPANION_DELIVERY_REASONS = ['no_destination', 'slack_failed', 'not_dm'] as const;
 export type CompanionDeliveryReason = (typeof COMPANION_DELIVERY_REASONS)[number];
 /** The operator's private replies to the internal assistant (s18-operator-replies). */
-export const COMPANION_REPLIES = ['stay_quiet', 'more', 'less', 'useful', 'not_useful', 'ask_about', 'say'] as const;
+export const COMPANION_REPLIES = [
+  'stay_quiet',
+  'more',
+  'less',
+  'useful',
+  'not_useful',
+  'read',
+  'decline',
+  'ask_about',
+  'say',
+] as const;
 export type CompanionReply = (typeof COMPANION_REPLIES)[number];
 /**
  * What became of a reply: `applied`, `refused` (it asked for something a reply never changes, or came after "stay
@@ -876,6 +886,7 @@ export const CompanionStateEventSchema = z.strictObject({
     // A reply's text never rides on the event: a spoken line is input only, like `calls.live.say`.
     z.strictObject({
       step: z.literal('reply'),
+      noteId: eventId().optional(),
       reply: z.enum(COMPANION_REPLIES).optional(),
       result: z.enum(COMPANION_REPLY_RESULTS),
       reason: z.enum(COMPANION_REPLY_REASONS).optional(),
@@ -893,6 +904,7 @@ export const COMPANION_ROOM_LINE_DROPS = [
   'gap',
   'repeat',
   'expired',
+  'declined',
   'stale',
   'quiet',
   'not_delivered',

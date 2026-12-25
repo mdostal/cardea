@@ -252,7 +252,7 @@ export function registerCommands(program: Command): void {
     arguments: [
       slug,
       id,
-      { name: 'reply', field: 'reply', description: 'stay_quiet, more, less, useful or not_useful' },
+      { name: 'reply', field: 'reply', description: 'stay_quiet, more, less, useful, not_useful, read or decline' },
     ],
   });
   registerOperationCommand(companion, meetingsCompanionReplyAskOperation, {
