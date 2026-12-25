@@ -186,7 +186,7 @@ function wizardServices(ctx: OperationContext): WizardServices {
  * Only a step that itself asks for a key carries it: a page that asks for none (the local voice server's,
  * say) never shows how to get one (PANT-3460).
  */
-function deferredGuide(
+export function deferredGuide(
   registry: Registry,
   shown: { id: string; fields: readonly { kind: string }[] },
   held: ReadonlyMap<string, { after_apply: boolean }>,
