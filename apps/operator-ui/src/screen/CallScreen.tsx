@@ -6,8 +6,8 @@
 // - The band: "Private: do not share", the time left (a `timer`, never a live region), how many are on and the
 //   purpose. Escape, or a tap on the band, blanks every panel until pressed again; Cardea cannot know what the
 //   operator shares, so this is the guard.
-// - Four panels, each one `aria-live="polite"` region: Notes and Research wait for their producers (later
-//   stories), Overview lists who is on, Cardea shows the inside step's private notes.
+// - Four panels, each one `aria-live="polite"` region: Notes holds the operator's own notes (s24-own-notes),
+//   Research waits for its producer, Overview lists who is on, Cardea shows the inside step's private notes.
 // - 1280 px and wider: three columns. From 768 px: Notes and Cardea side by side, Overview and Research in tabs
 //   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
 //
@@ -23,6 +23,7 @@ import { UntrustedText } from '../components/UntrustedText';
 import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
 import { type Clock, useNow } from '../live/LiveHeader';
 import { meetingFromEvents } from '../live/meeting';
+import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
 
 /** The second monitor: three columns. */
@@ -259,13 +260,19 @@ function Panel({ name, blank, children }: { name: ScreenPanel; blank: boolean; c
 }
 
 /** How many items each panel holds, for the counts of what is new on a phone. */
-function itemCounts(roster: Roster | null, events: readonly StreamEvent[], id: string, shown: Shown | null) {
+function itemCounts(
+  roster: Roster | null,
+  events: readonly StreamEvent[],
+  id: string,
+  shown: Shown | null,
+  ownNotes: number,
+) {
   const notes = new Set([
     ...companionNotes(events.filter((event) => event.meetingId === id)).map((note) => note.id),
     ...(shown?.data.notes ?? []).map((note) => note.id),
   ]);
   const rosters = events.filter((event) => event.type === 'meeting.people' && event.meetingId === id).length;
-  return { notes: 0, cardea: notes.size, overview: rosters + (roster && rosters === 0 ? 1 : 0), research: 0 };
+  return { notes: ownNotes, cardea: notes.size, overview: rosters + (roster && rosters === 0 ? 1 : 0), research: 0 };
 }
 
 function Tabs({
@@ -326,11 +333,12 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
   const { shown, failed } = useShown(slug, id);
   const roster = useMemo(() => rosterOf(events, id, shown), [events, id, shown]);
   const [blank, toggle] = useBlank();
+  const [ownNotes, applyOwnNote] = useOwnNotes(shown, events, id);
   const three = useMediaQuery(SCREEN_THREE);
   const two = useMediaQuery(SCREEN_TWO);
   const layout = three ? 'three-columns' : two ? 'two-columns' : 'tabs';
 
-  const counts = itemCounts(roster, events, id, shown);
+  const counts = itemCounts(roster, events, id, shown, ownNotes.length);
   const [open, setOpen] = useState<ScreenPanel>('overview');
   const [seen, setSeen] = useState<Record<ScreenPanel, number>>({ notes: 0, cardea: 0, overview: 0, research: 0 });
   const countsRef = useRef(counts);
@@ -357,8 +365,8 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
         <Overview shown={shown} roster={roster} events={events} id={id} />
       ) : name === 'cardea' ? (
         <Cardea shown={shown} events={events} id={id} />
-      ) : name === 'notes' ? (
-        <EmptyState title="No quick notes yet">Points from Cardea and your own notes will show here.</EmptyState>
+      ) : name === 'notes' && slug ? (
+        <OwnNotes slug={slug} meetingId={id} notes={ownNotes} apply={applyOwnNote} />
       ) : (
         <EmptyState title="No brief for this meeting" />
       )}

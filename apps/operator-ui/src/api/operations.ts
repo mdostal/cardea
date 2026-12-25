@@ -461,8 +461,8 @@ export interface MeetingRow {
 }
 
 /**
- * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]` and
- * `notes[<i>].note`.
+ * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]`,
+ * `notes[<i>].note` and `own_notes[<i>].text`.
  */
 export interface ScreenShow {
   meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
@@ -472,6 +472,17 @@ export interface ScreenShow {
   live: boolean;
   people: { names?: string[]; count: number; recorders: number; complete: boolean; at: string } | null;
   notes: { id: string; kind: string; note?: string | null; at: string }[];
+  /** The operator's own notes (s24-own-notes), the oldest first; absent from a server of an older version. */
+  own_notes?: OwnNoteRow[];
+}
+
+/** One of the operator's own notes; its text is under `untrusted` (`text`, or the path to it). */
+export interface OwnNoteRow {
+  id: string;
+  text?: null;
+  pinned: boolean;
+  created_at: string;
+  edited_at: string | null;
 }
 
 /** `meetings.show`: one meeting with its history; its way in is masked. */
@@ -1412,6 +1423,8 @@ export interface Operations {
         said_by?: null;
         from?: 'cardea' | 'circleback';
       }[];
+      /** The operator's own notes from the call screen (s24-own-notes); text under `own_notes[i].text`. */
+      own_notes?: OwnNoteRow[];
     };
   };
   'calls.review': {
@@ -1548,6 +1561,20 @@ export interface Operations {
   };
   // The call screen's one read (s24-screen-shell); the purpose, the names and the notes are under `untrusted`.
   'screen.show': { input: MeetingRef; output: ScreenShow };
+  // The operator's own notes (s24-own-notes); the note's text is under `untrusted` (`note.text`).
+  'screen.note.add': { input: MeetingRef & { text: string }; output: { note: OwnNoteRow; live: boolean } };
+  'screen.note.edit': {
+    input: MeetingRef & { note: string; text: string };
+    output: { note: OwnNoteRow; live: boolean };
+  };
+  'screen.note.pin': {
+    input: MeetingRef & { note: string; pinned?: boolean };
+    output: { note: OwnNoteRow; live: boolean };
+  };
+  'screen.note.delete': {
+    input: MeetingRef & { note: string };
+    output: { id: string; deleted: true; live: boolean };
+  };
   // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
   'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
   'meetings.companion.slack.set': {
