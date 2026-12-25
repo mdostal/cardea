@@ -107,13 +107,7 @@ export function LayeredFace({ layers, images, state, alt, sound }: LayeredFacePr
   const eyeSrc = src(layers.eyes, frame.eyes);
   const mouthSrc = src(layers.mouth, frame.mouth);
   return (
-    <div
-      ref={head}
-      className="layered-face"
-      data-eyes={frame.eyes}
-      data-brows={frame.brows}
-      data-mouth={frame.mouth}
-    >
+    <div ref={head} className="layered-face" data-eyes={frame.eyes} data-brows={frame.brows} data-mouth={frame.mouth}>
       {body && <img className="layer-body" src={body} alt={alt} />}
       {browSrc && <img className="layer-part layer-brows" src={browSrc} alt="" />}
       {eyeSrc && <img ref={eyes} className="layer-part layer-eyes" src={eyeSrc} alt="" />}
