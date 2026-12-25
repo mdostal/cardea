@@ -14,6 +14,8 @@ import {
   MeetingChatEventSchema,
   type MeetingCoverEvent,
   MeetingCoverEventSchema,
+  type ValueRatedEvent,
+  ValueRatedEventSchema,
   type MeetingKnockEvent,
   MeetingKnockEventSchema,
   type MeetingStateEvent,
@@ -62,6 +64,9 @@ export interface ConversationEventBus {
   subscribeCover(filter: { scopeId: string }, fn: (event: MeetingCoverEvent) => unknown): () => void;
   publishChat(event: Omit<MeetingChatEvent, 'seq' | 'at'>): void;
   subscribeChat(filter: { scopeId: string }, fn: (event: MeetingChatEvent) => unknown): () => void;
+  /** A new value rating (s21-value-rating): to the operator's stream only. Throws only on an invalid event. */
+  publishValue(event: Omit<ValueRatedEvent, 'seq' | 'at'>): void;
+  subscribeValue(filter: { scopeId: string }, fn: (event: ValueRatedEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
 
@@ -196,6 +201,24 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(`chat:${scopeId}`, listener);
       return () => {
         emitter.off(`chat:${scopeId}`, listener);
+      };
+    },
+    publishValue(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = ValueRatedEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid value.rated event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`value:${input.scopeId}`, parsed.data);
+    },
+    subscribeValue({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`value:${scopeId}`, listener);
+      return () => {
+        emitter.off(`value:${scopeId}`, listener);
       };
     },
     publishMeeting(input) {
