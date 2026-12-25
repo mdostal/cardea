@@ -3,7 +3,14 @@
 // channels (`meeting.people`, `companion.note`). Nothing here is written to disk: a restart forgets it, and the
 // next roster change brings it back. One receptionist never reads another's (D10): the bus scope is the slug.
 import type { ConversationEventBus } from '../events/bus.js';
-import type { CompanionNoteEvent, MeetingPeopleEvent, UntrustedText } from '../events/types.js';
+import {
+  type CompanionNoteEvent,
+  type MeetingPeopleEvent,
+  type ScreenNoteChange,
+  type UntrustedText,
+  untrustedText,
+} from '../events/types.js';
+import { type CallWall, createCallWall } from '../meetings/companion/wall.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
 export const SCREEN_MEETINGS_KEPT = 8;
@@ -30,9 +37,25 @@ export interface ScreenMeeting {
   notes: ScreenNote[];
 }
 
+/** One change to an operator's own note, as every open screen is told of it (s24-own-notes). */
+export interface OwnNoteChange {
+  noteId: string;
+  change: ScreenNoteChange;
+  pinned: boolean;
+  /** The note's text after the change; empty for a deleted note. */
+  text: string;
+}
+
 /** One receptionist's view: undefined for a meeting this process has seen nothing of. */
 export interface ScreenAccess {
   meeting(meetingId: string): ScreenMeeting | undefined;
+  /**
+   * Tells every open screen of `meetingId` about an own note. The text is registered with the call's wall
+   * (`InsideOutput.register`) before anything is published, so the outside step can never carry it out (S24.21).
+   */
+  ownNote(meetingId: string, change: OwnNoteChange): void;
+  /** The call's wall: what the outside step checks its input against. One per meeting, created on first use. */
+  wall(meetingId: string): CallWall;
 }
 
 export interface ScreenRoom {
@@ -51,10 +74,20 @@ function namesOf(event: MeetingPeopleEvent): UntrustedText[] {
 
 /** Follows the operator-only channels of every receptionist `watch` names; a later `access` watches too. */
 export function createScreenRoom(
-  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion'>,
+  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion' | 'publishScreen'>,
 ): ScreenRoom {
   const kept = new Map<string, Map<string, ScreenMeeting>>();
   const stops = new Map<string, () => void>();
+  // Walls are kept apart from the rosters: a meeting dropped from the screen's list keeps its wall.
+  const walls = new Map<string, Map<string, CallWall>>();
+
+  const wallOf = (slug: string, meetingId: string): CallWall => {
+    const meetings = walls.get(slug) ?? new Map<string, CallWall>();
+    walls.set(slug, meetings);
+    const found = meetings.get(meetingId) ?? createCallWall();
+    meetings.set(meetingId, found);
+    return found;
+  };
 
   const meetingOf = (slug: string, meetingId: string): ScreenMeeting => {
     const meetings = kept.get(slug) ?? new Map<string, ScreenMeeting>();
@@ -102,12 +135,28 @@ export function createScreenRoom(
     watch,
     access(slug) {
       watch(slug);
-      return { meeting: (meetingId) => kept.get(slug)?.get(meetingId) };
+      return {
+        meeting: (meetingId) => kept.get(slug)?.get(meetingId),
+        wall: (meetingId) => wallOf(slug, meetingId),
+        ownNote(meetingId, change) {
+          // Register first: a note that is published is always one the wall already knows.
+          if (change.text !== '') wallOf(slug, meetingId).register(change.text);
+          bus.publishScreen({
+            scopeId: slug,
+            meetingId,
+            type: 'screen.note',
+            audience: 'operator_only',
+            data: { noteId: change.noteId, change: change.change, pinned: change.pinned },
+            untrusted: { text: untrustedText(change.text, 'operator') },
+          });
+        },
+      };
     },
     close() {
       for (const stop of stops.values()) stop();
       stops.clear();
       kept.clear();
+      walls.clear();
     },
   };
 }
