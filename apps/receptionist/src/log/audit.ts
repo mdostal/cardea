@@ -364,6 +364,11 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
+  // The companion's choices (s18-sit-in); its two lines are operator wording and never recorded.
+  [/^meetings\.companion\.room_voice$/, z.enum(['ask_first', 'within_limits'])],
+  [/^meetings\.companion\.ask_about$/, z.enum(['own_line', 'word_for_word'])],
+  [/^meetings\.companion\.sit_in$/, z.enum(['switched_on', 'every_attended'])],
+  [/^meetings\.companion\.slack$/, z.enum(['full_note', 'link_only'])],
   [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
   // Persona text (offers, examples, department, purpose) is operator wording and never recorded; fillers is a flag.
   [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],
