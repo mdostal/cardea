@@ -46,6 +46,7 @@ describe('UI.30 route inventory', () => {
       { method: 'POST', url: '/api/v1/ui/model' },
       { method: 'POST', url: '/api/v1/ui/phone' },
       { method: 'POST', url: '/api/v1/ui/session' },
+      { method: 'POST', url: '/api/v1/ui/setup-follow-up' },
       { method: 'GET', url: '/api/v1/ui/voice' },
       { method: 'GET', url: '/health' },
       { method: 'GET', url: '/ui' },

@@ -122,7 +122,14 @@ export interface FlayrLinkStarted {
 
 export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'failed';
 
+export interface FollowUpOffer {
+  available: boolean;
+  times?: string[];
+  booked?: boolean;
+  link?: string;
+}
 export interface PersonClient {
+  setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
   look(id: string): Promise<WaitingChange>;
   /**
    * Applies it; what the operation answered. Connecting Gmail answers Google's consent page instead, and the change
@@ -216,6 +223,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     giveModel: (given) => post(MODEL_ROUTE, given),
     startFlayrLink: () => post<FlayrLinkStarted>(FLAYR_ROUTE, {}),
     flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
+    setupFollowUp: (slug, choice) => post<FollowUpOffer>('/api/v1/ui/setup-follow-up', { slug, choice }),
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),
