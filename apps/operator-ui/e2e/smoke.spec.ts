@@ -201,7 +201,10 @@ async function main() {
 
     await steerTheCall(page, server.live, problems);
 
-    await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'Conversations' }).click();
+    await page
+      .getByRole('navigation', { name: 'Conversations screens' })
+      .getByRole('link', { name: 'Conversations' })
+      .click();
     await page.getByRole('heading', { level: 1, name: 'Conversations' }).waitFor();
 
     await decideAboutAMeeting(page, problems);
