@@ -16,6 +16,7 @@ import { bookingOf } from '../../src/settings/schema.js';
 import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
+import { hearOffer } from '../support/hear-offer.js';
 
 function partyTurn(sessionId: string, text: string): Turn {
   return {
@@ -250,6 +251,7 @@ it.each(['hold', 'book'] as const)('PANT-3213 moves only the caller’s Google i
       await session.refreshOffers(signal());
       session.heard(text);
       const option = session.offered()[0]!;
+      if (type === 'select') hearOffer(session, option, text);
       expect(JSON.stringify(session.contextParts())).not.toMatch(/alex@example|evt-1|Private title/);
       const conv = await createConversation(
         {

@@ -207,6 +207,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   let saying = new Set<string>();
   /** The offered times the caller named exactly in what they just said. */
   let named = new Set<string>();
+  /** Whether the caller's words reach this session (`heard`); a session that never hears them checks nothing. */
+  let listening = false;
 
   /** The starts of the offered times that `text` names exactly. */
   function startsIn(text: string): Set<string> {
@@ -346,6 +348,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
 
     heard(line: string): void {
       // The reply before this line was heard; this line may name one of the times it said.
+      listening = true;
       for (const start of saying) said.add(start);
       saying = new Set();
       named = startsIn(line);
@@ -585,7 +588,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       // A time is taken only once the caller has heard it, or named it themselves (PANT-3423). When several
       // times fit what they asked, they hear two and choose; a single one is said with the next question.
       let sayFirst = '';
-      if (!said.has(chosen.slot.start) && !named.has(chosen.slot.start)) {
+      if (listening && !said.has(chosen.slot.start) && !named.has(chosen.slot.start)) {
         const others = currentOffers.filter((o) => o !== chosen);
         if (others.length > 0) {
           const two = [chosen, ...others]
@@ -602,6 +605,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         }
         sayFirst = `${formatShortSlot(chosen.slot.start, displayTimeZone)}. `;
         saying = new Set([chosen.slot.start]);
+      } else {
+        said.add(chosen.slot.start); // Agreed: the next turns' select of it (after the address) goes through.
       }
 
       const email = settleEmail({ kind: 'select', optionId: chosen.optionId }, state.facts.email);
