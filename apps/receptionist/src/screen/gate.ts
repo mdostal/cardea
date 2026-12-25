@@ -83,7 +83,12 @@ const CAUSES: Record<string, ScreenStopCause | undefined> = {
 
 function listeningOf(kept: Kept | undefined): ScreenListening {
   if (kept?.stop !== undefined)
-    return { state: 'stopped', reason: 'listening_stopped', cause: kept.stop.cause, beforeSeq: kept.stop.beforeSeq ?? 0 };
+    return {
+      state: 'stopped',
+      reason: 'listening_stopped',
+      cause: kept.stop.cause,
+      beforeSeq: kept.stop.beforeSeq ?? 0,
+    };
   if (kept?.seat !== undefined) return { state: 'listening', via: kept.seat };
   if (kept?.capture) return { state: 'listening', via: 'capture' };
   return { state: 'stopped', reason: kept?.seatGone ? 'ended' : 'not_in_call' };

@@ -56,10 +56,7 @@ function namesOf(event: MeetingPeopleEvent): UntrustedText[] {
 
 /** Follows the operator-only channels of every receptionist `watch` names; a later `access` watches too. */
 export function createScreenRoom(
-  bus: Pick<
-    ConversationEventBus,
-    'subscribePeople' | 'subscribeCompanion' | 'subscribeMeetings' | 'publishScreen'
-  >,
+  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion' | 'subscribeMeetings' | 'publishScreen'>,
   gate: ScreenGate = createScreenGate(bus),
 ): ScreenRoom {
   const kept = new Map<string, Map<string, ScreenMeeting>>();

@@ -15,8 +15,8 @@ import {
 } from '../../src/events/types.js';
 import { createScreenGate, type ScreenGate } from '../../src/screen/gate.js';
 import { createScreenRoom } from '../../src/screen/room.js';
-import { SLUG } from '../support/fake-providers.js';
 import { type MeetingsHome, meetingsHome } from '../operations/meetings-home.js';
+import { SLUG } from '../support/fake-providers.js';
 
 const MEETING = 'mtg_gate';
 
@@ -225,14 +225,15 @@ describe('the screen and its surfaces (S24.10, S24.13)', () => {
   });
 
   it('screen.show says whether the steps may run, and who stopped them', async () => {
-    home = await meetingsHome();
-    const id = await home.hold({ title: 'Quarterly check-in' });
+    const here = await meetingsHome();
+    home = here;
+    const id = await here.hold({ title: 'Quarterly check-in' });
     const bus = createEventBus({ clock: { now: () => Date.now() } });
     const room = createScreenRoom(bus);
-    home.services.screen = async (_home, slug) => room.access(slug);
+    here.services.screen = async (_home, slug) => room.access(slug);
     room.watch(SLUG);
 
-    const show = async () => ((await home?.api('screen.show', { slug: SLUG, id }))?.body as { data: object }).data;
+    const show = async () => ((await here.api('screen.show', { slug: SLUG, id })).body as { data: object }).data;
     expect(await show()).toMatchObject({
       listening: { state: 'stopped', via: null, reason: 'not_in_call', cause: null },
     });
