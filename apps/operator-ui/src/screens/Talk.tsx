@@ -175,7 +175,15 @@ export function Talk() {
   return <TalkWith key={slug ?? ''} slug={slug} />;
 }
 
-function TalkWith({ slug }: { slug: string | null }) {
+export interface TalkWithProps {
+  slug: string | null;
+  /** The setup interview to hold in place of a test call (PANT-3461); the page around it says what it is. */
+  interview?: string;
+  /** Runs once each conversation is over, however it ended. */
+  onEnded?(): void;
+}
+
+export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
   const { client, openStream, session } = useServices();
   const [voice, askVoice] = useVoiceState(slug);
   const voiceHandle = useRef<VoiceHandle | null>(null);
@@ -209,8 +217,9 @@ function TalkWith({ slug }: { slug: string | null }) {
   const view = useMemo(() => selectSession(reduceEvents(events), sessionId), [events, sessionId]);
 
   const finish = (id: string, result: TalkOutcome) => {
-    setOutcome(result);
+    if (interview === undefined) setOutcome(result);
     setPhase({ kind: 'ended', sessionId: id });
+    onEnded?.();
   };
 
   function talkByVoice() {
@@ -224,6 +233,7 @@ function TalkWith({ slug }: { slug: string | null }) {
     voiceHandle.current = startVoice({
       slug,
       token,
+      ...(interview === undefined ? {} : { interview }),
       onNotice(notice) {
         if (notice.t === 'session') {
           current = notice.id;
@@ -234,6 +244,7 @@ function TalkWith({ slug }: { slug: string | null }) {
         setStopped(VOICE_STOPPED[notice.t === 'failed' ? notice.why : notice.t] ?? null);
         setPhase(current ? { kind: 'ended', sessionId: current } : { kind: 'idle' });
         if (notice.t === 'unavailable') askVoice();
+        if (current) onEnded?.();
       },
     });
   }
@@ -251,7 +262,7 @@ function TalkWith({ slug }: { slug: string | null }) {
     setOutcome(null);
     setStopped(null);
     try {
-      const result = await client.call('talk.start', { slug });
+      const result = await client.call('talk.start', { slug, ...(interview === undefined ? {} : { interview }) });
       if (result.kind === 'done') setPhase({ kind: 'open', sessionId: result.data.session_id });
     } catch (caught) {
       setError(failure(caught));
@@ -295,9 +306,16 @@ function TalkWith({ slug }: { slug: string | null }) {
   }
 
   return (
-    <section aria-labelledby="screen-title" className="talk-screen">
-      <h1 id="screen-title">Talk</h1>
-      <p className="talk-caller">{CALLER_NOTE}</p>
+    <section
+      {...(interview === undefined ? { 'aria-labelledby': 'screen-title' } : { 'aria-label': 'Conversation' })}
+      className="talk-screen"
+    >
+      {interview === undefined ? (
+        <>
+          <h1 id="screen-title">Talk</h1>
+          <p className="talk-caller">{CALLER_NOTE}</p>
+        </>
+      ) : null}
       {!slug ? (
         <EmptyState title="No receptionist">Choose a receptionist to talk to.</EmptyState>
       ) : (
@@ -313,7 +331,11 @@ function TalkWith({ slug }: { slug: string | null }) {
                     sound={phase.kind === 'voice' ? hearVoice : undefined}
                   />
                 )}
-                <LiveTranscript key={sessionId} lines={view?.lines ?? []} />
+                <LiveTranscript
+                  key={sessionId}
+                  lines={view?.lines ?? []}
+                  partyLabel={interview === undefined ? undefined : 'You'}
+                />
               </div>
             </div>
           ) : (
@@ -372,7 +394,7 @@ function TalkWith({ slug }: { slug: string | null }) {
               {voice.kind === 'missing' && voice.missing ? (
                 <VoiceSetup slug={slug} missing={voice.missing} onStored={askVoice} />
               ) : null}
-              {sessionId ? null : (
+              {sessionId || interview !== undefined ? null : (
                 <section className="talk-try" aria-labelledby="talk-try">
                   <h2 id="talk-try">Things to try</h2>
                   <ul>

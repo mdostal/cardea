@@ -58,6 +58,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'setup.chat.show': 'run',
   'setup.chat.edit': 'run',
   'setup.chat.finish': 'run',
+  // Set up by talking (PANT-3461): makes the setup helper, answering and recording off.
+  'setup.talk.start': 'run',
   'ui.sessions.list': 'run',
   'ui.sessions.revoke': 'run',
   // Web push on the devices page (s12-push): the browser's own session only.
@@ -75,6 +77,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.recording.start': 'run',
   // The Interviews screen (S16-10). Creating receptionists from the cards waits for the terminal.
   'intake.list': 'run',
+  // What was noted so far, beside the setup talk (PANT-3461).
+  'intake.show': 'run',
   'intake.review': 'run',
   'intake.apply': 'request',
   'intake.test_calls': 'run',

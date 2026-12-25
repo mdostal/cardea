@@ -90,7 +90,7 @@ Everything on a card can be changed. Put the changes in a JSON file, a list with
 ]
 ```
 
-The fields are `slug`, `brand`, `blurb`, `sound`, `booking` (`off`, `hold`, `book`), `levels`, `audience` (`outside`, `inside`), `answering`, `recording` and `skip`. A draft never lets a receptionist answer callers; set `answering` to `true` on the card to do that.
+The fields are `slug`, `brand`, `blurb`, `sound`, `booking` (`off`, `hold`, `book`), `levels`, `audience` (`outside`, `inside`), `answering`, `recording`, `assistant` (its name), `facts` (a list of `title` and `body`: what callers may hear) and `skip`; `playbook` is how it handles a conversation, which only its model reads. A draft never lets a receptionist answer callers; set `answering` to `true` on the card to do that.
 
 `apply` shows every card again, with the protected settings each one changes, and asks once for the whole batch. Only a person at the terminal can say yes: a script cannot, also not with `--yes`, and over the API and MCP `intake.apply` only creates a pending approval that `cardea approve` shows with the same cards (D41). If one receptionist cannot be made, it stops and says which ones were made so far.
 
@@ -103,6 +103,21 @@ Then it lists the connections the receptionists need, in this order, and the com
 
 A connection this install already has, such as a calendar connected before the interview, is kept and shown as already connected; it is not asked again.
 
-The operator app has the same review on its Interviews page: one card per receptionist, assumed answers marked, every field editable (an empty brand or blurb keeps the draft). Its Create button sends `intake.apply`, so it shows the `cardea approve` command to run at the terminal; nothing is created before that.
+What was said reaches the receptionist: its name; what it may tell anybody, what you do and the hours, as public knowledge entries; and its job, the calls it takes, what it never talks about and who takes over, as the text it runs a conversation by. An answer nobody gave never becomes something callers hear.
+
+The operator app has the same review on its Interviews page: one card per receptionist, assumed answers marked, every field editable. Its Create button sends `intake.apply`, and the signed-in person approves it on the same page (D110); nothing is created before that.
+
+## Setting up by talking
+
+PANT-3461. On a new install the first choice of the start page is **Talk it through** (`/ui/start/talk`). It asks for a model and its key when there is none, then holds this interview by voice (with a Google key, or another configured voice) or by typing, in about fifteen minutes. The notes fill in beside the talk. At the end the same page shows the draft to change, create and approve, and then leads to a talk with the new receptionist and to the calendar and phone steps on Home.
+
+The interview is held by a receptionist called `setup-helper`, which `setup.talk.start` makes once: no number, no calendar, answering off, recording off. It uses the model the install was given, and so do the receptionists created from the talk. Leave the page and come back, and the talk goes on where it stopped; "Start a new talk" begins another and keeps the old one. The helper stays on the install so you can talk through the next change; it is not offered in the receptionist list.
+
+```sh
+cardea setup talk            # says which interview to hold
+cardea talk setup-helper --intake setup-1
+```
+
+A practice talk, on the Talk page or in "Try it now", answers from what callers may hear although answering callers is still off, because only you can reach it. A caller gets those answers once you switch answering on.
 
 Typing instead of talking is covered by `cardea talk <slug> --intake <name>`: the typed interview writes the same drafts.

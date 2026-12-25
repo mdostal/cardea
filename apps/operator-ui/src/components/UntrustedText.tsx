@@ -39,7 +39,7 @@ export interface UntrustedTextProps {
   source: UntrustedSource;
   truncated?: boolean;
   /** Names the field, e.g. "Note" or "Who asked". */
-  label?: string;
+  label?: string | undefined;
   /** The one-line form, for a header or a list row. */
   inline?: boolean;
   /** Running text inside an `UntrustedCard`: the card's mark is enough, so no box and no label. Marked as usual elsewhere. */

@@ -18,6 +18,7 @@ import {
   setupChatStartOperation,
 } from '../../operations/ops/setup-chat.js';
 import { setupOverviewOperation, setupPrepareOperation } from '../../operations/ops/setup-guide.js';
+import { setupTalkStartOperation } from '../../operations/ops/setup-talk.js';
 import { formatError } from '../output.js';
 
 export function registerCommands(program: Command): void {
@@ -100,6 +101,11 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(chat, setupChatFinishOperation, { name: 'finish', options: [chatId] });
+  // PANT-3461: the same by talking. It prints the interview to hold: `cardea talk setup-helper --intake <name>`.
+  registerOperationCommand(setup, setupTalkStartOperation, {
+    name: 'talk',
+    options: [{ flags: '--fresh', field: 'fresh', description: 'leave the last interview and begin another one' }],
+  });
   // The model for the chat and for what it creates. It takes a key, so it wraps no operation (exclusions.ts).
   setup
     .command('model')

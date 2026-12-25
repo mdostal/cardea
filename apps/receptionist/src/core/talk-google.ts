@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import type { Registry, Secret, TtsAdapter } from '@cardea/conversation';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { googleLlm } from '../adapters/llm/google.js';
-import { googleListening, googleStt } from '../adapters/stt/google.js';
+import { googleListening, googleStt, THINKING_PAUSE_MS } from '../adapters/stt/google.js';
 import { createGoogleSpeech } from '../adapters/tts/ai-sdk-speech.js';
 import {
   GOOGLE_SPEECH_MAX_CHARS,
@@ -47,7 +47,8 @@ export interface TalkGoogleDeps extends Pick<ReceptionistRuntimeDeps, 'settings'
 export interface TalkGoogle {
   /** Whether this receptionist can talk by voice with the Google key it has. Reads no caller data. */
   ready(slug: Slug): Promise<boolean>;
-  leg(slug: Slug): TalkLeg;
+  /** A voice conversation, or with `interview` the setup interview of that name (PANT-3461). */
+  leg(slug: Slug, interview?: string): TalkLeg;
   /** Ends every conversation and waits for its record to be written. */
   close(): Promise<void>;
 }
@@ -88,7 +89,7 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
     });
   }
 
-  function leg(slug: Slug): TalkLeg {
+  function leg(slug: Slug, interview?: string): TalkLeg {
     let bound: (sessionId: string) => void = () => {};
     let finished: () => void = () => {};
     const session = new Promise<string>((resolve) => {
@@ -111,7 +112,7 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
         const page = { play: agent, gone: stopping.signal, close: disconnected };
         // Nothing the operator says before the receptionist is ready is kept: the page sends once it is told so.
         const ears: { push?(pcm: Int16Array): void } = {};
-        const job = converse(slug, page, ears, bound)
+        const job = converse(slug, page, ears, bound, interview)
           .catch((error: unknown) => {
             deps.warn(slug, error, 'a voice conversation from the Talk page failed');
           })
@@ -128,6 +129,7 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
     page: { play(pcm: Int16Array): void; gone: AbortSignal; close(): void },
     ears: { push?(pcm: Int16Array): void },
     bound: (sessionId: string) => void,
+    interview?: string,
   ): Promise<void> {
     const key = await keyOf(slug);
     if (key === undefined) throw new Error('no Google key for a voice conversation');
@@ -163,11 +165,18 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
       const { receptionistName } = await opened.screening();
       const names = [receptionistName, row?.brand].filter((name): name is string => Boolean(name));
       const contact = localVoiceContact(opened.salt);
-      const conversation = await opened.host.begin({ channelSessionRef: `talk-${slug}-${randomUUID()}`, contact });
+      const conversation = await opened.host.begin({
+        channelSessionRef: `talk-${slug}-${randomUUID()}`,
+        contact,
+        practice: true,
+        ...(interview === undefined ? {} : { intake: interview }),
+      });
       const { sessionId } = conversation;
       const voice = browserVoice({
         sessionId,
-        listening: (deps.listening ?? googleListening)(key, names),
+        listening:
+          deps.listening?.(key, names) ??
+          googleListening(key, names, undefined, interview === undefined ? undefined : THINKING_PAUSE_MS),
         speech,
         ...page,
         clock,

@@ -25,6 +25,8 @@ const RATE = 48_000;
 let reduced = false;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] });
+  // One seed for the blinks and head moves, so that no blink lands on the one frame a test looks at.
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
   reduced = false;
   window.matchMedia = ((query: string) => ({
     matches: query.includes('reduced-motion') && reduced,
@@ -35,6 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 

@@ -1,0 +1,29 @@
+id: s11-setup-by-talking
+epic: cardea-s11-install-and-launch
+title: Set up a new install by talking to it
+ticket: PANT-3461
+status: done
+proof:
+- apps/receptionist/test/setup-chat/setup-talk.test.ts
+- apps/receptionist/test/control/ui/voice-route.test.ts
+- apps/operator-ui/test/setup/talk-setup.test.tsx
+- apps/operator-ui/test/screens/interviews.test.tsx
+complexity: high
+methodology: classic
+depends_on: [s11-talk-by-voice-google]
+description: |
+  WHAT. The first choice of the start page is a conversation. The install makes a setup helper for it, holds the setup interview by voice or typing, shows the notes as they fill in, then the draft to change, create and approve on the same page.
+  1. `setup.talk.start` makes the helper once (answering, recording, phone and calendar off) and names the interview; without a model it makes nothing and says so.
+  2. `talk.start` and the Talk page's voice take an interview name.
+  3. What was said reaches the receptionist that is created: its name, what callers may hear as public knowledge, and its job, limits and hand-over as its playbook. Guessed answers never become something callers hear.
+  4. A practice talk on the operator's own pages answers from that knowledge while answering callers is still off.
+  5. In an interview the loop monitor is shown a bare yes for agreement, so "Yes, that's right" to each read-back no longer ends the talk; the listener waits longer for somebody who is thinking.
+  WHY. The operator asked to pull Cardea down, start it and set it up in one fifteen minute talk.
+  OUT OF SCOPE. The follow-up talk on Meet and removing the helper or keeping it in step (PANT-3463).
+  PROCESS (D43, D44). Branch `pant-3461-talk-setup` from `dev`; one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'T.1: Given an install without a model, When the talk is started, Then nothing is made and the page asks for a model. Test: `setup-talk.test.ts`, `talk-setup.test.tsx`'
+- 'T.2: Given a finished talk, When the draft is created and approved, Then the receptionist has the name, facts and limits that were said. Test: `setup-talk.test.ts`'
+- 'T.3: Given answering is off, When the operator tries it on the Talk page, Then it answers from its facts, and a caller still gets none. Test: `setup-talk.test.ts`, `answers/off.test.ts`'
+- 'T.4: Given the same yes to every read-back, Then the interview goes on to its end. Test: `setup-talk.test.ts`'
+- 'T.5: Given a talk that was left, Then it goes on where it stopped; a new one is started only when asked. Test: `setup-talk.test.ts`, `talk-setup.test.tsx`'

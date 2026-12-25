@@ -129,6 +129,7 @@ it('nobody else starts one: the operator token, another receptionist, another or
   const other = (await exchange(app, { code })).json().token as string;
   await refusedWith({ t: 'start', token: other, receptionist: 'studio' });
   await refusedWith({ t: 'start', token, receptionist: '../studio' });
+  await refusedWith({ t: 'start', token, receptionist: 'studio', interview: '../setup-1' });
   expect(voice.legs).toHaveLength(0);
 
   // Audio before the start closes the socket.

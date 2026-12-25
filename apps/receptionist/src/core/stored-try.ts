@@ -70,7 +70,7 @@ export async function openTrialReceptionist(deps: TrialDeps, persona: () => Trie
     ...(deps.modelFailed === undefined ? {} : { modelFailed: deps.modelFailed }),
   });
   return {
-    host: opened.host,
+    host: { begin: (init) => opened.host.begin({ ...init, practice: true }) },
     salt: opened.salt,
     stored: () => storedSound(deps),
     close: () => opened.close(),
