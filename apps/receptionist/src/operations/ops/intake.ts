@@ -23,6 +23,7 @@ import {
 } from '../../intake/apply.js';
 import { BROWSER_VOICE_RUNTIME, INTAKE_WAYS, waysIn } from '../../intake/channels.js';
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
+import { rememberFollowUp } from '../../intake/follow-up.js';
 import type { Interview } from '../../intake/store.js';
 import type { Slug } from '../../store/slug.js';
 import { LOCAL_VOICE_RULE } from '../../wizard/steps/reach.js';
@@ -420,7 +421,7 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
     if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt') {
       throw new RefusedOperationError('Creating receptionists from an interview needs a person at the terminal.');
     }
-    const { plan } = await planOf(ctx, input);
+    const { plan, interview: original } = await planOf(ctx, input);
     const created: { id: string; slug: string }[] = [];
     const stop = (one: { slug: string }, reason: string): never => {
       const made = created.map(({ slug }) => slug).join(', ') || 'none';
@@ -439,6 +440,12 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
         if (!set.ok) stop(one, `${key}: ${set.reason}`);
       }
     }
+    for (const one of created)
+      rememberFollowUp(ctx.home, one.slug as Slug, {
+        host: input.slug,
+        name: input.name,
+        interviewStarted: original.createdAt,
+      });
     const first = created[0]?.slug ?? input.slug;
     const connections = connectionsOf(plan).map((one) => ({
       ...one,
