@@ -9,11 +9,14 @@ import { isCarrierKey } from '../../phone/carrier-keys.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
 import { monthlyCostLine } from '../costs.js';
+import { BOOKING_CALENDLY_REQUIRED_SCOPES } from '../../adapters/booking/calendly/settings.js';
+import { CALENDLY_REQUIRED_SCOPES } from '../../adapters/calendar/calendly/settings.js';
 import { optionWords, pickedOf } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
 import { roleSlugProblem } from './roles.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
+import { LOCAL_MODEL_ADAPTER, WHERE_MODELS_KEY } from './where.js';
 
 export const IDENTITY_STEP_ID = 'identity';
 export const TYPE_STEP_ID = 'type';
@@ -423,18 +426,91 @@ function stackReview(steps: readonly PlanStep[], answers: Answers, surface: Revi
 export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required'>): boolean =>
   field.kind === 'secret' && !field.required && capabilityOf(field.name) === LLM_CAPABILITY;
 
-const browserLater: Record<SetupChoice, string> = {
-  model: 'Choose AI model before starting a test talk.',
-  phone: 'Choose Phone line and messages: it gets the number and connects the calls.',
-  where: 'Open More connections to change Where it runs or Memory.',
-  integrations: 'Choose Meeting invitations to read your calendar or Booking calendar to book times.',
-  character: 'Choose Character.',
+/**
+ * The browser's "Connect these next" card (PANT-3458, f58): one line per part left for later, what it gives and
+ * where its button is in Settings → Connections (the rows of `CONNECTION_LABELS`).
+ */
+const browserConnect: Record<SetupChoice, string> = {
+  model: 'lets your assistants think and talk. Press Connect beside AI model',
+  phone: 'gives you a number people can call. Press Connect beside Phone line and messages',
+  where:
+    'runs it on this computer and keeps its memory here until you change it. Open More connections and press Change beside Memory',
+  integrations:
+    'lets it read your meeting invitations and book times. Press Connect beside Meeting invitations or Booking calendar',
+  character: 'gives it a picture for video meetings and a voice of its own. Press Connect beside Character',
 };
 
 export type ReviewSurface = 'terminal' | 'browser';
 
-/** What the browser's review says about the model's key: the finished page asks for it next. */
-export const BROWSER_MODEL_KEY_LINE = 'The next screen asks for it.';
+/**
+ * What the browser's review says about the keys still needed, once (PANT-3458, f114): the finished page has a box for
+ * each one, and by then the assistant is made.
+ */
+export const BROWSER_MODEL_KEY_LINE =
+  'The next page has a box for each key and a link to where to get it. The assistant already exists by then.';
+
+/** The browser review's card of the parts left for later (PANT-3458, f58). */
+export const CONNECT_SECTION_TITLE = 'Connect these next';
+
+/** The browser review's first card for a new receptionist: what pressing Create does (PANT-3458, f77). */
+export const CREATE_SECTION_TITLE = 'When you press Create';
+export const CREATE_SECTION_LINES: readonly string[] = Object.freeze([
+  'Cardea makes the assistant. Then you can talk to it here in the browser, by voice or by typing.',
+  'Creating it charges nothing.',
+]);
+
+/** Where a model runs, by its adapter: on your own computer, or online at the company that makes it (PANT-3458, f14). */
+const MODEL_COMPANY: Readonly<Record<string, string>> = Object.freeze({
+  'llm.google': 'Google',
+  'llm.openai': 'OpenAI',
+  'llm.anthropic': 'Anthropic',
+});
+
+/**
+ * The provider whose account a key belongs to, by the adapter id's second part, so the browser names the account in
+ * plain words before the provider's own term (PANT-3458, f116).
+ */
+const KEY_PROVIDER: Readonly<Record<string, string>> = Object.freeze({
+  twilio: 'Twilio',
+  'phone-twilio': 'Twilio',
+  plivo: 'Plivo',
+  'phone-plivo': 'Plivo',
+  signalwire: 'SignalWire',
+  'phone-signalwire': 'SignalWire',
+  telnyx: 'Telnyx',
+  'phone-telnyx': 'Telnyx',
+  bandwidth: 'Bandwidth',
+  'phone-bandwidth': 'Bandwidth',
+  calendly: 'Calendly',
+  calcom: 'Cal.com',
+  google: 'Google',
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  deepgram: 'Deepgram',
+  elevenlabs: 'ElevenLabs',
+});
+
+/** A key's account in plain words ("Your Twilio account ID"), or `undefined` for a provider it does not know. */
+export function plainKeyName(fieldName: string): string | undefined {
+  const [, adapter, name] = fieldName.split('.');
+  const provider = adapter === undefined ? undefined : KEY_PROVIDER[adapter];
+  if (provider === undefined || name === undefined) return undefined;
+  if (name === 'ACCOUNT_SID' || name === 'AUTH_ID' || name === 'ACCOUNT_ID' || name === 'PROJECT_ID')
+    return `Your ${provider} account ID`;
+  if (name === 'AUTH_TOKEN' || name === 'API_SECRET') return `Your ${provider} account’s secret token`;
+  return `A key from your ${provider} account`;
+}
+
+/**
+ * Keys of one account that two adapters each ask for (PANT-3458, f117): Calendly as calendar and as booking takes one
+ * personal access token with both sets of scopes. They stay two stored secrets; the browser's review lists them once.
+ */
+const SHARED_KEYS: readonly { fields: readonly [string, string]; line: string }[] = Object.freeze([
+  {
+    fields: ['calendar.calendly.PERSONAL_ACCESS_TOKEN', 'booking.calendly.PERSONAL_ACCESS_TOKEN'],
+    line: `A key from your Calendly account (Personal access token): one key for both, so it reads your free times and books meetings through Calendly. Give it these scopes: ${[...CALENDLY_REQUIRED_SCOPES, ...BOOKING_CALENDLY_REQUIRED_SCOPES].join(', ')}.`,
+  },
+]);
 
 function keyLines(
   steps: readonly PlanStep[],
@@ -453,7 +529,18 @@ function keyLines(
     });
   if (missing.length === 0) return [];
   const slug = answers[SLUG_KEY];
-  const lines = missing.map((field) => {
+  const browser = surface === 'browser';
+  const missingNames = new Set(missing.map((field) => field.name));
+  // One account's key asked by two adapters is one line in the browser (f117), on the first of the two.
+  const shared = browser ? SHARED_KEYS.filter((pair) => pair.fields.every((name) => missingNames.has(name))) : [];
+  const lines = missing.flatMap((field) => {
+    const pair = shared.find((one) => one.fields.includes(field.name));
+    if (pair !== undefined) {
+      if (pair.fields[0] !== field.name) return [];
+      return [
+        `${pair.line} Setup finishes without it; until it is given, ${String(slug)} books nothing in your calendar.`,
+      ];
+    }
     const capability = field.later ?? capabilityOf(field.name);
     const adapter = field.name.split('.').slice(0, 2).join('.');
     const purpose = KEY_PURPOSE[capability] ?? {
@@ -465,15 +552,21 @@ function keyLines(
         ? ' Find the account ID and secret token on your phone provider’s dashboard.'
         : '';
     const model = capability === LLM_CAPABILITY;
-    const head = `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${model ? 'your assistants' : String(slug)} ${purpose.without}.`;
-    if (surface === 'browser') return `${head} ${BROWSER_MODEL_KEY_LINE}`;
-    return `${head} ${model ? 'Paste it in the browser once setup is done, or type' : 'Type'} it in the terminal: ${laterCommand(slug, capability)}`;
+    const plain = browser ? plainKeyName(field.name) : undefined;
+    const name =
+      plain === undefined ? `${plainLabel(field.label)} (${named(adapter)})` : `${plain} (${plainLabel(field.label)})`;
+    const head = `${name}: ${purpose.for}.${source} Setup finishes without it; until it is given, ${model ? 'your assistants' : String(slug)} ${purpose.without}.`;
+    if (browser) return [head];
+    return [
+      `${head} ${model ? 'Paste it in the browser once setup is done, or type' : 'Type'} it in the terminal: ${laterCommand(slug, capability)}`,
+    ];
   });
   const later = keysLeftForLater(answers);
-  const intro = `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`;
-  if (surface === 'browser')
+  const intro = `You can finish setup now and add keys later. Keys still needed: ${lines.length}.`;
+  if (browser)
     return [
       intro,
+      BROWSER_MODEL_KEY_LINE,
       ...lines,
       ...(later
         ? ['Then open Settings and choose Phone line and messages under Connections to finish the phone.']
@@ -485,6 +578,24 @@ function keyLines(
     'Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.',
     ...lines,
     ...(later ? [`Then finish the phone: cardea settings wizard ${String(slug)} phone`] : []),
+  ];
+}
+
+/**
+ * The review's lines for where the model runs (PANT-3458, f14): read from the model chosen, not the earlier answer,
+ * and when a model online follows "on your own computer", that each conversation is sent to its company.
+ * `undefined` while no model is chosen: the answer reads as it is.
+ */
+function modelPlaceLines(answers: Answers, named: (value: string) => string): string[] | undefined {
+  const adapter = answers['adapters.llm'];
+  if (typeof adapter !== 'string' || adapter === '' || adapter === 'none') return undefined;
+  if (adapter === LOCAL_MODEL_ADAPTER) return ['Where the model runs: On your own computer or server'];
+  const company = MODEL_COMPANY[adapter] ?? named(adapter);
+  return [
+    `Where the model runs: online, at ${company}`,
+    ...(answers[WHERE_MODELS_KEY] === 'local'
+      ? [`You chose your own computer, but ${named(adapter)} runs online: each conversation is sent to ${company}.`]
+      : []),
   ];
 }
 
@@ -560,6 +671,19 @@ export function reviewSections(
   const asksMode = steps.some((step) => step.fields.some((field) => field.name === CHARACTER_MODE_KEY));
   const keys = keyLines(steps, answers, named, surface);
   const sections: ReviewSection[] = keys.length === 0 ? [] : [{ title: KEYS_SECTION_TITLE, lines: keys }];
+  const browser = surface === 'browser';
+  // The browser lists every part left for later on one card (f58); talking first left them, the person did not.
+  let connect: string[] | undefined;
+  const toConnect = (): string[] => {
+    if (connect !== undefined) return connect;
+    connect = [
+      answers['talk.first'] === true
+        ? 'You can talk to it without these. Connect each one when you want it, in Settings → Connections.'
+        : 'You left these for later. Connect each one when you want it, in Settings → Connections.',
+    ];
+    sections.push({ title: CONNECT_SECTION_TITLE, lines: connect });
+    return connect;
+  };
   const under = (title: string): string[] => {
     const last = sections.at(-1);
     if (last !== undefined && last.title === title) return last.lines;
@@ -575,11 +699,11 @@ export function reviewSections(
     const choice = step.choiceIndex === undefined ? undefined : SETUP_CHOICES[step.choiceIndex];
     if (step.skipField) {
       if (choice !== undefined && answers[step.skipField] === true) {
-        under(choice.title).push(
-          surface === 'browser'
-            ? `Skipped for now. After setup, open Settings → Connections. ${browserLater[choice.id]}`
-            : `Skipped for now. To set it up later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} ${choice.capability}`,
-        );
+        if (browser) toConnect().push(`${choice.title}: ${browserConnect[choice.id]}.`);
+        else
+          under(choice.title).push(
+            `Skipped for now. To set it up later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} ${choice.capability}`,
+          );
       }
       continue;
     }
@@ -603,6 +727,11 @@ export function reviewSections(
     );
     for (const field of fields) {
       const value = answers[field.name] as AnswerValue;
+      const place = field.name === WHERE_MODELS_KEY ? modelPlaceLines(answers, named) : undefined;
+      if (place !== undefined) {
+        lines.push(...place);
+        continue;
+      }
       const secret = value === SECRET_AT_APPROVAL ? 'you type it in the page when you approve this change' : 'set';
       lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? secret : shown(field, value)}`);
     }
