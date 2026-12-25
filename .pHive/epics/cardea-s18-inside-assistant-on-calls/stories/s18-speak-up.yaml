@@ -1,7 +1,14 @@
 id: s18-speak-up
 epic: cardea-s18-inside-assistant-on-calls
 title: 'Aloud or in the chat, in a pause, within limits, behind a protected setting'
-status: pending
+status: done   # built 2026-12-25 (PANT-3352) with stand-ins; room voice off/ask/auto per role behind D41, meeting room private/voice/chat, ask with a 60 s yes, pause and limits, Slack confirmations, approve not on MCP (proposed D127); not proven live (companion-speak-up)
+proof:
+- apps/receptionist/test/companion/speak-up.test.ts
+- apps/receptionist/test/companion/speak-up-settings.test.ts
+- apps/receptionist/test/companion/replies.test.ts
+- apps/receptionist/test/meetings/companion/sit-in.test.ts
+- apps/receptionist/test/operations/companion-surfaces.test.ts
+- apps/receptionist/test/settings/meetings-protected.test.ts
 complexity: high
 methodology: bdd
 depends_on:
