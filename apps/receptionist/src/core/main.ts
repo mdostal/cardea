@@ -164,7 +164,6 @@ import {
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { startBriefs } from './briefs.js';
-import { startValue } from './value.js';
 import { createCalendarBusy } from './calendar-busy.js';
 import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
@@ -217,6 +216,7 @@ import { createStoredTry } from './stored-try.js';
 import { openStoredVoice, storedVoiceHook, type VoiceOptions, voiceMissing } from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
 import { rotateOperatorToken } from './token.js';
+import { startValue } from './value.js';
 import { version } from './version.js';
 import { openSampleSpeaker } from './voice-sample.js';
 

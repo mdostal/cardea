@@ -140,7 +140,9 @@ async function rateBookingRecord(db: Store, b: StoredBooking, deps: ValueDeps) {
   const brief = await readBrief(db, b.id);
   if (brief) {
     const page = brief.public[0]?.source;
-    facts.push(page ? { fact: 'brief_company_found', ref: page } : { fact: 'brief_no_company_found', ref: `brief of ${ref}` });
+    facts.push(
+      page ? { fact: 'brief_company_found', ref: page } : { fact: 'brief_no_company_found', ref: `brief of ${ref}` },
+    );
   }
   facts.push(...addressFacts(b.attendeeEmail, ref));
   facts.push(

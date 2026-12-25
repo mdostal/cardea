@@ -163,8 +163,14 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       let closed = false;
       let following = false;
       let lastSeq = req.afterSeq ?? 0;
-      const held: (ConversationEvent | MeetingStateEvent | MeetingChatEvent | MeetingKnockEvent | MeetingCoverEvent | ValueRatedEvent)[] =
-        [];
+      const held: (
+        | ConversationEvent
+        | MeetingStateEvent
+        | MeetingChatEvent
+        | MeetingKnockEvent
+        | MeetingCoverEvent
+        | ValueRatedEvent
+      )[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
 

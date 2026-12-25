@@ -61,7 +61,10 @@ const keyArgs = (item: ValueItemRef) => [item.kind, item.channel, item.id];
 
 /** The current rating of one item, or null. */
 export async function currentRating(db: Store, item: ValueItemRef): Promise<StoredRating | null> {
-  const row = await db.get<Row>(`SELECT * FROM value_ratings WHERE ${KEY} ORDER BY version DESC LIMIT 1`, keyArgs(item));
+  const row = await db.get<Row>(
+    `SELECT * FROM value_ratings WHERE ${KEY} ORDER BY version DESC LIMIT 1`,
+    keyArgs(item),
+  );
   return row ? fromRow(row) : null;
 }
 

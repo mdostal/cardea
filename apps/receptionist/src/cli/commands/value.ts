@@ -1,0 +1,36 @@
+// `cardea value ...` (s21-value-rating, PANT-3402, D27): thin wrappers over the value rating operations.
+import type { Command } from 'commander';
+import { registerOperationCommand } from '../../operations/commander.js';
+import { valueRatingGetOperation, valueRatingsListOperation } from '../../operations/ops/value.js';
+
+const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
+
+export function registerCommands(program: Command): void {
+  const value = program
+    .command('value')
+    .description('The value rating of each booking and mail thread, with its reasons and sources.');
+  registerOperationCommand(value, valueRatingsListOperation, {
+    name: 'list',
+    arguments: [slug],
+    options: [
+      { flags: '--item <item>', field: 'item', description: 'only bookings or only threads: booking or thread' },
+      { flags: '--band <band>', field: 'band', description: 'only one band: operator, together or assistant' },
+    ],
+  });
+  registerOperationCommand(value, valueRatingGetOperation, {
+    name: 'show',
+    arguments: [
+      slug,
+      { name: 'item', field: 'item', description: 'booking or thread' },
+      { name: 'id', field: 'id', description: 'the booking id or thread id, from cardea value list' },
+    ],
+    options: [
+      {
+        flags: '--connection <connection>',
+        field: 'connection',
+        description: 'for a thread: channel.gmail (default), or channel.gmail:<account>',
+      },
+      { flags: '--history', field: 'history', description: 'every earlier rating too' },
+    ],
+  });
+}

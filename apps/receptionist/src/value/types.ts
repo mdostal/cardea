@@ -145,8 +145,7 @@ export type ValueHold = (typeof VALUE_HOLDS)[number];
 export const VALUE_RED_FLAGS = ['self_steering', 'scam_suspect'] as const;
 export type ValueRedFlag = (typeof VALUE_RED_FLAGS)[number];
 export const RED_FLAG_NOTES: Record<ValueRedFlag, string> = {
-  self_steering:
-    'The message tries to set its own rating, role or handling; it was ignored and gives no points.',
+  self_steering: 'The message tries to set its own rating, role or handling; it was ignored and gives no points.',
   scam_suspect: 'The scam screen suspects this sender; it is held for a decline whatever the number.',
 };
 

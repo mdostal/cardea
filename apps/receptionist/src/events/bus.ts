@@ -14,8 +14,6 @@ import {
   MeetingChatEventSchema,
   type MeetingCoverEvent,
   MeetingCoverEventSchema,
-  type ValueRatedEvent,
-  ValueRatedEventSchema,
   type MeetingKnockEvent,
   MeetingKnockEventSchema,
   type MeetingStateEvent,
@@ -23,6 +21,8 @@ import {
   type NewConversationEvent,
   type NewMeetingStateEvent,
   type SessionRef,
+  type ValueRatedEvent,
+  ValueRatedEventSchema,
 } from './types.js';
 
 export type EventListener = (event: ConversationEvent) => unknown;
