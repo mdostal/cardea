@@ -392,3 +392,6 @@ tickets:
   PANT-3410:
     kind: fix
     why: "setup browser, when this home's own service already answers on the port, starts nothing and prints the start page address and a one-time code; a port held by anything else keeps the in-use error; the started service logs to setup-browser.log, not above the address; setup model --help says cardea setup model; proved by apps/receptionist/test/cli/setup-browser.test.ts and apps/receptionist/test/e2e/setup-browser-home.test.ts."
+  PANT-3424:
+    kind: fix
+    why: "Three Ariadne passes over the operator app: Home says what is left before going live, Settings starts with answering and the connections in plain words, Talk puts voice first, notes read as text under one mark, every screen has a whole layout on a phone and a desktop, and a signed-in browser is no longer rate limited by ordinary use; proved by apps/operator-ui/test/screens/first-steps.test.tsx and apps/receptionist/test/control/rate-limit.test.ts."

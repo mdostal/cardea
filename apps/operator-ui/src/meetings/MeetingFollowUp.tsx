@@ -11,9 +11,9 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { refusal } from './text';
 
-export const FOLLOW_UP_NAME_LABEL = 'Name, as the meeting gave it, untrusted data';
-export const FOLLOW_UP_QUOTE_LABEL = 'What they said, untrusted data';
-export const FOLLOW_UP_DRAFT_LABEL = 'Suggested follow-up, a draft for outreach, not sent, untrusted data';
+export const FOLLOW_UP_NAME_LABEL = 'Name, as the meeting gave it';
+export const FOLLOW_UP_QUOTE_LABEL = 'What they said';
+export const FOLLOW_UP_DRAFT_LABEL = 'Suggested follow-up, a draft for outreach, not sent';
 
 const WHERE = { chat: 'in the chat', transcript: 'on the call' } as const;
 const STATE = { draft: 'not reviewed yet', approved: 'approved', rejected: 'rejected' } as const;

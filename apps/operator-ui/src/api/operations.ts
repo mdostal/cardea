@@ -31,6 +31,8 @@ export interface TryChange {
 
 export interface ReceptionistSummary {
   slug: string;
+  /** The business or person it answers for, as the operator typed it. */
+  brand?: string;
   level: string;
 }
 
@@ -313,7 +315,16 @@ export interface SettingsView {
   receptionist: string;
   revision: number;
   settings: { setting: string; value: string | number | boolean }[];
-  adapters: { capability: string; adapter: string | null; settings: string }[];
+  adapters: {
+    capability: string;
+    adapter: string | null;
+    settings: string;
+    /** The connection in plain words, what it is for, and the chosen adapter in plain words (PANT-3424). */
+    label?: string;
+    about?: string;
+    adapter_label?: string;
+    main?: boolean;
+  }[];
 }
 
 /** What a settings change returns. */
@@ -549,7 +560,7 @@ export interface MeetingActed {
 
 /** The states a booking request or Cardea-made booking is stored in. */
 export type BookingState =
-  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed';
+  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed' | 'expired';
 
 /**
  * One booking as `booking.list` returns it. `attendee_name`, `attendee_email` and `note` are marked
@@ -1446,7 +1457,10 @@ export interface Operations {
     output: { session_id: string; outcome: TalkOutcome | null };
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
-  'talk.voice': { input: { slug: string }; output: { configured: boolean; missing?: VoiceMissing } };
+  'talk.voice': {
+    input: { slug: string };
+    output: { configured: boolean; heard_by?: 'openai' | 'google'; missing?: VoiceMissing };
+  };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };

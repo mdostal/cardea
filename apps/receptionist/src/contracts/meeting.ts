@@ -314,6 +314,8 @@ export const UNNAMED_SPEAKER = 'Participant';
 export type StreamingStt = (
   final: (text: string) => void,
   failed: () => void,
+  /** Told as words are heard, before the turn is whole, by a listener that can: enough to stop talking over them. */
+  heard?: () => void,
 ) => {
   push(samples: Int16Array, frame?: { voiced: boolean; name?: string }): void;
   close(): void;

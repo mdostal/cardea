@@ -69,13 +69,25 @@ export function duration(startedAt: string, endedAt: string): string {
   return start === null || end === null ? '' : clock(end - start);
 }
 
-/** `HH:MM` today, the short date and time otherwise. */
+/** The time today; the weekday, date and time otherwise. */
 export function when(iso: string, now: Date = new Date()): string {
   const value = ms(iso);
   if (value === null) return '';
   const date = new Date(value);
-  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return sameDay(date, now) ? time : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (sameDay(date, now)) return time;
+  const day = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return `${day}, ${time}`;
+}
+
+/** A time zone as people say it ("Central Time"); the zone's own name where the browser has no words for it. */
+export function zoneWords(zone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat([], { timeZone: zone, timeZoneName: 'longGeneric' }).formatToParts();
+    return parts.find((part) => part.type === 'timeZoneName')?.value ?? zone;
+  } catch {
+    return zone;
+  }
 }
 
 export function isToday(iso: string, now: Date = new Date()): boolean {

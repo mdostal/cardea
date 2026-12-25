@@ -1,0 +1,270 @@
+// Draws a character's own 3D model and moves it (PANT-3421): a VRM through its expressions, eyes, head, arms and
+// hair, any other glTF model through its named face shapes. It holds three.js and three-vrm, so it is only
+// loaded when a character has a model (`LiveFace.tsx` imports it on demand).
+//
+// The model is a file somebody else made: it is parsed as data and may load nothing. The listener's model
+// route refuses one that names another file, and the loader below may open only `blob:` and `data:` addresses.
+import { type VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import {
+  AmbientLight,
+  Box3,
+  DirectionalLight,
+  LoadingManager,
+  type Mesh,
+  Object3D,
+  PerspectiveCamera,
+  Scene,
+  TextureLoader,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {
+  bindControls,
+  type FaceControl,
+  type FaceControls,
+} from '../../../receptionist/src/character/live-face/controls';
+import type { FacePose } from '../../../receptionist/src/character/live-face/driver';
+import { mouthFor } from './face-motion';
+
+export interface FaceScene {
+  /** Moves the model to `pose` at `nowMs` and draws it. `still` leaves out breathing and swaying hair. */
+  draw(pose: FacePose, nowMs: number, still: boolean): void;
+  resize(width: number, height: number, ratio: number): void;
+  dispose(): void;
+}
+
+const RAD = Math.PI / 180;
+/** How far the eyes turn at a full look, in degrees. */
+const EYE_TURN = 25;
+/** How far the arms hang from the T pose, in radians. */
+const ARMS_DOWN = 1.22;
+/** A narrow lens, so the face is not stretched as it would be up close. */
+const FIELD_OF_VIEW = 20;
+
+type Move = (pose: FacePose, seconds: number, delta: number, still: boolean) => void;
+
+interface Rig {
+  root: Object3D;
+  move: Move;
+  /** Where to look and how tall a picture to take, in metres. */
+  frame: { centre: Vector3; height: number };
+}
+
+function loader(asVrm: boolean): GLTFLoader {
+  const manager = new LoadingManager();
+  manager.setURLModifier((url) => (/^(blob|data):/.test(url) ? url : 'data:,'));
+  const gltf = new GLTFLoader(manager);
+  gltf.register((parser) => {
+    // The default picture loader fetches `blob:` addresses, which the app's content rules refuse; an <img> may.
+    (parser as unknown as { textureLoader: TextureLoader }).textureLoader = new TextureLoader(manager);
+    return { name: 'cardea-pictures-by-element' };
+  });
+  if (asVrm) gltf.register((parser) => new VRMLoaderPlugin(parser));
+  return gltf;
+}
+
+/** Reads the model: as a VRM where it is a whole one, else as a plain glTF head. */
+async function rigOf(bytes: ArrayBuffer): Promise<Rig> {
+  let vrm: VRM | undefined;
+  try {
+    vrm = (await loader(true).parseAsync(bytes, '')).userData.vrm as VRM | undefined;
+  } catch {
+    // A VRM of a head alone has no body bones, which the VRM reader insists on. Its face shapes still move.
+  }
+  if (vrm) return vrmRig(vrm);
+  const { scene, parser } = await loader(false).parseAsync(bytes, '');
+  // A VRM 0 faces away from the viewer.
+  if ((parser.json as { extensions?: { VRM?: unknown } }).extensions?.VRM) scene.rotation.y = Math.PI;
+  return morphRig(scene);
+}
+
+const weightOf = (pose: FacePose, control: FaceControl) => pose.weights[control] ?? 0;
+
+function vrmRig(vrm: VRM): Rig {
+  VRMUtils.rotateVRM0(vrm);
+  // A VRM 0 faces the other way in its own space, so turns about its x and z axes are mirrored.
+  const side = vrm.meta.metaVersion === '0' ? -1 : 1;
+  const bone = (name: Parameters<typeof vrm.humanoid.getNormalizedBoneNode>[0]) =>
+    vrm.humanoid.getNormalizedBoneNode(name);
+  const head = bone('head');
+  const neck = bone('neck');
+  const chest = bone('chest') ?? bone('spine');
+  const leftArm = bone('leftUpperArm');
+  const rightArm = bone('rightUpperArm');
+  if (leftArm) leftArm.rotation.z = -ARMS_DOWN * side;
+  if (rightArm) rightArm.rotation.z = ARMS_DOWN * side;
+  vrm.update(0);
+  vrm.scene.updateMatrixWorld(true);
+
+  const at = (head ?? vrm.scene).getWorldPosition(new Vector3());
+  const top = new Box3().setFromObject(vrm.scene).max.y;
+  // From the base of the skull to the top of the hair, horns or ears; wings above that are left out.
+  const tall = Math.min(Math.max(top - at.y, 0.12), Math.max(at.y * 0.35, 0.2));
+  const target = new Object3D();
+  if (vrm.lookAt) vrm.lookAt.target = target;
+
+  const move: Move = (pose, seconds, delta, still) => {
+    const set = (name: string, weight: number) =>
+      vrm.expressionManager?.setValue(name, Math.min(Math.max(weight, 0), 1));
+    set('happy', weightOf(pose, 'smile'));
+    set('sad', weightOf(pose, 'frown'));
+    set('angry', weightOf(pose, 'browDown') * 0.6);
+    set('surprised', (weightOf(pose, 'browUp') + weightOf(pose, 'eyesWide')) * 0.4);
+    set('blink', weightOf(pose, 'blink'));
+    const shapes = mouthFor(
+      {
+        aa: weightOf(pose, 'aa'),
+        ih: weightOf(pose, 'ih'),
+        ou: weightOf(pose, 'ou'),
+        ee: weightOf(pose, 'ee'),
+        oh: weightOf(pose, 'oh'),
+      },
+      (shape) => (vrm.expressionManager?.getExpression(shape) ?? null) !== null,
+    );
+    for (const [shape, weight] of Object.entries(shapes)) set(shape, weight);
+
+    // The neck takes a third of each turn, so the head does not swivel on a stiff neck.
+    for (const [node, share] of [
+      [neck, neck ? 0.35 : 0],
+      [head, neck ? 0.65 : 1],
+    ] as const) {
+      node?.rotation.set(
+        -pose.pitch * RAD * share * side,
+        pose.yaw * RAD * share,
+        pose.roll * RAD * share * side,
+        'YXZ',
+      );
+    }
+    if (chest) chest.rotation.x = still ? 0 : Math.sin(seconds * 1.6) * 0.012 * side;
+
+    // The eyes rest on whoever is watching and move from there: the face's own left is the watcher's right.
+    const across = weightOf(pose, 'lookLeft') - weightOf(pose, 'lookRight');
+    const up = weightOf(pose, 'lookUp') - weightOf(pose, 'lookDown');
+    target.position.set(
+      at.x + Math.tan(across * EYE_TURN * RAD) * 2,
+      at.y + tall * 0.35 + Math.tan(up * EYE_TURN * RAD) * 2,
+      at.z + 2,
+    );
+    target.updateMatrixWorld();
+    vrm.update(still ? 0 : delta);
+  };
+  return {
+    root: vrm.scene,
+    move,
+    frame: { centre: new Vector3(at.x, at.y + tall * 0.15, at.z), height: tall * 2.15 },
+  };
+}
+
+/** Any other rigged head: its face shapes are found by name, and the head (or the whole model) turns. */
+function morphRig(root: Object3D): Rig {
+  const names: { name: string }[] = [];
+  const places: { mesh: Mesh; slot: number }[][] = [];
+  const index = new Map<string, number>();
+  root.traverse((node) => {
+    const mesh = node as Mesh;
+    for (const [name, slot] of Object.entries(mesh.morphTargetDictionary ?? {})) {
+      let at = index.get(name);
+      if (at === undefined) {
+        at = names.length;
+        index.set(name, at);
+        names.push({ name });
+        places.push([]);
+      }
+      places[at]?.push({ mesh, slot });
+    }
+  });
+  const controls: FaceControls = bindControls({ morphs: names, expressions: {} });
+  // A model with the mouth shapes is moved by them, never by them and the plain jaw at once.
+  if (controls.aa) for (const plain of ['jawOpen', 'mouthRound', 'mouthWide'] as const) delete controls[plain];
+  if (Object.keys(controls).length === 0) throw new Error('The model has no face to move.');
+
+  root.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(root);
+  const size = box.getSize(new Vector3());
+  const centre = box.getCenter(new Vector3());
+  let head: Object3D | undefined;
+  root.traverse((node) => {
+    if (!head && !(node as Mesh).isMesh && /(^|[^a-z])head$/i.test(node.name)) head = node;
+  });
+  const turned = head ?? new Object3D();
+  if (!head) {
+    // No head bone: the whole model turns about its middle.
+    turned.position.copy(centre);
+    turned.updateMatrixWorld(true);
+    turned.attach(root);
+  }
+  const rest = turned.quaternion.clone();
+  const turn = new Object3D();
+  const total = new Float32Array(names.length);
+
+  const move: Move = (pose, seconds, _delta, still) => {
+    total.fill(0);
+    for (const [control, binds] of Object.entries(controls)) {
+      const weight = weightOf(pose, control as FaceControl);
+      for (const bind of binds) total[bind.morph] = (total[bind.morph] ?? 0) + weight * bind.weight;
+    }
+    places.forEach((list, i) => {
+      for (const { mesh, slot } of list) {
+        if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[slot] = Math.min(total[i] ?? 0, 1);
+      }
+    });
+    const breath = still ? 0 : Math.sin(seconds * 1.6) * 0.006;
+    turn.rotation.set(-pose.pitch * RAD + breath, pose.yaw * RAD, pose.roll * RAD, 'YXZ');
+    turned.quaternion.copy(rest).multiply(turn.quaternion);
+  };
+  // A whole body is framed at its head and shoulders; a bust or a head is framed whole.
+  const body = size.y > size.x * 2.2;
+  const height = body ? size.y * 0.3 : Math.max(size.y, size.x) * 1.15;
+  if (body) centre.y = box.max.y - height * 0.45;
+  return { root: head ? root : turned, move, frame: { centre, height } };
+}
+
+/** Opens `bytes` on `canvas`. Throws when the browser cannot draw it or the model has no face to move. */
+export async function openFaceScene(canvas: HTMLCanvasElement, bytes: ArrayBuffer): Promise<FaceScene> {
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  try {
+    const rig = await rigOf(bytes);
+    rig.root.traverse((node) => {
+      // The face fills the picture, and a moved shape can leave the box it was measured with.
+      node.frustumCulled = false;
+    });
+
+    const scene = new Scene();
+    scene.add(rig.root);
+    const key = new DirectionalLight(0xffffff, 2.2);
+    key.position.set(0.6, 1.2, 2);
+    scene.add(key, new AmbientLight(0xffffff, 1.1));
+    const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
+    const { centre, height } = rig.frame;
+    const away = height / 2 / Math.tan((FIELD_OF_VIEW / 2) * RAD);
+    camera.near = away / 50;
+    camera.far = away * 20;
+    camera.position.set(centre.x, centre.y, centre.z + away);
+    camera.lookAt(centre);
+    camera.updateProjectionMatrix();
+
+    let last: number | undefined;
+    return {
+      draw(pose, nowMs, still) {
+        const delta = last === undefined ? 0 : Math.min((nowMs - last) / 1000, 0.1);
+        last = nowMs;
+        rig.move(pose, nowMs / 1000, delta, still);
+        renderer.render(scene, camera);
+      },
+      resize(width, height, ratio) {
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      },
+      dispose() {
+        VRMUtils.deepDispose(rig.root);
+        renderer.dispose();
+      },
+    };
+  } catch (error) {
+    renderer.dispose();
+    throw error;
+  }
+}

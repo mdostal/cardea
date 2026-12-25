@@ -50,7 +50,7 @@ describe('UI.97 translation line', () => {
     expect(under?.getAttribute('lang')).toBe('en');
     const block = under?.querySelector('.untrusted');
     expect(block?.getAttribute('data-source')).toBe('translation');
-    expect(block?.querySelector('.tag')?.textContent).toBe('Translation (en), untrusted data');
+    expect(block?.querySelector('.tag')?.textContent).toBe('Translation (en)');
     expect(block?.textContent).toContain(HOSTILE);
     expect(itemOf(spoken.seq)?.querySelector('.translation')?.textContent).toContain('Danke für Ihren Anruf.');
 

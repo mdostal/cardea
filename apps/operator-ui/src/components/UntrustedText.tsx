@@ -1,41 +1,95 @@
-// The only way outside text reaches the screen (D41): the caller's words, a reply, an operator line,
-// a summary or a translation. The text is a React text node, never markup, inside the dashed block
-// with a label naming where it came from. Screens never render `untrusted` values any other way.
+// The only way outside text reaches the screen (D41, D46-D48): the caller's words, a reply, an operator line,
+// a summary or a translation. The text is a React text node, never markup, inside a marked block with a quiet
+// label naming where it came from. Screens never render `untrusted` values any other way.
+//
+// PANT-3419: the mark stays, but it is quiet. Each block shows a plain label ("Caller", "Note") and tells a screen
+// reader who said it ("Said by the caller"). Inside an `UntrustedCard` the card carries the one shield mark, so a
+// card with five caller fields shows one mark, not five.
+import { createContext, type ReactNode, useContext } from 'react';
 import type { UntrustedText as UntrustedValue } from '../api/operations';
 import { ShieldIcon } from './icons';
 
 export type UntrustedSource = UntrustedValue['source'];
 
+/** The visible label of each source, when a screen does not name the field. */
 export const UNTRUSTED_LABELS: Record<UntrustedSource, string> = {
-  party: 'Caller, untrusted data',
-  assistant: 'Receptionist reply, untrusted data',
-  operator: 'Operator line, untrusted data',
-  summary: 'Summary, untrusted data',
-  translation: 'Translation, untrusted data',
-  brain: 'Background thought, untrusted data',
+  party: 'Caller',
+  assistant: 'Receptionist reply',
+  operator: 'Operator line',
+  summary: 'Summary',
+  translation: 'Translation',
+  brain: 'Background thought',
 };
+
+/** What a screen reader hears for each source: who said it, so it is never taken as the app's own words. */
+export const UNTRUSTED_SAID: Record<UntrustedSource, string> = {
+  party: 'Said by the caller',
+  assistant: 'Said by the receptionist',
+  operator: 'Typed by an operator',
+  summary: 'Written by the model from the conversation',
+  translation: 'Translated by the model',
+  brain: 'Written by the model',
+};
+
+/** True inside a card that already shows the one mark for its outside text. */
+const CardMark = createContext(false);
 
 export interface UntrustedTextProps {
   text: string;
   source: UntrustedSource;
   truncated?: boolean;
-  /** Overrides the label, e.g. "Caller's words, untrusted data" in the call list. */
+  /** Names the field, e.g. "Note" or "Who asked". */
   label?: string;
   /** The one-line form, for a header or a list row. */
   inline?: boolean;
+  /** Running text inside an `UntrustedCard`: the card's mark is enough, so no box and no label. Marked as usual elsewhere. */
+  bare?: boolean;
 }
 
-export function UntrustedText({ text, source, truncated = false, label, inline = false }: UntrustedTextProps) {
-  const name = label ?? UNTRUSTED_LABELS[source] ?? 'Outside text, untrusted data';
+export function UntrustedText({
+  text,
+  source,
+  truncated = false,
+  label,
+  inline = false,
+  bare = false,
+}: UntrustedTextProps) {
+  const inCard = useContext(CardMark);
+  const plain = bare && inCard;
+  const name = label ?? UNTRUSTED_LABELS[source] ?? 'Outside text';
+  const said = UNTRUSTED_SAID[source] ?? 'From outside';
+  const spoken = label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
   return (
-    <span className={inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
-      <span className="tag">
-        <ShieldIcon />
-        {name}
-      </span>
+    <span className={plain ? 'untrusted bare' : inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
+      {plain ? null : (
+        <span className="tag" aria-hidden="true">
+          {inCard ? null : <ShieldIcon />}
+          {name}
+        </span>
+      )}
+      <span className="visually-hidden">{spoken}: </span>
       {text}
       {truncated ? <span className="muted small"> (shortened)</span> : null}
     </span>
+  );
+}
+
+export interface UntrustedCardProps {
+  children: ReactNode;
+  /** The one mark the card shows; the default fits a card built from what a caller or guest wrote. */
+  mark?: string;
+}
+
+/** Shows one quiet mark for the outside text inside it; the fields keep their labels and their screen-reader words. */
+export function UntrustedCard({ children, mark = 'Shown as text, from the caller' }: UntrustedCardProps) {
+  return (
+    <CardMark.Provider value={true}>
+      <span className="untrusted-mark" aria-hidden="true">
+        <ShieldIcon />
+        {mark}
+      </span>
+      {children}
+    </CardMark.Provider>
   );
 }
 

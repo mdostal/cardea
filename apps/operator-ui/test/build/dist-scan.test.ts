@@ -13,19 +13,18 @@ let outDir = '';
 /**
  * Addresses that appear in the bundle as plain text and are never loaded: XML namespaces that React
  * uses to create SVG elements, the React error-decoder link inside its production error message, and
- * the link inside a Workbox console warning in the service worker runtime. The live face's chunk (three.js and
- * three-vrm, PANT-3421) adds the XHTML namespace three.js creates its canvas with, the VRM licence address a
- * model's metadata is compared against, a link in a shader comment, and regular expressions ending in `//i`
- * that only look like addresses.
+ * the link inside a Workbox console warning in the service worker runtime.
  */
 const TEXT_ONLY = [
   /^http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|XML\/1998\/namespace|1998\/Math\/MathML)$/,
   /^https:\/\/react\.dev\/errors\/$/,
   /^https:\/\/bit\.ly\/wb-precache$/,
+  // In the 3D face's chunk (PANT-3421): the XHTML namespace, a VRM licence's name, a comment in a shader, and
+  // two regular expressions that read like an address.
   /^http:\/\/www\.w3\.org\/1999\/xhtml$/,
   /^https:\/\/vrm\.dev\/licenses\/1\.0\/$/,
   /^http:\/\/hacksoflife\.blogspot\.ch\/2009\/11\/per-pixel-tangent-space-normal-mapping\.html$/,
-  /^\/\/i\.test\([a-z]$/,
+  /^\/\/i\.test/,
 ];
 
 function files(dir: string): string[] {

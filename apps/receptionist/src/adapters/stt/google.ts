@@ -22,13 +22,18 @@ const messageSchema = z.object({
   error: z.unknown().optional(),
   setupComplete: z.unknown().optional(),
   voiceActivity: z.object({ type: z.string().optional() }).optional(),
-  serverContent: z.object({ inputTranscription: z.object({ text: z.string().optional() }).optional() }).optional(),
+  serverContent: z
+    .object({
+      inputTranscription: z.object({ text: z.string().optional() }).optional(),
+      interimInputTranscription: z.object({ text: z.string().optional() }).optional(),
+    })
+    .optional(),
 });
 
 // One receiver per connection. Only what Google wrote down crosses the meeting boundary, one turn at a
 // time: a sentence can arrive in several messages, and it is whole when Google hears the voice stop.
 export function googleListening(key: Secret, vocabulary: string[], url = endpoint): StreamingStt {
-  return (final, failed) => {
+  return (final, failed, heard) => {
     const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
     let closed = false;
@@ -83,7 +88,10 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
         ready = true;
         for (const frame of waiting.splice(0)) socket.send(frame);
       }
-      words += message.serverContent?.inputTranscription?.text ?? '';
+      const piece = message.serverContent?.inputTranscription?.text ?? '';
+      words += piece;
+      // Words still being guessed at are never kept; they only say that somebody is talking.
+      if (piece.trim() || message.serverContent?.interimInputTranscription?.text?.trim()) heard?.();
       const activity = message.voiceActivity?.type;
       if (activity === 'ACTIVITY_START') clearTimeout(number);
       if (activity !== 'ACTIVITY_END') return;

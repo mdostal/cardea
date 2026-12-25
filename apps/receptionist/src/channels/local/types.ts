@@ -25,6 +25,10 @@ export interface TalkTurn {
 export const VOICE_MISSING = ['voice_runtime', 'receptionist', 'speech_key', 'not_running'] as const;
 export type VoiceMissing = (typeof VOICE_MISSING)[number];
 
+/** The provider the operator's voice goes to on the Talk page: the local pair's speech provider, or Google. */
+export const VOICE_HEARD_BY = ['openai', 'google'] as const;
+export type VoiceHeardBy = (typeof VOICE_HEARD_BY)[number];
+
 type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
 /**
@@ -42,6 +46,8 @@ export interface TalkSessions {
   slugOf(sessionId: string): string | undefined;
   /** Whether local voice is set up for the receptionist; never a link or a token. */
   voiceConfigured(home: HomePath, slug: Slug): Promise<boolean>;
+  /** Who hears the voice on the Talk page (PANT-3420): the local pair's speech provider, or Google. */
+  voiceHeardBy?(home: HomePath, slug: Slug): Promise<VoiceHeardBy | undefined>;
   /** What local voice still needs, while it does not run; never a key or a link. */
   voiceMissing?(home: HomePath, slug: Slug): Promise<VoiceMissing | undefined>;
 }

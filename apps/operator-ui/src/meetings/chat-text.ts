@@ -2,8 +2,8 @@
 // what it says never pass through here: they go through `UntrustedText`.
 import type { ChatImported } from '../api/operations';
 
-export const CHAT_AUTHOR_LABEL = 'Written by, as the chat shows it, untrusted data';
-export const CHAT_TEXT_LABEL = 'Chat message, untrusted data';
+export const CHAT_AUTHOR_LABEL = 'Written by, as the chat shows it';
+export const CHAT_TEXT_LABEL = 'Chat message';
 
 /** The largest chat the page sends, in UTF-8 bytes: the server's own limit. */
 export const CHAT_MAX_BYTES = 1024 * 1024;

@@ -2,11 +2,11 @@
 // the default, answer with one or share calls in a weighted mix (1 to 100 each), and keep the same assistant
 // for a returning caller.
 //
-// A browser never stores a pairing: `roles.assign` from here is always a pending approval that a person
-// finishes with `cardea approve <id>` at a terminal (D41). A change that would put one assistant on both
+// A browser never stores a pairing: `roles.assign` from here is always a pending approval that the
+// signed-in person decides on this page (D110). A change that would put one assistant on both
 // sides of the wall shows the warning first. The screen can only see the roles this session may reach, so
-// the terminal's approval preview, which sees every role, has the final word on the warning.
-// Assistant names and manner are operator text and are shown through `UntrustedText`, never as HTML.
+// the approval itself, which sees every role, has the final word on the warning.
+// Assistant names and manner are operator text and are rendered as plain text, never as HTML.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PendingApproval } from '../api/client';
 import {
@@ -16,11 +16,11 @@ import {
   type Untrusted,
   untrustedAt,
 } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
 
 export const MAX_WEIGHT = 100;
 
@@ -201,8 +201,8 @@ export function Roles() {
         </Button>
       </div>
       <p className="muted small">
-        Which assistants answer for {slug}. Knowledge, rules and permissions stay the role's, whichever assistant
-        answers. A change is sent for approval at a terminal.
+        Which assistants answer here. Knowledge, rules and permissions stay the role's, whichever assistant answers. A
+        change takes effect once you approve it.
       </p>
 
       {error ? <StatusLine tone="warn">{error}</StatusLine> : null}
@@ -235,11 +235,8 @@ export function Roles() {
                       checked={ticked}
                       onChange={(event) => toggle(assistant.slug, event.target.checked)}
                     />
-                    <span>{assistant.slug}</span>
+                    <span>{name?.text || assistant.slug}</span>
                   </label>
-                  {name && name.text !== '' ? (
-                    <UntrustedText text={name.text} source={name.source} truncated={name.truncated} inline />
-                  ) : null}
                   {ticked ? (
                     <label className="row small">
                       <input
@@ -253,7 +250,7 @@ export function Roles() {
                   ) : null}
                   {ticked && draft.pick === 'mix' ? (
                     <label className="row small">
-                      <span>Weight of {assistant.slug}</span>
+                      <span>Weight of {name?.text || assistant.slug}</span>
                       <input
                         type="number"
                         inputMode="numeric"
@@ -309,12 +306,21 @@ export function Roles() {
           </div>
 
           {pending ? (
-            <StatusLine tone="info">
-              Waiting for approval at a terminal: <code>cardea approve {pending.id}</code>. Nothing has changed yet.
-            </StatusLine>
+            <StatusLine tone="info">Waiting for your approval below. Nothing has changed yet.</StatusLine>
           ) : null}
           {stored ? <StatusLine tone="ok">Stored. {stored.warning ?? ''}</StatusLine> : null}
         </form>
+      ) : null}
+      {pending ? (
+        <ApproveHere
+          key={pending.id}
+          id={pending.id}
+          onApproved={() => {
+            setPending(null);
+            void load();
+          }}
+          onRefused={() => setPending(null)}
+        />
       ) : null}
     </section>
   );

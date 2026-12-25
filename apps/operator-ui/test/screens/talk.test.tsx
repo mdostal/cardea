@@ -16,6 +16,7 @@ import {
   TALK_BY_VOICE,
   Talk,
   VOICE_ADAPTER,
+  VOICE_HEARD_BY,
   VOICE_LISTENING,
   VOICE_MISSING_LINE,
   VOICE_STOPPED,
@@ -93,7 +94,7 @@ describe('talk page', () => {
     const user = userEvent.setup({ delay: null });
     expect(screen.getByText(CALLER_NOTE)).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Talk by typing' }));
     await waitFor(() => expect(services.stream.open()).toBe(1));
     push(
       services,
@@ -127,7 +128,7 @@ describe('talk page', () => {
     expect(talk.slice(1, 4).map((c) => c.input)).toEqual(SAYS.map((text) => ({ session_id: SESSION, text })));
     expect(talk[4]?.input).toEqual({ session_id: SESSION });
     expect(screen.queryByRole('button', { name: 'Say' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Start another' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Talk by typing' })).toBeTruthy();
   });
 
   it('talks by voice in the page: the transcript and character follow, End ends it, no token shown', async () => {
@@ -151,9 +152,17 @@ describe('talk page', () => {
     expect(voice.ended).toBe(1);
     act(() => voice.started[0]?.onNotice({ t: 'ended' }));
     expect(await screen.findByText(VOICE_STOPPED.ended as string)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start another' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Talk by typing' })).toBeTruthy();
     // The conversation stays on the page after it ended.
     expect(screen.getByText(REPLIES[0] as string)).toBeTruthy();
+  });
+
+  it('says who hears the voice before the microphone is asked for (PANT-3420)', async () => {
+    const { client } = createFakeClient({ 'talk.voice': () => ({ configured: true, heard_by: 'google' }) });
+    renderScreen(<Talk />, { services: fakeServices({ client }) });
+    expect(await screen.findByText(VOICE_HEARD_BY.google)).toBeTruthy();
+    expect(screen.getByRole('button', { name: TALK_BY_VOICE })).toBeTruthy();
+    expect(voice.started).toHaveLength(0);
   });
 
   it('says why voice stopped before it started', async () => {
@@ -217,7 +226,7 @@ describe('talk page', () => {
 
     const { calls, services } = setup(true);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Talk by typing' }));
     await waitFor(() => expect(services.stream.open()).toBe(1));
     await user.type(screen.getByLabelText('What you say'), SAYS[0] as string);
     await user.click(screen.getByRole('button', { name: 'Say' }));

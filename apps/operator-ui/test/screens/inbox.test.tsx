@@ -228,7 +228,7 @@ describe('the Inbox page', () => {
   it('shows one card per route with its route and signals; outside text stays text', async () => {
     const { container } = setup();
     await waitFor(() => expect(container.querySelectorAll('.inbox-card')).toHaveLength(4));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Inbox');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mail threads');
     expect(cardsIn('To handle').map((c) => c.dataset.route)).toEqual([
       'escalate_or_book',
       'request_context_first',
@@ -248,7 +248,7 @@ describe('the Inbox page', () => {
     // The hostile preview is text in a marked block, never markup.
     expect(container.querySelectorAll('img, script, iframe').length).toBe(0);
     const blocks = [...card('request_context_first').querySelectorAll('.untrusted')] as HTMLElement[];
-    const message = blocks.find((b) => b.querySelector('.tag')?.textContent === 'Message, untrusted data');
+    const message = blocks.find((b) => b.querySelector('.tag')?.textContent === 'Message');
     expect(message?.textContent).toContain(HOSTILE);
     expect(card('escalate_or_book').querySelector('.untrusted')?.textContent).toContain('Quinn Harper');
   });

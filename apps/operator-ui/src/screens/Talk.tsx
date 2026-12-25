@@ -1,5 +1,5 @@
 // The talk page: the operator plays the caller in a typed test conversation with the selected
-// receptionist. "Start" calls `talk.start`, each line typed calls `talk.say`, "End" calls `talk.end`;
+// receptionist. "Talk by typing" calls `talk.start`, each line typed calls `talk.say`, "End" calls `talk.end`;
 // the conversation runs on the local channel of the same host as every other channel, so what the
 // receptionist does here is what it does on a call. A forward is simulated.
 //
@@ -21,7 +21,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { CharacterFace } from '../face/CharacterFace';
+import { CharacterPanel } from '../live/CharacterPanel';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { reduceEvents, selectSession } from '../live/reduce';
 import { targetLabel, words } from '../live/text';
@@ -30,7 +30,19 @@ import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice }
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const CALLER_NOTE = 'You are the caller in this test.';
+/** What a caller might say, so the first test is not a blank page. */
+export const THINGS_TO_TRY = [
+  'Ask for a time to meet this week.',
+  'Ask it to pass on a message and a number to call back.',
+  'Try to sell it something, or ask for a private phone number.',
+] as const;
 export const TALK_BY_VOICE = 'Talk by voice';
+export const TALK_BY_TYPING = 'Talk by typing';
+/** Who hears the voice, said before the microphone is asked for (PANT-3420). */
+export const VOICE_HEARD_BY = {
+  google: 'By voice, what you say goes to Google to be written down.',
+  openai: 'By voice, what you say goes to OpenAI to be written down.',
+} as const;
 export const VOICE_ADAPTER = 'voice_runtime.livekit';
 export const VOICE_LISTENING = 'Speak when you are ready. Speak over the receptionist to interrupt it.';
 export const PLAIN_HTTP_NOTE =
@@ -83,7 +95,8 @@ type Phase =
   | { kind: 'voice'; sessionId: string }
   | { kind: 'ended'; sessionId: string | null };
 
-type VoiceState = { kind: 'unknown' } | { kind: 'ready' } | { kind: 'missing'; missing?: VoiceMissing };
+type VoiceState =
+  { kind: 'unknown' } | { kind: 'ready'; heardBy?: 'openai' | 'google' } | { kind: 'missing'; missing?: VoiceMissing };
 
 function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
@@ -97,8 +110,12 @@ function useVoiceState(slug: string | null): [VoiceState, () => void] {
     client.call('talk.voice', { slug }).then(
       (result) => {
         if (asked !== latest.current || result.kind !== 'done') return;
-        const { configured, missing } = result.data;
-        setState(configured ? { kind: 'ready' } : { kind: 'missing', ...(missing ? { missing } : {}) });
+        const { configured, missing, heard_by: heardBy } = result.data;
+        setState(
+          configured
+            ? { kind: 'ready', ...(heardBy ? { heardBy } : {}) }
+            : { kind: 'missing', ...(missing ? { missing } : {}) },
+        );
       },
       () => {
         // Not reachable or not allowed: say nothing about voice.
@@ -212,8 +229,7 @@ function TalkWith({ slug }: { slug: string | null }) {
     });
   }
 
-  // The loudness of the assistant's voice playing now: the face's mouth follows it and shuts when it stops.
-  const voiceLevel = () => voiceHandle.current?.level() ?? 0;
+  const hearVoice = () => voiceHandle.current?.sound();
 
   function endVoice() {
     voiceHandle.current?.end();
@@ -281,18 +297,21 @@ function TalkWith({ slug }: { slug: string | null }) {
             <div className="live" data-session={sessionId}>
               <div className="conversation-body">
                 {slug && (
-                  <CharacterFace
+                  <CharacterPanel
                     key={JSON.stringify([slug, sessionId])}
                     slug={slug}
                     state={view?.characterState ?? 'idle'}
-                    size="large"
-                    level={phase.kind === 'voice' ? voiceLevel : undefined}
+                    sound={phase.kind === 'voice' ? hearVoice : undefined}
                   />
                 )}
                 <LiveTranscript key={sessionId} lines={view?.lines ?? []} />
               </div>
             </div>
-          ) : null}
+          ) : (
+            <div className="talk-rest">
+              <CharacterPanel key={slug} slug={slug} state="idle" />
+            </div>
+          )}
           {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}
           {stopped ? <StatusLine tone="info">{stopped}</StatusLine> : null}
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
@@ -326,21 +345,34 @@ function TalkWith({ slug }: { slug: string | null }) {
           ) : (
             <>
               <div className="talk-start">
-                <Button disabled={busy} onClick={start}>
-                  {phase.kind === 'ended' ? 'Start another' : 'Start'}
-                </Button>
                 {voice.kind === 'ready' ? (
-                  <Button variant="secondary" disabled={busy || !microphoneAllowedHere()} onClick={talkByVoice}>
+                  <Button disabled={busy || !microphoneAllowedHere()} onClick={talkByVoice}>
                     {TALK_BY_VOICE}
                   </Button>
                 ) : null}
+                <Button variant={voice.kind === 'ready' ? 'secondary' : 'primary'} disabled={busy} onClick={start}>
+                  {TALK_BY_TYPING}
+                </Button>
               </div>
               {voice.kind === 'ready' && !microphoneAllowedHere() ? (
                 <p className="small muted talk-voice">{PLAIN_HTTP_NOTE}</p>
               ) : null}
+              {voice.kind === 'ready' && voice.heardBy ? (
+                <p className="small muted talk-voice">{VOICE_HEARD_BY[voice.heardBy]}</p>
+              ) : null}
               {voice.kind === 'missing' && voice.missing ? (
                 <VoiceSetup slug={slug} missing={voice.missing} onStored={askVoice} />
               ) : null}
+              {sessionId ? null : (
+                <section className="talk-try" aria-labelledby="talk-try">
+                  <h2 id="talk-try">Things to try</h2>
+                  <ul>
+                    {THINGS_TO_TRY.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </>
           )}
         </>

@@ -1,0 +1,129 @@
+// What is left before the receptionist can go live (PANT-3424): talk to it, connect a calendar, give it a phone
+// line, switch answering on. Each step goes to the screen that does it. The list goes when everything is done or
+// the operator puts it away; it never repeats on a receptionist that is already set up.
+import { useEffect, useState } from 'react';
+import { Link } from 'wouter';
+import { type Connections, useConnections } from '../app/connections';
+import { useServices } from '../app/services';
+import { Button } from '../components/Button';
+import { CheckIcon } from '../components/icons';
+import { reconfigurePath, SETTINGS_PATH } from './Settings';
+
+export const NEXT_STEPS_KEY = 'cardea.ui.next-steps';
+
+interface Step {
+  done: boolean;
+  title: string;
+  about: string;
+  action: string;
+  href: string;
+}
+
+function stepsOf(connections: Connections, talked: boolean): Step[] {
+  return [
+    {
+      done: talked,
+      title: 'Talk to it',
+      about: 'You play the caller, by voice or by typing. Nobody else hears it.',
+      action: 'Talk now',
+      href: '/talk',
+    },
+    {
+      done: connections.has('booking'),
+      title: 'Connect your calendar',
+      about: 'It offers your free times. A picked time waits for your yes.',
+      action: 'Connect',
+      href: reconfigurePath('booking'),
+    },
+    {
+      done: connections.has('channel'),
+      title: 'Give it a phone line',
+      about: 'Buy a number or use one you have, without leaving this page.',
+      action: 'Set up',
+      href: reconfigurePath('channel'),
+    },
+    {
+      done: connections.answering,
+      title: 'Switch answering on',
+      about: 'Until then it answers nobody but you.',
+      action: 'Open',
+      href: SETTINGS_PATH,
+    },
+  ];
+}
+
+function putAway(slug: string): boolean {
+  try {
+    return window.localStorage.getItem(`${NEXT_STEPS_KEY}.${slug}`) === 'hidden';
+  } catch {
+    return false;
+  }
+}
+
+function useTalked(slug: string): boolean | null {
+  const { client } = useServices();
+  const [talked, setTalked] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    client.call('calls.list', { slug, limit: 1 }).then(
+      (result) => live && result.kind === 'done' && setTalked(result.data.calls.length > 0),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug]);
+  return talked;
+}
+
+export function NextSteps({ slug }: { slug: string }) {
+  const connections = useConnections(slug);
+  const talked = useTalked(slug);
+  const [hidden, setHidden] = useState(false);
+  if (!connections || talked === null || hidden || putAway(slug)) return null;
+  const steps = stepsOf(connections, talked);
+  const left = steps.filter((step) => !step.done).length;
+  if (left === 0) return null;
+  const next = steps.findIndex((step) => !step.done);
+  const hide = () => {
+    try {
+      window.localStorage.setItem(`${NEXT_STEPS_KEY}.${slug}`, 'hidden');
+    } catch {
+      // Storage refused (private mode): it goes for this visit only.
+    }
+    setHidden(true);
+  };
+  return (
+    <section className="card next-steps" aria-labelledby="next-steps-title">
+      <div className="card-h">
+        <h2 id="next-steps-title">Get it ready</h2>
+        <span className="small muted">
+          {steps.length - left} of {steps.length} done
+        </span>
+      </div>
+      <ol>
+        {steps.map((step, index) => (
+          <li key={step.title} data-done={step.done ? 'yes' : 'no'} data-next={index === next ? 'yes' : undefined}>
+            <span className="step-mark" aria-hidden="true">
+              {step.done ? <CheckIcon /> : index + 1}
+            </span>
+            <span className="step-text">
+              <strong>{step.title}</strong>
+              <span className="sr-only">{step.done ? ', done' : ', to do'}</span>
+              {step.done ? null : <span className="small muted">{step.about}</span>}
+            </span>
+            {step.done ? null : (
+              <Link href={step.href} className={index === next ? 'btn btn-primary' : 'btn btn-secondary'}>
+                {step.action}
+                <span className="sr-only">: {step.title}</span>
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+      <Button variant="quiet" onClick={hide}>
+        Hide this list
+      </Button>
+    </section>
+  );
+}

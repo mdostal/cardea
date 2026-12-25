@@ -83,9 +83,7 @@ function Editor({ slug, onChanged }: { slug: string; onChanged(): void }) {
     return <p role="alert">Could not load or update the character. Check pending approvals and reload images.</p>;
   if (!gallery) return <p role="status">Loading character…</p>;
   if (!gallery.states.length)
-    return (
-      <EmptyState title="No character installed">Import a character from the terminal to assign images.</EmptyState>
-    );
+    return <EmptyState title="No character installed">Bring one in under Assistants, Characters.</EmptyState>;
   return (
     <div className="stack">
       {gallery.profile && (

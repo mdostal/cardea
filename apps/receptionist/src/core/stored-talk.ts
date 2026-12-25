@@ -6,7 +6,7 @@
 import type { Registry } from '@cardea/conversation';
 import { LOCAL_CHANNEL_ID, LOCAL_TALK_LIMITS, LocalTalkError } from '../channels/local/adapter.js';
 import { createLocalTalk, type LocalReceptionist, type LocalTalk } from '../channels/local/service.js';
-import type { VoiceMissing } from '../channels/local/types.js';
+import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
 import type { HomePath } from '../home/resolve.js';
 import { RecordingNotChosenError } from '../recording/index.js';
 import type { Slug } from '../store/slug.js';
@@ -27,6 +27,8 @@ export interface StoredTalkDeps {
   voiceReady?: ReadonlySet<string>;
   /** What local voice still needs for a receptionist whose voice does not run (PANT-3415). */
   voiceMissing?(slug: Slug): Promise<VoiceMissing>;
+  /** Whether the receptionist can talk by voice on its Google key while no local pair runs (PANT-3420). */
+  googleReady?(slug: Slug): Promise<boolean>;
   /** Receives failures, never anything that was said. */
   warn(slug: Slug, error: unknown, message: string): void;
 }
@@ -96,7 +98,13 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
       };
     },
   });
+  const heardBy = async (slug: Slug): Promise<VoiceHeardBy | undefined> => {
+    if (deps.voiceReady?.has(slug)) return 'openai';
+    return (await deps.googleReady?.(slug)) ? 'google' : undefined;
+  };
   return Object.assign(talk, {
+    voiceConfigured: async (_home: HomePath, slug: Slug): Promise<boolean> => (await heardBy(slug)) !== undefined,
+    voiceHeardBy: (_home: HomePath, slug: Slug) => heardBy(slug),
     async voiceMissing(_home: HomePath, slug: Slug): Promise<VoiceMissing | undefined> {
       if (deps.voiceReady?.has(slug)) return undefined;
       try {

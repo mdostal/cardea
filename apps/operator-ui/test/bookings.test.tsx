@@ -3,10 +3,13 @@
 // state notice, and that caller text is rendered as text, never HTML.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { Route } from 'wouter';
 import { createOperationsClient } from '../src/api/client';
 import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
-import { MEETINGS_PATH, Meetings } from '../src/screens/Meetings';
+import { HeldBookings } from '../src/inbox/HeldBookings';
+import { MeetingsBadge } from '../src/meetings/held';
+import { CALENDAR_PATH, Calendar } from '../src/screens/Calendar';
 import { fakeServices } from './support/render';
 import { renderScreen } from './support/screens';
 
@@ -121,7 +124,7 @@ describe('D4.22 booking requests in the operator UI', () => {
       { row: bookingRow('bk-1', 'requested'), name: 'Alex Example', note: 'Website redesign' },
     ]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     const card = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-1"]');
@@ -130,6 +133,8 @@ describe('D4.22 booking requests in the operator UI', () => {
     });
 
     expect(card.id).toBe('front-desk/bk-1');
+    // The heading counts only what waits for a yes (PANT-3419).
+    expect(document.getElementById('bookings-heading')?.textContent).toBe('Bookings 1 waiting for your yes');
     // Clicking Approve without an email asks for an address instead of calling booking.approve yet.
     fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
     expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(0);
@@ -158,21 +163,23 @@ describe('D4.22 booking requests in the operator UI', () => {
       },
     ]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     const uncertainCard = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-booking="bk-uncertain"]');
       if (!el) throw new Error('waiting for uncertain booking card');
       return el;
     });
+    // A booked meeting and one being booked are not counted as waiting (PANT-3419).
+    expect(document.getElementById('bookings-heading')?.textContent?.trim()).toBe('Bookings');
 
     // Clear line for state `booking`, and caller text rendered as text, never HTML.
     expect(uncertainCard.textContent).toContain('not known whether the provider booked it');
     expect(uncertainCard.textContent).toContain('<img src=x onerror=alert(1)>');
     expect(uncertainCard.querySelector('img')).toBeNull();
 
-    // Refuse clears the uncertain booking.
-    fireEvent.click(within(uncertainCard).getByRole('button', { name: 'Refuse' }));
+    // Turning it down clears the uncertain booking.
+    fireEvent.click(within(uncertainCard).getByRole('button', { name: 'Turn it down' }));
     await waitFor(() => {
       expect(document.querySelector<HTMLElement>('[data-booking="bk-uncertain"]')?.dataset.state).toBe('refused');
     });
@@ -182,18 +189,29 @@ describe('D4.22 booking requests in the operator UI', () => {
     expect(bookedCard?.textContent).toContain('https://studio.example/ builds <script>robots</script>');
     expect(bookedCard?.querySelector('script')).toBeNull();
     if (!bookedCard) throw new Error('missing booked card');
-    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel' }));
+    // Cancel asks once and says the guest is told (PANT-3419); keeping it changes nothing.
+    const cancelsBefore = server.calls.filter(({ op }) => op === 'booking.cancel').length;
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
+    const ask = within(bookedCard).getByRole('alertdialog');
+    expect(ask.textContent).toContain('The guest is told');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Keep the meeting' }));
+    expect(within(bookedCard).queryByRole('alertdialog')).toBeNull();
+    expect(server.calls.filter(({ op }) => op === 'booking.cancel')).toHaveLength(cancelsBefore);
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel meeting' }));
+    fireEvent.click(
+      within(within(bookedCard).getByRole('alertdialog')).getByRole('button', { name: 'Cancel and tell the guest' }),
+    );
     await waitFor(() => {
       expect(document.querySelector<HTMLElement>('[data-booking="bk-booked"]')?.dataset.state).toBe('cancelled');
     });
 
-    expect(screen.getByText('Booking cancelled.')).toBeTruthy();
+    expect(screen.getByText('Booking cancelled. The guest was sent a cancellation.')).toBeTruthy();
   });
 
   it('creates a meeting from the New meeting form and shows it held with its title, attendees and invites', async () => {
     const server = fakeBookingServer([]);
     const services = fakeServices({ client: server.client });
-    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services, path: CALENDAR_PATH });
 
     fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
     const form = screen.getByRole('form', { name: 'New meeting' });
@@ -235,7 +253,7 @@ describe('D4.22 booking requests in the operator UI', () => {
 
   it('refuses an attendee line it cannot read without calling booking.create', async () => {
     const server = fakeBookingServer([]);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
 
     fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
     const form = screen.getByRole('form', { name: 'New meeting' });
@@ -253,7 +271,7 @@ describe('D4.22 booking requests in the operator UI', () => {
   it('says it cannot book yet, with a link to the booking setting', async () => {
     const line = 'It cannot book yet: no meeting type is chosen.';
     const server = fakeBookingServer([], line);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
     const status = await screen.findByText(line, { exact: false });
     const link = within(status).getByRole('link', { name: 'Choose the booking settings' });
     expect(link.getAttribute('href')).toBe('/settings/reconfigure/booking');
@@ -261,8 +279,86 @@ describe('D4.22 booking requests in the operator UI', () => {
 
   it('says nothing about booking when it can book', async () => {
     const server = fakeBookingServer([]);
-    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
-    await screen.findByRole('heading', { name: /Booking requests/ });
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    await screen.findByRole('heading', { name: 'Bookings' });
     expect(screen.queryByText(/cannot book yet/)).toBeNull();
+  });
+});
+
+// PANT-3416 — a held request is impossible to miss: a count on Home in the menu and first in the Inbox,
+// with Approve and Turn it down; the result shows its time, who, the invitation and the video link.
+describe('PANT-3416 held requests', () => {
+  const held = () => [
+    { row: bookingRow('bk-1', 'requested'), name: 'Alex Example', email: 'alex@example.com' },
+    { row: bookingRow('bk-2', 'requested'), name: '<b>Sam</b>' },
+    { row: bookingRow('bk-3', 'expired'), name: 'Old Request' },
+  ];
+
+  it('counts the requests waiting for a yes on Home, and nothing when none waits', async () => {
+    const server = fakeBookingServer(held());
+    renderScreen(<MeetingsBadge />, { services: fakeServices({ client: server.client }) });
+    const badge = await screen.findByTestId('meetings-badge');
+    expect(badge.textContent).toContain('2');
+    expect(badge.getAttribute('title')).toBe('2 bookings wait for your yes');
+
+    const none = fakeBookingServer([{ row: bookingRow('bk-9', 'booked'), name: 'Done' }]);
+    const { container } = renderScreen(<MeetingsBadge />, { services: fakeServices({ client: none.client }) });
+    await waitFor(() => expect(none.calls.some((c) => c.op === 'booking.list')).toBe(true));
+    expect(container.querySelector('[data-testid="meetings-badge"]')).toBeNull();
+  });
+
+  it('shows them first in the Inbox; Approve books once, Turn it down refuses, and caller text stays text', async () => {
+    const server = fakeBookingServer(held());
+    renderScreen(
+      <Route path="/inbox/:id?">
+        <HeldBookings slug="front-desk" />
+      </Route>,
+      { services: fakeServices({ client: server.client }), path: '/inbox/bk-2' },
+    );
+    const section = await screen.findByTestId('held-bookings');
+    expect(within(section).getByRole('heading', { name: /Waiting for your yes/ }).textContent).toContain('(2)');
+    // The expired one is not offered for approval.
+    expect(section.querySelector('[data-held="bk-3"]')).toBeNull();
+    // A push opens /inbox/<id>; that card is marked.
+    expect(section.querySelector('[data-held="bk-2"]')?.getAttribute('aria-current')).toBe('true');
+    expect(section.querySelector('b')).toBeNull();
+    expect(section.textContent).toContain('<b>Sam</b>');
+
+    const first = section.querySelector<HTMLElement>('[data-held="bk-1"]') ?? section;
+    fireEvent.click(within(first).getByRole('button', { name: 'Approve' }));
+    await screen.findByText(/Approved: it is booked and the invitation has gone out/);
+    expect(server.calls.filter((c) => c.op === 'booking.approve').map((c) => c.input)).toEqual([
+      { slug: 'front-desk', id: 'bk-1' },
+    ]);
+
+    const second = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-held="bk-2"]');
+      if (!el || document.querySelector('[data-held="bk-1"]')) throw new Error('waiting for the list');
+      return el;
+    });
+    fireEvent.click(within(second).getByRole('button', { name: 'Turn it down' }));
+    await screen.findByText(/Turned down. Nothing was booked/);
+    expect(server.calls.filter((c) => c.op === 'booking.refuse').map((c) => c.input)).toEqual([
+      { slug: 'front-desk', id: 'bk-2' },
+    ]);
+    expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(1);
+  });
+
+  it('shows an expired request in words and a booked one with its video link', async () => {
+    const booked = { ...bookingRow('bk-v', 'booked'), invites_go_out: true, meeting_url: 'https://meet.example/abc' };
+    const server = fakeBookingServer([...held(), { row: booked, name: 'Riley', email: 'riley@example.com' }]);
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    const expired = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-3"]');
+      if (!el) throw new Error('waiting');
+      return el;
+    });
+    expect(expired.textContent).toContain('Expired — its time passed without an answer');
+    expect(within(expired).queryByRole('button', { name: 'Approve' })).toBeNull();
+    const video = document.querySelector<HTMLElement>('[data-booking="bk-v"]');
+    expect(video?.querySelector('[data-video-link]')?.textContent).toContain('https://meet.example/abc');
+    expect(video?.textContent).toContain('Invitations sent to 1 attendee; video link added.');
+    const requested = document.querySelector<HTMLElement>('[data-booking="bk-1"]');
+    expect(requested?.textContent).toContain('Waiting for your yes');
   });
 });

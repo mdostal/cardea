@@ -53,23 +53,47 @@ generated file is excluded from Biome so formatting never changes it. Styles use
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with every screen
-in the navigation on the left.
+switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with the menu on
+the left.
 
-The bottom bar (PANT-2739) holds the screens where the daily flows start: Live, Messages, Meetings and
-Approvals, the two with a count among them. Each is marked `bar: true` in `src/app/routes.tsx`. The fifth
-item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with every other
-screen in route order, including Inbox. A shortcut to "Set up another receptionist" lets the operator
-reach setup in two taps, just as through Settings on desktop. With the bar and sheet together,
-every screen is at most two taps from any screen, and nothing scrolls sideways. Choosing a screen closes the
-sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is one of the sheet's.
-Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way every time.
-Every control of the bar and the sheet is at least 44 px (`--touch`). At 390 px the bar's five items measure
-57 to 91 px wide (`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints them). `test/app/phone-nav.test.tsx`
-walks from every screen to every screen at 390 px. The switcher lists receptionists with
+The menu (PANT-3419) has seven entries, in plain words: Home, Talk, Conversations, Calendar, Contacts,
+Assistants and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
+
+| Entry | Screens (tabs) |
+| --- | --- |
+| Home | Home, Approvals |
+| Talk | Talk |
+| Conversations | Calls, Live, Messages, Meetings, Mail threads, Waiting replies, LinkedIn |
+| Calendar | Calendar (today's meetings and the bookings) |
+| Contacts | Contacts, Contacts outbox, Levels |
+| Assistants | Roles, Characters, Compare assistants, Interviews |
+| Settings | Settings |
+
+An entry with more than one screen shows them as tabs under the top bar (`nav` named "<entry> screens"). Every
+address that worked before still opens its screen (`/live`, `/messages`, `/meetings`, `/approvals`, `/inbox`,
+`/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
+what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
+meetings, and the last conversations with a one-line summary. Its entry carries the approvals and bookings
+counts; Conversations carries the unread messages.
+
+The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
+item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
+Assistants and Settings. A shortcut to "Set up another receptionist" lets the operator
+reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
+every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
+sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the
+sheet's entries. Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way
+every time. Every control of the bar, the sheet and the tabs is at least 44 px (`--touch`).
+`npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints the bar's measures. `test/app/phone-nav.test.tsx`
+walks from every screen to every entry and its tabs at 390 px. The switcher lists receptionists with
 `receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
 phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
 the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
+
+Caller text keeps its marking: one quiet mark per card, read to a screen reader as "Said by the caller", and
+always rendered as text (D46-D48). Channels and outcomes are in plain words ("Test talk", "Finished"); the
+technical details of a call (channel and adapter ids, the runtime text, models, rule hashes) sit in a closed
+"Technical details" part of the call.
 
 A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`. The install
 page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reached from "Install".
@@ -174,9 +198,10 @@ selected:
 | `message` | `/messages/<id>` |
 | `notes` | `/calls/<id>` (the call's notes and action items are written) |
 | `cover` | `/live/<meeting id>` (people wait in a meeting you are late for; the meeting bar shows the ask and its answers) |
+| `request` | `/inbox/<request id>` (a booking is held for your yes; the Inbox shows it first with **Approve** and **Turn it down**) |
 
 Each kind is switched on or off in settings (`push.approval`, `push.handover`, `push.booking`,
-`push.message`, `push.notes`, `push.cover`). When a call's notes are written, the operator's own channels also get
+`push.message`, `push.notes`, `push.cover`, `push.request`). When a call's notes are written, the operator's own channels also get
 a notice with the counts of topics, requests and complaints and a link to the call, never a line of the notes. On Live, a handover shows a note while the caller waits and another when nobody took
 the call in time and the receptionist took a message instead (see `docs/takeover.md`).
 
@@ -537,6 +562,13 @@ as a call when it ends. It needs no phone number and no public address.
   or answer. Audio is 16 kHz mono PCM16 both ways; the route plays the microphone into a new `talk-` room
   of the running voice pair, where the voice worker answers and is interrupted by speaking over it. The
   transcript and the character follow the session's event stream as in a typed conversation. End ends it.
+- **Voice on the Google key** (PANT-3420): when no local voice pair runs and the receptionist has a Google key
+  (one for listening, or its Google model's), the same route talks through `core/talk-google.ts`: Google writes
+  down what is said, the receptionist answers on the text path of a phone line (its approved model, rules, guard
+  and monitor), and its own voice reads the answer (`channels/local/browser-voice.ts` paces it and stops it when
+  the operator speaks). No second account is needed. Gemini Live is not used: it answers by itself and no model of
+  it has passed the safety runs. `talk.voice` adds `heard_by` (`google` or `openai`), and the page says whose
+  service the voice goes to beside the button.
 - **When voice is not ready**: `talk.voice` answers `configured` and, when false, what is `missing`:
   `voice_runtime` (a link to that setting), `receptionist` (a link to Settings), `speech_key` (the key box
   for `voice_runtime.livekit` in the page, the terminal command second) or `not_running` (`cardea start`).
@@ -553,25 +585,27 @@ service with a fake voice runtime: click, speak, hear, interrupt, end.
 
 ## The character's live face
 
-A character with a 3D model (`models` in [character-format.md](character-format.md)) is drawn live by
-`src/face/CharacterFace.tsx` on Talk (large, beside the transcript), in the live view and on Characters (a
-preview with one button per state, and on each assistant's card). The model comes from
-`GET /api/v1/characters/:ref/model` on the operator listener, behind the session, as one self-contained GLB
-within 50 MiB; the page fetches nothing the file names. `three` and `@pixiv/three-vrm` load only then, as a
-chunk of their own (`LiveFace-*.js`) that the service worker does not precache. The face follows
-`character.state`; on Talk by voice the mouth follows the loudness of the audio playing, so it shuts when an
-interruption stops the audio.
+A character with a 3D model (`models` in [character-format.md](character-format.md)) is drawn moving by
+`src/live/LiveFace.tsx` inside the character panel: large on Talk beside the transcript, in the live view, and on
+its own page with one button per state. The model comes from `GET /api/v1/characters/:ref/model` on the operator
+listener, behind the session, as one self-contained GLB within 50 MiB; the page fetches nothing the file names.
+`three` and `@pixiv/three-vrm` load only then, as a chunk of their own (`face-scene-*.js`) that the service
+worker does not precache.
 
-- No model: the still picture, unchanged.
+The face is moved by the meeting camera's own driver (`apps/receptionist/src/character/live-face/`), so a
+character looks the same in the app and in a meeting. The expression follows `character.state`. On Talk by voice
+the mouth takes its shapes from the audio playing, so it shuts when an interruption stops the audio.
+
+- No model: the still picture, unchanged. The still is also shown until the first frame is drawn.
 - Reduced motion: the expressions and the mouth only.
-- No WebGL, or fewer than 24 frames a second in two 2 s measurements in a row: the picture and a line
-  saying so. A model the listener refuses shows the picture with its own line.
+- No WebGL, a model that cannot be read, or fewer than 12 frames a second after a coarser try: the still picture
+  and a line saying so.
 
-`test/face/` covers state to expression and the fallbacks. `npm run ui:e2e:face -w @cardea/operator-ui`
-(`e2e/live-face.e2e.ts`, after `npm run build`, also part of `ui:e2e:service`) builds a small VRM in the test
-(`e2e/vrm-bust.ts`), talks by voice on Talk in headless Chromium with software WebGL, counts the red
-mouth's pixels every 10 ms, and checks the mouth moves with the speech and is shut 150 ms after the audio
-stops on an interruption. `CARDEA_UI_E2E_SHOTS=<folder>` saves a laptop and a 390 px picture.
+`test/live/live-face.test.tsx` covers the scene and the fallbacks. `npm run ui:e2e:face -w @cardea/operator-ui`
+(after `npm run build`, also part of `ui:e2e:service`) draws a small model built in the test in headless Chromium
+with software WebGL: `e2e/live-face.e2e.ts` checks every state and the voice, and `e2e/live-face-interrupt.e2e.ts`
+counts the red mouth's pixels every 10 ms and checks it is shut 150 ms after an interruption stops the audio.
+`CARDEA_UI_E2E_SHOTS=<folder>` saves a laptop and a 390 px picture.
 
 ## Development against a running listener
 

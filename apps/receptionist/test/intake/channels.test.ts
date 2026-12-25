@@ -89,7 +89,11 @@ describe('S16-11 the ways into a setup interview', () => {
     const { db, store } = await bookingDb();
     closers.push(() => db.close());
     const calendar = recordingCalendar();
-    const service = createBookingService(store, calendar.adapter);
+    const service = createBookingService(store, calendar.adapter, {
+      time_zone: 'UTC',
+      meet_link: true,
+      now: () => Date.parse(SETUP.start) - 86_400_000,
+    });
 
     const made = await service.create({ ...SETUP, note: 'Mornings suit me best.' }, { mode: 'book' });
     expect(made.ok).toBe(true);
@@ -115,7 +119,11 @@ describe('S16-11 the ways into a setup interview', () => {
     const { db, store } = await bookingDb();
     closers.push(() => db.close());
     const calendar = recordingCalendar();
-    const service = createBookingService(store, calendar.adapter);
+    const service = createBookingService(store, calendar.adapter, {
+      time_zone: 'UTC',
+      meet_link: true,
+      now: () => Date.parse(SETUP.start) - 86_400_000,
+    });
 
     expect((await service.create(SETUP, { mode: 'book' })).ok).toBe(true);
     const again = await service.create(

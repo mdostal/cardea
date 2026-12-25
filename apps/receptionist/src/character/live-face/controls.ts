@@ -4,7 +4,6 @@
 // character makers export. The five mouth shapes and the gaze (PANT-3422) bind to a VRM's own aa, ih, ou,
 // ee, oh and look presets, to VRoid and VRChat viseme morphs, or are put together from ARKit and OpenXR
 // mouth and eye morphs.
-import type { FaceModel } from './model.js';
 
 /** What the face driver moves. Each control runs 0..1. */
 export const FACE_CONTROLS = [
@@ -36,6 +35,11 @@ export const PLAIN_MOUTH = ['jawOpen', 'mouthRound', 'mouthWide'] as const satis
 export interface MorphBind {
   morph: number;
   weight: number;
+}
+/** What binding needs of a model: its morph names and, for a VRM, its expressions. */
+export interface MorphSource {
+  readonly morphs: readonly { readonly name: string }[];
+  readonly expressions: Readonly<Record<string, readonly MorphBind[]>>;
 }
 export type FaceControls = Partial<Record<FaceControl, MorphBind[]>>;
 
@@ -261,7 +265,7 @@ const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
  * Finds a morph by its normalized name: an exact match, or a name that ends with the wanted one (so
  * `Face.M_F00_000_00_Fcl_jawOpen` and `blendShape1.jawOpen` both count), shortest name first.
  */
-function morphsNamed(model: FaceModel, wanted: string): number[] {
+function morphsNamed(model: MorphSource, wanted: string): number[] {
   const exact: number[] = [];
   const suffix: number[] = [];
   model.morphs.forEach((morph, i) => {
@@ -273,7 +277,7 @@ function morphsNamed(model: FaceModel, wanted: string): number[] {
 }
 
 /** Binds each control to the model's morphs; a control the model cannot make is left out. */
-export function bindControls(model: FaceModel): FaceControls {
+export function bindControls(model: MorphSource): FaceControls {
   const controls: FaceControls = {};
   for (const control of FACE_CONTROLS) {
     const binds = new Map<number, number>();

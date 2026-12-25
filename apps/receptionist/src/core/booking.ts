@@ -13,6 +13,8 @@ import { withReceptionistFile } from './meetings-access.js';
 
 export interface BookingServicesDeps {
   open(home: HomePath): HomeRuntime;
+  /** The clock a request is expired against (PANT-3416); the real one when absent. */
+  now?(): number;
 }
 
 export function createBookingServices(deps: BookingServicesDeps): BookingServices {
@@ -42,6 +44,7 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
             ...(settings.event_type ? { event_type: settings.event_type } : {}),
             time_zone: settings.time_zone,
             meet_link: settings.meet_link,
+            ...(deps.now ? { now: deps.now } : {}),
           }),
           settings.create_mode,
         );

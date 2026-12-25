@@ -172,7 +172,11 @@ describe('PANT-2726 booking.google in the wizard', () => {
 
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const service = createBookingService(store, adapter, { time_zone: 'UTC', meet_link: true });
+    const service = createBookingService(store, adapter, {
+      time_zone: 'UTC',
+      meet_link: true,
+      now: () => Date.parse('2026-12-14T10:00:00.000Z'),
+    });
     const held = await service.create({
       title: 'Planning',
       start: '2026-12-15T10:00:00.000Z',

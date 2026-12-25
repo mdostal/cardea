@@ -28,7 +28,7 @@ import { NUMBERS_TWILIO_ID, numbersTwilioDescriptor } from '../../src/adapters/n
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import { createProgram } from '../../src/cli/program.js';
 import { type CliSeams, cliOpenTalk, cliStartService, cliWiring } from '../../src/cli/services.js';
-import type { StartedService, TalkVoiceSeam } from '../../src/core/main.js';
+import type { StartedService, StartServiceOptions, TalkVoiceSeam } from '../../src/core/main.js';
 import type { MemoryProbe } from '../../src/core/seat-memory.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createLogger } from '../../src/log/logger.js';
@@ -207,6 +207,8 @@ export interface FakeInstallOptions {
   keyCheckFetch?: typeof fetch;
   /** The Talk page's voice legs, as if the receptionists' local voice ran (PANT-3415). */
   talkVoice?: TalkVoiceSeam;
+  /** The listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
+  talkGoogle?: StartServiceOptions['talkGoogle'];
   /** The operator listener's port, in place of any free one (a proxy in front of it needs to know it). */
   operatorPort?: number;
   /** Host names the test resolves to this machine itself; connections to them are not outbound. */
@@ -267,6 +269,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.pushFetch === undefined ? {} : { pushFetch: opts.pushFetch }),
     ...(opts.keyCheckFetch === undefined ? {} : { keyCheckFetch: opts.keyCheckFetch }),
     ...(opts.talkVoice === undefined ? {} : { talkVoice: opts.talkVoice }),
+    ...(opts.talkGoogle === undefined ? {} : { talkGoogle: opts.talkGoogle }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
       operator: { host: '127.0.0.1', port: opts.operatorPort ?? 0 },

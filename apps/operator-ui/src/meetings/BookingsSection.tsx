@@ -1,4 +1,6 @@
-// Booking requests and Cardea-made bookings shown beside held meetings on the Meetings screen.
+// Bookings on the Calendar screen: requests that wait for a yes and the meetings Cardea booked.
+// PANT-3419: the heading counts only the requests that wait for you, and cancelling a booked meeting asks once
+// and says that the guest is told.
 // Every action runs through the existing `booking.*` operations; caller text is always rendered as
 // marked text via `UntrustedText`, never HTML.
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -7,9 +9,10 @@ import { type BookingRow, type BookingState, type Untrusted, untrustedAt } from 
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
-import { MAX_PAGE, when } from '../records/text';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { MAX_PAGE, when, zoneWords } from '../records/text';
 import { reconfigurePath } from '../screens/Settings';
+import { BOOKINGS_CHANGED, bookingsChanged } from './held';
 import { NewMeetingForm, type NewMeetingInput } from './NewMeetingForm';
 import { refusal } from './text';
 
@@ -22,25 +25,27 @@ const STATE_TONES: Record<BookingState, Tone> = {
   failed: 'bad',
   link_sent: 'ok',
   link_failed: 'bad',
+  expired: 'info',
 };
 
 const STATE_TEXT: Record<BookingState, string> = {
-  requested: 'Requested',
-  booking: 'Booking — not known whether the provider booked it. Check your calendar, then refuse to clear.',
+  requested: 'Waiting for your yes — nothing is booked and no invitation has gone out.',
+  booking: 'Booking — not known whether the provider booked it. Check your calendar, then turn it down to clear.',
   booked: 'Booked',
-  refused: 'Refused',
+  refused: 'Turned down',
   cancelled: 'Cancelled',
   failed: 'Failed',
   link_sent: 'Booking link sent — the caller chooses a time themselves.',
   link_failed: 'Booking link not delivered — send it to the caller yourself.',
+  expired: 'Expired — its time passed without an answer. Nothing was booked.',
 };
 
 const CALLER_FIELDS = [
-  ['title', 'Meeting title, untrusted data'],
-  ['attendee_name', 'Caller name, untrusted data'],
-  ['attendee_email', 'Caller email, untrusted data'],
-  ['note', 'Booking note, untrusted data'],
-  ['brief', 'Operator brief, untrusted data'],
+  ['title', 'Meeting title'],
+  ['attendee_name', 'Caller name'],
+  ['attendee_email', 'Caller email'],
+  ['note', 'Booking note'],
+  ['brief', 'Operator brief'],
 ] as const;
 
 /** Says whether booking this sends invitations, to how many people, and whether a video link is added. */
@@ -83,6 +88,7 @@ export function BookingsSection({ slug }: { slug: string }) {
   const [askingEmailFor, setAskingEmailFor] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState('');
   const [creating, setCreating] = useState(false);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const latest = useRef(0);
   const running = useRef(false);
   const emailFieldId = useId();
@@ -120,10 +126,12 @@ export function BookingsSection({ slug }: { slug: string }) {
       if (document.visibilityState !== 'hidden') again();
     };
     window.addEventListener('focus', again);
+    window.addEventListener(BOOKINGS_CHANGED, again);
     document.addEventListener('visibilitychange', visible);
     return () => {
       latest.current++;
       window.removeEventListener('focus', again);
+      window.removeEventListener(BOOKINGS_CHANGED, again);
       document.removeEventListener('visibilitychange', visible);
     };
   }, [reload]);
@@ -140,6 +148,7 @@ export function BookingsSection({ slug }: { slug: string }) {
       setSaid({ tone: 'warn', text: refusal(error) });
       void reload();
     } finally {
+      bookingsChanged();
       running.current = false;
       setBusy(false);
     }
@@ -157,13 +166,14 @@ export function BookingsSection({ slug }: { slug: string }) {
     void run(async () => {
       await client.call('booking.refuse', { slug, id });
       if (askingEmailFor === id) setAskingEmailFor(null);
-      return { tone: 'ok', text: 'Booking request refused.' };
+      return { tone: 'ok', text: 'Booking request turned down.' };
     });
 
   const cancel = (id: string) =>
     void run(async () => {
       await client.call('booking.cancel', { slug, id });
-      return { tone: 'ok', text: 'Booking cancelled.' };
+      setCancelling(null);
+      return { tone: 'ok', text: 'Booking cancelled. The guest was sent a cancellation.' };
     });
 
   const create = (meeting: NewMeetingInput) =>
@@ -184,11 +194,17 @@ export function BookingsSection({ slug }: { slug: string }) {
   };
 
   if (!list) return null;
+  const waiting = list.bookings.filter((booking) => booking.state === 'requested').length;
 
   return (
     <section className="card" aria-labelledby="bookings-heading">
       <h2 id="bookings-heading">
-        Booking requests <span className="small">{list.bookings.length}</span>
+        Bookings{' '}
+        {waiting > 0 ? (
+          <span className="small" data-waiting={waiting}>
+            {waiting} waiting for your yes
+          </span>
+        ) : null}
       </h2>
       {list.cannotBook ? (
         <StatusLine tone="warn">
@@ -220,7 +236,7 @@ export function BookingsSection({ slug }: { slug: string }) {
             >
               <p className="meeting-h">
                 <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
-                <span className="small muted">{booking.attendee_time_zone}</span>
+                <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
               </p>
               <div className="meeting-state">
                 <StatusLine still tone={STATE_TONES[booking.state] ?? 'info'}>
@@ -238,35 +254,42 @@ export function BookingsSection({ slug }: { slug: string }) {
                   ) : null}
                 </p>
               ) : null}
-              {CALLER_FIELDS.map(([field, label]) => {
-                const value = untrustedAt(list.untrusted, `${at}.${field}`);
-                return value ? (
-                  <UntrustedText
-                    key={field}
-                    inline={field !== 'brief'}
-                    text={value.text}
-                    source="party"
-                    truncated={value.truncated}
-                    label={label}
-                  />
-                ) : null;
-              })}
-              {guestFieldsOf(booking, at).map(([path, part]) => {
-                const value = untrustedAt(list.untrusted, path);
-                return value ? (
-                  <UntrustedText
-                    key={path}
-                    inline
-                    text={value.text}
-                    source="party"
-                    truncated={value.truncated}
-                    label={`Guest ${part}, untrusted data`}
-                  />
-                ) : null;
-              })}
+              <UntrustedCard mark="Shown as text, from the guest">
+                {CALLER_FIELDS.map(([field, label]) => {
+                  const value = untrustedAt(list.untrusted, `${at}.${field}`);
+                  return value ? (
+                    <UntrustedText
+                      key={field}
+                      inline={field !== 'brief'}
+                      text={value.text}
+                      source="party"
+                      truncated={value.truncated}
+                      label={label}
+                    />
+                  ) : null;
+                })}
+                {guestFieldsOf(booking, at).map(([path, part]) => {
+                  const value = untrustedAt(list.untrusted, path);
+                  return value ? (
+                    <UntrustedText
+                      key={path}
+                      inline
+                      text={value.text}
+                      source="party"
+                      truncated={value.truncated}
+                      label={`Guest ${part}`}
+                    />
+                  ) : null;
+                })}
+              </UntrustedCard>
               {booking.invites_go_out !== undefined ? (
                 <p className="small muted" data-invites={booking.invites_go_out ? 'yes' : 'no'}>
                   {invitesLine(booking, hasEmail)}
+                </p>
+              ) : null}
+              {booking.meeting_url ? (
+                <p className="small" data-video-link>
+                  Video link: <code>{booking.meeting_url}</code>
                 </p>
               ) : null}
               {asking ? (
@@ -323,7 +346,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                           if (!busy) refuse(booking.id);
                         }}
                       >
-                        Refuse
+                        Turn it down
                       </Button>
                     </>
                   ) : null}
@@ -335,19 +358,39 @@ export function BookingsSection({ slug }: { slug: string }) {
                         if (!busy) refuse(booking.id);
                       }}
                     >
-                      Refuse
+                      Turn it down
                     </Button>
                   ) : null}
-                  {booking.state === 'booked' ? (
-                    <Button
-                      variant="danger"
-                      aria-disabled={busy}
-                      onClick={() => {
-                        if (!busy) cancel(booking.id);
-                      }}
-                    >
-                      Cancel
+                  {booking.state === 'booked' && cancelling !== booking.id ? (
+                    <Button variant="danger" aria-disabled={busy} onClick={() => setCancelling(booking.id)}>
+                      Cancel meeting
                     </Button>
+                  ) : null}
+                  {booking.state === 'booked' && cancelling === booking.id ? (
+                    <div
+                      role="alertdialog"
+                      aria-modal="false"
+                      aria-labelledby={`cancel-${booking.id}`}
+                      className="card booking-cancel"
+                    >
+                      <p id={`cancel-${booking.id}`}>
+                        Cancel this meeting? The guest is told: a cancellation goes to everyone invited.
+                      </p>
+                      <div className="actions">
+                        <Button variant="secondary" onClick={() => setCancelling(null)}>
+                          Keep the meeting
+                        </Button>
+                        <Button
+                          variant="danger"
+                          aria-disabled={busy}
+                          onClick={() => {
+                            if (!busy) cancel(booking.id);
+                          }}
+                        >
+                          Cancel and tell the guest
+                        </Button>
+                      </div>
+                    </div>
                   ) : null}
                 </div>
               )}

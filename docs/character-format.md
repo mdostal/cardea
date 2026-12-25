@@ -182,7 +182,7 @@ A character package may include a full open-character profile alongside `states`
 - `wiki`: optional list of up to 16 UTF-8 markdown/text pages (`{ slug, title, path }`), each at most 64 KiB and contained inside the character folder.
 - `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel.
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
-  The operator UI draws the first model live (see [operator-ui.md](operator-ui.md#the-characters-live-face)); a VRM gives it expressions and natural arms.
+  The operator UI draws the first model live (see [operator-ui.md](operator-ui.md#the-characters-live-face)); a VRM gives it expressions, eyes and natural arms.
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
 
@@ -220,3 +220,11 @@ The `character.flayr` adapter maps a Flayr character's optional `bible.liveAgent
 - `automatedLine` maps to `persona.automated_line`, but only when it says it is automated. Otherwise it is dropped and the fixed rule's own answer is used.
 
 In the operator block these fields render as `Greeting style`, `How you say no`, `How you hand over or take a message` and `If sincerely asked whether you are a person, say: "..."`. They sit below the fixed rules, so they can never turn a rule off.
+
+## The moving face in the app
+
+When a character has a 3D model, the operator app draws it moving on Talk, in the live view, and on the character's own page, where a button shows each state. A whole VRM moves through its expressions, eyes, head, arms and hair; any other glTF or GLB moves through its named face shapes. On Talk by voice the mouth follows the voice the page is playing. Where the page cannot hear the voice, the mouth moves while the receptionist is speaking.
+
+The still picture shows until the first frame is drawn, and comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
+
+The model comes from `GET /api/v1/characters/<receptionist or character id>/model` on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models (D66).

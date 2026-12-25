@@ -63,9 +63,8 @@ function pwa() {
       mode: 'production',
       sourcemap: false,
       globPatterns: [SHELL_GLOB],
-      // The live face's chunk (three.js, PANT-3421) loads only when a character has a 3D model, so it is not
-      // fetched with the shell.
-      globIgnores: ['**/LiveFace-*.js'],
+      // Drawing a 3D face needs the character's model from the service anyway, so its code is not kept offline.
+      globIgnores: ['**/face-scene-*.js'],
       navigateFallback: 'index.html',
       navigateFallbackDenylist: [/^\/api\//],
       runtimeCaching: [],

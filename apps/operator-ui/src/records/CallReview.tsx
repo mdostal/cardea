@@ -227,7 +227,7 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
             text={preview.text}
             source="party"
             truncated={preview.truncated}
-            label="Exported fixture preview, untrusted data"
+            label="Exported fixture preview"
           />
         </div>
       ) : null}

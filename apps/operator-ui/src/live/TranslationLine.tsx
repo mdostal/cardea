@@ -11,7 +11,7 @@ export function TranslationLine({ translation }: { translation: LineTranslation 
         text={translation.text.text}
         source="translation"
         truncated={translation.text.truncated}
-        label={`Translation (${translation.language}), untrusted data`}
+        label={`Translation (${translation.language})`}
       />
     </div>
   );

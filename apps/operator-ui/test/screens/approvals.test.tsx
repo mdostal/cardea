@@ -114,7 +114,7 @@ describe('UI.81 approvals list', () => {
     });
     renderApp({ path: '/live', services: fakeServices({ client: fake.client }) });
     await settle();
-    const link = screen.getByRole('link', { name: /^Approvals/ });
+    const link = screen.getByRole('link', { name: /^Home/ });
     expect(within(link).getByTestId('approvals-badge').textContent).toContain('1');
   });
 });
@@ -181,7 +181,7 @@ describe('UI.85 outside text in a summary', () => {
     expect(block).toBeTruthy();
     expect(block.dataset.source).toBe('summary');
     expect(block.textContent).toContain(markup);
-    expect(within(block).getByText('Described change, untrusted data')).toBeTruthy();
+    expect(within(block).getByText('Described change')).toBeTruthy();
     expect(row.querySelector('img, b, script')).toBeNull();
     expect((window as unknown as { hit?: number }).hit).toBeUndefined();
   });

@@ -8,6 +8,7 @@ import { createMcpHttpPlugin } from '../../src/control/mcp/http.js';
 import { instanceServices, type StartedService, startService } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, secretsPath } from '../../src/home/token.js';
+import { characterModelMount } from '../../src/http/character-model.js';
 import { startListeners } from '../../src/http/listeners.js';
 import { liveMediaMount } from '../../src/http/live-media.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
@@ -56,6 +57,7 @@ describe('R0.7 listeners and trust boundary', () => {
         control,
         events: { streams },
         recordings: recordingPlaybackMount({ home, play: async () => ({ kind: 'no_call' }) }),
+        characterModels: characterModelMount({ home }),
         liveMedia: liveMediaMount({
           media: { camera: () => undefined, room: () => undefined, voice: () => undefined },
         }),

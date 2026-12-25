@@ -1,0 +1,24 @@
+id: s11-talk-by-voice-google
+epic: cardea-s11-install-and-launch
+title: "Talk by voice on the Google key a receptionist already has"
+status: done
+ticket: PANT-3420
+depends_on: [s11-talk-by-voice]
+proof:
+- apps/receptionist/test/channels/browser-voice.test.ts
+- apps/receptionist/test/live/talk-google.test.ts
+- apps/receptionist/test/operations/talk-ops.test.ts
+- apps/operator-ui/test/screens/talk.test.tsx
+description: |
+  Talk by voice (PANT-3415) ran only on the local LiveKit pair, whose speech needs an OpenAI account. A person who
+  set the assistant up with a Google key had to open a second account before hearing it. Now, when no local pair
+  runs, the page's voice goes through the phone's own path: Google listens, the receptionist's approved text model
+  answers under its rules, guard and monitor, and its own voice speaks. Gemini Live was tried first and refused by
+  the safety runs on file, so it is not used.
+  Found on the way: the free-times notice held an instruction the receptionist read aloud ("say so once, in those
+  words"); it is worded so that nothing in it can be said as it stands.
+acceptance_criteria:
+- "With a Google key and no local pair, talk.voice answers configured and heard_by google, and the page talks (talk-google.test.ts)."
+- "The trust rules of the voice route are unchanged; the key is in no answer or log (talk-google.test.ts, voice-route.test.ts)."
+- "Speaking over a line stops it; a closing line is heard to its end; a listener that stops is opened again (browser-voice.test.ts)."
+- "The page says whose service hears the voice before the microphone is asked for (talk.test.tsx)."

@@ -5,7 +5,7 @@
 // it (`quarantine.release`). Taking over, handing back and releasing wait for a person at a terminal
 // (D41): they create a pending approval, which the person decides on the card (D110). What a card shows afterwards is
 // what `inbound.list` says, read again after each action and whenever the event stream reports triage,
-// an owner change or a channel note for this receptionist. Below them, the install desk backlog
+// an owner change or a channel note for this receptionist. Held booking requests come first (PANT-3416). Below them, the install desk backlog
 // (S13.19) needs a device paired for the whole install.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallResult } from '../api/client';
@@ -15,6 +15,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { DeskBacklog } from '../inbox/DeskBacklog';
 import { DeskReport } from '../inbox/DeskReport';
+import { HeldBookings } from '../inbox/HeldBookings';
 import { type InboxAct, InboxCard } from '../inbox/InboxCard';
 import { LANES } from '../inbox/text';
 import { refusal } from '../meetings/text';
@@ -154,12 +155,13 @@ export function Inbox() {
   return (
     <section aria-label="Inbox" className="inbox">
       <header className="screen-head">
-        <h1>Inbox</h1>
+        <h1>Mail threads</h1>
         <p className="muted">
           Every inbound thread with the route triage picked and why. Sender text and drafts are shown as text, never
           followed.
         </p>
       </header>
+      <HeldBookings key={`held-${slug}`} slug={slug} />
       <DeskReport key={slug} slug={slug} />
       {notice ? <StatusLine tone="ok">{notice}</StatusLine> : null}
       {loaded.kind === 'loading' ? <StatusLine tone="info">Loading the inbox...</StatusLine> : null}

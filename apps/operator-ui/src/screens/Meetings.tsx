@@ -5,13 +5,13 @@
 // Approving takes the operation's own confirmation and lets one meeting in, no other of its series. It is
 // not an approval of D41: those are given at a terminal only.
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'wouter';
 import { type CallOptions, OperationError } from '../api/client';
 import type { MeetingRow } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine, type Tone } from '../components/StatusLine';
-import { BookingsSection } from '../meetings/BookingsSection';
 import { ChatImportForm } from '../meetings/ChatImportForm';
 import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
@@ -182,7 +182,9 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
           Invite the address of this receptionist to a meeting, or have it join one below.
         </EmptyState>
       ) : null}
-      <BookingsSection slug={slug} />
+      <p className="small">
+        Bookings the assistant took are in <Link href="/calendar">Calendar</Link>.
+      </p>
       {list && list.meetings.length > 0
         ? inSections(list.meetings).map((section) =>
             section.rows.length === 0 && section.id !== 'held' ? null : (

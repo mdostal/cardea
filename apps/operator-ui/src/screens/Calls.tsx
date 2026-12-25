@@ -14,13 +14,13 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
 import { channelText, clock } from '../live/text';
+import { channelName, outcomeWords } from '../records/plain';
 import {
   duration,
   isToday,
   MAX_PAGE,
   OUTCOME_FILTERS,
   type OutcomeFilter,
-  outcomeLine,
   outcomeTone,
   PAGE,
   when,
@@ -79,8 +79,8 @@ function CallRow({ call, now }: { call: CallSummary; now: Date }) {
     <li className="call-row" data-call={call.id} data-outcome={call.outcome.kind}>
       <Link href={`/calls/${encodeURIComponent(call.id)}`}>
         <time dateTime={call.started_at}>{when(call.started_at, now)}</time>
-        <span className="who small muted">{call.channel_id}</span>
-        <span className={`badge ${outcomeTone(call.outcome)}`}>{outcomeLine(call.outcome)}</span>
+        <span className="who small muted">{channelName(call)}</span>
+        <span className={`badge ${outcomeTone(call.outcome)}`}>{outcomeWords(call.outcome)}</span>
         <span className="duration">{duration(call.started_at, call.ended_at)}</span>
       </Link>
     </li>

@@ -68,12 +68,32 @@ const controls = (page: Page) => page.getByRole('region', { name: 'Call controls
 const press = (page: Page, name: string) => controls(page).getByRole('button', { name, exact: true });
 const line = (page: Page, text: string) => page.getByRole('log').getByText(text);
 
-/** Opens a screen from the navigation: its link in the bottom bar, or More and then the link in the sheet (PANT-2739). */
+/** The screens that sit as a tab under one of the seven menu entries (PANT-3419), by the entry that holds them. */
+const UNDER: Record<string, string> = {
+  Live: 'Conversations',
+  Calls: 'Conversations',
+  Messages: 'Conversations',
+  Approvals: 'Home',
+};
+
+/**
+ * Opens a screen from the navigation: its entry in the bottom bar, or More and then the entry in the sheet
+ * (PANT-2739), then its tab when the entry holds several screens (PANT-3419).
+ */
 async function openScreen(page: Page, name: string): Promise<void> {
+  const entry = UNDER[name] ?? name;
   const nav = page.getByRole('navigation', { name: 'Main' });
-  if (await nav.getByRole('link', { name }).count()) return nav.getByRole('link', { name }).tap();
-  await nav.getByRole('button', { name: 'More' }).tap();
-  await page.getByRole('dialog', { name: 'More' }).getByRole('link', { name }).tap();
+  if (await nav.getByRole('link', { name: new RegExp(`^${entry}\\b`) }).count())
+    await nav.getByRole('link', { name: new RegExp(`^${entry}\\b`) }).click();
+  else {
+    await nav.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: entry }).click();
+  }
+  if (entry !== name)
+    await page
+      .getByRole('navigation', { name: `${entry} screens` })
+      .getByRole('link', { name: new RegExp(`^${name}\\b`) })
+      .click();
 }
 
 async function shoot(page: Page, name: string): Promise<void> {
@@ -100,8 +120,11 @@ async function shoot(page: Page, name: string): Promise<void> {
 it('a paired browser watches, takes over, speaks, releases, puts through and ends a real call', async () => {
   const p = phone;
   const page = await signIn({ viewport: PHONE, hasTouch: true, isMobile: true });
+  // Sign-in opens Home (PANT-3419); the live panel is the Live tab under Conversations.
+  await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor();
+  await openScreen(page, 'Live');
   await page.getByRole('heading', { name: 'Quiet' }).waitFor();
-  step('signed in with a pairing code; the panel is quiet');
+  step('signed in with a pairing code onto Home; the live panel is quiet');
 
   const call = await p.carrier.call();
   const relay = await call.connect();
@@ -151,6 +174,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   await shoot(page, '3-operator');
 
   const second = await signIn({ viewport: DESKTOP });
+  await openScreen(second, 'Live');
   await controls(second).getByText('Another device has the conversation').waitFor();
   await press(second, 'Take over').click();
   await second.getByRole('alertdialog').getByRole('button', { name: 'Take over' }).click();
@@ -246,7 +270,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     },
   ]);
   await openScreen(page, 'Talk');
-  await page.getByRole('button', { name: 'Start', exact: true }).tap();
+  await page.getByRole('button', { name: 'Talk by typing', exact: true }).tap();
   const said = page.getByLabel('What you say');
   await said.waitFor();
   // The opening line arrives over the event stream after the text box shows, so wait for it.
@@ -274,6 +298,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('combobox').first().selectOption('studio');
+    await openScreen(page, 'Live');
     await controls(page).getByText('Take over: not available on this channel.').waitFor();
     expect(await press(page, 'Take over').isDisabled()).toBe(true);
     expect(await press(page, 'End').isEnabled()).toBe(true);
@@ -394,8 +419,9 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   page.setDefaultTimeout(15000);
   const links = async (selector: string) =>
     page.locator(selector).evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).pathname));
-  const paths = new Set(await links('nav[aria-label="Main"] a, .shell-actions a'));
-  expect(paths.size).toBeGreaterThanOrEqual(15);
+  // The seven menu entries; each entry's other screens are its tabs, added as each entry opens (PANT-3419).
+  const paths = new Set(await links('nav[aria-label="Main"] a, .account-menu a'));
+  expect(paths.size).toBeGreaterThanOrEqual(7);
   const origin = new URL(phone.operatorUrl).origin;
   const failures: string[] = [];
   const card = await phone.api('contacts.card.set', {
@@ -440,7 +466,10 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
     await page.evaluate((target) => history.pushState(null, '', target), path);
     await expect.poll(() => heading.innerText(), { timeout: 15000, message: path }).not.toBe(previous);
     expect(new URL(page.url()).pathname).toBe(path);
+    for (const tab of await links('nav.section-tabs a')) paths.add(tab);
     if (path === '/ui/settings') {
+      for (const closed of ['.every-setting > summary', '.settings-group details > summary'])
+        await page.locator(closed).first().click();
       await page.locator('[data-capability]').first().waitFor();
       for (const sub of await links('main a')) paths.add(sub);
     }
@@ -461,9 +490,11 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   }
   // The sign-in screen appearing is the proof that sign-out worked. Playwright's own wait for a
   // navigation after the click is not needed and timed out on a loaded host (PANT-3208).
+  await page.locator('.account > summary').click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
   await page.getByLabel('Pairing code').waitFor({ timeout: 30000 });
   await audit('sign-in');
+  expect(paths.size).toBeGreaterThanOrEqual(17);
   step(`axe color-contrast: ${paths.size} routes plus sign-in × 2 themes × 2 sizes`);
   expect(failures).toEqual([]);
   await page.context().close();

@@ -10,8 +10,8 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { OperationsClient } from '../api/client';
 import { useMediaQuery } from '../app/media';
 import { useServices } from '../app/services';
-import { CharacterFace } from '../face/CharacterFace';
-import { LIVE_CAMERA_POLL_MS } from './CharacterPanel';
+import { Button } from '../components/Button';
+import { CharacterPanel, LIVE_CAMERA_POLL_MS } from './CharacterPanel';
 import type { SessionView } from './reduce';
 
 /** How often the meeting picture is asked for; the meeting page makes one at most once a second. */
@@ -240,9 +240,9 @@ function VoiceBox({ view, client }: { view: SessionView; client: OperationsClien
   }, [client, sessionId, on]);
   return (
     <section className="media-box media-voice" aria-label="Voice" data-available={true}>
-      <button type="button" className="button" aria-pressed={on} onClick={() => setOn(!on)}>
+      <Button variant="secondary" aria-pressed={on} onClick={() => setOn(!on)}>
         {on ? 'Stop' : 'Listen'}
-      </button>
+      </Button>
       <meter className="voice-level" aria-label="Voice level" min={0} max={1} value={on ? level : 0} />
       {/* biome-ignore lint/a11y/useMediaCaption: the transcript beside it is the caption */}
       {on && <audio ref={audio} hidden />}
@@ -260,7 +260,7 @@ export function MediaColumn({ slug, view, wide }: { slug: string; view: SessionV
   const content = (
     <>
       <RoomBox view={view} open={open} every={reduced ? REDUCED_MOTION_POLL_MS : LIVE_ROOM_POLL_MS} />
-      <CharacterFace
+      <CharacterPanel
         slug={slug}
         state={view.characterState ?? 'idle'}
         sessionId={view.session.id}

@@ -1,7 +1,9 @@
 id: s19-rehearsal
 epic: cardea-s19-cover-when-late
 title: 'The scripted cover test on the fake Meet room, then one live meeting'
-status: pending
+status: done
+# Repository work only. S19.71 remains blocked on L1 and the operator.
+live_check: meeting-cover-live
 complexity: medium
 methodology: bdd
 depends_on:
@@ -10,6 +12,8 @@ depends_on:
 wave: S19-W6
 action_id: S19-70
 ticket: PANT-3371
+proof:
+- apps/receptionist/test/e2e/meeting-cover.test.ts
 description: |
   WHAT. The done-when line of PANT-3363 as one scripted end-to-end test, and one live meeting recorded in `docs/live-checks.yaml`.
   WHY. Nothing may claim the feature works before it has run in a real meeting.

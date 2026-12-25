@@ -18,12 +18,11 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
-import { CharacterFace } from '../face/CharacterFace';
-import { FACE_STATES } from '../face/states';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
 import { FlayrAccount } from './FlayrAccount';
 import { RefreshFromFlayr } from './FlayrCharacters';
+import { MovingFace } from './MovingFace';
 import { openingLine } from './opening-line';
 
 type Gallery = OperationOutput<'character.gallery'>;
@@ -187,12 +186,7 @@ function Overview() {
             const worn = a.character && characters?.find((c) => c.show.id === a.character);
             return (
               <article className="character-card stack" key={a.slug} aria-label={`Assistant ${a.slug}`}>
-                {worn &&
-                  (hasModel(worn.gallery) ? (
-                    <CharacterFace slug={worn.slug} state="idle" />
-                  ) : (
-                    <Still slug={worn.slug} image={idleImage(worn.gallery)} />
-                  ))}
+                {worn && <Still slug={worn.slug} image={idleImage(worn.gallery)} />}
                 <h3>{a.name ? <UntrustedText inline {...a.name} label="Name" /> : a.slug}</h3>
                 {a.meetingName && <UntrustedText inline {...a.meetingName} label="Meeting name" />}
                 <p className="muted">
@@ -221,7 +215,7 @@ function Overview() {
         <h2>Library</h2>
         {!characters && !problem && <p role="status">Loading characters…</p>}
         {characters?.length === 0 && (
-          <EmptyState title="No characters yet">Import a character from the terminal.</EmptyState>
+          <EmptyState title="No characters yet">Link your Flayr account below to bring one in.</EmptyState>
         )}
         <div className="character-grid">
           {characters?.map((c) => {
@@ -530,43 +524,11 @@ function CharacterPage({ slug }: { slug: string }) {
         )}
       </header>
       {problem && <p className="muted">Could not load all of this character's details.</p>}
-      {hasModel(gallery) && <FacePreview slug={slug} />}
+      {gallery?.profile && gallery.profile.models.length > 0 && <MovingFace slug={slug} />}
       {gallery && gallery.states.length > 0 && <Expressions slug={slug} gallery={gallery} />}
       {show?.data.installed && <Details slug={slug} show={show.data} untrusted={show.untrusted} wearers={wearers} />}
       <CharacterEditor slug={slug} />
       <CharacterVoices key={slug} slug={slug} own={wearers.flatMap((a) => (a.voice ? [a.voice] : []))} />
-    </section>
-  );
-}
-
-/** Whether the character has a 3D model, which the live face draws (PANT-3421). */
-function hasModel(gallery: Gallery | undefined): boolean {
-  return (gallery?.profile?.models.length ?? 0) > 0;
-}
-
-const FACE_STATE_LABELS: Readonly<Record<string, string>> = { confused: 'not sure' };
-
-/** The live face from the character's own model, with one button per conversation state. */
-function FacePreview({ slug }: { slug: string }) {
-  const [state, setState] = useState<string>('idle');
-  return (
-    <section className="stack face-preview" aria-label="Live face">
-      <h2>Live face</h2>
-      <p className="muted">Drawn from the character's own 3D model, as Talk and the live view show it.</p>
-      <CharacterFace slug={slug} state={state} />
-      <fieldset className="face-states">
-        <legend className="visually-hidden">State</legend>
-        {FACE_STATES.map((name) => (
-          <Button
-            key={name}
-            variant={name === state ? 'primary' : 'secondary'}
-            aria-pressed={name === state}
-            onClick={() => setState(name)}
-          >
-            {FACE_STATE_LABELS[name] ?? name}
-          </Button>
-        ))}
-      </fieldset>
     </section>
   );
 }
@@ -629,12 +591,12 @@ function Details({
       <h2>Personality</h2>
       {lines.length === 0 && wearers.every((a) => !a.tone && !a.bio) && <p className="muted">No personality text.</p>}
       {lines.map(({ field, text }) => (
-        <UntrustedText key={field} {...text} label={`Character ${field}, untrusted data`} />
+        <UntrustedText key={field} {...text} label={`Character ${field}`} />
       ))}
       {wearers.map((a) => (
         <div className="stack" key={a.slug}>
-          {a.tone && <UntrustedText {...a.tone} label={`${a.slug}'s tone, untrusted data`} />}
-          {a.bio && <UntrustedText {...a.bio} label={`${a.slug}'s bio, untrusted data`} />}
+          {a.tone && <UntrustedText {...a.tone} label={`${a.slug}'s tone`} />}
+          {a.bio && <UntrustedText {...a.bio} label={`${a.slug}'s bio`} />}
         </div>
       ))}
       <h2>Background</h2>

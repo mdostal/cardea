@@ -111,3 +111,63 @@ describe('UI.79 settings', () => {
     expect(seen.at(-1)?.body).toEqual({ answers: {}, slug: SLUG, capability: 'cap-one' });
   });
 });
+
+// PANT-3416, D113: how it books, in plain words; switching is a pending approval a signed-in person approves here.
+describe('PANT-3416 booking choice', () => {
+  it('offers Ask me first (default) or Book it straight away and sets booking.mode after approval here', async () => {
+    const user = userEvent.setup();
+    const values: Record<string, string> = { 'booking.mode': 'hold' };
+    const approvals: string[] = [];
+    const { client, seen } = clientOver({
+      'settings.show': () =>
+        ok({
+          receptionist: SLUG,
+          revision: 3,
+          settings: Object.entries(values).map(([setting, value]) => ({ setting, value })),
+          adapters: [],
+        }),
+      'settings.install.show': () => ok({}),
+      'settings.set': () => pending('ap-booking-1'),
+    });
+    const { container } = renderScreen(
+      <Route path="/settings/:page?/:capability?">
+        <Settings />
+      </Route>,
+      {
+        services: fakeServices({
+          client,
+          person: {
+            approve: async (id) => {
+              approvals.push(id);
+              values['booking.mode'] = 'book';
+              return { data: {}, untrusted: {} };
+            },
+          },
+        }),
+        path: '/settings',
+      },
+    );
+    const group = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('[data-group="booking-mode"]');
+      if (!el) throw new Error('waiting for the booking choice');
+      return el;
+    });
+    expect(group.textContent).toContain('Now: Ask me first.');
+    expect(within(group).getByRole('radio', { name: /Ask me first/ })).toHaveProperty('checked', true);
+    await user.click(within(group).getByRole('radio', { name: /Book it straight away/ }));
+    await user.click(within(group).getByRole('button', { name: 'Ask for approval' }));
+    expect(await within(group).findByText(`${WAITING}. Nothing changed yet.`)).toBeTruthy();
+    expect(seen.filter((r) => r.name === 'settings.set').map((r) => r.body)).toEqual([
+      { slug: SLUG, key: 'booking.mode', value: 'book' },
+    ]);
+    // Nothing changed until a signed-in person approves it on this page.
+    expect(group.textContent).toContain('Now: Ask me first.');
+    await user.click(await within(group).findByRole('button', { name: 'Approve' }));
+    expect(approvals).toEqual(['ap-booking-1']);
+    await waitFor(() =>
+      expect(container.querySelector('[data-group="booking-mode"]')?.textContent).toContain(
+        'Now: Book it straight away.',
+      ),
+    );
+  });
+});

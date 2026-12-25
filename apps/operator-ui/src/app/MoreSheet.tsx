@@ -1,5 +1,5 @@
 // "More" in the bottom bar on a phone (PANT-2739). The bar holds the screens where the daily flows start; More
-// opens a sheet from the bottom with every other screen, so each screen is at most two taps away. The sheet is a
+// opens a sheet from the bottom with the other menu entries (PANT-3419). The sheet is a
 // native modal dialog: focus stays in it, Escape or a tap outside closes it, and choosing a screen goes there and
 // closes it. The button's name stays "More" whatever is open, so a screen reader and a replayed crawl find it the
 // same way each time; it is marked when the open screen is one of the sheet's. The sheet is put at the end of the
@@ -9,9 +9,9 @@ import { createPortal } from 'react-dom';
 import { Link, matchRoute, useLocation, useRouter } from 'wouter';
 import { Button } from '../components/Button';
 import { SETUP_PATH } from '../screens/Settings';
-import type { ScreenRoute } from './routes';
+import { type Section, sectionMatches } from './routes';
 
-function Sheet({ id, items, onClose }: { id: string; items: readonly ScreenRoute[]; onClose(): void }) {
+function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; onClose(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { parser } = useRouter();
   const [location] = useLocation();
@@ -48,13 +48,13 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly ScreenRoute
       <h2 id={`${id}-title`}>More</h2>
       <nav aria-label="More screens">
         <ul className="nav-sheet-list">
-          {items.map((route) => {
-            const [active] = matchRoute(parser, route.pattern ?? route.path, location);
-            const Badge = route.badge;
+          {items.map((section) => {
+            const active = sectionMatches(section, (pattern) => matchRoute(parser, pattern, location)[0]);
+            const Badge = section.badge;
             return (
-              <li key={route.path}>
-                <Link href={route.path} aria-current={active ? 'page' : undefined} onClick={onClose}>
-                  {route.label}
+              <li key={section.path}>
+                <Link href={section.path} aria-current={active ? 'page' : undefined} onClick={onClose}>
+                  {section.label}
                   {Badge ? <Badge /> : null}
                 </Link>
               </li>
@@ -76,11 +76,13 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly ScreenRoute
 }
 
 /** The last item of the phone's bottom bar: the button, and the sheet while it is open. */
-export function MoreItem({ items }: { items: readonly ScreenRoute[] }) {
+export function MoreItem({ items }: { items: readonly Section[] }) {
   const [open, setOpen] = useState(false);
   const { parser } = useRouter();
   const [location] = useLocation();
-  const current = items.some((route) => matchRoute(parser, route.pattern ?? route.path, location)[0]);
+  const current = items.some((section) =>
+    sectionMatches(section, (pattern) => matchRoute(parser, pattern, location)[0]),
+  );
   const sheet = useId();
   return (
     <li>

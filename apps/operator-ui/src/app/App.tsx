@@ -3,6 +3,7 @@ import { type BaseLocationHook, Router } from 'wouter';
 import type { BrowserSession, SignedIn } from '../api/session';
 import { SignIn } from '../screens/SignIn';
 import { ApprovalsProvider } from './approvals';
+import { aroundNav } from './around-nav';
 import { OfflineGate } from './Offline';
 import type { Reachability } from './reachability';
 import { Shell } from './Shell';
@@ -52,7 +53,7 @@ export function App({ services, location, base, fetch, reachability, host }: App
         <ApprovalsProvider>
           <SelectionProvider selection={selection}>
             <UnreadProvider>
-              <Router hook={location} base={base}>
+              <Router hook={location} base={base} aroundNav={aroundNav}>
                 <Shell />
               </Router>
             </UnreadProvider>

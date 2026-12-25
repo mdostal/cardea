@@ -12,6 +12,8 @@ export const BOOKING_STATES = [
   'cancelled',
   'link_sent',
   'link_failed',
+  // A request nobody answered before its time came: it can no longer be approved (PANT-3416).
+  'expired',
 ] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
@@ -175,6 +177,8 @@ export interface BookingStore {
   /** Refuses a request, or a claim nobody has finished for `STUCK_AFTER_MS`. */
   markRefused(id: string, now?: string): Promise<StoredBooking | undefined>;
   markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
+  /** Marks every unanswered request whose time has come `expired`; returns how many changed (PANT-3416). */
+  expirePast(now?: string): Promise<number>;
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
   /** The provider's ids of the events booked and not cancelled: what the meetings sync takes as booked here (PANT-3220). */
   bookedEventIds(): Promise<Set<string>>;
@@ -316,6 +320,15 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       return get(id);
     },
 
+    async expirePast(now = new Date().toISOString()): Promise<number> {
+      const res = await store.run(
+        `UPDATE booking_requests SET state = 'expired', updated_at = ?
+         WHERE state = 'requested' AND julianday(slot_start) <= julianday(?)`,
+        [now, now],
+      );
+      return res.changes;
+    },
+
     async countBookedOnDay(utcDatePrefix: string): Promise<number> {
       const row = await store.get<{ count: number }>(
         `SELECT COUNT(*) AS count FROM booking_requests
@@ -343,7 +356,7 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
     async hasIntakeCall(email: string): Promise<boolean> {
       const row = await store.get<{ found: number }>(
         `SELECT 1 AS found FROM booking_requests WHERE intake_call = 1 AND lower(attendee_email) = lower(?)
-         AND state NOT IN ('refused', 'cancelled') LIMIT 1`,
+         AND state NOT IN ('refused', 'cancelled', 'expired') LIMIT 1`,
         [email],
       );
       return row !== undefined;

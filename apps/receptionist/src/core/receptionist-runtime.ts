@@ -915,7 +915,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             };
             const stored = bookingOf(doc);
             if (stored.mode === 'off') return undefined;
-            // Several people may speak. Even a confirmed address cannot authorise a booking here.
+            // Several people may speak: a meeting offers times only where hold_in_meetings is on, and the
+            // session books one straight away only under D113 (book mode, confirmed or verified person).
             if (meeting !== undefined && !stored.hold_in_meetings) return undefined;
             let adapter: BookingAdapter | undefined;
             try {
@@ -947,7 +948,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               store: bookingStore,
               ...(linkSender ? { linkSender } : {}),
               onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
-              settings: meeting === undefined ? cfg : { ...cfg, mode: 'hold' },
+              // In a meeting `book` mode books only for a confirmed or verified person; the session holds the
+              // rest (D113). `hold` stays hold.
+              settings: cfg,
               contact,
               now: () => clock.now(),
               ...(calendarPolicy === undefined

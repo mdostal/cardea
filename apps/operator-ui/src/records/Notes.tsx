@@ -11,7 +11,7 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { useServices } from '../app/services';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 
 type Result = { data: OperationOutput<'calls.notes'>; untrusted: Untrusted };
 
@@ -52,7 +52,7 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
   const { data, untrusted } = result;
   const text = (path: string, label: string) => {
     const value = untrustedAt(untrusted, path);
-    return value?.text ? <UntrustedText {...value} label={`${label}, untrusted data`} inline /> : null;
+    return value?.text ? <UntrustedText {...value} label={label} inline bare /> : null;
   };
   const topics = data.topics ?? [];
   const actions = data.actions ?? [];
@@ -75,12 +75,12 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
     }
   }
   return (
-    <section aria-label="Call notes">
+    <section aria-label="Call notes" className="call-notes">
       <h2>{title}</h2>
       {data.state === 'waiting' ? <p>Writing notes. They appear here in a minute or two.</p> : null}
-      {data.state === 'failed' ? <p>Notes could not be written. Check the model with cardea doctor.</p> : null}
+      {data.state === 'failed' ? <p>Notes could not be written. Check the model under Settings, Connections.</p> : null}
       {data.state === 'written' ? (
-        <>
+        <UntrustedCard mark="Written by the model from the call, shown as text">
           {topics.length === 0 ? <p>No topics were noted.</p> : null}
           {topics.map((topic, t) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the notes are written once and never reordered.
@@ -123,13 +123,13 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
           )}
           {actions.length > 0 ? (
             <p>
-              <button type="button" onClick={send} disabled={sending}>
+              <button type="button" className="btn btn-secondary" onClick={send} disabled={sending}>
                 {sending ? 'Sending…' : 'Send to dispatch'}
               </button>{' '}
               {sent ? <span role="status">{sent}</span> : null}
             </p>
           ) : null}
-        </>
+        </UntrustedCard>
       ) : null}
     </section>
   );

@@ -11,6 +11,7 @@ import type { Services } from './app/services';
 import { captureInstallPrompt } from './screens/InstallHint';
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/motion.css';
 
 // In `vite dev` the proxy supplies the real bearer, so the session holds a stand-in that the proxy
 // replaces. A production build signs in with a pairing code from `cardea ui pair` and keeps the token

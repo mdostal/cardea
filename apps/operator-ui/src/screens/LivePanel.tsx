@@ -75,12 +75,14 @@ function Quiet({ slug }: { slug: string | null }) {
     };
   }, [client, slug]);
   return (
-    <div className="empty live-quiet">
-      <h3>Quiet</h3>
-      <p>{last ? lastCallLine(last) : 'No call in progress.'}</p>
-      <p>
-        <Link href="/talk">Talk to it</Link> to try a call.
-      </p>
+    <>
+      <div className="empty live-quiet">
+        <h3>Quiet</h3>
+        <p>{last ? lastCallLine(last) : 'No call in progress.'}</p>
+        <p>
+          <Link href="/talk">Talk to it</Link> to try a call.
+        </p>
+      </div>
       {slug && last ? (
         <div className="live-last-notes">
           <NotesPanel key={last.id} slug={slug} id={last.id} title="Notes of the last call" />
@@ -89,7 +91,7 @@ function Quiet({ slug }: { slug: string | null }) {
           </p>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 

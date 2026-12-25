@@ -4,8 +4,8 @@ import { type Untrusted, untrustedAt } from '../api/operations';
 import { UntrustedText } from '../components/UntrustedText';
 
 const FIELDS = [
-  ['title', 'Title, from the invitation, untrusted data'],
-  ['organiser', 'Organiser, as the invitation says, untrusted data'],
+  ['title', 'Title, from the invitation'],
+  ['organiser', 'Organiser, as the invitation says'],
 ] as const;
 
 /** `at` is the meeting's place in the answer: `meetings[3]` in a list, `meeting` on its own. */

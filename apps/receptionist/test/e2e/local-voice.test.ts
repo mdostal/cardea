@@ -71,7 +71,10 @@ voice_runtime.livekit.serverBinary: "${binary}"
     const link = pattern.exec(service.output())?.[0] ?? '';
     const subscribe = async () => {
       const browser = await signInBrowser({ operatorUrl: `http://127.0.0.1:${env.CARDEA_PORT}`, h: { home } });
-      expect((await browser.call('talk.voice', { slug: SLUG })).body.data).toEqual({ configured: true });
+      expect((await browser.call('talk.voice', { slug: SLUG })).body.data).toEqual({
+        configured: true,
+        heard_by: 'openai',
+      });
       const stream = await browser.stream(SLUG);
       expect(stream.status).toBe(200);
       if (!stream.body) throw new Error('missing event stream');

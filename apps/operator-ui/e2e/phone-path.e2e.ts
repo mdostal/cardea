@@ -151,7 +151,7 @@ it('S12.14: a code from a real terminal signs the phone in, a push opens its app
   if (code === undefined) throw new Error(`no pairing code at the terminal: ${shown}`);
   await page.getByLabel('Pairing code').fill(code);
   await page.getByRole('button', { name: 'Sign in' }).tap();
-  await page.getByRole('combobox').first().waitFor();
+  await page.locator('.shell-top .shell-who, .shell-top select').waitFor();
 
   // The app subscribes to push with the install's key.
   await page.goto(new URL('/ui/devices', origin).href);

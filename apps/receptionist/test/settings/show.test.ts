@@ -47,6 +47,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'push.message                         true',
         'push.notes                           true',
         'push.cover                           true',
+        'push.request                         true',
         'handover.wait_seconds                20',
         'knowledge.levels                     owner default',
         'knowledge.elevation.passphrase       false',

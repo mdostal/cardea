@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { OperationOutput } from '../api/operations';
 import { useServices } from '../app/services';
+import type { PlayedSound } from './face-motion';
+import { LiveFace } from './LiveFace';
 
 type Gallery = OperationOutput<'character.gallery'>;
 
@@ -77,6 +79,7 @@ export function CharacterPanel({
   sessionId,
   camera = null,
   pollMs = LIVE_CAMERA_POLL_MS,
+  sound,
 }: {
   slug: string;
   state: string;
@@ -86,10 +89,14 @@ export function CharacterPanel({
   camera?: boolean | null;
   /** How often the camera copy is asked for; the live view slows it under reduced motion. */
   pollMs?: number;
+  /** The voice this page is playing, for the mouth of a character with a 3D model. */
+  sound?: () => PlayedSound | undefined;
 }) {
   const { client } = useServices();
   const [gallery, setGallery] = useState<Gallery>();
   const [images, setImages] = useState(new Map<string, string>());
+  // A character with a 3D model is drawn moving; the still stands in until it is drawn, or when it cannot be.
+  const [face, setFace] = useState<'opening' | 'drawn' | 'failed'>('opening');
   const live = useLiveCamera(sessionId, camera === true, pollMs);
   useEffect(() => {
     const controller = new AbortController();
@@ -99,6 +106,7 @@ export function CharacterPanel({
       if (signal.aborted || result.kind !== 'done') return;
       const data = result.data;
       setGallery(data);
+      setFace('opening');
       // Load each distinct frame once for this session, including shared idle fallbacks and 2D layers.
       const ids = new Set(data.states.map((row) => row.image));
       if (data.background && !data.background.startsWith('#')) ids.add(data.background);
@@ -133,47 +141,72 @@ export function CharacterPanel({
   const colour = background?.startsWith('#') ? background : undefined;
   const backdrop = background && images.get(background);
 
-  if (gallery.layers) {
-    const bodySrc = images.get(gallery.layers.body);
-    if (bodySrc) {
-      const browKey =
-        state === 'pleased' || state === 'confused'
-          ? 'raised'
-          : state === 'sorry' || state === 'thinking'
-            ? 'furrowed'
-            : 'neutral';
-      const browId = gallery.layers.brows?.[browKey] ?? gallery.layers.brows?.neutral;
-      const eyeKey = state === 'confused' || state === 'pleased' ? 'wide' : 'open';
-      const eyeId = gallery.layers.eyes?.[eyeKey] ?? gallery.layers.eyes?.open;
-      const mouthId =
-        state === 'speaking'
-          ? (gallery.layers.mouth?.D ?? gallery.layers.mouth?.A ?? gallery.layers.mouth?.X)
-          : (gallery.layers.mouth?.X ?? gallery.layers.mouth?.A);
-      const browSrc = browId ? images.get(browId) : undefined;
-      const eyeSrc = eyeId ? images.get(eyeId) : undefined;
-      const mouthSrc = mouthId ? images.get(mouthId) : undefined;
-      return (
-        <div className="character-panel" data-state={state} data-source="drawing" style={{ backgroundColor: colour }}>
-          {backdrop && <img className="backdrop" src={backdrop} alt="" />}
-          <img className="layer-body" src={bodySrc} alt={`Character ${frame?.state ?? state}`} />
-          {browSrc && <img className="layer-part" src={browSrc} alt="" />}
-          {eyeSrc && <img className="layer-part" src={eyeSrc} alt="" />}
-          {mouthSrc && <img className="layer-part" src={mouthSrc} alt="" />}
-          <StateBadge state={state} />
-          <SourceLabel live={false} />
-        </div>
-      );
-    }
-  }
-
-  const src = frame && images.get(frame.image);
-  if (!src || !frame) return null;
+  const model = gallery.profile?.models[0];
+  const moving = model !== undefined && face !== 'failed';
+  // Once the face is drawn the still under it goes; the backdrop stays, for a model has none of its own.
+  const still = moving && face === 'drawn' ? null : <Still gallery={gallery} state={state} images={images} />;
+  const idle = images.get(frame?.image ?? '') ?? (gallery.layers && images.get(gallery.layers.body));
+  if (!frame || (!idle && !moving)) return null;
   return (
-    <div className="character-panel" data-state={state} data-source="drawing" style={{ backgroundColor: colour }}>
+    <div
+      className="character-panel"
+      data-state={state}
+      data-source={moving && face === 'drawn' ? 'face' : 'drawing'}
+      style={{ backgroundColor: colour }}
+    >
       {backdrop && <img className="backdrop" src={backdrop} alt="" />}
-      <img key={frame.image} src={src} alt={`Character ${frame.state}`} />
+      {still}
+      {moving && (
+        <LiveFace
+          key="face"
+          slug={slug}
+          version={`${model.format}:${model.bytes}`}
+          state={state}
+          sound={sound}
+          onDrawn={() => setFace('drawn')}
+          onFail={() => setFace('failed')}
+        />
+      )}
       <StateBadge state={state} />
-      <SourceLabel live={false} />
+      {/* Only beside a real conversation is there a camera the picture could be mistaken for. */}
+      {sessionId ? <SourceLabel live={false} /> : null}
+      {model && face === 'failed' ? (
+        <span className="live-face-note">The 3D face cannot be drawn here, so the picture is shown.</span>
+      ) : null}
     </div>
   );
+}
+
+/** The character's own pictures for `state`: its layers one over another, or the one picture. */
+function Still({ gallery, state, images }: { gallery: Gallery; state: string; images: Map<string, string> }) {
+  const frame = gallery.states.find((row) => row.state === state) ?? gallery.states.find((row) => row.state === 'idle');
+  const { layers } = gallery;
+  const bodySrc = layers && images.get(layers.body);
+  if (layers && bodySrc) {
+    const browKey =
+      state === 'pleased' || state === 'confused'
+        ? 'raised'
+        : state === 'sorry' || state === 'thinking'
+          ? 'furrowed'
+          : 'neutral';
+    const eyeKey = state === 'confused' || state === 'pleased' ? 'wide' : 'open';
+    const parts = [
+      layers.brows?.[browKey] ?? layers.brows?.neutral,
+      layers.eyes?.[eyeKey] ?? layers.eyes?.open,
+      state === 'speaking'
+        ? (layers.mouth?.D ?? layers.mouth?.A ?? layers.mouth?.X)
+        : (layers.mouth?.X ?? layers.mouth?.A),
+    ];
+    return (
+      <>
+        <img className="layer-body" src={bodySrc} alt={`Character ${frame?.state ?? state}`} />
+        {parts.map((id) => {
+          const src = id ? images.get(id) : undefined;
+          return src ? <img key={id} className="layer-part" src={src} alt="" /> : null;
+        })}
+      </>
+    );
+  }
+  const src = frame && images.get(frame.image);
+  return src ? <img key={frame.image} src={src} alt={`Character ${frame.state}`} /> : null;
 }

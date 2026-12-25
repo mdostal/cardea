@@ -81,23 +81,24 @@ describe('Roles screen (PANT-3388)', () => {
     const { calls } = renderRoles();
     const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
 
-    // Assistant names are operator text, shown as text in the untrusted block.
+    // Assistant names are operator text, shown as text and never as HTML.
     expect(within(form).getByText('<b>Front</b>')).toBeTruthy();
     expect(form.querySelector('b')).toBeNull();
 
-    await user.click(within(form).getByRole('checkbox', { name: 'ada' }));
+    await user.click(within(form).getByRole('checkbox', { name: 'Ada' }));
     await user.click(within(form).getByRole('radio', { name: /Mix/ }));
-    const adaWeight = within(form).getByRole('spinbutton', { name: 'Weight of ada' });
+    const adaWeight = within(form).getByRole('spinbutton', { name: 'Weight of Ada' });
     await user.clear(adaWeight);
     await user.type(adaWeight, '30');
-    const ownWeight = within(form).getByRole('spinbutton', { name: `Weight of ${SLUG}` });
+    const ownWeight = within(form).getByRole('spinbutton', { name: 'Weight of <b>Front</b>' });
     await user.clear(ownWeight);
     await user.type(ownWeight, '70');
     await user.click(within(form).getByRole('checkbox', { name: 'Same assistant for a returning caller' }));
     await user.click(within(form).getByRole('button', { name: 'Send for approval' }));
 
     await screen.findByText(/Nothing has changed yet/);
-    expect(screen.getByText('cardea approve ap_roles')).toBeTruthy();
+    // It is decided on this page, not at a terminal (D110).
+    expect(await screen.findByRole('button', { name: /Approve/ })).toBeTruthy();
     expect(calls.filter((c) => c.name === 'roles.assign').map((c) => c.input)).toEqual([
       {
         role: SLUG,
@@ -115,7 +116,7 @@ describe('Roles screen (PANT-3388)', () => {
     const user = userEvent.setup();
     const { calls } = renderRoles();
     const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
-    await user.click(within(form).getByRole('checkbox', { name: 'ada' }));
+    await user.click(within(form).getByRole('checkbox', { name: 'Ada' }));
     const defaults = within(form).getAllByRole('radio', { name: 'Default' });
     await user.click(defaults[0] as HTMLElement);
     await user.click(within(form).getByRole('button', { name: 'Send for approval' }));
@@ -151,9 +152,9 @@ describe('Roles screen (PANT-3388)', () => {
     const user = userEvent.setup();
     const { calls } = renderRoles();
     const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
-    await user.click(within(form).getByRole('checkbox', { name: 'ada' }));
+    await user.click(within(form).getByRole('checkbox', { name: 'Ada' }));
     await user.click(within(form).getByRole('radio', { name: /Mix/ }));
-    const adaWeight = within(form).getByRole('spinbutton', { name: 'Weight of ada' });
+    const adaWeight = within(form).getByRole('spinbutton', { name: 'Weight of Ada' });
     await user.clear(adaWeight);
     await user.type(adaWeight, '101');
     expect(within(form).getByText('The weight of ada must be a whole number from 1 to 100.')).toBeTruthy();

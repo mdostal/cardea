@@ -23,6 +23,11 @@ const HOST_HEADER = /^(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9.-]+)(?::(\d{1,5}))?$/;
 
 export const DEFAULT_API_RATE_LIMIT = 120;
 export const DEFAULT_FAILED_AUTH_LIMIT = 20;
+/**
+ * A signed-in browser gets this many times the limit of a token: one screen reads about ten operations, so a
+ * person going through the app quickly would otherwise be told to wait (PANT-3424).
+ */
+export const BROWSER_RATE_FACTOR = 8;
 
 export interface OriginPolicy {
   /** The address the listener is bound to. */
@@ -186,6 +191,11 @@ export function registerGuards(app: FastifyInstance, deps: GuardDeps): void {
   };
   const allowedOrigins = new Set(allowedOriginsFrom(env));
   const tokenLimiter = new TokenBucketLimiter(deps.rateLimit ?? apiRateLimitFrom(env), 60_000, deps.now);
+  const browserLimiter = new TokenBucketLimiter(
+    (deps.rateLimit ?? apiRateLimitFrom(env)) * BROWSER_RATE_FACTOR,
+    60_000,
+    deps.now,
+  );
   const failedAuthLimiter = new TokenBucketLimiter(deps.failedAuthLimit ?? DEFAULT_FAILED_AUTH_LIMIT, 60_000, deps.now);
 
   // 1. Host validation & HTTP hardening (before any route logic or auth).
@@ -220,7 +230,7 @@ export function registerGuards(app: FastifyInstance, deps: GuardDeps): void {
     const caller = callerOf(request);
     if (caller === undefined) return;
     const key = caller.kind === 'operator' ? (caller.id ?? 'operator') : caller.id;
-    const result = tokenLimiter.take(key);
+    const result = (caller.kind === 'ui' ? browserLimiter : tokenLimiter).take(key);
     if (!result.allowed) {
       request.log.warn(
         { method: request.method, route: request.routeOptions.url, tokenId: key },

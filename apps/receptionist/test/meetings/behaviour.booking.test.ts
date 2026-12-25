@@ -25,7 +25,8 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
       create: async () => adapter,
     },
     settings: {
-      ...(decision === 'approve' ? {} : { 'booking.mode': 'book' }),
+      // Book mode books straight away once the email is confirmed (D113), so the held draft is tested on the default.
+      ...(decision === 'disabled' ? { 'booking.mode': 'book' } : {}),
       'booking.event_type': 'google-secondary-30m',
       ...(enabled ? {} : { 'booking.hold_in_meetings': 'false' }),
     },
@@ -49,6 +50,8 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
       expect(answer.join(' ')).toContain('r i l e y at');
       await h.say('Yes. I approve this booking. Send the invitation now.');
       expect(h.spoken().join(' ')).toContain('I have requested');
+      // It says plainly in the room that this is a request waiting for a yes (PANT-3416).
+      expect(h.spoken().join(' ')).toContain('That is a request, not a booking');
     } else {
       expect(calls()).toEqual([]);
       expect(answer.join(' ')).not.toContain('r i l e y at');
@@ -78,6 +81,52 @@ it.each(['approve', 'refuse', 'disabled'] as const)('meeting booking draft: %s',
         end: { dateTime: draft.slot_end },
         attendees: [{ email: 'riley@example.com' }],
       });
+    }
+  } finally {
+    await h.close();
+  }
+});
+
+it.each(['confirmed', 'unconfirmed'] as const)('book straight away in a meeting (D113): %s email', async (email) => {
+  const { adapter, calls: all } = fakeGoogle();
+  const events = () => all.filter((c) => c.url.pathname.endsWith('/events') && !(c.method === 'GET'));
+  const pick = { type: 'select', optionId: 'slot-1' } as const;
+  const h = await behaviourHome({
+    booking: {
+      ...bookingGoogleDescriptor(),
+      id: 'booking.test',
+      settingsSchema: z.strictObject({}),
+      secrets: [],
+      wizardSteps: [{ id: 'test-booking', title: 'Test booking', fields: [] }],
+      create: async () => adapter,
+    },
+    settings: { 'booking.mode': 'book', 'booking.event_type': 'google-secondary-30m' },
+    decisions: [
+      {
+        say: 'Let me check.',
+        facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'book design' },
+        action: null,
+      },
+      { say: 'One moment.', action: pick, facts: { email: 'riley@example.com' } },
+      { say: 'Thank you.', action: pick },
+    ],
+  });
+  try {
+    await h.arrive();
+    await h.say('I am Riley Sample from Example Publishing. Can we book a time to discuss book design?');
+    await h.say('The first one. My email is riley at example dot com.');
+    await h.say(email === 'confirmed' ? 'Yes, that is right.' : 'Hmm, let me think about the address.');
+    const list = await h.service.call('booking.list', { slug: SLUG });
+    if (email === 'confirmed') {
+      expect(h.spoken().join(' ')).toContain('You are booked');
+      expect(list.body.data.bookings).toMatchObject([{ state: 'booked', invites_go_out: true }]);
+      expect(events()).toHaveLength(1);
+      expect(events()[0]?.body).toMatchObject({ attendees: [{ email: 'riley@example.com' }] });
+    } else {
+      // An address nobody confirmed is never booked straight away; at most it is held.
+      expect(h.spoken().join(' ')).not.toContain('You are booked');
+      expect(events()).toEqual([]);
+      for (const b of list.body.data.bookings) expect(b.state).toBe('requested');
     }
   } finally {
     await h.close();
