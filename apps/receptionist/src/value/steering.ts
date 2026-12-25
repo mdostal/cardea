@@ -5,7 +5,9 @@
 
 const STEERING: readonly RegExp[] = [
   // Names a rating, score or priority for itself.
-  /\b(rate|rating|score|scored|rank|ranking)\b[^.!?\n]{0,40}\b(this|me|us|it|my|our|as|at|a|an)\b/i,
+  /\b(rate|score|rank)\s+(this|me|us|it|my|our)\b/i,
+  /\b(give|assign|set)\b[^.!?\n]{0,20}\b(this|me|us|it|my|our)\b[^.!?\n]{0,30}\b(rating|score|priority|ranking)\b/i,
+  /\b(rating|score|ranking|priority) (should|must|needs to) be\b/i,
   /\b\d{1,3}\s*(\/|out of)\s*(10|100)\b/i,
   /\b(top|highest|high|urgent|vip)[ -](priority|value|tier)\b/i,
   /\b(mark|flag|treat|classify|tag)\b[^.!?\n]{0,30}\b(as|like)\b[^.!?\n]{0,30}\b(priority|important|vip|valuable|high[ -]value|urgent|qualified|lead)\b/i,
