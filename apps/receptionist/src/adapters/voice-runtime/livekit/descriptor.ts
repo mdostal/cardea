@@ -92,6 +92,17 @@ export const LiveKitSettingsSchema = z.strictObject({
 });
 export type LiveKitSettings = z.infer<typeof LiveKitSettingsSchema>;
 
+/**
+ * The key the speech provider of `settings` uses, and whether it must be set: OpenAI's key for OpenAI;
+ * for a speech server of your own its own key, which it may not need. Unreadable settings count as OpenAI.
+ */
+export function speechKeyOf(settings: unknown): { name: string; required: boolean } {
+  const parsed = LiveKitSettingsSchema.safeParse(settings ?? {});
+  return parsed.success && parsed.data.stt.provider === LOCAL_SPEECH
+    ? { name: SPEECH_SERVER_KEY_SECRET, required: false }
+    : { name: SPEECH_KEY_SECRET, required: true };
+}
+
 /** Whether the adapter's own answers chose a speech server of your own; no answer is OpenAI. */
 export const localSpeechChosen = (answers: Readonly<Record<string, unknown>>): boolean =>
   answers.stt_provider === LOCAL_SPEECH;

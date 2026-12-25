@@ -48,7 +48,7 @@ import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { GEMINI_LIVE_RUNTIME_ID, takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
-import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { livekitRuntimeDescriptor, speechKeyOf } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
@@ -1569,8 +1569,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
-      const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);
-      if (!key) return;
+      const speechKey = speechKeyOf(choice.settings);
+      const key = await runtime.access.secretsFor(scope.id, descriptor).get(speechKey.name);
+      if (!key && speechKey.required) return;
       const { meetingSpeech } = await opts.loadMeetingSpeech();
       return meetingSpeech(key, choice.settings);
     },
@@ -1810,8 +1811,9 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const choice = await runtime.choose(slug, 'voice_runtime');
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
-      const key = await runtime.access.secretsFor(slug, descriptor).get(SPEECH_KEY_SECRET);
-      if (!key) return;
+      const speechKey = speechKeyOf(choice.settings);
+      const key = await runtime.access.secretsFor(slug, descriptor).get(speechKey.name);
+      if (!key && speechKey.required) return;
       const { meetingSpeech } = await opts.loadMeetingSpeech();
       return meetingSpeech(key, choice.settings);
     },

@@ -22,6 +22,7 @@ import { createLiveKitRuntime, type LiveKitRuntime, roomServiceFor } from './run
 import type { VoiceLog } from './session.js';
 import { livekitSipControl } from './sip-control.js';
 import { type PairChild, type PairEnd, type PairHandle, startVoicePair } from './supervisor.js';
+import { LOCAL_SPEECH } from './speech-server.js';
 import { startTalkServer, type TalkServer, talkAssets } from './talk-server.js';
 import { devKeys, mintTalkToken, serverKeysEnv, talkRoomName } from './token.js';
 
@@ -55,7 +56,10 @@ export interface LocalVoiceOptions {
   settings: LiveKitSettings;
   /** The livekit-server binary: the `serverBinary` setting or the pinned one under the home. */
   serverBinary: string;
-  /** The speech provider's key; it goes to the worker's environment only. */
+  /**
+   * The speech provider's key; it goes to the worker's environment only. With a speech server of your
+   * own it is that server's key, or '' when it asks for none, and never the OpenAI key.
+   */
   speechKey: string;
   labelOf?(targetId: string): string | undefined;
   /** The loopback signalling port; `port + 1` (TCP) and `port + 2` (UDP) carry the media. */
@@ -196,7 +200,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
           LIVEKIT_API_SECRET: keys.apiSecret,
           CARDEA_VOICE_LINK_PORT: String(links.port),
           CARDEA_VOICE_LINK_KEY: links.key,
-          OPENAI_API_KEY: opts.speechKey,
+          ...speechEnv(opts.settings, opts.speechKey),
           CARDEA_STT_MODEL: opts.settings.stt.model,
           CARDEA_TTS_MODEL: opts.settings.tts.model,
           CARDEA_TTS_VOICE: opts.settings.tts.voice,
@@ -319,4 +323,14 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     ended: pair.ended,
     stop,
   };
+}
+
+/**
+ * The worker's speech environment (PANT-3460). OpenAI: its key under the name the plugin reads. A speech
+ * server of your own: its address and its own key, and no OPENAI_API_KEY at all, so nothing can reach OpenAI.
+ */
+export function speechEnv(settings: LiveKitSettings, speechKey: string): Record<string, string> {
+  if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer !== null)
+    return { CARDEA_SPEECH_BASE_URL: settings.speechServer.baseUrl, CARDEA_SPEECH_KEY: speechKey };
+  return { OPENAI_API_KEY: speechKey };
 }
