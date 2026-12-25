@@ -78,6 +78,7 @@ export function fakePerson(): PersonClient {
       ],
     }),
     giveKeys: async () => ({ stored: true, checked: true }),
+    removeSetupHelper: async () => ({ removed: true }),
     setupFollowUp: async () => ({ available: false }),
     phoneLine: async () => fakePhoneLine(),
     connectPhone: async () => fakePhoneLine({ company: 'Example Phone', connected: true }),

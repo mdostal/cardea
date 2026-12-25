@@ -130,6 +130,7 @@ export interface FollowUpOffer {
   link?: string;
 }
 export interface PersonClient {
+  removeSetupHelper(created: string, interview: string): Promise<{ removed: true }>;
   setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
   look(id: string): Promise<WaitingChange>;
   /**
@@ -224,6 +225,8 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     giveModel: (given) => post(MODEL_ROUTE, given),
     startFlayrLink: () => post<FlayrLinkStarted>(FLAYR_ROUTE, {}),
     flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
+    removeSetupHelper: (created, interview) =>
+      post<{ removed: true }>('/api/v1/ui/remove-setup-helper', { created, interview, confirm: 'remove' }),
     setupFollowUp: (slug, choice) => post<FollowUpOffer>('/api/v1/ui/setup-follow-up', { slug, choice }),
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),

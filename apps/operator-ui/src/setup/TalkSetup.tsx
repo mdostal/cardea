@@ -182,9 +182,7 @@ export function TalkSetup() {
                 </Link>{' '}
                 <Link href="/home">Connect your calendar and a phone number</Link>
               </p>
-              {made.map((slug) => (
-                <SetupFollowUp key={slug} slug={slug} />
-              ))}
+              {made[0] ? <HelperChoice created={made[0]} slugs={made} interview={talk.interview} /> : null}
             </>
           )}
         </>
@@ -211,5 +209,50 @@ export function TalkSetup() {
         </>
       )}
     </section>
+  );
+}
+
+function HelperChoice({ created, slugs, interview }: { created: string; slugs: string[]; interview: string }) {
+  const { person } = useServices();
+  const [remove, setRemove] = useState(false);
+  const [state, setState] = useState<'ready' | 'busy' | 'removed' | 'failed'>('ready');
+  async function confirmRemoval() {
+    if (!remove || state === 'busy') return;
+    setState('busy');
+    try {
+      await person.removeSetupHelper(created, interview);
+      setState('removed');
+    } catch {
+      setState('failed');
+    }
+  }
+  if (state === 'removed')
+    return <StatusLine tone="ok">Setup helper removed. Your receptionists are unchanged.</StatusLine>;
+  return (
+    <>
+      <fieldset className="card stack" disabled={state === 'busy'}>
+        <legend>Keep the setup helper?</legend>
+        <label>
+          <input type="radio" name="helper" checked={!remove} onChange={() => setRemove(false)} /> Keep it for follow-up
+          talks
+        </label>
+        <label>
+          <input type="radio" name="helper" checked={remove} onChange={() => setRemove(true)} /> Remove it
+        </label>
+        {remove ? (
+          <>
+            <p>
+              This deletes the helper and its interviews. Your receptionists stay as they are. Any booked follow-up
+              stays on the calendar, but the helper cannot join it.
+            </p>
+            <Button onClick={() => void confirmRemoval()}>Remove setup helper</Button>
+          </>
+        ) : null}
+        {state === 'failed' ? (
+          <StatusLine tone="warn">Removal could not be confirmed. Check the helper before trying again.</StatusLine>
+        ) : null}
+      </fieldset>
+      {!remove ? slugs.map((slug) => <SetupFollowUp key={slug} slug={slug} />) : null}
+    </>
   );
 }

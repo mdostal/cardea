@@ -377,6 +377,7 @@ export function createDemoPerson(): PersonClient {
     flayrLinkState: refuse,
     adapterKeys: refuse,
     giveKeys: refuse,
+    removeSetupHelper: refuse,
     setupFollowUp: async () => ({ available: false }),
     phoneLine: refuse,
     connectPhone: refuse,

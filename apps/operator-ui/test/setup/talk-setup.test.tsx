@@ -2,7 +2,7 @@
 // the notes as text beside the talk, and ends in the draft to change, create and approve. Invented words only.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { OperationOutput } from '../../src/api/operations';
 import { MODEL_TITLE } from '../../src/setup/ModelKeyStep';
 import { Start } from '../../src/setup/Start';
@@ -131,6 +131,7 @@ describe('setting up by talking', () => {
 });
 
 it('offers a follow-up on the finished setup page for the receptionist just made', async () => {
+  const removeSetupHelper = vi.fn().mockResolvedValue({ removed: true });
   open(
     {
       'setup.talk.start': () => ({ ...READY, finished: true }),
@@ -143,6 +144,7 @@ it('offers a follow-up on the finished setup page for the receptionist just made
     },
     {
       person: {
+        removeSetupHelper,
         setupFollowUp: async (slug) => ({
           available: slug === 'studio',
           host: 'setup-helper',
@@ -154,4 +156,11 @@ it('offers a follow-up on the finished setup page for the receptionist just made
   await userEvent.click(await screen.findByRole('button', { name: 'Create 1 receptionist' }));
   expect(await screen.findByRole('heading', { name: /Talk again on Google Meet about studio/ })).toBeTruthy();
   expect(screen.getByText('cardea meetings joiners add setup-helper channel.meet-browser')).toBeTruthy();
+
+  expect((screen.getByRole('radio', { name: /Keep it/ }) as HTMLInputElement).checked).toBe(true);
+  await userEvent.click(screen.getByRole('radio', { name: 'Remove it' }));
+  expect(removeSetupHelper).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Remove setup helper' }));
+  expect(removeSetupHelper).toHaveBeenCalledWith('studio', 'setup-1');
+  expect(await screen.findByText(/Setup helper removed/)).toBeTruthy();
 });
