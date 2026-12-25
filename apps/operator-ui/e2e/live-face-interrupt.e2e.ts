@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { TalkLeg } from '../../receptionist/src/adapters/voice-runtime/livekit/phone.js';
+import { writeFace } from '../../receptionist/src/assistants/store.js';
 import { defaultCharacterDir } from '../../receptionist/src/character/default.js';
 import { importCharacterFromFolder } from '../../receptionist/src/character/store.js';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
@@ -108,6 +109,8 @@ beforeAll(async () => {
       writeFileSync(join(source, 'character.yaml'), `${yaml}models:\n  - format: vrm\n    path: bust.vrm\n`);
       const imported = importCharacterFromFolder(h.home, SLUG, source, { adapter: 'character.local', source: 'test' });
       if (!imported.ok) throw new Error('the test character did not import');
+      // A new install draws the picture; this test is about the 3D face (PANT-3429).
+      await writeFace(h.home, SLUG, '3d');
     },
   });
   mkdirSync(shots, { recursive: true });

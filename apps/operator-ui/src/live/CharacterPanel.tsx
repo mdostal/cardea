@@ -90,6 +90,7 @@ export function CharacterPanel({
   camera = null,
   pollMs = LIVE_CAMERA_POLL_MS,
   sound,
+  face: only,
 }: {
   slug: string;
   state: string;
@@ -101,6 +102,8 @@ export function CharacterPanel({
   pollMs?: number;
   /** The voice this page is playing, for the mouth of a character with a 3D model. */
   sound?: () => PlayedSound | undefined;
+  /** Draws this face whatever the assistant chose: the character page's own preview of its model. */
+  face?: FaceChoice;
 }) {
   const { client } = useServices();
   const [gallery, setGallery] = useState<Gallery>();
@@ -121,7 +124,7 @@ export function CharacterPanel({
       // Load each distinct frame once for this session, including shared idle fallbacks and 2D layers.
       const ids = new Set(data.states.map((row) => row.image));
       if (data.background && !data.background.startsWith('#')) ids.add(data.background);
-      if (data.layers && chosenFace(data) !== 'picture') {
+      if (data.layers && (only ?? chosenFace(data)) !== 'picture') {
         ids.add(data.layers.body);
         if (data.layers.eyes) for (const id of Object.values(data.layers.eyes)) if (id) ids.add(id);
         if (data.layers.brows) for (const id of Object.values(data.layers.brows)) if (id) ids.add(id);
@@ -136,7 +139,7 @@ export function CharacterPanel({
     // A missing gallery or a disconnected listener must leave the transcript usable.
     load().catch(() => {});
     return () => controller.abort();
-  }, [slug, client]);
+  }, [slug, client, only]);
   if (live) {
     return (
       <div className="character-panel" data-state={state} data-source="camera">
@@ -152,7 +155,7 @@ export function CharacterPanel({
   const colour = background?.startsWith('#') ? background : undefined;
   const backdrop = background && images.get(background);
 
-  const chosen = chosenFace(gallery);
+  const chosen = only ?? chosenFace(gallery);
   const model = chosen === '3d' ? gallery.profile?.models[0] : undefined;
   const moving = model !== undefined && face !== 'failed';
   // The picture never shows the layered art; 2D shows it, and so does a 3D face falling back.

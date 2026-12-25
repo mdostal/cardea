@@ -1,6 +1,7 @@
 // A character's own 3D face, moving in the app (PANT-3421), against the real service and in a real browser: the
 // model comes from the operator listener under the app's own content rules, every state changes the picture, and
-// on Talk by voice the mouth moves with the voice the page plays and rests when it stops.
+// on Talk by voice the mouth moves with the voice the page plays and rests when it stops. The model is drawn on Talk
+// only once 3D is chosen on the character's page (PANT-3429); until then Talk shows the still picture.
 //
 //   npm run build && CARDEA_UI_E2E_CHROMIUM=<chromium> npm run ui:e2e:service -w @cardea/operator-ui
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
@@ -92,7 +93,24 @@ it('draws the character’s own model, changes with the state, and speaks with t
   await page.waitForTimeout(700);
   expect(difference(rest, await picture(canvas))).toBeGreaterThan(0.05);
 
+  // A new install draws every assistant as its picture: Talk shows the still, not the model.
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
+  const resting = page.locator('.talk-rest .character-panel');
+  await resting.getByAltText('Character idle').waitFor();
+  expect(await resting.getAttribute('data-face')).toBe('picture');
+  expect(await resting.locator('canvas').count()).toBe(0);
+
+  // 2D cannot be chosen, for this character has no layered art; 3D can, and Talk then draws the model.
+  await page.goto(`${new URL(phone.operatorUrl).origin}/ui/characters/${SLUG}`);
+  const faces = page.getByRole('region', { name: 'Face' });
+  expect(await faces.getByRole('radio', { name: '2D' }).isDisabled()).toBe(true);
+  await faces.getByText(/unavailable: the character has no layered 2D art/).waitFor();
+  await faces.getByRole('radio', { name: '3D' }).check();
+  await expect.poll(() => faces.getByRole('radio', { name: '3D' }).isChecked()).toBe(true);
+  await page.getByRole('link', { name: 'Talk', exact: true }).click();
+  await page.locator('.talk-rest .character-panel canvas[data-drawn="true"]').waitFor();
+  expect(await page.locator('.talk-rest .character-panel').getAttribute('data-face')).toBe('3d');
+
   await page.getByRole('button', { name: TALK_BY_VOICE }).click();
   await page.getByText(VOICE_LISTENING).waitFor();
   const face = page.locator('.character-panel canvas[data-drawn="true"]');
