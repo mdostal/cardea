@@ -51,6 +51,9 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.capture.start': { slug: 'studio', id: 'meeting-1', notice: 'chat' },
   'meetings.companion': { slug: 'studio', id: 'meeting-1', companion: 'on' },
+  'value.suggestion.confirm': { slug: 'studio', id: 'vs_0123456789abcdef01234567' },
+  'value.suggestion.change': { slug: 'studio', id: 'vs_0123456789abcdef01234567', outcome: 'assistant' },
+  'value.suggestion.drop': { slug: 'studio', id: 'vs_0123456789abcdef01234567' },
   'meetings.contacts.extract': { slug: 'studio', id: 'meeting-1' },
   'meetings.contacts.approve': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
   'meetings.contacts.reject': { slug: 'studio', id: 'meeting-1', contact: 'draft-1' },
@@ -264,6 +267,33 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name === 'meetings.companion')
         return { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true };
+      if (op.name.startsWith('value.suggestion.')) {
+        // A placeholder answer of value.suggestion.confirm/change/drop (PANT-3404).
+        const to = { role: 'studio', assistant: 'ada' };
+        return {
+          suggestion: {
+            id: 'vs_0123456789abcdef01234567',
+            item: 'booking',
+            connection: 'calcom',
+            item_id: 'booking-1',
+            kind: 'buy',
+            score: 40,
+            rating_version: 1,
+            policy_revision: 0,
+            proposed: 'assistant',
+            proposed_to: to,
+            waits: false,
+            state: 'confirmed',
+            assigned: 'assistant',
+            assigned_to: to,
+            rating: null,
+            created_at: '2026-12-25T00:00:00.000Z',
+            answered_at: '2026-12-25T00:01:00.000Z',
+          },
+          in_force: { outcome: 'assistant', assigned_to: to, state: 'confirmed' },
+          meetings: [],
+        };
+      }
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'intake.remove') return { name: 'first-interview', removed: true };
