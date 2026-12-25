@@ -1,7 +1,7 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { POLL_MS, SECRET_NOTE } from '../../src/wizard/SecretHandOff';
+import { KEY_NEXT, POLL_MS, SECRET_NOTE, SecretHandOff } from '../../src/wizard/SecretHandOff';
 import { Wizard } from '../../src/wizard/Wizard';
 import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
@@ -20,6 +20,13 @@ async function toConnect(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('UI.77 secret hand-off', () => {
+  it('says the page after setup takes a new receptionist’s key, and names no terminal', () => {
+    const field = { name: 'numbers.plivo.AUTH_ID', label: 'Plivo Auth ID', kind: 'secret', required: true } as const;
+    const held = { field: field.name, present: false, after_apply: true, command: COMMAND };
+    const { container } = render(<SecretHandOff field={field} held={held} refresh={() => undefined} />);
+    expect(container.textContent).toBe(`Plivo Auth ID${KEY_NEXT}`);
+  });
+
   it('secrets go to the terminal', async () => {
     // Only the poll's interval is faked; promises and the test's own waits run as usual.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
