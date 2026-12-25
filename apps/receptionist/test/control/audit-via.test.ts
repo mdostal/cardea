@@ -113,6 +113,7 @@ function suggestionAnswer(state: string, assigned: 'assistant' | null) {
       proposed: 'assistant',
       proposed_to: { role: 'studio', assistant: 'ada' },
       waits: false,
+      told: false,
       state,
       assigned,
       assigned_to: to,
@@ -1755,6 +1756,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'value.suggestion.drop': {
     input: { slug: 'studio', id: SUGGESTION_ID },
     output: suggestionAnswer('dropped', null),
+  },
+  'value.autonomy.set': {
+    input: { slug: 'studio', kind: 'buy', level: 'suggest' },
+    output: { kind: 'buy', from: 'assistant_calls', to: 'suggest', changed: true, next: 'cardea value autonomy studio' },
   },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
