@@ -2,7 +2,7 @@ id: s11-one-model-question
 epic: cardea-s11-install-and-launch
 title: One question about the AI model, with its price
 ticket: PANT-3459
-status: in_review
+status: done
 proof:
 - apps/receptionist/test/wizard/one-model-question.test.ts
 - apps/receptionist/test/wizard/plan.test.ts
