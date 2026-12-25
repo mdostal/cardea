@@ -35,6 +35,7 @@ import type { OperatorAddressService } from '../operator-address/service.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
+import type { RestateResult } from '../share/restate.js';
 import type { SetupChats } from '../setup-chat/service.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
@@ -617,6 +618,12 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /**
+   * The lessons one receptionist could share for "improve for others" (s23-setting-and-approval), skipping the
+   * versions and calls in `skip`. Absent in the running process, where `share.prepare` restates with `callJudge`;
+   * a test passes its own.
+   */
+  shareLessons?(home: HomePath, slug: Slug, skip: ReadonlySet<string>): Promise<RestateResult>;
   /**
    * The improvement loop's drafter, replays and adversarial run for one scored call (PANT-3316): the judge model
    * and try-it hosts over copies of the settings. The caller closes it. Absent in a stub.

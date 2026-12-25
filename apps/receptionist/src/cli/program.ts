@@ -46,6 +46,7 @@ import { registerCommands as registerTry } from './commands/try.js';
 import { registerCommands as registerUi } from './commands/ui.js';
 import { registerCommands as registerUpdate } from './commands/update.js';
 import { registerCommands as registerUsage } from './commands/usage.js';
+import { registerCommands as registerShare } from './commands/share.js';
 import { registerCommands as registerValue } from './commands/value.js';
 import { registerCommands as registerWhere } from './commands/where.js';
 import { registerCommands as registerWizard } from './commands/wizard.js';
@@ -79,6 +80,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerReplies(program);
   registerQuarantine(program);
   registerValue(program);
+  registerShare(program);
   registerDispatch(program);
   registerStart(program);
   registerMcp(program);

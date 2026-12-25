@@ -178,6 +178,11 @@ export interface CommandSpec {
   /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
   exitCode?(output: unknown): number;
   /**
+   * The text printed for a successful call without `--json`, in place of the usual table, for an output whose text
+   * a person reads line by line (`cardea share list` shows each file byte for byte). Escape each line with `inert`.
+   */
+  print?(output: unknown): string;
+  /**
    * Runs at the terminal after a successful call, with what was asked and answered: the setup wizard offers to try
    * the new receptionist (PANT-3007). `reviewed` is true when a person answered the wizard and confirmed its review.
    */
@@ -370,7 +375,11 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         last = output;
         const printable =
           opts.json === true && spec.envelopeJson ? buildUntrustedEnvelope(operation.output, output) : output;
-        runtime.stdout(formatOutput(printable, { json: opts.json === true, untrusted }));
+        runtime.stdout(
+          opts.json !== true && spec.print !== undefined
+            ? spec.print(output)
+            : formatOutput(printable, { json: opts.json === true, untrusted }),
+        );
         const code = spec.exitCode?.(output) ?? 0;
         if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;

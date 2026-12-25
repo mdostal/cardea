@@ -9,6 +9,7 @@ import { SETUP_GUIDE_OPERATIONS } from './ops/setup-guide.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
 import { TRUST_OPERATIONS } from './ops/trust.js';
 import { VALUE_OPERATIONS } from './ops/value.js';
+import { SHARE_OPERATIONS } from './ops/share.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
 // CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
 
@@ -282,6 +283,7 @@ export const ALL_OPERATIONS = [
   ...THREADS_OPERATIONS,
   ...QUARANTINE_OPERATIONS,
   ...VALUE_OPERATIONS,
+  ...SHARE_OPERATIONS,
   ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
   dmConfigure,

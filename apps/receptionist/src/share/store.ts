@@ -122,7 +122,7 @@ export async function setShareOn(
   by: { at: number; via: string; approvalId?: string },
 ): Promise<{ changed: boolean; deleted: number }> {
   return store.transaction(async (tx) => {
-    const before = await readShareOn(store);
+    const before = await readShareOn(tx);
     await tx.run(
       `insert into share_config (id, improve_for_others, changed_at, approval_id) values (1, ?, ?, ?)
         on conflict (id) do update set improve_for_others = excluded.improve_for_others,
