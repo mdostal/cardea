@@ -1,7 +1,8 @@
 id: s21-fix-booking-blocker
 epic: cardea-s21-guided-setup-calls
 title: 'The operator sees what blocks a time and may book over it'
-status: pending
+status: done
+ticket: PANT-3489
 complexity: medium
 methodology: bdd
 depends_on: []

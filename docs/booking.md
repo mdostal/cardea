@@ -93,11 +93,21 @@ You can create a meeting yourself and have the calendar send the invitations: fr
 ```sh
 cardea booking create <slug> --title "Project kickoff" --start 2026-12-18T14:00:00Z \
   --attendee "Alex Example <alex@example.com>" --attendee "Sam Example <sam@example.com>" \
-  [--end <time>] [--event-type <id>] [--note <text>] [--meeting-link yes|no]
+  [--end <time>] [--event-type <id>] [--note <text>] [--meeting-link yes|no] [--over-busy]
+cardea booking approve <slug> <id> [--email <address>] [--over-busy]
 cardea booking reschedule <slug> <id> --start <time> [--end <time>]
 ```
 
 The meeting is held for your approval, like a caller's request, unless `booking.create_mode` is `book`. Over MCP it is always held, whatever the setting. Held meetings show the title, the attendees and whether invitations go out; approve them as any other request. A video meeting link is added when `--meeting-link` says so, otherwise when `booking.meet_link` is on.
+
+### When the time is busy
+
+When the time you ask for is busy, the reply says what blocks it under `busy`, and the meeting stays held (state `requested`) instead of being booked:
+
+- **Google** (secondary calendar): each event in the way, with its start and end, whether it is all-day or out of office, and its title. Book over it with `--over-busy` on `booking create` or `booking approve` (`over_busy` on the operator API). Only the receptionist's own booking calendar is read and booked over, never the main calendar, and what counts as busy is what Google's free/busy says.
+- **Cal.com** and **Calendly**: the provider's own reason for refusing the time, under `busy.provider_reason`. They decide what is free themselves, so nothing books over it there: choose another time.
+
+Over MCP, `over_busy` only holds the meeting and shows what blocks it; approving it over the busy time needs you at the terminal or the operator API (MCP's `booking.approve` refuses `over_busy`). A caller is never told what blocks a time and never books over it: their time is simply taken and other times are offered. Event titles and the provider's words come from outside, so the API and MCP return them only under `untrusted`.
 
 What each calendar does:
 

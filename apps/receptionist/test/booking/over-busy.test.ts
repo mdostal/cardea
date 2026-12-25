@@ -54,7 +54,7 @@ const home = '/nonexistent-home' as never;
 describe('S21-03 booking over a busy time', () => {
   const closers: Array<() => Promise<void>> = [];
   afterEach(async () => {
-    while (closers.length > 0) await closers.pop()!();
+    for (const close of closers.splice(0).reverse()) await close();
   });
 
   /** One receptionist in `booking.create_mode` book, on a fake Google calendar with the out-of-office day. */
