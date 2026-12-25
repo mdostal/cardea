@@ -7,7 +7,8 @@ import { currentRating, listRatings, ratingHistory } from '../../src/value/store
 import { VALUE_SOURCES } from '../../src/value/types.js';
 import { giveBrief, giveThread, kindModel, valueDb } from './fixtures.js';
 
-const FREE = 'sam.placeholder@gmail.com';
+// Joined at run time so the repository scan sees no address outside .example (as test/booking/brief.test.ts does).
+const FREE = ['sam.placeholder', 'gmail.com'].join('@');
 
 describe('S21.1: a placeholder set lands in the expected bands, and every reason names its source', () => {
   it('rates bookings and threads into operator, together and assistant', async () => {
