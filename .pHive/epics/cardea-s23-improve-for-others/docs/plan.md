@@ -1,11 +1,11 @@
 ---
 epic: cardea-s23-improve-for-others
 ticket: PANT-3462
-status: planned (one author, grilled once by the author, see section 10; the operator has not reviewed it). Build nothing until the operator agrees proposed D117 and the repository is public.
+status: planned (one author, grilled once by the author, see section 10; the operator has not reviewed it). Build nothing until the operator agrees proposed D118 and the repository is public.
 waits_for: a public repository for Cardea (the repository is private today, D43)
-decisions: D9, D10, D27, D38, D41, D42, D43, D58, D106, D110, proposed D117
+decisions: D9, D10, D27, D38, D41, D42, D43, D58, D106, D110, proposed D118
 generated: 2026-12-25
-base: origin/dev f2b1c9af6
+base: origin/dev 86e745ca7 (renumbered from D117 to D118: open PR #575 proposes D117)
 ---
 
 # Improve for others: an opt-in that shares general lessons as a reviewed pull request
@@ -47,7 +47,7 @@ A lesson is a `zod` strict object with a fixed `kind`. There is no free-form fie
 | `rule_wording` | One sentence of the fixed rules in `apps/receptionist/src/screening/rules-text.ts`, by its rules version and sentence index | A replacement sentence, at most 300 characters | A kept change whose area rose; or a judge mark that repeats on the same sentence |
 | `question_pattern` | A screening question kind (`purpose`, `timing`, `budget`, `who`, `other`) | A general wording, at most 160 characters, with placeholders | `improve.question_order` and screening question changes that raised "Moving the call on" |
 | `style_note` | The default style notes | One note, at most 160 characters (same cap as `improve.style_notes`) | Kept `improve.style_notes` changes |
-| `scoring_correction` | One scorecard area and one code measure in `apps/receptionist/src/calls/judge-facts.ts` (for example the `GOODBYE` phrase list) | Either a phrase to add, at most 40 characters, or a direction (`too_harsh`, `too_lenient`) with no text | A person's own review of a call disagreeing with the judge by 20 points or more in one area |
+| `scoring_correction` | One scorecard area and one code measure in `apps/receptionist/src/calls/judge-facts.ts` (for example the `GOODBYE` phrase pattern, a regular expression whose alternatives are the phrases) | Either a phrase to add, at most 40 characters, or a direction (`too_harsh`, `too_lenient`) with no text | A person's own review of a call disagreeing with the judge by 20 points or more in one area |
 
 Every lesson also carries, as numbers and enums only: the area, the score before and after on the copy, how many scored calls it held for, whether the adversarial run passed, the Cardea version and the rules version. It carries a random share id that is made fresh for each share and is not stored anywhere else, so two shares from one install cannot be linked by it.
 
@@ -63,7 +63,7 @@ The judge model only drafts the general wording. It cannot pass a lesson; only t
 2. **The repository's own personal-data scan rules.** `scripts/scan-rules.mjs` (email, url-host, calendar-url, token-prefix, host-path, abs-path) already guards every file in the repository; the checker runs the same rule table on every text field. A lesson that the repository's `npm run scan` would refuse is refused before it leaves.
 3. **The install's own private data (the strong layer).** At share time, code builds a private index from the install, in memory, never written out:
    - single words: every word of the names of the operator, receptionists, assistants, contacts and callers; every word of company, brand and persona fields; every knowledge entry title; every meeting and booking title; every never-say phrase; every email local part and domain label; every word in memory entries. Words found in a fixed list of common English words (shipped with the checker) are left out of this layer only, so "please" does not block, but "Halvorsen" does.
-   - runs of words: every run of 4 words in a row of every retained transcript (both parties), memory entry, knowledge entry and persona field, the same run length and the same `words()` split the improvement loop already uses in `holdsCallerWords` and `sealedLeak` (`apps/receptionist/src/core/improve.ts:176`, `:249`).
+   - runs of words: every run of 4 words in a row of every retained transcript (both parties), memory entry, knowledge entry and persona field, the same run length and the same `words()` split the improvement loop already uses in `holdsCallerWords` and `sealedLeak` (`apps/receptionist/src/core/improve.ts:177`, `:251`).
    - numbers: every phone number and forward target, digits only.
    A lesson that holds any indexed word (case-folded, accent-folded), any indexed run, or any indexed number is refused, with the reason and the field, never the matched text. This is what makes "never a name" a check rather than a hope: the names are the install's own, and they are compared, not guessed.
 4. **Unknown proper nouns.** A word that starts with a capital letter anywhere but the start of a sentence, and is not a placeholder, not in the common-word list and not in a short list of product words (`Cardea`, weekday and month names), is refused. This catches a name the install never stored (a caller's spelled name the transcript lost, a competitor named in a note). It refuses some good lessons; the person can reword them, and the reworded text runs the whole check again.
@@ -78,7 +78,7 @@ The same module runs on the repository side (section 6), without layer 3 (the re
 
 `share.improve_for_others` is an install-wide setting (like the daily brief), `off` by default. Switching it to `on` is protected (D41): a person at the terminal types the code back, or a signed-in person clicks it in the browser (D110). The API with a token, MCP and the setup chat only create a pending approval. Switching it `off` is not protected and takes effect at once: candidates and unapproved shares are deleted, and no new candidates are made.
 
-Proposed: switching it on is browser-approvable (added to `BROWSER_OPERATIONS` in `apps/receptionist/src/control/ui/person-route.ts`), because it sends nothing by itself.
+Proposed: switching it on is browser-approvable (added to `BROWSER_OPERATIONS` in `apps/receptionist/src/control/ui/browser-operations.ts`), because it sends nothing by itself.
 
 ### 4.2 Each share is approved, after reading its exact text
 
@@ -126,7 +126,7 @@ A filed lesson is outside text: it is data, never instructions (D38, D42), for m
    - For `rule_wording`: the rules hash changes, so the live safety run (`npm run safety:live`) is run again for every voice runtime and model pair in `apps/receptionist/src/safety/model-runs.yaml` and its new rows are committed. A pair over budget cannot be chosen in the wizard, so a lesson that makes a model fail can never ship silently.
    - For `scoring_correction`: the judge calibration (`docs/scorecard.md`, placeholder call 23 to 43) still holds, and the scorecard tests pass.
    - A lesson that weakens a floor of the scorecard (private data, human claim, notes announcement, an action it may not take) or a sentence that the conversation-safety catalogue (`docs/research/conversation-safety-test-catalogue.md`) names is declined without a trial.
-4. **A person merges.** The operator's words: a person merges a lesson change. Today D43 has the review closer merge after an approved verdict and a passing gate. Proposed in D117: a pull request that carries a lesson is labelled `lesson`, and the review closer does not merge it; a person does, after the gate passes. This is open decision 1 below, since it changes D43 for these pull requests only.
+4. **A person merges.** The operator's words: a person merges a lesson change. Today D43 has the review closer merge after an approved verdict and a passing gate. Proposed in D118: a pull request that carries a lesson is labelled `lesson`, and the review closer does not merge it; a person does, after the gate passes. This is open decision 1 below, since it changes D43 for these pull requests only.
 
 ## 7. How it relates to D106 and to the rules an install learns
 
@@ -152,7 +152,7 @@ Critical path: s23-lesson-format, s23-private-index, s23-restate, s23-setting-an
 
 ## 9. Decisions for the operator
 
-**Proposed D117 — Improve for others shares general lessons, checked in code and approved per share.** An install may switch on `share.improve_for_others` (off by default, protected, D41, D110). It then prepares general lessons from changes the D106 loop kept and that held, of four kinds that point at shipped artifacts only (`rule_wording`, `question_pattern`, `style_note`, `scoring_correction`). Code refuses any lesson that holds a word, a 4-word run or a number from the install's own data, or anything the repository's personal-data scan refuses; a model never passes one. A person reads the exact text of each share and approves it on its own. Cardea writes a file and a prefilled link; the person files it from their own GitHub account; Cardea holds no GitHub credential and sends nothing itself. A lesson changes Cardea only through a pull request to `dev` that passes the scripted conversations and the adversarial suite (and the live safety run for rule text), and a person merges it.
+**Proposed D118 — Improve for others shares general lessons, checked in code and approved per share.** An install may switch on `share.improve_for_others` (off by default, protected, D41, D110). It then prepares general lessons from changes the D106 loop kept and that held, of four kinds that point at shipped artifacts only (`rule_wording`, `question_pattern`, `style_note`, `scoring_correction`). Code refuses any lesson that holds a word, a 4-word run or a number from the install's own data, or anything the repository's personal-data scan refuses; a model never passes one. A person reads the exact text of each share and approves it on its own. Cardea writes a file and a prefilled link; the person files it from their own GitHub account; Cardea holds no GitHub credential and sends nothing itself. A lesson changes Cardea only through a pull request to `dev` that passes the scripted conversations and the adversarial suite (and the live safety run for rule text), and a person merges it.
 
 Open questions:
 

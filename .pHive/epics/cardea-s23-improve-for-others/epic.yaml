@@ -7,14 +7,14 @@ methodology: bdd
 depends_on_epic:
 - cardea-s16-conversation-and-intake
 starts_when:
-- 'the operator agrees proposed D117 and answers decisions 1 to 4 of docs/plan.md section 9'
+- 'the operator agrees proposed D118 and answers decisions 1 to 4 of docs/plan.md section 9'
 - 'for s23-repo-intake only: the Cardea repository is public (decision 5)'
 version_bump: minor
 sidecar_retention: commit-docs-only
 git_flow:
   base_branch: dev
   branch_strategy: per-story
-decisions: [D9, D10, D27, D38, D41, D42, D43, D58, D106, D110, D117-proposed]
+decisions: [D9, D10, D27, D38, D41, D42, D43, D58, D106, D110, D118-proposed]
 done_when: >-
   On a test home seeded with private data in every place an install keeps it, a person switches improve for others on,
   approves one share after reading its exact bytes, and gets a lesson file and a prefilled issue link; the file holds
