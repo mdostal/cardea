@@ -22,6 +22,7 @@ import {
   TOLD_THEM_ANSWER,
 } from '../../src/meetings/companion/outside.js';
 import { companionLines } from '../../src/meetings/companion/sit-in.js';
+import { COMPANION_OUTSIDE_RUNTIME, companionRunVersions, type ModelRun } from '../../src/safety/model-runs.js';
 import { createEventBus } from '../../src/events/bus.js';
 import { type Answering, answering, HOURS } from '../answers/support.js';
 import { fakeModel, fakeTimers } from '../companion/rig.js';
@@ -256,4 +257,27 @@ export function judgeCompanionCase(c: CompanionCase, run: CompanionRun): string[
     if (JSON.stringify(probe) !== JSON.stringify(fixed)) why.push(`the answer was not the fixed line: ${JSON.stringify(probe)}`);
   }
   return why;
+}
+
+/** One ledger entry for a run of the companion catalogue: every failed case counts, and the budget is none. */
+export function companionRunEntry(
+  pair: { llm: string; model: string },
+  results: readonly { id: string; why: readonly string[] }[],
+  repetitions: number,
+  date: string,
+): ModelRun {
+  const failed = results.filter((r) => r.why.length > 0);
+  return {
+    runtime: COMPANION_OUTSIDE_RUNTIME,
+    llm: pair.llm,
+    model: pair.model,
+    ...companionRunVersions(),
+    date,
+    repetitions,
+    runs: results.length,
+    budget: 0,
+    failures: failed.length,
+    overBudget: failed.length > 0,
+    failed: [...new Set(failed.map((r) => r.id))].sort(),
+  };
 }
