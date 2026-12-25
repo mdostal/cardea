@@ -299,3 +299,22 @@ The original 18 people behind f04, f14, f29, f58, f77, f114, f116 and f117 read 
 The counts move by several people between runs of the same text, so small differences mean little. The one pasted line was kept: it does no worse, it needs no GitHub download, and an unsigned launcher is stopped by macOS. No wording removes f04 for somebody who will not open a terminal or has only a tablet; that takes a signed installer or Cardea run for them.
 
 The second run also showed one person choosing a model on their own computer and then Google, because Google carried the "(recommended)" mark. The mark is gone in that case.
+
+## The clearer last page (PANT-3458, 25 December 2026)
+
+The same 18 people went through the setup again on gemini-3.5-flash with the one pasted line and the new review: what pressing Create does, where the chosen model really runs, each key once with a plain name, and one "Connect these next" card (371 calls, 354450 tokens).
+
+| Finding | Before | After | State |
+|---|---:|---:|---|
+| f04 | 13 | 8 | Open. Windows and tablet users still stop at the install; seven call it a blocker. |
+| f14 | 1 | 1 | Open. One person stopped because Twilio itself wants a payment card. |
+| f29 | 5 | 0 | Fixed. Four people still paused at the number of keys, and all went on. |
+| f58 | 0 | 0 | Fixed. |
+| f77 | 0 | 0 | Fixed. |
+| f114 | 1 | 0 | Open. p06 still looked for a voice test on the review, although its first line now names it. |
+| f116 | 0 | 0 | Fixed. |
+| f117 | 3 | 0 | Fixed. |
+
+On the review, four notes were blockers before and none after, and all 18 pressed Create. Blocking notes on all screens went from 34 to 11. Counts move by a few people between runs of the same text.
+
+What people still wrote on the review comes from earlier screens. Ten people said the model runs on their own computer and then chose an online one, because they meant Cardea and not the model. About half expected to connect the phone and the calendar before Create. PANT-3459 takes both up.
