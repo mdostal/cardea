@@ -52,7 +52,7 @@ import {
   withShareStore,
 } from '../../share/store.js';
 import type { Slug } from '../../store/slug.js';
-import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
+import { ForbiddenOperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
@@ -206,7 +206,7 @@ export const shareSetOperation: Operation<typeof setInput, typeof setOutput> = {
     // Over the API and MCP switching on never reaches here without an approval (the gate stores it); this is the
     // second wall. At the CLI a person confirmed it in an interactive terminal.
     if (on && ctx.approvalId === undefined && ctx.via !== 'cli')
-      throw new OperationError('Switching improve for others on needs a person to approve it; nothing changed.');
+      throw new RefusedOperationError('Switching improve for others on needs a person to approve it; nothing changed.');
     const result = await withShareStore(ctx.home, (store) =>
       setShareOn(store, on, {
         at: at(),
@@ -236,7 +236,7 @@ const prepareOutput = z.strictObject({
 async function lessonsOf(ctx: OperationContext, slug: Slug, skip: ReadonlySet<string>): Promise<RestateResult> {
   if (ctx.services.shareLessons !== undefined) return ctx.services.shareLessons(ctx.home, slug, skip);
   if (ctx.services.callJudge === undefined)
-    throw new OperationError('Preparing shares is not available in this process.');
+    throw new RefusedOperationError('Preparing shares is not available in this process.');
   let judge: CallJudge | undefined;
   try {
     judge = await ctx.services.callJudge(ctx.home, slug);
@@ -262,7 +262,9 @@ export const sharePrepareOperation: Operation<typeof prepareInput, typeof prepar
     requireInstallAuthority(ctx, 'share.prepare');
     const skip = await withShareStore(ctx.home, async (store) => {
       if (!(await readShareOn(store)))
-        throw new OperationError('Improve for others is off; nothing was prepared. Run cardea share set on first.');
+        throw new RefusedOperationError(
+          'Improve for others is off; nothing was prepared. Run cardea share set on first.',
+        );
       return usedSources(store);
     });
     const restated = await lessonsOf(ctx, slug, skip);
@@ -358,11 +360,11 @@ export const shareApproveOperation: Operation<typeof approveInput, typeof approv
     async preview(ctx, { id, hash }) {
       const share = await withShareStore(ctx.home, (store) => readShare(store, id));
       if (share === undefined || share.body === null)
-        throw new OperationError('There is no such share; run cardea share list.');
+        throw new RefusedOperationError('There is no such share; run cardea share list.');
       if (share.state !== 'waiting')
-        throw new OperationError(`Share ${id} is ${share.state}, not waiting; nothing changed.`);
+        throw new RefusedOperationError(`Share ${id} is ${share.state}, not waiting; nothing changed.`);
       if (hash !== undefined && share.hash !== hash)
-        throw new OperationError(
+        throw new RefusedOperationError(
           `Share ${id} changed since that hash was shown; read it again with cardea share list.`,
         );
       return [SHARE_NOTICE, '', share.body.trimEnd(), '', `hash ${share.hash}`, `kinds ${share.kinds.join(', ')}`].join(
@@ -373,7 +375,7 @@ export const shareApproveOperation: Operation<typeof approveInput, typeof approv
   async handler(ctx, { id, hash }) {
     requireInstallAuthority(ctx, SHARE_APPROVE);
     if (ctx.approvalId === undefined && ctx.via !== 'cli')
-      throw new OperationError('Approving a share needs a person to approve it; nothing changed.');
+      throw new RefusedOperationError('Approving a share needs a person to approve it; nothing changed.');
     const result = await withShareStore(ctx.home, async (store) => {
       const share = await readShare(store, id);
       const wanted = hash ?? (ctx.approvalId === undefined ? share?.hash : undefined);
@@ -393,7 +395,7 @@ export const shareApproveOperation: Operation<typeof approveInput, typeof approv
     if (result === undefined) {
       const message = `Share ${id} is no longer waiting with the hash that was shown; nothing changed. Read it again with cardea share list.`;
       if (ctx.approvalId !== undefined) throw new RejectedApprovalError('stale', message);
-      throw new OperationError(message);
+      throw new RefusedOperationError(message);
     }
     return { id, state: 'approved', hash: result, next: `cardea share export ${id}` };
   },
@@ -431,16 +433,18 @@ export const shareEditOperation: Operation<typeof editInput, typeof editOutput> 
     requireInstallAuthority(ctx, 'share.edit');
     const share = await withShareStore(ctx.home, (store) => readShare(store, id));
     if (share === undefined || share.body === null)
-      throw new OperationError('There is no such share, or it was dropped; run cardea share list.');
+      throw new RefusedOperationError('There is no such share, or it was dropped; run cardea share list.');
     const parsed = parseLessonFileText(share.body);
-    if (!parsed.ok) throw new OperationError(`Share ${id} cannot be read back; drop it with cardea share drop ${id}.`);
+    if (!parsed.ok)
+      throw new RefusedOperationError(`Share ${id} cannot be read back; drop it with cardea share drop ${id}.`);
     const lessons = [...parsed.file.lessons];
     const old = lessons[lesson - 1];
-    if (old === undefined) throw new OperationError(`Share ${id} has ${lessons.length} lesson(s); pick one of them.`);
+    if (old === undefined)
+      throw new RefusedOperationError(`Share ${id} has ${lessons.length} lesson(s); pick one of them.`);
     lessons[lesson - 1] = (old.kind === 'scoring_correction' ? { ...old, phrase: text } : { ...old, text }) as Lesson;
     const checked = checkShareFile({ format: LESSON_FORMAT, share_id: id, lessons }, await checkContext(ctx));
     if (!checked.ok)
-      throw new OperationError(
+      throw new RefusedOperationError(
         `The edit was refused; nothing changed. ${checked.refused.map(refusalLine).join('; ')}. Reword it and try again.`,
       );
     const body = lessonFileText(checked.file);
@@ -476,7 +480,7 @@ export const shareDropOperation: Operation<typeof dropInput, typeof dropOutput> 
     requireInstallAuthority(ctx, 'share.drop');
     await withShareStore(ctx.home, async (store) => {
       const share = await readShare(store, id);
-      if (share === undefined) throw new OperationError('There is no such share; run cardea share list.');
+      if (share === undefined) throw new RefusedOperationError('There is no such share; run cardea share list.');
       if (share.state !== 'dropped') await dropShare(store, id, { at: at(), via: surfaceOf(ctx) });
     });
     return { id, state: 'dropped', next: 'cardea share list' };

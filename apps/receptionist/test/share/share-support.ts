@@ -82,7 +82,9 @@ export async function shareHome() {
   /** Calls one operation over MCP; the parsed envelope and whether it was an error. */
   const tool = async (name: string, input: object) => {
     const res = await mcp.callTool(name, input);
-    return { isError: res.isError === true, body: JSON.parse(res.content[0]?.text ?? '{}') as Record<string, any> };
+    // A result is the envelope after the line saying `untrusted` holds quoted data.
+    const text = res.content[0]?.text ?? '{}';
+    return { isError: res.isError === true, body: JSON.parse(text.slice(text.indexOf('{'))) as Record<string, any> };
   };
   /** `cardea <argv> --json` at the CLI, as a script with --yes when asked. */
   const cli = async (argv: string[], opts: Parameters<typeof h.run>[1] = {}) => {
