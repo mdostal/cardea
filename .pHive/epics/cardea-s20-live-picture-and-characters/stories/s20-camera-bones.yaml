@@ -1,0 +1,14 @@
+id: s20-camera-bones
+epic: cardea-s20-live-picture-and-characters
+title: "A rigged head looks around and talks on the meeting camera"
+status: done
+ticket: PANT-3431
+proof:
+- apps/receptionist/test/character/live-face-bones.test.ts
+- apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts
+description: |
+  Use the character's eye joints for missing gaze shapes and turn the head about its
+  own pivot, carrying the eyes and jaw while leaving unbound parts still.
+acceptance_criteria:
+- "A model without authored shapes looks around, opens its jaw and turns its head on the meeting camera."
+- "The camera keeps its 15 fps frame budget."
