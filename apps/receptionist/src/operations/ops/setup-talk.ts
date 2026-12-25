@@ -8,6 +8,7 @@
 // `intake.apply`, which a person approves (D41, D110). Nothing the person says reaches this file.
 import { z } from 'zod';
 import { extendUiSession } from '../../home/token.js';
+import { markSetupHelper } from '../../intake/follow-up.js';
 import { SETUP_HELPER_BRAND, SETUP_HELPER_SLUG, SETUP_INTERVIEW } from '../../setup-chat/helper.js';
 import { modelAnswers } from '../../setup-chat/model.js';
 import { parseSlug } from '../../store/slug.js';
@@ -62,6 +63,8 @@ async function helper(ctx: OperationContext): Promise<boolean | undefined> {
   });
   const made = await ctx.services.createReceptionist(ctx.home, { ...base, keysLater: true });
   if (!made.ok) throw new OperationError(made.reason);
+  const helperSlug = parseSlug(SETUP_HELPER_SLUG);
+  if (helperSlug.ok) markSetupHelper(ctx.home, helperSlug.slug);
   return true;
 }
 

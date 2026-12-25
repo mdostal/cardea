@@ -350,7 +350,7 @@ function memoryText(label: string, value: unknown): string | undefined {
 }
 
 /** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, within the budget. */
-function hookParts(given: unknown): ContentPart[] {
+export function hookParts(given: unknown): ContentPart[] {
   if (!Array.isArray(given)) return [];
   const kept: ContentPart[] = [];
   let left = CONTEXT_HOOK_MAX_CHARS;

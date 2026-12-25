@@ -1453,6 +1453,29 @@ export interface Operations {
     input: { slug: string; item: 'booking' | 'thread'; id: string; connection?: string; history?: boolean };
     output: { rating: ValueRatingRow; history: ValueRatingRow[] };
   };
+  'value.feedback.mark': {
+    input: { slug: string; item: 'booking' | 'thread'; id: string; connection?: string; worth_it: boolean };
+    output: {
+      worth_it: boolean;
+      outcome: 'operator' | 'together' | 'assistant' | 'decline_hold';
+      score: number;
+      kind: ValueRatingRow['kind'];
+      marked_at: string;
+      /** A value policy change the marks propose, waiting for a person; null when no pattern holds yet. */
+      proposal: {
+        changes: Array<{
+          kind: string;
+          direction: 'lower' | 'raise';
+          operator_from: number;
+          marks: number;
+          rule: string;
+        }>;
+        replay_moved: number;
+        pending_approval: { id: string; summary: string; expires_at: string };
+      } | null;
+      note: string | null;
+    };
+  };
   'booking.list': {
     input: { slug: string; limit?: number };
     /** `cannot_book`: why it cannot book although a booking calendar is connected, or null (PANT-3418). */

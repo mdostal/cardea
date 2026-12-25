@@ -62,10 +62,12 @@ const memoryTexts = (parts: readonly ContentPart[]): string[] =>
   parts.flatMap((part) => (part.origin === 'memory' && part.type === 'text' ? [part.text] : []));
 
 /** A `full` receptionist with answering on and the opening hours as its one public entry. */
-export async function answering(audience: 'guests' | 'operator_only' = 'guests'): Promise<Answering> {
+export async function answering(
+  audience: 'guests' | 'operator_only' = 'guests',
+  config: ScreeningSetup = baseConfig(),
+): Promise<Answering> {
   const knowledge = await knowledgeOf();
   const { store } = knowledge;
-  const config = baseConfig();
   const provider = createAnswersProvider({
     publicKnowledge: publicKnowledgeFor(store),
     levelSearch: levelSearchFor(store, audience),

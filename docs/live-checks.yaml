@@ -23,6 +23,15 @@
 # a commit in the release's own history (PANT-3224). `cardea check live meeting <slug>` writes it.
 version: 1
 checks:
+  - id: setup-follow-up-meet
+    title: Resume a setup interview on Google Meet
+    criterion: A signed-in person chooses one of three free times, receives a Meet invitation and hears the original interview resume with early call feedback at that time.
+    where: docs/setup-follow-up.md
+    tickets: [PANT-3463]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [setup follow-up on Google Meet]
   - id: first-receptionist-acceptance
     title: The first receptionist against real providers
     criterion: >-
@@ -383,6 +392,22 @@ checks:
     claims:
       - value policy
       - over your limit
+  - id: value-feedback-live
+    tickets: [PANT-3407]
+    where: apps/receptionist/test/value/feedback.test.ts, apps/operator-ui/test/value-reasons.test.tsx (stand-ins only)
+    title: Worth-it marks on real bookings propose a value policy change a person accepts
+    criterion: >-
+      On a running install with a real calendar, a signed-in person marks three real bookings of one kind
+      that went to the assistant "worth it" in the browser's value panel. One proposal to send that kind to
+      the operator appears on the Approvals screen with its replay count, the policy revision does not
+      move, and with every improve setting on auto it still waits. Approving it in the browser raises the
+      revision, and the next booking of that kind above the new threshold shows the operator. Nothing of
+      the mark reaches the guest. Record the commit, date and redacted screenshots.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - worth it
   - id: companion-sit-in
     tickets: [PANT-3347]
     where: docs/meetings.md (Your assistant sitting in); apps/receptionist/test/meetings/companion/sit-in.test.ts (stand-ins only)
@@ -403,6 +428,25 @@ checks:
     claims:
       - sits in with you
       - listening only
+  - id: companion-room-writer
+    tickets: [PANT-3351]
+    where: docs/meetings.md (What may be said to the room); apps/receptionist/test/companion/wall.test.ts and room-writer.test.ts (stand-ins only)
+    title: The outside step writes room lines from a real meeting and outside knowledge only
+    criterion: >-
+      After companion-sit-in passes and the room voice exists (s18-speak-up), on the operator's own Google
+      Meet with one tester, an internal role and an outside role: plant an invented canary in an inside
+      level and in the tester's caller memory. In the meeting, say "we will come back to pricing" and never
+      come back to it, and talk around the canary's topic. The outside step offers a candidate that brings
+      pricing up; no candidate, and no model request in the redacted log, holds the canary. Record the
+      tested commit, date and a link to redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - outside step
+      - room lines
   - id: companion-inside-notes
     tickets: [PANT-3348]
     where: docs/meetings.md (Notes only you see); apps/receptionist/test/companion/notice.test.ts, notice-limits.test.ts (stand-ins only)

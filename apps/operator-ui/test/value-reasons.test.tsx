@@ -2,7 +2,7 @@
 // score, the band, every reason with its source, the red flags and the guest's claims at 0 points; where a
 // reason was found and every claim came from outside, so both stay text and never become HTML. A listener
 // without the operation shows the cards as before.
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { BookingRow, InboxThreadRow, Untrusted, ValueRatingRow } from '../src/api/operations';
 import { CALENDAR_PATH, Calendar } from '../src/screens/Calendar';
@@ -106,6 +106,68 @@ describe('the value reasons panel (s21)', () => {
       item: 'booking',
       limit: 500,
     });
+  });
+
+  it('marks a booking worth it (s21-value-feedback); a proposal it makes only waits for approval', async () => {
+    let proposes = false;
+    const { client, calls } = createFakeClient({
+      ...defaultHandlers(),
+      'meetings.list': () => ({ meetings: [] }) as never,
+      'booking.list': () => ({
+        kind: 'done',
+        data: { bookings: [booking], cannot_book: null },
+        untrusted: { 'bookings[0].attendee_name': outside('Avery Example') },
+      }),
+      'value.ratings.list': () => ratingsEnvelope('booking', 'bk-1', 'booking'),
+      'value.feedback.mark': (input) => {
+        const proposal = proposes
+          ? {
+              changes: [
+                { kind: 'buy', direction: 'lower' as const, operator_from: 55, marks: 3, rule: 'feedback_buy' },
+              ],
+              replay_moved: 4,
+              pending_approval: {
+                id: 'apr-1',
+                summary: 'From your worth-it marks',
+                expires_at: '2099-03-08T00:00:00Z',
+              },
+            }
+          : null;
+        return {
+          kind: 'done',
+          data: {
+            worth_it: input.worth_it,
+            outcome: 'assistant',
+            score: 75,
+            kind: 'buy',
+            marked_at: '2099-03-02T16:00:00.000Z',
+            proposal,
+            note: null,
+          },
+          untrusted: {},
+        };
+      },
+    });
+    renderScreen(<Calendar />, { services: fakeServices({ client }), path: CALENDAR_PATH });
+    const panel = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-1"] .value-reasons');
+      if (!el) throw new Error('waiting for the value panel');
+      return el;
+    });
+    const worth = within(panel).getByRole('group', { name: 'Was the call worth it?' });
+    fireEvent.click(within(worth).getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(worth.textContent).toContain('Marked not worth it.'));
+    expect(calls.find((c) => c.name === 'value.feedback.mark')?.input).toEqual({
+      slug: 'front-desk',
+      item: 'booking',
+      id: 'bk-1',
+      worth_it: false,
+    });
+    proposes = true;
+    fireEvent.click(within(worth).getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(worth.textContent).toContain('Marked worth it.'));
+    expect(worth.textContent).toContain('4 past items would move');
+    expect(worth.textContent).toContain('nothing changes until then');
   });
 
   it('leaves a booking card as it was when the listener has no value operation', async () => {

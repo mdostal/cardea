@@ -88,6 +88,7 @@ describe('contact assurance (B4.35)', () => {
       'digitsOf',
       'encodeSecretKey',
       'firstNumberLimits',
+      'hookParts',
       'isAdapterId',
       'isFollowUp',
       'isRealtimeFunction',

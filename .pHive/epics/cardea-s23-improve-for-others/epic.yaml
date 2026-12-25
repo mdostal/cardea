@@ -1,0 +1,44 @@
+name: cardea-s23-improve-for-others
+title: 'Improve for others: an opt-in that shares general lessons from scored calls as a reviewed pull request'
+status: planned   # planned 2026-12-25 by one author, grilled by the author; the operator has not reviewed it; open decisions in docs/plan.md section 9
+ticket: PANT-3462
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s16-conversation-and-intake
+starts_when:
+- 'the operator agrees proposed D122 and answers decisions 1 to 4 of docs/plan.md section 9'
+- 'for s23-repo-intake only: the Cardea repository is public (decision 5)'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D9, D10, D27, D38, D41, D42, D43, D58, D106, D110, D122-proposed]
+done_when: >-
+  On a test home seeded with private data in every place an install keeps it, a person switches improve for others on,
+  approves one share after reading its exact bytes, and gets a lesson file and a prefilled issue link; the file holds
+  nothing seeded and passes scripts/lesson-check.mjs. Every planted case of docs/plan.md section 4.4 is refused by code.
+  Cardea makes no network call and holds no credential to share. On the repository, a lesson changes Cardea only through
+  a pull request to dev that passes scripts/verify (scripted conversations and adversarial suite), the live safety run
+  for rule text, and is merged by a person.
+tracks:
+  L:
+    name: Lesson and check
+    stories: [s23-lesson-format, s23-private-index]
+  M:
+    name: Making a share
+    stories: [s23-candidates, s23-restate, s23-setting-and-approval, s23-export]
+  R:
+    name: Repository
+    stories: [s23-repo-intake]
+  P:
+    name: Proof
+    stories: [s23-proof]
+critical_path: [s23-lesson-format, s23-private-index, s23-restate, s23-setting-and-approval, s23-export, s23-proof]
+stories: []   # story files are written after the operator answers section 9; the table in docs/plan.md section 8 is the list
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md
+- docs/scorecard.md
+- apps/receptionist/src/core/improve.ts
+- scripts/scan-rules.mjs

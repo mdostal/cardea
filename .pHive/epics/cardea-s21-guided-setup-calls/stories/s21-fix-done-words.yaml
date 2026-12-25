@@ -1,7 +1,11 @@
 id: s21-fix-done-words
 epic: cardea-s21-guided-setup-calls
 title: '"Done." and "Restarted." answer an open request and get a reply'
-status: pending
+status: done
+ticket: PANT-3488
+proof:
+- apps/receptionist/test/meetings/done-words.test.ts
+- apps/receptionist/test/adapters/stt/conformance.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

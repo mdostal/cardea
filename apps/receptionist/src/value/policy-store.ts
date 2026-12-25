@@ -47,7 +47,8 @@ export class ValuePolicyError extends Error {
   }
 }
 
-async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
+/** Runs `fn` on the install's registry database, migrated, and closes it. */
+export async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   try {
     await migrate(store, REGISTRY_MIGRATIONS);

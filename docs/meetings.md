@@ -321,6 +321,17 @@ cardea meetings companion status studio <id>              # on or off, and where
 - **Everywhere the same.** `meetings.companion` and `meetings.companion.status` are on the CLI, the operator API and MCP (`write` and `read`), and on the Meetings screen: a meeting still to come or under way has a picker for "Leaves when you are in it" and "Sits in, listening only", with a box for the whole series. Switching it on asks for the confirmation on every surface. Every change is audited with who and from where.
 - **Not proven live yet.** Tested with stand-ins only; the live check is `companion-sit-in` in [live-checks.yaml](live-checks.yaml).
 
+### What may be said to the room
+
+When the room voice comes (s18-speak-up), what the assistant may say to everybody is not written by the assistant that takes your notes. It is written by a separate outside step that has nothing inside to give (proposed [D120](deep-dive/02-decisions-and-open-questions.md)):
+
+- **What it reads.** Four things and nothing else: what was said in the meeting, outside knowledge (the levels a guest may hear, read through the same door a guest's call uses), your "ask about ..." words, and its own earlier lines. Its reader is built with the wall closed: asked for an inside level, it reads nothing, whatever the role is granted.
+- **The net behind it.** Everything the inside step writes for the meeting is registered. Before each of its model calls the whole input is checked against that, and so is every line it wrote: five words in a row of an inside note that nobody said in the meeting refuse the call before the model. The refusal is in the audit log as `companion_wall_refused`, with the meeting and no text. It catches copying, not rewording; the wall itself is what it is given to read.
+- **Its own reasons.** It brings up what the meeting itself left open: "we will come back to pricing" with nobody coming back to it, a question nobody answered, an outside fact that bears on what was said, or your ask. It does not raise the same thing twice.
+- **Its own budget.** At most 8 model calls a meeting, 60 seconds apart, and 12,000 tokens; one or two lines a time, each one or two sentences under 200 characters, with no links. Nothing the inside step does starts it or moves its clock. When the model fails, a fixed line brings up an open promise or question.
+- **Candidates only.** It says and posts nothing; that, and the fixed answer to "what did you tell them?" ("I help the host with notes during the meeting. They can tell you more about that if they want to."), come with the room voice.
+- **Not proven live yet.** Tested with stand-ins only; the live check is `companion-room-writer` in [live-checks.yaml](live-checks.yaml).
+
 ## Notes only you see
 
 While your assistant sits in, it can also write you short private notes (s18, proposed [D121](deep-dive/02-decisions-and-open-questions.md)): something in the brief or agenda the meeting is about to pass by, a question worth asking, or a fact from the brief or your inside knowledge that answers what was just said. They go out as `companion.note` events with audience `operator_only`, on the receptionist's own operator event stream only: never the journal, a caller's stream or the meeting's stream, and the assistant never says them. The operator UI does not show them yet; that comes with a later s18 story.

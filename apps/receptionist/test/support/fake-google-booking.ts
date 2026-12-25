@@ -12,8 +12,11 @@ interface Call {
 const json = (value: unknown, status = 200): Response =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 
-/** A Google stand-in that records each call; `busy` is what free/busy reports. */
-export function fakeGoogle(busy: { start: string; end: string }[] = []) {
+/**
+ * A Google stand-in that records each call; `busy` is what free/busy reports and `events` what a list of
+ * the calendar's events in a window returns (S21-03: what blocks a busy time).
+ */
+export function fakeGoogle(busy: { start: string; end: string }[] = [], events: Record<string, unknown>[] = []) {
   const event: Record<string, unknown> = {};
   const calls: Call[] = [];
   const fetchImpl: FetchLike = async (input, init) => {
@@ -27,6 +30,7 @@ export function fakeGoogle(busy: { start: string; end: string }[] = []) {
       return json({ calendars: Object.fromEntries(ids.map((id) => [id, { busy }])) });
     }
     if (method === 'DELETE') return new Response(null, { status: 204 });
+    if (method === 'GET' && url.pathname.endsWith('/events')) return json({ items: events });
     if (method === 'GET') {
       return json({
         id: 'evt-1',
