@@ -91,7 +91,7 @@ export async function service() {
       const start = performance.now();
       for (let i = 0; i < pcm.length; i += 320) {
         send(pcm.slice(i, i + 320));
-        await pause(start + (i + 320) / 16 - performance.now());
+        await pause(Math.max(1, start + (i + 320) / 16 - performance.now()));
       }
     },
   };
