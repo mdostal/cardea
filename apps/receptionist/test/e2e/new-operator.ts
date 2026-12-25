@@ -107,7 +107,7 @@ it('runs a new phone desk through the built CLI', async () => {
       // Suggested with a phone; this machine has no service manager to start it.
       'Start Cardea when this computer turns on?': 'n',
       // One model question (PANT-3459): the recommended model, the two other models online, then one on this computer.
-      'AI model': down.repeat(3),
+      'Conversation model': down.repeat(3),
       'Address of the model server': `\x15${model.url}/v1`,
       'Who should reach you': 'Has a project starting within three months',
       'Number to ring (optional)': forward,
