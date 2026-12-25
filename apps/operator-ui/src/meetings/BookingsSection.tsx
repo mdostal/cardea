@@ -1,6 +1,8 @@
 // Bookings on the Calendar screen: requests that wait for a yes and the meetings Cardea booked.
 // PANT-3419: the heading counts only the requests that wait for you, and cancelling a booked meeting asks once
 // and says that the guest is told.
+// PANT-3434: a meeting that has started offers no cancel, the video link opens in a new tab, the caller's fields are
+// label and value rows as on Messages, and a cancelled booking no longer says invitations went out or shows its link.
 // Every action runs through the existing `booking.*` operations; caller text is always rendered as
 // marked text via `UntrustedText`, never HTML.
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -64,6 +66,23 @@ function invitesLine(booking: BookingRow, hasEmail: boolean): string {
   return booking.invites_go_out
     ? `${origin}Invitations go to ${who}${link} when booked.`
     : `${origin}No invitations go out until an address is given.`;
+}
+
+/** True once the meeting's start time has come: it can no longer be cancelled from here. */
+export function hasStarted(booking: BookingRow, now: number = Date.now()): boolean {
+  const start = Date.parse(booking.slot_start);
+  return Number.isFinite(start) && start <= now;
+}
+
+/** The video link as an address a browser can open, or null for anything but http(s). */
+export function videoHref(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The `untrusted` paths of each guest's name and email: `bookings[0].guests[1].email`. */
@@ -215,7 +234,7 @@ export function BookingsSection({ slug }: { slug: string }) {
       {creating ? (
         <NewMeetingForm busy={busy} onCreate={create} onClose={() => setCreating(false)} />
       ) : (
-        <div className="meeting-actions">
+        <div className="meeting-actions bookings-new">
           <Button variant="secondary" onClick={() => setCreating(true)}>
             New meeting
           </Button>
@@ -226,6 +245,10 @@ export function BookingsSection({ slug }: { slug: string }) {
           const at = `bookings[${index}]`;
           const hasEmail = Boolean(untrustedAt(list.untrusted, `${at}.attendee_email`)?.text.trim());
           const asking = askingEmailFor === booking.id;
+          const cancelled = booking.state === 'cancelled';
+          const canCancel = booking.state === 'booked' && !hasStarted(booking);
+          const video = cancelled ? null : booking.meeting_url;
+          const videoUrl = videoHref(video);
           return (
             <li
               key={booking.id}
@@ -254,13 +277,13 @@ export function BookingsSection({ slug }: { slug: string }) {
                   ) : null}
                 </p>
               ) : null}
-              <UntrustedCard mark="Shown as text, from the guest">
+              <div className="booking-fields">
+                <UntrustedCard mark="Shown as text, from the guest">
                 {CALLER_FIELDS.map(([field, label]) => {
                   const value = untrustedAt(list.untrusted, `${at}.${field}`);
                   return value ? (
                     <UntrustedText
                       key={field}
-                      inline={field !== 'brief'}
                       text={value.text}
                       source="party"
                       truncated={value.truncated}
@@ -273,7 +296,6 @@ export function BookingsSection({ slug }: { slug: string }) {
                   return value ? (
                     <UntrustedText
                       key={path}
-                      inline
                       text={value.text}
                       source="party"
                       truncated={value.truncated}
@@ -282,14 +304,22 @@ export function BookingsSection({ slug }: { slug: string }) {
                   ) : null;
                 })}
               </UntrustedCard>
-              {booking.invites_go_out !== undefined ? (
+              </div>
+              {booking.invites_go_out !== undefined && !cancelled ? (
                 <p className="small muted" data-invites={booking.invites_go_out ? 'yes' : 'no'}>
                   {invitesLine(booking, hasEmail)}
                 </p>
               ) : null}
-              {booking.meeting_url ? (
+              {video ? (
                 <p className="small" data-video-link>
-                  Video link: <code>{booking.meeting_url}</code>
+                  Video link:{' '}
+                  {videoUrl ? (
+                    <a href={videoUrl} target="_blank" rel="noopener noreferrer">
+                      {video}
+                    </a>
+                  ) : (
+                    <code>{video}</code>
+                  )}
                 </p>
               ) : null}
               {asking ? (
@@ -361,12 +391,12 @@ export function BookingsSection({ slug }: { slug: string }) {
                       Turn it down
                     </Button>
                   ) : null}
-                  {booking.state === 'booked' && cancelling !== booking.id ? (
+                  {canCancel && cancelling !== booking.id ? (
                     <Button variant="danger" aria-disabled={busy} onClick={() => setCancelling(booking.id)}>
                       Cancel meeting
                     </Button>
                   ) : null}
-                  {booking.state === 'booked' && cancelling === booking.id ? (
+                  {canCancel && cancelling === booking.id ? (
                     <div
                       role="alertdialog"
                       aria-modal="false"

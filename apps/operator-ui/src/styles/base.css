@@ -2979,6 +2979,37 @@ h1 + .btn,
   background: none;
 }
 
+/* Calendar bookings: the guest's fields read as the same rows (PANT-3434) */
+.booking-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.booking-fields .untrusted {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+
+.booking-fields .untrusted .tag {
+  margin-bottom: 0;
+}
+
+/* the New meeting button keeps its distance from the first booking's rule */
+.bookings-new {
+  margin-bottom: var(--space-4);
+}
+
+[data-video-link] a {
+  overflow-wrap: anywhere;
+}
+
 .message-fields .untrusted:first-of-type {
   font: var(--weight-semibold) var(--scale-lg) / var(--lh-snug) var(--font-body);
 }
