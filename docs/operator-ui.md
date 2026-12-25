@@ -63,10 +63,10 @@ Assistants and Settings. `src/app/routes.tsx` lists them as sections, each with 
 | --- | --- |
 | Home | Home, Approvals |
 | Talk | Talk |
-| Conversations | Calls, Live, Messages, Meetings, Mail threads, Waiting replies, LinkedIn |
+| Conversations | Conversations, Live, Messages, Meetings, Mail threads, Waiting replies, LinkedIn |
 | Calendar | Calendar (today's meetings and the bookings) |
 | Contacts | Contacts, Contacts outbox, Levels |
-| Assistants | Roles, Characters, Compare assistants, Interviews |
+| Assistants | Assistants, Characters, Compare assistants, Interviews |
 | Settings | Settings |
 
 An entry with more than one screen shows them as tabs under the top bar (`nav` named "<entry> screens"). Every
@@ -415,7 +415,7 @@ types or a dialog is open, never approve anything, and can be switched off in th
 choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark
 rules, so no colour is written twice.
 
-## Calls and messages
+## Conversations and messages
 
 `/calls`, `/calls/<id>` and `/messages` (`src/screens/Calls.tsx`, `CallDetail.tsx`, `Messages.tsx`;
 wording helpers in `src/records/text.ts`) show what the receptionist did while nobody was watching.

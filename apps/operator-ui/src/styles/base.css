@@ -2966,3 +2966,33 @@ h1 + .btn,
   align-items: center;
   min-height: var(--touch);
 }
+
+/* Messages: who it is from and what they want read as rows, not as a stack of boxes (PANT-3425) */
+.message-fields .untrusted,
+.message > .untrusted {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+}
+
+.message-fields .untrusted:first-of-type {
+  font: var(--weight-semibold) var(--scale-lg) / var(--lh-snug) var(--font-body);
+}
+
+.message > .untrusted[data-source="summary"] {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--color-border);
+}
+
+.message .actions {
+  align-items: center;
+}
+
+.messages-screen > .btn {
+  margin-bottom: var(--space-4);
+}

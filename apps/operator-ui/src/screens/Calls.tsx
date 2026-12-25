@@ -184,7 +184,7 @@ export function Calls({ now = systemNow }: CallsProps) {
 
   return (
     <section aria-labelledby="screen-title" className="calls-screen">
-      <h1 id="screen-title">Calls</h1>
+      <h1 id="screen-title">Conversations</h1>
       <div className="filters">
         <label className="filter-search">
           <span className="small muted">Search </span>

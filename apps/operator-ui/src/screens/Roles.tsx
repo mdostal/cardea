@@ -149,7 +149,7 @@ export function Roles() {
   if (!slug) {
     return (
       <section className="stack">
-        <h1>Roles</h1>
+        <h1>Assistants</h1>
         <EmptyState title="No receptionist selected">Choose a receptionist in the top bar.</EmptyState>
       </section>
     );
@@ -195,7 +195,7 @@ export function Roles() {
   return (
     <section className="stack">
       <div className="row spread">
-        <h1>Roles</h1>
+        <h1>Assistants</h1>
         <Button variant="secondary" disabled={busy} onClick={() => void load()}>
           Refresh
         </Button>
