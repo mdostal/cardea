@@ -81,7 +81,8 @@ const ENDING = /(?:['’](?:s|m|ll|d|ve|re))$/;
 
 /** True when a word that does not start a sentence starts with a capital letter and is not a product word. */
 function holdsUnknownName(text: string): boolean {
-  const words = text.replace(PLACEHOLDER, ' ').matchAll(/[\p{L}\p{M}][\p{L}\p{M}'’-]*/gu);
+  // All six placeholders are lowercase. Keep them in place so sentence offsets stay exact.
+  const words = text.matchAll(/[\p{L}\p{M}][\p{L}\p{M}'’-]*/gu);
   for (const match of words) {
     const word = match[0];
     if (!/^\p{Lu}/u.test(word)) continue;
