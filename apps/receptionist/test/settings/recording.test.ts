@@ -240,6 +240,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
+      // PANT-3493 reads the internal role's companion limits from its own settings.
+      join('meetings', 'companion', 'notice-sources.ts'),
       // The inside step (s18-notice) takes its limits' ranges and a role's `meetings.companion` limits.
       join('meetings', 'companion', 'notice.ts'),
       // The internal assistant sitting in (s18) reads the receptionist's `meetings.companion.sit_in` default.
