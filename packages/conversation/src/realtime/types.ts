@@ -128,6 +128,7 @@ export interface RealtimeGovernorConfig
     | 'factKeys'
     | 'acceptFact'
     | 'askBeforeForward'
+    | 'askBeforeMessage'
     | 'progressNotice'
     | 'context'
     | 'scriptedLines'

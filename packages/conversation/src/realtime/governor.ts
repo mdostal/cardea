@@ -483,6 +483,7 @@ export function createRealtimeGovernor(
   };
 
   /** A forward or select the gate turned down: ask first when the application has a question, else say so. */
+  let askedBeforeMessage = false;
   const turnedDown = (): RealtimeFunctionResult => {
     const ask = cfg.askBeforeForward?.(state());
     if (ask !== undefined) {
@@ -563,7 +564,23 @@ export function createRealtimeGovernor(
         const parsed = REALTIME_ARGUMENTS.take_message.safeParse(args);
         if (!parsed.success) return result('invalid_arguments');
         const message = Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
-        return decided(gated({ type: 'take_message', message }));
+        const passed = gated({ type: 'take_message', message });
+        if (passed?.type === 'take_message' && !askedBeforeMessage && cfg.askBeforeMessage) {
+          // As in the turn loop: the application may ask one thing before a message ends the call, once.
+          askedBeforeMessage = true;
+          let ask: string | undefined;
+          try {
+            ask = cfg.askBeforeMessage(state(), passed.message);
+          } catch {
+            ask = undefined;
+          }
+          if (ask !== undefined) {
+            cfg.onSignal?.('ask_again');
+            noteSaid(ask);
+            return result('ask_first', { line: ask });
+          }
+        }
+        return decided(passed);
       }
       case 'end': {
         const parsed = REALTIME_ARGUMENTS.end.safeParse(args);

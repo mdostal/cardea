@@ -26,8 +26,8 @@ import {
   formatEmailReadback,
   formatHeldLine,
   formatOfferLine,
-  formatSlotTakenLine,
   formatShortSlot,
+  formatSlotTakenLine,
   formatSlotTime,
   labelsNamed,
   mentionsUnofferedTime,
@@ -210,7 +210,12 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
 
   /** The starts of the offered times that `text` names exactly. */
   function startsIn(text: string): Set<string> {
-    return new Set(labelsNamed(text, currentOffers.map((o) => o.label)).map((i) => currentOffers[i]?.slot.start ?? ''));
+    return new Set(
+      labelsNamed(
+        text,
+        currentOffers.map((o) => o.label),
+      ).map((i) => currentOffers[i]?.slot.start ?? ''),
+    );
   }
 
   function assignOffers(slots: readonly BookingSlot[]): readonly OfferedOption[] {

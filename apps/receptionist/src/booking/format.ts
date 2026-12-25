@@ -136,7 +136,10 @@ export function labelsNamed(text: string, labels: readonly string[]): number[] {
   for (const time of times) {
     let hits = labels
       .map((label, i) => ({ label, i }))
-      .filter(({ label }) => labelMatchesTime(label, time) || labelMatchesTime(label, `${time}pm`) || labelMatchesTime(label, `${time}am`));
+      .filter(
+        ({ label }) =>
+          labelMatchesTime(label, time) || labelMatchesTime(label, `${time}pm`) || labelMatchesTime(label, `${time}am`),
+      );
     if (days.length > 0) hits = hits.filter(({ label }) => days.some((d) => label.toLowerCase().includes(d)));
     if (days.length > 0 || hits.length === 1) for (const { i } of hits) named.add(i);
   }
