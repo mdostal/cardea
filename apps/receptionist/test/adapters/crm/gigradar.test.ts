@@ -1,6 +1,8 @@
 // s21-crm-gigradar (PANT-3406): GigRadar suggests an outcome and a rating as one capped source of the value
 // rating. GigRadar is a stand-in here (plan decision 5): a fake MCP client that answers the agreed shape.
 // Placeholder names and example.* domains only.
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crmGigRadar, GIGRADAR_SUGGEST_TOOL, gigRadarCrm } from '../../../src/adapters/crm/gigradar.js';
 import { createNoneCrm, crmNone } from '../../../src/adapters/crm/none.js';
@@ -263,9 +265,8 @@ describe('the crm adapters', () => {
     expect(crmGigRadar).toMatchObject({ id: 'crm.gigradar', capability: 'crm', secrets: [] });
     expect(crmGigRadar.wizardSteps[0]?.fields.map((f) => f.name)).toEqual(['gigradar_dir']);
     expect(() => crmGigRadar.settingsSchema.parse({ gigradar_dir: 'relative/path' })).toThrow();
-    expect(crmGigRadar.settingsSchema.parse({ gigradar_dir: '/srv/gigradar' })).toEqual({
-      gigradar_dir: '/srv/gigradar',
-    });
+    const dir = join(tmpdir(), 'gigradar');
+    expect(crmGigRadar.settingsSchema.parse({ gigradar_dir: dir })).toEqual({ gigradar_dir: dir });
     expect(await createNoneCrm().suggest({ email: 'a@b.example', domain: 'b.example', eventType: null })).toEqual({
       status: 'none',
     });

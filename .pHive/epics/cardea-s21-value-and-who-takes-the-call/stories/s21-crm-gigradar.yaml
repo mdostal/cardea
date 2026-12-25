@@ -1,7 +1,9 @@
 id: s21-crm-gigradar
 epic: cardea-s21-value-and-who-takes-the-call
 title: 'The crm capability: GigRadar suggests an outcome and a rating as one capped source'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/adapters/crm/gigradar.test.ts
 complexity: high
 methodology: bdd
 depends_on:
