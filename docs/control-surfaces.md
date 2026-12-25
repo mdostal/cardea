@@ -96,7 +96,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
-What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`) and link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link). All three take a `ui` token from the listener's own origin only.
+What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`), link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link) and get a phone number (`POST /api/v1/ui/phone`, PANT-3453). They all take a `ui` token from the listener's own origin only.
 
 What a browser session can never do:
 

@@ -10,6 +10,7 @@ import type { OperationRegistry, OperationServices, UiAuditKind } from '../../op
 import { allowedHostsFrom } from '../guards.js';
 import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
+import { registerPhoneRoute } from './phone-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
@@ -82,6 +83,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
       };
       registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
+      registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {
         policy,

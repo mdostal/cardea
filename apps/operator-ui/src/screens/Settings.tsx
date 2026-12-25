@@ -32,9 +32,12 @@ import { Wizard } from '../wizard/Wizard';
 import { Answering } from './Answering';
 import { ConnectionList } from './ConnectionList';
 import { JoinerSignIn } from './JoinerSignIn';
+import { PhoneLine } from './PhoneLine';
 
 export const SETTINGS_PATH = '/settings';
 export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
+/** Getting a phone number: company, keys, number, restart (PANT-3453). */
+export const PHONE_PATH = `${SETTINGS_PATH}/phone`;
 export const DEVICES_PATH = '/devices';
 export const reconfigurePath = (capability: string) => `${SETTINGS_PATH}/reconfigure/${encodeURIComponent(capability)}`;
 
@@ -318,6 +321,7 @@ export function Settings() {
   const params = useParams<{ page?: string; capability?: string }>();
 
   if (params.page === 'setup') return <Wizard />;
+  if (params.page === 'phone' && slug) return <PhoneLine key={slug} slug={slug} />;
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
   }

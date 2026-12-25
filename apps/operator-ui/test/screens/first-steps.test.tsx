@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { ANSWERING } from '../../src/app/connections';
 import { NextSteps } from '../../src/screens/NextSteps';
-import { reconfigurePath, Settings } from '../../src/screens/Settings';
+import { PHONE_PATH, Settings } from '../../src/screens/Settings';
 import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
 import { renderScreen, SLUG } from '../support/screens';
@@ -52,9 +52,7 @@ describe('Get it ready, on Home', () => {
     const { client: fake } = client({ booking: 'booking.google', answering: false, calls: 1 });
     const view = renderScreen(<NextSteps slug={SLUG} />, { services: fakeServices({ client: fake }) });
     expect(await screen.findByText('2 of 4 done')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Give it a phone line/ }).getAttribute('href')).toBe(
-      reconfigurePath('channel'),
-    );
+    expect(screen.getByRole('link', { name: /Give it a phone line/ }).getAttribute('href')).toBe(PHONE_PATH);
     expect(screen.queryByRole('link', { name: /Talk to it/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Hide this list' }));
     expect(screen.queryByText('Get it ready')).toBeNull();
