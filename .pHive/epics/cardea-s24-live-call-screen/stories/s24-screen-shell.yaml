@@ -1,7 +1,13 @@
 id: s24-screen-shell
 epic: cardea-s24-live-call-screen
 title: 'The screen route, its layout on a second monitor and a phone, and the overview from events that exist'
-status: pending
+status: done
+ticket: PANT-3507
+proof:
+- apps/operator-ui/test/screen/overview.test.tsx
+- apps/operator-ui/test/screen/layout.test.tsx
+- apps/receptionist/test/operations/screen-surfaces.test.ts
+- apps/receptionist/test/http/screen-route.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

@@ -23,6 +23,29 @@
 # a commit in the release's own history (PANT-3224). `cardea check live meeting <slug>` writes it.
 version: 1
 checks:
+  - id: live-screen-meet
+    title: The call screen during a real meeting on a second monitor
+    criterion: >-
+      During a real Google Meet call with the assistant sitting in, the call screen opened from the meeting bar shows
+      who is on (recorders apart) within two seconds of each join and leave, the time left, and Cardea's private
+      notes; Escape blanks every panel.
+    where: docs/operator-ui.md (Call screen)
+    tickets: [PANT-3507]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [call screen]
+  - id: live-screen-phone
+    title: The call screen on a phone during a real meeting
+    criterion: >-
+      On a real phone browser signed in to the operator listener, the call screen shows the band and four tabs with
+      counts of what is new while a real meeting runs, and a tap on the band blanks the panels.
+    where: docs/operator-ui.md (Call screen)
+    tickets: [PANT-3507]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [call screen on a phone]
   - id: setup-follow-up-meet
     title: Resume a setup interview on Google Meet
     criterion: A signed-in person chooses one of three free times, receives a Meet invitation and hears the original interview resume with early call feedback at that time.
