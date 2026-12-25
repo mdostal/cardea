@@ -29,7 +29,10 @@ import {
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
-import { CompanionReplyAnswerSchema } from '../operations/ops/meetings-companion-replies.js';
+import {
+  CompanionReplyAnswerSchema,
+  CompanionRoomLineAnswerSchema,
+} from '../operations/ops/meetings-companion-replies.js';
 import { CoverReplyAnswerSchema, CoverSayAnswerSchema } from '../operations/ops/meetings-cover.js';
 import { SyncAnswerSchema } from '../operations/ops/meetings-sync.js';
 import type {
@@ -552,6 +555,20 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
         ...(notesPerCall === undefined ? {} : { notesPerCall }),
         ...(gapSeconds === undefined ? {} : { gapSeconds }),
       };
+    },
+
+    async companionRoomLineApprove(home, slug, line, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.companionRoomLineApprove(slug, line, by);
+      const answer = await asked(home, 'meetings.companion.room_line.approve', {
+        slug,
+        id: line.id,
+        line_id: line.lineId,
+      });
+      if (!answer.ok) return answer;
+      const read = CompanionRoomLineAnswerSchema.safeParse(answer.data);
+      if (!read.success) return UNKNOWN_ANSWER;
+      return { ok: true, id: read.data.id, lineId: read.data.line_id };
     },
 
     async coverReply(home, slug, meeting, by) {

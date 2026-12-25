@@ -1174,6 +1174,13 @@ export interface MeetingsServices {
     meeting: { id: string } & import('../meetings/companion/replies.js').CompanionReplyInput,
     by: ChangeBy,
   ): Promise<MeetingCompanionReplyResult>;
+  /** The operator's yes to a room line waiting in a meeting (s18-speak-up); it needs the running service. */
+  companionRoomLineApprove(
+    home: HomePath,
+    slug: Slug,
+    line: { id: string; lineId: string },
+    by: ChangeBy,
+  ): Promise<MeetingCompanionRoomLineResult>;
   /** Answers the intro waiting in a meeting the receptionist is in now; it needs the running service. */
   intro(
     home: HomePath,

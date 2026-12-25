@@ -1108,7 +1108,10 @@
           "type": "string",
           "enum": [
             "on",
-            "off"
+            "off",
+            "private",
+            "voice",
+            "chat"
           ]
         },
         "series": {
@@ -1145,6 +1148,14 @@
             "default"
           ]
         },
+        "room": {
+          "type": "string",
+          "enum": [
+            "private",
+            "voice",
+            "chat"
+          ]
+        },
         "changed": {
           "type": "boolean"
         }
@@ -1153,6 +1164,7 @@
         "id",
         "companion",
         "source",
+        "room",
         "changed"
       ],
       "additionalProperties": false
@@ -1418,6 +1430,60 @@
     }
   },
   {
+    "name": "meetings.companion.room_line.approve",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "line_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "line_id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "line_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.companion.slack.clear",
     "surfaces": {
       "cli": true,
@@ -1672,12 +1738,21 @@
             "setting",
             "default"
           ]
+        },
+        "room": {
+          "type": "string",
+          "enum": [
+            "private",
+            "voice",
+            "chat"
+          ]
         }
       },
       "required": [
         "id",
         "companion",
-        "source"
+        "source",
+        "room"
       ],
       "additionalProperties": false
     }

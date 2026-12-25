@@ -145,6 +145,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.companion.reply': 'run',
   'meetings.companion.reply.ask': 'run',
   'meetings.companion.reply.say': 'run',
+  // The yes to a room line (s18-speak-up): the operator's own word at the moment, so it runs.
+  'meetings.companion.room_line.approve': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

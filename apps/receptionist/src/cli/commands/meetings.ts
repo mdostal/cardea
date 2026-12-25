@@ -48,6 +48,7 @@ import {
   meetingsCompanionReplyAskOperation,
   meetingsCompanionReplyOperation,
   meetingsCompanionReplySayOperation,
+  meetingsCompanionRoomLineApproveOperation,
 } from '../../operations/ops/meetings-companion-replies.js';
 import {
   meetingsCompanionSlackClearOperation,
@@ -261,6 +262,10 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(companion, meetingsCompanionReplySayOperation, {
     name: 'say',
     arguments: [slug, id, { name: 'line', field: 'line', description: 'one line, said word for word' }],
+  });
+  registerOperationCommand(companion, meetingsCompanionRoomLineApproveOperation, {
+    name: 'approve',
+    arguments: [slug, id, { name: 'line', field: 'line_id', description: 'the waiting room line, e.g. r1' }],
   });
   // Where its private notes go (s18-private-notes): one verified Slack DM, or the live view only.
   const noteSlack = companion
