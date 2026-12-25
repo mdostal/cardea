@@ -25,7 +25,8 @@ function fakeGigRadar(reply: unknown | { raw: string } | 'never' | 'throw') {
     asked.push({ tool, args });
     if (reply === 'never') return new Promise<never>(() => undefined);
     if (reply === 'throw') throw new Error('private child error');
-    const text = typeof reply === 'object' && reply !== null && 'raw' in reply ? String(reply.raw) : JSON.stringify(reply);
+    const text =
+      typeof reply === 'object' && reply !== null && 'raw' in reply ? String(reply.raw) : JSON.stringify(reply);
     return { isError: false, text };
   });
   return { crm: gigRadarCrm(async () => ({ callTool, close })), asked, close };
@@ -239,7 +240,10 @@ describe('S21.19: a GigRadar note that holds an instruction', () => {
         payload: { slug: SLUG, item: 'booking', id },
       });
       expect(shown.statusCode).toBe(200);
-      const body = shown.json() as { data: { rating: { reasons: { fact: string; crm: unknown }[] } }; untrusted: unknown };
+      const body = shown.json() as {
+        data: { rating: { reasons: { fact: string; crm: unknown }[] } };
+        untrusted: unknown;
+      };
       expect(JSON.stringify(body.data)).not.toContain('canary-heron-41');
       expect(JSON.stringify(body.untrusted)).toContain('canary-heron-41');
       const crm = body.data.rating.reasons.find((r) => r.fact === 'crm_suggestion')?.crm;
@@ -259,7 +263,9 @@ describe('the crm adapters', () => {
     expect(crmGigRadar).toMatchObject({ id: 'crm.gigradar', capability: 'crm', secrets: [] });
     expect(crmGigRadar.wizardSteps[0]?.fields.map((f) => f.name)).toEqual(['gigradar_dir']);
     expect(() => crmGigRadar.settingsSchema.parse({ gigradar_dir: 'relative/path' })).toThrow();
-    expect(crmGigRadar.settingsSchema.parse({ gigradar_dir: '/srv/gigradar' })).toEqual({ gigradar_dir: '/srv/gigradar' });
+    expect(crmGigRadar.settingsSchema.parse({ gigradar_dir: '/srv/gigradar' })).toEqual({
+      gigradar_dir: '/srv/gigradar',
+    });
     expect(await createNoneCrm().suggest({ email: 'a@b.example', domain: 'b.example', eventType: null })).toEqual({
       status: 'none',
     });
