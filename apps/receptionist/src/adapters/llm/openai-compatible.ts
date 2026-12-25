@@ -23,15 +23,22 @@ export function baseUrlProblem(value: string): string | undefined {
   return BASE_URL_RULE;
 }
 
+/** An endpoint address under the rules above; the local speech server uses the same one (PANT-3460). */
+export const baseUrlSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const problem = baseUrlProblem(value);
+    if (problem !== undefined) ctx.addIssue({ code: 'custom', message: problem });
+  });
+
+/** The base address step's check, shared by every step that asks for a server address. */
+export const baseUrlCheck = (value: unknown, missing: string): string | undefined =>
+  typeof value === 'string' ? baseUrlProblem(value.trim()) : missing;
+
 export const openaiCompatibleSettingsSchema = z.strictObject({
   model: z.string().trim().min(1),
-  baseUrl: z
-    .string()
-    .trim()
-    .superRefine((value, ctx) => {
-      const problem = baseUrlProblem(value);
-      if (problem !== undefined) ctx.addIssue({ code: 'custom', message: problem });
-    }),
+  baseUrl: baseUrlSchema,
 });
 
 export const openaiCompatibleLlm = llmDescriptor({
@@ -51,10 +58,7 @@ export const openaiCompatibleLlm = llmDescriptor({
         'Ollama works as it is. Another server must offer the same calls as OpenAI, with JSON schema replies.',
       ].join('\n'),
       fields: [{ name: 'baseUrl', label: 'Address of the model server', kind: 'text', required: true }],
-      check: (answers) =>
-        typeof answers.baseUrl === 'string'
-          ? baseUrlProblem(answers.baseUrl.trim())
-          : 'Type the address of the model server.',
+      check: (answers) => baseUrlCheck(answers.baseUrl, 'Type the address of the model server.'),
     },
   ],
   extraOptions: (settings) => ({ baseUrl: settings.baseUrl }),

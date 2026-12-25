@@ -1,6 +1,9 @@
 // The LiveKit voice runtime's descriptor (s1-livekit-runtime): strict
-// settings, one receptionist-only key, the wizard steps for the speech
-// provider and the local server binary, and an offline doctor.
+// settings, receptionist-only keys, the wizard steps for the speech
+// provider and the local server binary, and an offline doctor. The speech
+// provider is OpenAI or a speech server of your own (PANT-3460); the doctor
+// cannot read settings, so the speech checks are `speechFindings`, which the
+// home's doctor calls with the stored settings.
 //
 // The doctor gets no settings and no home (DoctorContext), so this is a
 // factory: the composition root can hand it the receptionist's `serverBinary`
@@ -13,16 +16,34 @@ import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, WizardStep
 import { z } from 'zod';
 import { binaryPath } from '../../../tunnel/binary.js';
 import type { CloudflaredPins } from '../../../tunnel/pins.js';
+import { baseUrlCheck, baseUrlSchema } from '../../llm/openai-compatible.js';
 import { openaiKeyGuide } from '../../provider-guides.js';
 import { liveKitPhone, type PhoneRooms } from './phone.js';
 import { LIVEKIT_SERVER_PINS } from './pins.js';
 import { createLiveKitRuntime, LIVEKIT_RUNTIME_ID, type RoomControl } from './runtime.js';
+import {
+  AUDIO_STAYS,
+  AUDIO_TO_OPENAI,
+  audioReceiver,
+  type Fetch,
+  LOCAL_SPEECH,
+  speechHost,
+  speechServerReachable,
+  unreachableSpeech,
+} from './speech-server.js';
 
 /** The speech provider's key; the same name the OpenAI plugin reads. */
 export const SPEECH_KEY_SECRET = 'OPENAI_API_KEY';
 
-/** The speech providers this build offers. OpenAI first: one key for the model and the voice. */
-export const SPEECH_PROVIDERS = ['openai'] as const;
+/** The optional key of a speech server of your own; the OpenAI key is never sent to it. */
+export const SPEECH_SERVER_KEY_SECRET = 'SPEECH_SERVER_KEY';
+
+/**
+ * The speech providers this build offers. OpenAI first: one key for the model and the voice. Then a
+ * server that speaks the OpenAI audio API at an address you give, on your own computer or server.
+ */
+export const SPEECH_PROVIDERS = ['openai', LOCAL_SPEECH] as const;
+export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number];
 
 const SPEECH_DEFAULTS = Object.freeze({
   sttModel: 'gpt-4o-mini-transcribe',
@@ -61,8 +82,19 @@ export const LiveKitSettingsSchema = z.strictObject({
     .refine(isAbsolute, 'serverBinary must be an absolute path')
     .nullable()
     .default(null),
+  /** The address of a speech server of your own: the same rules as a local model's (PANT-3460). */
+  speechServer: z.strictObject({ baseUrl: baseUrlSchema }).nullable().default(null),
+}).superRefine((settings, ctx) => {
+  if (settings.stt.provider !== settings.tts.provider)
+    ctx.addIssue({ code: 'custom', path: ['tts', 'provider'], message: 'stt and tts must use the same speech provider' });
+  if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer === null)
+    ctx.addIssue({ code: 'custom', path: ['speechServer'], message: 'a speech server of your own needs its address' });
 });
 export type LiveKitSettings = z.infer<typeof LiveKitSettingsSchema>;
+
+/** Whether the adapter's own answers chose a speech server of your own; no answer is OpenAI. */
+export const localSpeechChosen = (answers: Readonly<Record<string, unknown>>): boolean =>
+  answers.stt_provider === LOCAL_SPEECH;
 
 /** The wizard's speech provider choice; it also states the limits of the local voice path. */
 export const SPEECH_PROVIDER_STEP: WizardStep = {
@@ -70,13 +102,23 @@ export const SPEECH_PROVIDER_STEP: WizardStep = {
   title: 'Speech provider',
   help: [
     'The speech provider transcribes browser voice and Plivo callers and speaks the replies.',
-    'OpenAI receives the audio. The receptionist keeps a transcript and no audio recording.',
+    `OpenAI: ${AUDIO_TO_OPENAI}`,
+    `Your own speech server: ${AUDIO_STAYS} It must speak the OpenAI audio API.`,
+    'The receptionist keeps a transcript and no audio recording.',
     'The browser page simulates forwards. On Plivo, a forward dials the configured number.',
   ].join('\n'),
   fields: [
     { name: 'stt_provider', label: 'Speech provider', kind: 'choice', required: true, choices: [...SPEECH_PROVIDERS] },
-    { name: 'tts_voice', label: 'Voice', kind: 'choice', required: false, choices: OPENAI_VOICES },
   ],
+};
+
+/** OpenAI's voices; a speech server of your own names its voice on its own page. */
+export const SPEECH_VOICE_STEP: WizardStep = {
+  id: 'speech_voice',
+  title: 'OpenAI voice',
+  help: 'The voice OpenAI speaks the replies in.',
+  fields: [{ name: 'tts_voice', label: 'Voice', kind: 'choice', required: false, choices: OPENAI_VOICES }],
+  when: (answers) => !localSpeechChosen(answers),
 };
 
 /** The key step. Adapters read only their own secrets, so copying the model's key is an explicit yes here. */
@@ -97,6 +139,42 @@ export const SPEECH_KEY_STEP: WizardStep = {
     (typeof answers[SPEECH_KEY_SECRET] === 'string' && answers[SPEECH_KEY_SECRET] !== '')
       ? undefined
       : 'Paste a key, or answer yes to copy the model key.',
+  // A speech server of your own needs no OpenAI key (PANT-3460).
+  when: (answers) => !localSpeechChosen(answers),
+};
+
+/** A speech server of your own: its address, its two models, its voice and an optional key. */
+export const SPEECH_SERVER_STEP: WizardStep = {
+  id: 'speech_server',
+  title: 'Your speech server',
+  help: [
+    `${AUDIO_STAYS} Cardea sends it the audio and never uses OpenAI instead.`,
+    'Type the address of a server that speaks the OpenAI audio API (/v1/audio/transcriptions and /v1/audio/speech).',
+    'For a server on this computer, an address that starts with http://localhost works. A server on another computer needs https.',
+    'Name the speech to text model, the text to speech model and the voice as your server calls them.',
+    'Leave the key empty when your server asks for none. It is stored in this receptionist’s secrets, never in settings.',
+  ].join('\n'),
+  fields: [
+    { name: 'baseUrl', label: 'Address of the speech server', kind: 'text', required: true },
+    { name: 'stt_model', label: 'Speech to text model', kind: 'text', required: true },
+    { name: 'tts_model', label: 'Text to speech model', kind: 'text', required: true },
+    { name: 'tts_voice_name', label: 'Voice', kind: 'text', required: true },
+    { name: SPEECH_SERVER_KEY_SECRET, label: 'Key of the speech server (optional)', kind: 'secret', required: false },
+  ],
+  when: localSpeechChosen,
+  check: (answers) => {
+    const address = baseUrlCheck(answers.baseUrl, 'Type the address of the speech server.');
+    if (address !== undefined) return address;
+    for (const [name, what] of [
+      ['stt_model', 'the speech to text model'],
+      ['tts_model', 'the text to speech model'],
+      ['tts_voice_name', 'the voice'],
+    ] as const) {
+      const value = answers[name];
+      if (typeof value !== 'string' || value.trim() === '') return `Name ${what}.`;
+    }
+    return undefined;
+  },
 };
 
 /** The local server binary: the pinned download, or the path of one the operator installed. */
@@ -141,7 +219,7 @@ function executable(path: string): boolean {
   }
 }
 
-/** Offline: the server binary is there (and, when pinned, matches its hash) and the speech key is set. */
+/** Offline: the server binary is there (and, when pinned, matches its hash). The speech checks are `speechFindings`. */
 async function doctorFindings(
   ctx: DoctorContext,
   opts: Required<Omit<LiveKitDescriptorOptions, 'rooms' | 'phoneFor'>>,
@@ -187,13 +265,57 @@ async function doctorFindings(
       });
     }
   }
+  return findings;
+}
+
+/** What the speech checks need: the receptionist, its stored settings and whether a key is set. */
+export interface SpeechDoctorInput {
+  scopeId: string;
+  settings: unknown;
+  hasSecret(name: string): Promise<boolean>;
+  /** Only to reach a speech server of your own; `fetch` by default. */
+  fetch?: Fetch;
+}
+
+/**
+ * Who receives the audio, and that it can: the OpenAI key for OpenAI, or for a speech server of your own
+ * that it answers at its address. An unreachable server is a `fail`; nothing falls back to OpenAI.
+ */
+export async function speechFindings(input: SpeechDoctorInput): Promise<DoctorFinding[]> {
+  const id = LIVEKIT_RUNTIME_ID;
+  const parsed = LiveKitSettingsSchema.safeParse(input.settings ?? {});
+  if (!parsed.success)
+    return [
+      {
+        level: 'fail',
+        message: `${id}: the speech settings cannot be used`,
+        fix: `Run \`cardea settings wizard ${input.scopeId} voice_runtime\` and choose the speech provider again.`,
+      },
+    ];
+  const settings = parsed.data;
+  const server = settings.speechServer?.baseUrl;
+  const findings: DoctorFinding[] = [
+    { level: 'note', message: `${id}: ${audioReceiver({ provider: settings.stt.provider, baseUrl: server })}` },
+  ];
+  if (settings.stt.provider === LOCAL_SPEECH && server !== undefined) {
+    findings.push(
+      (await speechServerReachable(server, input.fetch))
+        ? { level: 'ok', message: `${id}: the speech server at ${speechHost(server)} answers` }
+        : {
+            level: 'fail',
+            message: `${id}: ${unreachableSpeech(server)}`,
+            fix: `Start the speech server, or run \`cardea settings wizard ${input.scopeId} voice_runtime\` to change its address.`,
+          },
+    );
+    return findings;
+  }
   findings.push(
-    (await ctx.hasSecret(SPEECH_KEY_SECRET))
+    (await input.hasSecret(SPEECH_KEY_SECRET))
       ? { level: 'ok', message: `${id}: the speech key is set` }
       : {
           level: 'fail',
           message: `${id}: no speech key (${SPEECH_KEY_SECRET}) is set`,
-          fix: `Run \`cardea settings wizard ${ctx.scopeId} voice_runtime\` and enter an OpenAI API key for speech, or copy the model key.`,
+          fix: `Run \`cardea settings wizard ${input.scopeId} voice_runtime\` and enter an OpenAI API key for speech, or copy the model key.`,
         },
   );
   return findings;
@@ -225,13 +347,20 @@ export function livekitRuntimeDescriptor(opts: LiveKitDescriptorOptions = {}): A
     secrets: [
       {
         name: SPEECH_KEY_SECRET,
+        // Needed only with OpenAI as the speech provider; `speechFindings` fails without it there.
         purpose: 'OpenAI API key for speech to text and text to speech for browser voice and Plivo calls',
-        required: true,
+        required: false,
+        receptionistOnly: true,
+      },
+      {
+        name: SPEECH_SERVER_KEY_SECRET,
+        purpose: 'Key of your own speech server, when it asks for one',
+        required: false,
         receptionistOnly: true,
       },
     ],
     guide: { ...openaiKeyGuide(SPEECH_KEY_SECRET), step: SPEECH_KEY_STEP.id },
-    wizardSteps: [SPEECH_PROVIDER_STEP, SPEECH_KEY_STEP, SERVER_BINARY_STEP],
+    wizardSteps: [SPEECH_PROVIDER_STEP, SPEECH_VOICE_STEP, SPEECH_KEY_STEP, SPEECH_SERVER_STEP, SERVER_BINARY_STEP],
     doctor: (ctx) => doctorFindings(ctx, resolved),
     async create(scope: Scope, settings: unknown) {
       LiveKitSettingsSchema.parse(settings ?? {});
