@@ -62,7 +62,8 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
-  scopes: ['read'],
+  // The private notes and the names on a call, like the event stream that carries them live.
+  scopes: ['read_sensitive'],
   mutates: false,
   async handler(ctx, { slug, id }) {
     const found = await meetingsOf(ctx).show(ctx.home, slug, id);

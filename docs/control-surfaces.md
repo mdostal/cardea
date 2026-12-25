@@ -394,7 +394,7 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All forty-seven are
 
 ## Call screen
 
-`screen.show` (`cardea screen show <slug> <meeting id>`, read; `read`) is what the operator's [call screen](operator-ui.md#call-screen) shows for one meeting: its state and times, its purpose (`purpose_from`: `title` for the operator's own calendar title, `none`), who is on (`people`: names, `count` with recorders, `recorders`, `complete`) and the internal assistant's private notes. It is on the CLI, the operator API and MCP. Names, the purpose and the notes come back under `untrusted` only. Who is on and the notes live in the memory of the process that runs the meetings, so a process that runs none (the CLI, stdio MCP) answers from the meeting record with `live: false`.
+`screen.show` (`cardea screen show <slug> <meeting id>`, read; `read_sensitive`) is what the operator's [call screen](operator-ui.md#call-screen) shows for one meeting: its state and times, its purpose (`purpose_from`: `title` for the operator's own calendar title, `none`), who is on (`people`: names, `count` with recorders, `recorders`, `complete`) and the internal assistant's private notes. It is on the CLI, the operator API and MCP. Names, the purpose and the notes come back under `untrusted` only. Who is on and the notes live in the memory of the process that runs the meetings, so a process that runs none (the CLI, stdio MCP) answers from the meeting record with `live: false`.
 
 ## Daily brief
 

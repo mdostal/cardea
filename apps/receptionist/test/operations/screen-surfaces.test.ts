@@ -32,7 +32,7 @@ describe('screen.show on every surface (S24.06, D27)', () => {
   it('is on the CLI, the API and MCP with nothing excluded, read only', async () => {
     h = await meetingsHome();
     expect(operations.get('screen.show')?.surfaces).toEqual({ cli: true, api: true, mcp: true });
-    expect(operations.get('screen.show')).toMatchObject({ mutates: false, scopes: ['read'] });
+    expect(operations.get('screen.show')).toMatchObject({ mutates: false, scopes: ['read_sensitive'] });
     expect(JSON.stringify(EXCLUSIONS)).not.toContain('screen.show');
     expect(h.mcp.operations.map((op) => op.name)).toContain('screen.show');
     const marked = operations.untrustedPaths('screen.show').map((entry) => entry.path);
