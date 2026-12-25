@@ -28,14 +28,20 @@ import type {
   CompanionStepStop,
 } from '../../events/types.js';
 import { COMPANION_NOTE_KINDS, untrustedText } from '../../events/types.js';
+import {
+  COMPANION_NOTE_GAP_SECONDS,
+  COMPANION_NOTES_PER_CALL,
+  COMPANION_SPEND_CENTS,
+  type MeetingSettings,
+} from '../../settings/schema.js';
 import { plain } from '../behaviour/text.js';
 
-/** Notes kept per call: plan section 7 default 5, range 0 (off) to 12. */
-export const NOTICE_NOTES = Object.freeze({ default: 5, min: 0, max: 12 });
+/** Notes kept per call: plan section 7 default 5, range 0 (off) to 12 (setting `meetings.companion.notes_per_call`). */
+export const NOTICE_NOTES = COMPANION_NOTES_PER_CALL;
 /** Seconds after a kept note before the next may be kept: default 90, range 30 to 600. */
-export const NOTICE_GAP_SECONDS = Object.freeze({ default: 90, min: 30, max: 600 });
+export const NOTICE_GAP_SECONDS = COMPANION_NOTE_GAP_SECONDS;
 /** Spend per call in cents: default 25 ($0.25), range 5 to 200 ($0.05 to $2.00). */
-export const NOTICE_SPEND_CENTS = Object.freeze({ default: 25, min: 5, max: 200 });
+export const NOTICE_SPEND_CENTS = COMPANION_SPEND_CENTS;
 
 /** Quiet after the last line heard before the room counts as paused. */
 export const NOTICE_PAUSE_MS = 2_000;
@@ -91,6 +97,13 @@ export const NOTICE_LIMITS: Readonly<NoticeLimits> = Object.freeze({
   notesPerCall: NOTICE_NOTES.default,
   gapSeconds: NOTICE_GAP_SECONDS.default,
   spendCents: NOTICE_SPEND_CENTS.default,
+});
+
+/** A role's limits from its meeting settings. */
+export const noticeLimitsOf = (companion: MeetingSettings['companion']): NoticeLimits => ({
+  notesPerCall: companion.notes_per_call,
+  gapSeconds: companion.note_gap_seconds,
+  spendCents: companion.spend_cents,
 });
 
 /** What the step reads besides the meeting: the operator's brief, the agenda and inside knowledge. */
