@@ -24,10 +24,11 @@ import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { characterGalleryOperation } from '../../src/operations/ops/character-images.js';
 import { bindOperations, ForbiddenOperationError } from '../../src/operations/registry.js';
-import type { OperationContext, OperationServices } from '../../src/operations/types.js';
+import type { OperationServices } from '../../src/operations/types.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
 import { type SettingsHome, settingsHome } from '../settings/helpers.js';
+import { slug } from '../store/fixtures.js';
 import { faceModelBytes } from '../support/face-model.js';
 
 const tempDirs: string[] = [];
@@ -131,7 +132,7 @@ describe('choosing a face', () => {
       via: 'api',
       scopes: ['read', 'write'],
     });
-    const bound = bindOperations(operations, { id: 'tok_all', scopes: ['read', 'write'] });
+    const bound = bindOperations(operations, { id: 'tok_all', scopes: ['read', 'write'], receptionists: 'all' });
     const set = await bound.invoke(ctx, 'assistants.face', { assistant: 'studio', face: '3d' });
     expect(set).toEqual({
       slug: 'studio',
@@ -150,8 +151,8 @@ describe('choosing a face', () => {
       assistants: { slug: string; face: string; face_drawn: string }[];
     };
     expect(listed.assistants.find((a) => a.slug === 'studio')).toMatchObject({ face: '3d', face_drawn: '3d' });
-    const gallery = await characterGalleryOperation.handler({ home: h.home } as unknown as OperationContext, {
-      slug: 'studio',
+    const gallery = await characterGalleryOperation.handler(ctx, {
+      slug: slug('studio'),
     });
     expect(gallery.face).toMatchObject({ assistant: 'studio', chosen: '3d', drawn: '3d' });
   });
