@@ -18,6 +18,7 @@ import { bookingApproveOperation, bookingCreateOperation } from '../../src/opera
 import type { BookingServices, OperationServices } from '../../src/operations/types.js';
 import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
+import { calendlyBookingAdapter, fakeCalendlyBooking } from '../support/fake-calendly-booking.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
 
 const SETTINGS = { time_zone: 'UTC', meet_link: true, now: () => Date.parse('2026-12-14T10:00:00.000Z') };
@@ -219,6 +220,27 @@ describe('S21-03 booking over a busy time', () => {
       reason: PROVIDER_REFUSED,
       busy: { blockers: [], providerReason: 'No available users found' },
       booking: { id: taken.booking.id, state: 'requested' },
+    });
+    expect(server.state.bookings.size).toBe(0);
+  });
+
+  it('Calendly explains a refusal and rejects an override before saving a request', async () => {
+    const server = await fakeCalendlyBooking([]);
+    closers.push(() => server.close());
+    const { db, store } = await bookingDb();
+    closers.push(async () => db.close());
+    const service = createBookingService(store, calendlyBookingAdapter(server), SETTINGS);
+    const meeting = { ...MEETING, eventTypeId: 'et_intro_30m' };
+    expect(await service.create(meeting, { mode: 'book', overBusy: true })).toEqual({
+      ok: false,
+      reason: CANNOT_BOOK_OVER,
+    });
+    expect(await store.list()).toHaveLength(0);
+    expect(await service.create(meeting, { mode: 'book' })).toMatchObject({
+      ok: false,
+      reason: PROVIDER_REFUSED,
+      busy: { blockers: [], providerReason: 'Selected time is not available' },
+      booking: { state: 'requested' },
     });
     expect(server.state.bookings.size).toBe(0);
   });
