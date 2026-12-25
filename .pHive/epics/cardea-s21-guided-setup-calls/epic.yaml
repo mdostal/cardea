@@ -1,6 +1,6 @@
 name: cardea-s21-guided-setup-calls
 title: 'Ember walks somebody through setup on a call, and shows the steps (shared screen, screenshots, chat links)'
-status: planned   # planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 8
+status: in_progress   # one fix built; planned 2026-12-23 by one author, grilled once by the same author; the operator has not reviewed it; open decisions in docs/plan.md section 8
 ticket: PANT-3391
 target_codebase: .
 methodology: bdd

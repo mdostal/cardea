@@ -117,6 +117,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     guardFactory: (info: HostSessionInfo) =>
       createOutputGuard({
         ...(info.judgement ? { judgement: info.judgement } : {}),
+        ...(info.sayable ? { sayable: info.sayable } : {}),
         ...guardOptions(
           info.config,
           rulesTextsOf(info),
@@ -143,6 +144,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         // has no time to name.
         ...(info.config.sellers ? { allowedNumbersFrom: [info.config.sellers.standingOffer ?? ''] } : {}),
         ...(info.judgement ? { judgement: info.judgement } : {}),
+        ...(info.sayable ? { sayable: info.sayable } : {}),
         ...(deps.sink ? { sink: deps.sink } : {}),
       };
     },

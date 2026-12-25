@@ -1,7 +1,8 @@
 id: s21-fix-guard-public
 epic: cardea-s21-guided-setup-calls
 title: 'An answer that is also in a public knowledge entry passes the output guard'
-status: pending
+status: done
+ticket: PANT-3487
 complexity: medium
 methodology: bdd
 depends_on: []
@@ -38,3 +39,6 @@ references:
 - .pHive/epics/cardea-s21-guided-setup-calls/docs/plan.md
 - .pHive/epics/cardea-s21-guided-setup-calls/docs/grill-record.md
 - docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D113)
+proof:
+- packages/conversation/test/safety/guard-public.test.ts
+- apps/receptionist/test/answers/guard-public.test.ts

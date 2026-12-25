@@ -82,6 +82,8 @@ export const BRAIN_RECALL_WAIT_MS = 2000;
 /** What a guard or monitor factory knows about the session it serves. */
 export interface HostSessionInfo {
   readonly judgement?: ReadonlySet<string>;
+  /** The public knowledge the turns were given so far, which a reply may repeat even where the rules hold it too. */
+  readonly sayable?: ReadonlySet<string>;
   sessionId: string;
   contact: ContactRef;
   mode: HostMode;
@@ -366,6 +368,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             };
       const judgement = new Set<string>();
       const protect = (text: string) => judgement.add(text);
+      const sayable = new Set<string>();
+      const release = (text: string) => void sayable.add(text);
       const contextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
         knowledge === 'none' || answering === undefined
           ? undefined
@@ -376,7 +380,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
                 parts.push(
-                  ...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect, { practice })),
+                  ...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect, {
+                    practice,
+                    release,
+                  })),
                 );
               }
               return parts;
@@ -449,6 +456,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         ...(otherRulesTexts.length === 0 ? {} : { otherRulesTexts }),
         config,
         judgement,
+        sayable,
         neverSay: started?.neverSay ?? [],
       });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).

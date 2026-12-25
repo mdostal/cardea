@@ -44,6 +44,8 @@ export interface AnswersAtStart {
 export interface AnswersMode {
   /** The signed-in operator plays the caller: answer as if `may_respond` were on. Never set for a caller. */
   practice?: boolean;
+  /** Told each public entry the turn is given, so that the guard lets a reply repeat it (never a level's entry). */
+  release?: (text: string) => void;
 }
 
 export interface AnswersProvider {
@@ -149,12 +151,12 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
       if (words === '' && !overview) return [];
       // Best match first across every source, so generic entries cannot take the few places before the
       // entries that answer the question (PANT-2678).
+      const open: readonly PublicEntry[] = overview
+        ? await deps.publicKnowledge.list()
+        : await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT });
       const found: readonly AnswerEntry[] = overview
-        ? overviewOrder(await deps.publicKnowledge.list())
-        : byRelevance(words, [
-            ...(await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT })),
-            ...((await deps.levelSearch?.(words, turn.contact)) ?? []),
-          ]);
+        ? overviewOrder(open)
+        : byRelevance(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
       const parts: ContentPart[] = [];
       let left = ANSWERS_MAX_CHARS;
       for (const entry of found) {
@@ -166,6 +168,9 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
           protect(entry.title);
           const body = text.split('\n').slice(1).join('\n');
           if (body) protect(body);
+        } else if (open.includes(entry)) {
+          mode?.release?.(entry.title);
+          mode?.release?.(text.split('\n').slice(1).join('\n'));
         }
         left -= text.length;
         parts.push(memoryPart(text));
