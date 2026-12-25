@@ -678,6 +678,9 @@ const meetings = z.strictObject({
       note_gap_seconds: companionNumber('note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
       spend_cents: companionNumber('spend_cents', COMPANION_SPEND_CENTS),
       capture_feed: flag('meetings.companion.capture_feed').optional(),
+      role_notes_per_call: companionNumber('role_notes_per_call', COMPANION_NOTES_PER_CALL),
+      role_note_gap_seconds: companionNumber('role_note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
+      role_spend_cents: companionNumber('role_spend_cents', COMPANION_SPEND_CENTS),
     })
     .optional(),
 });
@@ -1049,6 +1052,13 @@ export interface MeetingSettings {
     spend_cents: number;
     /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice, D97). */
     capture_feed: boolean;
+    /**
+     * The internal role's own inside step limits (PANT-3493): read only on the internal role, where each one set
+     * overrides the meeting receptionist's value; undefined when not set.
+     */
+    role_notes_per_call?: number;
+    role_note_gap_seconds?: number;
+    role_spend_cents?: number;
   };
 }
 
@@ -1130,6 +1140,13 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       note_gap_seconds: stored.companion?.note_gap_seconds ?? COMPANION_NOTE_GAP_SECONDS.default,
       spend_cents: stored.companion?.spend_cents ?? COMPANION_SPEND_CENTS.default,
       capture_feed: stored.companion?.capture_feed ?? false,
+      ...(stored.companion?.role_notes_per_call === undefined
+        ? {}
+        : { role_notes_per_call: stored.companion.role_notes_per_call }),
+      ...(stored.companion?.role_note_gap_seconds === undefined
+        ? {}
+        : { role_note_gap_seconds: stored.companion.role_note_gap_seconds }),
+      ...(stored.companion?.role_spend_cents === undefined ? {} : { role_spend_cents: stored.companion.role_spend_cents }),
     },
   };
 }
