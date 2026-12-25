@@ -429,11 +429,11 @@ const suggestionOutput = z.strictObject({
   rating_version: z.number().int(),
   policy_revision: z.number().int().min(0),
   proposed: z.enum(VALUE_OUTCOMES),
-  proposed_pair: pairOutput,
+  proposed_to: pairOutput,
   waits: z.boolean(),
   state: z.enum(SUGGESTION_STATES),
   assigned: z.enum(VALUE_OUTCOMES).nullable(),
-  assigned_pair: pairOutput,
+  assigned_to: pairOutput,
   /** The current rating with its reasons; null when the item has none any more. */
   rating: ratingOutput().nullable(),
   created_at: z.string(),
@@ -451,11 +451,11 @@ function presentSuggestion(s: Suggestion, rating: StoredRating | null): z.infer<
     rating_version: s.ratingVersion,
     policy_revision: s.policyRevision,
     proposed: s.proposed,
-    proposed_pair: s.proposedPair,
+    proposed_to: s.proposedPair,
     waits: s.waits,
     state: s.state,
     assigned: s.assigned,
-    assigned_pair: s.assignedPair,
+    assigned_to: s.assignedPair,
     rating: rating === null ? null : present(rating),
     created_at: s.createdAt,
     answered_at: s.answeredAt,
@@ -509,7 +509,7 @@ export const valueSuggestionsListOperation: Operation<typeof suggestionsListInpu
 const answerOutput = z.strictObject({
   suggestion: suggestionOutput,
   /** What is in force for the item now; null: it runs on the path it had without a value policy. */
-  in_force: z.strictObject({ outcome: z.enum(VALUE_OUTCOMES), pair: pairOutput, state: z.string() }).nullable(),
+  in_force: z.strictObject({ outcome: z.enum(VALUE_OUTCOMES), assigned_to: pairOutput, state: z.string() }).nullable(),
   /** The meetings whose assistant was set from it. */
   meetings: z.array(z.string()),
 });
@@ -537,7 +537,7 @@ async function answer(
   }));
   return {
     suggestion: presentSuggestion(suggestion, rating),
-    in_force: assignment && { outcome: assignment.outcome, pair: assignment.pair, state: assignment.state },
+    in_force: assignment && { outcome: assignment.outcome, assigned_to: assignment.pair, state: assignment.state },
     meetings,
   };
 }

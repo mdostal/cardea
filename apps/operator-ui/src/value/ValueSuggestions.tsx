@@ -148,7 +148,7 @@ export function ValueSuggestions({ slug }: { slug: string }) {
             >
               <p className="meeting-h">
                 {OUTCOME_TEXT[s.proposed]}
-                <span className="small muted">{pairText(s.proposed_pair)}</span>
+                <span className="small muted">{pairText(s.proposed_to)}</span>
               </p>
               <p className="small">
                 {s.item === 'booking' ? 'Booking' : 'Thread'}{' '}
@@ -201,7 +201,7 @@ function ChangeForm({
   const field = useId();
   const initial: ValueBand = suggestion.proposed === 'operator' ? 'assistant' : 'operator';
   const [outcome, setOutcome] = useState<ValueBand>(initial);
-  const [role, setRole] = useState(suggestion.proposed_pair?.role ?? '');
+  const [role, setRole] = useState(suggestion.proposed_to?.role ?? '');
   const [assistant, setAssistant] = useState('');
   const pairing = roles.find((r) => r.role === role);
   const pair = outcome === 'operator' || role === '' ? {} : { role, ...(assistant === '' ? {} : { assistant }) };

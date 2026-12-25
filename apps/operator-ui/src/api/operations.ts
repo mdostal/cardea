@@ -814,18 +814,18 @@ export interface ValueSuggestionRow {
   rating_version: number;
   policy_revision: number;
   proposed: ValueOutcome;
-  proposed_pair: ValuePair | null;
+  proposed_to: ValuePair | null;
   waits: boolean;
   state: SuggestionState;
   assigned: ValueOutcome | null;
-  assigned_pair: ValuePair | null;
+  assigned_to: ValuePair | null;
   rating: ValueRatingRow | null;
   created_at: string;
   answered_at: string | null;
 }
 export interface ValueSuggestionAnswer {
   suggestion: ValueSuggestionRow;
-  in_force: { outcome: ValueOutcome; pair: ValuePair | null; state: string } | null;
+  in_force: { outcome: ValueOutcome; assigned_to: ValuePair | null; state: string } | null;
   meetings: string[];
 }
 export interface ValueRatingRow {
