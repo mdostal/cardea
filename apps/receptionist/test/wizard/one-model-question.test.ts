@@ -58,6 +58,14 @@ describe('one question about the AI model (point 1)', () => {
     expect(field?.choices).toEqual(values);
     expect(field?.default).toBe('none');
   });
+
+  it('a model on your own computer starts at the local server address, as "own computer" did', () => {
+    const own = { ...SET_UP, 'adapters.llm': 'llm.openai-compatible' };
+    const field = steps(own)
+      .flatMap((step) => step.fields)
+      .find((one) => one.name === 'llm.openai-compatible.baseUrl');
+    expect(field?.default).toBe('http://localhost:11434/v1');
+  });
 });
 
 describe('what each model online costs (point 2)', () => {

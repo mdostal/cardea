@@ -244,7 +244,14 @@ export function modelSteps(answers: Answers): CoreWizardStep[] {
  * defaults to the local server's; the operator may still choose any other.
  */
 export function preferLocalModel(steps: readonly PlanStep[], answers: Answers): void {
-  if (!wantsLocalModel(answers)) return;
+  // A model on your own computer, chosen at the one model question (PANT-3459), starts at the local server's address.
+  if (!wantsLocalModel(answers)) {
+    if (answers['adapters.llm'] !== LOCAL_MODEL_ADAPTER) return;
+    for (const field of steps.flatMap((step) => step.fields))
+      if (field.name === `${LOCAL_MODEL_ADAPTER}.baseUrl` && field.default === undefined)
+        field.default = LOCAL_MODEL_ADDRESS;
+    return;
+  }
   for (const step of steps) {
     // The recommendation is for a hosted model; this person chose their own computer.
     if (step.id === 'adapters.llm') step.help = 'You chose your own computer, so that one is ticked.';
