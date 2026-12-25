@@ -239,7 +239,7 @@ describe('point 5: the review names what receives the audio', () => {
     expect(audioLines(allLocal)).toEqual([AUDIO_STAYS, NOTHING_LEAVES]);
     // A server at a public address may be a company's: it is named and nothing is promised.
     const speech = 'voice_runtime.livekit.baseUrl';
-    expect(audioLines({ ...allLocal, [speech]: 'https://192.168.1.20/v1' })).toEqual([AUDIO_STAYS, NOTHING_LEAVES]);
+    expect(audioLines({ ...allLocal, [speech]: 'https://127.0.0.2/v1' })).toEqual([AUDIO_STAYS, NOTHING_LEAVES]);
     expect(audioLines({ ...allLocal, [speech]: 'https://speech.example.com/v1' })).toEqual([
       'The audio goes to your speech server at speech.example.com.',
     ]);
