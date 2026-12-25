@@ -1,0 +1,66 @@
+id: s23-lesson-format
+epic: cardea-s23-improve-for-others
+title: 'The lesson record, its placeholders and the shared checker (layers 1, 2, 4), used by Cardea and by scripts/lesson-check.mjs'
+status: in_progress
+ticket: PANT-3495
+complexity: medium
+methodology: bdd
+depends_on: []
+track: L
+description: |
+  WHAT. The typed lesson record of docs/plan.md section 3.1 and the checker of section 3.3, layers 1, 2 and 4, as one
+  module that Cardea runs before a share and that `scripts/lesson-check.mjs` runs on lesson files in the repository.
+  WHY. The operator asked for it on 25 December 2026: an install that switches on "improve for others" shares what its
+  scored calls taught, as a reviewed change. Nothing may leave an install that is not one of four closed records, and
+  code, never a model, decides whether a lesson passes.
+
+  IN SCOPE.
+  - `apps/receptionist/src/share/lesson.ts`: the four kinds (`rule_wording`, `question_pattern`, `style_note`,
+    `scoring_correction`) as zod strict objects, the six placeholders, the caps (300, 160, 160, 40), the numbers and
+    enums every lesson carries, and the lesson file (format, a fresh random share id, 1 to 5 lessons) with a fixed
+    YAML text.
+  - `apps/receptionist/src/share/lesson-check.ts`: `checkLesson` and `checkLessonFile`, pure, fail-closed. Layer 1
+    shape (one line, allowed characters only, no digit run of 3 or more even with spaces or dashes between, no run of
+    3 or more spelled-out digits, no `@`, no `://`, no dot before a letter, no brace that is not one of the six
+    placeholders); layer 2 the rule table of `scripts/scan-rules.mjs` on every text field; layer 4 a capitalized word
+    that does not start a sentence and is not a product word (`Cardea`, `I`, `OK`, weekdays, months). A refusal names
+    the layer, the field and the rule, never the matched text. Nothing overrides a refusal.
+  - `apps/receptionist/src/share/scan-rules.ts`: loads the same rule table at run time, from the copy the build puts
+    beside the checker in `dist/share/` or from `scripts/` in a checkout; no table means the checker cannot run
+    (fail-closed). `scripts/copy-assets.mjs` and the Dockerfile ship the two rule scripts.
+  - `scripts/lesson-check.mjs`: checks the lesson files it is given (default `lessons/inbox/*.yaml`) with the same
+    checker and the same rule table, without layer 3; exit 1 on any refusal. Adding it to `scripts/verify` and the
+    `lessons/` folders belong to s23-repo-intake.
+
+  OUT OF SCOPE. Layer 3 and the common-word list (s23-private-index), candidates (s23-candidates), the setting,
+  approval, hashing of approved bytes and export (later stories). D122 stays proposed.
+
+  ANSWERS TAKEN FROM THE PLAN (section 9 recommended answers, per the ticket). `question_pattern` stays in. Where 3.3
+  layer 4 exempts common words and grill G5 says a capitalized common word mid-sentence is still caught, this story
+  follows G5 (fail-closed): layer 4 exempts only placeholders and the product words. Known limit: an unknown name that
+  starts a sentence passes layer 4; layer 3 (the install's own names) and the person reading every byte cover it.
+acceptance_criteria:
+- 'S23.1: Given a lesson of each of the four kinds with only allowed fields, Then it parses; given an extra field, a free-form notes field, an unknown kind, a text over its cap, a score outside 0 to 100 or a language other than en, Then it is refused naming the field. Test: `apps/receptionist/test/share/lesson.test.ts`'
+- 'S23.2: Given a scoring correction, Then it carries either a phrase of at most 40 characters or a direction (too_harsh, too_lenient), never both and never neither, and points at a scorecard area and a code measure of judge-facts. Test: `apps/receptionist/test/share/lesson.test.ts`'
+- 'S23.3: Given a lesson file, Then it holds a format, a share id of 16 lowercase hex characters and 1 to 5 lessons; `newShareId` gives a fresh id each call; the YAML text of a file parses back to the same file. Test: `apps/receptionist/test/share/lesson.test.ts`'
+- 'S23.4: Given text with two lines, a digit run of 3 or more (also with spaces, dots or dashes between), 3 spelled-out digits in a row, an at sign, a URL scheme, a host (also with a space before the dot, or written as dot com), a brace that is not one of the six placeholders (`{Halvorsen}`, `{Caller}`) or a character outside letters, spaces and basic punctuation, Then layer 1 refuses it naming the field. Test: `apps/receptionist/test/share/lesson-check.test.ts`'
+- 'S23.5: Given text that a rule of `scripts/scan-rules.mjs` hits, Then layer 2 refuses it with that rule name, and the checker refuses every lesson when no rule table is given. Test: `apps/receptionist/test/share/lesson-check.test.ts`'
+- 'S23.6: Given a capitalized word that does not start a sentence and is not a placeholder or a product word (also a common word such as Rose), Then layer 4 refuses it; Cardea, I, weekdays and months pass, and a capitalized first word of a sentence passes. Test: `apps/receptionist/test/share/lesson-check.test.ts`'
+- 'S23.7: Given any refusal, Then the result names the layer, field and rule and holds none of the refused text; given a clean lesson of each kind, Then it passes. Test: `apps/receptionist/test/share/lesson-check.test.ts`'
+- 'S23.8: Given the built checker or a checkout, Then `loadScanRules` returns the same rules as `scripts/scan-rules.mjs`, and the build copies the two rule scripts into `dist/share/`. Test: `apps/receptionist/test/share/scan-rules.test.ts`, `test/scripts/copy-assets.test.ts`'
+- 'S23.9: Given lesson files, Then `scripts/lesson-check.mjs` prints each refusal as path, lesson, layer, field and rule (never the text) and exits 1; clean files exit 0; no files to check exits 0 saying so; a file that is not a lesson file is refused. Test: `test/scripts/lesson-check.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/share/lesson.ts
+  - apps/receptionist/src/share/lesson-check.ts
+  - apps/receptionist/src/share/scan-rules.ts
+  - scripts/lesson-check.mjs
+  - scripts/scan-rules.mjs
+  - apps/receptionist/src/screening/rules-text.ts
+  - apps/receptionist/src/calls/judge-facts.ts
+risks:
+- 'Layer 4 refuses some good lessons (a capitalized common word mid-sentence); the person rewords them and the check runs again.'
+- 'An unknown name at the start of a sentence passes layers 1, 2 and 4; layer 3 (s23-private-index) and the person reading every byte cover it.'
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md (sections 3.1, 3.3, 4.4, 9, 10)
+- scripts/scan-rules.mjs
