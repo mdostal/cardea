@@ -200,3 +200,38 @@ it('the old Character screen redirects to Characters for one release', async () 
   await screen.findByRole('heading', { name: 'Characters', level: 1 });
   await waitFor(() => expect(location.history?.at(-1)).toBe('/characters'));
 });
+
+it('PANT-3429 chooses how each wearer is drawn, with a face the character has no files for unavailable', async () => {
+  const faces = (layered: boolean) => [
+    { face: 'picture' as const, available: true, reason: null },
+    layered
+      ? { face: '2d' as const, available: true, reason: null }
+      : { face: '2d' as const, available: false, reason: 'the character has no layered 2D art' },
+    { face: '3d' as const, available: false, reason: 'the character has no 3D model' },
+  ];
+  const base = handlers();
+  const listed = base['assistants.list'] as () => { data: OperationOutput<'assistants.list'> };
+  const { client, calls } = createFakeClient({
+    ...base,
+    'assistants.list': () => {
+      const result = listed();
+      result.data.assistants[0] = { ...result.data.assistants[0], face: 'picture', faces: faces(true) } as never;
+      return result;
+    },
+    'assistants.face': ({ assistant, face }) => ({ slug: assistant, face, face_drawn: face, faces: faces(true) }),
+  });
+  renderApp({ path: '/characters/front-desk', services: fakeServices({ client }) });
+
+  const group = await screen.findByRole('group', { name: "Ada's face" });
+  const picture = within(group).getByRole('radio', { name: 'Still picture' }) as HTMLInputElement;
+  const flat = within(group).getByRole('radio', { name: '2D' }) as HTMLInputElement;
+  const deep = within(group).getByRole('radio', { name: /3D/ }) as HTMLInputElement;
+  expect(picture.checked).toBe(true);
+  expect(deep.disabled).toBe(true);
+  expect(within(group).getByText(/unavailable: the character has no 3D model/)).toBeTruthy();
+
+  fireEvent.click(flat);
+  await waitFor(() => expect(flat.checked).toBe(true));
+  expect(calls).toContainEqual({ name: 'assistants.face', input: { assistant: 'ada', face: '2d' } });
+  expect(picture.checked).toBe(false);
+});

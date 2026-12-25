@@ -13,6 +13,16 @@ export interface UntrustedText {
   truncated: boolean;
 }
 
+/** How an assistant's face is drawn (PANT-3429). */
+export type FaceChoice = 'picture' | '2d' | '3d';
+
+/** Whether the worn character has the files for a face; `reason` says what is missing. */
+export interface FaceOption {
+  face: FaceChoice;
+  available: boolean;
+  reason: string | null;
+}
+
 /** Outside text, keyed by the JSON path of the output field it belongs to (the F6b envelope). */
 export type Untrusted = Record<string, UntrustedText>;
 
@@ -1002,6 +1012,8 @@ export interface Operations {
         brows?: { neutral: string; raised?: string; furrowed?: string };
         mouth?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'X', string>>;
       };
+      // How the receptionist's own assistant has its face drawn (PANT-3429).
+      face?: { assistant: string; chosen: FaceChoice; drawn: FaceChoice; faces: FaceOption[] };
       profile?: {
         age: 'adult';
         ai_labeled: true;
@@ -1133,8 +1145,17 @@ export interface Operations {
         meeting_name?: string | null;
         derived: boolean;
         roles: { role: string; audience: 'outside' | 'inside'; default: boolean }[];
+        // Absent from a listener that predates the face choice (PANT-3429).
+        face?: FaceChoice;
+        face_drawn?: FaceChoice;
+        faces?: FaceOption[];
       }[];
     };
+  };
+  // The Face control on a character's page (PANT-3429): no approval, it takes effect on the next drawing.
+  'assistants.face': {
+    input: { assistant: string; face: FaceChoice };
+    output: { slug: string; face: FaceChoice; face_drawn: FaceChoice; faces: FaceOption[] };
   };
   // "Wear this" and "Change" on the Characters screen (PANT-3380). A full replace: an absent field is cleared, so the
   // screen sends every stored field back unchanged. From the browser it only asks.
