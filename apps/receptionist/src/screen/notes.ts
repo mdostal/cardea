@@ -59,8 +59,7 @@ export function noteText(text: string): string {
   const marked = untrustedText(text.replace(/\t/g, ' ').trim(), 'operator');
   const clean = marked.text.trim();
   if (clean === '') throw new ScreenNoteRefusal('A note needs some text.');
-  if (marked.truncated)
-    throw new ScreenNoteRefusal(`A note is at most ${SCREEN_NOTE_MAX_CHARS} characters.`);
+  if (marked.truncated) throw new ScreenNoteRefusal(`A note is at most ${SCREEN_NOTE_MAX_CHARS} characters.`);
   return clean;
 }
 
@@ -112,10 +111,12 @@ export function createScreenNoteStore(store: Store, now: () => Date = () => new 
           createdAt: now().toISOString(),
           editedAt: null,
         };
-        await tx.run(
-          'insert into screen_notes (id, meeting_id, text, pinned, created_at) values (?, ?, ?, 0, ?)',
-          [note.id, meetingId, kept, note.createdAt],
-        );
+        await tx.run('insert into screen_notes (id, meeting_id, text, pinned, created_at) values (?, ?, ?, 0, ?)', [
+          note.id,
+          meetingId,
+          kept,
+          note.createdAt,
+        ]);
         return note;
       });
     },

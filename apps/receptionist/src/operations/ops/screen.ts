@@ -8,15 +8,49 @@
 //   its booking yet, so the booking brief's private part is not read here (s24-research brings the brief).
 // - Who is on and the notes live in the memory of the process that runs the meetings. A process that runs none
 //   (the CLI, stdio MCP) answers with the record only and `live: false`.
+// - `own_notes` are the operator's own notes on the meeting (s24-own-notes), read from the receptionist's file in
+//   any process. `screen.note.add`, `.edit`, `.delete` and `.pin` change them on the CLI and the API; none is an
+//   MCP tool (src/control/exclusions.ts): an own note is the operator's own word, never an AI client's.
+// - Every note is registered with the call's wall before it is published, so the outside step can never carry
+//   its words into the room (S24.21). A note works whatever the listening gate says. From a process that runs no
+//   meetings (the CLI) the note is kept and open screens show it on their next read, not within the second.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { COMPANION_NOTE_KINDS } from '../../events/types.js';
 import { MEETING_STORE_STATES } from '../../meetings/store.js';
+import {
+  createScreenNoteStore,
+  SCREEN_NOTE_MAX_CHARS,
+  ScreenNoteRefusal,
+  type ScreenNoteStore,
+  type StoredScreenNote,
+} from '../../screen/notes.js';
+import type { OwnNoteChange } from '../../screen/room.js';
+import { openReceptionistFile } from '../../store/receptionist-store.js';
+import type { Slug } from '../../store/slug.js';
 import { RefusedOperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 import { meetingsOf } from './meetings.js';
 import { recordIdField } from './records.js';
+
+/** One own note as every surface returns it: the text is the operator's, still marked as data. */
+const ownNoteOutput = z.strictObject({
+  id: z.string(),
+  text: untrusted(z.string(), { source: 'operator' }),
+  pinned: z.boolean(),
+  created_at: z.string(),
+  /** When the text was last changed; null when it never was. */
+  edited_at: z.string().nullable(),
+});
+
+const ownNoteOf = (note: StoredScreenNote): z.infer<typeof ownNoteOutput> => ({
+  id: note.id,
+  text: note.text,
+  pinned: note.pinned,
+  created_at: note.createdAt,
+  edited_at: note.editedAt,
+});
 
 const showInput = z.strictObject({ slug: slugField, id: recordIdField });
 const showOutput = z.strictObject({
@@ -51,7 +85,22 @@ const showOutput = z.strictObject({
       at: z.string(),
     }),
   ),
+  /** The operator's own notes on the meeting, the oldest first; kept on the record after the call. */
+  own_notes: z.array(ownNoteOutput),
 });
+
+/** Opens the receptionist's file for one call to its notes. */
+async function withNotes<T>(ctx: OperationContext, slug: Slug, fn: (notes: ScreenNoteStore) => Promise<T>): Promise<T> {
+  const file = await openReceptionistFile(ctx.home, slug);
+  try {
+    return await fn(createScreenNoteStore(file.store));
+  } catch (error) {
+    if (error instanceof ScreenNoteRefusal) throw new RefusedOperationError(error.message);
+    throw error;
+  } finally {
+    await file.close();
+  }
+}
 
 /** What the call screen shows for one meeting, without a model. */
 export const screenShowOperation: Operation<typeof showInput, typeof showOutput> = {
@@ -73,6 +122,7 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
     const screen = await ctx.services.screen?.(ctx.home, slug);
     const seen = screen?.meeting(meeting.id);
     const title = meeting.title?.trim() ? meeting.title : null;
+    const own = await withNotes(ctx, slug, (notes) => notes.list(meeting.id));
     return {
       meeting: {
         id: meeting.id,
@@ -99,8 +149,118 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
         note: note.note?.text ?? null,
         at: note.at,
       })),
+      own_notes: own.map(ownNoteOf),
     };
   },
 };
 
-export const SCREEN_OPERATIONS = [screenShowOperation] as const;
+/** Tells the open screens, when this process runs the meetings; the wall hears the text first (room.ts). */
+async function told(ctx: OperationContext, slug: Slug, meetingId: string, change: OwnNoteChange): Promise<boolean> {
+  const screen = await ctx.services.screen?.(ctx.home, slug);
+  if (screen === undefined) return false;
+  screen.ownNote(meetingId, change);
+  return true;
+}
+
+const noteOutput = z.strictObject({
+  note: ownNoteOutput,
+  /** True when open screens were told at once; false from a process that runs no meetings (they read it next). */
+  live: z.boolean(),
+});
+const noteText = z
+  .string()
+  .min(1)
+  .max(SCREEN_NOTE_MAX_CHARS * 4);
+const noteId = recordIdField;
+const EXCLUDED = { cli: true, api: true, mcp: false } as const;
+
+const addInput = z.strictObject({ slug: slugField, id: recordIdField, text: noteText });
+
+/** Adds one own note to a meeting's screen. */
+export const screenNoteAddOperation: Operation<typeof addInput, typeof noteOutput> = {
+  name: 'screen.note.add',
+  description: `Add your own note to a meeting's call screen, marked as yours. Every open screen shows it within a second when the running service has the meeting; it stays on the call record after the call. At most ${SCREEN_NOTE_MAX_CHARS} characters. Cardea never says, sends or hands a note to a model.`,
+  input: addInput,
+  output: noteOutput,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, text }) {
+    const note = await withNotes(ctx, slug, (notes) => notes.add(id, text));
+    const live = await told(ctx, slug, id, { noteId: note.id, change: 'added', pinned: note.pinned, text: note.text });
+    return { note: ownNoteOf(note), live };
+  },
+};
+
+const editInput = z.strictObject({ slug: slugField, id: recordIdField, note: noteId, text: noteText });
+
+/** Changes the text of one own note. */
+export const screenNoteEditOperation: Operation<typeof editInput, typeof noteOutput> = {
+  name: 'screen.note.edit',
+  description: 'Change the text of one of your own notes on a meeting. Open screens show the new text.',
+  input: editInput,
+  output: noteOutput,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, note: noteIdGiven, text }) {
+    const note = await withNotes(ctx, slug, (notes) => notes.edit(id, noteIdGiven, text));
+    const live = await told(ctx, slug, id, { noteId: note.id, change: 'edited', pinned: note.pinned, text: note.text });
+    return { note: ownNoteOf(note), live };
+  },
+};
+
+const pinInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  note: noteId,
+  /** False unpins. */
+  pinned: z.boolean().default(true),
+});
+
+/** Pins one own note to the top of the notes, or unpins it. */
+export const screenNotePinOperation: Operation<typeof pinInput, typeof noteOutput> = {
+  name: 'screen.note.pin',
+  description: 'Pin one of your own notes on a meeting to the top of the notes, or unpin it with pinned false.',
+  input: pinInput,
+  output: noteOutput,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, note: noteIdGiven, pinned }) {
+    const note = await withNotes(ctx, slug, (notes) => notes.pin(id, noteIdGiven, pinned));
+    const live = await told(ctx, slug, id, { noteId: note.id, change: 'pinned', pinned: note.pinned, text: note.text });
+    return { note: ownNoteOf(note), live };
+  },
+};
+
+const deleteInput = z.strictObject({ slug: slugField, id: recordIdField, note: noteId });
+const deleteOutput = z.strictObject({ id: z.string(), deleted: z.literal(true), live: z.boolean() });
+
+/** Deletes one own note. */
+export const screenNoteDeleteOperation: Operation<typeof deleteInput, typeof deleteOutput> = {
+  name: 'screen.note.delete',
+  description: 'Delete one of your own notes on a meeting. Open screens drop it; it is gone from the call record.',
+  input: deleteInput,
+  output: deleteOutput,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, note: noteIdGiven }) {
+    await withNotes(ctx, slug, (notes) => notes.remove(id, noteIdGiven));
+    const live = await told(ctx, slug, id, { noteId: noteIdGiven, change: 'deleted', pinned: false, text: '' });
+    return { id: noteIdGiven, deleted: true as const, live };
+  },
+};
+
+export const SCREEN_OPERATIONS = [
+  screenShowOperation,
+  screenNoteAddOperation,
+  screenNoteEditOperation,
+  screenNotePinOperation,
+  screenNoteDeleteOperation,
+] as const;

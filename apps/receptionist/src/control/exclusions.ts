@@ -294,4 +294,45 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       'A model must never start a link that stores a key; a misled AI client could hand someone a code that links their Flayr account to this install.',
   },
+  // s24-own-notes (proposed D125): the operator's own notes on the call screen.
+  {
+    name: 'screen.note.add',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator adds their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  },
+  {
+    name: 'screen.note.edit',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator edits their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  },
+  {
+    name: 'screen.note.delete',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator deletes their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  },
+  {
+    name: 'screen.note.pin',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator pins their own note from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  },
 ];
