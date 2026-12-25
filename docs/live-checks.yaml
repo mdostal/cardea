@@ -613,3 +613,17 @@ checks:
     evidence: null
     claims:
       - restates what a call taught as a general lesson
+  - id: share-approve-real-install
+    tickets: [PANT-3499]
+    where: docs/improve-for-others.md; apps/receptionist/test/share/share-approve.test.ts and share-browser.test.ts (invented data only)
+    title: A person approves a real share from a real install
+    criterion: >-
+      On a real install with share.improve_for_others switched on by a person and a real judge.model, cardea share
+      prepare stores a waiting share from a kept change that held, cardea share list and the app's Settings show its
+      exact bytes under the line of section 4.2, a person approves it in a signed-in browser with one click, and
+      share_audit holds its id, kinds, hash and surface with no lesson text.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - each share approved by a person after reading its exact bytes
