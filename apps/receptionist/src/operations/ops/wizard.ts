@@ -183,12 +183,16 @@ function wizardServices(ctx: OperationContext): WizardServices {
 /**
  * The guide of the adapter a step belongs to, when its key step is not the step shown and that step's
  * keys wait for the terminal: the browser never shows a key step, so the guide would otherwise be lost.
+ * Only a step that itself asks for a key carries it: a page that asks for none (the local voice server's,
+ * say) never shows how to get one (PANT-3460).
  */
 function deferredGuide(
   registry: Registry,
-  stepId: string,
+  shown: { id: string; fields: readonly { kind: string }[] },
   held: ReadonlyMap<string, { after_apply: boolean }>,
 ): string[] | undefined {
+  const stepId = shown.id;
+  if (!shown.fields.some((field) => field.kind === 'secret')) return undefined;
   const adapter = registry.capabilities
     .flatMap((capability) => registry.byCapability(capability))
     .find((candidate) => stepId.startsWith(`${candidate.id}.`));
@@ -443,7 +447,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     }
     // A key step deferred to the terminal takes its guide with it; the adapter's next step shows the guide instead (PANT-3360).
     if (shown !== null) {
-      const guided = deferredGuide(registry, shown.id, held);
+      const guided = deferredGuide(registry, shown, held);
       if (guided !== undefined) shown.help = [...guided, shown.help].filter(Boolean).join('\n');
     }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
