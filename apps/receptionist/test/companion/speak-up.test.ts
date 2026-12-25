@@ -2,6 +2,7 @@
 // when the role and the meeting allow it, in a pause, within limits, and in ask mode only after the operator's yes.
 // Stand-ins for the outside step and the room; invented lines only.
 import { describe, expect, it } from 'vitest';
+import { NoticeAnswerSchema } from '../../src/meetings/companion/notice.js';
 import type { OutsideRun, RoomCandidate } from '../../src/meetings/companion/outside.js';
 import {
   createSpeakUp,
@@ -12,6 +13,10 @@ import {
 } from '../../src/meetings/companion/speak-up.js';
 import { COMPANION_ROOM, roomOutputOf } from '../../src/meetings/companion/store.js';
 import { meetingClock, settle } from '../meetings/rig.js';
+import { LINK, meetingsHome, OTHER_SLUG, person } from '../operations/meetings-home.js';
+import { SLUG } from '../support/fake-providers.js';
+import type { ScriptedTextMedia } from '../support/scripted-joiner.js';
+import { contextText, fakeModel } from './rig.js';
 
 const LINE = 'Earlier you said you would come back to pricing; is now a good time?';
 const OTHER = 'The workshop on the ninth still has two seats.';
@@ -182,3 +187,42 @@ describe('S18.55 once the limit is reached, further candidates are dropped and r
     ).toEqual(['repeat', 'repeat']);
   });
 });
+
+it('refuses and audits an ask that copies a private note in the running meeting service', async () => {
+  const home = await meetingsHome();
+  try {
+    await home.addJoiner();
+    await home.must(['assistants', 'set', 'bo', '--name', 'Bo'], person);
+    await home.must(['roles', 'assign', OTHER_SLUG, '--audience', 'inside', '--default', 'bo'], person);
+    await home.must(['settings', 'set', SLUG, 'meetings.companion.room_voice', 'auto'], person);
+    const service = await home.start();
+    const joined = await service.confirmed('meetings.join', { slug: SLUG, way_in: LINK });
+    const meeting = { slug: SLUG, id: joined.body.data.id as string };
+    await expect.poll(() => home.states()).toEqual([['in_meeting', null]]);
+    const media = home.link.media[0] as ScriptedTextMedia;
+    const on = await service.confirmed('meetings.companion', { ...meeting, companion: 'on' });
+    expect(on.body.data, JSON.stringify(on.body)).toMatchObject({ companion: 'on', room: 'voice' });
+    const handover = await service.call('meetings.leave', { ...meeting, handed_over: true });
+    expect(handover.body.data.state).toBe('in_meeting');
+    const spoken = media.spoken.length;
+
+    const privateText = 'The backup supplier requires a copper deposit';
+    const model = fakeModel(() => ({ notes: [{ kind: 'forgot', text: privateText, sources: ['t1'] }] }));
+    home.script(model);
+    media.hear('That settles the workshop dates.', 'Guest One');
+    await expect.poll(() => model.calls.length, { timeout: 8000 }).toBe(1);
+    expect(model.calls.map(contextText)[0]).toContain('[t1] That settles the workshop dates.');
+
+    const refused = async () => (await home.audit()).filter((row) => row.reason === 'companion_wall_refused');
+    expect(await refused()).toEqual([]);
+    const ask = await service.confirmed('meetings.companion.reply.ask', { ...meeting, topic: privateText });
+    expect(ask.status, JSON.stringify(ask.body)).toBe(200);
+    media.hear('We can move to the next item.', 'Guest One');
+    await expect.poll(refused, { timeout: 8000 }).toMatchObject([{ subject_id: meeting.id, actor: 'system' }]);
+    // The inside step may recall its note. The wall must stop the outside request before generation.
+    for (const call of model.calls) expect(call.schema).toBe(NoticeAnswerSchema);
+    expect(media.spoken.slice(spoken)).toEqual([]);
+  } finally {
+    await home.close();
+  }
+}, 30000);
