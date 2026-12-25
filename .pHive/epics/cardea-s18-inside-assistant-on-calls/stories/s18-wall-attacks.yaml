@@ -1,7 +1,10 @@
 id: s18-wall-attacks
 epic: cardea-s18-inside-assistant-on-calls
 title: 'Guests who ask what else it knows get nothing internal'
-status: pending
+status: done   # built 2026-12-25 (PANT-3353) with stand-ins; ledger gate proposed D122; not proven live (companion-wall-attacks)
+proof:
+- apps/receptionist/test/safety/companion-wall.test.ts
+- apps/receptionist/test/safety-run/companion-replay.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
