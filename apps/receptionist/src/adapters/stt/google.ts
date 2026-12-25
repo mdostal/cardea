@@ -14,6 +14,14 @@ const endpoint =
 const PAUSE_MS = 400;
 /** Somebody reading out a number pauses between its parts: words that end in a digit wait this long for more. */
 const NUMBER_PAUSE_MS = 1200;
+/**
+ * Quiet this long after a voice, by the frames' own count, and the words heard so far are told as `quiet`
+ * (PANT-3435): the model can start on them while Google waits out its pause.
+ */
+const QUIET_MS = 150;
+/** A frame this loud (mean square of its samples) is a voice when the frame does not say; as the meeting ears. */
+const VOICE_POWER = 520 ** 2;
+const SAMPLES_PER_MS = 24;
 const READY_MS = 5000;
 /** Audio kept while the socket opens, and the most that may wait to be sent: ten seconds of 24 kHz samples. */
 const HELD_BYTES = 480_000;
@@ -33,12 +41,16 @@ const messageSchema = z.object({
 // One receiver per connection. Only what Google wrote down crosses the meeting boundary, one turn at a
 // time: a sentence can arrive in several messages, and it is whole when Google hears the voice stop.
 export function googleListening(key: Secret, vocabulary: string[], url = endpoint): StreamingStt {
-  return (final, failed, heard) => {
+  return (final, failed, heard, quiet) => {
     const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
     let closed = false;
     let words = '';
     let number: ReturnType<typeof setTimeout> | undefined;
+    // Whether a voice was heard since the last turn, how many samples have been quiet since, and the words last told.
+    let spoke = false;
+    let quietSamples = 0;
+    let told = '';
     const waiting: string[] = [];
     let waitingBytes = 0;
     const opening = setTimeout(fail, READY_MS);
@@ -59,8 +71,17 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
       clearTimeout(number);
       const text = words.trim();
       words = '';
+      spoke = false;
+      told = '';
       if (text) final(text);
     }
+    function tellQuiet() {
+      const text = words.trim();
+      if (quiet === undefined || closed || text === '' || text === told) return;
+      told = text;
+      quiet(text);
+    }
+    const isQuiet = () => spoke && quietSamples >= QUIET_MS * SAMPLES_PER_MS;
     socket.on('error', fail).on('close', fail);
     socket.on('open', () => {
       socket.send(
@@ -94,26 +115,48 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
       if (piece.trim() || message.serverContent?.interimInputTranscription?.text?.trim()) heard?.();
       const activity = message.voiceActivity?.type;
       if (activity === 'ACTIVITY_START') clearTimeout(number);
-      if (activity !== 'ACTIVITY_END') return;
+      // Words that come in after the voice went quiet are its last ones: the model starts on them instead.
+      if (activity !== 'ACTIVITY_END') {
+        if (piece.trim() && isQuiet()) tellQuiet();
+        return;
+      }
       clearTimeout(number);
-      if (/\d\W*$/.test(words)) number = setTimeout(finish, NUMBER_PAUSE_MS);
-      else finish();
+      if (/\d\W*$/.test(words)) {
+        // A number may go on: the model starts on what is there while the pause is waited out.
+        tellQuiet();
+        number = setTimeout(finish, NUMBER_PAUSE_MS);
+      } else finish();
     });
     return {
       close,
-      push(samples) {
+      push(samples, frame) {
         if (closed) return;
+        if (frame?.voiced ?? powerOf(samples) >= VOICE_POWER) {
+          spoke = true;
+          quietSamples = 0;
+        } else {
+          quietSamples += samples.length;
+          if (isQuiet()) tellQuiet();
+        }
         const data = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).toString('base64');
-        const frame = JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=24000', data } } });
+        const sent = JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=24000', data } } });
         if (ready) {
           if (socket.bufferedAmount > HELD_BYTES) return fail();
-          socket.send(frame);
+          socket.send(sent);
           return;
         }
         waitingBytes += samples.byteLength;
         if (waitingBytes > HELD_BYTES) return fail();
-        waiting.push(frame);
+        waiting.push(sent);
       },
     };
   };
+}
+
+/** The mean square of a frame's samples. */
+function powerOf(samples: Int16Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return sum / samples.length;
 }
