@@ -33,7 +33,7 @@ const MODEL_ONLY: Record<string, string | boolean> = {
   'adapters.llm': 'llm.google',
 };
 
-/** The same with a phone carrier: its keys are still given at a terminal. */
+/** The same with a phone carrier: the finished page asks for its keys too. */
 const WITH_PHONE: Record<string, string | boolean> = {
   ...MODEL_ONLY,
   'phone.skip': false,
@@ -87,15 +87,18 @@ describe('the keys card of the browser review (PANT-3411)', () => {
     expect(terminal).not.toContain(BROWSER_MODEL_KEY_LINE);
   });
 
-  it('keeps the terminal steps for the keys still given there, without "never in the browser"', async () => {
-    const card = keysCard(await review(WITH_PHONE));
-    const text = card.join('\n');
-    expect(text).toContain(BROWSER_MODEL_KEY_LINE);
-    expect(text).not.toContain('never in the browser');
-    expect(text).toContain('open Terminal on the computer running Cardea');
-    expect(text).toContain('Enter those keys only when the terminal asks');
-    expect(card.some((line) => line.includes('Type it in the terminal: cardea settings wizard studio numbers'))).toBe(
-      true,
+  it('points to the key forms and Settings for skipped connections', async () => {
+    const phone = await review(WITH_PHONE);
+    expect(keysCard(phone).join('\n')).toContain('phone provider');
+    for (const reply of [phone, await review(MODEL_ONLY)]) {
+      const text = reply.review_sections?.flatMap((card) => card.lines).join('\n');
+      expect(text).not.toMatch(/terminal|cardea settings/i);
+      expect(text).toContain('Settings → Connections');
+      expect(text).toContain('Booking calendar');
+      expect(text).toContain(BROWSER_MODEL_KEY_LINE);
+    }
+    expect((await review(MODEL_ONLY)).review_sections?.find((card) => card.title === 'Phone')?.lines[0]).toContain(
+      'Phone line and messages',
     );
   });
 });

@@ -399,12 +399,18 @@ function plainLabel(label: string): string {
 }
 
 /** The review's stack: how it was set, one line per piece by name, and how to change one piece later. */
-function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
+function stackReview(steps: readonly PlanStep[], answers: Answers, surface: ReviewSurface): string[] {
   const rows = steps.find((step) => step.stack !== undefined)?.stack;
   if (rows === undefined) return [];
   const how = answers['stack.recommended'] === false ? 'chosen piece by piece' : 'the recommended set';
   // Making it now and talking first asked nothing about the parts, so the review does not list them (PANT-3395).
   if (answers['talk.first'] === true && answers['stack.recommended'] !== false) return [`How it is built: ${how}`];
+  if (surface === 'browser')
+    return [
+      `How it is built: ${how}`,
+      ...rows.filter((row) => row.state !== 'skipped').map(stackRowLine),
+      'After setup, open Settings and choose a service under Connections to change it.',
+    ];
   return [
     `How it is built: ${how}`,
     ...rows.map(stackRowLine),
@@ -413,21 +419,19 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
   ];
 }
 
-/**
- * The keys a receptionist still needs once the review is confirmed: each one's name, what it is for,
- * that setup finishes without it, what the receptionist does until it is given, and the command that
- * gives it at a terminal (D41: a key is only ever typed there). A carrier key left for later
- * (PANT-2743) also says how the phone is finished.
- */
 /** A model's key that may stay empty: a model on your own computer usually has none (PANT-3395). */
 export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required'>): boolean =>
   field.kind === 'secret' && !field.required && capabilityOf(field.name) === LLM_CAPABILITY;
 
-/**
- * Where the review is read (PANT-3411). The terminal wizard gives every key at a terminal; the browser wizard's
- * next screen asks for the model's key itself (D110), so its review only says so and keeps the terminal words
- * for the keys that are still given there.
- */
+const browserLater: Record<SetupChoice, string> = {
+  model: 'Choose AI model before starting a test talk.',
+  phone:
+    'Choose Phone line and messages for calls. For a new number, open More connections and choose Phone number provider.',
+  where: 'Open More connections to change Where it runs or Memory.',
+  integrations: 'Choose Meeting invitations to read your calendar or Booking calendar to book times.',
+  character: 'Choose Character.',
+};
+
 export type ReviewSurface = 'terminal' | 'browser';
 
 /** What the browser's review says about the model's key: the finished page asks for it next. */
@@ -463,25 +467,23 @@ function keyLines(
         : '';
     const model = capability === LLM_CAPABILITY;
     const head = `${plainLabel(field.label)} (${named(adapter)}): ${purpose.for}.${source} Setup finishes without it; until it is given, ${model ? 'your assistants' : String(slug)} ${purpose.without}.`;
-    if (model && surface === 'browser') return `${head} ${BROWSER_MODEL_KEY_LINE}`;
+    if (surface === 'browser') return `${head} ${BROWSER_MODEL_KEY_LINE}`;
     return `${head} ${model ? 'Paste it in the browser once setup is done, or type' : 'Type'} it in the terminal: ${laterCommand(slug, capability)}`;
   });
   const later = keysLeftForLater(answers);
-  // In the browser, the terminal words are only for the keys still given at a terminal.
-  const atTerminal =
-    surface === 'terminal' ||
-    later ||
-    missing.some((field) => (field.later ?? capabilityOf(field.name)) !== LLM_CAPABILITY);
+  const intro = `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`;
+  if (surface === 'browser')
+    return [
+      intro,
+      ...lines,
+      ...(later
+        ? ['Then open Settings and choose Phone line and messages under Connections to finish the phone.']
+        : []),
+    ];
   return [
-    `You can finish setup now and add keys later. Keys still needed: ${missing.length}.`,
-    ...(atTerminal
-      ? [
-          'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
-          surface === 'browser'
-            ? 'Copy each different command below once, press Enter and follow the questions. Enter those keys only when the terminal asks, never as part of a command.'
-            : 'Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.',
-        ]
-      : []),
+    intro,
+    'After setup, open Terminal on the computer running Cardea. This is the window where you type commands. If someone installed Cardea for you, ask them to help.',
+    'Copy each different command below once, press Enter and follow the questions. Enter keys only when asked, never in the browser or as part of a command.',
     ...lines,
     ...(later ? [`Then finish the phone: cardea settings wizard ${String(slug)} phone`] : []),
   ];
@@ -568,14 +570,16 @@ export function reviewSections(
   };
   for (const step of steps) {
     if (step.stack !== undefined) {
-      under(STACK_SECTION_TITLE).push(...stackReview(steps, answers));
+      under(STACK_SECTION_TITLE).push(...stackReview(steps, answers, surface));
       continue;
     }
     const choice = step.choiceIndex === undefined ? undefined : SETUP_CHOICES[step.choiceIndex];
     if (step.skipField) {
       if (choice !== undefined && answers[step.skipField] === true) {
         under(choice.title).push(
-          `Skipped for now. To set it up later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} ${choice.capability}`,
+          surface === 'browser'
+            ? `Skipped for now. After setup, open Settings → Connections. ${browserLater[choice.id]}`
+            : `Skipped for now. To set it up later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} ${choice.capability}`,
         );
       }
       continue;

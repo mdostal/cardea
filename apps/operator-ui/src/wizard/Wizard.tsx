@@ -15,7 +15,7 @@ import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { Finished, laterParts, type MissingKey } from './Finished';
+import { Finished, type MissingKey } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
@@ -359,12 +359,10 @@ export function Wizard({ slug, capability }: WizardProps) {
   ];
 
   const all = plan?.steps ?? [];
-  // Left for later, the model's own section names the command that sets it up.
-  const modelTitle = all.find((step) => step.skipField === 'model.skip')?.title;
-  const modelCommand =
-    answers['model.skip'] === true
-      ? laterParts(reviewCards).find((part) => part.title === modelTitle)?.command
-      : undefined;
+  // Keep skipped sections independently of the review wording.
+  const later = all
+    .filter((step) => step.skipField && answers[step.skipField] === true && step.skipField !== 'model.skip')
+    .map((step) => step.title);
   const stillMissing = useMemo(
     () => missingKeys(plan?.protected_values ?? [], text(answers.slug), made),
     [plan, answers.slug, made],
@@ -461,8 +459,8 @@ export function Wizard({ slug, capability }: WizardProps) {
                     next={next}
                     notes={calendarNotes}
                     made={made}
-                    later={laterParts(reviewCards)}
-                    modelCommand={modelCommand}
+                    later={later}
+                    modelSkipped={answers['model.skip'] === true}
                     keys={stillMissing}
                     assistant={text(answers['assistant.1.name']) || undefined}
                   />
