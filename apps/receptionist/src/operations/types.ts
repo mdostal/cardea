@@ -638,6 +638,14 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   agentPeers?: AgentPeerServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
+  /**
+   * The Slack Web API a receptionist's private notes go through (s18-private-notes); absent, the bot token
+   * of its Slack connection is used. Tests pass a stand-in.
+   */
+  noteSlack?(
+    home: HomePath,
+    slug: Slug,
+  ): Promise<import('../adapters/channel/chat-sdk/types.js').SlackTransport | undefined>;
   /** The chats of a receptionist's meetings (PANT-2758); absent in a process built without them. */
   meetingChat?: MeetingChatServices;
   /** Local capture of a meeting from the operator's machine (PANT-2762); absent in a process built without it. */
