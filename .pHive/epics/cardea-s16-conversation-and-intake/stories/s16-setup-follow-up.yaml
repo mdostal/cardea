@@ -4,6 +4,8 @@ title: Resume the setup interview on Google Meet
 ticket: PANT-3463
 status: done
 proof:
+- apps/receptionist/test/setup-chat/setup-talk.test.ts
+- apps/operator-ui/test/setup/talk-setup.test.tsx
 - apps/receptionist/test/intake/apply.test.ts
 - apps/operator-ui/test/setup/follow-up.test.tsx
 - apps/operator-ui/test/setup/talk-setup.test.tsx
@@ -19,3 +21,4 @@ acceptance_criteria:
 - 'F.2: Join at the booked time with early call feedback and the original interview.'
 - 'F.3: Plan the paired laptop helper and await agreement before implementation.'
 - 'F.4: Cover both flows with fixtures and leave the real meeting unproven.'
+- 'F.5: Default to keep and remove only the setup helper on explicit confirmation.'

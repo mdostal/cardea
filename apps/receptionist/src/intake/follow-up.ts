@@ -34,3 +34,12 @@ export function dueInterview(plan: FollowUp, booking: StoredBooking, now: number
   if (way?.platform !== 'google_meet' || !way.link || way.dialIn) return;
   return { way, text: booking.meetingUrl, intake: plan.name };
 }
+
+// A matching slug alone is never proof that setup created the helper.
+const MARKER = 'made-by-setup';
+export function markSetupHelper(home: HomePath, slug: Slug) {
+  writePrivateFile(directory(home, slug), MARKER, '1');
+}
+export function madeBySetup(home: HomePath, slug: Slug) {
+  return readPrivateFile(directory(home, slug), MARKER) === '1';
+}
