@@ -28,7 +28,7 @@ const DELIVERY: Record<string, string> = {
 const REASONS: Record<string, string> = {
   slack_failed: 'Slack did not take it.',
   not_dm: 'The Slack destination is no longer a direct message with you.',
-  no_destination: 'Set one at the terminal: cardea meetings companion slack set.',
+  no_destination: 'Set one in Settings, under Where your private notes go.',
 };
 
 interface Note {

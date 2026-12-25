@@ -7,13 +7,16 @@ proof:
 - apps/receptionist/test/companion/delivery.test.ts
 - apps/receptionist/test/companion/slack-operations.test.ts
 - apps/operator-ui/test/screens/Companion.test.tsx
+- apps/operator-ui/test/screens/notes-destination.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:
 - s18-notice
 wave: S18-W3
 action_id: S18-03
-ticket: PANT-3349
+tickets:
+- PANT-3349
+- PANT-3505   # the DM is set, verified and cleared on the Settings screen too; the code typed with Approve
 description: |
   WHAT. Notes are shown in the operator live view and, when set up, sent as a Slack direct message to the operator's own Slack user, verified at the terminal.
   WHY. The operator asked for Slack and the UI. The Slack notice destination today is any channel or DM id, checked for shape only.

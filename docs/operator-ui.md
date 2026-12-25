@@ -549,6 +549,13 @@ every setting from `settings.show`, and applying runs the existing operations.
   effect only after you approve it"; changing one creates a pending approval, decided in place, and the
   value shown stays the one in force until then. Adapters are changed only through "Reconfigure", which opens the
   wizard for that capability. The screen links to Devices.
+- **Where your private notes go** (`src/meetings/NotesDestination.tsx`, PANT-3505): under Every setting, the
+  live view (always) and the Slack direct message: none, a code waiting, or verified. The person names their
+  Slack user or DM; that asks (`meetings.companion.slack.set`) and they approve it in place, which sends the code.
+  Then the page asks to verify, and the code is typed in the box Approve shows; it goes in that one request and
+  the page keeps none of it. A wrong code says so and changes nothing. A channel or a group is refused in plain
+  words before anything is asked. Clearing it (`meetings.companion.slack.clear`) only needs its confirmation.
+  Tests: `test/screens/notes-destination.test.tsx`.
 - **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
   model, and a device without them sees the operation's own refusal.
 

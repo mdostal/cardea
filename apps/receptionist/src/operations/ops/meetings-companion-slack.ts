@@ -1,18 +1,24 @@
 // Where the internal assistant's private notes go in Slack (s18-private-notes): a direct message with one
-// Slack user, verified by a code typed back at the terminal (D41), and nowhere else.
+// Slack user, verified by a code typed back at the terminal or in the signed-in browser (D41, D110), and
+// nowhere else. The Settings screen does all four (PANT-3505).
 //
-// - `meetings.companion.slack.set` names the user or DM and sends the code there. A channel, a group DM or a
-//   DM with anybody but the verified user is refused and nothing is sent. Over the API and MCP it only
-//   creates a pending approval, so no client can make Cardea write to somebody in Slack by itself.
-// - `meetings.companion.slack.verify` takes the code, typed at the terminal; over the API and MCP the person
-//   approving it types it. Never send the code in a request.
+// - `meetings.companion.slack.set` names the user or DM and sends the code there. A channel, a group or
+//   something that is no Slack id is refused before anybody is asked; a group DM or a DM with anybody but the
+//   verified user is refused when it is approved, and nothing is sent. Over the API, MCP and from the browser
+//   it only creates a pending approval, so no client can make Cardea write to somebody in Slack by itself; a
+//   signed-in person approves it in the page or at the terminal.
+// - `meetings.companion.slack.verify` takes the code, typed at the terminal; over the API, MCP and from the
+//   browser the person approving it types it, in the page with Approve or at the terminal. Never send the
+//   code in a request: it travels only with the approval, and is in no log line, audit row or answer.
 // - `meetings.companion.slack.status` reads whether there is a destination, a code waiting, or none.
-// - `meetings.companion.slack.clear` removes it: notes then wait in the live view only.
+// - `meetings.companion.slack.clear` removes it: notes then wait in the live view only. It only narrows where
+//   notes go, so `write` may do it, after its confirmation.
 import type { SecretBackend } from '@cardea/conversation';
 import { z } from 'zod';
 import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
 import {
   clearNoteDestination,
+  destinationRefusal,
   type NoteDestinationDeps,
   noteDestinationState,
   noteSlackApi,
@@ -55,7 +61,7 @@ const setOutput = z.strictObject({
 export const meetingsCompanionSlackSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'meetings.companion.slack.set',
   description:
-    "Send the internal assistant's private notes to a direct message with one Slack user. Cardea sends a code to that DM; type it back with meetings companion slack verify. A channel, a group DM or a DM with anybody else is refused and nothing is sent there. Over the API and MCP this creates a pending approval.",
+    "Send the internal assistant's private notes to a direct message with one Slack user. Cardea sends a code to that DM; type it back with meetings companion slack verify. A channel, a group DM or a DM with anybody else is refused and nothing is sent there. Over the API, MCP and from the browser this creates a pending approval.",
   input: setInput,
   output: setOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -63,6 +69,8 @@ export const meetingsCompanionSlackSetOperation: Operation<typeof setInput, type
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  // A channel or a group is refused before a person is asked to approve sending anything (PANT-3505).
+  refuse: ({ destination }) => destinationRefusal(destination)?.reason,
   confirm: {
     required: () => true,
     describe: ({ slug }) =>
@@ -88,7 +96,7 @@ const verifyOutput = z.strictObject({ user: z.string(), channel: z.string(), ver
 export const meetingsCompanionSlackVerifyOperation: Operation<typeof slugInput, typeof verifyOutput> = {
   name: 'meetings.companion.slack.verify',
   description:
-    'Type the code Cardea sent to the Slack direct message, at the terminal; from then on private notes go there. Over the API and MCP this creates a pending approval, and the person approving it types the code. Never send the code in a request.',
+    'Type the code Cardea sent to the Slack direct message, at the terminal; from then on private notes go there. Over the API, MCP and from the browser this creates a pending approval, and the person approving it types the code, in the signed-in browser or at the terminal. Never send the code in a request.',
   input: slugInput,
   output: verifyOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -102,7 +110,9 @@ export const meetingsCompanionSlackVerifyOperation: Operation<typeof slugInput, 
   async handler(ctx, { slug }) {
     const code = ctx.secrets?.get(NOTE_CODE_FIELD)?.reveal();
     if (code === undefined || code === '') {
-      throw new RefusedOperationError(`Type the code at the terminal: cardea meetings companion slack verify ${slug}`);
+      throw new RefusedOperationError(
+        `Type the code with the approval, on the Settings screen or at the terminal: cardea meetings companion slack verify ${slug}`,
+      );
     }
     const result = await verifyNoteDestination(destinationDeps(ctx), slug, code);
     if (!result.ok) throw new RefusedOperationError(result.reason);
@@ -149,7 +159,8 @@ export const meetingsCompanionSlackClearOperation: Operation<typeof slugInput, t
   output: clearOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
-  scopes: ['admin'],
+  // Clearing only narrows where notes go, like quarantining by hand: `write`, so the browser may do it (PANT-3505).
+  scopes: ['write'],
   mutates: true,
   confirm: {
     required: () => true,
