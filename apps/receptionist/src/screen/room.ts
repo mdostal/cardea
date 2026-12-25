@@ -1,0 +1,113 @@
+// What the operator's call screen reads besides the meeting record (s24-screen-shell): the latest roster of each
+// meeting the assistant is in and the private notes of the inside step, kept in memory from the operator-only bus
+// channels (`meeting.people`, `companion.note`). Nothing here is written to disk: a restart forgets it, and the
+// next roster change brings it back. One receptionist never reads another's (D10): the bus scope is the slug.
+import type { ConversationEventBus } from '../events/bus.js';
+import type { CompanionNoteEvent, MeetingPeopleEvent, UntrustedText } from '../events/types.js';
+
+/** The meetings kept per receptionist, the latest first; an older one is forgotten. */
+export const SCREEN_MEETINGS_KEPT = 8;
+/** The notes kept per meeting, the latest; the inside step writes far fewer (`notes_limit`). */
+export const SCREEN_NOTES_KEPT = 50;
+
+export interface ScreenPeople {
+  names: UntrustedText[];
+  people: number;
+  recorders: number;
+  complete: boolean;
+  at: string;
+}
+
+export interface ScreenNote {
+  id: string;
+  kind: CompanionNoteEvent['data']['kind'];
+  note?: UntrustedText;
+  at: string;
+}
+
+export interface ScreenMeeting {
+  people?: ScreenPeople;
+  notes: ScreenNote[];
+}
+
+/** One receptionist's view: undefined for a meeting this process has seen nothing of. */
+export interface ScreenAccess {
+  meeting(meetingId: string): ScreenMeeting | undefined;
+}
+
+export interface ScreenRoom {
+  /** Keeps `slug`'s rosters and notes from now on; called when its receptionist starts in this process. */
+  watch(slug: string): void;
+  access(slug: string): ScreenAccess;
+  close(): void;
+}
+
+function namesOf(event: MeetingPeopleEvent): UntrustedText[] {
+  return Object.entries(event.untrusted)
+    .map(([key, text]) => [Number(key.slice(6, -1)), text] as const)
+    .sort(([a], [b]) => a - b)
+    .map(([, text]) => text);
+}
+
+/** Follows the operator-only channels of every receptionist `watch` names; a later `access` watches too. */
+export function createScreenRoom(
+  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion'>,
+): ScreenRoom {
+  const kept = new Map<string, Map<string, ScreenMeeting>>();
+  const stops = new Map<string, () => void>();
+
+  const meetingOf = (slug: string, meetingId: string): ScreenMeeting => {
+    const meetings = kept.get(slug) ?? new Map<string, ScreenMeeting>();
+    kept.set(slug, meetings);
+    const found = meetings.get(meetingId) ?? { notes: [] };
+    // Re-inserted so the map's order is the latest first from its end.
+    meetings.delete(meetingId);
+    meetings.set(meetingId, found);
+    for (const old of [...meetings.keys()].slice(0, Math.max(0, meetings.size - SCREEN_MEETINGS_KEPT)))
+      meetings.delete(old);
+    return found;
+  };
+
+  const watch = (slug: string) => {
+    if (stops.has(slug)) return;
+    const people = bus.subscribePeople({ scopeId: slug }, (event) => {
+      meetingOf(slug, event.meetingId).people = {
+        names: namesOf(event),
+        people: event.data.people,
+        recorders: event.data.recorders,
+        complete: event.data.complete,
+        at: event.at,
+      };
+    });
+    const notes = bus.subscribeCompanion({ scopeId: slug }, (event) => {
+      if (event.type !== 'companion.note') return;
+      const meeting = meetingOf(slug, event.meetingId);
+      meeting.notes = [
+        ...meeting.notes.filter((n) => n.id !== event.data.noteId),
+        {
+          id: event.data.noteId,
+          kind: event.data.kind,
+          ...(event.untrusted.note === undefined ? {} : { note: event.untrusted.note }),
+          at: event.at,
+        },
+      ].slice(-SCREEN_NOTES_KEPT);
+    });
+    stops.set(slug, () => {
+      people();
+      notes();
+    });
+  };
+
+  return {
+    watch,
+    access(slug) {
+      watch(slug);
+      return { meeting: (meetingId) => kept.get(slug)?.get(meetingId) };
+    },
+    close() {
+      for (const stop of stops.values()) stop();
+      stops.clear();
+      kept.clear();
+    },
+  };
+}

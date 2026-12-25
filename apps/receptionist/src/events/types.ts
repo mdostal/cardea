@@ -897,8 +897,8 @@ export const MEETING_PEOPLE_KEY = /^names\[(?:\d|[1-4]\d)\]$/;
 /**
  * Who is on a meeting the assistant is in (s24-screen-shell): the whole roster each time it changes, never a
  * diff, so a screen that missed one still shows the room. To the operator's stream only, like `companion.note`,
- * never to `subscribe` or `subscribeAll`. `data` holds counts only: the people besides the assistant, how many
- * of them are recorders (their names are not sent) and whether every name could be read. Each name is outside
+ * never to `subscribe` or `subscribeAll`. `data` holds counts only: the people besides the assistant and the
+ * recorders, the recorders (named nowhere), and whether every name could be read. Each name is outside
  * text of the origin `party`, keyed `names[<n>]`.
  */
 export const MeetingPeopleEventSchema = z.strictObject({

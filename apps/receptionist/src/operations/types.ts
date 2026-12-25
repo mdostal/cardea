@@ -527,6 +527,12 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
   /**
+   * Who is on each meeting and the inside step's private notes, for the call screen (s24-screen-shell), from the
+   * process that runs the meetings. Absent in a process that runs none (the CLI): `screen.show` then has the
+   * meeting record only.
+   */
+  screen?(home: HomePath, slug: Slug): Promise<import('../screen/room.js').ScreenAccess>;
+  /**
    * The operator knowledge and contacts of one receptionist (M5-K). The caller closes it. Absent in
    * a process built without an adapter mechanism, where the knowledge operations fail naming why.
    */

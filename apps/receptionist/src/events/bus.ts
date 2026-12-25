@@ -264,7 +264,11 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
     },
     publishPeople(input) {
       const seq = (seqs.get(input.scopeId) ?? 0) + 1;
-      const parsed = MeetingPeopleEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      const parsed = MeetingPeopleEventSchema.safeParse({
+        ...input,
+        seq,
+        at: new Date(opts.clock.now()).toISOString(),
+      });
       if (!parsed.success) {
         counters.rejected++;
         throw new Error('invalid meeting.people event');

@@ -15,6 +15,7 @@ import type { LiveMedia } from '../live-media/index.js';
 import type { OperationServices, RecordingAccess } from '../operations/types.js';
 import type { HandoverPush } from '../push/service.js';
 import { RecordingStartError } from '../recording/index.js';
+import { createScreenRoom } from '../screen/room.js';
 import type { Slug } from '../store/slug.js';
 import type { TakeoverService } from '../takeover/service.js';
 import { TakeoverError } from '../takeover/types.js';
@@ -53,7 +54,7 @@ export interface LiveSide {
   readonly media?: LiveMedia;
 }
 
-export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover'>>;
+export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover' | 'screen'>>;
 
 export function createLiveSide(
   deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'media'>,
@@ -65,6 +66,7 @@ export function createLiveSide(
   close(): void;
 } {
   const calls = createLiveCalls(deps);
+  const screen = createScreenRoom(deps.bus);
   // A settings change replaces a receptionist's host while the old one lets its calls end, so one slug
   // can have several.
   const joined = new Map<string, Set<LiveReceptionist>>();
@@ -74,6 +76,7 @@ export function createLiveSide(
   return {
     ...deps,
     join(slug, receptionist) {
+      screen.watch(slug);
       const held = joined.get(slug) ?? new Set();
       held.add(receptionist);
       joined.set(slug, held);
@@ -94,6 +97,7 @@ export function createLiveSide(
     channels: (slug) => [...(held.get(slug) ?? [])],
     services: {
       liveCalls: async (_home, slug) => calls.access(slug),
+      screen: async (_home, slug) => screen.access(slug),
       recording: async (_home, slug) => ({
         async stop(sessionId, by) {
           for (const receptionist of of(slug)) {
@@ -134,6 +138,7 @@ export function createLiveSide(
     },
     close: () => {
       calls.close();
+      screen.close();
       deps.media?.dispose();
     },
   };

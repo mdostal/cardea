@@ -136,7 +136,8 @@ export interface MeetingRunnerDeps {
   store: MeetingStorePort;
   host: ConversationHost;
   /** `publishPeople` sends who is on to the operator's call screen (s24-screen-shell); without it, nothing is sent. */
-  events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> & Partial<Pick<ConversationEventBus, 'publishPeople'>>;
+  events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> &
+    Partial<Pick<ConversationEventBus, 'publishPeople'>>;
   admitWaitSeconds?: number;
   operatorWaitSeconds?: number;
   /**
