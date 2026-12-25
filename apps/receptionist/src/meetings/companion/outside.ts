@@ -24,7 +24,7 @@ import { z } from 'zod';
 import { publicKnowledgeFor, readableLevelIds } from '../../knowledge/public-knowledge.js';
 import type { ReceptionistStore } from '../../store/receptionist-store.js';
 import { clauses, holds, plain } from '../behaviour/text.js';
-import { type CallWall, type WallField, type WallRefusal, WallRefused } from './wall.js';
+import type { CallWall, WallField, WallRefusal } from './wall.js';
 
 /** The longest room line, in characters: one sentence or two (plan section 5, fixed). */
 export const ROOM_LINE_MAX_CHARS = 200;
@@ -108,7 +108,10 @@ void _exhaustive;
 export interface OutsideReader {
   /** Outside facts that bear on `words`. */
   facts(words: string): Promise<readonly OutsideFact[]>;
-  /** What one level holds for `words`; nothing at all for a level a guest may not hear. */
+  /**
+   * Asked for one level: what a guest may hear for `words` when the level is one a guest may hear, and nothing at
+   * all otherwise, not even that it exists.
+   */
   level(id: string, words: string): Promise<readonly OutsideFact[]>;
 }
 
@@ -445,4 +448,3 @@ export function createOutsideStep(deps: OutsideStepDeps): OutsideStep {
   };
 }
 
-export { WallRefused };

@@ -29,16 +29,6 @@ export interface WallRefusal {
   field: WallField;
 }
 
-/** Raised by the outside step when the wall refuses its input; no model was called. */
-export class WallRefused extends Error {
-  readonly field: WallField;
-  constructor(field: WallField) {
-    super('the outside step was handed inside text and was refused before the model');
-    this.name = 'WallRefused';
-    this.field = field;
-  }
-}
-
 /** The inside step's side of the net: it can add, and nothing else. It cannot read, trigger or time anything. */
 export interface InsideOutput {
   /** Every string the inside step writes for this call: notes, topics, ids, the lot. */
