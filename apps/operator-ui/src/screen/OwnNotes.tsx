@@ -100,11 +100,14 @@ export function OwnNotes({
   meetingId,
   notes,
   apply,
+  stopped = null,
 }: {
   slug: string;
   meetingId: string;
   notes: readonly OwnNote[];
   apply: (change: Parameters<typeof applyOwnNote>[1]) => void;
+  /** Why Cardea's quick points are stopped (s24-listening-gate); own notes work whatever it says. */
+  stopped?: string | null;
 }) {
   const { client } = useServices();
   const [draft, setDraft] = useState('');
@@ -171,8 +174,16 @@ export function OwnNotes({
   return (
     <div className="own-notes">
       {notes.length === 0 ? (
-        <EmptyState title="No quick notes yet">Points from Cardea and your own notes will show here.</EmptyState>
+        <EmptyState title="No quick notes yet">
+          {stopped ? <span data-stopped>{stopped}</span> : 'Points from Cardea and your own notes will show here.'}
+        </EmptyState>
       ) : (
+        <>
+          {stopped ? (
+            <p className="small muted" data-stopped>
+              {stopped}
+            </p>
+          ) : null}
         <ul className="own-notes-list" aria-label="Your notes">
           {ordered(notes).map((note) => (
             <li key={note.id} data-own-note={note.id} data-pinned={note.pinned ? 'true' : 'false'}>
@@ -213,8 +224,9 @@ export function OwnNotes({
                 </button>
               </span>
             </li>
-          ))}
-        </ul>
+            ))}
+          </ul>
+        </>
       )}
       <input
         className="input own-notes-input"

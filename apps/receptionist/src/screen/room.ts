@@ -11,6 +11,7 @@ import {
   untrustedText,
 } from '../events/types.js';
 import { type CallWall, createCallWall } from '../meetings/companion/wall.js';
+import { createScreenGate, type ScreenGate, type ScreenListening } from './gate.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
 export const SCREEN_MEETINGS_KEPT = 8;
@@ -49,6 +50,8 @@ export interface OwnNoteChange {
 /** One receptionist's view: undefined for a meeting this process has seen nothing of. */
 export interface ScreenAccess {
   meeting(meetingId: string): ScreenMeeting | undefined;
+  /** Whether the screen's steps may run in the meeting, and why not (s24-listening-gate). */
+  listening(meetingId: string): ScreenListening;
   /**
    * Tells every open screen of `meetingId` about an own note. The text is registered with the call's wall
    * (`InsideOutput.register`) before anything is published, so the outside step can never carry it out (S24.21).
@@ -62,6 +65,8 @@ export interface ScreenRoom {
   /** Keeps `slug`'s rosters and notes from now on; called when its receptionist starts in this process. */
   watch(slug: string): void;
   access(slug: string): ScreenAccess;
+  /** The gate every screen step asks before it runs (s24-listening-gate). */
+  readonly gate: ScreenGate;
   close(): void;
 }
 
@@ -74,7 +79,8 @@ function namesOf(event: MeetingPeopleEvent): UntrustedText[] {
 
 /** Follows the operator-only channels of every receptionist `watch` names; a later `access` watches too. */
 export function createScreenRoom(
-  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion' | 'publishScreen'>,
+  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion' | 'subscribeMeetings' | 'publishScreen'>,
+  gate: ScreenGate = createScreenGate(bus),
 ): ScreenRoom {
   const kept = new Map<string, Map<string, ScreenMeeting>>();
   const stops = new Map<string, () => void>();
@@ -102,6 +108,7 @@ export function createScreenRoom(
   };
 
   const watch = (slug: string) => {
+    gate.watch(slug);
     if (stops.has(slug)) return;
     const people = bus.subscribePeople({ scopeId: slug }, (event) => {
       meetingOf(slug, event.meetingId).people = {
@@ -137,6 +144,7 @@ export function createScreenRoom(
       watch(slug);
       return {
         meeting: (meetingId) => kept.get(slug)?.get(meetingId),
+        listening: (meetingId) => gate.listening(slug, meetingId),
         wall: (meetingId) => wallOf(slug, meetingId),
         ownNote(meetingId, change) {
           // Register first: a note that is published is always one the wall already knows.
@@ -152,7 +160,9 @@ export function createScreenRoom(
         },
       };
     },
+    gate,
     close() {
+      gate.close();
       for (const stop of stops.values()) stop();
       stops.clear();
       kept.clear();

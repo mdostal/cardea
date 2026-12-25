@@ -471,6 +471,11 @@ export interface ScreenShow {
   /** False when the server runs no meetings: `people` is then null and `notes` empty. */
   live: boolean;
   people: { names?: string[]; count: number; recorders: number; complete: boolean; at: string } | null;
+  /**
+   * Whether the screen's steps may run (s24-listening-gate): only while Cardea is announced and listening; else why
+   * not, and who stopped it. Null when the server runs no meetings; absent from a server of an older version.
+   */
+  listening?: ScreenListening | null;
   notes: { id: string; kind: string; note?: string | null; at: string }[];
   /** The operator's own notes (s24-own-notes), the oldest first; absent from a server of an older version. */
   own_notes?: OwnNoteRow[];
@@ -483,6 +488,13 @@ export interface OwnNoteRow {
   pinned: boolean;
   created_at: string;
   edited_at: string | null;
+}
+
+export interface ScreenListening {
+  state: 'listening' | 'stopped';
+  via: 'sitting_in' | 'hosting' | 'capture' | null;
+  reason: 'not_in_call' | 'listening_stopped' | 'ended' | null;
+  cause: 'stop_recording' | 'asked_to_leave' | 'objection' | 'removed' | null;
 }
 
 /** `meetings.show`: one meeting with its history; its way in is masked. */
