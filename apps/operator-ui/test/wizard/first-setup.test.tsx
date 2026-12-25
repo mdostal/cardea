@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { KEY_NEXT } from '../../src/wizard/SecretHandOff';
 import { StepForm } from '../../src/wizard/StepForm';
 
 const props = {
@@ -16,7 +17,7 @@ const props = {
   })),
 };
 
-it('shows one deferred account command on the Plivo number step without credential inputs', () => {
+it('says once on the Plivo number step that the account keys are pasted after setup', () => {
   render(
     <StepForm
       {...props}
@@ -29,7 +30,8 @@ it('shows one deferred account command on the Plivo number step without credenti
       }}
     />,
   );
-  expect(screen.getByText('cardea settings wizard studio numbers')).toBeTruthy();
+  expect(screen.getByText(KEY_NEXT)).toBeTruthy();
+  expect(screen.queryByText(/terminal|cardea settings/)).toBeNull();
   expect(screen.getByText(/Auth ID and Auth Token/)).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
 });

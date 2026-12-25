@@ -312,14 +312,15 @@ export function browserScreen(out, values, refused = []) {
   });
   for (const field of step.fields.filter((f) => f.kind === 'secret' && !f.silent)) {
     const held = out.protected_values.find((value) => value.field === field.name);
+    if (held?.after_apply && !held.present) {
+      const next = 'Nothing to do here: you paste this key on the page after setup. Have it ready, or add it later.';
+      lines.push('', `Box: ${field.label}. ${next}`);
+      continue;
+    }
     lines.push(
       '',
       `Box: ${field.label}: needs the terminal. Secrets are typed at a terminal, never in a browser. Run: ${held?.command ?? ''}`,
-      held?.present
-        ? '  Set.'
-        : held?.after_apply
-          ? '  Run it once the receptionist is created; setup goes on without it.'
-          : '  Not set yet.',
+      held?.present ? '  Set.' : '  Not set yet.',
     );
   }
   for (const problem of refused) lines.push('', `Shown in red: ${problem}`);

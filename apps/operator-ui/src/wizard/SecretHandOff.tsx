@@ -1,12 +1,15 @@
 // A `secret` field is never an input in the browser (B6b.22, D41): the step says so, shows the exact
 // terminal command `wizard.next` named for it, and turns to a tick once `wizard.next` reports the
 // value held. While the value is missing and the page is visible, it asks again every five seconds.
-// It only ever learns whether a value is held, never the value.
+// It only ever learns whether a value is held, never the value. For a new receptionist the page after setup
+// takes the key (PANT-3412), so the step only says that (PANT-3452).
 import { useEffect } from 'react';
 import type { WizardFieldView, WizardNext } from '../api/operations';
 import { StatusLine } from '../components/StatusLine';
 
 export const SECRET_NOTE = 'Secrets are typed at a terminal, never in a browser';
+export const KEY_NEXT =
+  'Nothing to do here: you paste this key on the page after setup. Have it ready, or add it later.';
 export const POLL_MS = 5000;
 
 export type ProtectedValue = WizardNext['protected_values'][number];
@@ -34,6 +37,15 @@ export function SecretHandOff({ field, held, refresh }: SecretHandOffProps) {
     return () => clearInterval(timer);
   }, [waiting, refresh]);
 
+  if (held?.after_apply && !held.present) {
+    return (
+      <section className="card secret-hand-off" data-field={field.name} aria-label={field.label}>
+        <h3>{field.label}</h3>
+        <p className="handoff-text">{KEY_NEXT}</p>
+      </section>
+    );
+  }
+
   return (
     <section className="card secret-hand-off" data-field={field.name} aria-label={`${field.label}: needs the terminal`}>
       <h3>{field.label}: needs the terminal</h3>
@@ -45,8 +57,6 @@ export function SecretHandOff({ field, held, refresh }: SecretHandOffProps) {
         <StatusLine tone="ok">Set</StatusLine>
       ) : held?.at_approval ? (
         <StatusLine tone="info">Or type it in the page when you approve this change.</StatusLine>
-      ) : held?.after_apply ? (
-        <StatusLine tone="info">Run it once the receptionist is created; setup goes on without it.</StatusLine>
       ) : (
         <StatusLine tone="warn">Not set yet. This box shows a tick when it is set.</StatusLine>
       )}
