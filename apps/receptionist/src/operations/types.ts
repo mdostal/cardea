@@ -32,6 +32,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { SetupChats } from '../setup-chat/service.js';
@@ -40,6 +41,7 @@ import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 import type { UpdateServices } from '../update/services.js';
 import type { WhereServices } from '../where/services.js';
+import type { PhoneIntent } from '../wizard/steps/phone.js';
 
 import type { OperationScope } from './scopes.js';
 
@@ -146,6 +148,18 @@ export interface PhoneNumberServices {
     by: ChangeBy,
   ): Promise<{ e164: string; how: 'kept' | 'owned' | 'bought'; monthlyPrice?: { amount: string; currency: string } }>;
   bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
+}
+
+/** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
+export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line'> {
+  /** Chooses one adapter of the phone path (the company, its calls, the voice), as the person confirmed it. */
+  choose(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
+  /** Finds or buys the number `intent` names (at most one per receptionist) and stores it. */
+  finish(home: HomePath, slug: Slug, by: ChangeBy, intent: PhoneIntent): Promise<PhoneSetupOutcome>;
+  /** Whether Cardea runs as this machine's user service, so it can restart itself. */
+  canRestart(): Promise<boolean>;
+  /** Asks the service manager to restart Cardea; it answers before the restart happens. */
+  restart(): Promise<boolean>;
 }
 
 /**
@@ -547,6 +561,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   /** The carrier numbers of a receptionist; absent where the build has no phone path wired. */
   phoneNumbers?: PhoneNumberServices;
   existingNumbers?: ExistingNumberServices;
+  /** Getting a number in the signed-in browser (PANT-3453); no operation calls it. */
+  phoneLine?: PhoneLineServices;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */

@@ -292,8 +292,9 @@ async function runSetup(
         } else if (core.phone === undefined) {
           phone = { state: 'pending', lines: [`This build has no phone setup wired. ${retry}`] };
         } else if (request.by.via !== 'cli') {
-          // A remote client never buys or binds (D41): what it asked for is kept for the terminal.
-          const reason = 'a person finishes phone setup at the terminal';
+          // A remote client never buys or binds (D41): what it asked for is kept for a person, on the browser's
+          // Phone line page (PANT-3453) or at the terminal.
+          const reason = 'a person finishes it in the browser under Settings, Phone line';
           await core.phone.defer(home, slug, applied.phone, reason);
           phone = { state: 'pending', lines: [`phone: pending (${reason}). ${retry}`] };
         } else {

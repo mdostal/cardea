@@ -1,0 +1,25 @@
+id: s12-calendar-booking-fixes
+epic: cardea-s12-app
+title: "Calendar bookings: no cancel once a meeting has started, an opening video link, plain rows for the guest's fields"
+status: done
+ticket: PANT-3434
+proof:
+- apps/operator-ui/test/bookings.test.tsx
+description: |
+  Found while booking, approving and cancelling a real meeting in the browser on 0.1.0-dev.18. A booking that
+  was already over still offered "Cancel meeting"; the video link was plain text; the caller's name, email and
+  note were three grey boxes; the "New meeting" button touched the line below it; and a cancelled booking still
+  said "Invitations sent" and showed its video link.
+
+  A booked meeting whose start time has come offers no cancel. The video link opens in a new tab
+  (`target="_blank"`, `rel="noopener noreferrer"`), and only an http(s) address becomes a link. The guest's
+  fields read as the label and value rows of the Messages page and are still rendered as text only (D46-D48).
+  The New meeting button has space below it. A cancelled booking shows neither the invitations line nor the
+  video link, and a booking with no actions left shows no empty action row. Builds on PANT-3419.
+acceptance_criteria:
+- "A booked meeting that has started shows no 'Cancel meeting'; a future one still does (bookings.test.tsx)."
+- "The video link is a link that opens in a new tab; a non-http(s) address is never made a link (bookings.test.tsx)."
+- "Caller name, email and note are label and value rows, not boxes (bookings.test.tsx)."
+- "The New meeting button sits in its own row with space below it (bookings.test.tsx)."
+- "A cancelled booking says nothing about invitations and shows no video link (bookings.test.tsx)."
+- "The page looks right at 1280 and 390 px, light and dark (screenshots on the PR)."
