@@ -126,7 +126,10 @@ function registerSessionCommands(program: Command): void {
   registerOperationCommand(session, talkStartOperation, {
     name: 'start',
     arguments: [slugArg],
-    options: [{ flags: '--caller <label>', field: 'caller_label', description: 'who you are playing' }],
+    options: [
+      { flags: '--caller <label>', field: 'caller_label', description: 'who you are playing' },
+      { flags: '--interview <name>', field: 'interview', description: 'hold a setup interview in place of a call' },
+    ],
   });
   registerOperationCommand(session, talkSayOperation, {
     name: 'say',

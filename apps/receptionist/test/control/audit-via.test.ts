@@ -161,6 +161,17 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: {},
     output: { home: 'home', created: ['registry'], existed: ['home'], next: 'cardea setup overview' },
   },
+  'setup.talk.start': {
+    input: {},
+    output: {
+      slug: 'setup-helper',
+      interview: 'setup-1',
+      resumed: false,
+      finished: false,
+      needs_model: false,
+      made: true,
+    },
+  },
   'setup.chat.start': { input: {}, output: SETUP_CHAT },
   'setup.chat.say': { input: { text: 'Call it Nova' }, output: SETUP_CHAT },
   'setup.chat.edit': { input: { what: 'assistant', name: 'Nova' }, output: SETUP_CHAT },

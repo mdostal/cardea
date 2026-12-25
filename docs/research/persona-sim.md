@@ -336,3 +336,9 @@ The model question does what it was changed for. Ten people had said "on your ow
 16 of 18 pressed Create. The other two are the clinic above and p05, whose office lets no client audio leave the building: setup offers only OpenAI for speech. p05 pressed Back twelve times there, which is 21 of the 33 blocking notes of this run (11 in the run before). PANT-3460 adds speech on your own computer.
 
 Six people were puzzled by a box for a key they could not use yet. The real page shows a note with nothing to type into; the simulator called it a box, and now calls it a note.
+
+## Speech on your own computer (PANT-3460, 25 December 2026)
+
+p05, p06 and p14, the three who chose a model on their own computer, went through the setup again with PANT-3460 (72 calls, 66887 tokens). None of the eight findings was reported and no note was a blocker. All three pressed Create.
+
+p05, whose office lets no client audio leave the building, had pressed Back twelve times at the speech provider and refused to press Create. Now local speech is suggested, p05 went straight on and created the receptionist (confidence 3 before, 8 now). p05 still had trouble in one place: a model server on another computer in the office must use https, and a common local server offers only http. That rule is kept.

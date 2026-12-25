@@ -24,9 +24,11 @@ function Translation({ line, show }: { line: SpokenLine; show: boolean }) {
 interface LineItemProps {
   line: Line;
   showTranslation: boolean;
+  /** Who the other party is, when it is not a caller. */
+  partyLabel?: string | undefined;
 }
 
-function LineItemView({ line, showTranslation }: LineItemProps) {
+function LineItemView({ line, showTranslation, partyLabel }: LineItemProps) {
   if (line.kind === 'event') {
     const shown = line.question ?? line.answer;
     return (
@@ -46,7 +48,7 @@ function LineItemView({ line, showTranslation }: LineItemProps) {
   if (line.kind === 'party') {
     return (
       <li className="party" data-seq={line.seq}>
-        <UntrustedText text={line.text.text} source="party" truncated={line.text.truncated} />
+        <UntrustedText text={line.text.text} source="party" truncated={line.text.truncated} label={partyLabel} />
         <NotStored stored={line.stored} />
         <Translation line={line} show={showTranslation} />
       </li>
@@ -113,10 +115,12 @@ export function PendingThoughts({ lines }: { lines: readonly Line[] }) {
 export function LiveTranscript({
   lines,
   showTranslations = true,
+  partyLabel,
 }: {
   lines: readonly Line[];
   /** Whether lines show their translations; the panel's switch sets it. */
   showTranslations?: boolean;
+  partyLabel?: string | undefined;
 }) {
   const ref = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
@@ -167,7 +171,7 @@ export function LiveTranscript({
         onScroll={onScroll}
       >
         {lines.map((line) => (
-          <LineItem key={line.seq} line={line} showTranslation={showTranslations} />
+          <LineItem key={line.seq} line={line} showTranslation={showTranslations} partyLabel={partyLabel} />
         ))}
       </ol>
       {unseen ? (
