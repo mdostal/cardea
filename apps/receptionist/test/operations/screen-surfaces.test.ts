@@ -190,9 +190,10 @@ describe('the own notes on the CLI and the API, not MCP (S24.22, D27)', () => {
     h.services.screen = async (_home, slug) => room.access(slug);
     room.watch(SLUG);
     const heard: { change: unknown; pinned: unknown; text: unknown; audience: unknown }[] = [];
-    bus.subscribeScreen({ scopeId: SLUG }, (event) =>
-      heard.push({ ...event.data, text: event.untrusted.text?.text, audience: event.audience }),
-    );
+    bus.subscribeScreen({ scopeId: SLUG }, (event) => {
+      if (event.type === 'screen.note')
+        heard.push({ ...event.data, text: event.untrusted.text?.text, audience: event.audience });
+    });
     const added = await h.api('screen.note.add', { slug: SLUG, id, text: NOTE });
     expect(added.body.data.live).toBe(true);
     const note = added.body.data.note.id as string;

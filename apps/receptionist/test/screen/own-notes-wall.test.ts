@@ -36,6 +36,7 @@ describe('own notes and the call wall (S24.21)', () => {
     const atPublish: (string | undefined)[] = [];
     const heard: ScreenNoteEvent[] = [];
     t.bus.subscribeScreen({ scopeId: SLUG }, (event) => {
+      if (event.type !== 'screen.note') return;
       heard.push(event);
       atPublish.push(t.wall.check({ ...clean, knowledge: [CARRIED] }));
     });
