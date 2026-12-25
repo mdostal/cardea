@@ -11,6 +11,9 @@
 // - 1280 px and wider: three columns. From 768 px: Notes and Cardea side by side, Overview and Research in tabs
 //   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
 //
+// - The gate (s24-listening-gate): the screen's steps run only while Cardea is announced and listening. Otherwise
+//   Notes and Cardea say why: not in this call, no longer in it, or who stopped it, in s18's words.
+//
 // Names, the purpose and the notes are outside text and go through `UntrustedText` only.
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -23,6 +26,7 @@ import { UntrustedText } from '../components/UntrustedText';
 import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
 import { type Clock, useNow } from '../live/LiveHeader';
 import { meetingFromEvents } from '../live/meeting';
+import { screenListening, stoppedText } from './listening';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
 
 /** The second monitor: three columns. */
@@ -220,7 +224,10 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
     .filter(({ note }) => !streamed.has(note.id));
   const live = meetingFromEvents(events);
   const sittingIn = live?.id === id && live.state === 'sitting_in' && !live.over;
+  const stopped = screenListening(events, id, shown);
+  const stop = stopped?.reason === 'listening_stopped' ? stoppedText(stopped) : null;
   if (streamed.size === 0 && earlier.length === 0) {
+    if (stop) return <EmptyState title={stop} />;
     return sittingIn ? (
       <EmptyState title="No private notes yet">
         Cardea is listening and writes here when something is missing.
@@ -231,6 +238,11 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
   }
   return (
     <>
+      {stop ? (
+        <p className="small" data-stopped>
+          {stop}
+        </p>
+      ) : null}
       {earlier.length > 0 ? (
         <ul className="screen-earlier" aria-label="Earlier notes">
           {earlier.map(({ note, text }) => (
@@ -244,6 +256,15 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
       ) : null}
       <CompanionNotes events={mine} />
     </>
+  );
+}
+
+function Notes({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
+  const stop = stoppedText(screenListening(events, id, shown));
+  return (
+    <EmptyState title="No quick notes yet">
+      {stop ? <span data-stopped>{stop}</span> : 'Points from Cardea and your own notes will show here.'}
+    </EmptyState>
   );
 }
 
@@ -358,7 +379,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
       ) : name === 'cardea' ? (
         <Cardea shown={shown} events={events} id={id} />
       ) : name === 'notes' ? (
-        <EmptyState title="No quick notes yet">Points from Cardea and your own notes will show here.</EmptyState>
+        <Notes shown={shown} events={events} id={id} />
       ) : (
         <EmptyState title="No brief for this meeting" />
       )}

@@ -19,6 +19,7 @@ import type {
   MeetingKnockEvent,
   MeetingPeopleEvent,
   MeetingStateEvent,
+  ScreenStateEvent,
   ValueRatedEvent,
 } from '../../events/types.js';
 import { type FrameEvent, formatFrame, heartbeat, resetFrame } from './frames.js';
@@ -174,6 +175,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         | ValueRatedEvent
         | CompanionEvent
         | MeetingPeopleEvent
+        | ScreenStateEvent
       )[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
@@ -241,6 +243,14 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
               else if (!closed) held.push(event);
             })
           : () => {};
+      // Where the call screen's steps stand (s24-listening-gate): receptionist-wide only, like who is on.
+      const unsubscribeScreen =
+        req.sessionId === undefined
+          ? deps.bus.subscribeScreen({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
       const unsubscribeChat =
         req.sessionId === undefined
           ? deps.bus.subscribeChat({ scopeId: req.scopeId }, (event) => {
@@ -265,6 +275,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         unsubscribeValue();
         unsubscribeCompanion();
         unsubscribePeople();
+        unsubscribeScreen();
         clock.clearInterval(beat);
         held.length = 0;
         open.delete(entry);

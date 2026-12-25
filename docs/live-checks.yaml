@@ -46,6 +46,18 @@ checks:
     date: null
     evidence: null
     claims: [call screen on a phone]
+  - id: live-screen-stop
+    title: The call screen stops at once when a guest asks to stop recording in a real meeting
+    criterion: >-
+      During a real Google Meet call with the assistant sitting in and the call screen open, a guest says "stop
+      recording": within two seconds every step of the screen shows stopped with who stopped it, nothing new is
+      heard in that meeting, and a call screen opened for a real forwarded phone call is refused.
+    where: docs/meetings.md (Notes only you see)
+    tickets: [PANT-3508]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [stops the call screen]
   - id: setup-follow-up-meet
     title: Resume a setup interview on Google Meet
     criterion: A signed-in person chooses one of three free times, receives a Meet invitation and hears the original interview resume with early call feedback at that time.
