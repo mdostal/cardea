@@ -4,7 +4,13 @@
 import type { Answers } from '@cardea/conversation';
 import { BOOKING_CALENDLY_REQUIRED_SCOPES } from '../../adapters/booking/calendly/settings.js';
 import { CALENDLY_REQUIRED_SCOPES } from '../../adapters/calendar/calendly/settings.js';
-import { AUDIO_STAYS, AUDIO_TO_OPENAI, LOCAL_SPEECH } from '../../adapters/voice-runtime/livekit/speech-server.js';
+import {
+  AUDIO_STAYS,
+  AUDIO_TO_OPENAI,
+  audioReceiver,
+  LOCAL_SPEECH,
+  onOwnNetwork,
+} from '../../adapters/voice-runtime/livekit/speech-server.js';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
@@ -778,19 +784,26 @@ const STAYS_HOME: ReadonlySet<string> = new Set([
 /**
  * What receives the audio, for the review (PANT-3460): OpenAI or the operator's own speech server. With a
  * local model and local speech it also says that nothing leaves the operator's machines, but only when every
- * chosen part keeps it there: a phone company, an online calendar or any other online part does not.
+ * chosen part keeps it there: a phone company, an online calendar or any other online part does not, and nor
+ * does a server at a public address, which may be a company's; the line then names the address instead.
  */
 export function audioLines(answers: Answers): string[] {
   const speech = answers[SPEECH_PROVIDER_KEY];
   if (typeof speech !== 'string' || speech === '') return [];
-  const local = speech === LOCAL_SPEECH;
-  const lines = [local ? AUDIO_STAYS : AUDIO_TO_OPENAI];
-  if (local && everyPartStaysHome(answers)) lines.push(NOTHING_LEAVES);
-  return lines;
+  if (speech !== LOCAL_SPEECH) return [AUDIO_TO_OPENAI];
+  const server = answers['voice_runtime.livekit.baseUrl'];
+  if (typeof server === 'string' && !onOwnNetwork(server))
+    return [audioReceiver({ provider: LOCAL_SPEECH, baseUrl: server })];
+  return everyPartStaysHome(answers) ? [AUDIO_STAYS, NOTHING_LEAVES] : [AUDIO_STAYS];
 }
 
 function everyPartStaysHome(answers: Answers): boolean {
   if (answers['adapters.llm'] !== LOCAL_MODEL_ADAPTER) return false;
+  // Unanswered, both start at an address on this computer.
+  for (const server of [`${LOCAL_MODEL_ADAPTER}.baseUrl`, 'embeddings.openai-compatible.baseUrl']) {
+    const address = answers[server];
+    if (typeof address === 'string' && address !== '' && !onOwnNetwork(address)) return false;
+  }
   if (answers['reach.phone'] === true) return false;
   const number = answers[PHONE_NUMBER_KEY];
   if (typeof number === 'string' && number !== '') return false;
