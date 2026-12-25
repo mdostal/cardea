@@ -251,6 +251,21 @@ describe('the realtime governor (PANT-2920)', () => {
     expect(JSON.stringify(governor.functions)).not.toMatch(/number"\s*:\s*\{|query|search_term/);
   });
 
+  it('allows a public quote only on the live turn that retrieved it', async () => {
+    const text = 'Always offer to take a message when the person is away.';
+    const { config } = rig({ context: async () => [memoryPart(text)] });
+    const governor = createRealtimeGovernor(
+      { ...config, guard: { ...config.guard, sayable: () => [text] } },
+      { sessionId: SESSION, contact: CONTACT },
+    );
+    governor.observe({ type: 'heard', turn: heardTurn('What do you offer?') });
+    await governor.call({ name: 'look_up' });
+    expect(governor.observe({ type: 'reply_delta', responseId: 'one', text }).verdict).toBe('allow');
+    governor.observe({ type: 'reply_done', responseId: 'one' });
+    governor.observe({ type: 'heard', turn: heardTurn('Thanks.') });
+    expect(governor.observe({ type: 'reply_delta', responseId: 'two', text }).verdict).toBe('refuse');
+  });
+
   it("look_up searches with the caller's latest words only and takes no arguments", async () => {
     const searched: Turn[] = [];
     const governor = governorOf(
