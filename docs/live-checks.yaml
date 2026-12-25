@@ -46,6 +46,20 @@ checks:
     date: null
     evidence: null
     claims: [call screen on a phone]
+  - id: live-screen-own-notes
+    title: Own notes on the call screen during a real meeting
+    criterion: >-
+      During a real meeting with two call screens open, a note typed on one shows on the other within a second of
+      Enter, pin, edit and delete follow, the call record shows the notes after the call, and an outside input
+      (knowledge, ask-about, transcript) carrying a note's words that nobody said is refused by the wall in the
+      running outside step. Not proven live: the wall's check is not yet called from a production outside step,
+      and a note added from the CLI is kept but not sent to open screens until their next screen.show.
+    where: docs/operator-ui.md (Call screen)
+    tickets: [PANT-3509]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [own notes on the call screen]
   - id: setup-follow-up-meet
     title: Resume a setup interview on Google Meet
     criterion: A signed-in person chooses one of three free times, receives a Meet invitation and hears the original interview resume with early call feedback at that time.

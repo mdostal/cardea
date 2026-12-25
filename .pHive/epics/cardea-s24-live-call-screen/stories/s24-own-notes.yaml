@@ -1,7 +1,13 @@
 id: s24-own-notes
 epic: cardea-s24-live-call-screen
 title: "The operator's own notes: operations, events, call record, retention, the wall"
-status: pending
+status: done
+ticket: PANT-3509
+proof:
+- apps/operator-ui/test/screen/own-notes.test.tsx
+- apps/receptionist/test/screen/own-notes-wall.test.ts
+- apps/receptionist/test/operations/screen-surfaces.test.ts
+- apps/receptionist/test/screen/own-notes-retention.test.ts
 complexity: small
 methodology: bdd
 depends_on:
