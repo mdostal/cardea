@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { OperationOutput } from '../api/operations';
 import { useServices } from '../app/services';
 import type { PlayedSound } from './face-motion';
+import { LayeredFace } from './LayeredFace';
 import { LiveFace } from './LiveFace';
 
 type Gallery = OperationOutput<'character.gallery'>;
@@ -162,7 +163,9 @@ export function CharacterPanel({
   const layers = chosen === 'picture' ? undefined : gallery.layers;
   // Once the face is drawn the still under it goes; the backdrop stays, for a model has none of its own.
   const still =
-    moving && face === 'drawn' ? null : <Still gallery={gallery} layers={layers} state={state} images={images} />;
+    moving && face === 'drawn' ? null : (
+      <Still gallery={gallery} layers={layers} state={state} images={images} sound={sound} />
+    );
   const idle = images.get(frame?.image ?? '') ?? (layers && images.get(layers.body));
   if (!frame || (!idle && !moving)) return null;
   return (
@@ -198,43 +201,33 @@ export function CharacterPanel({
   );
 }
 
-/** The character's own pictures for `state`: `layers` one over another when given, or the one picture. */
+/**
+ * The character's own pictures for `state`: its 2D face moving from the layers when given (PANT-3430), or the
+ * one picture.
+ */
 function Still({
   gallery,
   layers,
   state,
   images,
+  sound,
 }: {
   gallery: Gallery;
   layers: Gallery['layers'];
   state: string;
   images: Map<string, string>;
+  sound?: (() => PlayedSound | undefined) | undefined;
 }) {
   const frame = gallery.states.find((row) => row.state === state) ?? gallery.states.find((row) => row.state === 'idle');
-  const bodySrc = layers && images.get(layers.body);
-  if (layers && bodySrc) {
-    const browKey =
-      state === 'pleased' || state === 'confused'
-        ? 'raised'
-        : state === 'sorry' || state === 'thinking'
-          ? 'furrowed'
-          : 'neutral';
-    const eyeKey = state === 'confused' || state === 'pleased' ? 'wide' : 'open';
-    const parts = [
-      layers.brows?.[browKey] ?? layers.brows?.neutral,
-      layers.eyes?.[eyeKey] ?? layers.eyes?.open,
-      state === 'speaking'
-        ? (layers.mouth?.D ?? layers.mouth?.A ?? layers.mouth?.X)
-        : (layers.mouth?.X ?? layers.mouth?.A),
-    ];
+  if (layers && images.get(layers.body)) {
     return (
-      <>
-        <img className="layer-body" src={bodySrc} alt={`Character ${frame?.state ?? state}`} />
-        {parts.map((id) => {
-          const src = id ? images.get(id) : undefined;
-          return src ? <img key={id} className="layer-part" src={src} alt="" /> : null;
-        })}
-      </>
+      <LayeredFace
+        layers={layers}
+        images={images}
+        state={state}
+        alt={`Character ${frame?.state ?? state}`}
+        sound={sound}
+      />
     );
   }
   const src = frame && images.get(frame.image);

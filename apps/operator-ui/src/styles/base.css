@@ -1657,6 +1657,12 @@ textarea.field {
 .character-panel .backdrop {
   object-fit: cover;
 }
+/* The character's 2D face from its layers, moved as one by its head (PANT-3430). */
+.character-panel .layered-face {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 60%;
+}
 /* The character's own 3D model, drawn over its backdrop; hidden until its first frame (PANT-3421). */
 .character-panel .live-face {
   position: absolute;

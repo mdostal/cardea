@@ -1,0 +1,24 @@
+id: s20-2d-face
+epic: cardea-s20-live-picture-and-characters
+title: A moving 2D face drawn from layered character art
+ticket: PANT-3430
+status: done
+proof:
+- apps/receptionist/test/character/live-face-layered.test.ts
+- apps/receptionist/test/adapters/meet-browser/layered-face-camera.test.ts
+- apps/operator-ui/test/live/layered-face.test.tsx
+complexity: medium
+methodology: bdd
+depends_on:
+- s20-assistant-face
+wave: S20-W2
+description: |
+  The character's separate layers (body, eyes, brows, mouth shapes) are picked from the shared face driver's
+  pose by `layeredFace`, with the same control names as the 3D face, so one driver moves both. The layers come
+  through the character format and its adapters; Cardea makes no art (D65). Talk and the meeting camera draw it.
+acceptance_criteria:
+- With a test character built in the test, the eyes close fully in a blink.
+- The five vowel mouth shapes (aa, ih, ou, ee, oh) draw five different mouth layers.
+- The mouth shuts within 150 ms of an interruption.
+- Each conversation state looks different.
+- Reduced motion keeps the expression and the mouth and drops blinks, gaze and head movement.
