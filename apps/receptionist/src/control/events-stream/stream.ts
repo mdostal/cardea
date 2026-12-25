@@ -17,6 +17,7 @@ import type {
   MeetingChatEvent,
   MeetingCoverEvent,
   MeetingKnockEvent,
+  MeetingPeopleEvent,
   MeetingStateEvent,
   ValueRatedEvent,
 } from '../../events/types.js';
@@ -172,6 +173,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         | MeetingCoverEvent
         | ValueRatedEvent
         | CompanionEvent
+        | MeetingPeopleEvent
       )[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
@@ -231,6 +233,14 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
               else if (!closed) held.push(event);
             })
           : () => {};
+      // Who is on (s24-screen-shell): a receptionist-wide stream only, like the notes.
+      const unsubscribePeople =
+        req.sessionId === undefined
+          ? deps.bus.subscribePeople({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
       const unsubscribeChat =
         req.sessionId === undefined
           ? deps.bus.subscribeChat({ scopeId: req.scopeId }, (event) => {
@@ -254,6 +264,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         unsubscribeCover();
         unsubscribeValue();
         unsubscribeCompanion();
+        unsubscribePeople();
         clock.clearInterval(beat);
         held.length = 0;
         open.delete(entry);

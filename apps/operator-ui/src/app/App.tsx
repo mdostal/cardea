@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { type BaseLocationHook, Router } from 'wouter';
+import { type BaseLocationHook, Route, Router, Switch } from 'wouter';
 import type { BrowserSession, SignedIn } from '../api/session';
+import { CallScreenRoute, SCREEN_ROUTE } from '../screen/route';
 import { SignIn } from '../screens/SignIn';
 import { ApprovalsProvider } from './approvals';
 import { aroundNav } from './around-nav';
@@ -54,7 +55,15 @@ export function App({ services, location, base, fetch, reachability, host }: App
           <SelectionProvider selection={selection}>
             <UnreadProvider>
               <Router hook={location} base={base} aroundNav={aroundNav}>
-                <Shell />
+                <Switch>
+                  {/* The call screen is a window of its own, without the shell's navigation (s24-screen-shell). */}
+                  <Route path={SCREEN_ROUTE}>
+                    <CallScreenRoute />
+                  </Route>
+                  <Route>
+                    <Shell />
+                  </Route>
+                </Switch>
               </Router>
             </UnreadProvider>
           </SelectionProvider>

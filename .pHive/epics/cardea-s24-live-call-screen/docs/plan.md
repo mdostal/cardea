@@ -126,7 +126,7 @@ New operations, on the CLI and the operator API (D27):
 
 | Operation | Class | MCP |
 |---|---|---|
-| `screen.show <slug> <meeting id>` | read; `read` | yes, but the `untrusted` fields stay marked |
+| `screen.show <slug> <meeting id>` | read; `read_sensitive`, like the event stream | yes, but the `untrusted` fields stay marked |
 | `screen.note.add`, `screen.note.edit`, `screen.note.delete`, `screen.note.pin` | plain; `write` | no: written exclusion. The operator's private notes on a live call are the operator's own words (like `meetings.intro.approve`) |
 | `screen.ask` | plain; `write` | no: written exclusion. A question to the internal assistant about a live call stays on the operator's own paths, terminal and signed-in browser (the boundary of s22, proposed D114) |
 | `screen.lookup` | plain; `write` | no: written exclusion, same reason |

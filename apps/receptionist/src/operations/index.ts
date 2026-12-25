@@ -116,6 +116,7 @@ import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
 import { scenarioApplyOperation } from './ops/scenario.js';
+import { SCREEN_OPERATIONS } from './ops/screen.js';
 import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
@@ -263,6 +264,7 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_NETWORKING_OPERATIONS,
   ...MEETINGS_COVER_OPERATIONS,
   ...MEETINGS_COMPANION_OPERATIONS,
+  ...SCREEN_OPERATIONS,
   ...MEETINGS_COMPANION_SLACK_OPERATIONS,
   ...MEETINGS_COMPANION_REPLY_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,
