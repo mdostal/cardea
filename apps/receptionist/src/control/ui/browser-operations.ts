@@ -177,7 +177,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'try.start': 'run',
   'try.say': 'run',
   'try.end': 'run',
-  // The contact card page.
+  // The contacts page: the people a receptionist has talked to, and one person's card.
+  'contacts.list': 'run',
   'contacts.card.show': 'run',
   'contacts.card.set': 'run',
   'contacts.card.remove': 'run',

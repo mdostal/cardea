@@ -71,7 +71,6 @@ const line = (page: Page, text: string) => page.getByRole('log').getByText(text)
 /** The screens that sit as a tab under one of the seven menu entries (PANT-3419), by the entry that holds them. */
 const UNDER: Record<string, string> = {
   Live: 'Conversations',
-  Calls: 'Conversations',
   Messages: 'Conversations',
   Approvals: 'Home',
 };
@@ -238,7 +237,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
 
   // The other screens load their data from the real service too.
   for (const [name, request] of [
-    ['Calls', 'calls.list'],
+    ['Conversations', 'calls.list'],
     ['Messages', 'messages.list'],
     ['Settings', 'settings.show'],
     ['Approvals', 'approvals.list'],

@@ -13,7 +13,9 @@ import { bookingsChanged, useHeldRequests } from '../meetings/held';
 import { refusal } from '../meetings/text';
 import { when, zoneWords } from '../records/text';
 
-export function HeldBookings({ slug }: { slug: string }) {
+/** `nested`: inside Home's "Waiting for you", which has the heading already. */
+export function HeldBookings({ slug, nested = false }: { slug: string; nested?: boolean }) {
+  const Heading = nested ? 'h3' : 'h2';
   const { client } = useServices();
   const { held, untrusted, loaded, reload } = useHeldRequests(slug);
   const { id: linked } = useParams<{ id?: string }>();
@@ -70,10 +72,14 @@ export function HeldBookings({ slug }: { slug: string }) {
   };
 
   return (
-    <section aria-labelledby="held-heading" className="inbox-section card" data-testid="held-bookings">
-      <h2 id="held-heading">
-        Waiting for your yes <span className="small muted">({held.length})</span>
-      </h2>
+    <section
+      aria-labelledby="held-heading"
+      className={nested ? 'inbox-section' : 'inbox-section card'}
+      data-testid="held-bookings"
+    >
+      <Heading id="held-heading">
+        {nested ? 'Booking requests' : 'Waiting for your yes'} <span className="small muted">({held.length})</span>
+      </Heading>
       <p className="small muted">
         The assistant offered these times and the person picked one. Nothing is booked and no invitation has gone out
         until you approve.

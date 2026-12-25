@@ -29,7 +29,8 @@ describe('UI.24 shell layout', () => {
     expect(navLinks().map(([label]) => label)).toEqual(['Home', 'Talk', 'Conversations', 'Calendar']);
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'More' })).toBeTruthy();
     // Live is a screen of Conversations: the entry is marked, and its tab.
-    expect(screen.getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('page');
+    const main = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(main).getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('page');
     const tabs = screen.getByRole('navigation', { name: 'Conversations screens' });
     expect(within(tabs).getByRole('link', { name: 'Live' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live');
@@ -43,7 +44,7 @@ describe('UI.24 shell layout', () => {
     expect(within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(navLinks()).toEqual(sections.map((section) => [section.label, section.path]));
     expect(navLinks().map(([label]) => label)).toEqual(LABELS);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Calls');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Conversations');
   });
 
   it('every screen renders under its entry and an unknown path goes to Home', async () => {
@@ -95,7 +96,7 @@ describe('UI.24 shell layout', () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     renderApp();
-    const select = await screen.findByRole('combobox');
+    const select = await screen.findByRole('combobox', { name: 'Receptionist' });
     await waitFor(() => expect((select as HTMLSelectElement).value).toBe('front-desk'));
     expect(
       within(select)

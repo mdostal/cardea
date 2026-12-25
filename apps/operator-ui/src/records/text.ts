@@ -42,10 +42,11 @@ export function outcomeDetail(outcome: CallOutcome): { title: string; detail: st
   return outcomeText(toOutcome(outcome));
 }
 
-/** The semantic colour class for an outcome: forwarded is good news, a message is news, an end is a warning. */
+/** The semantic colour class for an outcome: forwarded or finished is good, a message is news, any other end a warning. */
 export function outcomeTone(outcome: CallOutcome): 'ok' | 'info' | 'warn' {
   if (outcome.kind === 'forwarded') return outcome.reached === 'no' ? 'warn' : 'ok';
-  return outcome.kind === 'message_taken' ? 'info' : 'warn';
+  if (outcome.kind === 'message_taken') return 'info';
+  return !outcome.why || outcome.why === 'completed' ? 'ok' : 'warn';
 }
 
 export const OUTCOME_FILTERS = [
@@ -78,6 +79,11 @@ export function when(iso: string, now: Date = new Date()): string {
   if (sameDay(date, now)) return time;
   const day = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   return `${day}, ${time}`;
+}
+
+/** A list row's time with its day, today's too: "Today, 11:22 AM". */
+export function whenInList(iso: string, now: Date = new Date()): string {
+  return isToday(iso, now) ? `Today, ${when(iso, now)}` : when(iso, now);
 }
 
 /** A time zone as people say it ("Central Time"); the zone's own name where the browser has no words for it. */

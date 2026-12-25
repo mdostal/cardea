@@ -16,9 +16,9 @@ import type { StreamEvent } from '../api/events';
 import { type CallRecord, type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { EmptyState } from '../components/EmptyState';
-import { StatusLine } from '../components/StatusLine';
+import { Failed, Loading } from '../components/Loading';
 import { Transcript } from '../components/Transcript';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
 import { CallReviewPanel } from '../records/CallReview';
@@ -35,8 +35,10 @@ import {
   outcomeTone,
   shortHash,
   WITHHELD,
-  when,
+  whenInList,
 } from '../records/text';
+
+const CALLER_MARK = 'Name shown as text, from the caller';
 
 export const SUMMARY_LABEL = 'Summary written by Cardea from the call, untrusted';
 
@@ -70,9 +72,11 @@ function turnEvents(call: CallRecord, untrusted: Untrusted): StreamEvent[] {
   });
 }
 
-function useCall(slug: string | null, id: string): Loaded {
+function useCall(slug: string | null, id: string): { loaded: Loaded; retry(): void } {
   const { client } = useServices();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  const [round, setRound] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` changes only to read the call again.
   useEffect(() => {
     setLoaded({ kind: 'loading' });
     if (!slug) return;
@@ -105,8 +109,8 @@ function useCall(slug: string | null, id: string): Loaded {
     return () => {
       live = false;
     };
-  }, [client, slug, id]);
-  return loaded;
+  }, [client, slug, id, round]);
+  return { loaded, retry: () => setRound((n) => n + 1) };
 }
 
 /** The forward, takeover and recording lines from `calls.events`; null when the operation is not there. */
@@ -197,7 +201,7 @@ function isRecord(call: CallRecord | CallSummary): call is CallRecord {
 
 export function CallDetail({ id }: { id: string }) {
   const { slug } = useSelection();
-  const loaded = useCall(slug, id);
+  const { loaded, retry } = useCall(slug, id);
   const call = loaded.kind === 'call' ? loaded.call : null;
   const withheld = loaded.kind === 'call' && loaded.withheld;
   const lines = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
@@ -218,13 +222,16 @@ export function CallDetail({ id }: { id: string }) {
       <section aria-labelledby="screen-title" className="call-detail">
         {back}
         <h1 id="screen-title">Call</h1>
-        {loaded.kind === 'failed' ? <StatusLine tone="warn">This call is unavailable</StatusLine> : null}
+        {loaded.kind === 'loading' ? <Loading what="the call" lines={6} /> : null}
+        {loaded.kind === 'failed' ? <Failed retry={retry}>This call could not be read.</Failed> : null}
         {loaded.kind === 'missing' ? <EmptyState title="No such call" /> : null}
       </section>
     );
   }
 
   const outcome = outcomeDetail(call.outcome);
+  // The name from the call itself, else from the message it left (an older service).
+  const name = untrustedAt(loaded.untrusted, 'call.caller_name') ?? caller.name;
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
   const record = isRecord(call) ? call : null;
   const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
@@ -232,26 +239,82 @@ export function CallDetail({ id }: { id: string }) {
   return (
     <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>
       {back}
-      <h1 id="screen-title">
-        {channelName(call)}{' '}
-        <span className="small muted">
-          <time dateTime={call.started_at}>{when(call.started_at)}</time> {duration(call.started_at, call.ended_at)}
-        </span>
-      </h1>
-      {caller.name || caller.number ? (
+      {name?.text ? (
+        <UntrustedCard mark={CALLER_MARK}>
+          <h1 id="screen-title">
+            <UntrustedText inline bare text={name.text} source="party" truncated={name.truncated} />
+          </h1>
+        </UntrustedCard>
+      ) : (
+        <h1 id="screen-title">{channelName(call)}</h1>
+      )}
+      <p className="call-when small muted">
+        {name?.text ? `${channelName(call)} · ` : null}
+        <time dateTime={call.started_at}>{whenInList(call.started_at)}</time> ·{' '}
+        {duration(call.started_at, call.ended_at)}
+      </p>
+      {caller.number ? (
         <section className="call-caller" aria-label="Caller">
-          {caller.name ? (
-            <UntrustedText inline text={caller.name.text} source="party" truncated={caller.name.truncated} />
-          ) : null}
-          {caller.number ? (
-            <UntrustedText inline text={caller.number.text} source="party" truncated={caller.number.truncated} />
-          ) : null}
+          <UntrustedText
+            inline
+            label="Number to call back"
+            text={caller.number.text}
+            source="party"
+            truncated={caller.number.truncated}
+          />
         </section>
       ) : null}
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
         <h2>{outcomeWords(call.outcome)}</h2>
         {outcome.detail && call.outcome.kind !== 'ended' ? <p className="detail">{outcome.detail}</p> : null}
       </section>
+      {summary && !withheld ? (
+        <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
+      ) : null}
+      {!withheld && slug ? <NotesPanel key={`notes:${slug}:${id}`} slug={slug} id={id} /> : null}
+      <h2>Transcript</h2>
+      {withheld ? (
+        <p className="withheld">{WITHHELD}</p>
+      ) : (
+        <>
+          {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
+          {record && !audible ? <p className="small muted transcript-only">Transcript only</p> : null}
+          {record && audible && slug ? (
+            <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} />
+          ) : (
+            <Transcript events={turns} />
+          )}
+          {record?.transcript_stopped_at_turn != null ? (
+            <p className="small muted">
+              Recording stopped at turn {record.transcript_stopped_at_turn}; later turns were not stored.
+            </p>
+          ) : null}
+        </>
+      )}
+      {lines && lines.length > 0 ? (
+        <section aria-label="Events" className="call-events">
+          <h2>Events</h2>
+          <ol>
+            {lines.map((line) => (
+              <li key={line.seq}>{eventLineText(line)}</li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {call.message_id ? (
+        <p>
+          <Link href="/messages">Open message</Link>
+        </p>
+      ) : null}
+      {slug ? (
+        // Rating and scoring a call come after reading it, one step further (PANT-3425).
+        <details className="call-check">
+          <summary>Rate, score and compare this call</summary>
+          <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} />
+          {!withheld ? <CallScorePanel key={`score:${slug}:${id}`} slug={slug} id={id} /> : null}
+          {!withheld ? <ComparisonPanel key={JSON.stringify([slug, id])} slug={slug} id={id} /> : null}
+        </details>
+      ) : null}
       <dl className="call-facts">
         <dt>Recording</dt>
         <dd>{recordingWords(call.recording_state)}</dd>
@@ -292,47 +355,6 @@ export function CallDetail({ id }: { id: string }) {
           <dd>{call.recording_state}</dd>
         </dl>
       </details>
-      {slug ? <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} /> : null}
-      {!withheld && slug ? <NotesPanel key={`notes:${slug}:${id}`} slug={slug} id={id} /> : null}
-      {!withheld && slug ? <CallScorePanel key={`score:${slug}:${id}`} slug={slug} id={id} /> : null}
-      {!withheld && slug ? <ComparisonPanel key={JSON.stringify([slug, id])} slug={slug} id={id} /> : null}
-      <h2>Transcript</h2>
-      {withheld ? (
-        <p className="withheld">{WITHHELD}</p>
-      ) : (
-        <>
-          {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
-          {record && !audible ? <p className="small muted transcript-only">Transcript only</p> : null}
-          {record && audible && slug ? (
-            <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} />
-          ) : (
-            <Transcript events={turns} />
-          )}
-          {record?.transcript_stopped_at_turn != null ? (
-            <p className="small muted">
-              Recording stopped at turn {record.transcript_stopped_at_turn}; later turns were not stored.
-            </p>
-          ) : null}
-          {summary ? (
-            <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
-          ) : null}
-        </>
-      )}
-      {lines && lines.length > 0 ? (
-        <section aria-label="Events" className="call-events">
-          <h2>Events</h2>
-          <ol>
-            {lines.map((line) => (
-              <li key={line.seq}>{eventLineText(line)}</li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
-      {call.message_id ? (
-        <p>
-          <Link href="/messages">Open message</Link>
-        </p>
-      ) : null}
     </section>
   );
 }

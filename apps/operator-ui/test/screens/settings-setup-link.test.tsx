@@ -6,6 +6,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { DEVICES_PATH, SETUP_PATH, Settings } from '../../src/screens/Settings';
+import { openEverySetting } from '../support/every-setting';
 import { fakeServices } from '../support/render';
 import { renderScreen, SLUG } from '../support/screens';
 import { clientOver, ok } from '../support/wizard';
@@ -30,6 +31,7 @@ describe('Settings: the way into the setup wizard', () => {
       </Route>,
       { services: fakeServices({ client }), path: '/settings' },
     );
+    await openEverySetting(container);
     await waitFor(() => expect(container.querySelector('[data-setting="sample.setting_39"]')).toBeTruthy());
 
     const setup = screen.getByRole('link', { name: 'Set up another receptionist' });

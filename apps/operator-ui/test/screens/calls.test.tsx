@@ -6,7 +6,7 @@ import { Calls } from '../../src/screens/Calls';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { push } from '../support/live';
 import { NO_FIT_MESSAGE } from '../support/recorded';
-import { callRow, ENDED, FORWARDED, NOW, taken } from '../support/records';
+import { callRow, done, ENDED, FORWARDED, NOW, taken } from '../support/records';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 
@@ -23,7 +23,8 @@ const CALLS = [
 ];
 
 function rows() {
-  return within(screen.getByRole('list', { name: 'Calls' })).queryAllByRole('listitem');
+  const list = screen.queryByRole('list', { name: 'Calls' });
+  return list ? within(list).queryAllByRole('listitem') : [];
 }
 
 describe('UI.62 call list', () => {
@@ -62,7 +63,9 @@ describe('UI.62 call list', () => {
 
     // A call in progress is pinned on top with the accent dot, and opens the live panel.
     push(services, NO_FIT_MESSAGE.slice(0, 3));
-    const pinned = rows()[0] as HTMLElement;
+    const live = screen.getByRole('list', { name: 'Live now' });
+    const pinned = within(live).getByRole('listitem');
+    expect(live.compareDocumentPosition(screen.getByRole('list', { name: 'Calls' })) & 4).toBeTruthy();
     expect(pinned.dataset.live).toBeTruthy();
     expect(pinned.querySelector('.dot')).not.toBeNull();
     expect(pinned.querySelector('.untrusted.inline')).not.toBeNull();
@@ -70,7 +73,7 @@ describe('UI.62 call list', () => {
     expect(location.history.at(-1)).toBe('/live');
 
     // A row opens its call.
-    await user.click(within(rows()[1] as HTMLElement).getByRole('link'));
+    await user.click(within(rows()[0] as HTMLElement).getByRole('link'));
     expect(location.history.at(-1)).toBe('/calls/c-0002');
   });
 
@@ -88,5 +91,32 @@ describe('UI.62 call list', () => {
       { slug: 'front-desk', limit: 50 },
       { slug: 'front-desk', limit: 100 },
     ]);
+  });
+
+  it('PANT-3425 leads with who called and what about, as text, and finds a call by either', async () => {
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.list': () =>
+        done(
+          { calls: [callRow(1, ENDED, 5), callRow(2, ENDED, 10)] },
+          {
+            'calls[0].caller_name': { text: '<b>Dana</b>', source: 'party', truncated: false },
+            'calls[0].about': { text: 'Wants a quote for the roof', source: 'summary', truncated: false },
+          },
+        ),
+    });
+    const { container } = renderScreen(<Calls now={() => NOW} />, { services: fakeServices({ client }) });
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows()[0]?.querySelector('.call-who')?.textContent).toContain('<b>Dana</b>');
+    expect(rows()[0]?.querySelector('b')).toBeNull();
+    expect(rows()[0]?.querySelector('time')?.textContent).toMatch(/^Today, /);
+    expect(rows()[1]?.querySelector('.call-who')?.textContent).toBe('Unknown caller');
+    // One mark for the list, not one for each row.
+    expect(container.querySelectorAll('.untrusted-mark')).toHaveLength(1);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'ROOF');
+    expect(rows().map((row) => row.dataset.call)).toEqual(['c-0001']);
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), ' zzz');
+    expect(screen.getByText('No call matches.')).toBeTruthy();
   });
 });

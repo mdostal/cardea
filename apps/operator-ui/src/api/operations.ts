@@ -117,6 +117,10 @@ export type CallOutcome =
  * One finished call as `calls.list` returns it (`s1-call-records-ops`). Ids, times and the outcome
  * only; caller-derived text stays in the envelope's `untrusted` field.
  */
+/**
+ * One row of `calls.list`. Who called and what about (PANT-3425) are marked fields: the API returns them only in
+ * `untrusted`, as `calls[<i>].caller_name` and `calls[<i>].about`, and only with `read_sensitive`.
+ */
 export interface CallSummary {
   id: string;
   started_at: string;
@@ -365,6 +369,18 @@ export interface LiveCallSummary {
   controls: string[];
   /** Where "Put through" sends this call: a configured target's id and label, never a number. */
   forward_target: { id: string; label: string } | null;
+}
+
+/**
+ * One person a receptionist has talked to, from `contacts.list` (PANT-3425). What they gave is marked: it arrives only
+ * in `untrusted`, as `people[<i>].names[<n>].name`, `people[<i>].phone` and `people[<i>].email`.
+ */
+export interface PersonRow {
+  contact_id: string;
+  names: unknown[];
+  last_at: string;
+  conversations: number;
+  level: string | null;
 }
 
 /** The states a meeting is stored in. */
@@ -1478,6 +1494,10 @@ export interface Operations {
     };
   };
   'try.end': { input: { session_id: string }; output: { session_id: string; to_keep: TryChange[] } };
+  'contacts.list': {
+    input: { slug: string; search?: string; limit?: number; offset?: number };
+    output: { people: PersonRow[]; total: number };
+  };
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };

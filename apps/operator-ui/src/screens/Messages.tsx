@@ -14,7 +14,6 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
-import { shortId } from '../live/text';
 import { MAX_PAGE, WITHHELD, when } from '../records/text';
 import { SUMMARY_LABEL } from './CallDetail';
 
@@ -83,12 +82,6 @@ function MessageCard({
           </>
         )}
         <time dateTime={message.created_at}>{when(message.created_at)}</time>
-        {message.call_id ? (
-          <span className="small muted">
-            {' '}
-            from <Link href={`/calls/${encodeURIComponent(message.call_id)}`}>call {shortId(message.call_id)}</Link>
-          </span>
-        ) : null}
       </p>
       <div className="message-fields">
         <UntrustedCard>
@@ -103,11 +96,16 @@ function MessageCard({
       {summary ? (
         <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
       ) : null}
-      {message.read ? null : (
-        <Button variant="secondary" disabled={busy} onClick={() => onRead(message.id)}>
-          Mark read
-        </Button>
-      )}
+      <div className="actions">
+        {message.read ? null : (
+          <Button variant="secondary" disabled={busy} onClick={() => onRead(message.id)}>
+            Mark read
+          </Button>
+        )}
+        {message.call_id ? (
+          <Link href={`/calls/${encodeURIComponent(message.call_id)}`}>Open the conversation</Link>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -120,6 +118,7 @@ export function Messages() {
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   const [failedRead, setFailedRead] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
     setLoaded({ kind: 'loading' });
@@ -149,13 +148,13 @@ export function Messages() {
   }, [count, set]);
   const ordered = useMemo(() => (items ? inboxOrder(items) : []), [items]);
 
-  async function markRead(id: string) {
-    if (!slug) return;
+  async function markRead(id: string): Promise<boolean> {
+    if (!slug) return false;
     setBusy(id);
     setFailedRead(false);
     try {
       const result = await client.call('messages.mark_read', { slug, id });
-      if (result.kind !== 'done') return;
+      if (result.kind !== 'done') return false;
       const readAt = result.data.read_at;
       setLoaded((current) =>
         current.kind === 'messages'
@@ -167,11 +166,22 @@ export function Messages() {
             }
           : current,
       );
+      return true;
     } catch {
       setFailedRead(true);
+      return false;
     } finally {
       setBusy(null);
     }
+  }
+
+  /** Marks every unread message, one after the other; it stops at the first that fails. */
+  async function markAllRead() {
+    setMarkingAll(true);
+    for (const item of ordered) {
+      if (!item.message.read && !(await markRead(item.message.id))) break;
+    }
+    setMarkingAll(false);
   }
 
   return (
@@ -187,7 +197,12 @@ export function Messages() {
       </h1>
       {loaded.kind === 'withheld' ? <p className="withheld">{WITHHELD}</p> : null}
       {loaded.kind === 'failed' ? <StatusLine tone="warn">Messages unavailable</StatusLine> : null}
-      {failedRead ? <StatusLine tone="warn">Not marked read; try again.</StatusLine> : null}
+      {failedRead ? <StatusLine tone="warn">That message could not be marked read. Try again.</StatusLine> : null}
+      {count && count > 1 ? (
+        <Button variant="secondary" disabled={markingAll} onClick={() => void markAllRead()}>
+          Mark all read
+        </Button>
+      ) : null}
       {items && items.length === 0 ? <EmptyState title="No messages">No message has been taken yet.</EmptyState> : null}
       {loaded.kind === 'messages' && ordered.length > 0 ? (
         <ul className="messages" aria-label="Messages">
@@ -197,7 +212,7 @@ export function Messages() {
               item={item}
               untrusted={loaded.untrusted}
               onRead={markRead}
-              busy={busy === item.message.id}
+              busy={markingAll || busy === item.message.id}
               selected={item.message.id === id}
             />
           ))}

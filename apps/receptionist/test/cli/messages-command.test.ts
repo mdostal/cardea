@@ -74,7 +74,11 @@ describe('cardea messages (S1.59)', () => {
     expect(shown.out).toContain(QUOTED_HEADER);
     const calls = await run('calls', 'list', 'studio');
     expect(calls.out).toContain(call.callId);
-    expect(calls.out).not.toContain(QUOTED_HEADER);
+    // Who called and what about came from outside: only below the header that marks it as quoted (PANT-3425).
+    const [facts, quoted] = calls.out.split(QUOTED_HEADER);
+    expect(facts).not.toMatch(/Example Caller|call back about/);
+    expect(quoted).toContain('caller_name: "Example Caller 1"');
+    expect(quoted).toContain('about: "The caller asked for a call back about a project."');
     const one = await run('calls', 'show', 'studio', call.callId);
     expect(one.out).toContain('transcript:');
     expect(one.out).toContain('"I would like a call back about a project."');

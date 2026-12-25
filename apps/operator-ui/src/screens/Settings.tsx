@@ -21,6 +21,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
+import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { BookingSetting } from '../meetings/BookingMode';
 import { hasBrowserJoiner } from '../meetings/text';
@@ -166,6 +167,7 @@ type Loaded =
 function ReceptionistSettings({ slug }: { slug: string }) {
   const { client } = useServices();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  const [every, setEvery] = useState(false);
 
   const load = useCallback(async () => {
     const shown = await client.call('settings.show', { slug });
@@ -194,8 +196,14 @@ function ReceptionistSettings({ slug }: { slug: string }) {
       return result;
     };
 
-  if (loaded.kind === 'loading') return <p className="muted">Loading settings…</p>;
-  if (loaded.kind === 'failed') return <StatusLine tone="warn">Settings unavailable</StatusLine>;
+  if (loaded.kind === 'loading') return <Loading what="settings" lines={6} />;
+  if (loaded.kind === 'failed') {
+    const retry = () => {
+      setLoaded({ kind: 'loading' });
+      load().catch(() => setLoaded({ kind: 'failed' }));
+    };
+    return <Failed retry={retry}>The settings could not be read.</Failed>;
+  }
 
   const { settings, install } = loaded;
   const setOne = (key: string, value: string, confirm: Confirm) =>
@@ -211,87 +219,94 @@ function ReceptionistSettings({ slug }: { slug: string }) {
       <Answering settings={settings.settings} set={setOne} changed={reload} />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
       <ConnectionList adapters={settings.adapters} />
-      <details className="every-setting">
+      {/* Dozens of controls by technical name: drawn only once someone opens it (PANT-3425). */}
+      <details className="every-setting" onToggle={(event) => setEvery(event.currentTarget.open)}>
         <summary>
           Every setting
           <span className="small muted"> The full list by technical name, for fine tuning</span>
         </summary>
-        {settings.knowledge_entries?.length ? (
-          <section className="card settings-group" aria-label="Knowledge entries">
-            <h2>Knowledge entries</h2>
-            <ul className="settings">
-              {settings.knowledge_entries.map(({ id, level }) => (
-                <li className="setting" key={id}>
-                  <span className="setting-name">{id}</span> <span className="setting-value">{level}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {[...groups].map(([group, rows]) => (
-          <section key={group} className="card settings-group" aria-label={group} data-group={group}>
-            <h2>{group}</h2>
-            <ul className="settings">
-              {rows.map((row) =>
-                isTerminalOnly(row.setting) ? (
-                  <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
-                ) : (
-                  <SettingRow
-                    changed={reload}
-                    key={row.setting}
-                    name={row.setting}
-                    value={row.value}
-                    locked={isProtected(row.setting)}
-                    save={saving((value, confirm) =>
-                      client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
-                    )}
-                  />
-                ),
-              )}
-            </ul>
-          </section>
-        ))}
-        {settings.settings.some((row) => row.setting === 'meetings.joiners' && hasBrowserJoiner(String(row.value))) ? (
-          <JoinerSignIn key={slug} slug={slug} />
-        ) : null}
-        <section className="card settings-group" aria-label="adapters" data-group="adapters">
-          <h2>adapters</h2>
-          <p className="small muted">
-            <Lock /> Changing an adapter {PROTECTED_NOTE}; keys other than the model's are typed at the terminal.
-          </p>
-          <ul className="settings">
-            {settings.adapters.map((row) => (
-              <li key={row.capability} className="setting" data-capability={row.capability} data-protected="yes">
-                <div className="setting-h">
-                  <span className="setting-name">{row.capability}</span>
-                  <span className="setting-value">{row.adapter ?? 'none'}</span>
-                  <Lock />
-                </div>
-                <Link href={reconfigurePath(row.capability)} aria-label={`Reconfigure ${row.capability}`}>
-                  Reconfigure
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-        {install ? (
-          <section className="card settings-group" aria-label="install" data-group="install">
-            <h2>install</h2>
-            <ul className="settings">
-              {Object.entries(install).map(([key, value]) => (
-                <SettingRow
-                  changed={reload}
-                  key={key}
-                  name={key}
-                  value={value}
-                  locked
-                  save={saving((next, confirm) =>
-                    client.call('settings.install.set', { key, value: next }, { confirm }),
+        {every ? (
+          <>
+            {settings.knowledge_entries?.length ? (
+              <section className="card settings-group" aria-label="Knowledge entries">
+                <h2>Knowledge entries</h2>
+                <ul className="settings">
+                  {settings.knowledge_entries.map(({ id, level }) => (
+                    <li className="setting" key={id}>
+                      <span className="setting-name">{id}</span> <span className="setting-value">{level}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {[...groups].map(([group, rows]) => (
+              <section key={group} className="card settings-group" aria-label={group} data-group={group}>
+                <h2>{group}</h2>
+                <ul className="settings">
+                  {rows.map((row) =>
+                    isTerminalOnly(row.setting) ? (
+                      <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
+                    ) : (
+                      <SettingRow
+                        changed={reload}
+                        key={row.setting}
+                        name={row.setting}
+                        value={row.value}
+                        locked={isProtected(row.setting)}
+                        save={saving((value, confirm) =>
+                          client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
+                        )}
+                      />
+                    ),
                   )}
-                />
-              ))}
-            </ul>
-          </section>
+                </ul>
+              </section>
+            ))}
+            {settings.settings.some(
+              (row) => row.setting === 'meetings.joiners' && hasBrowserJoiner(String(row.value)),
+            ) ? (
+              <JoinerSignIn key={slug} slug={slug} />
+            ) : null}
+            <section className="card settings-group" aria-label="adapters" data-group="adapters">
+              <h2>adapters</h2>
+              <p className="small muted">
+                <Lock /> Changing an adapter {PROTECTED_NOTE}; keys other than the model's are typed at the terminal.
+              </p>
+              <ul className="settings">
+                {settings.adapters.map((row) => (
+                  <li key={row.capability} className="setting" data-capability={row.capability} data-protected="yes">
+                    <div className="setting-h">
+                      <span className="setting-name">{row.capability}</span>
+                      <span className="setting-value">{row.adapter ?? 'none'}</span>
+                      <Lock />
+                    </div>
+                    <Link href={reconfigurePath(row.capability)} aria-label={`Reconfigure ${row.capability}`}>
+                      Reconfigure
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            {install ? (
+              <section className="card settings-group" aria-label="install" data-group="install">
+                <h2>install</h2>
+                <ul className="settings">
+                  {Object.entries(install).map(([key, value]) => (
+                    <SettingRow
+                      changed={reload}
+                      key={key}
+                      name={key}
+                      value={value}
+                      locked
+                      save={saving((next, confirm) =>
+                        client.call('settings.install.set', { key, value: next }, { confirm }),
+                      )}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </>
         ) : null}
       </details>
     </>
