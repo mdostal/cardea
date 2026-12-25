@@ -1627,7 +1627,7 @@ export interface Operations {
     };
   };
   'value.policy.propose': { input: { base_revision: number; policy: ValuePolicy }; output: ValuePolicyChange };
-  'value.policy.apply': { input: { base_revision: number; policy: ValuePolicy }; output: ValuePolicyChange };
+  // No `value.policy.apply`: a browser saves with `value.policy.propose`, stored as that pending approval (PANT-3506).
   'value.autonomy.show': {
     input: { slug: string };
     output: {
