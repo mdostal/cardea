@@ -1,7 +1,10 @@
 id: s18-room-writer
 epic: cardea-s18-inside-assistant-on-calls
 title: 'The outside step and the wall, enforced in code'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/companion/wall.test.ts
+- apps/receptionist/test/companion/room-writer.test.ts
 complexity: high
 methodology: bdd
 depends_on:
