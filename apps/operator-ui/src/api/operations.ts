@@ -1095,6 +1095,14 @@ export interface RoleAssignInput {
   keep_per_contact: boolean;
 }
 
+/** Whether private notes also go to a Slack direct message: none, a code waiting, or verified (PANT-3505). */
+export interface NoteDestination {
+  state: 'none' | 'pending' | 'verified';
+  user?: string;
+  channel?: string;
+  expires_at?: string;
+}
+
 export interface Operations {
   'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
   'setup.chat.say': { input: { chat_id?: string; text: string }; output: SetupChat };
@@ -1463,6 +1471,17 @@ export interface Operations {
     input: MeetingRef;
     output: { id: string; companion: CompanionSwitch; source: CompanionSource };
   };
+  // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
+  'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
+  'meetings.companion.slack.set': {
+    input: { slug: string; destination: string };
+    output: { user: string; channel: string; expires_at: string; next: string };
+  };
+  'meetings.companion.slack.verify': {
+    input: { slug: string };
+    output: { user: string; channel: string; verified: true };
+  };
+  'meetings.companion.slack.clear': { input: { slug: string }; output: { cleared: boolean } };
   'meetings.cover.reply': {
     input: MeetingRef & { answer: CoverReply };
     output: {

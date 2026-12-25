@@ -135,13 +135,30 @@ export function terminalOnly(op: AnyOperation | undefined, input: unknown, servi
   );
 }
 
+/** Verifying the Slack DM private notes go to: its code is typed with Approve, never sent with the request. */
+const NOTE_VERIFY = 'meetings.companion.slack.verify';
+
 /**
  * True when the keys an operation asks at the terminal may be typed in the page instead, as part of approving
  * (PANT-3412): a channel's keys. Gmail's too (PANT-3413): its grant is Google's consent in this same browser.
+ * And the code Cardea sent to the Slack DM for private notes (PANT-3505).
  */
 function keysTypedHere(op: AnyOperation, input: unknown): boolean {
+  if (op.name === NOTE_VERIFY) return true;
   const { adapter } = input as { adapter?: unknown };
   return op.name === 'channels.connect' && typeof adapter === 'string';
+}
+
+/** The box for that code: its name and label as the operation asks it at the terminal. */
+function noteCodeFields(op: AnyOperation, input: unknown, services: OperationServices): KeyField[] {
+  return (op.terminalSecrets?.(input as never, services) ?? []).map((field) => ({
+    name: field.name,
+    // Read in "Type the ... first." too, so a name without an article.
+    label: 'six-digit code from Slack',
+    required: true,
+    about: 'Cardea sent it to the Slack direct message a moment ago. It works for ten minutes and five tries.',
+    looks_like: '123456',
+  }));
 }
 
 /** True for a pending `channels.connect` of Gmail, whose approval sends the person to Google's consent. */
@@ -381,6 +398,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   async function approvalKeys(op: AnyOperation, input: unknown): Promise<KeyField[]> {
     const registry: Registry | undefined = services.wizard?.registry;
     const parsed = op.input.safeParse(input);
+    if (op.name === NOTE_VERIFY && parsed.success) return noteCodeFields(op, parsed.data, services);
     if (registry === undefined || !parsed.success) return [];
     const given = parsed.data as Record<string, unknown>;
     if (op.name === 'channels.connect' && keysTypedHere(op, given)) {

@@ -1166,7 +1166,7 @@
       "mcp": true
     },
     "scopes": [
-      "admin"
+      "write"
     ],
     "mutates": true,
     "approval": false,

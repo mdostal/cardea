@@ -59,7 +59,7 @@ const PLAN = [
   ['meetings.companion.slack.set', 'approval_required', 'admin', true, { slug: 'studio', destination: 'U0OPERATOR1' }],
   ['meetings.companion.slack.verify', 'approval_required', 'admin', true, { slug: 'studio' }],
   ['meetings.companion.slack.status', 'read', 'read', true, { slug: 'studio' }],
-  ['meetings.companion.slack.clear', 'confirmed', 'admin', true, { slug: 'studio' }],
+  ['meetings.companion.slack.clear', 'confirmed', 'write', true, { slug: 'studio' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
