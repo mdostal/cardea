@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { createRulesProvider, MONITOR_VERSION, rulesHash } from '@cardea/conversation';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import { OUTSIDE_RULES_TEXT } from '../meetings/companion/outside.js';
+import { OUTSIDE_RULES_TEXT } from '../meetings/companion/outside-rules.js';
 import { fixedRulesText, RULES_VERSION, SPEECH_RULES_SUFFIX, speechRulesText } from '../screening/rules-text.js';
 
 export const MODEL_RUNS_FORMAT = 'cardea-safety-runs/1';

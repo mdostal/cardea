@@ -55,6 +55,11 @@ const PLAN = [
   // The internal assistant sitting in (s18-sit-in): switching it on is confirmed, off is not.
   ['meetings.companion', 'confirmed', 'write', true, { ...ONE, companion: 'on' }],
   ['meetings.companion.status', 'read', 'read', true, ONE],
+  // Where its private notes go (s18-private-notes): setting and verifying wait for a person at the terminal (D41).
+  ['meetings.companion.slack.set', 'approval_required', 'admin', true, { slug: 'studio', destination: 'U0OPERATOR1' }],
+  ['meetings.companion.slack.verify', 'approval_required', 'admin', true, { slug: 'studio' }],
+  ['meetings.companion.slack.status', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.companion.slack.clear', 'confirmed', 'admin', true, { slug: 'studio' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -123,6 +128,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.chat.list',
         'meetings.cover.status',
         'meetings.companion.status',
+        'meetings.companion.slack.status',
         'meetings.capture.status',
         'meetings.fallback.status',
       ]);

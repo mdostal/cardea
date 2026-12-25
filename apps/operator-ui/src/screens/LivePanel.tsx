@@ -19,12 +19,15 @@
 //
 // While it is quiet, the notes and action items of the last call sit under it (PANT-3400), so they reach
 // the operator on the first page without opening the call.
+//
+// Under the meeting bar sit the internal assistant's private notes and where each went (s18-private-notes).
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
 import type { CallSummary } from '../api/operations';
 import { useMediaQuery, WIDE } from '../app/media';
 import { useSelection, useServices } from '../app/services';
+import { CompanionNotes } from '../live/CompanionNotes';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
 import { LiveTranscript, PendingThoughts } from '../live/LiveTranscript';
 import { MediaColumn } from '../live/MediaColumn';
@@ -139,6 +142,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
     <section aria-labelledby="screen-title" className="live-screen">
       <h1 id="screen-title">Live</h1>
       {slug ? <MeetingBar key={`m-${slug}`} slug={slug} events={events} now={now} /> : null}
+      <CompanionNotes events={events} />
       {view ? (
         <div className="live" data-session={view.session.id}>
           <SessionSwitcher live={live} selected={view.session.id} onSelect={setChosen} />

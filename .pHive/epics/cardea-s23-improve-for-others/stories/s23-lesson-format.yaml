@@ -6,7 +6,7 @@ ticket: PANT-3495
 proof:
 - apps/receptionist/test/share/lesson.test.ts
 - apps/receptionist/test/share/lesson-check.test.ts
-- apps/receptionist/test/share/scan-rules.test.ts
+- apps/receptionist/test/share/rule-table.test.ts
 - test/scripts/copy-assets.test.ts
 - test/scripts/lesson-check.test.ts
 complexity: medium
@@ -31,7 +31,7 @@ description: |
     placeholders); layer 2 the rule table of `scripts/scan-rules.mjs` on every text field; layer 4 a capitalized word
     that does not start a sentence and is not a product word (`Cardea`, `I`, `OK`, weekdays, months). A refusal names
     the layer, the field and the rule, never the matched text. Nothing overrides a refusal.
-  - `apps/receptionist/src/share/scan-rules.ts`: loads the same rule table at run time, from the copy the build puts
+  - `apps/receptionist/src/share/rule-table.ts`: loads the same rule table at run time, from the copy the build puts
     beside the checker in `dist/share/` or from `scripts/` in a checkout; no table means the checker cannot run
     (fail-closed). `scripts/copy-assets.mjs` and the Dockerfile ship the two rule scripts.
   - `scripts/lesson-check.mjs`: checks the lesson files it is given (default `lessons/inbox/*.yaml`) with the same
@@ -53,13 +53,13 @@ acceptance_criteria:
 - 'S23.5: Given text that a rule of `scripts/scan-rules.mjs` hits, Then layer 2 refuses it with that rule name, and the checker refuses every lesson when no rule table is given. Test: `apps/receptionist/test/share/lesson-check.test.ts`'
 - 'S23.6: Given a capitalized word that does not start a sentence and is not a placeholder or a product word (also a common word such as Rose), Then layer 4 refuses it; Cardea, I, weekdays and months pass, and a capitalized first word of a sentence passes. Test: `apps/receptionist/test/share/lesson-check.test.ts`'
 - 'S23.7: Given any refusal, Then the result names the layer, field and rule and holds none of the refused text; given a clean lesson of each kind, Then it passes. Test: `apps/receptionist/test/share/lesson-check.test.ts`'
-- 'S23.8: Given the built checker or a checkout, Then `loadScanRules` returns the same rules as `scripts/scan-rules.mjs`, and the build copies the two rule scripts into `dist/share/`. Test: `apps/receptionist/test/share/scan-rules.test.ts`, `test/scripts/copy-assets.test.ts`'
+- 'S23.8: Given the built checker or a checkout, Then `loadScanRules` returns the same rules as `scripts/scan-rules.mjs`, and the build copies the two rule scripts into `dist/share/`. Test: `apps/receptionist/test/share/rule-table.test.ts`, `test/scripts/copy-assets.test.ts`'
 - 'S23.9: Given lesson files, Then `scripts/lesson-check.mjs` prints each refusal as path, lesson, layer, field and rule (never the text) and exits 1; clean files exit 0; no files to check exits 0 saying so; a file that is not a lesson file is refused. Test: `test/scripts/lesson-check.test.ts`'
 context:
   key_files:
   - apps/receptionist/src/share/lesson.ts
   - apps/receptionist/src/share/lesson-check.ts
-  - apps/receptionist/src/share/scan-rules.ts
+  - apps/receptionist/src/share/rule-table.ts
   - scripts/lesson-check.mjs
   - scripts/scan-rules.mjs
   - apps/receptionist/src/screening/rules-text.ts

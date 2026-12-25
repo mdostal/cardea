@@ -16,6 +16,8 @@ const PUSH_KINDS = {
   cover: { title: 'People are waiting', body: 'A meeting you are late for asks before it starts.', screen: 'live' },
   // A booking held for the operator's yes; the Inbox shows it first with Approve and Turn it down (PANT-3416).
   request: { title: 'A booking waits for your yes', body: 'Approve it or turn it down.', screen: 'inbox' },
+  // A private note of the internal assistant (s18-private-notes): never the note, the id is the meeting's.
+  companion: { title: 'New note', body: 'The internal assistant wrote you a note.', screen: 'live' },
 };
 // The ids the install hands out (`EVENT_ID_PATTERN`, approval ids in base64url).
 const ID = /^[A-Za-z0-9_][A-Za-z0-9_.:/-]{0,127}$/;

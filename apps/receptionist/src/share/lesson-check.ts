@@ -29,7 +29,7 @@ export interface ScanRule {
 }
 
 export interface CheckContext {
-  /** The rule table of scripts/scan-rules.mjs (see scan-rules.ts). Without one every lesson is refused. */
+  /** The rule table of scripts/scan-rules.mjs (see rule-table.ts). Without one every lesson is refused. */
   scanRules: readonly ScanRule[];
 }
 

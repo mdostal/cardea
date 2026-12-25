@@ -1,7 +1,12 @@
 id: s18-private-notes
 epic: cardea-s18-inside-assistant-on-calls
 title: 'Notes reach the live view and a verified Slack direct message, and nowhere else'
-status: pending
+status: done   # built 2026-12-25 (PANT-3349) with stand-ins; DM-only destination verified by a code at the terminal, push "new note" only (proposed D124); not proven live (companion-private-notes)
+proof:
+- apps/receptionist/test/companion/slack-destination.test.ts
+- apps/receptionist/test/companion/delivery.test.ts
+- apps/receptionist/test/companion/slack-operations.test.ts
+- apps/operator-ui/test/screens/Companion.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

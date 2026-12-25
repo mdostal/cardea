@@ -45,6 +45,12 @@ import {
   meetingsCompanionStatusOperation,
 } from '../../operations/ops/meetings-companion.js';
 import {
+  meetingsCompanionSlackClearOperation,
+  meetingsCompanionSlackSetOperation,
+  meetingsCompanionSlackStatusOperation,
+  meetingsCompanionSlackVerifyOperation,
+} from '../../operations/ops/meetings-companion-slack.js';
+import {
   meetingsCoverOperation,
   meetingsCoverReplyOperation,
   meetingsCoverSayOperation,
@@ -230,6 +236,17 @@ export function registerCommands(program: Command): void {
     options: [{ flags: '--series', field: 'series', description: "for every meeting of this meeting's series" }],
   });
   registerOperationCommand(companion, meetingsCompanionStatusOperation, { name: 'status', arguments: [slug, id] });
+  // Where its private notes go (s18-private-notes): one verified Slack DM, or the live view only.
+  const noteSlack = companion
+    .command('slack')
+    .description("Send the internal assistant's private notes to a verified Slack direct message.");
+  registerOperationCommand(noteSlack, meetingsCompanionSlackSetOperation, {
+    name: 'set',
+    arguments: [slug, { name: 'destination', field: 'destination', description: 'a Slack user id (U…) or DM id (D…)' }],
+  });
+  registerOperationCommand(noteSlack, meetingsCompanionSlackVerifyOperation, { name: 'verify', arguments: [slug] });
+  registerOperationCommand(noteSlack, meetingsCompanionSlackStatusOperation, { name: 'status', arguments: [slug] });
+  registerOperationCommand(noteSlack, meetingsCompanionSlackClearOperation, { name: 'clear', arguments: [slug] });
   const intro = meetings.command('intro').description('Answer an intro waiting in a networking meeting.');
   registerOperationCommand(intro, meetingsIntroApproveOperation, { name: 'approve', arguments: [slug, id] });
   registerOperationCommand(intro, meetingsIntroDeclineOperation, { name: 'decline', arguments: [slug, id] });

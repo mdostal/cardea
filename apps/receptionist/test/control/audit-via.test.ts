@@ -968,6 +968,15 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       changed: true,
     },
   },
+  'meetings.companion.slack.set': {
+    input: { slug: 'studio', destination: 'U0000001' },
+    output: { user: 'U0000001', channel: 'D0000001', expires_at: '2026-12-25T10:10:00.000Z', next: 'cardea doctor' },
+  },
+  'meetings.companion.slack.verify': {
+    input: { slug: 'studio' },
+    output: { user: 'U0000001', channel: 'D0000001', verified: true },
+  },
+  'meetings.companion.slack.clear': { input: { slug: 'studio' }, output: { cleared: true } },
   'meetings.companion': {
     input: { slug: 'studio', id: 'meeting-1', companion: 'on' },
     output: { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true },
