@@ -101,7 +101,13 @@ describe('s23-candidates: changes the loop kept', () => {
       const value = key === 'persona.purpose' || key === 'persona.department' ? 'Take messages.' : [OTHER];
       const result = findCandidates(
         input({
-          versions: [version({ before: { [key]: undefined }, after: { [key]: value }, kept: { area: 'answering', from: 10, to: 90 } })],
+          versions: [
+            version({
+              before: { [key]: undefined },
+              after: { [key]: value },
+              kept: { area: 'answering', from: 10, to: 90 },
+            }),
+          ],
           live: { [key]: value },
           scored: later(20, 95),
         }),
@@ -122,7 +128,9 @@ describe('s23-candidates: changes the loop kept', () => {
     expect(why({ scored: [...later(6), ...later(1, 51, 50)] })).toEqual(['area_fell']);
     expect(
       why({
-        versions: [version({ before: { 'improve.style_notes': [NOTE, OTHER] }, after: { 'improve.style_notes': [NOTE] } })],
+        versions: [
+          version({ before: { 'improve.style_notes': [NOTE, OTHER] }, after: { 'improve.style_notes': [NOTE] } }),
+        ],
         live: { 'improve.style_notes': [NOTE] },
       }),
     ).toEqual(['nothing_added']);
@@ -171,7 +179,14 @@ describe("s23-candidates: a person's own review", () => {
   it('S23.13: a person 20 or more above the judge gives too_harsh, 20 or more below too_lenient', () => {
     expect(REVIEW_GAP).toBe(20);
     expect(findCandidates(reviewed({ ending: 80, manner: 40 }, { ending: 60, manner: 75 })).candidates).toEqual([
-      { kind: 'scoring_correction', call: 'call-9', area: 'ending', judge_score: 60, person_score: 80, direction: 'too_harsh' },
+      {
+        kind: 'scoring_correction',
+        call: 'call-9',
+        area: 'ending',
+        judge_score: 60,
+        person_score: 80,
+        direction: 'too_harsh',
+      },
       {
         kind: 'scoring_correction',
         call: 'call-9',

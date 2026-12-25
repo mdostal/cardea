@@ -301,11 +301,16 @@ export function improveStore(store: ReceptionistStore, by: ImproveBy, callId?: s
             };
           }
           const { area, from, to } = proposal.change;
-          const version = await applyIn(tx, { [proposal.change.key]: proposal.change.after }, row.call_id ?? undefined, {
-            area,
-            from,
-            to,
-          });
+          const version = await applyIn(
+            tx,
+            { [proposal.change.key]: proposal.change.after },
+            row.call_id ?? undefined,
+            {
+              area,
+              from,
+              to,
+            },
+          );
           await tx.run(
             "update improve_proposals set status = 'accepted', decided_at = ?, version_id = ? where id = ?",
             [decidedAt, version.id, id],

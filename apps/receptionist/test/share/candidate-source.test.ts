@@ -6,7 +6,7 @@ import { createCallRecordsAccess, recordCall } from '../../src/calls/sqlite-stor
 import { improveStore } from '../../src/settings/improve-store.js';
 import { readCandidates } from '../../src/share/candidate-source.js';
 import { HELD_CALLS_MIN } from '../../src/share/candidates.js';
-import { ReceptionistStores, type ReceptionistStore } from '../../src/store/receptionist-store.js';
+import { type ReceptionistStore, ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { settingsHome } from '../settings/helpers.js';
 import { onCleanup, slug } from '../store/fixtures.js';
@@ -88,8 +88,20 @@ describe('S23.16 readCandidates', () => {
     // A later call whose score is gone (its words went) counts for nothing.
     await call(studio, 'call-unscored', later(9));
     const records = createCallRecordsAccess(studio);
-    await records.reviewCall('call-1', { rating: 'good', note: OTHER, tags: [], areas: { manner: 30, moving_on: 90 }, at: later(10) });
-    await records.reviewCall('call-unscored', { rating: 'good', note: '', tags: [], areas: { ending: 10 }, at: later(11) });
+    await records.reviewCall('call-1', {
+      rating: 'good',
+      note: OTHER,
+      tags: [],
+      areas: { manner: 30, moving_on: 90 },
+      at: later(10),
+    });
+    await records.reviewCall('call-unscored', {
+      rating: 'good',
+      note: '',
+      tags: [],
+      areas: { ending: 10 },
+      at: later(11),
+    });
     // Another receptionist's change and calls are never read.
     await improveStore(other, { actor: 'system', via: 'cli' }).apply(
       { 'improve.style_notes': [OTHER] },

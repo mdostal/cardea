@@ -182,7 +182,10 @@ export const callsScoreOperation: Operation<typeof input, typeof readOutput> = {
     return {
       call_id: id,
       score: score === undefined ? null : formatScore(score),
-      review: review === undefined ? null : { rating: review.rating, tags: [...review.tags], note: review.note, areas: { ...review.areas } },
+      review:
+        review === undefined
+          ? null
+          : { rating: review.rating, tags: [...review.tags], note: review.note, areas: { ...review.areas } },
       other_notes: notes === undefined ? null : { notes: notes.circleback.notes, missed: notes.missed },
     };
   },

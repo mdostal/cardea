@@ -30,7 +30,11 @@ async function opened() {
   dirs.push(dir);
   const raw = await openStore(join(dir, 'receptionist.db'));
   await migrate(raw, RECEPTIONIST_MIGRATIONS);
-  const store: ReceptionistStore = { ...raw, receptionistId: '00000000-0000-4000-8000-000000000001', slug: 'front' as Slug };
+  const store: ReceptionistStore = {
+    ...raw,
+    receptionistId: '00000000-0000-4000-8000-000000000001',
+    slug: 'front' as Slug,
+  };
   const access = createCallRecordsAccess(store);
   await recordCall(store, {
     callId: 'call-1',
@@ -71,7 +75,10 @@ describe('S23.15 scores per area in a review', () => {
     const saved = await review({ areas: { manner: 40, ending: 90 } });
     expect(saved.review.areas).toEqual({ manner: 40, ending: 90 });
 
-    const listed = await callsReviewsOperation.handler(ctx, callsReviewsOperation.input.parse({ slug: 'front', limit: 10 }));
+    const listed = await callsReviewsOperation.handler(
+      ctx,
+      callsReviewsOperation.input.parse({ slug: 'front', limit: 10 }),
+    );
     expect(listed.reviews[0]?.areas).toEqual({ manner: 40, ending: 90 });
 
     const scored = await callsScoreOperation.handler(
@@ -102,7 +109,9 @@ describe('S23.15 scores per area in a review', () => {
 
   it('refuses an unknown area or a score outside 0 to 100, on either form', async () => {
     const { review, store } = await opened();
-    expect(() => callsReviewOperation.input.parse({ slug: 'front', id: 'call-1', rating: 'good', areas: { tone: 50 } })).toThrow();
+    expect(() =>
+      callsReviewOperation.input.parse({ slug: 'front', id: 'call-1', rating: 'good', areas: { tone: 50 } }),
+    ).toThrow();
     for (const areas of [{ manner: 101 }, { manner: -1 }, { manner: 50.5 }]) {
       expect(() => callsReviewOperation.input.parse({ slug: 'front', id: 'call-1', rating: 'good', areas })).toThrow();
     }
