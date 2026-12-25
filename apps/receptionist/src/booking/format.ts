@@ -28,6 +28,37 @@ export function spokenZone(timeZone: string): string {
   return name ?? timeZone;
 }
 
+/** A time as said in one breath, the day and the clock ("Wednesday at 2:30 PM"). */
+export function formatShortSlot(isoUtc: string, timeZone: string): string {
+  const date = new Date(isoUtc);
+  const day = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' }).format(date);
+  const clock = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(
+    date,
+  );
+  return `${day} at ${clock}`;
+}
+
+/**
+ * Fixed text giving the caller up to two exact times to choose from (PANT-3423): "Wednesday I have 12:00 PM or
+ * 2:00 PM. Which one suits you?" when they are on one day.
+ */
+export function formatChoiceLine(slots: readonly { start: string }[], timeZone: string): string {
+  const two = slots.slice(0, 2);
+  const dayOf = (iso: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' }).format(new Date(iso));
+  const clockOf = (iso: string) =>
+    new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(
+      new Date(iso),
+    );
+  const first = two[0];
+  if (first === undefined) return 'That time is not free. I can take a message instead.';
+  if (two.length === 1) return `I have ${formatShortSlot(first.start, timeZone)}. Does that suit you?`;
+  const oneDay = two.every((s) => dayOf(s.start) === dayOf(first.start));
+  const times = oneDay
+    ? `${dayOf(first.start)} I have ${two.map((s) => clockOf(s.start)).join(' or ')}`
+    : `I have ${two.map((s) => formatShortSlot(s.start, timeZone)).join(' or ')}`;
+  return `${times}. Which one suits you?`;
+}
+
 /** Fixed text when a slot has been booked (`booking.mode: book`). */
 export function formatBookedLine(isoUtc: string, timeZone: string): string {
   return `You are booked for ${formatSlotTime(isoUtc, timeZone)}, ${spokenZone(timeZone)}.`;
@@ -87,6 +118,29 @@ function labelMatchesTime(label: string, normTime: string): boolean {
     if (normTime.includes(':00') && normTime.replace(':00', '') === norm) return true;
   }
   return false;
+}
+
+/** "noon" said for 12:00 PM. */
+const NOON_RE = /\bnoon\b/i;
+
+/**
+ * The indexes of the labels whose exact time `text` names (PANT-3423): a clock time that matches the label,
+ * on the label's day when the text names a weekday. A time alone counts only when one label has it.
+ */
+export function labelsNamed(text: string, labels: readonly string[]): number[] {
+  const times = (text.match(TIME_TOKEN_RE) ?? []).map(normalizeTimeToken);
+  if (NOON_RE.test(text)) times.push('12:00pm');
+  if (times.length === 0) return [];
+  const days = (text.match(WEEKDAY_RE) ?? []).map((d) => d.toLowerCase());
+  const named = new Set<number>();
+  for (const time of times) {
+    let hits = labels
+      .map((label, i) => ({ label, i }))
+      .filter(({ label }) => labelMatchesTime(label, time) || labelMatchesTime(label, `${time}pm`) || labelMatchesTime(label, `${time}am`));
+    if (days.length > 0) hits = hits.filter(({ label }) => days.some((d) => label.toLowerCase().includes(d)));
+    if (days.length > 0 || hits.length === 1) for (const { i } of hits) named.add(i);
+  }
+  return [...named].sort((a, b) => a - b);
 }
 
 /**
