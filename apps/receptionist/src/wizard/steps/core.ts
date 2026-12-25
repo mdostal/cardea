@@ -779,6 +779,7 @@ const STAYS_HOME: ReadonlySet<string> = new Set([
   'room_sound.clips',
   'translation.llm',
   'contacts_sink.none',
+  'crm.none',
 ]);
 
 /**
