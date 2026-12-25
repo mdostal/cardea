@@ -10,7 +10,8 @@
 // control at all (j3-meetings-ui), since it decides what an outsider's invitation can do.
 //
 // The same route carries the browser wizard: `/settings/setup` sets up a new receptionist and
-// `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
+// `/settings/reconfigure/<capability>` reconfigures one capability of the selected one. `/settings/phone` gives the
+// selected one a phone line (PANT-3453).
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
@@ -32,6 +33,7 @@ import { Wizard } from '../wizard/Wizard';
 import { Answering } from './Answering';
 import { ConnectionList } from './ConnectionList';
 import { JoinerSignIn } from './JoinerSignIn';
+import { PHONE_LINE_PATH, PHONE_LINE_TITLE, PhoneLine } from './PhoneLine';
 
 export const SETTINGS_PATH = '/settings';
 export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
@@ -270,7 +272,8 @@ function ReceptionistSettings({ slug }: { slug: string }) {
             <section className="card settings-group" aria-label="adapters" data-group="adapters">
               <h2>adapters</h2>
               <p className="small muted">
-                <Lock /> Changing an adapter {PROTECTED_NOTE}; keys other than the model's are typed at the terminal.
+                <Lock /> Changing an adapter {PROTECTED_NOTE}; the model's keys and the phone line are given here (see{' '}
+                {PHONE_LINE_TITLE} above), other keys at the terminal.
               </p>
               <ul className="settings">
                 {settings.adapters.map((row) => (
@@ -318,6 +321,7 @@ export function Settings() {
   const params = useParams<{ page?: string; capability?: string }>();
 
   if (params.page === 'setup') return <Wizard />;
+  if (params.page === 'phone') return <PhoneLine />;
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
   }
@@ -329,6 +333,7 @@ export function Settings() {
           wizard sat about ten thousand pixels down (PANT-2703, Ariadne's map). */}
       <nav className="actions" aria-label="More settings">
         <Link href={SETUP_PATH}>Set up another receptionist</Link>
+        <Link href={PHONE_LINE_PATH}>{PHONE_LINE_TITLE}</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}

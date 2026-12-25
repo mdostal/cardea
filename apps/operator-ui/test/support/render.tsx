@@ -54,6 +54,27 @@ export function fakePerson(): PersonClient {
       ],
     }),
     giveKeys: async () => ({ stored: true, checked: true }),
+    phoneLine: async (receptionist) => ({
+      receptionist,
+      inside: false,
+      carriers: [],
+      carrier: null,
+      number: null,
+      carrier_keys_missing: [],
+      channel_adapter: null,
+      channel_keys_missing: [],
+      other_channel: null,
+      can_restart: false,
+    }),
+    phoneCarrier: async (_receptionist, carrier) => ({ carrier, stored: true, checked: true }),
+    phoneNumbers: async () => ({ number: null, owned: [], offers: [] }),
+    phoneBuy: async (_receptionist, wanted) => ({
+      number: wanted.number,
+      how: wanted.owned ? 'owned' : 'bought',
+      monthly_price: wanted.price,
+      bound: 'at_start',
+    }),
+    restart: async () => ({ restarted: true }),
   };
 }
 

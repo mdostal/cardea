@@ -377,5 +377,10 @@ export function createDemoPerson(): PersonClient {
     flayrLinkState: refuse,
     adapterKeys: refuse,
     giveKeys: refuse,
+    phoneLine: refuse,
+    phoneCarrier: refuse,
+    phoneNumbers: refuse,
+    phoneBuy: refuse,
+    restart: refuse,
   };
 }

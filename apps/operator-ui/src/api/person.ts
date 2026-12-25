@@ -1,5 +1,5 @@
 // What a signed-in person does in this browser and no operation can (D110): decide a waiting change, give the
-// install's model its key, give a receptionist's other keys (PANT-3412), and link the install's Flayr account (s20-flayr-link). The routes take the browser
+// install's model its key, give a receptionist's other keys (PANT-3412), give it a phone line (PANT-3453), and link the install's Flayr account (s20-flayr-link). The routes take the browser
 // session only, so an API token, the setup chat or MCP cannot use them. A key goes out once, in the body of one
 // request, and no answer ever holds it; a linked Flayr key never reaches the browser at all.
 import { OperationError } from './client';
@@ -10,6 +10,7 @@ export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 export const KEY_ROUTE = '/api/v1/ui/key';
+export const PHONE_ROUTE = '/api/v1/ui/phone';
 
 /** One key an adapter takes (PANT-3412): what it is in one sentence and where to get it, from the adapter. */
 export interface KeyField {
@@ -82,6 +83,54 @@ export interface FlayrLinkStarted {
 
 export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'failed';
 
+/** A monthly price as the phone company states it. */
+export interface MonthlyPrice {
+  amount: string;
+  currency: string;
+}
+
+/** One receptionist's phone line as it stands (PANT-3453), and the phone companies Cardea can use. */
+export interface PhoneLine {
+  receptionist: string;
+  /** An inside role answers the team only: it gets no phone line. */
+  inside: boolean;
+  carriers: { id: string; name: string; keys: KeyField[] }[];
+  carrier: string | null;
+  number: string | null;
+  carrier_keys_missing: KeyField[];
+  /** The phone channel, when its own keys (a speech key, a signing key) are still to be given. */
+  channel_adapter: string | null;
+  channel_keys_missing: KeyField[];
+  /** Another channel the receptionist answers on; the page does not replace it. */
+  other_channel: string | null;
+  can_restart: boolean;
+}
+
+/** The numbers to pick from: those the account has, and those on offer with their monthly price. */
+export interface PhoneNumbers {
+  number: string | null;
+  owned: { e164: string }[];
+  /** `monthly_price` is null when the company quotes it on request. */
+  offers: { e164: string; locality?: string; monthly_price: MonthlyPrice | null }[];
+}
+
+/** The number the person pressed Buy (or Use) for, with the price the page showed them. */
+export interface PhoneBuy {
+  number: string;
+  country: string;
+  price: MonthlyPrice | null;
+  owned: boolean;
+}
+
+export interface PhoneBought {
+  number: string;
+  how: 'kept' | 'owned' | 'bought';
+  monthly_price: MonthlyPrice | null;
+  bound: 'now' | 'at_start' | 'failed';
+}
+
+export type PhoneRestart = { restarted: true } | { restarted: false; how: string };
+
 export interface PersonClient {
   look(id: string): Promise<WaitingChange>;
   /**
@@ -104,6 +153,19 @@ export interface PersonClient {
     adapter: string,
     keys: Record<string, string>,
   ): Promise<{ stored: true; checked: boolean; note?: string }>;
+  /** Settings > Phone line (PANT-3453): the receptionist's line as it stands. */
+  phoneLine(receptionist: string): Promise<PhoneLine>;
+  /** Chooses the phone company and stores its keys, checked with the company where it can. */
+  phoneCarrier(
+    receptionist: string,
+    carrier: string,
+    keys: Record<string, string>,
+  ): Promise<{ carrier: string; stored: true; checked: boolean }>;
+  phoneNumbers(receptionist: string, country: string, areaCode?: string): Promise<PhoneNumbers>;
+  /** Buys (or uses) exactly the number and price the page showed; nothing is bought when either changed. */
+  phoneBuy(receptionist: string, wanted: PhoneBuy): Promise<PhoneBought>;
+  /** Restarts Cardea so calls arrive; how to do it by hand when it cannot. */
+  restart(): Promise<PhoneRestart>;
 }
 
 export interface PersonClientOptions {
@@ -167,5 +229,16 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
     adapterKeys: (receptionist, adapter) => post<AdapterKeys>(KEY_ROUTE, { receptionist, adapter }),
     giveKeys: (receptionist, adapter, keys) => post(KEY_ROUTE, { receptionist, adapter, keys }),
+    phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { step: 'look', receptionist }),
+    phoneCarrier: (receptionist, carrier, keys) => post(PHONE_ROUTE, { step: 'carrier', receptionist, carrier, keys }),
+    phoneNumbers: (receptionist, country, areaCode) =>
+      post<PhoneNumbers>(PHONE_ROUTE, {
+        step: 'numbers',
+        receptionist,
+        country,
+        ...(areaCode === undefined || areaCode === '' ? {} : { area_code: areaCode }),
+      }),
+    phoneBuy: (receptionist, wanted) => post<PhoneBought>(PHONE_ROUTE, { step: 'buy', receptionist, ...wanted }),
+    restart: () => post<PhoneRestart>(PHONE_ROUTE, { step: 'restart' }),
   };
 }
