@@ -64,6 +64,12 @@ export function registerCommands(program: Command): void {
         field: 'setup_link',
         description: "booked on a setup link: the attendee's first one is the setup call",
       },
+      {
+        flags: '--over-busy',
+        field: 'over_busy',
+        description:
+          "book over a busy time on the receptionist's own calendar; without it a busy time is held and named",
+      },
     ],
   });
   registerOperationCommand(booking, bookingApproveOperation, {
@@ -71,6 +77,12 @@ export function registerCommands(program: Command): void {
     arguments: [slug, id],
     options: [
       { flags: '--email <address>', field: 'email', description: 'the address to book with, if the request has none' },
+      {
+        flags: '--over-busy',
+        field: 'over_busy',
+        description:
+          "book over a busy time on the receptionist's own calendar; without it a busy time is held and named",
+      },
     ],
   });
   registerOperationCommand(booking, bookingRefuseOperation, { name: 'refuse', arguments: [slug, id] });

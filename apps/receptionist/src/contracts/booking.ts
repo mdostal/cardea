@@ -186,7 +186,10 @@ export function providerReasonOf(json: unknown): string | undefined {
   const raw = pick(nested.message) ?? pick(body.message) ?? pick(body.error) ?? pick(body.title);
   if (raw === undefined) return undefined;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are removed from outside text.
-  const text = raw.replace(/[\u0000-\u001F\u007F-\u009F]+/g, ' ').trim().slice(0, PROVIDER_REASON_MAX);
+  const text = raw
+    .replace(/[\u0000-\u001F\u007F-\u009F]+/g, ' ')
+    .trim()
+    .slice(0, PROVIDER_REASON_MAX);
   return text === '' ? undefined : text;
 }
 

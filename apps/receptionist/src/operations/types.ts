@@ -746,6 +746,8 @@ export interface BookingServices {
     slug: string,
     id: string,
     email?: string,
+    /** Set by the operator's approve (S21-03): a busy time comes back explained, or booked over. */
+    busy?: import('../booking/service.js').BusyOptions,
   ): Promise<import('../booking/service.js').BookingActionResult>;
   refuse(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
   cancel(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
@@ -754,7 +756,7 @@ export interface BookingServices {
     home: HomePath,
     slug: string,
     meeting: import('../booking/service.js').NewMeeting,
-    opts?: { holdOnly?: boolean },
+    opts?: { holdOnly?: boolean; overBusy?: boolean },
   ): Promise<import('../booking/service.js').BookingActionResult>;
   reschedule(
     home: HomePath,

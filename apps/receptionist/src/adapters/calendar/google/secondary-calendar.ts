@@ -126,7 +126,10 @@ export function blockersOf(items: readonly unknown[], skip?: string): BookingBlo
       allDay,
       outOfOffice: data.eventType === 'outOfOffice',
       // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are removed from calendar text.
-      title: data.summary.replace(/[\u0000-\u001F\u007F-\u009F]+/g, ' ').trim().slice(0, BLOCKER_TITLE_MAX),
+      title: data.summary
+        .replace(/[\u0000-\u001F\u007F-\u009F]+/g, ' ')
+        .trim()
+        .slice(0, BLOCKER_TITLE_MAX),
     });
     if (out.length >= BOOKING_BLOCKERS_MAX) break;
   }
