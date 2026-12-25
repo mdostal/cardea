@@ -9,6 +9,7 @@ import {
   createBookingService,
   type NewMeeting,
   ONLY_OPERATOR_OVER,
+  PROVIDER_REFUSED,
 } from '../../src/booking/index.js';
 import { BookingBusyError, BookingError } from '../../src/contracts/booking.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
@@ -206,6 +207,18 @@ describe('S21-03 booking over a busy time', () => {
     expect(await service.approve(held.booking.id, undefined, undefined, { overBusy: true })).toEqual({
       ok: false,
       reason: CANNOT_BOOK_OVER,
+    });
+    expect(server.state.bookings.size).toBe(0);
+
+    // A time Cal.com no longer lists: the operator's approve shows Cal.com's own refusal reason, untrusted.
+    const taken = await service.create({ ...MEETING, start: '2026-12-15T12:00:00.000Z', eventTypeId: '101' });
+    if (!taken.ok) throw new Error(taken.reason);
+    const refused = await service.approve(taken.booking.id, undefined, undefined, {});
+    expect(refused).toMatchObject({
+      ok: false,
+      reason: PROVIDER_REFUSED,
+      busy: { blockers: [], providerReason: 'No available users found' },
+      booking: { id: taken.booking.id, state: 'requested' },
     });
     expect(server.state.bookings.size).toBe(0);
   });
