@@ -134,7 +134,7 @@ export interface LessonFile {
 export interface Refusal {
   /** The lesson in a file it is about, counting from 0. */
   lesson?: number;
-  layer: 'record' | 'shape' | 'scan' | 'proper_noun';
+  layer: 'record' | 'shape' | 'scan' | 'private' | 'proper_noun';
   field: string;
   rule: string;
 }

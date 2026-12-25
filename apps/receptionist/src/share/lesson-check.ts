@@ -4,8 +4,11 @@
 //   1. shape: one line, letters, spaces and basic punctuation only, no digit run of 3 or more (also with spaces, dots
 //      or dashes between, or spelled out), no at sign, no URL, no host, no brace that is not one of the placeholders;
 //   2. the rule table of the repository's personal-data scan (scripts/scan-rules.mjs) on every text field;
+//   3. the install's own private data (s23-private-index, private-index.ts): a word, a run of 4 words or a number the
+//      install stored. Only Cardea has an install, so only `checkShareLesson` and `checkShareFile` run it, and they
+//      need an index: one that could not be built refuses every lesson (no_index);
 //   4. a capitalized word that does not start a sentence and is not a product word: a name nobody stored.
-// Layer 3, the install's own private data, is added by s23-private-index. Layer 4 does not exempt common words
+// Layer 4 does not exempt common words
 // (grill G5: "Rose" mid-sentence is refused); a name that starts a sentence passes it, a known limit that layer 3 and
 // the person reading every byte cover. A refusal names the layer, the field and the rule, never the matched text.
 import {
@@ -19,6 +22,7 @@ import {
   type Refusal,
   textFields,
 } from './lesson.js';
+import { acrossRefusals, type PrivateIndexResult, privateRefusals } from './private-index.js';
 
 export type { Refusal } from './lesson.js';
 
@@ -31,7 +35,14 @@ export interface ScanRule {
 export interface CheckContext {
   /** The rule table of scripts/scan-rules.mjs (see rule-table.ts). Without one every lesson is refused. */
   scanRules: readonly ScanRule[];
+  /** The install's private index (layer 3). The repository side has none; a share always has one, see below. */
+  privateIndex?: PrivateIndexResult;
 }
+
+/** The context of a share from an install: layer 3 cannot be left out. */
+export type ShareCheckContext = CheckContext & { privateIndex: PrivateIndexResult };
+
+const NO_INDEX: Refusal = { layer: 'private', field: 'lesson', rule: 'no_index' };
 
 const PLACEHOLDER = new RegExp(`\\{(?:${PLACEHOLDERS.join('|')})\\}`, 'g');
 
@@ -94,21 +105,23 @@ function holdsUnknownName(text: string): boolean {
 }
 
 /** The refusals of one text field, layer by layer, each rule once. */
-function fieldRefusals(field: string, raw: string, scanRules: readonly ScanRule[]): Refusal[] {
+function fieldRefusals(field: string, raw: string, ctx: CheckContext): Refusal[] {
   const text = raw.normalize('NFC');
   const refused: Refusal[] = [];
   for (const { rule, hits } of SHAPE_RULES) if (hits(text)) refused.push({ layer: 'shape', field, rule });
-  for (const rule of scanRules) {
+  for (const rule of ctx.scanRules) {
     if (text.split(/\r\n|[\r\n\u2028\u2029]/).some((line) => rule.test(line)))
       refused.push({ layer: 'scan', field, rule: rule.name });
   }
+  if (ctx.privateIndex?.ok) refused.push(...privateRefusals(field, text, ctx.privateIndex.index));
   if (holdsUnknownName(text)) refused.push({ layer: 'proper_noun', field, rule: 'capitalized_word' });
   return refused;
 }
 
 function checkParsed(lesson: Lesson, ctx: CheckContext): Refusal[] {
+  if (ctx.privateIndex && !ctx.privateIndex.ok) return [NO_INDEX];
   if (ctx.scanRules.length === 0) return [{ layer: 'scan', field: 'lesson', rule: 'no_rule_table' }];
-  return textFields(lesson).flatMap(({ field, text }) => fieldRefusals(field, text, ctx.scanRules));
+  return textFields(lesson).flatMap(({ field, text }) => fieldRefusals(field, text, ctx));
 }
 
 /** Whether `value` is a lesson that may leave: `{ ok, lesson }`, or every reason it may not. */
@@ -123,10 +136,24 @@ export function checkLesson(value: unknown, ctx: CheckContext): LessonResult {
 export function checkLessonFile(value: unknown, ctx: CheckContext): LessonFileResult {
   const parsed = parseLessonFile(value);
   if (!parsed.ok) return parsed;
-  const refused = parsed.file.lessons.flatMap((lesson, index) =>
+  const refused: Refusal[] = parsed.file.lessons.flatMap((lesson, index) =>
     checkParsed(lesson, ctx).map((r) => ({ lesson: index, ...r })),
   );
+  if (ctx.privateIndex?.ok) {
+    const texts = parsed.file.lessons.flatMap((lesson) => textFields(lesson).map(({ text }) => text.normalize('NFC')));
+    refused.push(...acrossRefusals(texts, ctx.privateIndex.index));
+  }
   return refused.length === 0 ? parsed : { ok: false, refused };
+}
+
+/** `checkLesson` for a share from an install: with layer 3, or refused when the index could not be built. */
+export function checkShareLesson(value: unknown, ctx: ShareCheckContext): LessonResult {
+  return checkLesson(value, ctx);
+}
+
+/** `checkLessonFile` for a share from an install: with layer 3, or refused when the index could not be built. */
+export function checkShareFile(value: unknown, ctx: ShareCheckContext): LessonFileResult {
+  return checkLessonFile(value, ctx);
 }
 
 export type { LessonFile };
