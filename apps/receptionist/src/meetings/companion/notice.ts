@@ -101,10 +101,10 @@ export const NOTICE_LIMITS: Readonly<NoticeLimits> = Object.freeze({
  */
 export const noticeLimitsOf = (
   companion: MeetingSettings['companion'],
-  role?: Pick<MeetingSettings['companion'], 'role_notes_per_call' | 'role_note_gap_seconds' | 'role_spend_cents'>,
+  role?: Pick<MeetingSettings['companion'], 'role_max_notes' | 'role_gap_seconds' | 'role_spend_cents'>,
 ): NoticeLimits => ({
-  notesPerCall: role?.role_notes_per_call ?? companion.notes_per_call,
-  gapSeconds: role?.role_note_gap_seconds ?? companion.note_gap_seconds,
+  notesPerCall: role?.role_max_notes ?? companion.notes_per_call,
+  gapSeconds: role?.role_gap_seconds ?? companion.note_gap_seconds,
   spendCents: role?.role_spend_cents ?? companion.spend_cents,
 });
 

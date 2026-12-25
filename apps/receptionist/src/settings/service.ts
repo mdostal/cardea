@@ -864,7 +864,7 @@ const companionNumber = (
  * to drop it so the meeting receptionist's value applies again.
  */
 const companionRoleNumber = (
-  key: 'role_notes_per_call' | 'role_note_gap_seconds' | 'role_spend_cents',
+  key: 'role_max_notes' | 'role_gap_seconds' | 'role_spend_cents',
   range: { min: number; max: number },
 ): Settable<number | null> => ({
   allowed: `a whole number from ${range.min} to ${range.max}, or default (the meeting receptionist's value)`,
@@ -1452,8 +1452,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).companion.capture_feed,
     write: (document, value) => withCompanion(document, { capture_feed: value }),
   } satisfies Settable<boolean>,
-  'meetings.companion.role_notes_per_call': companionRoleNumber('role_notes_per_call', COMPANION_NOTES_PER_CALL),
-  'meetings.companion.role_note_gap_seconds': companionRoleNumber('role_note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
+  'meetings.companion.role_max_notes': companionRoleNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
+  'meetings.companion.role_gap_seconds': companionRoleNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
   'meetings.companion.role_spend_cents': companionRoleNumber('role_spend_cents', COMPANION_SPEND_CENTS),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
@@ -1883,8 +1883,11 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.companion.note_gap_seconds', value: meetings.companion.note_gap_seconds },
     { setting: 'meetings.companion.spend_cents', value: meetings.companion.spend_cents },
     { setting: 'meetings.companion.capture_feed', value: meetings.companion.capture_feed },
-    { setting: 'meetings.companion.role_notes_per_call', value: meetings.companion.role_notes_per_call ?? 'default' },
-    { setting: 'meetings.companion.role_note_gap_seconds', value: meetings.companion.role_note_gap_seconds ?? 'default' },
+    { setting: 'meetings.companion.role_max_notes', value: meetings.companion.role_max_notes ?? 'default' },
+    {
+      setting: 'meetings.companion.role_gap_seconds',
+      value: meetings.companion.role_gap_seconds ?? 'default',
+    },
     { setting: 'meetings.companion.role_spend_cents', value: meetings.companion.role_spend_cents ?? 'default' },
   ];
 }
