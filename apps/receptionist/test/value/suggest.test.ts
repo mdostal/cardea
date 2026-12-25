@@ -296,6 +296,7 @@ describe('S21.13 the push for a suggestion', () => {
     const body = fake.decrypt(sent);
     expect(body).toEqual({ kind: 'approval', id: asked[0]?.id });
     expect(Object.keys(body as object).sort()).toEqual(['id', 'kind']);
-    expect(JSON.stringify(body)).not.toMatch(/ev-push|Example Guest|92|operator/);
+    // The id is random hex and may hold any digits, so the leak check reads the body without it.
+    expect(JSON.stringify({ ...(body as object), id: null })).not.toMatch(/ev-push|Example Guest|92|operator/);
   });
 });
