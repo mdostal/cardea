@@ -122,7 +122,7 @@ export function NotesDestination({ slug }: { slug: string }) {
           : 'none';
 
   return (
-    <section className="card settings-group" aria-label="Where your private notes go" data-group="private-notes">
+    <section className="card settings-group" aria-label="Where your private notes go" data-card="private-notes">
       <h2>Where your private notes go</h2>
       <p className="small muted">
         The notes the internal assistant writes for you during a meeting. They go nowhere else.
