@@ -285,6 +285,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       READER,
       // Improve for others reads the `improve` keys and the loop's versions only, to find candidates (PANT-3497).
       join('share', 'candidate-source.ts'),
+      // And its budget and the screening questions, to restate them as lessons (PANT-3498).
+      join('share', 'prepare.ts'),
       // Stores the `update.*` install settings: mode, window, source, failed (PANT-3318).
       join('update', 'services.ts'),
       join('wizard', 'apply.ts'),

@@ -109,8 +109,6 @@ const ALSO_IN_THE_BROWSER = new Set([
   'roles.assign',
   'settings.adapter',
   'trust.promote',
-  // The operator's value policy (s21-value-policy, D117): a signed-in person confirms a change in the browser.
-  'value.policy.apply',
 ]);
 
 /** One line of printable characters: nothing that could start another line of the secret file. */

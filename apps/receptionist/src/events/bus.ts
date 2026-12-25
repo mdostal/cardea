@@ -20,6 +20,8 @@ import {
   MeetingCoverEventSchema,
   type MeetingKnockEvent,
   MeetingKnockEventSchema,
+  type MeetingPeopleEvent,
+  MeetingPeopleEventSchema,
   type MeetingStateEvent,
   MeetingStateEventSchema,
   type NewConversationEvent,
@@ -77,6 +79,12 @@ export interface ConversationEventBus {
    */
   publishCompanion(event: DistributiveOmit<CompanionEvent, 'seq' | 'at'>): void;
   subscribeCompanion(filter: { scopeId: string }, fn: (event: CompanionEvent) => unknown): () => void;
+  /**
+   * Who is on a meeting (s24-screen-shell): to the operator's stream only, never to `subscribe` or
+   * `subscribeAll`. Throws only on an invalid event.
+   */
+  publishPeople(event: Omit<MeetingPeopleEvent, 'seq' | 'at'>): void;
+  subscribePeople(filter: { scopeId: string }, fn: (event: MeetingPeopleEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
 
@@ -255,6 +263,28 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(`companion:${scopeId}`, listener);
       return () => {
         emitter.off(`companion:${scopeId}`, listener);
+      };
+    },
+    publishPeople(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = MeetingPeopleEventSchema.safeParse({
+        ...input,
+        seq,
+        at: new Date(opts.clock.now()).toISOString(),
+      });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid meeting.people event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`people:${input.scopeId}`, parsed.data);
+    },
+    subscribePeople({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`people:${scopeId}`, listener);
+      return () => {
+        emitter.off(`people:${scopeId}`, listener);
       };
     },
     publishMeeting(input) {

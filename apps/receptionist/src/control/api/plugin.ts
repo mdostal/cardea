@@ -29,6 +29,7 @@ import { checkSurfaceConfirm, extendInputWithConfirm } from '../confirm.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import {
+  BROWSER_ASKS_AS,
   browserAsksOnly,
   browserMayCall,
   browserRefusal,
@@ -198,10 +199,13 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               const refused = op.refuse?.(bodyWithoutConfirm as never);
               if (refused !== undefined) return apiError(reply, 'invalid_input', refused);
               // Answers that could not work are refused with the reason, before a person is asked (PANT-3396).
+              // From a browser, an operation that only stores another's pending approval is asked as that one.
+              const askedAs = caller.kind === 'ui' ? BROWSER_ASKS_AS[op.name] : undefined;
+              const gateOp = (askedAs !== undefined ? ops.get(askedAs) : undefined) ?? op;
               let gated: Awaited<ReturnType<typeof gateApprovalRequired>>;
               try {
                 gated = await gateApprovalRequired({
-                  op,
+                  op: gateOp,
                   input: bodyWithoutConfirm,
                   surface: 'api',
                   approvals,

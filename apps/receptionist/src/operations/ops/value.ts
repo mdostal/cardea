@@ -35,6 +35,7 @@ import {
   POLICY_OUTCOMES,
   VALUE_OUTCOMES,
   valuePolicySchema,
+  weightsOf,
 } from '../../value/policy.js';
 import {
   applyValuePolicy,
@@ -60,6 +61,7 @@ import {
 } from '../../value/suggest.js';
 import {
   CRM_REFUSALS,
+  FACT_NOTES,
   RED_FLAG_NOTES,
   REQUEST_KINDS,
   VALUE_BANDS,
@@ -303,6 +305,14 @@ const policyGetOutput = z.strictObject({
   approved_at: z.string().nullable(),
   /** Proposals waiting for a person; none of them changes any outcome yet. */
   pending: z.array(pendingField),
+  /**
+   * The points in force for every fact a policy may weigh and every request kind, with the shipped ones and the
+   * fixed note of each fact, so a screen shows them without its own copy (PANT-3506).
+   */
+  points: z.strictObject({
+    facts: z.array(z.strictObject({ fact: z.string(), note: z.string(), points: z.number(), shipped: z.number() })),
+    kinds: z.array(z.strictObject({ kind: z.enum(REQUEST_KINDS), points: z.number(), shipped: z.number() })),
+  }),
 });
 
 export const valuePolicyGetOperation: Operation<typeof policyGetInput, typeof policyGetOutput> = {
@@ -326,9 +336,24 @@ export const valuePolicyGetOperation: Operation<typeof policyGetInput, typeof po
       pending: pending
         .filter((p) => p.operation === VALUE_POLICY_APPLY)
         .map((p) => ({ id: p.id, summary: p.summary, expires_at: new Date(p.expiresAt).toISOString() })),
+      points: pointsOf(active.policy),
     };
   },
 };
+
+function pointsOf(policy: z.infer<typeof valuePolicySchema>) {
+  const shipped = weightsOf({ weights: {}, kind_weights: {} });
+  const now = weightsOf(policy);
+  return {
+    facts: VALUE_FACTS.filter((fact) => fact !== 'crm_no_answer').map((fact) => ({
+      fact,
+      note: FACT_NOTES[fact],
+      points: now.facts[fact],
+      shipped: shipped.facts[fact],
+    })),
+    kinds: REQUEST_KINDS.map((kind) => ({ kind, points: now.kinds[kind], shipped: shipped.kinds[kind] })),
+  };
+}
 
 const policyChangeInput = z.strictObject({
   /** The revision this proposal was made against; it applies only while that one is still active. */
@@ -415,6 +440,20 @@ export const valuePolicyApplyOperation: Operation<typeof policyChangeInput, type
   scopes: ['admin'],
   mutates: true,
   confirm: { required: () => false, describe: policySummary, scriptable: false },
+  // A stale base or a pair that crosses the wall is said before anything is stored, so a person is never asked
+  // to approve what would then be rejected (PANT-3506). The stale text names revisions only; a pair problem is
+  // said without the names that were given.
+  async precheck(check, input) {
+    try {
+      await checkValueProposal(check.home, input.base_revision, input.policy);
+      return undefined;
+    } catch (error) {
+      if (!(error instanceof ValuePolicyError)) throw error;
+      return error.code === 'stale'
+        ? error.message
+        : 'A pair in this policy names a role or assistant this install does not allow for it; nothing changed. Pick the pair again from the roles shown.';
+    }
+  },
   async handler(ctx, input) {
     requireInstallAuthority(ctx, VALUE_POLICY_APPLY);
     if (ctx.approvalId === undefined) return proposePolicy(ctx, input);

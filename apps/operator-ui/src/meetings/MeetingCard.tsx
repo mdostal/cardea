@@ -8,6 +8,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
+import { openCallScreen, useScreenBase } from '../screen/route';
 import { MeetingCapture } from './MeetingCapture';
 import { MeetingChat } from './MeetingChat';
 import { MeetingCompanion } from './MeetingCompanion';
@@ -116,6 +117,7 @@ export interface MeetingCardProps {
 
 export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }: MeetingCardProps) {
   const title = useId();
+  const base = useScreenBase();
   const reason = reasonText(meeting.state, meeting.reason);
   const fix = fixText(meeting.reason, slug);
   const missedButOn = stillRunning(meeting, now);
@@ -184,6 +186,12 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
             {LABELS[what]}
           </Button>
         ))}
+        {/* The call screen, for a meeting coming up or under way (s24-screen-shell). */}
+        {COVERABLE.includes(meeting.state) ? (
+          <Button variant="secondary" data-call-screen onClick={() => openCallScreen(base, slug, meeting.id)}>
+            Call screen
+          </Button>
+        ) : null}
         <Details slug={slug} id={meeting.id} />
       </div>
     </li>

@@ -393,6 +393,10 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All forty-seven are
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
 
+## Call screen
+
+`screen.show` (`cardea screen show <slug> <meeting id>`, read; `read_sensitive`) is what the operator's [call screen](operator-ui.md#call-screen) shows for one meeting: its state and times, its purpose (`purpose_from`: `title` for the operator's own calendar title, `none`), who is on (`people`: names, `count` with recorders, `recorders`, `complete`) and the internal assistant's private notes. It is on the CLI, the operator API and MCP. Names, the purpose and the notes come back under `untrusted` only. Who is on and the notes live in the memory of the process that runs the meetings, so a process that runs none (the CLI, stdio MCP) answers from the meeting record with `live: false`.
+
 ## Daily brief
 
 One morning brief a day for the whole install ([daily-brief.md](daily-brief.md)). `brief.daily.show`, `brief.daily.send` and `brief.daily.set` are on the CLI, the operator API and MCP, install-wide only. `brief.daily.set` is approval-required when it chooses a destination or turns `include_text` on. Outside text in `brief.daily.show` comes back in `untrusted`.

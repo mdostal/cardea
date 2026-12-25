@@ -156,8 +156,11 @@ export interface MeetingHearingSample {
 }
 
 const mediaBase = {
-  /** Outside labels for standing cover down only. Missing labels make a roster incomplete. */
-  onRoster: fn<(cb: (names: readonly string[], complete: boolean) => void) => void>().optional(),
+  /**
+   * Outside labels for standing cover down and the operator's call screen (s24-screen-shell). Missing labels make
+   * a roster incomplete. `recorders` counts the note takers left out of `names`, when the joiner can tell.
+   */
+  onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
   removePerson: fn<(name: string) => Promise<void>>().optional(),
   removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
   endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
