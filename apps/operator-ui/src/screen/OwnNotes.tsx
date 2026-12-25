@@ -184,46 +184,46 @@ export function OwnNotes({
               {stopped}
             </p>
           ) : null}
-        <ul className="own-notes-list" aria-label="Your notes">
-          {ordered(notes).map((note) => (
-            <li key={note.id} data-own-note={note.id} data-pinned={note.pinned ? 'true' : 'false'}>
-              {editing?.id === note.id ? (
-                <input
-                  className="input"
-                  aria-label="Edit the note"
-                  value={editing.text}
-                  maxLength={2000}
-                  onChange={(event) => setEditing({ id: note.id, text: event.target.value })}
-                  onKeyDown={onEditKey}
-                  // biome-ignore lint/a11y/noAutofocus: the operator just asked to edit this note.
-                  autoFocus
-                />
-              ) : (
-                <UntrustedText {...note.text} label="You" />
-              )}{' '}
-              <span className="own-notes-actions">
-                <button type="button" className="btn btn-link" onClick={() => void pin(note)} disabled={busy}>
-                  {note.pinned ? 'Unpin' : 'Pin'}
-                </button>
+          <ul className="own-notes-list" aria-label="Your notes">
+            {ordered(notes).map((note) => (
+              <li key={note.id} data-own-note={note.id} data-pinned={note.pinned ? 'true' : 'false'}>
                 {editing?.id === note.id ? (
-                  <button type="button" className="btn btn-link" onClick={() => void save()} disabled={busy}>
-                    Save
-                  </button>
+                  <input
+                    className="input"
+                    aria-label="Edit the note"
+                    value={editing.text}
+                    maxLength={2000}
+                    onChange={(event) => setEditing({ id: note.id, text: event.target.value })}
+                    onKeyDown={onEditKey}
+                    // biome-ignore lint/a11y/noAutofocus: the operator just asked to edit this note.
+                    autoFocus
+                  />
                 ) : (
-                  <button
-                    type="button"
-                    className="btn btn-link"
-                    onClick={() => setEditing({ id: note.id, text: note.text.text })}
-                    disabled={busy}
-                  >
-                    Edit
+                  <UntrustedText {...note.text} label="You" />
+                )}{' '}
+                <span className="own-notes-actions">
+                  <button type="button" className="btn btn-link" onClick={() => void pin(note)} disabled={busy}>
+                    {note.pinned ? 'Unpin' : 'Pin'}
                   </button>
-                )}
-                <button type="button" className="btn btn-link" onClick={() => void remove(note)} disabled={busy}>
-                  Delete
-                </button>
-              </span>
-            </li>
+                  {editing?.id === note.id ? (
+                    <button type="button" className="btn btn-link" onClick={() => void save()} disabled={busy}>
+                      Save
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-link"
+                      onClick={() => setEditing({ id: note.id, text: note.text.text })}
+                      disabled={busy}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-link" onClick={() => void remove(note)} disabled={busy}>
+                    Delete
+                  </button>
+                </span>
+              </li>
             ))}
           </ul>
         </>

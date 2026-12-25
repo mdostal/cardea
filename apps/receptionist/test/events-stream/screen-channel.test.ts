@@ -47,14 +47,14 @@ describe('the screen channel', () => {
   it('refuses an event that fits neither kind', () => {
     const f = fixture();
     expect(() =>
+      // A screen.state body on a screen.note: the types refuse it too, so it goes in untyped.
       f.bus.publishScreen({
         scopeId: SLUG,
         meetingId: MEETING,
         type: 'screen.note',
         audience: 'operator_only',
-        // @ts-expect-error a screen.state body on a screen.note
         data: { step: 'points', state: 'running' },
-      }),
+      } as never),
     ).toThrow('invalid screen.note event');
   });
 });

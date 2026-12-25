@@ -26,8 +26,8 @@ import { UntrustedText } from '../components/UntrustedText';
 import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
 import { type Clock, useNow } from '../live/LiveHeader';
 import { meetingFromEvents } from '../live/meeting';
-import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { screenListening, stoppedText } from './listening';
+import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
 
 /** The second monitor: three columns. */
