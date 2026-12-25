@@ -170,6 +170,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // The improvement loop (PANT-3316) reads and writes the `improve` and `persona` keys through its service in
     // core/call-improve.ts and its operations; operations/types.ts imports only the type of its history store.
     // The install's Flayr account (PANT-3381) reads the install-wide `flayr.base_url` setting.
+    // The lessons to share (PANT-3498) read the screening questions and `improve.budget_cents`, read only.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -285,6 +286,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       READER,
       // Improve for others reads the `improve` keys and the loop's versions only, to find candidates (PANT-3497).
       join('share', 'candidate-source.ts'),
+      // Reads the screening questions and `improve.budget_cents` only, to restate lessons (PANT-3498).
+      join('share', 'prepare.ts'),
       // Stores the `update.*` install settings: mode, window, source, failed (PANT-3318).
       join('update', 'services.ts'),
       join('wizard', 'apply.ts'),
