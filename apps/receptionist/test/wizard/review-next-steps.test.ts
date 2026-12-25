@@ -17,6 +17,7 @@ import {
   BROWSER_MODEL_KEY_LINE,
   CONNECT_SECTION_TITLE,
   CREATE_SECTION_TITLE,
+  createSectionLines,
   KEYS_SECTION_TITLE,
   plainKeyName,
 } from '../../src/wizard/steps/core.js';
@@ -79,6 +80,14 @@ const BASE = { brand: 'Example Studio', slug: 'studio', type: 'full' } as const;
 const card = (reply: NextReply, title: string): string[] =>
   reply.review_sections.find((one) => one.title === title)?.lines ?? [];
 const browserText = (reply: NextReply): string => reply.review_sections.flatMap((one) => one.lines).join('\n');
+
+it('promises no charge only when no number is named to buy and no server is rented', () => {
+  const free = 'Creating it charges nothing.';
+  expect(createSectionLines({})).toContain(free);
+  expect(createSectionLines({ 'phone.number': '+12025550199' })).not.toContain(free);
+  expect(createSectionLines({ 'phone.buy': 'first_match' })).not.toContain(free);
+  expect(createSectionLines({ 'where.place': 'rent-server' })).not.toContain(free);
+});
 
 describe('where the model runs (point 1, f14)', () => {
   it('says a model online runs at its company, and that the conversation goes there, after "own computer"', async () => {
