@@ -81,6 +81,7 @@ import {
   RETURN_HEADERS,
   returnPage,
 } from './google-consent.js';
+import { registerPhoneRoute } from './phone-route.js';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
@@ -862,4 +863,6 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       expires_at: new Date(grant.code.expires_at).toISOString(),
     };
   });
+
+  registerPhoneRoute(app, { home, services, saveKeys: deps.saveKeys, fetch: deps.fetch, person });
 }

@@ -195,7 +195,6 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
           id: one.id,
           name: one.name,
           keys: keyFieldsOf(one.numbers),
-          prices_on_request: one.numbers.id === 'numbers.bandwidth',
         })),
         carrier: line.carrier?.id ?? null,
         number: line.number ?? null,
@@ -211,7 +210,8 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     if (inside) return apiError(reply, 'forbidden', insideRoleRefusal(slug, 'giving it a phone line'));
 
     if (body.data.step === 'carrier') {
-      const carrier = carriersOf(registry).find((one) => one.id === body.data.carrier);
+      const chosen = body.data;
+      const carrier = carriersOf(registry).find((one) => one.id === chosen.carrier);
       if (carrier === undefined) return apiError(reply, 'invalid_input', 'Cardea does not know that phone company.');
       if (line.number !== undefined && line.carrier?.id !== carrier.id) {
         return apiError(
@@ -228,17 +228,17 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
         );
       }
       const fields = keyFieldsOf(carrier.numbers);
-      const typed = Object.entries(body.data.keys);
+      const typed: [string, string][] = Object.entries(chosen.keys);
       const unknown = typed.find(([name]) => !fields.some((field) => field.name === name));
       if (unknown !== undefined) {
         return apiError(reply, 'invalid_input', `${carrier.name} takes no key named ${unknown[0]}.`);
       }
-      const absent = fields.find((field) => field.required && body.data.keys[field.name] === undefined);
+      const absent = fields.find((field) => field.required && chosen.keys[field.name] === undefined);
       if (absent !== undefined) return apiError(reply, 'invalid_input', `Paste the ${absent.label} too.`);
       // A refused key chooses nothing and stores nothing; a company that could not be asked does not stop them.
       let checked = false;
       if (carrier.numbers.guide !== undefined) {
-        const result = await checkGuide(carrier.numbers.guide, body.data.keys, deps.fetch);
+        const result = await checkGuide(carrier.numbers.guide, chosen.keys, deps.fetch);
         if (result?.ok === false && result.redo > 0) {
           return apiError(reply, 'invalid_input', checkFailureLines(carrier.numbers.guide, result).join(' '));
         }

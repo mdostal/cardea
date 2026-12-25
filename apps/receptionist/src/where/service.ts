@@ -287,7 +287,8 @@ export async function restartRunningService(
   shell: HostShell,
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<{ restarted: true } | { restarted: false; how: string }> {
-  if (!env.INVOCATION_ID || (await installedKind(shell)) !== 'systemd') return { restarted: false, how: RESTART_BY_HAND };
+  if (!env.INVOCATION_ID || (await installedKind(shell)) !== 'systemd')
+    return { restarted: false, how: RESTART_BY_HAND };
   const asked = await shell.run(['systemctl', '--user', '--no-block', 'restart', SERVICE_UNIT], { timeoutMs: 10_000 });
   return asked.code === 0 ? { restarted: true } : { restarted: false, how: RESTART_BY_HAND };
 }
