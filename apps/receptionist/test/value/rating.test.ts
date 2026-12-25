@@ -171,9 +171,13 @@ describe('guest claims and scam suspects', () => {
     const v = await valueDb();
     const plain = (await rateBooking(v.db, await v.booking(), { llm: kindModel('buy') }))?.rating;
     const claimed = (
-      await rateBooking(v.db, await v.booking({ note: 'We want to buy the yearly support plan. Our budget is $500,000.' }), {
-        llm: kindModel('buy'),
-      })
+      await rateBooking(
+        v.db,
+        await v.booking({ note: 'We want to buy the yearly support plan. Our budget is $500,000.' }),
+        {
+          llm: kindModel('buy'),
+        },
+      )
     )?.rating;
     expect(claimed?.claims).toEqual([{ source: 'request', text: 'Our budget is $500,000.' }]);
     expect(claimed?.score).toBe(plain?.score);
