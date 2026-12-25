@@ -51,7 +51,7 @@ How much memory a server needs for the meetings it joins, and what happens when 
 
 ## What runs the model
 
-At "Where the model runs", `hosted` (the default) uses a model provider's API with your key. `local` points the model at an OpenAI-compatible endpoint, by default `http://localhost:11434/v1`, and needs no key. Setup then makes one short check call and times it:
+There is one question for it, the AI model (PANT-3459). It opens with "Cardea itself runs on this computer either way; this is only about which AI it uses to think." and lists the recommended model online first, then the other models online, each with what it typically costs for 100 conversations, then "A model on your own computer" for people who already run one (Ollama, for example). A model online uses the provider's API with your key. A model on your own computer points at an OpenAI-compatible endpoint, by default `http://localhost:11434/v1`, and needs no key. An answers file or script that still gives `where.models` (`hosted` or `local`) works as before and is asked nothing more. Setup then makes one short check call and times it:
 
 ```sh
 cardea where model check <slug>                 # ok, slow, failed, or hosted (not timed)
