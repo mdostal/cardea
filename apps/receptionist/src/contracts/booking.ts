@@ -3,7 +3,9 @@
 // A capability of its own, separate from `calendar` (which is read-only and never writes).
 // Every text field from outside (`title`, `description`, `attendee.name`, `note`, provider error
 // text) is untrusted data. Failure reasons are a fixed enum only; no provider error text, URL or
-// secret ever enters a `BookingError`.
+// secret ever enters a `BookingError`'s message. A busy time (`BookingBusyError`, S21-03) carries what blocks
+// it beside the fixed message: event titles of the booking calendar and the provider's refusal text, which
+// go to the operator only, marked untrusted, and never to a caller.
 import { z } from 'zod';
 import type { CalendarListResult, CalendarWindow } from './calendar.js';
 
@@ -69,6 +71,13 @@ export const BookingRequestSchema = z.strictObject({
    * keeps it there (Google: the private property `cardea_booking`), so the meetings sync knows the event.
    */
   reference: z.string().min(1).max(200).optional(),
+  /**
+   * What a busy time does (S21-03): `refuse` (the default, a caller's booking) refuses with `slot_taken` and
+   * reads nothing more; `explain` refuses with a `BookingBusyError` naming what blocks it; `book` books over
+   * it, only on an adapter with `bookOverBusy`. Only the operator's own `booking.create` and `booking.approve`
+   * on the CLI and the operator API ask for `book`.
+   */
+  onBusy: z.enum(['refuse', 'explain', 'book']).optional(),
 });
 export type BookingRequest = z.infer<typeof BookingRequestSchema>;
 
@@ -138,6 +147,51 @@ const ERROR_MESSAGES: Record<BookingErrorReason, string> = {
   provider_error: 'Booking server answered with an error.',
 };
 
+/**
+ * One event that makes a time busy on the booking calendar (S21-03). `title` is the event's own text on the
+ * receptionist's calendar: shown to the operator only, marked untrusted, never told to a caller. An all-day
+ * event gives its dates (`YYYY-MM-DD`, the end not included), a timed one UTC instants.
+ */
+export interface BookingBlocker {
+  start: string;
+  end: string;
+  allDay: boolean;
+  outOfOffice: boolean;
+  title: string;
+}
+
+/** At most this many blockers are named. */
+export const BOOKING_BLOCKERS_MAX = 10;
+
+/** What blocks a busy time, as far as the provider says. */
+export interface BookingBusy {
+  /** The events that block it; empty when the provider names none (Cal.com, Calendly) or they could not be read. */
+  blockers: BookingBlocker[];
+  /** The provider's own refusal text, capped; untrusted. */
+  providerReason?: string;
+}
+
+/** Longest provider refusal text kept. */
+export const PROVIDER_REASON_MAX = 300;
+
+/**
+ * The refusal text of a provider's error answer (`{message}`, `{error: {message}}` or `{error: "..."}`),
+ * single-line and capped, or undefined. It is untrusted text and never enters an error message.
+ */
+export function providerReasonOf(json: unknown): string | undefined {
+  const pick = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+  if (typeof json !== 'object' || json === null) return undefined;
+  const body = json as Record<string, unknown>;
+  const nested = typeof body.error === 'object' && body.error !== null ? (body.error as Record<string, unknown>) : {};
+  const raw = pick(nested.message) ?? pick(body.message) ?? pick(body.error) ?? pick(body.title);
+  if (raw === undefined) return undefined;
+  const text = raw
+    .replace(/\p{Cc}+/gu, ' ')
+    .trim()
+    .slice(0, PROVIDER_REASON_MAX);
+  return text === '' ? undefined : text;
+}
+
 /** Safe error thrown by booking adapters: carries only a reason enum and a fixed message. */
 export class BookingError extends Error {
   readonly reason: BookingErrorReason;
@@ -149,8 +203,32 @@ export class BookingError extends Error {
   }
 }
 
+/**
+ * `slot_taken` with what blocks the time (S21-03). The message stays the fixed one; `busy` is for the
+ * operator only, so code that answers a caller reads `reason` and never `busy`.
+ */
+export class BookingBusyError extends BookingError {
+  readonly busy: BookingBusy;
+
+  constructor(busy: BookingBusy) {
+    super('slot_taken');
+    this.name = 'BookingBusyError';
+    this.busy = busy;
+  }
+}
+
 /** The `booking` capability contract. */
 export interface BookingAdapter {
+  /**
+   * The operator may book over a busy time (`onBusy: 'book'`), S21-03: the receptionist's own Google
+   * calendar. Absent where the provider decides what is free and refuses a taken time (Cal.com, Calendly).
+   */
+  readonly bookOverBusy?: true;
+  /**
+   * Whether the time from `start` to `end` (or one slot long) is busy and what blocks it, S21-03:
+   * undefined when it is free. Only an adapter that can read its own calendar's events has it.
+   */
+  busyAt?(time: { start: string; end?: string }, signal: AbortSignal): Promise<BookingBusy | undefined>;
   /** Optional provider-imposed daily booking cap (e.g. Calendly free plan: 5/day). */
   readonly dailyLimit?: number;
   /**

@@ -16,6 +16,7 @@ import { HeldBookings } from '../inbox/HeldBookings';
 import { useHeldRequests } from '../meetings/held';
 import { TodayMeetings } from '../meetings/TodayMeetings';
 import { isToday } from '../records/text';
+import { SetupFollowUp } from '../setup/SetupFollowUp';
 import { ApprovalRow } from './Approvals';
 import { CALLS_MARK, CallRow, type ListedCall, withWords } from './Calls';
 import { NextSteps } from './NextSteps';
@@ -183,6 +184,7 @@ function HomeOf({ slug }: { slug: string }) {
       <StateStrip slug={slug} today={calls.recent?.today ?? null} />
       <Waiting slug={slug} />
       <NextSteps slug={slug} />
+      <SetupFollowUp slug={slug} />
       <section className="card" aria-labelledby="home-today">
         <h2 id="home-today">Today's meetings</h2>
         <TodayMeetings slug={slug} />

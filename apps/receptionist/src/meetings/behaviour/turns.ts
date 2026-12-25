@@ -53,9 +53,41 @@ const SHORT_WORDS = 3;
 /** A piece of a sentence this short, starting as one, is a fragment even as an answer. */
 const PIECE_WORDS = 4;
 
+/**
+ * The closed list of words that say a requested step is done (S21, plan 9.2). After a request they are an answer,
+ * never a fragment: "Restarted." after "Restart Cardea and tell me when it is back".
+ */
+export const DONE_WORDS: ReadonlySet<string> = new Set([
+  'done',
+  'ok',
+  'okay',
+  'restarted',
+  'finished',
+  'its on',
+  'it is on',
+  'yes',
+  'next',
+]);
+
+/** True when every part of what was said, fillers aside, is a done word: "Done.", "Okay, restarted." */
+export function saysDone(text: string): boolean {
+  const parts = clauses(text)
+    .map((part) =>
+      part
+        .split(' ')
+        .filter((word) => !FILLERS.has(word))
+        .join(' '),
+    )
+    .filter((part) => part !== '');
+  return parts.length > 0 && parts.every((part) => DONE_WORDS.has(part));
+}
+
 export interface FragmentContext {
   receptionistName: string;
-  /** What the receptionist asked and is still waiting for an answer to; undefined when it waits for nothing. */
+  /**
+   * What the receptionist asked, or asked somebody to do, and is still waiting for an answer to; undefined when it
+   * waits for nothing.
+   */
   asked: string | undefined;
 }
 
@@ -75,6 +107,7 @@ export function isFragment(text: string, { receptionistName, asked }: FragmentCo
   const finished = content.length >= SHORT_WORDS && /[.?!？！。]\s*$/.test(text.trim()) && !/(?:\.\.|…)\s*$/.test(text);
   if (TRAILING.has(last) && !finished) return true;
   if (namesReceptionist(text, receptionistName)) return false;
+  if (asked !== undefined && saysDone(text)) return false;
   if (PIECE_START.has(content[0] ?? '') && content.length <= PIECE_WORDS && !/[?？]\s*$/.test(text.trim())) {
     // "From Riley Sample." answers "Who is it from?"; "About your name." only echoes the question.
     const question = new Set(plain(asked ?? '').split(' '));

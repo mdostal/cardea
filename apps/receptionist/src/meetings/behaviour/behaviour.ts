@@ -22,7 +22,7 @@ import {
   coverOpeningLine,
   coverWaitsLine,
 } from '../cover/step-in.js';
-import { FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
+import { asksToDo, FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
 import { type Hearing, hearingOf, languageName, type Script } from './languages.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
@@ -66,6 +66,7 @@ import {
   readableName,
   reintroduces,
   sameQuestion,
+  saysDone,
   saysGoodbye,
   saysLeaving,
   saysNoted,
@@ -87,6 +88,8 @@ export const REPEAT_GAP_MS = 10_000;
 export const DEAF_NOTICE_MS = 90_000;
 /** How many of its own last turns a question is not asked again after (PANT-2716). */
 export const REPEAT_QUESTION_TURNS = 2;
+/** After it asked somebody to do something and come back, how long a done word answers it (S21, plan 9.2). */
+export const REQUEST_WAIT_MS = 5 * 60_000;
 /** The most of the fragments heard before a turn that is carried into it, in characters. */
 const HELD_MAX_CHARS = 300;
 /** How long it waits for "something else" after it said that it ends the call now. */
@@ -416,12 +419,19 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return `${out} ${next}`.trim();
   };
 
+  /**
+   * True while its last turn asked somebody to do something and come back (S21, plan 9.2): "Restart Cardea and tell
+   * me when it is back". Doing it takes longer than answering a question, so the request stays open longer.
+   */
+  const requestOpen = (): boolean =>
+    last !== undefined && asksToDo(last.said) && clock.now() <= last.until - FOLLOW_UP_MS + REQUEST_WAIT_MS;
+
   /** True for words that get no reply of their own. Before its first answer it waits for one to its opening line. */
   const fragment = (text: string): boolean => {
     const asked =
       last === undefined
         ? (opening ?? '')
-        : (interview || clock.now() <= last.until) && isDirectQuestion(last.said)
+        : ((interview || clock.now() <= last.until) && isDirectQuestion(last.said)) || requestOpen()
           ? last.said
           : undefined;
     return isFragment(text, { receptionistName: names.receptionistName, asked });
@@ -628,7 +638,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       unclear = 0;
       otherScript = undefined;
-      if (onlyAddressed() && !isAddressed(text, names.receptionistName, last, clock.now())) {
+      if (
+        onlyAddressed() &&
+        !isAddressed(text, names.receptionistName, last, clock.now()) &&
+        !(requestOpen() && saysDone(text))
+      ) {
         inner.noteActivity?.();
         return;
       }

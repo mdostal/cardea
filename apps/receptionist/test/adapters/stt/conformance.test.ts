@@ -125,7 +125,7 @@ async function listenOnce(stt: SttAdapter, overrides: Partial<ListenRequest> = {
   return { phrases, errors };
 }
 
-it('stt.deepgram asks Deepgram as the Plivo line did: nova-3, 8 kHz mu-law, interim results, 400 ms endpointing', async () => {
+it('stt.deepgram asks Deepgram as the Plivo line did: nova-3, 8 kHz mu-law, interim results, 400 ms endpointing, 1 s utterance end', async () => {
   const server = await fakeDeepgram();
   servers.push(server);
   const { phrases, errors } = await listenOnce(createDeepgramListener({ apiKey: Secret.of(KEY), url: server.url }));
@@ -143,6 +143,7 @@ it('stt.deepgram asks Deepgram as the Plivo line did: nova-3, 8 kHz mu-law, inte
     channels: '1',
     interim_results: 'true',
     endpointing: '400',
+    utterance_end_ms: '1000',
   });
   expect(request?.authorization).toBe(`Token ${KEY}`);
   expect(server.received).toEqual([160]);

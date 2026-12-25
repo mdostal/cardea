@@ -325,6 +325,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0021_daily_brief.sql',
       '0022_assistant_faces.sql',
       '0023_value_policy.sql',
+      '0024_value_feedback.sql',
+      '0025_value_suggestions.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -367,8 +369,10 @@ describe('R0.4 forward migrations on an existing home', () => {
       'schema_migrations',
       'setup_chats',
       'system_audit',
+      'value_feedback',
       'value_outcomes',
       'value_policy_revisions',
+      'value_suggestions',
     ]);
     expect(upgraded.receptionists).toEqual(before.receptionists);
     // An install that had receptionists keeps 3D faces: the first assistants read seeds them (PANT-3429).

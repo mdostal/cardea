@@ -467,6 +467,13 @@ export const COMPANION_ASK_ABOUT = ['own_line', 'word_for_word'] as const;
 export const COMPANION_SIT_IN = ['switched_on', 'every_attended'] as const;
 /** What a verified Slack direct message gets: the full note, or only that there is one and a link. */
 export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
+/**
+ * The inside step's limits (s18-notice, proposed D121), each a whole number in its range: notes per call (0 is off),
+ * seconds between notes, and spend per call in cents.
+ */
+export const COMPANION_NOTES_PER_CALL = { default: 5, min: 0, max: 12 } as const;
+export const COMPANION_NOTE_GAP_SECONDS = { default: 90, min: 30, max: 600 } as const;
+export const COMPANION_SPEND_CENTS = { default: 25, min: 5, max: 200 } as const;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -514,6 +521,11 @@ const meetingAddress = (key: string) =>
     .regex(MEETING_ADDRESS, `meetings.${key} must be an email address in lower case`);
 
 const noRepeats = (values: readonly string[]): boolean => new Set(values).size === values.length;
+
+const companionNumber = (key: string, range: { min: number; max: number }) => {
+  const error = `meetings.companion.${key} must be a whole number from ${range.min} to ${range.max}`;
+  return z.number({ error }).int({ error }).min(range.min, { error }).max(range.max, { error }).optional();
+};
 
 const coverAfter = () =>
   `meetings.cover.after_minutes must be a whole number from ${COVER_AFTER_MINUTES.min} to ${COVER_AFTER_MINUTES.max}`;
@@ -662,6 +674,10 @@ const meetings = z.strictObject({
       ask_about: meetingChoice('companion.ask_about', COMPANION_ASK_ABOUT),
       sit_in: meetingChoice('companion.sit_in', COMPANION_SIT_IN),
       private_note: meetingChoice('companion.private_note', COMPANION_PRIVATE_NOTE),
+      notes_per_call: companionNumber('notes_per_call', COMPANION_NOTES_PER_CALL),
+      note_gap_seconds: companionNumber('note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
+      spend_cents: companionNumber('spend_cents', COMPANION_SPEND_CENTS),
+      capture_feed: flag('meetings.companion.capture_feed').optional(),
     })
     .optional(),
 });
@@ -1027,6 +1043,12 @@ export interface MeetingSettings {
     ask_about: (typeof COMPANION_ASK_ABOUT)[number];
     sit_in: (typeof COMPANION_SIT_IN)[number];
     private_note: (typeof COMPANION_PRIVATE_NOTE)[number];
+    /** The inside step's limits (s18-notice). */
+    notes_per_call: number;
+    note_gap_seconds: number;
+    spend_cents: number;
+    /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice, D97). */
+    capture_feed: boolean;
   };
 }
 
@@ -1104,6 +1126,10 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       ask_about: stored.companion?.ask_about ?? 'own_line',
       sit_in: stored.companion?.sit_in ?? 'switched_on',
       private_note: stored.companion?.private_note ?? 'full_note',
+      notes_per_call: stored.companion?.notes_per_call ?? COMPANION_NOTES_PER_CALL.default,
+      note_gap_seconds: stored.companion?.note_gap_seconds ?? COMPANION_NOTE_GAP_SECONDS.default,
+      spend_cents: stored.companion?.spend_cents ?? COMPANION_SPEND_CENTS.default,
+      capture_feed: stored.companion?.capture_feed ?? false,
     },
   };
 }

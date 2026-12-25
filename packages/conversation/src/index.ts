@@ -74,6 +74,7 @@ export {
   DEFAULT_MODEL_TIMEOUT_MS,
   type EarlyAsk,
   type ExchangedLine,
+  hookParts,
   MEMORY_PART_MAX_CHARS,
   REMEMBERED_MAX_CHARS,
   type ScriptedLines,

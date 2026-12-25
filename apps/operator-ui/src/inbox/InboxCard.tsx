@@ -42,6 +42,8 @@ export interface InboxCardProps {
   value?: RatedItem | null;
   /** The outside text of `value.ratings.list`, which keys the rating's. */
   valueUntrusted?: Untrusted;
+  /** The receptionist, which turns on the worth-it mark on the rating (s21-value-feedback). */
+  valueSlug?: string | null;
 }
 
 export function InboxCard({
@@ -55,6 +57,7 @@ export function InboxCard({
   act,
   value = null,
   valueUntrusted = {},
+  valueSlug = null,
 }: InboxCardProps) {
   const title = useId();
   const sendNote = useId();
@@ -125,7 +128,7 @@ export function InboxCard({
           ))}
         </ul>
       ) : null}
-      {value ? <ValueReasons rated={value} untrusted={valueUntrusted} /> : null}
+      {value ? <ValueReasons rated={value} untrusted={valueUntrusted} slug={valueSlug} /> : null}
       {row.route === 'escalate_or_book' && !quarantined ? <p className="small muted">{SLOTS_LATER}</p> : null}
 
       {reply && draft ? (

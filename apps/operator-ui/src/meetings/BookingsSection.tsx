@@ -309,7 +309,11 @@ export function BookingsSection({ slug }: { slug: string }) {
                 </UntrustedCard>
               </div>
               {ratings?.bookings.has(booking.id) ? (
-                <ValueReasons rated={ratings.bookings.get(booking.id) as RatedItem} untrusted={ratings.untrusted} />
+                <ValueReasons
+                  rated={ratings.bookings.get(booking.id) as RatedItem}
+                  untrusted={ratings.untrusted}
+                  slug={slug}
+                />
               ) : null}
               {booking.invites_go_out !== undefined && !cancelled ? (
                 <p className="small muted" data-invites={booking.invites_go_out ? 'yes' : 'no'}>

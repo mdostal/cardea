@@ -151,6 +151,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'value.suggestion.confirm': 'run',
   'value.suggestion.change': 'run',
   'value.suggestion.drop': 'run',
+  // The worth-it mark on the same panel (s21-value-feedback, PANT-3407). It stores the mark; a value policy
+  // change it proposes is only a pending value.policy.apply approval, which a person approves separately.
+  'value.feedback.mark': 'run',
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',

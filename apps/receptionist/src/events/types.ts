@@ -40,7 +40,16 @@ export type UsageUnit = (typeof USAGE_UNITS)[number];
 export const UNTRUSTED_TEXT_MAX = 2000;
 
 /** Where a piece of untrusted text came from. */
-export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation', 'brain'] as const;
+export const UNTRUSTED_SOURCES = [
+  'party',
+  'assistant',
+  'operator',
+  'summary',
+  'translation',
+  'brain',
+  /** A note of the inside step (s18-notice): its own origin, which never enters the conversation. */
+  'companion_note',
+] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
 /** Free text from outside, marked as data. */
@@ -768,3 +777,67 @@ export const ValueRatedEventSchema = z.strictObject({
   }),
 });
 export type ValueRatedEvent = z.infer<typeof ValueRatedEventSchema>;
+
+// --- The inside step's notes (s18-notice) --------------------------------------------------------
+
+/** What a note of the inside step is: something forgotten, a question to ask, or a fact to hand. */
+export const COMPANION_NOTE_KINDS = ['forgot', 'question', 'fact'] as const;
+export type CompanionNoteKind = (typeof COMPANION_NOTE_KINDS)[number];
+/** Where a note's source sits: a line of the brief, of the agenda, a knowledge entry, or a line of the call. */
+export const COMPANION_SOURCE_KINDS = ['brief', 'agenda', 'knowledge', 'transcript'] as const;
+export type CompanionSourceKind = (typeof COMPANION_SOURCE_KINDS)[number];
+/** Why the inside step dropped a note, or stopped for the call. */
+export const COMPANION_DROPS = ['no_source', 'repeat_note', 'already_said', 'gap', 'notes_limit'] as const;
+export type CompanionDrop = (typeof COMPANION_DROPS)[number];
+export const COMPANION_STEP_STOPS = ['spend_limit', 'notes_limit', 'listening_stopped'] as const;
+export type CompanionStepStop = (typeof COMPANION_STEP_STOPS)[number];
+
+/**
+ * A note of the inside step (s18-notice): to the operator's stream only, like `value.rated`, never to
+ * `subscribe` or `subscribeAll`, so the live journal and every guest channel never see it. `data` names the
+ * note's kind and its sources by id; the note itself and the quoted source lines are untrusted text of the
+ * origin `companion_note`.
+ */
+export const CompanionNoteEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('companion.note'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    noteId: eventId(),
+    kind: z.enum(COMPANION_NOTE_KINDS),
+    sources: z
+      .array(z.strictObject({ kind: z.enum(COMPANION_SOURCE_KINDS), ref: eventId() }))
+      .min(1)
+      .max(6),
+  }),
+  /** The note, and the source lines it names, quoted. */
+  untrusted: untrusted({ note: untrustedSchema('companion_note'), quote: untrustedSchema('companion_note') }),
+});
+export type CompanionNoteEvent = z.infer<typeof CompanionNoteEventSchema>;
+
+/**
+ * Where the inside step stands (s18-notice): `dropped` a note it wrote and code dropped (with why), `stopped`
+ * the step is done for this call (with why: the spend limit is the one the live view must say). Operator only.
+ */
+export const CompanionStateEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('companion.state'),
+  audience: z.literal('operator_only'),
+  data: z.discriminatedUnion('step', [
+    z.strictObject({ step: z.literal('dropped'), reason: z.enum(COMPANION_DROPS), kind: z.enum(COMPANION_NOTE_KINDS) }),
+    z.strictObject({
+      step: z.literal('stopped'),
+      reason: z.enum(COMPANION_STEP_STOPS),
+      notes: count().max(99),
+      spentCents: count().max(100_000),
+    }),
+  ]),
+});
+export type CompanionStateEvent = z.infer<typeof CompanionStateEventSchema>;
+export type CompanionEvent = CompanionNoteEvent | CompanionStateEvent;

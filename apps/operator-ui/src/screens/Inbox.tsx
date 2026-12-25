@@ -209,6 +209,7 @@ export function Inbox() {
                           act={(what) => run(row, thread, what)}
                           value={ratings?.threads.get(threadKey(row.connection, thread)) ?? null}
                           valueUntrusted={ratings?.untrusted ?? {}}
+                          valueSlug={slug}
                         />
                       );
                     })}

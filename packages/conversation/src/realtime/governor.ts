@@ -122,7 +122,9 @@ export function createRealtimeGovernor(
   const counter = createLimitCounter(limits);
   const lines = Object.freeze({ ...cfg.scriptedLines });
   const allowed = new Set(cfg.allowedTargets.map((target) => target.id));
-  const matcher = createOutputMatcher({ ...cfg.guard, lines: { refusal: lines.refusal } });
+  // Live can skip look_up entirely. Only grant exceptions for entries returned on this turn.
+  let publicTexts: readonly string[] = [];
+  const matcher = createOutputMatcher({ ...cfg.guard, sayable: () => publicTexts, lines: { refusal: lines.refusal } });
   const session = new AbortController();
 
   const startedAt = cfg.clock.now();
@@ -245,6 +247,7 @@ export function createRealtimeGovernor(
     const now = cfg.clock.now();
     lastActivity = now;
     turns += 1;
+    publicTexts = [];
     callsThisTurn = 0;
     callsSeen.clear();
     const said = turn.parts
@@ -616,6 +619,7 @@ export function createRealtimeGovernor(
       modality: 'text',
       parts: Object.freeze([Object.freeze({ type: 'text', text: latestWords, origin: 'party' })]),
     });
+    const lookupTurn = turns;
     let given: unknown;
     try {
       given = await cfg.context(turn);
@@ -630,6 +634,11 @@ export function createRealtimeGovernor(
       if (part.text.length > left) continue;
       left -= part.text.length;
       kept.push(memoryPart(part.text));
+    }
+    if (lookupTurn === turns && cfg.guard.sayable) {
+      publicTexts = cfg.guard
+        .sayable()
+        .filter((text) => kept.some((part) => part.type === 'text' && part.text.includes(text)));
     }
     return Object.freeze(kept);
   };

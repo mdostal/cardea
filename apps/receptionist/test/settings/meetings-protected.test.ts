@@ -44,7 +44,16 @@ const DEFAULTS = {
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
   cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
-  companion: { room_voice: 'ask_first', ask_about: 'own_line', sit_in: 'switched_on', private_note: 'full_note' },
+  companion: {
+    room_voice: 'ask_first',
+    ask_about: 'own_line',
+    sit_in: 'switched_on',
+    private_note: 'full_note',
+    notes_per_call: 5,
+    note_gap_seconds: 90,
+    spend_cents: 25,
+    capture_feed: false,
+  },
 };
 const COMPANION = DEFAULTS.companion;
 
@@ -185,6 +194,14 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.companion.sit_in', 'switched_on', { companion: COMPANION }],
   ['meetings.companion.private_note', 'link_only', { companion: { ...COMPANION, private_note: 'link_only' } }],
   ['meetings.companion.private_note', 'full_note', { companion: COMPANION }],
+  ['meetings.companion.notes_per_call', '0', { companion: { ...COMPANION, notes_per_call: 0 } }],
+  ['meetings.companion.notes_per_call', '5', { companion: COMPANION }],
+  ['meetings.companion.note_gap_seconds', '600', { companion: { ...COMPANION, note_gap_seconds: 600 } }],
+  ['meetings.companion.note_gap_seconds', '90', { companion: COMPANION }],
+  ['meetings.companion.spend_cents', '200', { companion: { ...COMPANION, spend_cents: 200 } }],
+  ['meetings.companion.spend_cents', '25', { companion: COMPANION }],
+  ['meetings.companion.capture_feed', 'true', { companion: { ...COMPANION, capture_feed: true } }],
+  ['meetings.companion.capture_feed', 'false', { companion: COMPANION }],
 ];
 
 describe('J3.33 settings: the protected meeting keys', () => {

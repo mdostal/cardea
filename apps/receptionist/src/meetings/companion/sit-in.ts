@@ -24,6 +24,11 @@ export interface CompanionSit {
   announcement?: string;
   /** `meetings.companion.not_person_line`. */
   notPersonLine?: string;
+  /**
+   * The inside step (s18-notice), when one runs: it hears each spoken line while listening, and stops for good once
+   * listening stops. Its notes go to the operator only; nothing of it is said or posted.
+   */
+  inside?: { hear(line: { text: string }): void; stop(): void };
 }
 
 /** The three lines it may say, filled in. */
