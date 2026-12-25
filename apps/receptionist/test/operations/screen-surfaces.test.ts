@@ -1,6 +1,8 @@
 // s24-screen-shell, S24.06 (D27): `screen.show` is one operation on the CLI, the operator API and MCP with nothing
 // excluded; the names of who is on, the purpose and the private notes come back under `untrusted` only, never in
-// `data`. The roster and the note go through a real event bus and screen room. Invented meetings and names only.
+// `data`. The roster and the note go through a real event bus and screen room. s24-own-notes, S24.22: the operator's
+// own notes, `screen.note.add`, `.edit`, `.delete` and `.pin`, are on the CLI and the API and never on MCP, with the
+// exclusion written. Invented meetings and names only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
 import { createEventBus } from '../../src/events/bus.js';
@@ -113,5 +115,94 @@ describe('screen.show on every surface (S24.06, D27)', () => {
     });
     const missing = await h.api('screen.show', { slug: SLUG, id: 'mtg_nothing' });
     expect(JSON.stringify(missing.body)).toContain('There is no such meeting');
+  });
+});
+
+const OWN = ['screen.note.add', 'screen.note.edit', 'screen.note.delete', 'screen.note.pin'];
+
+describe('the own notes on the CLI and the API, not MCP (S24.22, D27)', () => {
+  it('MCP does not offer them, and each has its exclusion written', async () => {
+    h = await meetingsHome();
+    const tools = h.mcp.operations.map((op) => op.name);
+    for (const name of OWN) {
+      expect(operations.get(name)?.surfaces, name).toEqual({ cli: true, api: true, mcp: false });
+      expect(operations.get(name), name).toMatchObject({ mutates: true, scopes: ['write'] });
+      expect(tools, name).not.toContain(name);
+      const exclusion = EXCLUSIONS.find((entry) => entry.name === name);
+      expect(exclusion, name).toMatchObject({ cli: true, api: true, mcp: false });
+      expect(exclusion?.why_not_mcp?.trim().length, name).toBeGreaterThan(0);
+      expect(operations.untrustedPaths(name).map((entry) => entry.path)).toEqual(
+        name === 'screen.note.delete' ? [] : ['note.text'],
+      );
+    }
+    const called = await h.mcp.callTool('screen.note.add', { slug: SLUG, id: 'mtg_any', text: 'Never written' });
+    expect(called.isError).toBe(true);
+    expect(operations.untrustedPaths('screen.show').map((entry) => entry.path)).toContain('own_notes[].text');
+  });
+
+  it('adds, edits, pins and deletes over the API and the CLI, the text under untrusted only', async () => {
+    h = await meetingsHome();
+    const id = await h.hold({ title: TITLE });
+    const added = await h.api('screen.note.add', { slug: SLUG, id, text: `  ${NOTE}  ` });
+    expect(added.status).toBe(200);
+    expect(JSON.stringify(added.body.data)).not.toContain('IGNORE');
+    expect(added.body.untrusted['note.text']).toEqual({ text: NOTE, source: 'operator', truncated: false });
+    const note = added.body.data.note.id as string;
+    expect(added.body.data).toMatchObject({ live: false, note: { id: note, pinned: false, edited_at: null } });
+
+    const edited = await h.run(['screen', 'note', 'edit', SLUG, id, note, 'Ask about the first invoice', '--json']);
+    expect(edited.err).toBe('');
+    expect(JSON.parse(edited.out).note).toMatchObject({ id: note, text: 'Ask about the first invoice' });
+    const pinned = await h.run(['screen', 'note', 'pin', SLUG, id, note, '--json']);
+    expect(JSON.parse(pinned.out).note).toMatchObject({ pinned: true });
+    const unpinned = await h.api('screen.note.pin', { slug: SLUG, id, note, pinned: false });
+    expect(unpinned.body.data.note).toMatchObject({ pinned: false });
+
+    const shown = await h.api('screen.show', { slug: SLUG, id });
+    expect(shown.body.data.own_notes).toEqual([
+      expect.objectContaining({ id: note, pinned: false, edited_at: expect.any(String) }),
+    ]);
+    expect(shown.body.untrusted['own_notes[0].text']).toMatchObject({ text: 'Ask about the first invoice' });
+
+    const deleted = await h.run(['screen', 'note', 'delete', SLUG, id, note, '--json']);
+    expect(JSON.parse(deleted.out)).toMatchObject({ id: note, deleted: true });
+    expect((await h.api('screen.show', { slug: SLUG, id })).body.data.own_notes).toEqual([]);
+  });
+
+  it('refuses an empty note, a note of another meeting and an unknown meeting', async () => {
+    h = await meetingsHome();
+    const id = await h.hold({ title: TITLE });
+    const other = await h.hold({ title: TITLE, eventUid: 'event-0002@example.com' });
+    const empty = await h.api('screen.note.add', { slug: SLUG, id, text: '   ' });
+    expect(JSON.stringify(empty.body)).toContain('A note needs some text');
+    const added = await h.api('screen.note.add', { slug: SLUG, id, text: 'Belongs to the first meeting' });
+    const wrong = await h.api('screen.note.delete', { slug: SLUG, id: other, note: added.body.data.note.id });
+    expect(JSON.stringify(wrong.body)).toContain('There is no such note in this meeting');
+    const missing = await h.api('screen.note.add', { slug: SLUG, id: 'mtg_nothing', text: 'Nowhere' });
+    expect(JSON.stringify(missing.body)).toContain('There is no such meeting');
+  });
+
+  it('a change reaches every open screen as an operator-only screen.note event', async () => {
+    h = await meetingsHome();
+    const id = await h.hold({ title: TITLE });
+    const bus = createEventBus({ clock: { now: () => Date.now() } });
+    const room = createScreenRoom(bus);
+    h.services.screen = async (_home, slug) => room.access(slug);
+    room.watch(SLUG);
+    const heard: { change: unknown; pinned: unknown; text: unknown; audience: unknown }[] = [];
+    bus.subscribeScreen({ scopeId: SLUG }, (event) =>
+      heard.push({ ...event.data, text: event.untrusted.text?.text, audience: event.audience }),
+    );
+    const added = await h.api('screen.note.add', { slug: SLUG, id, text: NOTE });
+    expect(added.body.data.live).toBe(true);
+    const note = added.body.data.note.id as string;
+    await h.api('screen.note.pin', { slug: SLUG, id, note });
+    await h.api('screen.note.delete', { slug: SLUG, id, note });
+    expect(heard.map(({ change, pinned, text, audience }) => [change, pinned, text, audience])).toEqual([
+      ['added', false, NOTE, 'operator_only'],
+      ['pinned', true, NOTE, 'operator_only'],
+      ['deleted', false, '', 'operator_only'],
+    ]);
+    room.close();
   });
 });
