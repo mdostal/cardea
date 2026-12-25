@@ -60,6 +60,10 @@ const PLAN = [
   ['meetings.companion.slack.verify', 'approval_required', 'admin', true, { slug: 'studio' }],
   ['meetings.companion.slack.status', 'read', 'read', true, { slug: 'studio' }],
   ['meetings.companion.slack.clear', 'confirmed', 'admin', true, { slug: 'studio' }],
+  // The operator's private replies (s18-operator-replies): asking the room and saying a line are not MCP tools.
+  ['meetings.companion.reply', 'plain', 'write', true, { ...ONE, reply: 'stay_quiet' }],
+  ['meetings.companion.reply.ask', 'plain', 'write', false, { ...ONE, topic: 'pricing' }],
+  ['meetings.companion.reply.say', 'plain', 'write', false, { ...ONE, line: 'One moment, please.' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -143,6 +147,8 @@ describe('meetings operations (J3.38)', () => {
         'meetings.admit',
         'meetings.decline',
         'meetings.intro.approve',
+        'meetings.companion.reply.ask',
+        'meetings.companion.reply.say',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',
