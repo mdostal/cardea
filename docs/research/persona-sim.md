@@ -280,3 +280,20 @@ The other 215 findings were each reported by four personas or fewer; they are in
 ## Cost
 
 Five live runs were made on `gemini-3.5-flash`: a three-persona trial (64 calls, 66652 tokens), a first full run that showed the runner looping on two screens (1134 calls, 1095140 tokens, discarded), the first run above, a first rerun that showed the matcher counting notes from other screens (746 calls, 718822 tokens, discarded) and the rerun above. Together about 3.4 million tokens in 3,559 calls; at flash-class prices, about two to four US dollars. The adapter reports tokens, not prices, so the price is an estimate.
+
+## Browser review and installer rerun (PANT-3452, 25 December 2026)
+
+The original 18 people behind f04, f14, f29, f58, f77, f114, f116 and f117 reached review on gemini-3.5-flash (380 calls, 364185 tokens). Browser participants saw the review cards instead of the CLI transcript. The install section now describes opening the installer from the extracted download. The two changes affect comparison with earlier runs. In particular, this is a simulated reading of the instructions, not an installation on each OS.
+
+| Finding | Matched people | Why it stays open after reading the notes |
+|---|---:|---|
+| f04 | 14 | The download and Ubuntu still deter people. Eleven said they would stop at install. |
+| f14 | 2 | People still fear charges. |
+| f29 | 0 | p02 and p20 hesitate over the four outstanding keys (n050, n341). |
+| f58 | 0 | p08 and p16 cannot reconcile a local model with skipped hosting (n203, n283). |
+| f77 | 0 | p28 still expects to connect Outlook and sees a skipped calendar. |
+| f114 | 1 | p06 still cannot find a browser voice test. |
+| f116 | 0 | p18 reports a skipped character (n294). This run did not verify a configured character. |
+| f117 | 0 | p02 sees when to give the keys but still cannot enter the calendar link (n039, n050). The simulator describes a terminal handoff even for the held calendar field. Verify the actual field before clearing this. |
+
+The launcher version reduced install matches from 17 on the intermediate folder-command version to 14. Both are above the seven reported for dev.18. Eleven of the 18 said they would stop, but the runner continues to collect review feedback.
