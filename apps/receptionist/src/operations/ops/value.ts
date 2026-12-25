@@ -6,12 +6,26 @@
 // A CRM's notes and refs (s21-crm-gigradar) are marked the same way; its rating is operator-only like the rest.
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { openBookingStore } from '../../booking/store.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
 import type { Store } from '../../store/sqlite.js';
+import {
+  ALL_KINDS,
+  AUTONOMY_KINDS,
+  AUTONOMY_LEVELS,
+  AUTONOMY_WHAT,
+  AutonomyError,
+  type AutonomyKind,
+  type AutonomyLevel,
+  autonomyView,
+  isRaise,
+  RAISE_AFTER,
+  setAutonomy,
+} from '../../value/autonomy.js';
 import { changeLine, listMarks, markWorthIt, proposeFromMarks, readMark, replayCount } from '../../value/feedback.js';
 import { factsOf } from '../../value/outcomes.js';
 import {
@@ -38,6 +52,7 @@ import {
   answerSuggestion,
   applyToMeetings,
   listSuggestions,
+  readSuggestion,
   SUGGESTION_STATES,
   type Suggestion,
   SuggestionError,
@@ -573,6 +588,8 @@ const suggestionOutput = z.strictObject({
   proposed_to: pairOutput,
   waits: z.boolean(),
   state: z.enum(SUGGESTION_STATES),
+  /** Assigned at once with a notice under `assign_and_tell`; it can be changed or dropped until the call starts. */
+  told: z.boolean(),
   assigned: z.enum(VALUE_OUTCOMES).nullable(),
   assigned_to: pairOutput,
   /** The current rating with its reasons; null when the item has none any more. */
@@ -595,6 +612,7 @@ function presentSuggestion(s: Suggestion, rating: StoredRating | null): z.infer<
     proposed_to: s.proposedPair,
     waits: s.waits,
     state: s.state,
+    told: s.told,
     assigned: s.assigned,
     assigned_to: s.assignedPair,
     rating: rating === null ? null : present(rating),
@@ -663,7 +681,16 @@ async function answer(
 ): Promise<z.infer<typeof answerOutput>> {
   let result: Awaited<ReturnType<typeof answerSuggestion>>;
   try {
-    result = await answerSuggestion(ctx.home, slug, id, given);
+    // One assigned with a notice (s21-autonomy-ladder) can be answered until its booked call starts.
+    const before = await readSuggestion(ctx.home, slug, id);
+    const started =
+      before?.told === true && before.state === 'auto' && before.item.kind === 'booking'
+        ? await withStore(ctx.home, slug, async (store) => {
+            const booking = await (await openBookingStore(store)).get(before.item.id);
+            return booking !== undefined && Date.parse(booking.slotStart) <= Date.now();
+          })
+        : false;
+    result = await answerSuggestion(ctx.home, slug, id, given, undefined, { started });
   } catch (error) {
     if (error instanceof SuggestionError) throw new OperationError(error.message);
     throw error;
@@ -717,7 +744,7 @@ const changeInput = z.strictObject({
 export const valueSuggestionChangeOperation: Operation<typeof changeInput, typeof answerOutput> = {
   name: 'value.suggestion.change',
   description:
-    "Change one pending value suggestion and assign that instead: another outcome (operator, together, assistant) and, for together or assistant, an outside role and an assistant it allows (the role's default when none is named). An inside role or an assistant the role does not allow is refused.",
+    "Change one pending value suggestion, or one assigned at once with a notice under assign_and_tell until its call starts, and assign that instead: another outcome (operator, together, assistant) and, for together or assistant, an outside role and an assistant it allows (the role's default when none is named). An inside role or an assistant the role does not allow is refused.",
   input: changeInput,
   output: answerOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -742,7 +769,7 @@ export const valueSuggestionChangeOperation: Operation<typeof changeInput, typeo
 export const valueSuggestionDropOperation: Operation<typeof answerInput, typeof answerOutput> = {
   name: 'value.suggestion.drop',
   description:
-    'Drop one pending value suggestion: nothing is assigned from it, and the item keeps what was in force before (or its path without a value policy).',
+    'Drop one pending value suggestion, or one assigned at once with a notice under assign_and_tell until its call starts: nothing is assigned from it, and the item keeps what was in force before (or its path without a value policy).',
   input: answerInput,
   output: answerOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -757,6 +784,133 @@ export const valueSuggestionDropOperation: Operation<typeof answerInput, typeof 
   handler: (ctx, { slug, id }) => answer(ctx, slug, id, { kind: 'drop' }),
 };
 
+// The autonomy ladder (s21-autonomy-ladder, PANT-3405, D117), per receptionist and request kind:
+//
+//   value.autonomy.show   the level of each kind, the base level and the raises a clean record supports
+//   value.autonomy.set    sets the level of one kind, or `*` for every kind without its own
+//
+// Lowering a level works on every surface. Raising one is a protected setting (D41, D93, D110): over the API
+// and MCP it is only a pending approval that a person approves at the terminal, typing the code back, or signed
+// in in the browser; at the CLI the person confirms it in an interactive terminal. Cardea suggests a raise
+// after a clean record of one kind and never raises itself.
+
+const autonomyLevelOutput = z.enum(AUTONOMY_LEVELS);
+
+const autonomyShowInput = z.strictObject({ slug: slugField });
+const autonomyShowOutput = z.strictObject({
+  /** The level of every kind without its own: `*` when set, else what the policy's `confirm` stands for. */
+  base: autonomyLevelOutput,
+  /** The level in force for each request kind. */
+  kinds: z.array(
+    z.strictObject({ kind: z.enum(AUTONOMY_KINDS), level: autonomyLevelOutput, set_here: z.boolean() }),
+  ),
+  /** What each level does, fixed text. */
+  levels: z.array(z.strictObject({ level: autonomyLevelOutput, what: z.string() })),
+  /** Raises the record supports; each waits for a person. Nothing is raised by Cardea itself. */
+  raises: z.array(
+    z.strictObject({
+      kind: z.enum(AUTONOMY_KINDS),
+      from: autonomyLevelOutput,
+      to: autonomyLevelOutput,
+      confirmed: z.number().int().min(0),
+      next: z.string(),
+    }),
+  ),
+  /** Confirmations of one kind, with no change or drop since its level was set, before a raise is suggested. */
+  raise_after: z.number().int(),
+});
+
+export const valueAutonomyShowOperation: Operation<typeof autonomyShowInput, typeof autonomyShowOutput> = {
+  name: 'value.autonomy.show',
+  description:
+    "Show one receptionist's autonomy ladder for value assignments, per request kind: suggest (every assignment waits for you), assistant_calls (the default: an assistant call assigns itself, an operator call waits) or assign_and_tell (an operator call is assigned at once too, with a notice, changeable until the call starts). Also the raises a clean record supports: after ten confirmations of one kind with no change or drop, Cardea suggests the next level and changes nothing. A thin rating, a limit and a scam hold wait at every level.",
+  input: autonomyShowInput,
+  output: autonomyShowOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read_sensitive'],
+  mutates: false,
+  async handler(ctx, { slug }) {
+    const view = await autonomyView(ctx.home, slug);
+    const own = new Map(view.set.map((r) => [r.kind, r.level]));
+    const kinds = AUTONOMY_KINDS.filter((k) => k !== ALL_KINDS).map((kind) => ({
+      kind,
+      level: own.get(kind) ?? view.base,
+      set_here: own.has(kind),
+    }));
+    return {
+      base: view.base,
+      kinds,
+      levels: AUTONOMY_LEVELS.map((level) => ({ level, what: AUTONOMY_WHAT[level] })),
+      raises: view.raises.map((r) => ({
+        kind: r.kind,
+        from: r.from,
+        to: r.to,
+        confirmed: r.confirmed,
+        next: `cardea value autonomy-set ${slug} ${r.kind} ${r.to}`,
+      })),
+      raise_after: RAISE_AFTER,
+    };
+  },
+};
+
+const autonomySetInput = z.strictObject({
+  slug: slugField,
+  /** A request kind, or `*` for every kind of this receptionist without its own level. */
+  kind: z.enum(AUTONOMY_KINDS),
+  level: z.enum(AUTONOMY_LEVELS),
+});
+const autonomySetOutput = z.strictObject({
+  kind: z.enum(AUTONOMY_KINDS),
+  from: autonomyLevelOutput,
+  to: autonomyLevelOutput,
+  changed: z.boolean(),
+  next: z.string(),
+});
+
+const autonomyLine = (slug: string, kind: AutonomyKind, level: AutonomyLevel) =>
+  `Set value autonomy of ${slug} for ${kind === ALL_KINDS ? 'every kind' : kind} to ${level}: ${AUTONOMY_WHAT[level]}.`;
+
+export const valueAutonomySetOperation: Operation<typeof autonomySetInput, typeof autonomySetOutput> = {
+  name: 'value.autonomy.set',
+  description:
+    'Set the autonomy level of value assignments for one request kind of a receptionist, or * for every kind without its own: suggest, assistant_calls (the default) or assign_and_tell. Lowering works on every surface. Raising is a protected setting: over the API and MCP it only stores a pending approval, applied when a person approves it at the terminal (typing the code back) or, signed in, in the browser; at the CLI the person confirms it in an interactive terminal.',
+  input: autonomySetInput,
+  output: autonomySetOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  // A raise over what is in force now; when that cannot be read, it is one.
+  approvalRequiredWhen: ({ slug, kind, level }, check) =>
+    check === undefined ? level !== 'suggest' : isRaise(check.home, slug, kind, level),
+  approvalRequiredWhenLabel: 'a level above the one in force for that kind',
+  confirm: {
+    // Every level but `suggest` may be a raise; the CLI asks a person before it runs one.
+    required: ({ level }) => level !== 'suggest',
+    describe: ({ slug, kind, level }) => autonomyLine(slug, kind, level),
+    scriptable: ({ level }) => level === 'suggest',
+  },
+  async handler(ctx, { slug, kind, level }) {
+    // Over the API and MCP a raise never reaches here without an approval (the gate stores it); this is
+    // the second wall. At the CLI the person confirmed it in an interactive terminal.
+    const approved = ctx.approvalId !== undefined || ctx.via === 'cli';
+    try {
+      const result = await setAutonomy(ctx.home, {
+        slug,
+        kind,
+        level,
+        approved,
+        ...(ctx.approvalId === undefined ? {} : { approvalId: ctx.approvalId }),
+      });
+      return { kind, ...result, next: `cardea value autonomy ${slug}` };
+    } catch (error) {
+      if (error instanceof AutonomyError) throw new OperationError(error.message);
+      throw error;
+    }
+  },
+};
+
 export const VALUE_OPERATIONS = [
   valueRatingGetOperation,
   valueRatingsListOperation,
@@ -768,4 +922,6 @@ export const VALUE_OPERATIONS = [
   valueSuggestionConfirmOperation,
   valueSuggestionChangeOperation,
   valueSuggestionDropOperation,
+  valueAutonomyShowOperation,
+  valueAutonomySetOperation,
 ] as const;

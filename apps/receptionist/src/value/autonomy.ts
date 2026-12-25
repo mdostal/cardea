@@ -140,18 +140,18 @@ export async function isRaise(home: HomePath, slug: string, kind: AutonomyKind, 
 }
 
 /**
- * Writes the level of one kind (or `*`). A raise is written only with the approval it came from: the caller
- * proves a person approved it. Returns the level before and after.
+ * Writes the level of one kind (or `*`). A raise is written only when a person approved it (`approved`: a
+ * terminal confirmation or an approval, whose id is kept with the row). Returns the level before and after.
  */
 export function setAutonomy(
   home: HomePath,
-  input: { slug: string; kind: AutonomyKind; level: AutonomyLevel; approvalId?: string },
+  input: { slug: string; kind: AutonomyKind; level: AutonomyLevel; approved: boolean; approvalId?: string },
   now: () => number = () => Date.now(),
 ): Promise<{ from: AutonomyLevel; to: AutonomyLevel; changed: boolean }> {
   return withRegistry(home, (store) =>
     store.transaction(async (tx) => {
       const from = await levelIn(tx, input.slug, input.kind);
-      if (autonomyRank(input.level) > autonomyRank(from) && input.approvalId === undefined) {
+      if (autonomyRank(input.level) > autonomyRank(from) && !input.approved) {
         throw new AutonomyError(
           `Raising ${input.kind} of ${input.slug} to ${input.level} needs a person's approval at the terminal or in the browser.`,
         );
