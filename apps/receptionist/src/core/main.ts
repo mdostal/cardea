@@ -849,6 +849,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
       // Opt-in (s18-notice): what a capture hears feeds the inside step for that meeting.
       inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
+      // The call screen's steps may run on a capture with its notice (s24-listening-gate).
+      listening: (slug, meetingId, running, reason) => live.screenGate.capture(slug, meetingId, running, reason),
     },
   });
   const baseServices = instanceServices(env, mechanism, logger);
