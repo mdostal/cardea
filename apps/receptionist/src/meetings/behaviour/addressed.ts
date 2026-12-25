@@ -40,6 +40,23 @@ export function isDirectQuestion(text: string): boolean {
   return /[?？]\s*$/.test(text.trim()) || clauses(text).some((part) => QUESTION.test(part));
 }
 
+/** Verbs a request to do something starts with: "Restart Cardea", "Open the settings page". */
+const DO_VERB =
+  /^(?:(?:ok|okay|now|so|then|next|great|right|first|and) )*(?:please )?(?:restart|reopen|open|close|click|press|tap|type|enter|go|run|turn|switch|copy|paste|check|start|stop|scan|choose|pick|select|try|put|plug|unplug|sign|log|install|download|save|reload|refresh|connect|share|set|add)\b/;
+/** "... and tell me when it is back", "let me know once it is done", "say done when ...". */
+const REPORT_BACK = /\b(?:tell me|let me know|say (?:done|ok|okay|next|when)|give me a shout)\b.*\b(?:when|once|after)\b|\bsay (?:done|ok|okay|next)\b/;
+
+/**
+ * True when the receptionist's words ask somebody to do something and come back (S21, plan 9.2): "Restart Cardea
+ * and tell me when it is back". Its last sentence is the request; a sentence before it may only explain.
+ */
+export function asksToDo(text: string): boolean {
+  if (REPORT_BACK.test(plain(text))) return true;
+  const sentences = text.match(/[^.!?？]+[.!?？]*/g) ?? [];
+  const final = sentences.at(-1) ?? '';
+  return !/[?？]\s*$/.test(final.trim()) && DO_VERB.test(plain(final));
+}
+
 /** The receptionist's last own turn: what it said, and until when an answer to it is expected. */
 export interface OwnTurn {
   said: string;
