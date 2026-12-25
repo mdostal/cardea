@@ -1,15 +1,23 @@
-# Cardea
+# Cardea, the pre-booking receptionist god
 
-Cardea is a receptionist you run yourself. It answers calls, joins meetings, forwards callers, books times and takes messages.
+Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
 
 ## Install in five minutes
 
-1. [Download Cardea](https://github.com/mdostal/cardea/archive/refs/heads/dev.zip). Sign in to GitHub if asked. Open the download, choose **Extract All** if prompted and open the **cardea-dev** folder.
-2. Start the installer for your computer. It buys nothing and can take a few minutes.
-   - **Mac** — Double-click **Install Cardea.command**.
-   - **Linux** — Right-click **Install Cardea.command** and choose **Run as a Program**. If needed, allow it to run under **Properties → Permissions**.
-   - **Windows** — Install **Ubuntu** from the Microsoft Store and open it once to finish setup. It lets Cardea run inside Windows. Then double-click **Install Cardea.cmd**.
-3. Leave the installer window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to create your receptionist.
+You need a Mac or Linux computer and an internet connection. On Windows, first install **Ubuntu** from the Microsoft Store, open it once and use its window for step 1.
+
+1. Open **Terminal** (on a Mac: Applications, Utilities, Terminal). Paste this line and press Enter. It is the only thing you type there:
+
+```text
+curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash -s -- --browser
+```
+
+2. Wait a few minutes. It brings everything Cardea needs, asks for no administrator password and buys nothing.
+3. Leave the window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to make your assistant.
+
+You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. To update, paste the same line again: your assistants and keys are kept.
+
+Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data. Rather answer the questions in the terminal? Leave out `-s -- --browser`.
 
 ## Install from a clone
 

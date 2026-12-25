@@ -73,19 +73,10 @@ describe('scripts/install', () => {
     expect(run.stderr).toContain('WSL');
   });
 
-  it('opens browser setup from the downloaded folder even when launched elsewhere', () => {
-    const { root } = setup();
-    const folder = join(root, 'Cardea download');
-    mkdirSync(join(folder, 'scripts'), { recursive: true });
-    const launcher = join(folder, 'Install Cardea.command');
-    writeFileSync(launcher, readFileSync(join(dirname(readme), 'Install Cardea.command')));
-    writeFileSync(join(folder, 'scripts/install'), 'echo "$CARDEA_INSTALL_SOURCE|$PWD|$*"');
-    const result = spawnSync('bash', [launcher], { cwd: root, encoding: 'utf8' });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim()).toBe(`${folder}|${folder}|--browser`);
-    expect(readFileSync(join(dirname(readme), 'Install Cardea.cmd'), 'utf8')).toContain(
-      'wsl.exe -d Ubuntu -- bash "Install Cardea.command"',
-    );
+  it('is the line the README gives operators who are not developers', () => {
+    const line = 'curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash';
+    expect(readFileSync(readme, 'utf8')).toContain(line);
+    expect(readFileSync(script, 'utf8')).toContain(line);
   });
 
   it('builds the source, writes a cardea command, and replaces the program on a second run', () => {

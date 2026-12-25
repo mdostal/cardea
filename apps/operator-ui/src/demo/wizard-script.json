@@ -3548,7 +3548,7 @@
      {
       "title": "Phone",
       "lines": [
-       "Skipped for now. After setup, open Settings → Connections. Choose Phone line and messages for calls. For a new number, open More connections and choose Phone number provider."
+       "Skipped for now. After setup, open Settings → Connections. Choose Phone line and messages: it gets the number and connects the calls."
       ]
      },
      {

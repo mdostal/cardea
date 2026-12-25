@@ -425,8 +425,7 @@ export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required
 
 const browserLater: Record<SetupChoice, string> = {
   model: 'Choose AI model before starting a test talk.',
-  phone:
-    'Choose Phone line and messages for calls. For a new number, open More connections and choose Phone number provider.',
+  phone: 'Choose Phone line and messages: it gets the number and connects the calls.',
   where: 'Open More connections to change Where it runs or Memory.',
   integrations: 'Choose Meeting invitations to read your calendar or Booking calendar to book times.',
   character: 'Choose Character.',
