@@ -6,6 +6,8 @@ import type { ConversationEventBus } from '../events/bus.js';
 import { contactLevelOf } from '../handover/store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Slug } from '../store/slug.js';
+import { decideOutcomes } from '../value/outcomes.js';
+import { readValuePolicy } from '../value/policy-store.js';
 import { sweepValue } from '../value/service.js';
 import type { StoredRating } from '../value/store.js';
 import { withReceptionistFile } from './meetings-access.js';
@@ -49,8 +51,11 @@ export function startValue(opts: {
       try {
         const model = await opts.model(slug);
         close = model.close;
-        await withReceptionistFile(opts.home, slug, (store) =>
-          sweepValue(store, {
+        // The operator's points and bands (s21-value-policy, D117), read once per receptionist per sweep.
+        const { policy } = await readValuePolicy(opts.home);
+        await withReceptionistFile(opts.home, slug, async (store) => {
+          await sweepValue(store, {
+            scoring: policy,
             llm: model.llm,
             levelOf: (contactId) => contactLevelOf(store, contactId),
             onRated: (rating) => {
@@ -60,8 +65,10 @@ export function startValue(opts: {
                 // An id the stream cannot carry stays in the store; the operations still show it.
               }
             },
-          }),
-        );
+          });
+          // Then the outcome of each rating under the policy, install-wide limits included.
+          await decideOutcomes(opts.home, slug, store);
+        });
       } catch {
         opts.warn(slug);
       } finally {

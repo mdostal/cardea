@@ -10,7 +10,7 @@ import { openBookingStore, type StoredBooking } from '../booking/store.js';
 import type { Store } from '../store/sqlite.js';
 import { domainOf, isFreeMail } from '../triage/signals.js';
 import { classifyRequestOutcome } from './kind.js';
-import { type FoundFact, rate } from './rate.js';
+import { type FoundFact, rate, type Scoring } from './rate.js';
 import { screenText } from './steering.js';
 import { clearKindTries, currentRating, readKindTries, type StoredRating, saveKindTries, saveRating } from './store.js';
 import type { RequestKind, ValueClaim, ValueItemRef, ValueSource } from './types.js';
@@ -24,6 +24,8 @@ export interface ValueDeps {
   onRated?: ((rating: StoredRating) => void) | undefined;
   now?: (() => Date) | undefined;
   kindTimeoutMs?: number | undefined;
+  /** The operator's points and bands (s21-value-policy, D117); the shipped ones without it. */
+  scoring?: Scoring | undefined;
 }
 
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -152,7 +154,7 @@ async function finish(db: Store, g: Gathered, deps: ValueDeps) {
   const facts: FoundFact[] = [...g.facts];
   if (screened.clean.trim() !== '') facts.push({ fact: 'request_kind', ref: refOf(g.item), kind });
   const claims: ValueClaim[] = screened.claims.map((text) => ({ source: g.claimSource, text }));
-  const computed = rate({ item: g.item, facts, claims, steering: screened.steering, suspect: g.suspect, kind });
+  const computed = rate({ item: g.item, facts, claims, steering: screened.steering, suspect: g.suspect, kind }, deps.scoring);
   const fingerprint = sha({ ...computed });
   const saved = await saveRating(db, { ...computed, ratedAt: at.toISOString() }, fingerprint, requestHash);
   if (saved.created) deps.onRated?.(saved.rating);

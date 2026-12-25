@@ -131,11 +131,13 @@ export const KIND_WEIGHTS: Record<RequestKind, number> = {
 
 export const VALUE_BASE = 50;
 
-/** The bands the number falls in (plan decision 4): who would take it. A low number alone never declines. */
+/**
+ * The bands the number falls in: who would take it. A low number alone never declines. Where each band
+ * starts is the operator's value policy (D117): 70 and up goes to the operator, everything else to the
+ * assistant, and `together` only when the operator switches it on (see `value/policy.ts`).
+ */
 export const VALUE_BANDS = ['operator', 'together', 'assistant'] as const;
 export type ValueBand = (typeof VALUE_BANDS)[number];
-export const BAND_OPERATOR_FROM = 70;
-export const BAND_TOGETHER_FROM = 45;
 
 /** The only outcome this story sets: a suspected scam is held for a decline, whatever the number. */
 export const VALUE_HOLDS = ['decline_hold'] as const;
