@@ -7,7 +7,8 @@
 // plain words ("Ask me first" or "Book it straight away", PANT-3416).
 //
 // A protected meeting setting is stricter: it is shown with the command that changes it and has no
-// control at all (j3-meetings-ui), since it decides what an outsider's invitation can do.
+// control at all (j3-meetings-ui), since it decides what an outsider's invitation can do. Where the internal
+// assistant's private notes go is set and verified here (PANT-3505), each step approved in the page.
 //
 // The same route carries the browser wizard: `/settings/setup` sets up a new receptionist and
 // `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
@@ -24,6 +25,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { BookingSetting } from '../meetings/BookingMode';
+import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
@@ -270,6 +272,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
             ) ? (
               <JoinerSignIn key={slug} slug={slug} />
             ) : null}
+            <NotesDestination key={`notes-${slug}`} slug={slug} />
             <section className="card settings-group" aria-label="adapters" data-group="adapters">
               <h2>adapters</h2>
               <p className="small muted">

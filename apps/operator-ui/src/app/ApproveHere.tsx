@@ -24,6 +24,8 @@ export interface ApproveHereProps {
   /** Runs once it was applied, with what the operation answered. */
   onApproved?(data: unknown): void;
   onRefused?(): void;
+  /** Words over the key boxes in place of the ones about a stored key, for a one-time code (PANT-3505). */
+  keyNote?: string;
   /** Goes to Google's consent page (Gmail or Google Calendar); the whole page leaves Cardea, so it is replaceable only in tests. */
   goTo?(url: string): void;
 }
@@ -38,6 +40,7 @@ export function ApproveHere({
   brief = false,
   onApproved,
   onRefused,
+  keyNote,
   goTo = leaveForGoogle,
 }: ApproveHereProps) {
   const { person } = useServices();
@@ -111,9 +114,9 @@ export function ApproveHere({
         <form className="approve-buttons" onSubmit={approveWithKeys} autoComplete="off">
           {keys.length > 0 ? (
             <div className="model-key">
-              <p className="small">Type the key with your approval. It is stored only once you approve.</p>
+              <p className="small">{keyNote ?? 'Type the key with your approval. It is stored only once you approve.'}</p>
               <KeyBoxes title="" keys={keys} disabled={state === 'busy'} />
-              <p className="small muted">{KEY_KEPT}</p>
+              {keyNote === undefined ? <p className="small muted">{KEY_KEPT}</p> : null}
             </div>
           ) : null}
           {google ? (
