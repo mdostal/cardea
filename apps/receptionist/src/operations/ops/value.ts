@@ -3,6 +3,7 @@
 // (`read_sensitive`): a guest token never reads them. Fact names, notes, bands and red flags are fixed
 // words from code; a guest's claims, the place a fact was found and a mail thread's id can come from
 // outside, so the output marks them untrusted and the API and MCP return them in the `untrusted` envelope.
+// A CRM's notes and refs (s21-crm-gigradar) are marked the same way; its rating is operator-only like the rest.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
@@ -11,6 +12,7 @@ import type { Slug } from '../../store/slug.js';
 import type { Store } from '../../store/sqlite.js';
 import { currentRating, listRatings, ratingHistory, type StoredRating } from '../../value/store.js';
 import {
+  CRM_REFUSALS,
   RED_FLAG_NOTES,
   REQUEST_KINDS,
   VALUE_BANDS,
@@ -27,6 +29,24 @@ import { callerText, limitField, recordIdField } from './records.js';
 import { connectionField } from './threads.js';
 
 const KINDS = [...REQUEST_KINDS, 'unknown'] as const;
+
+const CRM_OUTCOMES = ['operator', 'together', 'assistant', 'decline_hold'] as const;
+const REFUSALS = Object.keys(CRM_REFUSALS) as [keyof typeof CRM_REFUSALS, ...(keyof typeof CRM_REFUSALS)[]];
+
+/** A CRM's suggestion (s21-crm-gigradar): checked values and fixed lines, with the CRM's own words as data. */
+const crmOutput = () =>
+  z
+    .strictObject({
+      rating: z.number().int().min(0).max(100),
+      outcome: z.enum(CRM_OUTCOMES).nullable(),
+      outcome_counts: z.boolean(),
+      role: z.string().nullable(),
+      assistant: z.string().nullable(),
+      refused: z.array(z.strictObject({ refusal: z.enum(REFUSALS), note: z.string() })),
+      notes: z.array(untrusted(z.string(), { source: 'party' })),
+      refs: z.array(untrusted(z.string(), { source: 'party' })),
+    })
+    .nullable();
 
 const ratingOutput = () =>
   z.strictObject({
@@ -49,6 +69,7 @@ const ratingOutput = () =>
         kind: z.enum(KINDS).nullable(),
         level: z.string().nullable(),
         found_in: callerText(),
+        crm: crmOutput(),
       }),
     ),
     claims: z.array(z.strictObject({ source: z.enum(VALUE_SOURCES), points: z.literal(0), text: callerText() })),
@@ -78,6 +99,19 @@ function present(r: StoredRating): RatingOut {
       kind: x.kind ?? null,
       level: x.level ?? null,
       found_in: x.ref,
+      crm:
+        x.crm === undefined
+          ? null
+          : {
+              rating: x.crm.rating,
+              outcome: x.crm.outcome,
+              outcome_counts: x.crm.outcomeCounts,
+              role: x.crm.role,
+              assistant: x.crm.assistant,
+              refused: x.crm.refused.map((refusal) => ({ refusal, note: CRM_REFUSALS[refusal] })),
+              notes: x.crm.notes,
+              refs: x.crm.refs,
+            },
     })),
     claims: r.claims.map((c) => ({ source: c.source, points: 0, text: c.text })),
     red_flags: r.redFlags.map((flag) => ({ flag, note: RED_FLAG_NOTES[flag] })),

@@ -2,6 +2,9 @@
 // each ready receptionist, and rate again when a new fact is known (a brief that arrived late). Each new
 // rating goes to the operator's stream as `value.rated`, never to a guest-facing surface.
 import type { LlmAdapter } from '@cardea/conversation';
+import { allowedAssistants } from '../assistants/model.js';
+import { readRole } from '../assistants/store.js';
+import type { Crm } from '../contracts/crm.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import { contactLevelOf } from '../handover/store.js';
 import type { HomePath } from '../home/resolve.js';
@@ -35,8 +38,8 @@ export function startValue(opts: {
   home: HomePath;
   slugs: Slug[];
   bus: Pick<ConversationEventBus, 'publishValue'>;
-  /** The receptionist's own model, opened for one sweep; `close` ends it. */
-  model: (slug: Slug) => Promise<{ llm: LlmAdapter | undefined; close: () => Promise<void> }>;
+  /** The receptionist's own model and CRM (s21-crm-gigradar), opened for one sweep; `close` ends them. */
+  model: (slug: Slug) => Promise<{ llm: LlmAdapter | undefined; crm?: Crm | undefined; close: () => Promise<void> }>;
   warn: (slug: Slug) => void;
   intervalMs?: number;
 }) {
@@ -52,6 +55,11 @@ export function startValue(opts: {
         await withReceptionistFile(opts.home, slug, (store) =>
           sweepValue(store, {
             llm: model.llm,
+            crm: model.crm,
+            async roleOf(role) {
+              const found = await readRole(opts.home, role);
+              return found && { audience: found.pairing.audience, assistants: allowedAssistants(found.pairing) };
+            },
             levelOf: (contactId) => contactLevelOf(store, contactId),
             onRated: (rating) => {
               try {

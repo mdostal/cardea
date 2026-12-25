@@ -73,6 +73,7 @@ import {
   withCharacterVoice,
   writeMeetingBotEnvFile,
 } from '../character/voice.js';
+import type { Crm } from '../contracts/crm.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import type { NotesSource } from '../contracts/notes-source.js';
 import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
@@ -1249,8 +1250,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     async model(slug) {
       const runtime = mechanism.open(home);
       const resolved = await runtime.resolver.get(slug, 'llm').catch(() => undefined);
+      // The receptionist's CRM (s21-crm-gigradar); none chosen, or one that cannot open, means none.
+      const crm = await runtime.resolver.get(slug, 'crm').catch(() => undefined);
       return {
         llm: resolved?.ok === true ? (resolved.instance as LlmAdapter) : undefined,
+        crm: crm?.ok === true ? (crm.instance as Crm) : undefined,
         close: () => runtime.close(),
       };
     },
