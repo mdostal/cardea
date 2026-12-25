@@ -1,5 +1,6 @@
 // Draws a character's own 3D model and moves it (PANT-3421): a VRM through its expressions, eyes, head, arms and
-// hair, any other glTF model through its named face shapes. It holds three.js and three-vrm, so it is only
+// hair, any other glTF model through its named face shapes. A model without mouth shapes opens its jaw bone
+// with the voice, and one without a blink shuts its eyelid bones (PANT-3455). It holds three.js and three-vrm, so it is only
 // loaded when a character has a model (`LiveFace.tsx` imports it on demand).
 //
 // The model is a file somebody else made: it is parsed as data and may load nothing. The listener's model
@@ -13,6 +14,7 @@ import {
   type Mesh,
   Object3D,
   PerspectiveCamera,
+  Quaternion,
   Scene,
   TextureLoader,
   Vector3,
@@ -41,6 +43,9 @@ const EYE_TURN = 25;
 const ARMS_DOWN = 1.22;
 /** A narrow lens, so the face is not stretched as it would be up close. */
 const FIELD_OF_VIEW = 20;
+/** How far a jaw bone opens at a full jawOpen, and an eyelid bone shuts at a full blink, in radians. */
+const JAW_TURN = 18 * RAD;
+const LID_TURN = 30 * RAD;
 
 type Move = (pose: FacePose, seconds: number, delta: number, still: boolean) => void;
 
@@ -64,8 +69,8 @@ function loader(asVrm: boolean): GLTFLoader {
   return gltf;
 }
 
-/** Reads the model: as a VRM where it is a whole one, else as a plain glTF head. */
-async function rigOf(bytes: ArrayBuffer): Promise<Rig> {
+/** Reads the model: as a VRM where it is a whole one, else as a plain glTF head. Exported for the tests. */
+export async function rigOf(bytes: ArrayBuffer): Promise<Rig> {
   let vrm: VRM | undefined;
   try {
     vrm = (await loader(true).parseAsync(bytes, '')).userData.vrm as VRM | undefined;
@@ -74,9 +79,53 @@ async function rigOf(bytes: ArrayBuffer): Promise<Rig> {
   }
   if (vrm) return vrmRig(vrm);
   const { scene, parser } = await loader(false).parseAsync(bytes, '');
+  const json = parser.json as {
+    extensions?: {
+      VRM?: { humanoid?: { humanBones?: { bone?: string; node?: number }[] } };
+      VRMC_vrm?: { humanoid?: { humanBones?: Record<string, { node?: number }> } };
+    };
+  };
   // A VRM 0 faces away from the viewer.
-  if ((parser.json as { extensions?: { VRM?: unknown } }).extensions?.VRM) scene.rotation.y = Math.PI;
-  return morphRig(scene);
+  if (json.extensions?.VRM) scene.rotation.y = Math.PI;
+  // A VRM head the VRM reader refused still names its jaw.
+  const jawAt =
+    json.extensions?.VRMC_vrm?.humanoid?.humanBones?.jaw?.node ??
+    json.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === 'jaw')?.node;
+  const jaw = jawAt === undefined ? undefined : ((await parser.getDependency('node', jawAt)) as Object3D);
+  return morphRig(scene, jaw);
+}
+
+/** The first bone named for a jaw, and the upper eyelid bones, found by name. */
+function namedBones(root: Object3D, jaw: Object3D | undefined): { jaw?: Object3D; lids: Object3D[] } {
+  const lids: Object3D[] = [];
+  let found = jaw;
+  root.traverse((node) => {
+    if ((node as Mesh).isMesh) return;
+    if (!found && /jaw/i.test(node.name) && !/upper|mesh|geo/i.test(node.name)) found = node;
+    // A lid under another lid turns with it already.
+    if (/lid/i.test(node.name) && !/low|bot|mesh|geo/i.test(node.name) && !lids.some((lid) => isUnder(node, lid)))
+      lids.push(node);
+  });
+  return { ...(found ? { jaw: found } : {}), lids };
+}
+
+function isUnder(node: Object3D, ancestor: Object3D): boolean {
+  for (let at = node.parent; at; at = at.parent) if (at === ancestor) return true;
+  return false;
+}
+
+/**
+ * Turns `node` from where it rests about the viewer's left-right axis: the model faces the camera, so a
+ * positive turn swings what is in front of the bone down, opening a jaw or shutting an eyelid.
+ */
+function hinge(node: Object3D, turn: number): (amount: number) => void {
+  node.updateWorldMatrix(true, false);
+  const rest = node.quaternion.clone();
+  const axis = new Vector3(1, 0, 0).applyQuaternion(node.getWorldQuaternion(new Quaternion()).invert());
+  const by = new Quaternion();
+  return (amount) => {
+    node.quaternion.copy(rest).multiply(by.setFromAxisAngle(axis, Math.min(Math.max(amount, 0), 1) * turn));
+  };
 }
 
 const weightOf = (pose: FacePose, control: FaceControl) => pose.weights[control] ?? 0;
@@ -103,6 +152,11 @@ function vrmRig(vrm: VRM): Rig {
   const tall = Math.min(Math.max(top - at.y, 0.12), Math.max(at.y * 0.35, 0.2));
   const target = new Object3D();
   if (vrm.lookAt) vrm.lookAt.target = target;
+  // No mouth shape: the humanoid jaw opens with the voice. No blink: the eyelid bones shut.
+  const has = (name: string) => (vrm.expressionManager?.getExpression(name) ?? null) !== null;
+  const jawBone = bone('jaw');
+  const openJaw = jawBone && !['aa', 'ih', 'ou', 'ee', 'oh'].some(has) ? hinge(jawBone, JAW_TURN) : undefined;
+  const shutLids = has('blink') ? [] : namedBones(vrm.scene, undefined).lids.map((lid) => hinge(lid, LID_TURN));
 
   const move: Move = (pose, seconds, delta, still) => {
     const set = (name: string, weight: number) =>
@@ -123,6 +177,8 @@ function vrmRig(vrm: VRM): Rig {
       (shape) => (vrm.expressionManager?.getExpression(shape) ?? null) !== null,
     );
     for (const [shape, weight] of Object.entries(shapes)) set(shape, weight);
+    openJaw?.(weightOf(pose, 'jawOpen'));
+    for (const shut of shutLids) shut(weightOf(pose, 'blink'));
 
     // The neck takes a third of each turn, so the head does not swivel on a stiff neck.
     for (const [node, share] of [
@@ -157,7 +213,7 @@ function vrmRig(vrm: VRM): Rig {
 }
 
 /** Any other rigged head: its face shapes are found by name, and the head (or the whole model) turns. */
-function morphRig(root: Object3D): Rig {
+function morphRig(root: Object3D, vrmJaw?: Object3D): Rig {
   const names: { name: string }[] = [];
   const places: { mesh: Mesh; slot: number }[][] = [];
   const index = new Map<string, number>();
@@ -177,7 +233,12 @@ function morphRig(root: Object3D): Rig {
   const controls: FaceControls = bindControls({ morphs: names, expressions: {} });
   // A model with the mouth shapes is moved by them, never by them and the plain jaw at once.
   if (controls.aa) for (const plain of ['jawOpen', 'mouthRound', 'mouthWide'] as const) delete controls[plain];
-  if (Object.keys(controls).length === 0) throw new Error('The model has no face to move.');
+  const bones = namedBones(root, vrmJaw);
+  const jawBone = controls.jawOpen || controls.aa ? undefined : bones.jaw;
+  const lidBones = controls.blink ? [] : bones.lids;
+  if (Object.keys(controls).length === 0 && !jawBone && lidBones.length === 0) {
+    throw new Error('The model has no face to move.');
+  }
 
   root.updateMatrixWorld(true);
   const box = new Box3().setFromObject(root);
@@ -196,6 +257,8 @@ function morphRig(root: Object3D): Rig {
   }
   const rest = turned.quaternion.clone();
   const turn = new Object3D();
+  const openJaw = jawBone ? hinge(jawBone, JAW_TURN) : undefined;
+  const shutLids = lidBones.map((lid) => hinge(lid, LID_TURN));
   const total = new Float32Array(names.length);
 
   const move: Move = (pose, seconds, _delta, still) => {
@@ -209,6 +272,8 @@ function morphRig(root: Object3D): Rig {
         if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[slot] = Math.min(total[i] ?? 0, 1);
       }
     });
+    openJaw?.(weightOf(pose, 'jawOpen'));
+    for (const shut of shutLids) shut(weightOf(pose, 'blink'));
     const breath = still ? 0 : Math.sin(seconds * 1.6) * 0.006;
     turn.rotation.set(-pose.pitch * RAD + breath, pose.yaw * RAD, pose.roll * RAD, 'YXZ');
     turned.quaternion.copy(rest).multiply(turn.quaternion);
