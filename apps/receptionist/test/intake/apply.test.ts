@@ -4,11 +4,13 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { recordCall, UNKNOWN_CALL_FACTS } from '../../src/calls/sqlite-store.js';
 import { cliServices } from '../../src/cli/services.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import type { HomeRuntime } from '../../src/core/adapters.js';
 import { setupBooking } from '../../src/core/booking.js';
+import { withReceptionistFile } from '../../src/core/meetings-access.js';
 import { joinFollowUp } from '../../src/core/setup-follow-up.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { CONNECTIONS, planIntake } from '../../src/intake/apply.js';
@@ -257,12 +259,22 @@ it('F.1–2 books a Google slot and joins once under the original host and inter
     conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
   });
 
+  await withReceptionistFile(h.home, slug, (db) =>
+    recordCall(db, {
+      callId: 'call-1',
+      contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa',
+      outcome: { kind: 'forwarded', targetId: 'private-target', mode: 'simulated', reached: 'yes' },
+      endedAt: '2032-01-05T08:10:00.000Z',
+      facts: UNKNOWN_CALL_FACTS,
+    }),
+  );
   const joins: string[] = [];
   const join = async (host: Slug, wanted: { intake?: string; text: string }, feedback: string) => {
     joins.push(host);
     expect(wanted.intake).toBe(NAME);
     expect(wanted.text).toBe(result.link);
-    expect(feedback).toContain('calls');
+    expect(feedback).toContain('forwarded 1');
+    expect(feedback).not.toContain('private-target');
     const resumed = await (await h.services.intakes?.(h.home, host))?.begin(NAME, 'ct-example');
     expect(resumed?.resumed).toBe(true);
     expect(resumed?.checklist.company.company_name?.value).toBe('Example Shop');
