@@ -58,6 +58,8 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_capture_segments',
       'meeting_captures',
       'meeting_chat',
+      'meeting_companion',
+      'meeting_companion_series',
       'meeting_contacts',
       'meeting_cover',
       'meeting_cover_say',

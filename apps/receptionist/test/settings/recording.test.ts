@@ -240,6 +240,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
+      // The internal assistant sitting in (s18) reads the receptionist's `meetings.companion.sit_in` default.
+      join('meetings', 'companion', 'store.ts'),
       // Cover for me (s19) reads the role's `meetings.cover` values beside a meeting's own.
       join('meetings', 'cover', 'settings.ts'),
       join('meetings', 'cover', 'store.ts'),
