@@ -4,10 +4,10 @@
 import { describe, expect, it } from 'vitest';
 import { LESSON_FORMAT } from '../../src/share/lesson.js';
 import { type CheckContext, checkLesson, checkLessonFile, type Refusal } from '../../src/share/lesson-check.js';
-import { loadScanRules } from '../../src/share/scan-rules.js';
+import { loadScanRules } from '../../src/share/rule-table.js';
 import { CLEAN, QUESTION_PATTERN, RULE_WORDING, SCORING_PHRASE, STYLE_NOTE } from './fixtures.js';
 
-const ctx: CheckContext = { scanRules: await loadScanRules() };
+const ctx: CheckContext = { scanRules: loadScanRules() };
 
 const refusals = (lesson: unknown, context: CheckContext = ctx): Refusal[] => {
   const result = checkLesson(lesson, context);
