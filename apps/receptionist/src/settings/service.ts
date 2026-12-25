@@ -845,7 +845,7 @@ const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'priv
   write: (document, value) => withCompanion(document, { [key]: value }),
 });
 
-/** One of the inside step's limits (s18-notice, proposed D119): a whole number in its range. */
+/** One of the inside step's limits (s18-notice, proposed D121): a whole number in its range. */
 const companionNumber = (
   key: 'notes_per_call' | 'note_gap_seconds' | 'spend_cents',
   range: { min: number; max: number },

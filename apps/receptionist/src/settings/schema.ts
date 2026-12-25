@@ -468,7 +468,7 @@ export const COMPANION_SIT_IN = ['switched_on', 'every_attended'] as const;
 /** What a verified Slack direct message gets: the full note, or only that there is one and a link. */
 export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
 /**
- * The inside step's limits (s18-notice, proposed D119), each a whole number in its range: notes per call (0 is off),
+ * The inside step's limits (s18-notice, proposed D121), each a whole number in its range: notes per call (0 is off),
  * seconds between notes, and spend per call in cents.
  */
 export const COMPANION_NOTES_PER_CALL = { default: 5, min: 0, max: 12 } as const;

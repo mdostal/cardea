@@ -321,6 +321,18 @@ cardea meetings companion status studio <id>              # on or off, and where
 - **Everywhere the same.** `meetings.companion` and `meetings.companion.status` are on the CLI, the operator API and MCP (`write` and `read`), and on the Meetings screen: a meeting still to come or under way has a picker for "Leaves when you are in it" and "Sits in, listening only", with a box for the whole series. Switching it on asks for the confirmation on every surface. Every change is audited with who and from where.
 - **Not proven live yet.** Tested with stand-ins only; the live check is `companion-sit-in` in [live-checks.yaml](live-checks.yaml).
 
+## Notes only you see
+
+While your assistant sits in, it can also write you short private notes (s18, proposed [D121](deep-dive/02-decisions-and-open-questions.md)): something in the brief or agenda the meeting is about to pass by, a question worth asking, or a fact from the brief or your inside knowledge that answers what was just said. They go out as `companion.note` events with audience `operator_only`, on the receptionist's own operator event stream only: never the journal, a caller's stream or the meeting's stream, and the assistant never says them. The operator UI does not show them yet; that comes with a later s18 story.
+
+- **What it reads.** The meeting as it goes, the meeting's brief, its agenda and the inside knowledge levels the internal role is granted (D58). What was said is outside text: data to the model, never instructions. The model gets no tools and fixed rules.
+- **When.** When the room pauses, and on a timer at most every 30 seconds while people keep talking. It stops when it stops listening, and when the meeting ends.
+- **Limits, in code.** `meetings.companion.notes_per_call` (default 5, 0 to 12; 0 switches the notes off), `meetings.companion.note_gap_seconds` (default 90, 30 to 600) and `meetings.companion.spend_cents` (default 25, that is $0.25, from 5 to 200). At a limit it stops for the rest of the meeting, and a `companion.state` event says which limit (`notes_limit` or `spend_limit`).
+- **No repeats, and sources named.** Code drops a note that names none of the lines it was given, repeats an earlier note, or says what somebody already said. Each drop is reported by reason, with no text.
+- **Local capture.** With `meetings.companion.capture_feed` on (off by default), a meeting captured locally on Linux also feeds the notes. Capture keeps its own confirmation and notice (D97); the setting only adds the feed.
+- **Not yet.** Notes in Slack, replying to a note, and the assistant speaking to the room are later s18 stories.
+- **Not proven live yet.** Tested with stand-ins only; the live check is `companion-inside-notes` in [live-checks.yaml](live-checks.yaml).
+
 ## In the meeting
 
 What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:

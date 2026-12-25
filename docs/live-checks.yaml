@@ -403,6 +403,28 @@ checks:
     claims:
       - sits in with you
       - listening only
+  - id: companion-inside-notes
+    tickets: [PANT-3348]
+    where: docs/meetings.md (Notes only you see); apps/receptionist/test/companion/notice.test.ts, notice-limits.test.ts (stand-ins only)
+    title: The inside step writes private notes in a real meeting, within its limits
+    criterion: >-
+      After companion-sit-in passes, with a real model chosen, a brief and an agenda on the meeting and
+      one inside knowledge entry: the assistant sits in on the operator's own Google Meet with one tester.
+      The tester skips an agenda item while the topic closes and asks a question the knowledge entry
+      answers. Within a minute the receptionist's operator event stream carries a companion.note for
+      each, naming its sources, and nothing is spoken, posted or shown on a caller's or the meeting's stream. Notes stop at the notes
+      per call limit, keep the gap between notes, and the recorded spend stays under the spend per call.
+      Then on Linux, with meetings.companion.capture_feed on, a locally captured meeting (D97) produces a
+      note the same way after its own confirmation. Record the tested commit, date, measured spend and a
+      link to redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - notes only you see
+      - private notes
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)

@@ -40,9 +40,9 @@ The internal assistant that stays in a meeting with you (s18, [meetings.md](meet
 | `meetings.companion.room_voice` | `ask_first` | `ask_first`, `within_limits` | yes | With the room voice on (s18-speak-up): show you each line and wait for yes, or speak within the limits. |
 | `meetings.companion.ask_about` | `own_line` | `own_line`, `word_for_word` | yes | What "ask about ..." does: the outside step writes its own line with outside knowledge only, or the words are said as they are. |
 | `meetings.companion.private_note` | `full_note` | `full_note`, `link_only` | yes | What a verified Slack direct message gets: the full note, or only that there is a new note and a link to the live view. |
-| `meetings.companion.notes_per_call` | `5` | 0 to 12 (0 is off) | yes | How many notes the inside step (s18-notice) keeps in one call; it stops at the limit. Proposed default (D119). |
-| `meetings.companion.note_gap_seconds` | `90` | 30 to 600 | yes | Seconds after a kept note before the inside step may keep another. Proposed default (D119). |
-| `meetings.companion.spend_cents` | `25` | 5 to 200 (cents) | yes | What the inside step may spend on the model in one call ($0.25; $0.05 to $2.00); it stops at the limit. Proposed default (D119). |
-| `meetings.companion.capture_feed` | `false` | `true`, `false` | yes | Local capture (Linux) also feeds the inside step. Capture keeps its own confirmation and notice (D97). |
+| `meetings.companion.notes_per_call` | `5` | 0 to 12 (0 is off) | yes | How many notes the inside step (s18-notice) keeps in one call; it stops at the limit. Proposed default (D121). |
+| `meetings.companion.note_gap_seconds` | `90` | 30 to 600 | yes | Seconds after a kept note before the inside step may keep another. Proposed default (D121). |
+| `meetings.companion.spend_cents` | `25` | 5 to 200 (cents) | yes | What the inside step may spend on the model in one call ($0.25; $0.05 to $2.00); it stops at the limit. Proposed default (D121). |
+| `meetings.companion.capture_feed` | `false` | `true`, `false` | yes | Local capture (Linux) also feeds the inside step. Capture keeps its own confirmation and notice (D97). Off by default; proposed (D121). |
 
 The audit records each change with its value before and after.

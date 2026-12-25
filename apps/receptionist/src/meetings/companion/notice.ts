@@ -1,4 +1,4 @@
-// The inside step (s18-notice, D119 proposed): while the assistant sits in, it reads the meeting as it goes, with
+// The inside step (s18-notice, D121 proposed): while the assistant sits in, it reads the meeting as it goes, with
 // the brief, the agenda and the inside levels of knowledge, and writes short notes for the operator only: something
 // forgotten, a question to ask, a fact to hand. It is modelled on the background brain: one model call with no
 // tools, under rules it cannot change, and its output is an origin of its own (`companion_note`) that never enters
