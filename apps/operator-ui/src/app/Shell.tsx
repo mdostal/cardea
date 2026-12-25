@@ -6,7 +6,7 @@
 // and "Sign out"; the call alert banner sits above every screen.
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
-import { type ReceptionistSummary, type Untrusted, untrustedAt } from '../api/operations';
+import { untrustedAt } from '../api/operations';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
@@ -15,6 +15,7 @@ import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
+import { SETUP_HELPER } from '../setup/setup-helper';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
@@ -102,9 +103,8 @@ function SectionTabs({ section }: { section: Section | undefined }) {
 function Switcher() {
   const { client, setupPath = START_PATH } = useServices();
   const { slug, select } = useSelection();
-  const [list, setList] = useState<readonly ReceptionistSummary[] | null>(null);
-  /** The business names, operator text that arrives in the answer's `untrusted` part. */
-  const [names, setNames] = useState<Untrusted>({});
+  /** Each with its business name, operator text that arrives in the answer's `untrusted` part. */
+  const [list, setList] = useState<readonly { slug: string; name: string }[] | null>(null);
   /** Where the operator was when the list was read: a list read before the first receptionist was made is old. */
   const [readAt, setReadAt] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -130,8 +130,12 @@ function Switcher() {
     client.call('receptionist.list', {}).then(
       (result) => {
         if (!live || result.kind !== 'done') return;
-        setList(result.data.receptionists);
-        setNames(result.untrusted);
+        // The setup helper only holds the setup talk (PANT-3461): it is not a receptionist to choose.
+        const all = result.data.receptionists.map((one, index) => ({
+          slug: one.slug,
+          name: untrustedAt(result.untrusted, `receptionists[${index}].brand`)?.text || one.slug,
+        }));
+        setList(all.filter((one) => one.slug !== SETUP_HELPER));
         setReadAt(from);
       },
       () => live && setFailed(true),
@@ -151,16 +155,15 @@ function Switcher() {
 
   if (failed) return <StatusLine tone="warn">Receptionists unavailable</StatusLine>;
   if (!list || list.length === 0) return null;
-  const nameOf = (index: number) => untrustedAt(names, `receptionists[${index}].brand`)?.text || list[index]?.slug;
   // One receptionist: nothing to choose, so its name is enough.
-  if (list.length === 1) return <span className="shell-who">{nameOf(0)}</span>;
+  if (list.length === 1) return <span className="shell-who">{list[0]?.name}</span>;
   return (
     <label>
       <span className="sr-only">Receptionist </span>
       <select className="field" value={slug ?? ''} onChange={(event) => select(event.target.value)}>
-        {list.map((r, index) => (
+        {list.map((r) => (
           <option key={r.slug} value={r.slug}>
-            {nameOf(index)}
+            {r.name}
           </option>
         ))}
       </select>

@@ -4,12 +4,16 @@
 // draft came from a conversation and are data; only the edits a person typed, and the fixed rules below,
 // decide what is created. Every protected setting a card holds is listed, so it is applied only after a
 // person confirms the whole batch at the terminal (D41).
+
+import { PERSONA_CAPS } from '../settings/persona.js';
 import { DEFAULT_MEMORY_ADAPTER, TYPE_PRESETS } from '../settings/presets.js';
+import { shortNameFrom } from '../wizard/short-name.js';
 import { REACH_BROWSER_VOICE_KEY, REACH_PHONE_KEY } from '../wizard/steps/reach.js';
 import { RECORDING_AUDIO_KEY } from '../wizard/steps/recording.js';
 import { SOUND_KEY } from '../wizard/steps/sound.js';
 import { answerOf, type Checklist, given } from './checklist.js';
 import { type DraftView, draftsOf, openQuestionsOf } from './draft.js';
+import { ITEMS } from './items.js';
 
 /**
  * The connections the wizard goes on with after the interview, in this order (D105):
@@ -26,6 +30,12 @@ export const BOOKING_MODES = ['off', 'hold', 'book'] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
 export const AUDIENCES = ['outside', 'inside'] as const;
 export type Audience = (typeof AUDIENCES)[number];
+
+/** One thing callers may hear: a public knowledge entry, word for word. */
+export interface Fact {
+  title: string;
+  body: string;
+}
 
 /** What a person changed on one card before confirming; anything left out stays as drafted. */
 export interface IntakeEdit {
@@ -44,6 +54,12 @@ export interface IntakeEdit {
   answering?: boolean;
   /** Record call audio; off unless a person turns it on here. */
   recording?: boolean;
+  /** The name it goes by; empty for none of its own. */
+  assistant?: string;
+  /** Everything callers may hear, in place of the drafted facts. */
+  facts?: Fact[];
+  /** How it runs a conversation, in place of the drafted text; empty for none. */
+  playbook?: string;
 }
 
 export interface PlannedReceptionist {
@@ -61,6 +77,12 @@ export interface PlannedReceptionist {
   recording: boolean;
   /** The memory adapter it starts on; a team type has no preset, so it gets the built-in one. */
   memory: string;
+  /** The name it goes by, when one was given. */
+  assistant?: string;
+  /** Public entries made with it: only what somebody said, never a guess. */
+  facts: Fact[];
+  /** How it runs a conversation (`persona.playbook`): what it takes, hands over and never talks about. */
+  playbook: string;
   /** Whether everything read back was agreed to. */
   confirmed: boolean;
   /** Every answer that applies to it; `assumed` ones nobody said. */
@@ -98,12 +120,55 @@ function audienceOf(list: Checklist, draft: DraftView): Audience | undefined {
   return choice === 'outside' || choice === 'inside' ? choice : undefined;
 }
 
+const oneLine = (text: string): string => text.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+const sentence = (label: string, value: string): string => `${label}: ${oneLine(value).replace(/[\s.;,]+$/, '')}.`;
+
+/** What callers may hear, from the answers somebody gave. A guess is never made public. */
+function factsOf(list: Checklist): Fact[] {
+  const { business, may_say, hours, time_zone } = list.company;
+  const said = (answer: typeof business): string | undefined =>
+    answer?.state === 'known' ? oneLine(answer.value) || undefined : undefined;
+  const open = said(hours);
+  const zone = said(time_zone);
+  return [
+    { title: 'What we do', body: said(business) },
+    { title: 'What we can tell you', body: said(may_say) },
+    { title: 'Opening hours', body: open === undefined || zone === undefined ? open : `${open} (${zone})` },
+  ].flatMap(({ title, body }) => (body === undefined ? [] : [{ title, body }]));
+}
+
+/** The rest of what they want of it, as one text only its model reads; below the fixed rules, and it changes none. */
+function playbookOf(list: Checklist, draft: DraftView): string {
+  const one = list.receptionists.find(({ id }) => id === draft.id);
+  const parts = (
+    [
+      ['Your job', 'purpose'],
+      ['Calls you take', 'call_kinds'],
+      ['Never talk about', 'never_say'],
+      ['Always for a person', 'hand_over'],
+      ['The person who takes those', 'hand_over_to'],
+      ['When you do not know', 'unknown'],
+      ['Who counts as our own people', 'people'],
+    ] as const
+  ).flatMap(([label, item]) => {
+    const value = one === undefined ? undefined : answerOf(list, one, item)?.value;
+    // A suggestion nobody contradicted counts here, since only its model reads this; "Not named yet" is no answer.
+    const blank = value === undefined || (ITEMS[item].blank && value === ITEMS[item].fallback);
+    return blank || oneLine(value) === '' ? [] : [sentence(label, value)];
+  });
+  // Whole sentences only, so that no rule is cut in half.
+  const kept: string[] = [];
+  for (const part of parts) if ([...kept, part].join(' ').length <= PERSONA_CAPS.playbook) kept.push(part);
+  return kept.join(' ');
+}
+
 function card(list: Checklist, draft: DraftView, edit: IntakeEdit | undefined): PlannedReceptionist {
   const { answers } = draft.setup;
   const edited = Object.keys(edit ?? {}).filter((key) => key !== 'id' && key !== 'skip');
   const audience = edit?.audience ?? audienceOf(list, draft);
   const sound = edit?.sound ?? answers[SOUND_KEY];
   const type = answers.type ?? 'full';
+  const name = oneLine(edit?.assistant ?? draft.receptionistName ?? '');
   return {
     id: draft.id,
     label: draft.label,
@@ -121,6 +186,9 @@ function card(list: Checklist, draft: DraftView, edit: IntakeEdit | undefined): 
     memory:
       (TYPE_PRESETS as Readonly<Record<string, { memory: string | null } | undefined>>)[type]?.memory ??
       DEFAULT_MEMORY_ADAPTER,
+    ...(name === '' ? {} : { assistant: name }),
+    facts: edit?.facts ?? factsOf(list),
+    playbook: edit?.playbook === undefined ? playbookOf(list, draft) : oneLine(edit.playbook),
     confirmed: draft.confirmed,
     items: draft.items,
     edited,
@@ -192,6 +260,7 @@ export function planIntake(
  * the batch (D105), so both ways start off here, as does recording unless the card turns it on.
  */
 export function creationAnswersOf(one: PlannedReceptionist): Record<string, string | boolean> {
+  const holder = one.assistant === undefined ? undefined : (shortNameFrom(one.assistant) ?? 'assistant');
   return {
     slug: one.slug,
     brand: one.brand,
@@ -200,6 +269,16 @@ export function creationAnswersOf(one: PlannedReceptionist): Record<string, stri
     ...(one.sound === undefined ? {} : { [SOUND_KEY]: one.sound }),
     [RECORDING_AUDIO_KEY]: one.recording,
     'adapters.memory': one.memory,
+    // Who it is and what it does are kept apart (D108): the name is an assistant that does this role.
+    ...(holder === undefined || one.assistant === undefined
+      ? {}
+      : {
+          'assistant.mode': 'shared',
+          'assistant.slug': holder,
+          'assistant.name': one.assistant,
+          'role.template': one.audience === 'inside' ? 'internal-assistant' : 'external-receptionist',
+          'role.assistant': holder,
+        }),
     [REACH_PHONE_KEY]: false,
     [REACH_BROWSER_VOICE_KEY]: false,
   };
@@ -211,6 +290,7 @@ export function settingsOf(one: PlannedReceptionist): { key: string; value: stri
     // The wall first: an outside persona refuses internal levels, and an inside one may then be given them.
     ...(one.audience === undefined ? [] : [{ key: 'persona.audience', value: one.audience }]),
     { key: 'knowledge.levels', value: one.levels.join(',') },
+    ...(one.playbook === '' ? [] : [{ key: 'persona.playbook', value: one.playbook }]),
     ...(one.booking === 'off' ? [] : [{ key: 'booking.mode', value: one.booking }]),
     ...(one.answering ? [{ key: 'response_rules.may_respond', value: 'true' }] : []),
   ];
@@ -254,11 +334,15 @@ export function planText(plan: IntakePlan): string {
   for (const one of plan.receptionists) {
     out.push('', `[${one.id}] ${one.slug}${one.confirmed ? '' : ' (not all of the read-back was agreed to)'}`);
     out.push(`  brand: ${line(one.brand)}`, `  blurb: ${line(one.blurb)}`, `  type: ${one.type}`);
+    if (one.assistant !== undefined) out.push(`  goes by: ${line(one.assistant)}`);
     if (one.sound !== undefined) out.push(`  sound: ${one.sound}`);
     out.push(`  memory: ${one.memory}`);
     out.push(`  recording: ${one.recording ? 'call audio recorded, callers told' : 'off, a transcript only'}`);
     out.push('  protected, applied only on your yes:');
-    for (const { key, value } of settingsOf(one)) out.push(`    ${key} -> ${value}`);
+    for (const { key, value } of settingsOf(one))
+      out.push(`    ${key} -> ${key === 'persona.playbook' ? line(value) : value}`);
+    if (one.facts.length > 0) out.push('    callers may hear, word for word:');
+    for (const { title, body } of one.facts) out.push(`      ${line(title)}: ${line(body)}`);
     if (!one.answering) out.push('    answering stays off');
     for (const item of one.items) {
       out.push(`  ${item.state === 'assumed' ? '(assumed) ' : ''}${item.item}: ${line(item.value)}`);

@@ -2,11 +2,19 @@
 // monitor, recording and events as any conversation; none of the receptionist's own business: no
 // forwarding, booking, knowledge, caller memory or background brain, and nothing of its settings in the
 // rules. Speech-to-speech is refused, because there no code stands between the voice and the model.
-import type { ContactRef, ConversationLimits, ScriptedLines, TrustedRules, Turn } from '@cardea/conversation';
+import type {
+  ContactRef,
+  ConversationLimits,
+  ConversationMonitor,
+  ScriptedLines,
+  TrustedRules,
+  Turn,
+} from '@cardea/conversation';
 import { LlmError } from '@cardea/conversation';
 import { createCallHost } from '../calls/host.js';
 import type { ConversationHostDeps, HostedConversation, HostMode, HostSessionInfo } from '../channels/host.js';
 import type { EndHow, ScreeningConfig } from '../contracts/index.js';
+import { agreesTo, isNothing } from './hearing.js';
 import { INTAKE_LINES } from './lines.js';
 import { intakeRules } from './rules-text.js';
 import { INTAKE_LIMITS, type IntakeSession } from './session.js';
@@ -37,6 +45,21 @@ const bare = (config: ScreeningConfig): ScreeningConfig => {
   const { sellers: _sellers, persona: _persona, characterPersona: _character, desk: _desk, ...rest } = config;
   return Object.freeze({ ...rest, operatorSegments: [], fitCriteria: [], forwardTargets: [] });
 };
+
+const AGREED = Object.freeze([Object.freeze({ type: 'text', text: 'Yes.', origin: 'party' })] as const);
+/**
+ * The monitor takes the same words said again for a caller caught in a loop. An interview asks "Is that right?" of
+ * everything it reads back, so the same "Yes, that's right" is its normal answer: the monitor is shown a bare yes,
+ * which it counts as a turn and never as a repeat. Everything else it sees as it was said.
+ */
+export const allowingAgreement = (monitor: ConversationMonitor): ConversationMonitor => ({
+  observe(event) {
+    if (event.type !== 'turn') return monitor.observe(event);
+    const said = event.turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
+    if (!agreesTo(said) && !isNothing(said)) return monitor.observe(event);
+    return monitor.observe({ ...event, turn: { ...event.turn, parts: AGREED } });
+  },
+});
 
 export async function beginIntake(
   deps: ConversationHostDeps,
@@ -77,7 +100,7 @@ export async function beginIntake(
       allowedTargets: [],
       // The model has no action here: code ends the interview, and nothing else can be done in one.
       gate: (action) => (action.type === 'end' ? action : null),
-      monitor: deps.monitorFactory(info),
+      monitor: allowingAgreement(deps.monitorFactory(info)),
       scriptedLines: lines,
       protectedTexts: [rules.text],
     },

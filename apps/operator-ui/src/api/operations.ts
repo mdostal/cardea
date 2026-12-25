@@ -74,6 +74,8 @@ export interface IntakeCard {
   answering: boolean;
   recording: boolean;
   memory: string;
+  /** How many things callers may hear; each title and body is in `untrusted`. */
+  facts: Record<string, never>[];
   confirmed: boolean;
   answers: IntakeAnswer[];
   edited: string[];
@@ -102,6 +104,19 @@ export interface IntakeEdit {
   audience?: 'outside' | 'inside';
   answering?: boolean;
   recording?: boolean;
+  /** The name it goes by. */
+  assistant?: string;
+  /** What callers may hear, in place of what was drafted. */
+  facts?: { title: string; body: string }[];
+  /** How it runs a conversation; only its model reads it. */
+  playbook?: string;
+}
+
+/** What `intake.show` learned so far: values in `untrusted`. */
+export interface IntakeSoFar {
+  interview: IntakeHead;
+  answers: IntakeAnswer[];
+  drafts: { id: string; confirmed: boolean; answers: IntakeAnswer[]; open_questions: string[] }[];
 }
 
 /** One entry of `approvals.list` (the operation behind `cardea approvals list`, f6b-approvals). */
@@ -1225,6 +1240,19 @@ export interface Operations {
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
+  'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
+  /** Makes the setup helper once and names the interview to hold with it (PANT-3461). */
+  'setup.talk.start': {
+    input: { fresh?: boolean };
+    output: {
+      slug: string;
+      interview: string;
+      resumed: boolean;
+      finished: boolean;
+      needs_model: boolean;
+      made: boolean;
+    };
+  };
   'intake.review': {
     input: { slug: string; name: string; edits?: IntakeEdit[] };
     output: {
@@ -1528,7 +1556,10 @@ export interface Operations {
     input: { key: string; value: string };
     output: { setting: string; changed: boolean; next: string };
   };
-  'talk.start': { input: { slug: string; caller_label?: string }; output: { session_id: string } };
+  'talk.start': {
+    input: { slug: string; caller_label?: string; interview?: string };
+    output: { session_id: string };
+  };
   'talk.say': {
     input: { session_id: string; text: string };
     output: { session_id: string; outcome: TalkOutcome | null };

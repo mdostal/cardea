@@ -14,6 +14,7 @@ import websocket from '@fastify/websocket';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { TalkLeg } from '../../adapters/voice-runtime/livekit/phone.js';
+import { INTAKE_NAME } from '../../intake/store.js';
 import { isSameOrigin, type OriginPolicy } from '../guards.js';
 
 export const VOICE_ROUTE = '/api/v1/ui/voice';
@@ -45,19 +46,28 @@ export interface VoiceRouteDeps {
   /** The browser session a token belongs to; undefined for anything else. */
   readSession(presented: string): Promise<VoiceSession | undefined>;
   /** A new voice leg for the receptionist, while its local voice runs. */
-  leg(slug: string): TalkLeg | undefined;
+  leg(slug: string, interview?: string): TalkLeg | undefined;
   /** Test seams. */
   limits?: { helloMs?: number; maxMs?: number; pickupMs?: number };
 }
 
 const SLUG = /^[a-z0-9-]{1,32}$/;
 
-function parseHello(data: unknown): { token: string; receptionist: string } | undefined {
+interface Hello {
+  token: string;
+  receptionist: string;
+  /** The setup interview to hold in place of a call (PANT-3461). */
+  interview?: string;
+}
+
+function parseHello(data: unknown): Hello | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
-  const { t, token, receptionist } = data as Record<string, unknown>;
+  const { t, token, receptionist, interview } = data as Record<string, unknown>;
   if (t !== 'start' || typeof token !== 'string' || typeof receptionist !== 'string') return undefined;
   if (token.length === 0 || token.length > 512 || !SLUG.test(receptionist)) return undefined;
-  return { token, receptionist };
+  if (interview === undefined) return { token, receptionist };
+  if (typeof interview !== 'string' || !INTAKE_NAME.test(interview)) return undefined;
+  return { token, receptionist, interview };
 }
 
 export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): void {
@@ -176,7 +186,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       if (talking.has(session.id)) return stop({ t: 'busy' }, 1008);
       sessionId = session.id;
       talking.add(session.id);
-      leg = deps.leg(hello.receptionist);
+      leg = deps.leg(hello.receptionist, hello.interview);
       if (!leg) return stop({ t: 'unavailable' });
       for (const timer of timers.splice(0)) clearTimeout(timer);
       timers.push(setTimeout(() => stop({ t: 'ended' }), maxMs));
