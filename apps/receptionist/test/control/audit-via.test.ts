@@ -1642,6 +1642,38 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
     output: { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } },
   },
+  'value.policy.propose': {
+    input: {
+      base_revision: 0,
+      policy: {
+        bands: [
+          { from: 70, outcome: 'operator' },
+          { from: 0, outcome: 'assistant' },
+        ],
+      },
+    },
+    output: {
+      status: 'pending',
+      revision: 0,
+      pending_approval: {
+        id: 'apr_1',
+        summary: 'Replace value policy revision 0.',
+        expires_at: '2026-12-26T00:00:00.000Z',
+      },
+    },
+  },
+  'value.policy.apply': {
+    input: {
+      base_revision: 0,
+      policy: {
+        bands: [
+          { from: 70, outcome: 'operator' },
+          { from: 0, outcome: 'assistant' },
+        ],
+      },
+    },
+    output: { status: 'applied', revision: 1, pending_approval: null },
+  },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
     output: { status: 'applied', revision: 1, pending_approval: null },

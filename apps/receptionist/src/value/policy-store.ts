@@ -8,8 +8,8 @@
 // when proposed or applied, and if one still reaches an item (the role was made inside afterwards), the
 // item's own receptionist answers with its default assistant.
 import { join } from 'node:path';
-import { assistantsIn, type AssistantsState } from '../assistants/store.js';
 import { allowedAssistants } from '../assistants/model.js';
+import { type AssistantsState, assistantsIn } from '../assistants/store.js';
 import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
@@ -17,13 +17,13 @@ import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../st
 import {
   DEFAULT_VALUE_POLICY,
   type DecisionNote,
+  dayAndWeek,
+  decide,
   type ItemFacts,
   type PolicyDecision,
   type PolicyPair,
   type ValueOutcome,
   type ValuePolicy,
-  dayAndWeek,
-  decide,
   valuePolicySchema,
 } from './policy.js';
 import type { ValueItemRef, ValueRating } from './types.js';
@@ -96,7 +96,7 @@ export function pairProblem(
 
 function checkPairs(policy: ValuePolicy, roles: AssistantsState): void {
   for (const outcome of ['together', 'assistant'] as const) {
-    const pair = policy.pairs[outcome];
+    const pair = policy.assign[outcome];
     if (pair === undefined) continue;
     const problem = pairProblem(pair, roles, `The ${outcome} pair`);
     if (problem !== null) throw new ValuePolicyError(problem.code, problem.message);
@@ -265,10 +265,10 @@ const counted = "outcome in ('operator', 'together') and over_limit = 0";
 async function loadOf(store: Store, key: ItemKey, day: string, week: string): Promise<{ day: number; week: number }> {
   const not = 'not (slug = ? and item_kind = ? and channel_id = ? and item_id = ?)';
   const args = [key.slug, key.item.kind, key.item.channel, key.item.id];
-  const d = await store.get<{ n: number }>(`select count(*) as n from value_outcomes where ${counted} and day = ? and ${not}`, [
-    day,
-    ...args,
-  ]);
+  const d = await store.get<{ n: number }>(
+    `select count(*) as n from value_outcomes where ${counted} and day = ? and ${not}`,
+    [day, ...args],
+  );
   const w = await store.get<{ n: number }>(
     `select count(*) as n from value_outcomes where ${counted} and week = ? and ${not}`,
     [week, ...args],

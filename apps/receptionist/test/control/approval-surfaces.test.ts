@@ -310,6 +310,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "minutes=<fewer than now>",
         },
         {
+          "operation": "value.policy.apply",
+          "when": "always",
+        },
+        {
           "operation": "where.move",
           "when": "always",
         },

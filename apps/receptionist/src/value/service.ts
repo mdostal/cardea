@@ -154,7 +154,10 @@ async function finish(db: Store, g: Gathered, deps: ValueDeps) {
   const facts: FoundFact[] = [...g.facts];
   if (screened.clean.trim() !== '') facts.push({ fact: 'request_kind', ref: refOf(g.item), kind });
   const claims: ValueClaim[] = screened.claims.map((text) => ({ source: g.claimSource, text }));
-  const computed = rate({ item: g.item, facts, claims, steering: screened.steering, suspect: g.suspect, kind }, deps.scoring);
+  const computed = rate(
+    { item: g.item, facts, claims, steering: screened.steering, suspect: g.suspect, kind },
+    deps.scoring,
+  );
   const fingerprint = sha({ ...computed });
   const saved = await saveRating(db, { ...computed, ratedAt: at.toISOString() }, fingerprint, requestHash);
   if (saved.created) deps.onRated?.(saved.rating);

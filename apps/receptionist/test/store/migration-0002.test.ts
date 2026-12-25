@@ -364,6 +364,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'schema_migrations',
       'setup_chats',
       'system_audit',
+      'value_outcomes',
+      'value_policy_revisions',
     ]);
     expect(upgraded.receptionists).toEqual(before.receptionists);
     // An install that had receptionists keeps 3D faces: the first assistants read seeds them (PANT-3429).

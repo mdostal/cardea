@@ -94,7 +94,7 @@ export const valuePolicySchema = z
     bands: z.array(policyBandSchema).min(1).max(POLICY_BANDS_MAX),
     rules: z.array(policyRuleSchema).max(POLICY_RULES_MAX).default([]),
     /** The pair per outcome; `operator` has none. Absent, the item's own receptionist and its default answer. */
-    pairs: z
+    assign: z
       .strictObject({ together: policyPairSchema.optional(), assistant: policyPairSchema.optional() })
       .default({}),
     limits: z
@@ -138,7 +138,7 @@ export const DEFAULT_VALUE_POLICY: ValuePolicy = Object.freeze({
     { from: 0, outcome: 'assistant' },
   ],
   rules: [],
-  pairs: {},
+  assign: {},
   limits: { zone: 'UTC', per_day: null, per_week: null, blocks: [] },
   weights: {},
   kind_weights: {},
@@ -219,7 +219,11 @@ function matches(rule: PolicyRule, facts: ItemFacts, kind: RequestKind): boolean
 }
 
 /** The band outcome of a number, with the operator's threshold moved to `operatorFrom` when a rule says so. */
-function bandOutcome(policy: ValuePolicy, value: number, operatorFrom?: number): { outcome: PolicyOutcome; from: number } {
+function bandOutcome(
+  policy: ValuePolicy,
+  value: number,
+  operatorFrom?: number,
+): { outcome: PolicyOutcome; from: number } {
   const bands = policy.bands
     .map((b) => (operatorFrom !== undefined && b.outcome === 'operator' ? { ...b, from: operatorFrom } : b))
     .sort((a, b) => b.from - a.from);
@@ -283,6 +287,6 @@ export function decide(
   // assistant hosts with no research (plan section 6.3).
   if (outcome === 'together') notes.push('sit_in_not_built');
   if (outcome === 'assistant') notes.push('no_research_yet');
-  const pair = outcome === 'operator' ? null : (policy.pairs[outcome] ?? null);
+  const pair = outcome === 'operator' ? null : (policy.assign[outcome] ?? null);
   return { outcome, by, overLimit, waits: overLimit || rating.thin, pair, notes };
 }
