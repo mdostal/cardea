@@ -316,6 +316,11 @@ export type StreamingStt = (
   failed: () => void,
   /** Told as words are heard, before the turn is whole, by a listener that can: enough to stop talking over them. */
   heard?: () => void,
+  /**
+   * Told, by a listener that can, the words heard so far once the voice goes quiet, while it still decides
+   * whether the turn is over (PANT-3435): the model may start on them. Never a turn; only `final` is one.
+   */
+  quiet?: (words: string) => void,
 ) => {
   push(samples: Int16Array, frame?: { voiced: boolean; name?: string }): void;
   close(): void;

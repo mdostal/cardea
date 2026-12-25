@@ -95,3 +95,97 @@ it('Google listening keeps a number read out in two parts together', async () =>
     await new Promise<void>((done) => server.close(() => done()));
   }
 });
+
+it('Google listening tells the words so far once the voice goes quiet, before the turn is final (PANT-3435)', async () => {
+  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await once(server, 'listening');
+  const address = server.address();
+  if (typeof address === 'string' || !address) throw new Error('Missing test address');
+  const said = (text: string) => JSON.stringify({ serverContent: { inputTranscription: { text } } });
+  let sockets = 0;
+  let end = () => {};
+  let late = () => {};
+  server.on('connection', (socket) => {
+    sockets++;
+    let audio = 0;
+    socket.on('message', () => {
+      audio++;
+      if (audio === 1) socket.send(JSON.stringify({ setupComplete: {} }));
+      if (audio === 2) for (const line of [said('Hi'), said(' Ada')]) socket.send(line);
+    });
+    late = () => socket.send(said(' here'));
+    end = () => socket.send(JSON.stringify({ voiceActivity: { type: 'ACTIVITY_END' } }));
+  });
+  const final = vi.fn();
+  const heard = vi.fn();
+  const quiet = vi.fn();
+  const stream = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(
+    final,
+    vi.fn(),
+    heard,
+    quiet,
+  );
+  const loud = new Int16Array(480).fill(3000);
+  const hush = new Int16Array(480);
+  try {
+    await vi.waitFor(() => expect(sockets).toBe(1));
+    stream.push(loud);
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+    // 140 ms of quiet is not yet quiet; the 150th ms is.
+    for (let i = 0; i < 7; i++) stream.push(hush);
+    expect(quiet).not.toHaveBeenCalled();
+    stream.push(hush);
+    expect(quiet.mock.calls).toEqual([['Hi Ada']]);
+    // The same words are told once; a frame that says it is a voice is a voice whatever its level.
+    stream.push(hush);
+    stream.push(hush, { voiced: true });
+    for (let i = 0; i < 8; i++) stream.push(hush);
+    expect(quiet).toHaveBeenCalledTimes(1);
+    // Words that arrive after the voice stopped are told at once.
+    late();
+    await vi.waitFor(() => expect(quiet).toHaveBeenCalledTimes(2));
+    expect(quiet.mock.calls[1]).toEqual(['Hi Ada here']);
+    expect(final).not.toHaveBeenCalled();
+    end();
+    await vi.waitFor(() => expect(final.mock.calls).toEqual([['Hi Ada here']]));
+    expect(quiet).toHaveBeenCalledTimes(2);
+  } finally {
+    stream.close();
+    for (const socket of server.clients) socket.terminate();
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+});
+
+it('Google listening tells the words while it waits out a number, and nothing when not asked to', async () => {
+  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await once(server, 'listening');
+  const address = server.address();
+  if (typeof address === 'string' || !address) throw new Error('Missing test address');
+  server.on('connection', (socket) => {
+    socket.once('message', () => {
+      socket.send(JSON.stringify({ setupComplete: {} }));
+      socket.send(JSON.stringify({ serverContent: { inputTranscription: { text: 'Call 555' } } }));
+      socket.send(JSON.stringify({ voiceActivity: { type: 'ACTIVITY_END' } }));
+    });
+  });
+  const final = vi.fn();
+  const quiet = vi.fn();
+  const stream = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(
+    final,
+    vi.fn(),
+    undefined,
+    quiet,
+  );
+  const bare = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(vi.fn(), vi.fn());
+  try {
+    await vi.waitFor(() => expect(quiet.mock.calls).toEqual([['Call 555']]), { timeout: 4000 });
+    expect(final).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(final.mock.calls).toEqual([['Call 555']]), { timeout: 4000 });
+    for (let i = 0; i < 10; i++) bare.push(new Int16Array(480));
+  } finally {
+    stream.close();
+    bare.close();
+    for (const socket of server.clients) socket.terminate();
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+});

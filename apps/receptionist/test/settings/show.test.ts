@@ -133,6 +133,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'sellers.signs                        Vague about who they are, or changes when asked; Could be sent to anyone; names nothing specific to this operator; Answers a direct question with another offer; Asks for money, a login, a file, or another app',
         'sellers.standing_offer               none',
         'sellers.keep_limit                   6',
+        'speech.early_answer                  false',
         'speech.pronunciations                none',
         'room_sound.choice                    none',
         'room_sound.kinds                     home,coffee_shop,traffic,music,office,call_centre',

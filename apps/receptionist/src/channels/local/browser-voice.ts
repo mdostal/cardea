@@ -156,6 +156,11 @@ export function browserVoice(opts: BrowserVoiceOptions): BrowserVoice {
         interrupt();
         deliver(JSON.stringify({ type: 'prompt', voicePrompt: '...', last: false }));
       },
+      // The caller went quiet: the words so far, so the model can start before the turn is final (PANT-3435).
+      (words) => {
+        if (closing || over.signal.aborted || words.trim() === '') return;
+        deliver(JSON.stringify({ type: 'prompt', voicePrompt: words, last: false, quiet: true }));
+      },
     );
   let ears = open();
 

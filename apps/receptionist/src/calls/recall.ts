@@ -8,6 +8,7 @@
 import {
   type ContactRef,
   type ContentPart,
+  type EarlyAsk,
   mayHoldPrivate,
   memoryPart,
   REMEMBERED_MAX_CHARS,
@@ -64,7 +65,8 @@ export interface RecallDeps {
 }
 
 /** The engine's `rememberedContext` hook for one conversation. */
-export type RecallHook = (turn: Turn) => Promise<readonly ContentPart[]>;
+/** `early`: an early model call's search (PANT-3435); it reports nothing, since the turn may never use it. */
+export type RecallHook = (turn: Turn, early?: EarlyAsk) => Promise<readonly ContentPart[]>;
 
 const saidIn = (turn: Turn): string =>
   turn.parts
@@ -200,9 +202,9 @@ export async function startRecall(
     return formatHits(said, whole, wordSettled.hits, vectorHits);
   };
 
-  return async (turn) => {
+  return async (turn, early) => {
     const result = await search(saidIn(turn)).catch((): RecallSkipped => 'failed');
-    if (typeof result === 'string') deps.skipped?.(sessionId, result);
+    if (typeof result === 'string' && early === undefined) deps.skipped?.(sessionId, result);
     const whole = await Promise.race([last, Promise.resolve(undefined)]);
     return [...(whole === undefined ? [] : [whole.item]), ...(typeof result === 'string' ? [] : result)].map((item) =>
       memoryPart(item),
