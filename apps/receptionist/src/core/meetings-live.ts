@@ -30,8 +30,8 @@ import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '.
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
 import { type InsideAssistant, insideAssistant } from '../meetings/companion/inside.js';
-import { createInsideStep, type InsideStep, noticeEvents, noticeLimitsOf } from '../meetings/companion/notice.js';
-import { noticeSources } from '../meetings/companion/notice-sources.js';
+import { createInsideStep, type InsideStep, noticeEvents } from '../meetings/companion/notice.js';
+import { noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
 import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
@@ -1047,17 +1047,6 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
-  /** The internal role's companion settings, read from its own file; undefined when the install has no such role. */
-  const insideRoleCompanion = async (
-    slug: Slug,
-    store: ReceptionistStore,
-    inside: InsideAssistant | undefined,
-  ): Promise<MeetingSettings['companion'] | undefined> => {
-    if (inside === undefined) return undefined;
-    const read = async (own: ReceptionistStore) => meetingsOf((await readSettings(own)).document).companion;
-    return inside.role === slug ? read(store) : withReceptionistFile(home, inside.role as Slug, read);
-  };
-
   /**
    * The inside step for a meeting the assistant sits in (s18-notice): it reads the call with the brief, the agenda
    * and the inside levels granted for the operator alone, within the limits, and its notes go to the operator's
@@ -1077,7 +1066,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     settings: MeetingSettings,
     inside: InsideAssistant | undefined,
   ): Promise<InsideStep | undefined> => {
-    const limits = noticeLimitsOf(settings.companion, await insideRoleCompanion(slug, store, inside));
+    const limits = await noticeLimitsFor(home, { slug, store, companion: settings.companion }, inside);
     if (limits.notesPerCall === 0) return undefined;
     const model = await deps.runtime().resolver.get(slug, 'llm');
     if (!model.ok) return undefined;

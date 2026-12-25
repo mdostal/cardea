@@ -5,14 +5,20 @@
 // Placeholder data only.
 import { describe, expect, it } from 'vitest';
 import type { CompanionNoteEvent, CompanionStateEvent } from '../../src/events/types.js';
+import { insideAssistant } from '../../src/meetings/companion/inside.js';
 import {
   NOTICE_GAP_SECONDS,
   NOTICE_NOTES,
   NOTICE_SPEND_CENTS,
   noticeLimitsOf,
 } from '../../src/meetings/companion/notice.js';
+import { noticeLimitsFor } from '../../src/meetings/companion/notice-sources.js';
 import { defaultSettings } from '../../src/settings/presets.js';
 import { meetingsOf, parseSettingsDocument } from '../../src/settings/schema.js';
+import { readSettings } from '../../src/settings/service.js';
+import { openReceptionistFile } from '../../src/store/receptionist-store.js';
+import type { Slug } from '../../src/store/slug.js';
+import { settingsHome } from '../settings/helpers.js';
 import { fakeModel, insideRig } from './rig.js';
 
 const SOURCES = { brief: ['The budget for the pilot is fixed for this quarter.'], agenda: ['Pilot'], knowledge: [] };
@@ -190,6 +196,60 @@ describe('PANT-3493: the internal role overrides the limits for itself', () => {
       { role_spend_cents: 2.5 },
     ]) {
       expect(() => withCompanion(companion)).toThrow();
+    }
+  });
+
+  it("reads the override from the internal role's own settings, not the meeting receptionist's", async () => {
+    const h = await settingsHome();
+    await h.add('team');
+    const atTerminal = {
+      confirm: async () => true,
+      isTerminal: true,
+      ask: async (text: string) => /^Type "(.+?)"/.exec(text)?.[1] ?? 'yes',
+    };
+    for (const argv of [
+      ['assistants', 'set', 'iris', '--name', 'Iris'],
+      ['roles', 'assign', 'team', '--audience', 'inside', '--default', 'iris'],
+      ['settings', 'set', 'team', 'meetings.companion.role_max_notes', '2'],
+    ]) {
+      const run = await h.run(argv, atTerminal);
+      expect(run.err, argv.join(' ')).toBe('');
+    }
+    const inside = await insideAssistant(h.home);
+    expect(inside?.role).toBe('team');
+
+    const studio = await openReceptionistFile(h.home, 'studio' as Slug);
+    try {
+      const companion = meetingsOf((await readSettings(studio.store)).document).companion;
+      expect(companion.notes_per_call).toBe(5);
+      const meeting = { slug: 'studio' as Slug, store: studio.store, companion };
+      expect(await noticeLimitsFor(h.home, meeting, inside)).toEqual({
+        notesPerCall: 2,
+        gapSeconds: 90,
+        spendCents: 25,
+      });
+      // Without an internal role there is nothing to override.
+      expect(await noticeLimitsFor(h.home, meeting, undefined)).toEqual({
+        notesPerCall: 5,
+        gapSeconds: 90,
+        spendCents: 25,
+      });
+    } finally {
+      await studio.close();
+    }
+
+    // `default` drops the override and the meeting receptionist's value applies again.
+    expect(
+      (await h.run(['settings', 'set', 'team', 'meetings.companion.role_max_notes', 'default'], atTerminal)).err,
+    ).toBe('');
+    const again = await openReceptionistFile(h.home, 'studio' as Slug);
+    try {
+      const companion = meetingsOf((await readSettings(again.store)).document).companion;
+      expect(
+        (await noticeLimitsFor(h.home, { slug: 'studio' as Slug, store: again.store, companion }, inside)).notesPerCall,
+      ).toBe(5);
+    } finally {
+      await again.close();
     }
   });
 });
