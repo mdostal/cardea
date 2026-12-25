@@ -100,6 +100,8 @@ import { createLiveMedia } from '../live-media/index.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { createProcessCaptureSource, pickCaptureSource } from '../meetings/capture/sources.js';
+import { createNoteDelivery, type NoteDelivery } from '../meetings/companion/delivery.js';
+import { noteSlackApi } from '../meetings/companion/slack-destination.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
@@ -685,6 +687,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   });
   // The push service starts further down; a call only asks for a handover once it is running.
   let pushing: PushService | undefined;
+  let noteDelivery: NoteDelivery | undefined;
   const live = createLiveSide({
     bus,
     journal,
@@ -803,6 +806,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     push: async (slug, id) => pushing?.notifier.notify('cover', id, slug),
     coverLink: (_slug, id) =>
       operatorUrl === undefined ? undefined : `${operatorUrl.replace(/\/$/, '')}/ui/live/${encodeURIComponent(id)}`,
+    // Private notes (s18-private-notes): the verified Slack DM and a `companion` push, nowhere else.
+    privateNote: (slug, id, note, mode) => {
+      void noteDelivery?.deliver(slug, id, note, mode).catch((error: unknown) => {
+        warnFor(slug, error, 'a private note could not be delivered');
+      });
+    },
     readiness: readinessWith(mechanism),
     async harvest(slug, id) {
       const { added, incomplete } = await meetingContacts(mechanism).extract(home, slug, id, {
@@ -1001,6 +1010,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     warn: (fields, message) => logger.warn(fields, message),
   });
   pushing = push;
+  noteDelivery = createNoteDelivery({
+    bus,
+    secrets: secretsBackend,
+    slack: (slug) => noteSlackApi(secretsBackend, slug),
+    link: (_slug, id) =>
+      operatorUrl === undefined ? undefined : `${operatorUrl.replace(/\/$/, '')}/ui/live/${encodeURIComponent(id)}`,
+    push: async (slug, id) => pushing?.notifier.notify('companion', id, slug),
+    warn: (fields, message) => logger.warn(fields, message),
+  });
   const streams = createEventStream({
     bus,
     journal,

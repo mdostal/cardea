@@ -92,6 +92,23 @@ export function createSlackConnection(config: SlackConnectionConfig): SlackTrans
       return { ts: String(sent.ts) };
     },
 
+    async openDm(userId) {
+      const opened = await webClient.conversations.open({ users: userId, return_im: true });
+      const id = opened.channel?.id;
+      if (typeof id !== 'string') throw new Error('Slack did not open a direct message.');
+      return { channel: id };
+    },
+
+    async conversationInfo(channel) {
+      const found = (await webClient.conversations.info({ channel })).channel;
+      return {
+        isIm: found?.is_im === true,
+        isMpim: found?.is_mpim === true,
+        isChannel: found?.is_channel === true || found?.is_group === true,
+        ...(typeof found?.user === 'string' ? { user: found.user } : {}),
+      };
+    },
+
     async disconnect() {
       if (socket !== undefined) close(socket);
     },

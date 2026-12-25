@@ -791,6 +791,14 @@ export const COMPANION_DROPS = ['no_source', 'repeat_note', 'already_said', 'gap
 export type CompanionDrop = (typeof COMPANION_DROPS)[number];
 export const COMPANION_STEP_STOPS = ['spend_limit', 'notes_limit', 'listening_stopped'] as const;
 export type CompanionStepStop = (typeof COMPANION_STEP_STOPS)[number];
+/**
+ * Where a note went (s18-private-notes): `delivered` to the verified Slack DM, `not_delivered` when that DM
+ * failed, or `waiting` in the live view when there is no verified DM. A note goes nowhere else.
+ */
+export const COMPANION_DELIVERY_STATES = ['delivered', 'not_delivered', 'waiting'] as const;
+export type CompanionDeliveryState = (typeof COMPANION_DELIVERY_STATES)[number];
+export const COMPANION_DELIVERY_REASONS = ['no_destination', 'slack_failed', 'not_dm'] as const;
+export type CompanionDeliveryReason = (typeof COMPANION_DELIVERY_REASONS)[number];
 
 /**
  * A note of the inside step (s18-notice): to the operator's stream only, like `value.rated`, never to
@@ -820,7 +828,8 @@ export type CompanionNoteEvent = z.infer<typeof CompanionNoteEventSchema>;
 
 /**
  * Where the inside step stands (s18-notice): `dropped` a note it wrote and code dropped (with why), `stopped`
- * the step is done for this call (with why: the spend limit is the one the live view must say). Operator only.
+ * the step is done for this call (with why: the spend limit is the one the live view must say), `delivery`
+ * where one note went (s18-private-notes). Operator only.
  */
 export const CompanionStateEventSchema = z.strictObject({
   seq: z.number().int().positive(),
@@ -836,6 +845,12 @@ export const CompanionStateEventSchema = z.strictObject({
       reason: z.enum(COMPANION_STEP_STOPS),
       notes: count().max(99),
       spentCents: count().max(100_000),
+    }),
+    z.strictObject({
+      step: z.literal('delivery'),
+      noteId: eventId(),
+      state: z.enum(COMPANION_DELIVERY_STATES),
+      reason: z.enum(COMPANION_DELIVERY_REASONS).optional(),
     }),
   ]),
 });
