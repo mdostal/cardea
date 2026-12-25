@@ -223,8 +223,8 @@ In the operator block these fields render as `Greeting style`, `How you say no`,
 
 ## The moving face in the app
 
-When a character has a 3D model, the operator app draws it moving on Talk, in the live view, and on the character's own page, where a button shows each state. A whole VRM moves through its expressions, eyes, head, arms and hair; any other glTF or GLB moves through its named face shapes. On Talk by voice the mouth follows the voice the page is playing. Where the page cannot hear the voice, the mouth moves while the receptionist is speaking.
+When a character has a 3D model and the assistant wearing it has chosen the `3d` face (see [assistants-and-roles.md](assistants-and-roles.md#voice-meeting-name-and-look)), the operator app draws it moving on Talk and in the live view; with `2d` it draws the layered art, and with `picture` (the default) the still picture. The character's own page always previews the model, with a button for each state. A whole VRM moves through its expressions, eyes, head, arms and hair; any other glTF or GLB moves through its named face shapes. On Talk by voice the mouth follows the voice the page is playing. Where the page cannot hear the voice, the mouth moves while the receptionist is speaking.
 
-The still picture shows until the first frame is drawn, and comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
+The still picture shows until the first frame is drawn, and the 2D art (when the character has it) or the still picture comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
 
 The model comes from `GET /api/v1/characters/<receptionist or character id>/model` on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models (D66).
