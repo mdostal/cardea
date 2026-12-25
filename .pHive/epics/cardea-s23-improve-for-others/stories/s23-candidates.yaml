@@ -1,0 +1,72 @@
+id: s23-candidates
+epic: cardea-s23-improve-for-others
+title: "Candidates from changes that held and from a person's own reviews; persona and knowledge keys never candidates"
+status: in_progress
+ticket: PANT-3497
+proof: []
+complexity: medium
+methodology: bdd
+depends_on: [s23-lesson-format]
+track: M
+description: |
+  WHAT. The step that picks, from what an install already holds, the changes and judge disagreements a lesson may be
+  restated from (docs/plan.md sections 3.1, 3.2 and 7). It reads; it writes nothing to the install's settings and
+  sends nothing. s23-restate turns a candidate into a lesson and runs the checker on it.
+  WHY. The operator asked for it on 25 December 2026: an install that switches on "improve for others" shares what its
+  scored calls taught, as a reviewed change, so the product improves for everybody. Only what the D106 loop kept and
+  what held may become a lesson, and nothing that is specific to one business by nature.
+
+  IN SCOPE.
+  - `apps/receptionist/src/share/candidates.ts`: `findCandidates`, pure. A version of the improvement loop is a
+    candidate only when the loop kept it (it records the area, the score before and the score in the replay; the
+    loop keeps a change only when the area rose, no other area fell by more than 3 and the adversarial run passed),
+    it is still live (not undone and its key not changed since), the call it came from was not erased, and at least
+    5 calls started after it were scored on that area with none below where it started. The kind comes from the
+    setting key only, never from the drafter's word: `improve.style_notes` gives `style_note` (the notes it added),
+    `improve.question_order` gives `question_pattern`. Every other key, by name `persona.examples`,
+    `persona.offers`, `persona.purpose`, `persona.department` and `improve.knowledge_drafts`, is never a candidate.
+    A person's own review that scores an area 20 points or more away from the judge gives a `scoring_correction`
+    with a direction only (`too_harsh` when the person scored higher, `too_lenient` when lower), never text.
+    Every version that is not a candidate is listed with a reason, as ids and enums only, never a value.
+  - `apps/receptionist/src/share/candidate-source.ts`: reads the versions, the live settings, the scored calls and
+    the reviews from one receptionist's own database (D10) and runs `findCandidates`.
+  - The loop's history keeps what a kept change raised: `improve_versions` gets the area and the two scores (new
+    migration), written by `improveCall` for an `auto` change and by accepting a proposal. A version written before
+    this has none and is never a candidate (fail-closed).
+  - A person's review gets an optional score per scorecard area (`calls.review --areas manner=40,ending=90`, an
+    object on the API and MCP), stored with the review. Without it a review gives no candidate.
+
+  OUT OF SCOPE. The setting `share.improve_for_others` and deleting candidates when it is switched off
+  (s23-setting-and-approval; candidates are worked out on demand and stored nowhere, so there is nothing to delete),
+  the private index (s23-private-index), restating (s23-restate), the operator UI form for per-area review scores.
+  D122 stays proposed.
+
+  ANSWERS TAKEN FROM THE PLAN (section 9 recommended answers, per the ticket). `question_pattern` stays in.
+  Known limits, written down: `rule_wording` has no candidate yet, because the loop never changes the fixed rules
+  (every protected key it may draft is persona text, never a candidate) and judge marks do not name a rule sentence;
+  Cardea has no receptionist language setting today, so every receptionist is English (grill G7) and a language
+  check comes with the setting that adds one.
+acceptance_criteria:
+- 'S23.10: Given a version of `improve.style_notes` that the loop kept, still live, from a call still kept, with 5 or more later scored calls none below where the area started, Then it is a `style_note` candidate with the notes it added, the area, the two scores, the number of later calls and the adversarial run passed; a version of `improve.question_order` likewise gives a `question_pattern` candidate with the order before and after. Test: `apps/receptionist/test/share/candidates.test.ts`'
+- 'S23.11: Given a version of `persona.examples`, `persona.offers`, `persona.purpose`, `persona.department` or `improve.knowledge_drafts`, Then it is never a candidate, whatever its scores, and is listed as `never_candidate_key`. Test: `apps/receptionist/test/share/candidates.test.ts`'
+- 'S23.12: Given a version that is undone, whose key changed since, with no recorded area, from an erased call, with fewer than 5 later scored calls, with one later call below where it started, or that only removed notes, Then it is not a candidate and is listed with `undone`, `replaced`, `not_kept`, `call_erased`, `too_few_calls`, `area_fell` or `nothing_added`; calls started before the version are not counted. Test: `apps/receptionist/test/share/candidates.test.ts`'
+- "S23.13: Given a person's review that scores an area 20 points or more above the judge, Then it is a `scoring_correction` candidate `too_harsh` with the area and both scores; 20 or more below gives `too_lenient`; under 20 apart, an area the judge did not score or a call not scored gives none. No candidate holds the review's note or any text of the call. Test: `apps/receptionist/test/share/candidates.test.ts`"
+- 'S23.14: Given a run of the loop that applies an `auto` change, or a proposal that is accepted, Then its version records the area and the scores before and in the replay; an older version without them reads back with none. Test: `apps/receptionist/test/calls/improve-store.test.ts`, `apps/receptionist/test/core/improve.test.ts`'
+- "S23.15: Given `calls.review` with `areas` (an object, or `area=score,...` on the command line), Then the review keeps them and `calls.review`, `calls.reviews` and `calls.score` return them; an unknown area or a score outside 0 to 100 is refused. Test: `apps/receptionist/test/calls/review-areas.test.ts`"
+- "S23.16: Given a receptionist's database with versions, scored calls and reviews, Then `readCandidates` returns the same candidates `findCandidates` gives for them, read from that receptionist's file only, and writes nothing. Test: `apps/receptionist/test/share/candidate-source.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/share/candidates.ts
+  - apps/receptionist/src/share/candidate-source.ts
+  - apps/receptionist/src/core/improve.ts
+  - apps/receptionist/src/settings/improve-store.ts
+  - apps/receptionist/src/calls/records.ts
+  - apps/receptionist/src/calls/sqlite-store.ts
+  - apps/receptionist/src/operations/ops/calls-review.ts
+risks:
+- 'A version applied before this story has no recorded area and is never a candidate; only changes kept from now on can be shared.'
+- 'A score per area in a review is new, and only the command line, API and MCP take it until the operator UI form gets it.'
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md (sections 3.1, 3.2, 7, 9, 10)
+- apps/receptionist/src/core/improve.ts
+- docs/scorecard.md
