@@ -14,7 +14,7 @@ export function kindModel(answer: RequestKind | 'never' | 'throw' | { kind: stri
   const llm: LlmAdapter & { requests: unknown[] } = {
     id: 'llm.openai',
     requests,
-    async generate(req) {
+    async generate(req: unknown) {
       requests.push(req);
       if (answer === 'never') return new Promise(() => undefined);
       if (answer === 'throw') throw new Error('model down');
