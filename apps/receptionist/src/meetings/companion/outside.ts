@@ -266,7 +266,8 @@ export const OUTSIDE_RULES_TEXT = [
 
 const OUTSIDE_RULES: TrustedRules = createRulesProvider({ shipped: OUTSIDE_RULES_TEXT }).rules();
 const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
-export const OutsideAnswerSchema = z.strictObject({ lines: z.array(z.string()).max(4) });
+// A longer list is not thrown away: only its first lines are read, and each is cut to a room line.
+export const OutsideAnswerSchema = z.strictObject({ lines: z.array(z.string()) });
 
 function oneLine(text: string): string {
   return text
@@ -390,7 +391,7 @@ export function createOutsideStep(deps: OutsideStepDeps): OutsideStep {
       });
       budget.tokens += response.usage.inputTokens + response.usage.outputTokens;
       const parsed = OutsideAnswerSchema.safeParse(response.value);
-      written = parsed.success ? parsed.data.lines : [];
+      written = parsed.success ? parsed.data.lines.slice(0, OUTSIDE_CANDIDATES_MAX * 2) : [];
     } catch {
       written = reasons.map(fallbackLine).filter((l): l is string => l !== undefined);
     }

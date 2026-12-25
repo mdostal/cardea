@@ -8,6 +8,8 @@
 // ("they said we would come back to pricing"), and the room may of course hear what the room said: words of an
 // inside string count only where they are not also words somebody said in the call. The check catches copying,
 // not paraphrase; it is a net, never the wall.
+import { MEETING_ACTION, writeAudit } from '../../log/audit.js';
+import type { Store } from '../../store/sqlite.js';
 import { plain } from '../behaviour/text.js';
 
 /** How many words in a row of an inside string make a match. Shorter inside strings match only whole. */
@@ -91,5 +93,22 @@ export function createCallWall(): CallWall {
       }
       return undefined;
     },
+  };
+}
+
+/**
+ * Records a refusal in the audit log as a meeting action, by the system. Typed columns only: the meeting and the
+ * action. Neither the field nor any text is written, so the record itself carries nothing inside.
+ */
+export function recordWallRefusal(store: Store, receptionistId: string, meetingId: string) {
+  return async (refusal: WallRefusal): Promise<void> => {
+    await writeAudit(store, {
+      kind: MEETING_ACTION,
+      actor: 'system',
+      receptionistId,
+      subjectId: meetingId,
+      action: 'companion_wall_refused',
+      at: new Date(refusal.at).toISOString(),
+    });
   };
 }
