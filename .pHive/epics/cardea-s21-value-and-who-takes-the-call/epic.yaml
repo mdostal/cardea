@@ -26,7 +26,7 @@ done_when: >-
 tracks:
   R:
     name: Rating and assignment
-    stories: [s21-value-rating, s21-value-policy, s21-suggest-confirm, s21-autonomy-ladder]
+    stories: [s21-value-rating, s21-value-kind-retry, s21-value-policy, s21-suggest-confirm, s21-autonomy-ladder]
   C:
     name: CRM
     stories: [s21-crm-gigradar]
@@ -40,6 +40,11 @@ stories:
   title: 'A rating with reasons and sources on every new booking and mail thread'
   complexity: high
   depends_on: []
+- id: s21-value-kind-retry
+  ticket: PANT-3457
+  title: 'Ask again when a request kind could not be worked out'
+  complexity: low
+  depends_on: [s21-value-rating]
 - id: s21-value-policy
   ticket: PANT-3403
   title: 'The operator''s value policy decides the outcome and the pair, through the path rules'

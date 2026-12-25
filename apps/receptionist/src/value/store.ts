@@ -132,3 +132,32 @@ export async function saveRating(
     return { rating: saved, created: true };
   });
 }
+
+/** A kind still owed for one item (PANT-3457): failed model calls for this request text, and the next try. */
+export interface KindTries {
+  requestHash: string;
+  failures: number;
+  nextTryAt: string;
+}
+
+export async function readKindTries(db: Store, item: ValueItemRef): Promise<KindTries | null> {
+  const row = await db.get<{ request_hash: string; failures: number; next_try_at: string }>(
+    `SELECT request_hash, failures, next_try_at FROM value_kind_tries WHERE ${KEY}`,
+    keyArgs(item),
+  );
+  return row ? { requestHash: row.request_hash, failures: row.failures, nextTryAt: row.next_try_at } : null;
+}
+
+export async function saveKindTries(db: Store, item: ValueItemRef, tries: KindTries): Promise<void> {
+  await db.run(
+    `INSERT INTO value_kind_tries (item_kind, channel_id, item_id, request_hash, failures, next_try_at)
+     VALUES (?,?,?,?,?,?)
+     ON CONFLICT(item_kind, channel_id, item_id)
+     DO UPDATE SET request_hash=excluded.request_hash, failures=excluded.failures, next_try_at=excluded.next_try_at`,
+    [...keyArgs(item), tries.requestHash, tries.failures, tries.nextTryAt],
+  );
+}
+
+export async function clearKindTries(db: Store, item: ValueItemRef): Promise<void> {
+  await db.run(`DELETE FROM value_kind_tries WHERE ${KEY}`, keyArgs(item));
+}

@@ -140,6 +140,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0061',
       '0062',
       '0063',
+      '0064',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -224,6 +225,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'schema_migrations',
       'settings',
       'thread_owners',
+      'value_kind_tries',
       'value_ratings',
     ]);
     // The adapter_kv table has exactly the shape the memory story builds on.
