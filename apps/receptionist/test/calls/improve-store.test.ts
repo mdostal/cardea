@@ -108,4 +108,39 @@ describe('PANT-3316 improve store', () => {
     expect(await history.proposals.accept('p1')).toEqual({ ok: false, reason: 'p1 is already accepted.' });
     expect(await history.proposals.accept('p7')).toEqual({ ok: false, reason: 'There is no proposal p7.' });
   });
+
+  it('S23.14: a version records what it was kept for, from an auto change and from an accepted proposal', async () => {
+    const { store } = await opened();
+    const history = improveStore(store, { actor: 'system', via: 'cli' }, 'call-3');
+    const auto = await history.apply({ 'improve.style_notes': [NOTE] }, { area: 'moving_on', from: 52, to: 66 });
+    expect(auto.kept).toEqual({ area: 'moving_on', from: 52, to: 66 });
+
+    await history.proposals.add({ change: change([NOTE, OTHER], [NOTE]), receptionistSlug: 'studio' });
+    const accepted = await history.proposals.accept('p1');
+    expect(accepted).toMatchObject({ ok: true, version: { id: 'v2', kept: { area: 'moving_on', from: 52, to: 66 } } });
+
+    // By hand (an approved protected change, say): nothing kept.
+    const byHand = await history.apply({ 'improve.question_order': ['purpose'] });
+    expect(byHand).not.toHaveProperty('kept');
+
+    const versions = await history.versions();
+    expect(versions.map((v) => v.kept)).toEqual([
+      { area: 'moving_on', from: 52, to: 66 },
+      { area: 'moving_on', from: 52, to: 66 },
+      undefined,
+    ]);
+    expect(versions[2]).not.toHaveProperty('kept');
+  });
+
+  it('S23.14: a version written before the area was kept reads back with none', async () => {
+    const { store } = await opened();
+    await store.run(
+      `insert into improve_versions (id, seq, call_id, created_at, before_json, after_json)
+       values ('v1', 1, 'call-old', '2026-11-01T00:00:00.000Z', '{"improve.style_notes":null}', ?)`,
+      [JSON.stringify({ 'improve.style_notes': [NOTE] })],
+    );
+    const [old] = await improveStore(store, { actor: 'system', via: 'cli' }).versions();
+    expect(old).toMatchObject({ id: 'v1', callId: 'call-old' });
+    expect(old).not.toHaveProperty('kept');
+  });
 });

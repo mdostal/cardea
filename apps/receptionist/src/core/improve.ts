@@ -133,17 +133,26 @@ export interface ImproveResult {
   stopped: 'bar' | 'rounds' | 'budget' | 'no_change';
 }
 
+/** What a kept change raised: the area, its score before and its score in the replay (s23-candidates). */
+export interface KeptChange {
+  area: JudgeArea;
+  from: number;
+  to: number;
+}
+
 /** One applied change: what the keys it touched were and became. */
 export interface ImproveVersion {
   id: string;
   before: ImproveSettings;
   after: ImproveSettings;
+  /** What the loop kept it for; absent for a change applied by hand or before this was kept. */
+  kept?: KeptChange;
 }
 
 export interface ImproveHistory {
   read(): Promise<ImproveSettings>;
-  /** Writes `changes` to the live settings as one version, and returns it. */
-  apply(changes: ImproveSettings): Promise<ImproveVersion>;
+  /** Writes `changes` to the live settings as one version, with what the loop kept it for, and returns it. */
+  apply(changes: ImproveSettings, kept?: KeptChange): Promise<ImproveVersion>;
   /** Puts the keys `id` touched back as they were. */
   undo(id: string): Promise<ImproveSettings>;
 }
@@ -415,7 +424,10 @@ export async function improveCall(
       if (kind === 'protected') {
         held.push(change);
       } else if (options.modes?.[kind] === 'auto' && change.from < bar) {
-        const version = await deps.history.apply({ [draft.key]: change.after });
+        const version = await deps.history.apply(
+          { [draft.key]: change.after },
+          { area, from: change.from, to: change.to },
+        );
         result.applied.push({ version: version.id, change });
         scores = Object.fromEntries(
           Object.entries(replay.scores).filter((entry): entry is [JudgeArea, number] => typeof entry[1] === 'number'),
@@ -464,9 +476,14 @@ export function memoryHistory(initial: ImproveSettings): ImproveHistory & { vers
     async read() {
       return copyOf(live);
     },
-    async apply(changes) {
+    async apply(changes, kept) {
       const before = Object.fromEntries(Object.keys(changes).map((key) => [key, structuredClone(live[key])]));
-      const version: ImproveVersion = { id: `v${versions.length + 1}`, before, after: copyOf(changes) };
+      const version: ImproveVersion = {
+        id: `v${versions.length + 1}`,
+        before,
+        after: copyOf(changes),
+        ...(kept === undefined ? {} : { kept: { ...kept } }),
+      };
       live = { ...live, ...copyOf(changes) };
       versions.push(version);
       return version;
