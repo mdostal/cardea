@@ -28,6 +28,8 @@ export type VoiceNotice =
 export interface VoiceOptions {
   slug: string;
   token: string;
+  /** Holds this setup interview instead of a test call (PANT-3461). */
+  interview?: string;
   onNotice(notice: VoiceNotice): void;
 }
 
@@ -64,7 +66,7 @@ export function toPcm16(input: Float32Array, from: number, to: number = VOICE_RA
   return out;
 }
 
-export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle {
+export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): VoiceHandle {
   let done = false;
   let socket: WebSocket | undefined;
   let stream: MediaStream | undefined;
@@ -152,7 +154,8 @@ export function startVoice({ slug, token, onNotice }: VoiceOptions): VoiceHandle
       }
       held = joined.slice(at);
     };
-    socket.onopen = () => socket?.send(JSON.stringify({ t: 'start', token, receptionist: slug }));
+    socket.onopen = () =>
+      socket?.send(JSON.stringify({ t: 'start', token, receptionist: slug, ...(interview ? { interview } : {}) }));
     socket.onmessage = (event: MessageEvent) => {
       if (done) return;
       if (event.data instanceof ArrayBuffer) return play(event.data);

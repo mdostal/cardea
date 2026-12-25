@@ -10,6 +10,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type TalkOutcome, type TalkSessions } from '../types.js';
 import { slugField } from './fields.js';
+import { intakeNameField } from './intake-name.js';
 
 const sessionIdField = z
   .string()
@@ -80,7 +81,12 @@ function sessionsHolding(ctx: OperationContext, sessionId: string): TalkSessions
   return talk;
 }
 
-const startInput = z.strictObject({ slug: slugField, caller_label: callerLabelField });
+const startInput = z.strictObject({
+  slug: slugField,
+  caller_label: callerLabelField,
+  /** Holds the setup interview of this name in place of a call (PANT-3461). */
+  interview: intakeNameField.optional(),
+});
 const startOutput = z.strictObject({
   session_id: z.string(),
   /** The receptionist's greeting, said before the first turn. */
@@ -90,15 +96,19 @@ const startOutput = z.strictObject({
 export const talkStartOperation: Operation<typeof startInput, typeof startOutput> = {
   name: 'talk.start',
   description:
-    'Start a local text conversation with a receptionist, playing the caller; at most two run per receptionist.',
+    'Start a local text conversation with a receptionist, playing the caller, or hold a setup interview with it; at most two run per receptionist.',
   input: startInput,
   output: startOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, caller_label }) {
-    const result = await sessions(ctx).start(ctx.home, { slug, callerLabel: caller_label || 'local' });
+  async handler(ctx, { slug, caller_label, interview }) {
+    const result = await sessions(ctx).start(ctx.home, {
+      slug,
+      callerLabel: caller_label || 'local',
+      ...(interview === undefined ? {} : { interview }),
+    });
     if (!result.ok) throw new RefusedOperationError(result.reason);
     return { session_id: result.sessionId, opening_line: result.openingLine ?? null };
   },

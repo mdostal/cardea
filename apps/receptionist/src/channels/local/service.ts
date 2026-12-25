@@ -114,13 +114,13 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
   };
 
   return {
-    async start(home, { slug, callerLabel }) {
+    async start(home, { slug, callerLabel, interview }) {
       if (removing.has(keyFor(home, slug))) {
         return { ok: false, reason: `Receptionist ${slug} is unavailable (removing).` };
       }
       try {
         const found = await current(home, slug);
-        const started = await found.channel.start(found.receptionist.host, callerLabel);
+        const started = await found.channel.start(found.receptionist.host, callerLabel, interview);
         bySession.set(started.sessionId, found);
         return { ok: true, ...started };
       } catch (error) {

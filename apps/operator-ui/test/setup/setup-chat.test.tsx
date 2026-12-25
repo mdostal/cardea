@@ -78,9 +78,10 @@ function open(handlers: Record<string, () => Reply>) {
 afterEach(() => vi.useRealTimers());
 
 describe('the start page', () => {
-  it('offers the chat and the step by step setup', () => {
+  it('offers the talk first, then the chat and the step by step setup', () => {
     renderScreen(<Start />, { path: '/start' });
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/start/talk',
       '/start/chat',
       '/settings/setup',
     ]);

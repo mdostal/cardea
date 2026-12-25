@@ -4,7 +4,9 @@
 // reader and scoped level search can supply entries here.
 //
 // Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
-// block. With one of them off no knowledge is added, whatever the rules text says.
+// block. With one of them off no knowledge is added, whatever the rules text says. The one exception is
+// a practice conversation on the operator's own Talk page (PANT-3461): nobody outside can reach it, so it
+// answers as it will once `may_respond` is on.
 
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
 import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
@@ -38,18 +40,24 @@ export interface AnswersAtStart {
   neverSay: readonly string[];
 }
 
-export interface AnswersProvider {
-  atStart(): Promise<AnswersAtStart>;
-  /** The knowledge for one turn, as `memory` parts; empty when answering is off or nothing matches. */
-  context(turn: Turn, protect?: (text: string) => void): Promise<readonly ContentPart[]>;
+/** How one conversation is held. */
+export interface AnswersMode {
+  /** The signed-in operator plays the caller: answer as if `may_respond` were on. Never set for a caller. */
+  practice?: boolean;
 }
 
-/** The block, when all three switches are on and it names a kind. */
-function activeRules(settings: AnswerSettings): AnswerRules | undefined {
+export interface AnswersProvider {
+  atStart(mode?: AnswersMode): Promise<AnswersAtStart>;
+  /** The knowledge for one turn, as `memory` parts; empty when answering is off or nothing matches. */
+  context(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
+}
+
+/** The block, when all three switches are on (or this is practice) and it names a kind. */
+function activeRules(settings: AnswerSettings, { practice = false }: AnswersMode = {}): AnswerRules | undefined {
   if (settings.level !== 'responding') return undefined;
   const { response_rules: rules } = settings;
   if (typeof rules !== 'object' || rules === null) return undefined;
-  if ((rules as Record<string, unknown>).may_respond !== true) return undefined;
+  if (!practice && (rules as Record<string, unknown>).may_respond !== true) return undefined;
   const answers = answerRulesOf(rules);
   return answers === undefined || answers.sources.length === 0 ? undefined : answers;
 }
@@ -124,17 +132,17 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
     }
   };
   return Object.freeze({
-    async atStart() {
+    async atStart(mode?: AnswersMode) {
       // Read without the catch above: a conversation whose never-say list cannot be read does not start.
       const settings = await deps.settings();
-      const active = activeRules(settings);
+      const active = activeRules(settings, mode);
       return Object.freeze({
         ...(active === undefined ? {} : { answering: Object.freeze({ whenUnknown: active.when_unknown }) }),
         neverSay: Object.freeze([...(answerRulesOf(settings.response_rules)?.never_say ?? [])]),
       });
     },
-    async context(turn: Turn, protect?: (text: string) => void) {
-      const rules = activeRules(await stored());
+    async context(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode) {
+      const rules = activeRules(await stored(), mode);
       if (rules === undefined) return [];
       const overview = asksForOverview(turn);
       const words = searchWords(turn);

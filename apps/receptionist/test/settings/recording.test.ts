@@ -258,6 +258,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'calls-improve.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
+      // Reads only the length caps of a persona, for the playbook an interview writes (PANT-3461).
+      join('operations', 'ops', 'intake.ts'),
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),

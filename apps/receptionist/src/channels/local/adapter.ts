@@ -71,7 +71,11 @@ export interface LocalChannelOptions {
 
 export interface LocalChannel extends MessageKindChannel {
   /** Begins a session on `host`; refused with a fixed message when the receptionist already runs the maximum. */
-  start(host: ConversationHost, callerLabel: string): Promise<{ sessionId: string; openingLine?: string }>;
+  start(
+    host: ConversationHost,
+    callerLabel: string,
+    interview?: string,
+  ): Promise<{ sessionId: string; openingLine?: string }>;
   /** Gives the session one caller line and resolves with the replies of that turn. */
   say(sessionId: string, text: string): Promise<LocalTurnResult>;
   /** Hangs up, or returns the outcome of a session that already ended. */
@@ -160,7 +164,7 @@ export function createLocalChannel(opts: LocalChannelOptions): LocalChannel {
     // The talk service starts sessions through `start`; a channel run has nothing more to do.
     async run() {},
 
-    async start(host, callerLabel) {
+    async start(host, callerLabel, interview) {
       if (open.size >= max) throw new LocalTalkError(LOCAL_SESSION_LIMIT_MESSAGE);
       const label = callerLabel.trim() || 'local';
       const contact = localContact(opts.salt, label);
@@ -168,6 +172,7 @@ export function createLocalChannel(opts: LocalChannelOptions): LocalChannel {
         channelSessionRef: `local:${open.size + ended.size + 1}`,
         contact,
         mode: opts.mode ?? 'screen',
+        ...(interview === undefined ? {} : { intake: interview }),
       });
       if (open.size >= max) {
         // Another start won the race; hang this one up before it takes a turn.

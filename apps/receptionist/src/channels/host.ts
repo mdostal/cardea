@@ -247,6 +247,8 @@ export interface HostedConversationHost extends ConversationHost {
     inbound?: InboundRoute;
     /** Holds a setup interview of this name in place of a call (S16-09). */
     intake?: string;
+    /** The signed-in operator tries it out on the Talk page: it answers although answering callers is still off. */
+    practice?: boolean;
   }): Promise<HostedConversation>;
 }
 
@@ -317,7 +319,16 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
   return {
-    async begin({ channelSessionRef, contact, mode = 'screen', internalCall, identity, inbound, intake }) {
+    async begin({
+      channelSessionRef,
+      contact,
+      mode = 'screen',
+      internalCall,
+      identity,
+      inbound,
+      intake,
+      practice = false,
+    }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode });
       const config = await deps.loadConfig({ contact });
@@ -340,7 +351,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const kinds = new Map(effective.questions.map((question) => [question.id, answerKind(question)]));
       const type = deps.receptionistType === undefined ? undefined : await deps.receptionistType();
       const knowledge = type === undefined ? 'public' : behaviourOf(type).knowledge;
-      const started = knowledge === 'none' ? undefined : await deps.answers?.atStart();
+      const started = knowledge === 'none' ? undefined : await deps.answers?.atStart({ practice });
       const publicAnswering = mode === 'screen' && knowledge !== 'none' ? started?.answering : undefined;
       const accountsActive =
         mode === 'screen' && knowledge === 'account' && deps.accounts !== undefined
@@ -364,7 +375,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                 parts.push(...(await deps.accounts.contextFor(recordsContact(), protect)));
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
-                parts.push(...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect)));
+                parts.push(
+                  ...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect, { practice })),
+                );
               }
               return parts;
             };

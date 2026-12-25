@@ -6,6 +6,7 @@
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { ASSISTANT_CAPS } from '../../assistants/model.js';
 import { untrusted } from '../../control/untrusted.js';
 import {
   AUDIENCES,
@@ -25,6 +26,9 @@ import { BROWSER_VOICE_RUNTIME, INTAKE_WAYS, waysIn } from '../../intake/channel
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
 import { rememberFollowUp } from '../../intake/follow-up.js';
 import type { Interview } from '../../intake/store.js';
+import { ENTRY_BODY_MAX, ENTRY_TITLE_MAX } from '../../knowledge/service.js';
+import { PERSONA_CAPS } from '../../settings/persona.js';
+import { modelAnswers } from '../../setup-chat/model.js';
 import type { Slug } from '../../store/slug.js';
 import { LOCAL_VOICE_RULE } from '../../wizard/steps/reach.js';
 import { SOUNDS } from '../../wizard/steps/sound.js';
@@ -33,6 +37,7 @@ import { maySeeSensitive, type Operation, type OperationContext } from '../types
 import { blurbField, brandField, slugField } from './fields.js';
 import { intakeNameField } from './intake-name.js';
 import { afterApplyOutput, testCallsAfterApply } from './intake-test-calls.js';
+import { withKnowledge } from './knowledge.js';
 import { setupRequest } from './setup.js';
 
 /** The person's own words, or a value written from them. */
@@ -267,6 +272,17 @@ const editField = z.strictObject({
   audience: z.enum(AUDIENCES).optional(),
   answering: z.boolean().optional(),
   recording: z.boolean().optional(),
+  assistant: z.string().trim().max(ASSISTANT_CAPS.name).optional(),
+  facts: z
+    .array(
+      z.strictObject({
+        title: z.string().trim().min(1).max(ENTRY_TITLE_MAX),
+        body: z.string().trim().min(1).max(ENTRY_BODY_MAX),
+      }),
+    )
+    .max(8)
+    .optional(),
+  playbook: z.string().trim().max(PERSONA_CAPS.playbook).optional(),
 });
 const planInput = z.strictObject({
   slug: slugField,
@@ -335,6 +351,12 @@ const reviewOutput = z.strictObject({
       answering: z.boolean(),
       recording: z.boolean(),
       memory: z.string(),
+      /** The name it goes by. */
+      assistant: theirs().nullable(),
+      /** What callers may hear, word for word, once a person approves the batch. */
+      facts: z.array(z.strictObject({ title: theirs(), body: theirs() })),
+      /** How it runs a conversation; only its model reads it. */
+      playbook: theirs(),
       confirmed: z.boolean(),
       answers: z.array(answer),
       edited: z.array(z.string()),
@@ -376,6 +398,9 @@ export const intakeReviewOperation: Operation<typeof planInput, typeof reviewOut
         answering: one.answering,
         recording: one.recording,
         memory: one.memory,
+        assistant: one.assistant ?? null,
+        facts: one.facts.map(({ title, body }) => ({ title, body })),
+        playbook: one.playbook,
         confirmed: one.confirmed,
         answers: one.items.map(({ item, state, value, quote }) => ({ item, state, value, quote: quote ?? null })),
         edited: one.edited,
@@ -427,8 +452,19 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
       const made = created.map(({ slug }) => slug).join(', ') || 'none';
       throw new OperationError(`${one.slug} stopped: ${reason} Created so far: ${made}.`);
     };
+    // The model the install was given on the start page or with `cardea setup model`; without one, setup's own choice.
+    const chats = ctx.services.setupChat;
+    const model = await chats?.choice(ctx.home);
+    const brain = chats === undefined || model === undefined ? {} : modelAnswers(chats.registry, model);
     for (const one of plan.receptionists) {
-      const made = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, creationAnswersOf(one)));
+      const made = await ctx.services.createReceptionist(
+        ctx.home,
+        // The install keeps that model's key already: nothing is asked for it here.
+        {
+          ...setupRequest(ctx, { ...creationAnswersOf(one), ...brain }),
+          ...(model === undefined ? {} : { keysLater: true }),
+        },
+      );
       if (!made.ok) stop(one, made.reason);
       created.push({ id: one.id, slug: one.slug });
       for (const { key, value } of settingsOf(one)) {
@@ -438,6 +474,19 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
           { actor: ctx.actor, via: ctx.via, confirmedVia: ctx.confirmedVia },
         );
         if (!set.ok) stop(one, `${key}: ${set.reason}`);
+      }
+      if (one.facts.length > 0) {
+        await withKnowledge(ctx, one.slug as Slug, async (knowledge) => {
+          for (const { title, body } of one.facts)
+            await knowledge.addEntry({ kind: 'info', title, body, public: true });
+        });
+        // It answers from these once a person lets it answer callers; that switch is on its own card.
+        const rules = await ctx.services.setAnswerRules(
+          ctx.home,
+          { slug: one.slug as Slug, change: {} },
+          { actor: ctx.actor, via: ctx.via, confirmedVia: ctx.confirmedVia, typedConfirmation: true },
+        );
+        if (!rules.ok) stop(one, rules.reason);
       }
     }
     for (const one of created)

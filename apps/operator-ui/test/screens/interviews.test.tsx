@@ -27,6 +27,7 @@ const card = (id: string, slug: string, more: Partial<IntakeCard> = {}): IntakeC
   answering: false,
   recording: false,
   memory: 'memory.builtin',
+  facts: [{}],
   confirmed: true,
   answers: [
     { item: 'purpose', state: 'known' },
@@ -50,6 +51,8 @@ function reviewOf(edits: IntakeEdit[] = []): { data: OperationOutput<'intake.rev
   receptionists.forEach((one, i) => {
     untrusted[`receptionists[${i}].label`] = { text: `Label ${one.id}`, source: 'party', truncated: false };
     untrusted[`receptionists[${i}].brand`] = { text: '<b>Example Shop</b>', source: 'party', truncated: false };
+    untrusted[`receptionists[${i}].facts[0].title`] = { text: 'Opening hours', source: 'party', truncated: false };
+    untrusted[`receptionists[${i}].facts[0].body`] = { text: 'Weekdays 9 to 5', source: 'party', truncated: false };
     untrusted[`receptionists[${i}].answers[1].value`] = { text: 'polished', source: 'party', truncated: false };
   });
   return {
@@ -94,7 +97,7 @@ describe('Interviews screen (S16-10)', () => {
     });
     const first = within(cards[0] as HTMLElement);
     expect(first.getAllByTestId('assumed')).toHaveLength(1);
-    expect(first.getByText('<b>Example Shop</b>')).toBeTruthy();
+    expect((first.getByLabelText('Company') as HTMLTextAreaElement).value).toBe('<b>Example Shop</b>');
     expect(document.querySelector('b')).toBeNull();
     // The connections in order, with a calendar connected before the interview kept.
     const connections = [...document.querySelectorAll('[data-connection]')].map((li) => li.textContent);
@@ -126,6 +129,27 @@ describe('Interviews screen (S16-10)', () => {
         { id: 'r1', recording: true },
       ],
     });
+  });
+
+  it('changes what callers may hear, and leaves out what was emptied (PANT-3461)', async () => {
+    const calls = setup();
+    await userEvent.click(await screen.findByRole('button', { name: /first-interview/ }));
+    await waitFor(() => expect(document.querySelectorAll('[data-card]')).toHaveLength(2));
+    const first = within(document.querySelector('[data-card="r1"]') as HTMLElement);
+    const hours = first.getByLabelText('Opening hours');
+    expect((hours as HTMLTextAreaElement).value).toBe('Weekdays 9 to 5');
+    await userEvent.clear(hours);
+    await userEvent.type(hours, 'Weekdays 9 to 6');
+    await userEvent.tab();
+    const edited = () => calls.filter(({ name }) => name === 'intake.review').at(-1)?.input;
+    await waitFor(() =>
+      expect(edited()).toMatchObject({
+        edits: [{ id: 'r1', facts: [{ title: 'Opening hours', body: 'Weekdays 9 to 6' }] }],
+      }),
+    );
+    await userEvent.clear(hours);
+    await userEvent.tab();
+    await waitFor(() => expect(edited()).toMatchObject({ edits: [{ id: 'r1', facts: [] }] }));
   });
 });
 

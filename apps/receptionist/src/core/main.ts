@@ -1091,9 +1091,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           audit: (kind) => recordUiAudit(home, kind),
           // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair, else
           // one on its Google key (PANT-3420).
-          voice: (slug) =>
-            !voiceReady.has(slug)
-              ? talkGoogle?.leg(slug as Slug)
+          // A setup interview is held on the Google key (PANT-3461).
+          voice: (slug, interview) =>
+            interview !== undefined || !voiceReady.has(slug)
+              ? talkGoogle?.leg(slug as Slug, interview)
               : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
