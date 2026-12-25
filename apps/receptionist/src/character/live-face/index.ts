@@ -4,11 +4,13 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { readCharacter } from '../store.js';
 import { createFaceDriver, createFrameBudget } from './driver.js';
+import { layeredFace } from './layered.js';
 import { readFaceModel } from './model.js';
 import { faceModelPayload, type LiveFacePayload } from './payload.js';
 import { createFaceRenderer } from './renderer.js';
 import { createVoiceAnalyser } from './voice.js';
 
+export { type LayeredFrame, type LayeredParts, type LayeredPose, layeredFace } from './layered.js';
 export type { LiveFacePayload } from './payload.js';
 export { createVoiceAnalyser, phonemeVisemes, type VoiceAnalyser, type VoiceFrame } from './voice.js';
 
@@ -70,6 +72,8 @@ export interface LiveFaceKit {
   createFrameBudget: typeof createFrameBudget;
   createFaceRenderer: typeof createFaceRenderer;
   createVoiceAnalyser: typeof createVoiceAnalyser;
+  /** Picks the 2D face's layers for a pose (PANT-3430). */
+  layeredFace: typeof layeredFace;
 }
 
 /** The page script that gives the Meet camera the live-face pieces as `window.cardeaLiveFaceKit`. */
@@ -81,6 +85,7 @@ export function liveFaceKitScript(): string {
     `    createFrameBudget: ${createFrameBudget.toString()},`,
     `    createFaceRenderer: ${createFaceRenderer.toString()},`,
     `    createVoiceAnalyser: ${createVoiceAnalyser.toString()},`,
+    `    layeredFace: ${layeredFace.toString()},`,
     '  };',
     '}',
   ].join('\n');
