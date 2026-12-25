@@ -10,7 +10,7 @@ export const STOPPED_LINE =
 export const PAUSED_LINE =
   'No problem. I have kept everything you told me, and next time we carry on from here. Thank you, and goodbye.';
 export const FINISHED_LINE =
-  'That is everything I need, thank you. I have written it all up as a draft. Nothing is switched on until somebody has read it and agreed. Goodbye.';
+  'That is everything I need, thank you. I have written it all up. Read it through on the page, change what you like, and press Create. Nothing is switched on before that. Goodbye.';
 /** After a failed model call: the turn is not lost, and the conversation goes on. */
 export const STUMBLES = [
   'Sorry, I missed that for a moment.',
@@ -19,7 +19,7 @@ export const STUMBLES = [
 ] as const;
 
 const INTRO =
-  'This is the setup call, so it is a bit different from the calls I take later: I ask about your work, and you tell me what you want from your receptionist. It takes about twenty minutes. You can stop at any time and we pick it up later. Please do not read out any passwords.';
+  'This is the setup call, so it is a bit different from the calls I take later: I ask about your work, and you tell me what you want from your receptionist. It takes about fifteen minutes. You can stop at any time and we pick it up later. If you have no strong view on something, say so and I suggest what usually works. Please do not read out any passwords.';
 
 /** First words. In a meeting the announcement (what it is, what is kept) is said before them. */
 export function openingLine(question: string, opts: { resumed: boolean; announced?: string }): string {
@@ -67,7 +67,7 @@ export const WAIT_LINE = `Of course, take your time. I will wait here for up to 
 export const BACK_LINE = 'Welcome back.';
 /** What happens to what is said here, in the order it happens. True of every way in: browser, phone and meeting. */
 export const START_LINE =
-  'You have already started: this conversation is the first step. I write down what you tell me as a draft. Afterwards you open Interviews in the Cardea page in your browser, check the draft, change anything you like and press Create. The person who runs Cardea confirms it once on that computer, and then you can talk to your new receptionist to try it. It answers nobody outside until you switch that on.';
+  'You have already started: this conversation is the first step. I write down what you tell me as a draft. Afterwards you check the draft in the Cardea page in your browser, under Interviews, change anything you like, press Create and approve it. Then you can talk to your new receptionist to try it. It answers nobody outside until you switch that on.';
 /** Plainly what this conversation cannot do, and where it is done instead. */
 export const CANNOT_LINE =
   'I cannot change anything from this conversation: I only write the draft. You make changes, switch things on and type any keys yourself, in the Cardea page in your browser or on the computer it runs on. Never tell me a key.';

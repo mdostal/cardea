@@ -84,7 +84,7 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
               await readyRow(slug);
               const { forwardTargets } = await opened.screening();
               labels = new Map(forwardTargets.map(({ id: target, label }) => [target, label]));
-              return await opened.host.begin(init);
+              return await opened.host.begin({ ...init, practice: true });
             } catch (error) {
               throw refusal(slug, error);
             }

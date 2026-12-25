@@ -2064,6 +2064,16 @@ textarea.field {
   margin-right: var(--space-8);
 }
 
+.talk-notes {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.talk-notes dd {
+  margin: 0;
+}
+
 .setup-say {
   margin-top: var(--space-4);
 }

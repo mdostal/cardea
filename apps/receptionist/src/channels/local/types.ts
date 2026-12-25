@@ -42,7 +42,7 @@ type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
 export interface TalkSessions {
   start(
     home: HomePath,
-    input: { slug: Slug; callerLabel: string },
+    input: { slug: Slug; callerLabel: string; interview?: string },
   ): Promise<TalkResult<{ sessionId: string; openingLine?: string }>>;
   say(home: HomePath, input: { sessionId: string; text: string }): Promise<TalkResult<TalkTurn>>;
   end(home: HomePath, input: { sessionId: string }): Promise<TalkResult<TalkOutcome>>;
