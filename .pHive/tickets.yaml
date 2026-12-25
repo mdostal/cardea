@@ -395,3 +395,6 @@ tickets:
   PANT-3424:
     kind: fix
     why: "Three Ariadne passes over the operator app: Home says what is left before going live, Settings starts with answering and the connections in plain words, Talk puts voice first, notes read as text under one mark, every screen has a whole layout on a phone and a desktop, and a signed-in browser is no longer rate limited by ordinary use; proved by apps/operator-ui/test/screens/first-steps.test.tsx and apps/receptionist/test/control/rate-limit.test.ts."
+  PANT-3454:
+    kind: study
+    why: "Who could supply ready-made 3D bodies, with their licence terms; the library itself is not built."
