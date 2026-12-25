@@ -8,6 +8,11 @@ export const LIVE_FACE_MAX_VERTICES = 300_000;
 export const LIVE_FACE_MAX_TRIANGLES = 600_000;
 /** A morph delta smaller than this (in model units) is dropped from the sparse target. */
 const MORPH_EPSILON = 1e-7;
+/** How far a jaw bone opens, and an eyelid bone closes, at a full jawOpen or blink (PANT-3455), in radians. */
+export const JAW_BONE_TURN = (18 * Math.PI) / 180;
+export const LID_BONE_TURN = (30 * Math.PI) / 180;
+/** A skin weight below this does not move a vertex with its bone. */
+const SKIN_EPSILON = 1e-3;
 
 export interface FacePrimitive {
   positions: Float32Array;
@@ -47,6 +52,11 @@ export interface FaceModel {
   head?: [number, number, number];
   /** Set when the model marks itself as a stand-in test model, such as the converted GNM head. */
   testModel?: string;
+  /**
+   * Morphs (indices into `morphs`) made from the model's jaw and eyelid bones rather than read from the file:
+   * each is the bone's turn baked into the vertices it moves, for a model without face morphs (PANT-3455).
+   */
+  bones?: { jaw?: number[]; lids?: number[] };
 }
 
 export type FaceModelResult = { ok: true; model: FaceModel } | { ok: false; reason: string };
@@ -73,6 +83,7 @@ interface GltfPrimitive {
   extras?: { targetNames?: unknown };
 }
 interface GltfNode {
+  name?: string;
   mesh?: number;
   skin?: number;
   children?: number[];
@@ -88,6 +99,7 @@ interface Gltf {
   accessors?: GltfAccessor[];
   meshes?: { primitives: GltfPrimitive[]; extras?: { targetNames?: unknown } }[];
   nodes?: GltfNode[];
+  skins?: { joints?: number[] }[];
   scenes?: { nodes?: number[] }[];
   scene?: number;
   materials?: {
@@ -343,6 +355,25 @@ function normalize(vectors: Float32Array) {
   }
 }
 
+/** A bone the model's own face morphs may lack: a VRM humanoid jaw, or one found by its node name. */
+const JAW_NAME = /jaw/i;
+const NOT_JAW = /upper|mesh|geo/i;
+/** An upper eyelid bone by its node name; a lower lid is left still so the eye shuts from above. */
+const LID_NAME = /lid/i;
+const NOT_LID = /low|bot|mesh|geo/i;
+
+/**
+ * The offset `w` times a turn about the model's left-right axis moves the point `p` around `pivot`. The model
+ * faces +Z here, so a positive turn swings what is in front of the pivot down: a jaw opens, an eyelid shuts.
+ */
+function hingeDelta(p: [number, number, number], pivot: [number, number, number], turn: number, w: number) {
+  const y = p[1] - pivot[1];
+  const z = p[2] - pivot[2];
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  return [0, (y * cos - z * sin - y) * w, (y * sin + z * cos - z) * w] as const;
+}
+
 function textOf(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: strips control characters from model metadata
@@ -397,7 +428,65 @@ function parse(bytes: Uint8Array): FaceModel {
   let vertices = 0;
   let triangles = 0;
 
-  const addMesh = (meshIndex: number, world: Mat4) => {
+  const nodes = gltf.nodes ?? [];
+  const seen = new Set<number>();
+  const headNode =
+    gltf.extensions?.VRMC_vrm?.humanoid?.humanBones?.head?.node ??
+    gltf.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === 'head')?.node;
+  const parentOf = new Map<number, number>();
+  const worldOf = new Map<number, Mat4>();
+  const meshNodes: { index: number; node: GltfNode; world: Mat4 }[] = [];
+  const visit = (index: number, parent: Mat4) => {
+    if (seen.has(index)) fail('the node tree has a cycle');
+    seen.add(index);
+    const node = nodes[index] ?? fail(`missing node ${index}`);
+    const world = multiply(parent, localMatrix(node));
+    worldOf.set(index, world);
+    if (node.mesh !== undefined) meshNodes.push({ index, node, world });
+    for (const child of node.children ?? []) {
+      parentOf.set(child, index);
+      visit(child, world);
+    }
+  };
+  const scene = gltf.scenes?.[gltf.scene ?? 0];
+  const roots = scene?.nodes ?? nodes.map((_, i) => i).filter((i) => !nodes.some((n) => n.children?.includes(i)));
+  for (const root of roots) visit(root, IDENTITY);
+  const placeOf = (index: number): [number, number, number] | undefined => {
+    const world = worldOf.get(index);
+    if (!world) return undefined;
+    return vrm0 ? [-(world[12] ?? 0), world[13] ?? 0, -(world[14] ?? 0)] : [world[12] ?? 0, world[13] ?? 0, world[14] ?? 0];
+  };
+  const head = headNode === undefined ? undefined : placeOf(headNode);
+  /** Whether `bone` is `index` or one of its ancestors. */
+  const carries = (bone: number, index: number | undefined) => {
+    for (let at = index; at !== undefined; at = parentOf.get(at)) if (at === bone) return true;
+    return false;
+  };
+
+  // The jaw and upper eyelid bones (PANT-3455): a VRM's humanoid jaw, else the first node named for one.
+  const named = (wanted: RegExp, not: RegExp) =>
+    [...worldOf.keys()].filter((i) => {
+      const name = nodes[i]?.name ?? '';
+      return nodes[i]?.mesh === undefined && wanted.test(name) && !not.test(name);
+    });
+  const jawNode =
+    gltf.extensions?.VRMC_vrm?.humanoid?.humanBones?.jaw?.node ??
+    gltf.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === 'jaw')?.node ??
+    named(JAW_NAME, NOT_JAW)[0];
+  const lidNodes = named(LID_NAME, NOT_LID).filter((i) => !named(LID_NAME, NOT_LID).some((o) => o !== i && carries(o, i)));
+  const rigBones: { kind: 'jaw' | 'lids'; node: number; pivot: [number, number, number]; turn: number }[] = [];
+  for (const [kind, list, turn] of [
+    ['jaw', jawNode === undefined ? [] : [jawNode], JAW_BONE_TURN],
+    ['lids', lidNodes, LID_BONE_TURN],
+  ] as const) {
+    for (const node of list) {
+      const pivot = placeOf(node);
+      if (pivot) rigBones.push({ kind, node, pivot, turn });
+    }
+  }
+  const bones: NonNullable<FaceModel['bones']> = {};
+
+  const addMesh = (meshIndex: number, world: Mat4, nodeIndex: number, skin: number | undefined) => {
     const mesh = gltf.meshes?.[meshIndex] ?? fail(`missing mesh ${meshIndex}`);
     const byTarget = meshMorphs.get(meshIndex) ?? new Map<number, number[]>();
     meshMorphs.set(meshIndex, byTarget);
@@ -486,34 +575,64 @@ function parse(bytes: Uint8Array): FaceModel {
         });
         byTarget.set(t, [...(byTarget.get(t) ?? []), id]);
       });
+
+      // Each jaw or eyelid bone as a morph: the vertices it (or a bone under it) carries, turned about it.
+      const joints = skin === undefined ? undefined : gltf.skins?.[skin]?.joints;
+      const skinSets: { joints: Float64Array; weights: Float64Array }[] = [];
+      if (joints) {
+        for (let k = 0; prim.attributes[`JOINTS_${k}`] !== undefined; k++) {
+          const weightsAt = prim.attributes[`WEIGHTS_${k}`];
+          if (weightsAt === undefined) break;
+          const j = read(prim.attributes[`JOINTS_${k}`] as number);
+          const w = read(weightsAt);
+          if (j.size !== 4 || w.size !== 4 || j.data.length !== count * 4 || w.data.length !== count * 4) break;
+          skinSets.push({ joints: j.data, weights: w.data });
+        }
+      }
+      for (const bone of rigBones) {
+        const weights = new Float64Array(count);
+        if (joints && skinSets.length > 0) {
+          const moves = joints.map((joint) => carries(bone.node, joint));
+          for (const set of skinSets) {
+            for (let i = 0; i < count * 4; i++) {
+              if (moves[set.joints[i] ?? -1]) weights[i >> 2] = (weights[i >> 2] ?? 0) + (set.weights[i] ?? 0);
+            }
+          }
+        } else if (skin === undefined && carries(bone.node, nodeIndex)) {
+          weights.fill(1);
+        }
+        const moved: number[] = [];
+        const deltas: number[] = [];
+        for (let i = 0; i < count; i++) {
+          const w = Math.min(weights[i] ?? 0, 1);
+          if (w < SKIN_EPSILON) continue;
+          const p: [number, number, number] = [positions[i * 3] ?? 0, positions[i * 3 + 1] ?? 0, positions[i * 3 + 2] ?? 0];
+          const [dx, dy, dz] = hingeDelta(p, bone.pivot, bone.turn, w);
+          if (Math.abs(dy) > MORPH_EPSILON || Math.abs(dz) > MORPH_EPSILON) {
+            moved.push(i);
+            deltas.push(dx, dy, dz);
+          }
+        }
+        if (moved.length === 0) continue;
+        const list = bones[bone.kind] ?? [];
+        list.push(morphs.length);
+        bones[bone.kind] = list;
+        morphs.push({
+          name: `${bone.kind === 'jaw' ? 'jaw' : 'eyelid'} bone ${textOf(nodes[bone.node]?.name, 48) ?? bone.node}`,
+          primitive,
+          indices: Uint32Array.from(moved),
+          deltas: Float32Array.from(deltas),
+        });
+      }
     }
   };
 
-  const nodes = gltf.nodes ?? [];
-  const seen = new Set<number>();
-  const headNode =
-    gltf.extensions?.VRMC_vrm?.humanoid?.humanBones?.head?.node ??
-    gltf.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === 'head')?.node;
-  let head: [number, number, number] | undefined;
-  const visit = (index: number, parent: Mat4) => {
-    if (seen.has(index)) fail('the node tree has a cycle');
-    seen.add(index);
-    const node = nodes[index] ?? fail(`missing node ${index}`);
-    const world = multiply(parent, localMatrix(node));
-    if (index === headNode)
-      head = vrm0
-        ? [-(world[12] ?? 0), world[13] ?? 0, -(world[14] ?? 0)]
-        : [world[12] ?? 0, world[13] ?? 0, world[14] ?? 0];
-    if (node.mesh !== undefined) {
-      nodeMesh.set(index, node.mesh);
-      // A skinned mesh is drawn at its bind pose, which glTF places in model space.
-      addMesh(node.mesh, node.skin === undefined ? world : IDENTITY);
-    }
-    for (const child of node.children ?? []) visit(child, world);
-  };
-  const scene = gltf.scenes?.[gltf.scene ?? 0];
-  const roots = scene?.nodes ?? nodes.map((_, i) => i).filter((i) => !nodes.some((n) => n.children?.includes(i)));
-  for (const root of roots) visit(root, IDENTITY);
+  for (const { index, node, world } of meshNodes) {
+    if (node.mesh === undefined) continue;
+    nodeMesh.set(index, node.mesh);
+    // A skinned mesh is drawn at its bind pose, which glTF places in model space.
+    addMesh(node.mesh, node.skin === undefined ? world : IDENTITY, index, node.skin);
+  }
   if (primitives.length === 0) fail('the model has no triangle mesh');
 
   const expressions: FaceModel['expressions'] = {};
@@ -557,6 +676,7 @@ function parse(bytes: Uint8Array): FaceModel {
     bounds: { min, max },
     ...(head ? { head } : {}),
     ...(testModel ? { testModel } : {}),
+    ...(bones.jaw || bones.lids ? { bones } : {}),
   };
 }
 
