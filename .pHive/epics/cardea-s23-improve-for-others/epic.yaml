@@ -1,6 +1,6 @@
 name: cardea-s23-improve-for-others
 title: 'Improve for others: an opt-in that shares general lessons from scored calls as a reviewed pull request'
-status: in_progress   # planned 2026-12-25 by one author (PANT-3462); building from the recommended answers of docs/plan.md section 9 (PANT-3495, PANT-3497); D122 stays proposed
+status: in_progress   # planned 2026-12-25 by one author (PANT-3462); building from the recommended answers of docs/plan.md section 9 (PANT-3495, PANT-3496, PANT-3497, PANT-3498); D122 stays proposed
 ticket: PANT-3462
 target_codebase: .
 methodology: bdd
@@ -40,8 +40,14 @@ stories:   # story files are written as each story starts; the table in docs/pla
 - id: s23-lesson-format
   title: 'The lesson record, its placeholders and the shared checker (layers 1, 2, 4)'
   complexity: medium
+- id: s23-private-index
+  title: "The install's private index and layer 3 of the checker; fail-closed"
+  complexity: medium
 - id: s23-candidates
   title: "Candidates from changes that held and from a person's own reviews"
+  complexity: medium
+- id: s23-restate
+  title: 'The judge model restates a candidate as a general lesson, then code checks it'
   complexity: medium
 references:
 - .pHive/epics/cardea-s23-improve-for-others/docs/plan.md

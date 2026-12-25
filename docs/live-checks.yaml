@@ -577,3 +577,16 @@ checks:
     evidence: null
     claims:
       - assign mine too and tell me
+  - id: share-restate-real-model
+    tickets: [PANT-3498]
+    where: .pHive/epics/cardea-s23-improve-for-others/stories/s23-restate.yaml; apps/receptionist/test/share/restate-model.test.ts (fakes only)
+    title: The judge model restates a candidate as a general lesson
+    criterion: >-
+      On an install with a real judge.model and a kept improvement-loop change that held, the real model restates
+      it as a general lesson that the checker passes against the install's own private index, within
+      improve.budget_cents.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - restates what a call taught as a general lesson
