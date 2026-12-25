@@ -365,3 +365,21 @@ checks:
     claims:
       - speech server of your own
       - local speech
+
+  - id: value-policy-live
+    tickets: [PANT-3403]
+    where: apps/receptionist/test/value/policy.test.ts, apps/receptionist/test/value/policy-walls.test.ts (stand-ins only)
+    title: The value policy decides who takes a real booking
+    criterion: >-
+      On a running install with a real calendar, a real booking scored 70 or more shows the operator as
+      its outcome and one under 70 shows the assistant with its pair, both in the operator UI only. With a
+      daily limit of one, a second high-value booking on the same day shows "over your limit" and is not
+      given to the assistant. A signed-in person changes a threshold in the browser and confirms; a second
+      proposal against the old revision is then rejected and audited. Nothing of the rating reaches the
+      guest. Record the commit, date and redacted screenshots.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - value policy
+      - over your limit
