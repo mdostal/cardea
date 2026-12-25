@@ -278,6 +278,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "share.approve",
+          "when": "always",
+        },
+        {
+          "operation": "share.set",
+          "when": "switching it on",
+        },
+        {
           "operation": "storage.backup",
           "when": "always",
         },

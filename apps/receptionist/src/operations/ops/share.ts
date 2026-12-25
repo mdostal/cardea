@@ -344,7 +344,8 @@ export const shareApproveOperation: Operation<typeof approveInput, typeof approv
     const share = await withShareStore(check.home, (store) => readShare(store, id));
     if (share === undefined) return 'There is no such share; run cardea share list.';
     if (share.state !== 'waiting') return `Share ${id} is ${share.state}, not waiting; nothing was asked.`;
-    if (share.hash !== hash) return `Share ${id} changed since that hash was shown; read it again with cardea share list.`;
+    if (share.hash !== hash)
+      return `Share ${id} changed since that hash was shown; read it again with cardea share list.`;
     return undefined;
   },
   confirm: {
@@ -354,10 +355,14 @@ export const shareApproveOperation: Operation<typeof approveInput, typeof approv
     // At the terminal the person reads the whole file before they type yes or the code.
     async preview(ctx, { id, hash }) {
       const share = await withShareStore(ctx.home, (store) => readShare(store, id));
-      if (share === undefined || share.body === null) throw new OperationError('There is no such share; run cardea share list.');
-      if (share.state !== 'waiting') throw new OperationError(`Share ${id} is ${share.state}, not waiting; nothing changed.`);
+      if (share === undefined || share.body === null)
+        throw new OperationError('There is no such share; run cardea share list.');
+      if (share.state !== 'waiting')
+        throw new OperationError(`Share ${id} is ${share.state}, not waiting; nothing changed.`);
       if (hash !== undefined && share.hash !== hash)
-        throw new OperationError(`Share ${id} changed since that hash was shown; read it again with cardea share list.`);
+        throw new OperationError(
+          `Share ${id} changed since that hash was shown; read it again with cardea share list.`,
+        );
       return [SHARE_NOTICE, '', share.body.trimEnd(), '', `hash ${share.hash}`, `kinds ${share.kinds.join(', ')}`].join(
         '\n',
       );
@@ -453,7 +458,7 @@ const dropOutput = z.strictObject({ id: z.string(), state: z.enum(SHARE_STATES),
 export const shareDropOperation: Operation<typeof dropInput, typeof dropOutput> = {
   name: 'share.drop',
   description:
-    "Drop a share: its file is deleted, and the kept changes and reviewed calls it came from are not prepared again. An approved share can be dropped too.",
+    'Drop a share: its file is deleted, and the kept changes and reviewed calls it came from are not prepared again. An approved share can be dropped too.',
   input: dropInput,
   output: dropOutput,
   surfaces: { cli: true, api: true, mcp: true },
