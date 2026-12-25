@@ -1,9 +1,14 @@
 id: s23-candidates
 epic: cardea-s23-improve-for-others
 title: "Candidates from changes that held and from a person's own reviews; persona and knowledge keys never candidates"
-status: in_progress
+status: done
 ticket: PANT-3497
-proof: []
+proof:
+- apps/receptionist/test/share/candidates.test.ts
+- apps/receptionist/test/share/candidate-source.test.ts
+- apps/receptionist/test/calls/improve-store.test.ts
+- apps/receptionist/test/calls/improve-loop.test.ts
+- apps/receptionist/test/calls/review-areas.test.ts
 complexity: medium
 methodology: bdd
 depends_on: [s23-lesson-format]
