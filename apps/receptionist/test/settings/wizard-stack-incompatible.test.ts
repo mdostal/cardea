@@ -73,6 +73,8 @@ it('S11.27 a voice runtime that copies the key of another model than the chosen 
     'adapters.llm': 'llm.openai-compatible',
     'llm.openai-compatible.baseUrl': LOCAL_ENDPOINT,
     'adapters.voice_runtime': 'voice_runtime.livekit',
+    // A local model suggests local speech (PANT-3460); this test takes OpenAI's instead.
+    'voice_runtime.livekit.stt_provider': 'openai',
     // Copying the OpenAI model key is refused: there is none. Then a key of its own is pasted.
     'voice_runtime.livekit.reuse_model_for_speech': [true, false],
     'voice_runtime.livekit.OPENAI_API_KEY': ['', 'placeholder-speech-key'],

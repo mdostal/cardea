@@ -318,3 +318,21 @@ The same 18 people went through the setup again on gemini-3.5-flash with the one
 On the review, four notes were blockers before and none after, and all 18 pressed Create. Blocking notes on all screens went from 34 to 11. Counts move by a few people between runs of the same text.
 
 What people still wrote on the review comes from earlier screens. Ten people said the model runs on their own computer and then chose an online one, because they meant Cardea and not the model. About half expected to connect the phone and the calendar before Create. PANT-3459 takes both up.
+
+## One question about the model (PANT-3459, 25 December 2026)
+
+The same 18 people again on gemini-3.5-flash, with the single model question and its prices (365 calls, 354573 tokens).
+
+| Finding | Before | After | State |
+|---|---:|---:|---|
+| f04 | 8 | 7 | Open. Terminal and Ubuntu, as before. |
+| f14 | 1 | 0 | Open. One person did not press Create because the clinic owner has to agree to about $4.51 a month. |
+| f29, f58, f77, f116 | 0 | 0 | Fixed. |
+| f114 | 0 | 0 | Open. p06 still wanted a button for the voice test on the review. |
+| f117 | 0 | 8 | Still fixed. The matching model filed "a key is still needed" under it. None of the eight says there is no way to enter the key; they pause at having to get one, and all eight pressed Create. |
+
+The model question does what it was changed for. Ten people had said "on your own computer" and then picked an online model; now three chose their own computer and meant it, and one person (p28) got an online model while wanting it on the studio's server.
+
+16 of 18 pressed Create. The other two are the clinic above and p05, whose office lets no client audio leave the building: setup offers only OpenAI for speech. p05 pressed Back twelve times there, which is 21 of the 33 blocking notes of this run (11 in the run before). PANT-3460 adds speech on your own computer.
+
+Six people were puzzled by a box for a key they could not use yet. The real page shows a note with nothing to type into; the simulator called it a box, and now calls it a note.

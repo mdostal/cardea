@@ -40,6 +40,8 @@ import {
   GmailSettings,
 } from '../../adapters/channel/gmail/settings.js';
 import { FLAYR } from '../../adapters/character/flayr.js';
+import { SPEECH_SERVER_KEY_SECRET, speechKeyOf } from '../../adapters/voice-runtime/livekit/descriptor.js';
+import { LIVEKIT_RUNTIME_ID } from '../../adapters/voice-runtime/livekit/runtime.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
 import {
   type FlayrLinkClock,
@@ -789,7 +791,11 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (used === undefined) return apiError(reply, 'invalid_input', 'This receptionist takes no keys for that here.');
     const { adapter } = used;
     // A Google calendar's grant is never typed: it comes from Google's consent when the calendar is chosen.
-    const fields = keyFieldsOf(adapter).filter((field) => !isGoogleGrant(adapter.id, field.name));
+    // LiveKit asks only the key of the speech provider it uses: OpenAI's, or your own server's (PANT-3460).
+    const speechKey = adapter.id === LIVEKIT_RUNTIME_ID ? speechKeyOf(used.settings).name : undefined;
+    const fields = keyFieldsOf(adapter).filter(
+      (field) => !isGoogleGrant(adapter.id, field.name) && (speechKey === undefined || field.name === speechKey),
+    );
     if (body.data.keys === undefined) return { adapter: adapter.id, title: adapter.title, keys: fields };
     const typed = Object.entries(body.data.keys);
     const named = new Set(fields.map((field) => field.name));
@@ -799,7 +805,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (typed.length === 0) return apiError(reply, 'invalid_input', 'Type the key first.');
     let checked = false;
     let note: string | undefined;
-    if (adapter.guide !== undefined) {
+    // The guide checks an OpenAI key; your own speech server's key is not sent to OpenAI.
+    if (adapter.guide !== undefined && speechKey !== SPEECH_SERVER_KEY_SECRET) {
       const known = Object.fromEntries(
         Object.entries(used.settings).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
       );

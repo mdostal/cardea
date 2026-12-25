@@ -558,7 +558,14 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     custom: { label: 'Your own memory program', about: 'Give the command that starts it next.' },
   },
-  'voice_runtime.livekit.stt_provider': { openai: { label: 'OpenAI', about: 'Uses your OpenAI key.' } },
+  // Each choice says where the audio goes (PANT-3460).
+  'voice_runtime.livekit.stt_provider': {
+    openai: { label: 'OpenAI', about: 'OpenAI receives the audio. Uses your OpenAI key.' },
+    'openai-compatible': {
+      label: 'Your own speech server',
+      about: 'The audio stays on your own computer or server.',
+    },
+  },
 });
 
 /** The answer that opens a free-text model name, as a model choice shows it. */

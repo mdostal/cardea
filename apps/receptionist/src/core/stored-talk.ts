@@ -29,6 +29,8 @@ export interface StoredTalkDeps {
   voiceMissing?(slug: Slug): Promise<VoiceMissing>;
   /** Whether the receptionist can talk by voice on its Google key while no local pair runs (PANT-3420). */
   googleReady?(slug: Slug): Promise<boolean>;
+  /** Whose speech service hears a running local voice; OpenAI when not handed (PANT-3460). */
+  localHeardBy?(slug: Slug): Promise<VoiceHeardBy>;
   /** Receives failures, never anything that was said. */
   warn(slug: Slug, error: unknown, message: string): void;
 }
@@ -99,7 +101,7 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
     },
   });
   const heardBy = async (slug: Slug): Promise<VoiceHeardBy | undefined> => {
-    if (deps.voiceReady?.has(slug)) return 'openai';
+    if (deps.voiceReady?.has(slug)) return (await deps.localHeardBy?.(slug)) ?? 'openai';
     return (await deps.googleReady?.(slug)) ? 'google' : undefined;
   };
   return Object.assign(talk, {

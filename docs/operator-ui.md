@@ -589,8 +589,8 @@ as a call when it ends. It needs no phone number and no public address.
   down what is said, the receptionist answers on the text path of a phone line (its approved model, rules, guard
   and monitor), and its own voice reads the answer (`channels/local/browser-voice.ts` paces it and stops it when
   the operator speaks). No second account is needed. Gemini Live is not used: it answers by itself and no model of
-  it has passed the safety runs. `talk.voice` adds `heard_by` (`google` or `openai`), and the page says whose
-  service the voice goes to beside the button.
+  it has passed the safety runs. `talk.voice` adds `heard_by` (`google`, `openai` or `own_server`, a speech server
+  of your own, PANT-3460), and the page says whose service the voice goes to beside the button.
 - **Answering sooner** (PANT-3435, `speech.early_answer`, off until set): once the operator's voice has been
   quiet for 150 ms, the Google listener tells the words so far, and the conversation starts the model on them
   while Google still waits out its 400 ms pause. The turn takes that answer only when its final words are the
@@ -601,7 +601,9 @@ as a call when it ends. It needs no phone number and no public address.
   (the Talk page today); a realtime model (Gemini Live) is not affected.
 - **When voice is not ready**: `talk.voice` answers `configured` and, when false, what is `missing`:
   `voice_runtime` (a link to that setting), `receptionist` (a link to Settings), `speech_key` (the key box
-  for `voice_runtime.livekit` in the page, the terminal command second) or `not_running` (`cardea start`).
+  for `voice_runtime.livekit` in the page, the terminal command second), `speech_server` (the speech server of
+  your own does not answer at its address; the page says so and that Cardea sends the audio nowhere else,
+  PANT-3460) or `not_running` (`cardea start`).
   With no `missing` the page says nothing about voice.
 - **Plain http from another device**: browsers give the microphone only to https pages or this computer's
   own address, so the button is disabled and the page says to open it from the installed app on the https
