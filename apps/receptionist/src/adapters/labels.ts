@@ -48,8 +48,9 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about: 'A model hosted by Anthropic. You need an Anthropic key; setup asks for it.',
   },
   'llm.openai-compatible': {
-    label: 'A model on your own computer or server',
-    about: 'For example Ollama. Nothing leaves your machines, but a slow computer makes callers wait.',
+    label: 'A model on your own computer',
+    about:
+      'For people who already run one, for example with Ollama. Nothing leaves your machines, but a slow computer makes callers wait.',
   },
   'embeddings.google': {
     label: 'Google',

@@ -36,6 +36,8 @@ function reader({ blurb: _blurb, ...recorded }, registry) {
   const unused = new Set(Object.keys(saved));
   // The roles say what a receptionist is for now (PANT-3395), so nobody is asked for this line.
   unused.delete('blurb');
+  // "Where the model runs" is asked no more (PANT-3459): the model chosen says it.
+  unused.delete('where.models');
   const ids = registry.capabilities.flatMap((cap) => registry.byCapability(cap).map((a) => a.id));
   return {
     answer(field) {
@@ -50,9 +52,6 @@ function reader({ blurb: _blurb, ...recorded }, registry) {
       if (/^assistant\.\d+\.name$/.test(field.name) && saved[field.name] === undefined) return 'Robin';
       // They set the phone and the rest up before talking to it, which is now a choice of its own.
       if (field.name === 'talk.first' && saved[field.name] === undefined) return false;
-      // They kept the hosted default without a word before choosing a model of their own.
-      if (field.name === 'where.models' && saved['adapters.llm'] !== undefined && saved[field.name] === undefined)
-        return saved['adapters.llm'] === 'llm.openai-compatible' ? 'local' : 'hosted';
       return saved[field.name] ?? field.suggested ?? field.default ?? '';
     },
     visible(text) {

@@ -15,7 +15,7 @@ import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { Finished, type MissingKey } from './Finished';
+import { Finished, leftForLater, type MissingKey } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
@@ -360,14 +360,7 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   const all = plan?.steps ?? [];
   // Talk first defers every section after the model on the server, without asking its skip question.
-  const later = all
-    .filter(
-      (step) =>
-        step.skipField &&
-        step.skipField !== 'model.skip' &&
-        (answers[step.skipField] === true || answers['talk.first'] === true),
-    )
-    .map((step) => step.title);
+  const { connect, later } = leftForLater(all, answers);
   const stillMissing = useMemo(
     () => missingKeys(plan?.protected_values ?? [], text(answers.slug), made),
     [plan, answers.slug, made],
@@ -465,6 +458,7 @@ export function Wizard({ slug, capability }: WizardProps) {
                     notes={calendarNotes}
                     made={made}
                     later={later}
+                    connect={connect}
                     modelSkipped={answers['model.skip'] === true}
                     keys={stillMissing}
                     assistant={text(answers['assistant.1.name']) || undefined}

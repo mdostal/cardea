@@ -1,0 +1,29 @@
+id: s11-one-model-question
+epic: cardea-s11-install-and-launch
+title: One question about the AI model, with its price
+ticket: PANT-3459
+status: in_review
+proof:
+- apps/receptionist/test/wizard/one-model-question.test.ts
+- apps/receptionist/test/wizard/plan.test.ts
+- apps/receptionist/test/wizard/runner.test.ts
+- apps/operator-ui/test/wizard/finished-connect.test.tsx
+- apps/receptionist/test/demo/demo-script.test.ts
+- apps/receptionist/test/e2e/new-operator.ts
+- scripts/research/persona-sim/replay.mjs
+complexity: low
+methodology: bdd
+depends_on: [s11-review-next-steps]
+description: |
+  WHAT. Setup asks one question about the AI model, in the terminal and in the browser.
+  1. No separate "Where the model runs" (`where.models`). The model question opens with "Cardea itself runs on this computer either way; this is only about which AI it uses to think." and lists the recommended model online first, marked "(recommended)", then the other models online, then "A model on your own computer" for people who already run one (Ollama), whose address starts at http://localhost:11434/v1. "No model" stays after it, because a script that names no model still takes it.
+  2. Each model online says what it typically costs as an amount, "about $X for 100 conversations, at typical prices as of <date>", from `costs.ts`. No amount where the repository has none.
+  3. "Talk to it first?" says the phone and the calendar come right after the test talk, on the next page. The finished page puts "Connect your phone" and "Connect your calendar" first after the test talk; the rest follows under "What you left for later".
+  4. An answers file or script that gives `where.models` works as before and is asked nothing more.
+  WHY. Simulated people read "Where the model runs" as where Cardea runs: 16 of 18 chose their own computer, then 10 of them picked an online model.
+  PROCESS (D43, D44). Branch `pant-3459-one-model-question`, one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'M.1: Given the model set up now, Then no "Where the model runs" step, the lead sentence first, and the order recommended, other online, own computer. Test: `one-model-question.test.ts`'
+- 'M.2: Given a model online, Then its note says the amount for 100 conversations with the prices date; own computer and none say no amount. Test: `one-model-question.test.ts`'
+- 'M.3: Given talk first, Then its help says the phone and the calendar come right after, and the finished page links "Connect your phone" and "Connect your calendar" right after the test talk. Test: `one-model-question.test.ts`, `finished-connect.test.tsx`'
+- 'M.4: Given `where.models` in an answers file or script, Then it is read, nothing more is asked and it is applied as before. Test: `one-model-question.test.ts`, `answers.example.yaml`, persona replay'

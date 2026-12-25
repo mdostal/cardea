@@ -136,7 +136,6 @@ describe('PANT-2740: every wizard option by a plain label', () => {
       'public_address',
       'where.place',
       'where.service',
-      'where.models',
       'operator_address.provider',
       'adapters.llm',
       'adapters.memory',
@@ -203,14 +202,16 @@ describe('PANT-2740: every wizard option by a plain label', () => {
   });
 
   it('the recommended adapter is named by its label and marked among the options', () => {
-    const answers: Answers = { brand: 'Example Desk', slug: 'example-desk', type: 'full', 'where.models': 'hosted' };
+    const answers: Answers = { brand: 'Example Desk', slug: 'example-desk', type: 'full', 'model.skip': false };
     const llm = buildWizardPlan(registry, presetOf(answers), answers).steps.find((s) => s.id === 'adapters.llm');
     expect(llm?.help).toContain('Not sure? Google Gemini is recommended: ');
     const google = llm?.fields[0]?.options?.find((option) => option.value === 'llm.google');
     expect(google).toMatchObject({ label: 'Google Gemini (recommended)' });
     expect(google?.about).toMatch(/hosted by Google/);
-    // The cost and speed in words, from the stack's notes.
-    expect(google?.note).toBe('Cost: lowest per call of the hosted models. Speed: fast.');
+    // What it typically costs as an amount (PANT-3459), then the speed from the stack's notes.
+    expect(google?.note).toMatch(
+      /^Cost: about \$\d+\.\d\d for 100 conversations, at typical prices as of \w+ \d{4}\. Speed: fast\.$/,
+    );
   });
 });
 

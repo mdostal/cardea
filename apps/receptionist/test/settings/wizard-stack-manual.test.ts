@@ -48,7 +48,7 @@ it('S11.26 choose each piece: LiveKit voice and a local model are set after thei
     'How it is built: chosen piece by piece',
     'Voice · Listening and speaking: Voice in a browser on this machine (chosen; recommended: Not needed)',
     'Voice · Text to speech: Not needed (recommended)',
-    'Thinking · Conversation model: A model on your own computer or server (chosen; recommended: Google Gemini)',
+    'Thinking · Conversation model: A model on your own computer (chosen; recommended: Google Gemini)',
     'Remembering · Memory: Built-in memory (recommended)',
     'Remembering · Finding related notes: Not needed (recommended)',
     'Storing · Storage: This machine (recommended)',

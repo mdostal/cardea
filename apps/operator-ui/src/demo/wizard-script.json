@@ -135,16 +135,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
+       "of": 2
       }
      },
      {
@@ -152,8 +143,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 3
+       "step": 2,
+       "of": 2
       }
      },
      {
@@ -356,7 +347,7 @@
     ],
     "progress": {
      "index": 0,
-     "total": 39
+     "total": 38
     },
     "problems": [
      {
@@ -484,16 +475,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
+       "of": 2
       }
      },
      {
@@ -501,8 +483,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 3
+       "step": 2,
+       "of": 2
       }
      },
      {
@@ -705,7 +687,7 @@
     ],
     "progress": {
      "index": 1,
-     "total": 39
+     "total": 38
     },
     "problems": [
      {
@@ -809,16 +791,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
+       "of": 2
       }
      },
      {
@@ -826,8 +799,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 3
+       "step": 2,
+       "of": 2
       }
      },
      {
@@ -1030,7 +1003,7 @@
     ],
     "progress": {
      "index": 2,
-     "total": 39
+     "total": 38
     },
     "problems": [
      {
@@ -1145,16 +1118,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
+       "of": 2
       }
      },
      {
@@ -1162,8 +1126,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 3
+       "step": 2,
+       "of": 2
       }
      },
      {
@@ -1366,7 +1330,7 @@
     ],
     "progress": {
      "index": 2,
-     "total": 39
+     "total": 38
     },
     "problems": [
      {
@@ -1468,16 +1432,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
+       "of": 2
       }
      },
      {
@@ -1485,8 +1440,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 3
+       "step": 2,
+       "of": 2
       }
      },
      {
@@ -1689,7 +1644,7 @@
     ],
     "progress": {
      "index": 3,
-     "total": 39
+     "total": 38
     },
     "problems": [
      {
@@ -1720,12 +1675,12 @@
      "section": {
       "title": "The AI model",
       "step": 1,
-      "of": 3
+      "of": 2
      },
      "choiceIndex": 0,
      "id": "choice.model",
      "title": "The AI model",
-     "help": "The model is the AI your assistants think and talk with. Without one they cannot talk.\nYou can use one from a company such as Google, which needs a key and costs a little per talk.\nOr run one on your own computer.",
+     "help": "The model is the AI your assistants think and talk with. Without one they cannot talk.\nCardea itself runs on this computer either way; this is only about which AI it uses to think.\nThe next page lists the models with what each typically costs.",
      "fields": [
       {
        "name": "model.skip",
@@ -1788,16 +1743,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
+       "of": 2
       }
      },
      {
@@ -1805,8 +1751,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 3
+       "step": 2,
+       "of": 2
       }
      },
      {
@@ -2009,7 +1955,7 @@
     ],
     "progress": {
      "index": 5,
-     "total": 39
+     "total": 38
     },
     "problems": [
      {
@@ -2040,33 +1986,56 @@
      "section": {
       "title": "The AI model",
       "step": 2,
-      "of": 3
+      "of": 2
      },
      "choiceIndex": 0,
-     "id": "where.models",
-     "title": "Where the model runs",
-     "help": "Online is quick to set up and needs a key. On your own computer nothing is sent out, but the computer must be fast enough.\nAfter setup, Cardea tests the speed and tells you if it is too slow for calls.",
+     "id": "adapters.llm",
+     "title": "Choose the conversation model",
+     "help": "Cardea itself runs on this computer either way; this is only about which AI it uses to think.\nThe AI your assistant thinks and talks with. Without one it cannot hold a conversation.\nNot sure? Google Gemini is recommended: Gemini Flash is fast and has the lowest cost per call of the hosted models.",
      "fields": [
       {
-       "name": "where.models",
-       "label": "Where the model runs",
+       "name": "adapters.llm",
+       "label": "Conversation model",
        "kind": "choice",
        "required": true,
        "choices": [
-        "hosted",
-        "local"
+        "llm.google",
+        "llm.openai",
+        "llm.anthropic",
+        "llm.openai-compatible",
+        "none"
        ],
-       "default": "hosted",
+       "default": "none",
+       "suggested": "llm.google",
        "options": [
         {
-         "value": "hosted",
-         "label": "Online, from an AI company (recommended)",
-         "about": "Fast enough for calls. You need a key from the company. Each call costs a little."
+         "value": "llm.google",
+         "label": "Google Gemini (recommended)",
+         "about": "A model hosted by Google. You need a key from Google AI Studio; setup asks for it.",
+         "note": "Cost: about $4.51 for 100 conversations, at typical prices as of December 2026. Speed: fast."
         },
         {
-         "value": "local",
-         "label": "On your own computer or server",
-         "about": "For example Ollama. Nothing per call, but a slow computer makes callers wait."
+         "value": "llm.openai",
+         "label": "OpenAI (the models behind ChatGPT)",
+         "about": "A model hosted by OpenAI. You need an OpenAI key; setup asks for it.",
+         "note": "Cost: about $5.81 for 100 conversations, at typical prices as of December 2026. Speed: fast."
+        },
+        {
+         "value": "llm.anthropic",
+         "label": "Anthropic Claude",
+         "about": "A model hosted by Anthropic. You need an Anthropic key; setup asks for it.",
+         "note": "Cost: about $37.52 for 100 conversations, at typical prices as of December 2026. Speed: fast with the smallest model."
+        },
+        {
+         "value": "llm.openai-compatible",
+         "label": "A model on your own computer",
+         "about": "For people who already run one, for example with Ollama. Nothing leaves your machines, but a slow computer makes callers wait.",
+         "note": "Cost: nothing per call on your own server. Speed: depends on its hardware; a slow one makes callers wait."
+        },
+        {
+         "value": "none",
+         "label": "None",
+         "about": "Leave it out. You can add one later in settings."
         }
        ]
       }
@@ -2120,16 +2089,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
+       "of": 2
       }
      },
      {
@@ -2137,8 +2097,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 3
+       "step": 2,
+       "of": 2
       }
      },
      {
@@ -2341,363 +2301,7 @@
     ],
     "progress": {
      "index": 6,
-     "total": 39
-    },
-    "problems": [
-     {
-      "field": "where.models",
-      "message": "where.models has no answer (Where the model runs)."
-     }
-    ],
-    "protected_values": [],
-    "review": [],
-    "review_sections": []
-   }
-  },
-  {
-   "answers": {
-    "assistant.1.name": "Nora",
-    "assistant.1.manner": "plain",
-    "assistant.1.slug": "",
-    "assistant.1.more": false,
-    "roles": "external-receptionist",
-    "brand": "Example Studio",
-    "blurb": "",
-    "slug": "example-studio",
-    "role.external-receptionist.knowledge": "public",
-    "model.skip": false,
-    "where.models": "hosted"
-   },
-   "reply": {
-    "next": {
-     "section": {
-      "title": "The AI model",
-      "step": 3,
-      "of": 3
-     },
-     "choiceIndex": 0,
-     "id": "adapters.llm",
-     "title": "Choose the conversation model",
-     "help": "The AI your assistant thinks and talks with. Without one it cannot hold a conversation.\nNot sure? Google Gemini is recommended: Gemini Flash is fast and has the lowest cost per call of the hosted models.",
-     "fields": [
-      {
-       "name": "adapters.llm",
-       "label": "Conversation model",
-       "kind": "choice",
-       "required": true,
-       "choices": [
-        "llm.openai",
-        "llm.anthropic",
-        "llm.google",
-        "llm.openai-compatible",
-        "none"
-       ],
-       "default": "none",
-       "suggested": "llm.google",
-       "options": [
-        {
-         "value": "llm.openai",
-         "label": "OpenAI (the models behind ChatGPT)",
-         "about": "A model hosted by OpenAI. You need an OpenAI key; setup asks for it.",
-         "note": "Cost: low per call with the mini model. Speed: fast."
-        },
-        {
-         "value": "llm.anthropic",
-         "label": "Anthropic Claude",
-         "about": "A model hosted by Anthropic. You need an Anthropic key; setup asks for it.",
-         "note": "Cost: higher per call. Speed: fast with the smallest model."
-        },
-        {
-         "value": "llm.google",
-         "label": "Google Gemini (recommended)",
-         "about": "A model hosted by Google. You need a key from Google AI Studio; setup asks for it.",
-         "note": "Cost: lowest per call of the hosted models. Speed: fast."
-        },
-        {
-         "value": "llm.openai-compatible",
-         "label": "A model on your own computer or server",
-         "about": "For example Ollama. Nothing leaves your machines, but a slow computer makes callers wait.",
-         "note": "Cost: nothing per call on your own server. Speed: depends on its hardware; a slow one makes callers wait."
-        },
-        {
-         "value": "none",
-         "label": "None",
-         "about": "Leave it out. You can add one later in settings."
-        }
-       ]
-      }
-     ]
-    },
-    "steps": [
-     {
-      "id": "assistant.1",
-      "title": "Who answers?",
-      "section": {
-       "title": "Assistants and roles",
-       "step": 1,
-       "of": 4
-      }
-     },
-     {
-      "id": "roles",
-      "title": "What should they do?",
-      "section": {
-       "title": "Assistants and roles",
-       "step": 2,
-       "of": 4
-      }
-     },
-     {
-      "id": "identity",
-      "title": "Who do they answer for?",
-      "section": {
-       "title": "Assistants and roles",
-       "step": 3,
-       "of": 4
-      }
-     },
-     {
-      "id": "knowledge",
-      "title": "What may each one know?",
-      "section": {
-       "title": "Assistants and roles",
-       "step": 4,
-       "of": 4
-      }
-     },
-     {
-      "id": "who_does_what",
-      "title": "Who does what?"
-     },
-     {
-      "id": "choice.model",
-      "title": "The AI model",
-      "skipField": "model.skip",
-      "section": {
-       "title": "The AI model",
-       "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 3
-      }
-     },
-     {
-      "id": "adapters.llm",
-      "title": "Choose the conversation model",
-      "section": {
-       "title": "The AI model",
-       "step": 3,
-       "of": 3
-      }
-     },
-     {
-      "id": "talk_first",
-      "title": "Talk to it first?"
-     },
-     {
-      "id": "choice.phone",
-      "title": "Phone",
-      "skipField": "phone.skip",
-      "section": {
-       "title": "Phone",
-       "step": 1,
-       "of": 3
-      }
-     },
-     {
-      "id": "reach",
-      "title": "How do people reach it?",
-      "section": {
-       "title": "Phone",
-       "step": 2,
-       "of": 3
-      }
-     },
-     {
-      "id": "adapters.channel",
-      "title": "Choose the phone line"
-     },
-     {
-      "id": "adapters.numbers",
-      "title": "Choose the phone number provider"
-     },
-     {
-      "id": "adapters.voice_runtime",
-      "title": "Choose the voice service",
-      "section": {
-       "title": "Phone",
-       "step": 3,
-       "of": 3
-      }
-     },
-     {
-      "id": "choice.where",
-      "title": "Where it runs",
-      "skipField": "where.skip",
-      "section": {
-       "title": "Where it runs",
-       "step": 1,
-       "of": 5
-      }
-     },
-     {
-      "id": "where.place",
-      "title": "Where Cardea runs",
-      "section": {
-       "title": "Where it runs",
-       "step": 2,
-       "of": 5
-      }
-     },
-     {
-      "id": "where.start_at_boot",
-      "title": "Start when the computer turns on",
-      "section": {
-       "title": "Where it runs",
-       "step": 3,
-       "of": 5
-      }
-     },
-     {
-      "id": "operator_address.provider",
-      "title": "See Cardea on your phone",
-      "section": {
-       "title": "Where it runs",
-       "step": 4,
-       "of": 5
-      }
-     },
-     {
-      "id": "adapters.memory",
-      "title": "Choose the memory",
-      "section": {
-       "title": "Where it runs",
-       "step": 5,
-       "of": 5
-      }
-     },
-     {
-      "id": "choice.integrations",
-      "title": "Calendar and other tools",
-      "skipField": "integrations.skip",
-      "section": {
-       "title": "Calendar and other tools",
-       "step": 1,
-       "of": 2
-      }
-     },
-     {
-      "id": "integrations_connect",
-      "title": "What do you want to connect?",
-      "section": {
-       "title": "Calendar and other tools",
-       "step": 2,
-       "of": 2
-      }
-     },
-     {
-      "id": "choice.character",
-      "title": "Character",
-      "skipField": "character.skip",
-      "section": {
-       "title": "Character",
-       "step": 1,
-       "of": 2
-      }
-     },
-     {
-      "id": "adapters.character",
-      "title": "Choose the character"
-     },
-     {
-      "id": "character",
-      "title": "Choose a character",
-      "section": {
-       "title": "Character",
-       "step": 2,
-       "of": 2
-      }
-     },
-     {
-      "id": "type",
-      "title": "How much may it do on calls?"
-     },
-     {
-      "id": "room_sound",
-      "title": "Sound in the background"
-     },
-     {
-      "id": "choice.stack",
-      "title": "How it is built",
-      "skipField": "stack.recommended",
-      "section": {
-       "title": "How it is built",
-       "step": 1,
-       "of": 1
-      }
-     },
-     {
-      "id": "adapters.stt",
-      "title": "Choose the speech to text"
-     },
-     {
-      "id": "adapters.tts",
-      "title": "Choose the text to speech"
-     },
-     {
-      "id": "adapters.embeddings",
-      "title": "Choose the finding related notes"
-     },
-     {
-      "id": "storage_destination",
-      "title": "Where your data is kept"
-     },
-     {
-      "id": "screening",
-      "title": "Who gets put through to you?"
-     },
-     {
-      "id": "forward_target",
-      "title": "Which number should ring?"
-     },
-     {
-      "id": "sound",
-      "title": "How should Example Studio sound?"
-     },
-     {
-      "id": "context_asks_now",
-      "title": "Asking for more details"
-     },
-     {
-      "id": "recording",
-      "title": "Call recording"
-     },
-     {
-      "id": "review",
-      "title": "Check your answers"
-     },
-     {
-      "id": "apply",
-      "title": "Make it"
-     },
-     {
-      "id": "verify",
-      "title": "Check that it works"
-     }
-    ],
-    "unavailable": [
-     "email"
-    ],
-    "progress": {
-     "index": 7,
-     "total": 39
+     "total": 38
     },
     "problems": [
      {
@@ -2722,14 +2326,13 @@
     "slug": "example-studio",
     "role.external-receptionist.knowledge": "public",
     "model.skip": false,
-    "where.models": "hosted",
     "adapters.llm": "llm.google"
    },
    "reply": {
     "next": {
      "id": "talk_first",
      "title": "Talk to it first?",
-     "help": "You can make it now and have a test talk. The phone, the calendar and the rest can wait.\nOr set those up first. You can skip any part.",
+     "help": "You can make it now and have a test talk. Right after it, on the next page, you connect your phone and your calendar.\nOr set those up first. You can skip any part.",
      "fields": [
       {
        "name": "talk.first",
@@ -2793,16 +2396,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 4
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 4
+       "of": 3
       }
      },
      {
@@ -2810,8 +2404,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 4
+       "step": 2,
+       "of": 3
       }
      },
      {
@@ -2823,8 +2417,8 @@
       "title": "Google API key",
       "section": {
        "title": "The AI model",
-       "step": 4,
-       "of": 4
+       "step": 3,
+       "of": 3
       }
      },
      {
@@ -3026,8 +2620,8 @@
      "email"
     ],
     "progress": {
-     "index": 10,
-     "total": 41
+     "index": 9,
+     "total": 40
     },
     "problems": [
      {
@@ -3059,7 +2653,6 @@
     "slug": "example-studio",
     "role.external-receptionist.knowledge": "public",
     "model.skip": false,
-    "where.models": "hosted",
     "adapters.llm": "llm.google",
     "talk.first": true
    },
@@ -3138,16 +2731,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 4
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 4
+       "of": 3
       }
      },
      {
@@ -3155,8 +2739,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 4
+       "step": 2,
+       "of": 3
       }
      },
      {
@@ -3168,8 +2752,8 @@
       "title": "Google API key",
       "section": {
        "title": "The AI model",
-       "step": 4,
-       "of": 4
+       "step": 3,
+       "of": 3
       }
      },
      {
@@ -3262,8 +2846,8 @@
      "email"
     ],
     "progress": {
-     "index": 26,
-     "total": 30
+     "index": 25,
+     "total": 29
     },
     "problems": [
      {
@@ -3299,7 +2883,6 @@
     "slug": "example-studio",
     "role.external-receptionist.knowledge": "public",
     "model.skip": false,
-    "where.models": "hosted",
     "adapters.llm": "llm.google",
     "talk.first": true,
     "recording.audio_default": true,
@@ -3355,16 +2938,7 @@
       "section": {
        "title": "The AI model",
        "step": 1,
-       "of": 4
-      }
-     },
-     {
-      "id": "where.models",
-      "title": "Where the model runs",
-      "section": {
-       "title": "The AI model",
-       "step": 2,
-       "of": 4
+       "of": 3
       }
      },
      {
@@ -3372,8 +2946,8 @@
       "title": "Choose the conversation model",
       "section": {
        "title": "The AI model",
-       "step": 3,
-       "of": 4
+       "step": 2,
+       "of": 3
       }
      },
      {
@@ -3385,8 +2959,8 @@
       "title": "Google API key",
       "section": {
        "title": "The AI model",
-       "step": 4,
-       "of": 4
+       "step": 3,
+       "of": 3
       }
      },
      {
@@ -3479,8 +3053,8 @@
      "email"
     ],
     "progress": {
-     "index": 30,
-     "total": 30
+     "index": 29,
+     "total": 29
     },
     "problems": [],
     "protected_values": [
@@ -3504,8 +3078,8 @@
      "Short name: example-studio",
      "Front desk may use: Public information",
      "The AI model",
-     "Where the model runs: online, at Google",
      "Conversation model: Google Gemini",
+     "Where the model runs: online, at Google",
      "Phone",
      "Skipped for now. To set it up later, in the terminal: cardea settings wizard example-studio numbers",
      "Where it runs",
@@ -3549,8 +3123,8 @@
      {
       "title": "The AI model",
       "lines": [
-       "Where the model runs: online, at Google",
-       "Conversation model: Google Gemini"
+       "Conversation model: Google Gemini",
+       "Where the model runs: online, at Google"
       ]
      },
      {

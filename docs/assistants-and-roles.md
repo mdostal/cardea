@@ -56,7 +56,7 @@ So one assistant on two roles sounds the same and shows the same name on both. T
 3. **Who do they answer for?** Your business or personal name, and the short name used in commands and files.
 4. **What may each one know?** Tick boxes for each role. A role for people outside is offered public information only. With nothing ticked, a role knows only what you write for that role.
 5. **Who does what?** One row for each role and one tick for each assistant. Several assistants may do one role; one of them is marked as the usual one. With one assistant there is nothing to choose, so the page is not shown.
-6. **The AI model**, then **Talk to it first?** Say yes to make everything now and have a test talk. The phone, the calendar and the rest keep their defaults and are listed on the last page with the command that sets each one up. Recording is still asked, because it has no default.
+6. **The AI model**, then **Talk to it first?** Say yes to make everything now and have a test talk. Right after it, on the next page, you connect your phone and your calendar; the rest keep their defaults and are listed on the last page with the command that sets each one up. Recording is still asked, because it has no default.
 7. Phone, where it runs, calendar and other tools, and character. Each can be skipped.
 
 ### Several roles in one run
