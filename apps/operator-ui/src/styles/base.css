@@ -3001,6 +3001,11 @@ h1 + .btn,
   margin-bottom: 0;
 }
 
+/* a booking with nothing left to do (started, cancelled) leaves no empty action row */
+.booking-fields ~ .meeting-actions:empty {
+  display: none;
+}
+
 /* the New meeting button keeps its distance from the first booking's rule */
 .bookings-new {
   margin-bottom: var(--space-4);

@@ -279,31 +279,31 @@ export function BookingsSection({ slug }: { slug: string }) {
               ) : null}
               <div className="booking-fields">
                 <UntrustedCard mark="Shown as text, from the guest">
-                {CALLER_FIELDS.map(([field, label]) => {
-                  const value = untrustedAt(list.untrusted, `${at}.${field}`);
-                  return value ? (
-                    <UntrustedText
-                      key={field}
-                      text={value.text}
-                      source="party"
-                      truncated={value.truncated}
-                      label={label}
-                    />
-                  ) : null;
-                })}
-                {guestFieldsOf(booking, at).map(([path, part]) => {
-                  const value = untrustedAt(list.untrusted, path);
-                  return value ? (
-                    <UntrustedText
-                      key={path}
-                      text={value.text}
-                      source="party"
-                      truncated={value.truncated}
-                      label={`Guest ${part}`}
-                    />
-                  ) : null;
-                })}
-              </UntrustedCard>
+                  {CALLER_FIELDS.map(([field, label]) => {
+                    const value = untrustedAt(list.untrusted, `${at}.${field}`);
+                    return value ? (
+                      <UntrustedText
+                        key={field}
+                        text={value.text}
+                        source="party"
+                        truncated={value.truncated}
+                        label={label}
+                      />
+                    ) : null;
+                  })}
+                  {guestFieldsOf(booking, at).map(([path, part]) => {
+                    const value = untrustedAt(list.untrusted, path);
+                    return value ? (
+                      <UntrustedText
+                        key={path}
+                        text={value.text}
+                        source="party"
+                        truncated={value.truncated}
+                        label={`Guest ${part}`}
+                      />
+                    ) : null;
+                  })}
+                </UntrustedCard>
               </div>
               {booking.invites_go_out !== undefined && !cancelled ? (
                 <p className="small muted" data-invites={booking.invites_go_out ? 'yes' : 'no'}>
