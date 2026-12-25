@@ -8,8 +8,11 @@ import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/recor
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
+import { createScreenNoteStore } from '../../screen/notes.js';
+import { openReceptionistFile } from '../../store/receptionist-store.js';
+import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
-import { maySeeSensitive, type Operation, type StoredCall } from '../types.js';
+import { maySeeSensitive, type Operation, type OperationContext, type StoredCall } from '../types.js';
 import { slugField } from './fields.js';
 import { callerText, limitField, recordIdField, summaryText } from './records.js';
 
@@ -296,12 +299,48 @@ const notesOutput = z.strictObject({
       }),
     )
     .optional(),
+  /**
+   * The operator's own notes from the meeting's call screen (s24-own-notes), the oldest first, beside the notes
+   * by topic; absent for a call that was not in a meeting or a meeting without any. They go with the transcript.
+   */
+  own_notes: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        text: untrusted(z.string(), { source: 'operator' }),
+        pinned: z.boolean(),
+        created_at: z.string(),
+        edited_at: z.string().nullable(),
+      }),
+    )
+    .optional(),
 });
+
+/** The own notes of the meeting a call was held in, for the call record. */
+async function ownNotesOf(ctx: OperationContext, slug: Slug, call: StoredCall | undefined) {
+  if (!call?.meetingId) return {};
+  const file = await openReceptionistFile(ctx.home, slug);
+  try {
+    const notes = await createScreenNoteStore(file.store).list(call.meetingId);
+    if (notes.length === 0) return {};
+    return {
+      own_notes: notes.map((note) => ({
+        id: note.id,
+        text: note.text,
+        pinned: note.pinned,
+        created_at: note.createdAt,
+        edited_at: note.editedAt,
+      })),
+    };
+  } finally {
+    await file.close();
+  }
+}
 
 export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutput> = {
   name: 'calls.notes',
   description:
-    'Notes of a recorded call by topic, with action items, who owns each, and the words of every request and complaint. Requires read_sensitive.',
+    "Notes of a recorded call by topic, with action items, who owns each, the words of every request and complaint, and the operator's own notes from the meeting's call screen. Requires read_sensitive.",
   input: notesInput,
   output: notesOutput,
   slugArg: 'slug',
@@ -318,13 +357,17 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
     }
     const records = await ctx.services.callRecords(ctx.home, slug);
     const row = await records.notes?.(id);
+    const call = (await records.getCall(id))?.call;
     if (!row) {
-      if (!(await records.getCall(id))) throw new OperationError('No such call for this receptionist.');
-      return { state: 'unavailable' };
+      if (!call) throw new OperationError('No such call for this receptionist.');
+      return { state: 'unavailable', ...(await ownNotesOf(ctx, slug, call)) };
     }
-    if (row.state !== 'written' || !row.result) return { state: row.state === 'written' ? 'failed' : row.state };
+    const own = await ownNotesOf(ctx, slug, call);
+    if (row.state !== 'written' || !row.result)
+      return { state: row.state === 'written' ? 'failed' : row.state, ...own };
     const notes = JSON.parse(row.result) as CallNotes;
     return {
+      ...own,
       state: 'written',
       topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
       actions: notes.actions.map((a) => ({
