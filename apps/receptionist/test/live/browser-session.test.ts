@@ -270,7 +270,6 @@ describe('a browser signed in with a pairing code', () => {
       // The rehearsal and the setup page lines (PANT-3292) are on the CLI, API and MCP; no screen shows them yet.
       'intake.rehearse',
       'intake.remove',
-      'intake.show',
       'intake.ways',
       'knowledge.add',
       'knowledge.approve',
