@@ -1,8 +1,11 @@
 id: s23-private-index
 epic: cardea-s23-improve-for-others
 title: "The install's private index and layer 3 of the checker: no lesson holds a word, run or number from its own data; fail-closed"
-status: in_progress
+status: done
 ticket: PANT-3496
+proof:
+- apps/receptionist/test/share/private-index.test.ts
+- apps/receptionist/test/share/install-index.test.ts
 complexity: medium
 methodology: bdd
 depends_on: [s23-lesson-format]

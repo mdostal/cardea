@@ -9,11 +9,7 @@
 import { type Dirent, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { libraryRoot } from '../character/library.js';
-import {
-  INSTALL_DIR,
-  INSTALL_MEMORY_APPLICATION_ID,
-  INSTALL_MEMORY_DB,
-} from '../store/install-memory-store.js';
+import { INSTALL_DIR, INSTALL_MEMORY_APPLICATION_ID, INSTALL_MEMORY_DB } from '../store/install-memory-store.js';
 import { RECEPTIONIST_APPLICATION_ID, RECEPTIONIST_DB } from '../store/receptionist-store.js';
 import { containedReceptionistDir, type HomePath, parseSlug } from '../store/slug.js';
 import { openStoreForReading, type Store } from '../store/sqlite.js';

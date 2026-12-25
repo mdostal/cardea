@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openBookingStore } from '../../src/booking/store.js';
 import { libraryRoot } from '../../src/character/library.js';
+import { buildInstallIndex } from '../../src/share/install-index.js';
 import { LESSON_FORMAT } from '../../src/share/lesson.js';
 import { checkShareFile, checkShareLesson, type Refusal } from '../../src/share/lesson-check.js';
-import { buildInstallIndex } from '../../src/share/install-index.js';
 import type { PrivateIndexResult } from '../../src/share/private-index.js';
 import { loadScanRules } from '../../src/share/rule-table.js';
-import type { Store } from '../../src/store/sqlite.js';
 import type { HomePath, Slug } from '../../src/store/slug.js';
+import type { Store } from '../../src/store/sqlite.js';
 import { callWithMessage, type Fixture, facts, homeWith, message, seed } from '../calls-store/fixtures.js';
 import { makeHome, receptionistDbPath } from '../store/fixtures.js';
 import { QUESTION_PATTERN, RULE_WORDING, STYLE_NOTE } from './fixtures.js';
@@ -253,7 +253,10 @@ describe('fail-closed and read-only (S23.14)', () => {
     await store.run('update profile set brand = ?', ['Quillfeather Roofing']);
     const index = await buildInstallIndex(f.home);
     expect(index.ok).toBe(true);
-    const result = checkShareLesson({ ...STYLE_NOTE, text: 'Say quillfeather first.' }, { scanRules, privateIndex: index });
+    const result = checkShareLesson(
+      { ...STYLE_NOTE, text: 'Say quillfeather first.' },
+      { scanRules, privateIndex: index },
+    );
     expect(result.ok).toBe(false);
   });
 

@@ -136,7 +136,7 @@ export function checkLesson(value: unknown, ctx: CheckContext): LessonResult {
 export function checkLessonFile(value: unknown, ctx: CheckContext): LessonFileResult {
   const parsed = parseLessonFile(value);
   if (!parsed.ok) return parsed;
-  const refused = parsed.file.lessons.flatMap((lesson, index) =>
+  const refused: Refusal[] = parsed.file.lessons.flatMap((lesson, index) =>
     checkParsed(lesson, ctx).map((r) => ({ lesson: index, ...r })),
   );
   if (ctx.privateIndex?.ok) {
