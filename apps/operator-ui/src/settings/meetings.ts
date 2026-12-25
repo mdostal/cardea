@@ -42,6 +42,10 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.companion.ask_about': 'own_line|word_for_word',
   'meetings.companion.sit_in': 'switched_on|every_attended',
   'meetings.companion.private_note': 'full_note|link_only',
+  'meetings.companion.notes_per_call': '0-12',
+  'meetings.companion.note_gap_seconds': '30-600',
+  'meetings.companion.spend_cents': '5-200',
+  'meetings.companion.capture_feed': 'true|false',
 };
 
 /** True for a meeting setting that only a person at the terminal changes; a list of joiners is one too. */
