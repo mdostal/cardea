@@ -10,7 +10,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 
 - Install with one pasted line on a Mac, on Linux, or in Ubuntu on Windows. The rest happens in your browser.
 - Make an assistant in the browser: its name, its opening line, its voice and face, what it may talk about and what it may do.
-- Talk to it on the Talk page, by typing or by voice, before anybody else does. It needs no phone number and no calendar.
+- Talk to it on the Talk page, by typing or by voice, before anybody else does. You need no calendar or phone line for it.
 - Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
 - Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
 
