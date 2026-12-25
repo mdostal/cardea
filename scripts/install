@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-command install for an operator who is not a developer (PANT-2745, persona finding f04).
 #
-#   curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
+#   CARDEA_INSTALL_SOURCE="$PWD" bash scripts/install --browser
 #
 # It needs no Node, no git and no npm on the machine: it downloads Node 24 from nodejs.org (checked
 # against the release's SHASUMS256.txt) unless a Node 24.15 or newer is already there, downloads the

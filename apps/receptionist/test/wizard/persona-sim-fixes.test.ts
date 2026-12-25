@@ -26,7 +26,9 @@ describe('persona simulation fixes (S11.20)', () => {
     for (const name of ['Pantheon', 'Rolodex', 'Mnemosyne', 'Consus', 'Janus', 'Portunus', 'Heimdall']) {
       expect(install, name).not.toContain(name);
     }
-    expect(install).toContain('Open a terminal in the folder you cloned Cardea into');
+    expect(install).not.toMatch(/npm ci|git clone|Node 24/);
+    expect(install).toContain('--browser');
+    expect(section('Install from a clone')).toContain('Open a terminal in the folder you cloned Cardea into');
     expect(section('The original vision')).toContain('Rolodex');
   });
 

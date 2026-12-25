@@ -576,7 +576,7 @@ async function builtProgram() {
 }
 
 /**
- * S11.03 (s11-install-rehearsal): the fenced `sh` command block under `## Install in five minutes`
+ * S11.03 (s11-install-rehearsal): the fenced `sh` command block under `## Install from a clone`
  * in README.md must match the `# BEGIN-INSTALL-COMMANDS` ... `# END-INSTALL-COMMANDS` block in
  * `scripts/install-rehearsal` line for line.
  */
@@ -590,13 +590,13 @@ export function checkInstallRehearsalSync(root = defaultRoot) {
     return [];
   }
   const readme = readFileSync(readmePath, 'utf8');
-  const section = sectionText(readme, 'Install in five minutes');
+  const section = sectionText(readme, 'Install from a clone');
   if (section === undefined) {
-    return ['install-rehearsal sync: README.md: missing heading "Install in five minutes"'];
+    return ['install-rehearsal sync: README.md: missing heading "Install from a clone"'];
   }
   const fenceMatch = section.match(/```sh\n([\s\S]*?)```/);
   if (!fenceMatch) {
-    return ['install-rehearsal sync: README.md: missing ```sh block under "Install in five minutes"'];
+    return ['install-rehearsal sync: README.md: missing ```sh block under "Install from a clone"'];
   }
   const readmeBlock = fenceMatch[1].trim();
 
@@ -611,7 +611,7 @@ export function checkInstallRehearsalSync(root = defaultRoot) {
 
   if (readmeBlock !== scriptBlock) {
     return [
-      'install-rehearsal sync: README.md "Install in five minutes" block does not match scripts/install-rehearsal',
+      'install-rehearsal sync: README.md "Install from a clone" block does not match scripts/install-rehearsal',
     ];
   }
   return [];

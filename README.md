@@ -1,26 +1,23 @@
-# Cardea, the pre-booking receptionist god
+# Cardea
 
-Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
+Cardea is a receptionist you run yourself. It answers calls, joins meetings, forwards callers, books times and takes messages.
 
 ## Install in five minutes
 
-There are two ways in. If you have never used Node or git, use the one-line install; the second way is for developers.
-
-Want to see the set-up first? Each release carries a video of the browser set-up and a short one of the terminal, and `cardea demo` opens a demo in your browser with example data and scripted replies, no key needed. See [`docs/demo.md`](docs/demo.md).
-
-### One line, no developer tools
-
-You need a Mac or a Linux computer and an internet connection; on Windows, install WSL first (search the Microsoft Store for "Ubuntu") and use its window. Open the Terminal app (on a Mac: Applications, Utilities, Terminal), paste this line and press Enter:
+1. Sign in to GitHub, [download Cardea](https://github.com/mdostal/cardea/archive/refs/heads/dev.zip) and unzip it. Find the **cardea-dev** folder that contains **scripts**.
+2. Open a command window in that folder.
+   - **Mac** — In Finder, right-click the folder and choose **New Terminal at Folder** under **Services**.
+   - **Linux** — Right-click inside the folder and choose **Open in Terminal**.
+   - **Windows** — Install Ubuntu for Windows (WSL) from the Microsoft Store and finish its first setup. In File Explorer, open the folder, type `wsl` in the address bar and press Enter.
+3. Paste this line and press Enter. Cardea downloads what it needs. Installation buys nothing.
 
 ```text
-curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
+CARDEA_INSTALL_SOURCE="$PWD" bash scripts/install --browser
 ```
 
-It puts everything Cardea needs in a folder of its own, including Node, so there is nothing else to install first. It asks for no administrator password and buys nothing. The first time, it takes a few minutes. Then the setup wizard starts in the same window: it asks one question at a time and, where it needs a key or a phone number, says where to get it. When it is done, open a new Terminal window: there `cardea start` runs your receptionist and `cardea ui pair` lets you use it in your browser. To update later, paste the same line again; your receptionists and keys are kept.
+Keep the window open. Open the address it shows in your browser and enter the sign-in code. Choose [guided chat](docs/setup-chat.md) or follow the steps to create your receptionist.
 
-Rather set up in your browser? Paste the line with `--browser` at the end (`... | bash -s -- --browser`), or run `cardea setup browser` after an install with `--no-setup`. It prints an address and a sign-in code; open the address, type the code, and either [say what you want](docs/setup-chat.md) or go step by step. Where it needs a key, it shows the command to type in another Terminal window. The same one command works whether Cardea already runs in the background or not: when it does, `cardea setup browser` starts nothing and gives you the address and a code for it; when it does not, it starts Cardea in that window, so keep the window open while you use Cardea (Ctrl-C stops it, `cardea start` runs it again). Only a port held by another program stops it, with the reason.
-
-### From a clone (developers)
+## Install from a clone (developers)
 
 Prerequisites: **Node 24.15 or newer** and **git**.
 

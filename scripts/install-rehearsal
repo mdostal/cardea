@@ -2,12 +2,12 @@
 # Clean-machine install rehearsal (S11.01, PANT-2697):
 # Clones HEAD into a clean environment (a fresh container user with only Node 24 and git when a
 # container engine is available, or an isolated local user home under TMPDIR otherwise), runs the
-# exact commands from the README "Install in five minutes" block, checks that `cardea --version`,
+# exact commands from the README "Install from a clone" block, checks that `cardea --version`,
 # `cardea setup --answers answers.example.yaml`, `cardea doctor`, and a console conversation work,
 # and prints seconds per step.
 #
 # Keep the commands between BEGIN-INSTALL-COMMANDS and END-INSTALL-COMMANDS identical to the
-# fenced `sh` block under `## Install in five minutes` in README.md; `scripts/docs-check.mjs`
+# fenced `sh` block under `## Install from a clone` in README.md; `scripts/docs-check.mjs`
 # enforces that they match.
 set -euo pipefail
 
@@ -58,7 +58,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# ---- the exact README "Install in five minutes" commands (checked by scripts/docs-check.mjs) --
+# ---- the exact README "Install from a clone" commands (checked by scripts/docs-check.mjs) --
 read -r -d '' INSTALL_COMMANDS <<'REHEARSAL_EOF' || true
 # BEGIN-INSTALL-COMMANDS
 npm ci --ignore-scripts && npm run build

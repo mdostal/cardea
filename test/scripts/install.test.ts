@@ -74,7 +74,7 @@ describe('scripts/install', () => {
   });
 
   it('is the line the README gives operators who are not developers', () => {
-    const line = 'curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash';
+    const line = 'CARDEA_INSTALL_SOURCE="$PWD" bash scripts/install --browser';
     expect(readFileSync(readme, 'utf8')).toContain(line);
     expect(readFileSync(script, 'utf8')).toContain(line);
   });

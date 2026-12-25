@@ -1,6 +1,6 @@
 // S11.01, S11.02, S11.03 (PANT-2697): scripted install rehearsal e2e test.
 // Runs the built `cardea` CLI against a fresh home outside the repository using the same
-// commands as README.md "Install in five minutes" and verifies docs-check sync.
+// commands as README.md "Install from a clone" and verifies docs-check sync.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -67,14 +67,14 @@ describe('install rehearsal (S11.01, S11.02, S11.03)', () => {
     expect(talkOut).not.toContain('message taken');
   });
 
-  it('keeps README "Install in five minutes" in lockstep with scripts/install-rehearsal', () => {
+  it('keeps README "Install from a clone" in lockstep with scripts/install-rehearsal', () => {
     expect(checkInstallRehearsalSync(repoRoot)).toEqual([]);
 
     const driftRoot = makeTempDir('cardea-rehearsal-drift-');
     mkdirSync(join(driftRoot, 'scripts'), { recursive: true });
     writeFileSync(
       join(driftRoot, 'README.md'),
-      '# Cardea\n\n## Install in five minutes\n\n```sh\ncardea --version\n```\n',
+      '# Cardea\n\n## Install from a clone\n\n```sh\ncardea --version\n```\n',
     );
     writeFileSync(
       join(driftRoot, 'scripts/install-rehearsal'),
