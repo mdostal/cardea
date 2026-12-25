@@ -190,7 +190,11 @@ const onlyKind = (rule: PolicyRule, kind: RequestKind) => {
 };
 
 /** The policy with the operator threshold for `kind` set to `from`: the kind's own rule if it has one, else a new one at the end. */
-function withThreshold(policy: ValuePolicy, kind: RequestKind, from: number): { policy: ValuePolicy; ruleId: string } | null {
+function withThreshold(
+  policy: ValuePolicy,
+  kind: RequestKind,
+  from: number,
+): { policy: ValuePolicy; ruleId: string } | null {
   const rules = [...policy.rules];
   const index = rules.findIndex((r) => onlyKind(r, kind));
   if (index >= 0) {
@@ -218,7 +222,9 @@ export function proposeFromMarks(policy: ValuePolicy, marks: readonly FeedbackMa
   const changes: FeedbackChange[] = [];
   for (const kind of REQUEST_KINDS) {
     const ofKind = marks.filter((m) => m.kind === kind);
-    const missed = ofKind.filter((m) => m.worthIt && m.outcome === 'assistant' && outcomeNow(policy, m) === 'assistant');
+    const missed = ofKind.filter(
+      (m) => m.worthIt && m.outcome === 'assistant' && outcomeNow(policy, m) === 'assistant',
+    );
     const wasted = ofKind.filter((m) => !m.worthIt && m.outcome === 'operator' && outcomeNow(policy, m) === 'operator');
     const lower = missed.length >= FEEDBACK_MIN;
     const raise = wasted.length >= FEEDBACK_MIN;
@@ -231,7 +237,13 @@ export function proposeFromMarks(policy: ValuePolicy, marks: readonly FeedbackMa
     const lands = group.every((m) => (outcomeNow(next.policy, m) === 'operator') === lower);
     if (!lands) continue;
     proposed = next.policy;
-    changes.push({ kind, direction: lower ? 'lower' : 'raise', operatorFrom: from, marks: group.length, ruleId: next.ruleId });
+    changes.push({
+      kind,
+      direction: lower ? 'lower' : 'raise',
+      operatorFrom: from,
+      marks: group.length,
+      ruleId: next.ruleId,
+    });
   }
   if (changes.length === 0) return null;
   return { changes, policy: valuePolicySchema.parse(proposed) };

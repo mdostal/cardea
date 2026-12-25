@@ -2,6 +2,11 @@
 // PANT-3402). Operator only: it reads `value.ratings.list`, a read_sensitive operation. Fact notes, bands
 // and red flags are fixed words from code; where a fact was found, a guest's claims and a thread's id came
 // from outside and are shown only through `UntrustedText`, never as HTML.
+//
+// "Worth it?" (s21-value-feedback, PANT-3407): after the call the operator marks the item yes or no with
+// `value.feedback.mark`. When three marks of one kind point the same way, the operation proposes a value
+// policy change as a pending approval with its replay count; the card says so, and nothing changes until a
+// person approves it on the Approvals screen or at the terminal.
 import { useCallback, useEffect, useState } from 'react';
 import { type Untrusted, untrustedAt, type ValueBand, type ValueRatingRow } from '../api/operations';
 import { useServices } from '../app/services';
@@ -66,7 +71,71 @@ export function useValueRatings(slug: string | null, item: 'booking' | 'thread',
   return ratings;
 }
 
-export function ValueReasons({ rated, untrusted }: { rated: RatedItem; untrusted: Untrusted }) {
+type Marked = { tone: Tone; text: string };
+
+/** The Yes and No buttons, and what became of the last mark. */
+function WorthIt({ slug, rated, untrusted }: { slug: string; rated: RatedItem; untrusted: Untrusted }) {
+  const { client } = useServices();
+  const [busy, setBusy] = useState(false);
+  const [marked, setMarked] = useState<Marked | null>(null);
+  const { rating, at } = rated;
+  const id = untrustedAt(untrusted, `${at}.id`)?.text ?? rating.id;
+  const mark = async (worth_it: boolean) => {
+    if (!id) return;
+    setBusy(true);
+    try {
+      const result = await client.call('value.feedback.mark', {
+        slug,
+        item: rating.item,
+        id,
+        worth_it,
+        ...(rating.item === 'thread' ? { connection: rating.connection } : {}),
+      });
+      if (result.kind !== 'done') return;
+      const { proposal } = result.data;
+      const said = worth_it ? 'Marked worth it.' : 'Marked not worth it.';
+      setMarked(
+        proposal
+          ? {
+              tone: 'info',
+              text: `${said} Your marks propose a value policy change (${proposal.replay_moved} past item${proposal.replay_moved === 1 ? '' : 's'} would move). It waits for your approval on the Approvals screen; nothing changes until then.`,
+            }
+          : { tone: 'ok', text: said },
+      );
+    } catch (error) {
+      setMarked({ tone: 'bad', text: error instanceof Error ? error.message : 'The mark was not saved.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <fieldset className="value-worth-it" data-value-worth-it>
+      <legend>Was the call worth it?</legend>
+      <button type="button" disabled={busy} onClick={() => void mark(true)}>
+        Yes
+      </button>{' '}
+      <button type="button" disabled={busy} onClick={() => void mark(false)}>
+        No
+      </button>
+      {marked ? (
+        <StatusLine still tone={marked.tone}>
+          {marked.text}
+        </StatusLine>
+      ) : null}
+    </fieldset>
+  );
+}
+
+export function ValueReasons({
+  rated,
+  untrusted,
+  slug = null,
+}: {
+  rated: RatedItem;
+  untrusted: Untrusted;
+  /** The receptionist, which turns on the worth-it mark; without it the panel only reads. */
+  slug?: string | null;
+}) {
   const { rating, at } = rated;
   return (
     <details className="value-reasons small" data-value-band={rating.band} data-value-score={rating.score}>
@@ -118,6 +187,7 @@ export function ValueReasons({ rated, untrusted }: { rated: RatedItem; untrusted
           })}
         </section>
       ) : null}
+      {slug ? <WorthIt slug={slug} rated={rated} untrusted={untrusted} /> : null}
     </details>
   );
 }

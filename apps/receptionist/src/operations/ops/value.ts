@@ -491,7 +491,11 @@ export const valueFeedbackMarkOperation: Operation<typeof markInput, typeof mark
     };
     // The proposal is install-wide, so only a caller with install authority makes one (D10, D58).
     if (ctx.receptionists !== undefined)
-      return { ...base, proposal: null, note: 'Marked. A token limited to some receptionists makes no policy proposal.' };
+      return {
+        ...base,
+        proposal: null,
+        note: 'Marked. A token limited to some receptionists makes no policy proposal.',
+      };
     const active = await readValuePolicy(ctx.home);
     const proposed = proposeFromMarks(active.policy, await listMarks(ctx.home));
     if (proposed === null) return { ...base, proposal: null, note: null };
