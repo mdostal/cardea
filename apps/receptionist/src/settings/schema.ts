@@ -1099,9 +1099,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     },
     companion: {
       ...(stored.companion?.announcement === undefined ? {} : { announcement: stored.companion.announcement }),
-      ...(stored.companion?.not_person_line === undefined
-        ? {}
-        : { not_person_line: stored.companion.not_person_line }),
+      ...(stored.companion?.not_person_line === undefined ? {} : { not_person_line: stored.companion.not_person_line }),
       room_voice: stored.companion?.room_voice ?? 'ask_first',
       ask_about: stored.companion?.ask_about ?? 'own_line',
       sit_in: stored.companion?.sit_in ?? 'switched_on',

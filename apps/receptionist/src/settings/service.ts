@@ -165,13 +165,13 @@ import {
   CHATTINESS,
   type ChannelEntry,
   type Chattiness,
-  COVER_AFTER_MINUTES,
-  COVER_MODES,
   COMPANION_ASK_ABOUT,
   COMPANION_LINE_MAX,
   COMPANION_ROOM_VOICE,
   COMPANION_SIT_IN,
   COMPANION_SLACK,
+  COVER_AFTER_MINUTES,
+  COVER_MODES,
   COVER_OPERATOR_NAME_MAX,
   COVER_OPERATOR_NAMES_MAX,
   COVER_SPOKEN_NAME_MAX,
@@ -809,10 +809,7 @@ const withCover = (document: SettingsDocument, change: Partial<MeetingSettings['
 };
 
 /** The internal assistant sitting in (s18-sit-in): one part changed, the rest kept; undefined drops it. */
-const withCompanion = (
-  document: SettingsDocument,
-  change: Partial<MeetingSettings['companion']>,
-): SettingsDocument => {
+const withCompanion = (document: SettingsDocument, change: Partial<MeetingSettings['companion']>): SettingsDocument => {
   const { companion, ...rest } = document.meetings ?? {};
   const next: Record<string, unknown> = { ...companion, ...change };
   for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];

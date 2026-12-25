@@ -1081,6 +1081,147 @@
     }
   },
   {
+    "name": "meetings.companion",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "companion": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "series": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "companion"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "companion": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "meeting",
+            "series",
+            "setting",
+            "default"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "companion",
+        "source",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.companion.status",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "companion": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "meeting",
+            "series",
+            "setting",
+            "default"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "companion",
+        "source"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.contacts.approve",
     "surfaces": {
       "cli": true,

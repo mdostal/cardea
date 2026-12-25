@@ -194,6 +194,11 @@ export const MEETING_ACTIONS = [
   'cover_reply_carry_on',
   'cover_say_late',
   'cover_say_wait',
+  // The internal assistant sitting in (s18-sit-in): one meeting's switch, or the rule for its series.
+  'companion_on',
+  'companion_off',
+  'companion_series_on',
+  'companion_series_off',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
