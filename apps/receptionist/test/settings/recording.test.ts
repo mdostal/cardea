@@ -243,6 +243,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Private notes (s18-private-notes) take the type of `meetings.companion.private_note`.
       join('meetings', 'companion', 'delivery.ts'),
       // The inside step (s18-notice) takes its limits' ranges and a role's `meetings.companion` limits.
+      // The internal role's own limits for private notes, `meetings.companion.role_*` (PANT-3493).
+      join('meetings', 'companion', 'notice-sources.ts'),
       join('meetings', 'companion', 'notice.ts'),
       // The internal assistant sitting in (s18) reads the receptionist's `meetings.companion.sit_in` default.
       join('meetings', 'companion', 'store.ts'),

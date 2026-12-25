@@ -202,6 +202,12 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.companion.spend_cents', '25', { companion: COMPANION }],
   ['meetings.companion.capture_feed', 'true', { companion: { ...COMPANION, capture_feed: true } }],
   ['meetings.companion.capture_feed', 'false', { companion: COMPANION }],
+  ['meetings.companion.role_max_notes', '2', { companion: { ...COMPANION, role_max_notes: 2 } }],
+  ['meetings.companion.role_max_notes', 'default', { companion: COMPANION }],
+  ['meetings.companion.role_gap_seconds', '30', { companion: { ...COMPANION, role_gap_seconds: 30 } }],
+  ['meetings.companion.role_gap_seconds', 'default', { companion: COMPANION }],
+  ['meetings.companion.role_spend_cents', '5', { companion: { ...COMPANION, role_spend_cents: 5 } }],
+  ['meetings.companion.role_spend_cents', 'default', { companion: COMPANION }],
 ];
 
 describe('J3.33 settings: the protected meeting keys', () => {

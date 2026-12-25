@@ -14,7 +14,14 @@ import type { Slug } from '../../store/slug.js';
 import type { Store } from '../../store/sqlite.js';
 import { changeLine, listMarks, markWorthIt, proposeFromMarks, readMark, replayCount } from '../../value/feedback.js';
 import { factsOf } from '../../value/outcomes.js';
-import { DECISION_NOTE_TEXT, type DecisionNote, VALUE_OUTCOMES, valuePolicySchema } from '../../value/policy.js';
+import {
+  CONFIRM_MODES,
+  DECISION_NOTE_TEXT,
+  type DecisionNote,
+  POLICY_OUTCOMES,
+  VALUE_OUTCOMES,
+  valuePolicySchema,
+} from '../../value/policy.js';
 import {
   applyValuePolicy,
   checkValueProposal,
@@ -26,6 +33,16 @@ import {
   ValuePolicyError,
 } from '../../value/policy-store.js';
 import { currentRating, listRatings, ratingHistory, type StoredRating } from '../../value/store.js';
+import {
+  type Answer,
+  answerSuggestion,
+  applyToMeetings,
+  listSuggestions,
+  SUGGESTION_STATES,
+  type Suggestion,
+  SuggestionError,
+  suggestionCounts,
+} from '../../value/suggest.js';
 import {
   CRM_REFUSALS,
   RED_FLAG_NOTES,
@@ -324,7 +341,8 @@ function policySummary(input: z.infer<typeof policyChangeInput>): string {
     p.limits.per_week === null ? null : `${p.limits.per_week} a week`,
     p.limits.blocks.length === 0 ? null : `${p.limits.blocks.length} block(s)`,
   ].filter((x) => x !== null);
-  return `Replace value policy revision ${input.base_revision}: ${bands}; ${n} rule${n === 1 ? '' : 's'}; limits ${limits.length === 0 ? 'none' : limits.join(', ')}.`;
+  const waits = p.confirm === 'every' ? 'every assignment waits for you' : 'operator calls wait for you';
+  return `Replace value policy revision ${input.base_revision}: ${bands}; ${n} rule${n === 1 ? '' : 's'}; limits ${limits.length === 0 ? 'none' : limits.join(', ')}; ${waits}.`;
 }
 
 async function proposePolicy(ctx: OperationContext, input: z.infer<typeof policyChangeInput>, why?: string) {
@@ -527,6 +545,218 @@ export const valueFeedbackMarkOperation: Operation<typeof markInput, typeof mark
   },
 };
 
+// The operator's answer to each outcome (s21-suggest-confirm, PANT-3404, D117), per receptionist:
+//
+//   value.suggestions.list     the suggestions waiting for the operator (or all), with the rating and its
+//                              reasons, the proposed outcome and pair, and the counts per kind
+//   value.suggestion.confirm   assigns what was proposed
+//   value.suggestion.change    assigns another outcome, or another allowed pair on an outside role
+//   value.suggestion.drop      assigns nothing: the item keeps the path it had
+//
+// Confirmed operations, not approval-required: a signed-in person answers in the browser, the CLI asks before
+// it runs, and an API or MCP client confirms by calling it with the operation's confirmation text. The
+// rating, its reasons and the assignment are operator only (`read_sensitive`); the item's id and the
+// rating's outside text are marked untrusted.
+
+const pairOutput = z.strictObject({ role: z.string(), assistant: z.string() }).nullable();
+
+const suggestionOutput = z.strictObject({
+  id: z.string(),
+  item: z.enum(VALUE_ITEM_KINDS),
+  connection: z.string(),
+  item_id: untrusted(z.string(), { source: 'party' }),
+  kind: z.enum(KINDS),
+  score: z.number().int().min(0).max(100),
+  rating_version: z.number().int(),
+  policy_revision: z.number().int().min(0),
+  proposed: z.enum(VALUE_OUTCOMES),
+  proposed_to: pairOutput,
+  waits: z.boolean(),
+  state: z.enum(SUGGESTION_STATES),
+  assigned: z.enum(VALUE_OUTCOMES).nullable(),
+  assigned_to: pairOutput,
+  /** The current rating with its reasons; null when the item has none any more. */
+  rating: ratingOutput().nullable(),
+  created_at: z.string(),
+  answered_at: z.string().nullable(),
+});
+
+function presentSuggestion(s: Suggestion, rating: StoredRating | null): z.infer<typeof suggestionOutput> {
+  return {
+    id: s.id,
+    item: s.item.kind,
+    connection: s.item.channel,
+    item_id: s.item.id,
+    kind: s.kind,
+    score: s.score,
+    rating_version: s.ratingVersion,
+    policy_revision: s.policyRevision,
+    proposed: s.proposed,
+    proposed_to: s.proposedPair,
+    waits: s.waits,
+    state: s.state,
+    assigned: s.assigned,
+    assigned_to: s.assignedPair,
+    rating: rating === null ? null : present(rating),
+    created_at: s.createdAt,
+    answered_at: s.answeredAt,
+  };
+}
+
+const suggestionsListInput = z.strictObject({
+  slug: slugField,
+  state: z.enum([...SUGGESTION_STATES, 'all']).default('pending'),
+  limit: limitField,
+});
+const suggestionsListOutput = z.strictObject({
+  /** `operator_calls` (the default) or `every`: which assignments wait for the operator. */
+  confirm: z.enum(CONFIRM_MODES),
+  suggestions: z.array(suggestionOutput),
+  /** Confirmations, changes and drops per request kind (for the autonomy ladder). */
+  counts: z.array(
+    z.strictObject({
+      kind: z.string(),
+      confirmed: z.number().int(),
+      changed: z.number().int(),
+      dropped: z.number().int(),
+    }),
+  ),
+});
+
+export const valueSuggestionsListOperation: Operation<typeof suggestionsListInput, typeof suggestionsListOutput> = {
+  name: 'value.suggestions.list',
+  description:
+    "List one receptionist's value suggestions, newest first: the pending ones by default (an operator call, a together call when that band is on, anything that waits, or every assignment under the `every` setting), or those of one state, or all. Each has the rating with its reasons, the proposed outcome, role and assistant, and what was assigned. Also the counts of confirmations, changes and drops per request kind.",
+  input: suggestionsListInput,
+  output: suggestionsListOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read_sensitive'],
+  mutates: false,
+  async handler(ctx, { slug, state, limit }) {
+    const suggestions = await listSuggestions(ctx.home, slug, { state, limit });
+    const ratings = await withStore(ctx.home, slug, async (store) =>
+      Promise.all(suggestions.map((s) => currentRating(store, s.item))),
+    );
+    const { policy } = await readValuePolicy(ctx.home);
+    return {
+      confirm: policy.confirm,
+      suggestions: suggestions.map((s, i) => presentSuggestion(s, ratings[i] ?? null)),
+      counts: await suggestionCounts(ctx.home, slug),
+    };
+  },
+};
+
+const answerOutput = z.strictObject({
+  suggestion: suggestionOutput,
+  /** What is in force for the item now; null: it runs on the path it had without a value policy. */
+  in_force: z.strictObject({ outcome: z.enum(VALUE_OUTCOMES), assigned_to: pairOutput, state: z.string() }).nullable(),
+  /** The meetings whose assistant was set from it. */
+  meetings: z.array(z.string()),
+});
+
+async function answer(
+  ctx: OperationContext,
+  slug: Slug,
+  id: string,
+  given: Answer,
+): Promise<z.infer<typeof answerOutput>> {
+  let result: Awaited<ReturnType<typeof answerSuggestion>>;
+  try {
+    result = await answerSuggestion(ctx.home, slug, id, given);
+  } catch (error) {
+    if (error instanceof SuggestionError) throw new OperationError(error.message);
+    throw error;
+  }
+  const { suggestion, assignment } = result;
+  const { rating, meetings } = await withStore(ctx.home, slug, async (store) => ({
+    rating: await currentRating(store, suggestion.item),
+    meetings:
+      assignment !== null && suggestion.item.kind === 'booking'
+        ? await applyToMeetings(store, slug, suggestion.item.id, assignment)
+        : [],
+  }));
+  return {
+    suggestion: presentSuggestion(suggestion, rating),
+    in_force: assignment && { outcome: assignment.outcome, assigned_to: assignment.pair, state: assignment.state },
+    meetings,
+  };
+}
+
+const suggestionIdField = z.string().regex(/^vs_[0-9a-f]{24}$/, 'a suggestion id, vs_ and 24 hex digits');
+const answerInput = z.strictObject({ slug: slugField, id: suggestionIdField });
+
+export const valueSuggestionConfirmOperation: Operation<typeof answerInput, typeof answerOutput> = {
+  name: 'value.suggestion.confirm',
+  description:
+    'Confirm one pending value suggestion: its proposed outcome, role and assistant are assigned, and a booked meeting of this receptionist gets that assistant. A suggestion already answered or superseded is refused.',
+  input: answerInput,
+  output: answerOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read_sensitive', 'write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, id }) => `Assign what value suggestion ${id} of ${slug} proposes.`,
+    scriptable: true,
+  },
+  handler: (ctx, { slug, id }) => answer(ctx, slug, id, { kind: 'confirm' }),
+};
+
+const changeInput = z.strictObject({
+  slug: slugField,
+  id: suggestionIdField,
+  outcome: z.enum(POLICY_OUTCOMES),
+  /** For together or assistant: an outside role; the proposed one, or this receptionist, when absent. */
+  role: slugField.optional(),
+  /** An assistant the role allows; the role's default when absent. */
+  assistant: slugField.optional(),
+});
+
+export const valueSuggestionChangeOperation: Operation<typeof changeInput, typeof answerOutput> = {
+  name: 'value.suggestion.change',
+  description:
+    "Change one pending value suggestion and assign that instead: another outcome (operator, together, assistant) and, for together or assistant, an outside role and an assistant it allows (the role's default when none is named). An inside role or an assistant the role does not allow is refused.",
+  input: changeInput,
+  output: answerOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read_sensitive', 'write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, id, outcome, role, assistant }) =>
+      `Assign ${outcome}${role === undefined ? '' : ` on ${role}`}${assistant === undefined ? '' : ` with ${assistant}`} instead of what value suggestion ${id} of ${slug} proposes.`,
+    scriptable: true,
+  },
+  handler: (ctx, { slug, id, outcome, role, assistant }) =>
+    answer(ctx, slug, id, {
+      kind: 'change',
+      outcome,
+      ...(role === undefined ? {} : { role }),
+      ...(assistant === undefined ? {} : { assistant }),
+    }),
+};
+
+export const valueSuggestionDropOperation: Operation<typeof answerInput, typeof answerOutput> = {
+  name: 'value.suggestion.drop',
+  description:
+    'Drop one pending value suggestion: nothing is assigned from it, and the item keeps what was in force before (or its path without a value policy).',
+  input: answerInput,
+  output: answerOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read_sensitive', 'write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, id }) => `Drop value suggestion ${id} of ${slug}; nothing is assigned from it.`,
+    scriptable: true,
+  },
+  handler: (ctx, { slug, id }) => answer(ctx, slug, id, { kind: 'drop' }),
+};
+
 export const VALUE_OPERATIONS = [
   valueRatingGetOperation,
   valueRatingsListOperation,
@@ -534,4 +764,8 @@ export const VALUE_OPERATIONS = [
   valuePolicyProposeOperation,
   valuePolicyApplyOperation,
   valueFeedbackMarkOperation,
+  valueSuggestionsListOperation,
+  valueSuggestionConfirmOperation,
+  valueSuggestionChangeOperation,
+  valueSuggestionDropOperation,
 ] as const;

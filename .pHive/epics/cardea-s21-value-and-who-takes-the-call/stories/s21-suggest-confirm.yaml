@@ -1,7 +1,9 @@
 id: s21-suggest-confirm
 epic: cardea-s21-value-and-who-takes-the-call
 title: 'Every assignment waits for the operator by default: confirm, change or drop it'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/value/suggest.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
@@ -10,8 +12,8 @@ wave: S21-W3
 action_id: S21-03
 ticket: PANT-3404
 description: |
-  WHAT. On `suggest` (the default) each outcome is a pending suggestion. The operator confirms, changes or drops it in the operator UI or from a notice (push kind `approval`, id only, D92).
-  WHY. Nothing is assigned without confirmation on the default setting.
+  WHAT. Each outcome is a suggestion. On the default setting (`value.policy` `confirm: operator_calls`, D117 as amended 25 Dec 2026) an item under 70 goes to the assistant at once, without asking; an operator call (70 and up), a `together` call when that band is switched on, and anything that waits (a thin rating, a limit, a block) is a pending suggestion. The operator confirms, changes or drops it in the operator UI or from a notice (push kind `approval`, id only, D92). "Every assignment waits for me" (`confirm: every`) stays available as a setting.
+  WHY. The operator decides the calls that are theirs; the assistant's own calls do not wait on them (D117). The scam hold, the thin-rating wait and the inside/outside walls still hold, and the hold for approval (D95, D113) is separate and unchanged.
 
   IN SCOPE.
   - A suggestions list in the operator UI with the rating, reasons and the proposed pair; confirm, change (pick another outcome or allowed pair), drop.
@@ -26,7 +28,7 @@ description: |
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
 acceptance_criteria:
-- 'S21.10: Given the default setting, When the fixture set is rated, Then no booking''s role or assistant changes until a suggestion is confirmed. Test: `apps/receptionist/test/value/suggest.test.ts`'
+- 'S21.10: Given the default setting, When the fixture set is rated, Then items under 70 are assigned to the assistant at once and items of 70 and up wait for the operator (D117). Test: `apps/receptionist/test/value/suggest.test.ts`'
 - 'S21.11: Given a confirmed suggestion, Then the meeting''s role and assistant are those of the suggestion. Test: `apps/receptionist/test/value/suggest.test.ts`'
 - 'S21.12: Given a suggestion nobody answered, When the call starts, Then it runs on its earlier path. Test: `apps/receptionist/test/value/suggest.test.ts`'
 - 'S21.13: Given a push for a suggestion, Then its body holds only the kind and an id. Test: `apps/receptionist/test/value/suggest.test.ts`'

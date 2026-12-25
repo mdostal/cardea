@@ -95,6 +95,36 @@ const SETUP_CHAT = {
   made: [],
 };
 
+const SUGGESTION_ID = 'vs_000000000000000000000001';
+
+/** A placeholder answer of value.suggestion.confirm/change/drop. */
+function suggestionAnswer(state: string, assigned: 'assistant' | null) {
+  const to = assigned === null ? null : { role: 'studio', assistant: 'ada' };
+  return {
+    suggestion: {
+      id: SUGGESTION_ID,
+      item: 'booking',
+      connection: 'calcom',
+      item_id: 'booking-1',
+      kind: 'buy',
+      score: 40,
+      rating_version: 1,
+      policy_revision: 0,
+      proposed: 'assistant',
+      proposed_to: { role: 'studio', assistant: 'ada' },
+      waits: false,
+      state,
+      assigned,
+      assigned_to: to,
+      rating: null,
+      created_at: '2026-12-25T00:00:00.000Z',
+      answered_at: '2026-12-25T00:01:00.000Z',
+    },
+    in_force: assigned === null ? null : { outcome: assigned, assigned_to: to, state },
+    meetings: [],
+  };
+}
+
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
@@ -938,26 +968,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       changed: true,
     },
   },
-  'meetings.companion': {
-    input: { slug: 'studio', id: 'meeting-1', companion: 'on' },
-    output: { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true },
-  },
   'meetings.companion.slack.set': {
-    input: { slug: 'studio', destination: 'U12345678' },
-    output: {
-      user: 'U12345678',
-      channel: 'D12345678',
-      expires_at: '2026-12-25T12:10:00.000Z',
-      next: 'cardea meetings companion slack verify studio',
-    },
+    input: { slug: 'studio', destination: 'U0000001' },
+    output: { user: 'U0000001', channel: 'D0000001', expires_at: '2026-12-25T10:10:00.000Z', next: 'cardea doctor' },
   },
   'meetings.companion.slack.verify': {
     input: { slug: 'studio' },
-    output: { user: 'U12345678', channel: 'D12345678', verified: true },
+    output: { user: 'U0000001', channel: 'D0000001', verified: true },
   },
-  'meetings.companion.slack.clear': {
-    input: { slug: 'studio' },
-    output: { cleared: true },
+  'meetings.companion.slack.clear': { input: { slug: 'studio' }, output: { cleared: true } },
+  'meetings.companion': {
+    input: { slug: 'studio', id: 'meeting-1', companion: 'on' },
+    output: { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true },
   },
   'meetings.intro.approve': {
     input: { slug: 'studio', id: 'meeting-1' },
@@ -1721,6 +1743,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       },
     },
     output: { status: 'applied', revision: 1, pending_approval: null },
+  },
+  'value.suggestion.confirm': {
+    input: { slug: 'studio', id: SUGGESTION_ID },
+    output: suggestionAnswer('confirmed', 'assistant'),
+  },
+  'value.suggestion.change': {
+    input: { slug: 'studio', id: SUGGESTION_ID, outcome: 'assistant', role: 'studio', assistant: 'ada' },
+    output: suggestionAnswer('changed', 'assistant'),
+  },
+  'value.suggestion.drop': {
+    input: { slug: 'studio', id: SUGGESTION_ID },
+    output: suggestionAnswer('dropped', null),
   },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
