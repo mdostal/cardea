@@ -13,6 +13,7 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { HeldBookings } from '../inbox/HeldBookings';
 import { useHeldRequests } from '../meetings/held';
+import { ValueSuggestions } from '../value/ValueSuggestions';
 
 export const TERMINAL_HINT = 'Or at a terminal on the machine that runs Cardea:';
 
@@ -126,6 +127,7 @@ export function Approvals() {
       </p>
       {failed ? <StatusLine tone="warn">Approvals unavailable; trying again shortly</StatusLine> : null}
       {slug ? <HeldBookings slug={slug} /> : null}
+      {slug ? <ValueSuggestions slug={slug} /> : null}
       <h2>
         Waiting for approval <span className="muted">({items.length})</span>
       </h2>
