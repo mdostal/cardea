@@ -383,6 +383,24 @@ checks:
     claims:
       - value policy
       - over your limit
+  - id: value-suggest-confirm-live
+    tickets: [PANT-3404]
+    where: apps/receptionist/test/value/suggest.test.ts (stand-ins only)
+    title: Operator calls wait for the operator on a real booking; assistant calls are assigned at once
+    criterion: >-
+      On a running install with a real calendar and the default value policy, a real booking scored
+      under 70 is assigned to the assistant at once and the meeting made from it names the pair's
+      assistant; one scored 70 or more shows under "Who takes it" on Approvals, and a push to a signed-in
+      phone opens it. Confirm one, change another to an allowed assistant and drop a third: the confirmed
+      and changed meetings join with that assistant, and the dropped and an unanswered one run as they
+      would without a value policy. Moving a meeting to another receptionist's role and the operator
+      joining in the assistant's place are not built and are shown only as the assignment. Nothing of
+      the rating reaches the guest. Record the commit, date and redacted screenshots.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - who takes it
   - id: companion-sit-in
     tickets: [PANT-3347]
     where: docs/meetings.md (Your assistant sitting in); apps/receptionist/test/meetings/companion/sit-in.test.ts (stand-ins only)

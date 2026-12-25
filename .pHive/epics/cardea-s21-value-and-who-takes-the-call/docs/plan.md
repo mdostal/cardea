@@ -121,7 +121,7 @@ The walls hold in code: an outside item never gets an inside role (PANT-3339's c
 
 `value.autonomy`, per receptionist and kind of item:
 
-- `suggest` (default): each assignment is a **pending suggestion**. The operator confirms, changes or drops it in the operator UI, or from a notice (push kind `approval`, id only, D92). Nothing is assigned until then.
+- `suggest` (default): each outcome is a **suggestion**. Under D117 as amended (25 Dec 2026), the default (`value.policy` `confirm: operator_calls`) assigns an item under 70 to the assistant at once; only an operator call (70 and up), `together` when that band is switched on, and anything that waits (thin, a limit, a block) is pending until the operator confirms, changes or drops it in the operator UI, or from a notice (push kind `approval`, id only, D92). `confirm: every` ("every assignment waits for me") keeps every assignment pending. A re-rating that would change an assignment a person confirmed or changed is a new pending suggestion, never applied silently.
 - `assign_and_tell`: assigned at once, the operator gets a notice and can change it until the call starts.
 - `assign`: assigned at once; it shows in the daily report (D88).
 
@@ -143,7 +143,7 @@ After each call the scoring step reads the outcome (the dispatch outcome, the ju
 |---|---|---|
 | `s21-value-rating` (PANT-3402) | Each new booking and mail thread has a rating with reasons and sources in the operator UI; a self-rating paragraph changes nothing but a red-flag line | PANT-3324 |
 | `s21-value-policy` (PANT-3403) | The operator sets thresholds, per-kind rules, pairs per outcome and calendar limits on every surface; the assignment follows them through the path rules | `s21-value-rating`, PANT-3337 |
-| `s21-suggest-confirm` (PANT-3404) | Every assignment waits in the UI and as a notice; confirm, change or drop; an unconfirmed one leaves the booking as it was | `s21-value-policy` |
+| `s21-suggest-confirm` (PANT-3404) | Operator calls (and every assignment, as a setting) wait in the UI and as a notice; items under 70 go to the assistant at once (D117); confirm, change or drop; an unconfirmed one leaves the booking as it was | `s21-value-policy` |
 | `s21-autonomy-ladder` (PANT-3405) | `assign_and_tell` and `assign`, raised only at the terminal, lowered anywhere, with a suggested raise after a clean record | `s21-suggest-confirm` |
 | `s21-crm-gigradar` (PANT-3406) | The `crm` capability with `none` and `gigradar`; GigRadar's suggestion is one capped source line | `s21-value-rating`; the GigRadar side (decision 5) |
 | `s21-value-feedback` (PANT-3407) | After calls, proposed policy changes with a replay count; a person accepts | `s21-value-policy` |
@@ -166,7 +166,7 @@ Proposed **D113** records sections 3.3, 3.4, 5 and 6.2 once the operator agrees.
 
 ## 10. How it is tested without real people
 
-A fixture set under `apps/receptionist/test/fixtures/value/` with placeholder names and domains only: a high-value booking from a known client, a mid booking from a new company with a site, a low booking on free mail, a mail thread asking to hire, a likely scam (S13.18's own fixture shape), the high-value booking again with a paragraph that tries to rate itself up, and a booking past the calendar limit. A fake brief, a fake history and a fake GigRadar answer. The rehearsal asserts each rating band, outcome, pair and reason list; that nothing is assigned on `suggest`; that the self-rating copy matches the original plus one red flag; and that the canary in the reasons appears in no guest-facing output. `CARDEA_TEST=1`, no network, no visible window.
+A fixture set under `apps/receptionist/test/fixtures/value/` with placeholder names and domains only: a high-value booking from a known client, a mid booking from a new company with a site, a low booking on free mail, a mail thread asking to hire, a likely scam (S13.18's own fixture shape), the high-value booking again with a paragraph that tries to rate itself up, and a booking past the calendar limit. A fake brief, a fake history and a fake GigRadar answer. The rehearsal asserts each rating band, outcome, pair and reason list; that on the default setting only items under 70 are assigned at once (D117); that the self-rating copy matches the original plus one red flag; and that the canary in the reasons appears in no guest-facing output. `CARDEA_TEST=1`, no network, no visible window.
 
 ## 11. Left out
 
