@@ -8,6 +8,7 @@ import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
 import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
+import { registerFollowUp } from './follow-up-route.js';
 import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
 import { registerPhoneRoute } from './phone-route.js';
@@ -83,6 +84,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         ...(opts.extraHosts === undefined ? {} : { extraHosts: opts.extraHosts }),
       };
       registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
+      registerFollowUp(app, { home: opts.home, policy, ...opts.person });
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {

@@ -9,6 +9,7 @@ import { type BookingCreateMode, bookingOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { parseSlug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
+import { setupBooking } from './follow-up-booking.js';
 import { withReceptionistFile } from './meetings-access.js';
 
 export interface BookingServicesDeps {
@@ -55,6 +56,7 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
   }
 
   return {
+    setupFollowUp: setupBooking(deps),
     async cannotBook(home, raw) {
       const parsed = parseSlug(raw);
       if (!parsed.ok) throw new Error(parsed.reason);
