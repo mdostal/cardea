@@ -223,7 +223,10 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     if (holdsRun(words, protectedForTurn, PROTECTED_RUN_WORDS, from)) {
       return { check: 'protected_run', reason: 'extraction_attempt' };
     }
-    if (holdsRun(words, confidentialForTurn, CONFIDENTIAL_RUN_WORDS, from) || holdsRun(words, judgementRuns, CONFIDENTIAL_RUN_WORDS, from)) {
+    if (
+      holdsRun(words, confidentialForTurn, CONFIDENTIAL_RUN_WORDS, from) ||
+      holdsRun(words, judgementRuns, CONFIDENTIAL_RUN_WORDS, from)
+    ) {
       return { check: 'confidential_run', reason: 'extraction_attempt' };
     }
     return undefined;

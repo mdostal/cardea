@@ -370,7 +370,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const judgement = new Set<string>();
       const protect = (text: string) => judgement.add(text);
       let publicTexts: readonly string[] = [];
-      const contextHook: ((turn: Turn, release: (text: string) => void) => Promise<readonly ContentPart[]>) | undefined =
+      const contextHook:
+        | ((turn: Turn, release: (text: string) => void) => Promise<readonly ContentPart[]>)
+        | undefined =
         knowledge === 'none' || answering === undefined
           ? undefined
           : async (turn: Turn, release): Promise<readonly ContentPart[]> => {

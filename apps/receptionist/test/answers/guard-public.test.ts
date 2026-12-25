@@ -17,8 +17,13 @@ describe('an answer that the playbook holds too (PANT-3487)', () => {
     });
     const entries = [HOURS.body, 'example-model', 'hidden phrase', FICTIONAL_NUMBER];
     const options = safety.guardOptions({
-      sessionId: 'live-guard', contact: ATTESTED, mode: 'screen', rulesText: HOURS.body,
-      config: baseConfig(), neverSay: ['hidden phrase'], sayable: () => entries,
+      sessionId: 'live-guard',
+      contact: ATTESTED,
+      mode: 'screen',
+      rulesText: HOURS.body,
+      config: baseConfig(),
+      neverSay: ['hidden phrase'],
+      sayable: () => entries,
     });
     const matcher = createOutputMatcher({ ...options, lines: { refusal: 'I cannot share that.' } });
     expect(matcher.find(HOURS.body)).toBeUndefined();

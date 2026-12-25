@@ -636,9 +636,9 @@ export function createRealtimeGovernor(
       kept.push(memoryPart(part.text));
     }
     if (lookupTurn === turns && cfg.guard.sayable) {
-      publicTexts = cfg.guard.sayable().filter((text) =>
-        kept.some((part) => part.type === 'text' && part.text.includes(text)),
-      );
+      publicTexts = cfg.guard
+        .sayable()
+        .filter((text) => kept.some((part) => part.type === 'text' && part.text.includes(text)));
     }
     return Object.freeze(kept);
   };
