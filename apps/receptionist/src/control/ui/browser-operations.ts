@@ -132,9 +132,15 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Cover for me, ask first (s19-ask-first): the ask's buttons in the live view, and late or wait on the card.
   'meetings.cover.reply': 'run',
   'meetings.cover.say': 'run',
-  // The internal assistant sitting in (s18-sit-in): the switch on a meeting card. Its settings stay at the terminal.
+  // The internal assistant sitting in (s18-sit-in): the switch on a meeting card. Its other settings stay at the terminal.
   'meetings.companion': 'run',
   'meetings.companion.status': 'run',
+  // Where your private notes go, on the Settings screen (PANT-3505): naming the Slack DM and typing its code only ask,
+  // and a signed-in person approves each in the page, the code typed with Approve (D110). Clearing only narrows.
+  'meetings.companion.slack.set': 'request',
+  'meetings.companion.slack.verify': 'request',
+  'meetings.companion.slack.status': 'run',
+  'meetings.companion.slack.clear': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',

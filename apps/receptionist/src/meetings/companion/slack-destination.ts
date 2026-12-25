@@ -4,8 +4,8 @@
 // - Setting it names a Slack user (`U…`/`W…`) or a direct message (`D…`). A channel (`C…`), a group DM
 //   (`G…`, or a `D…` with several people in it), or a DM with somebody other than the verified user is
 //   refused, and nothing is sent there.
-// - Setting it sends a six-digit code to that DM. Typing the code back at the terminal verifies it (D41);
-//   until then no note goes there. Five wrong codes, or ten minutes, and the code is gone.
+// - Setting it sends a six-digit code to that DM. Typing the code back at the terminal, or with the approval in
+//   the signed-in browser (D110), verifies it (D41); until then no note goes there. Five wrong codes, or ten minutes, and the code is gone.
 // - Both the waiting code and the verified DM are kept in secrets under `channel.slack`, never in settings,
 //   and are not among the adapter's declared secrets, so no other path can write them past the code.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
@@ -102,6 +102,32 @@ export async function noteDestinationState(deps: NoteDestinationDeps, slug: stri
 
 const refused = (refusal: NoteDestinationRefusal, reason: string) => ({ ok: false as const, refusal, reason });
 
+/**
+ * Why `destination` can never be a destination, told from the id alone and before Slack is asked: not an id, a
+ * channel or a group. Fixed words with nothing of the id in them, so every surface may show them.
+ */
+export function destinationRefusal(
+  destination: string,
+): { refusal: NoteDestinationRefusal; reason: string } | undefined {
+  const id = destination.trim();
+  if (ID.test(id) && id.startsWith('C')) {
+    return {
+      refusal: 'channel',
+      reason: 'Notes go to a direct message with one person, never to a channel. Nothing changed.',
+    };
+  }
+  if (ID.test(id) && id.startsWith('G')) {
+    return {
+      refusal: 'group',
+      reason: 'Notes go to a direct message with one person, never to a group. Nothing changed.',
+    };
+  }
+  if (!ID.test(id) || !/^[UWD]/.test(id)) {
+    return { refusal: 'shape', reason: 'That is not a Slack user or direct message id. Nothing changed.' };
+  }
+  return undefined;
+}
+
 /** Checks that `info` is a direct message with one person, and names that person. */
 function dmUser(info: SlackConversationInfo): string | undefined {
   if (!info.isIm || info.isMpim || info.isChannel) return undefined;
@@ -118,16 +144,8 @@ export async function setNoteDestination(
   destination: string,
 ): Promise<NoteDestinationResult<{ user: string; channel: string; expiresAt: number }>> {
   const id = destination.trim();
-  if (!ID.test(id)) return refused('shape', 'That is not a Slack user or direct message id. Nothing changed.');
-  if (id.startsWith('C')) {
-    return refused('channel', 'Notes go to a direct message with one person, never to a channel. Nothing changed.');
-  }
-  if (id.startsWith('G')) {
-    return refused('group', 'Notes go to a direct message with one person, never to a group. Nothing changed.');
-  }
-  if (!/^[UWD]/.test(id)) {
-    return refused('shape', 'That is not a Slack user or direct message id. Nothing changed.');
-  }
+  const wrong = destinationRefusal(id);
+  if (wrong !== undefined) return refused(wrong.refusal, wrong.reason);
   const slack = await deps.slack(slug);
   if (slack?.conversationInfo === undefined || slack.openDm === undefined) {
     return refused('no_slack', `${slug} has no Slack connection to send the code with. Nothing changed.`);
@@ -158,7 +176,7 @@ export async function setNoteDestination(
   if (verified !== undefined && verified.user !== user) {
     return refused(
       'other_user',
-      'Notes already go to a verified direct message with somebody else. Clear it first, at the terminal. Nothing changed.',
+      'Notes already go to a verified direct message with somebody else. Clear it first. Nothing changed.',
     );
   }
 
@@ -168,7 +186,7 @@ export async function setNoteDestination(
   try {
     await slack.postMessage(
       channel,
-      `Cardea: your code to receive ${slug}'s private meeting notes here is ${code}. Type it at the terminal where you asked. If you did not ask, ignore this message.`,
+      `Cardea: your code to receive ${slug}'s private meeting notes here is ${code}. Type it where you asked: on the Settings screen or at the terminal. If you did not ask, ignore this message.`,
     );
   } catch {
     return refused('slack_failed', 'Slack did not take the code message. Nothing changed.');
@@ -180,7 +198,7 @@ export async function setNoteDestination(
   return { ok: true, user, channel, expiresAt };
 }
 
-/** Takes the code typed at the terminal; the right one makes the waiting DM the verified one. */
+/** Takes the code typed at the terminal or in the browser; the right one makes the waiting DM the verified one. */
 export async function verifyNoteDestination(
   deps: NoteDestinationDeps,
   slug: string,
