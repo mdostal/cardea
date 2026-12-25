@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { memoryLocation } from 'wouter/memory-location';
 import type { OperationsClient } from '../../src/api/client';
-import type { PersonClient } from '../../src/api/person';
+import type { PersonClient, PhoneLine } from '../../src/api/person';
 import { createMemorySession, type Session } from '../../src/api/session';
 import { App } from '../../src/app/App';
 import { type Services, ServicesProvider } from '../../src/app/services';
@@ -14,6 +14,30 @@ import { mockViewport } from './viewport';
 
 export interface FakeServices extends Services {
   stream: FakeOpenStream;
+}
+
+/** A receptionist with no phone line yet; one invented company to connect. */
+export function fakePhoneLine(over: Partial<PhoneLine> = {}): PhoneLine {
+  return {
+    inside: false,
+    company: null,
+    connected: false,
+    number: null,
+    ready: false,
+    restart_needed: false,
+    can_restart: true,
+    problem: null,
+    companies: [
+      {
+        id: 'example',
+        title: 'Example Phone',
+        about: 'An invented phone company.',
+        cost: 'A number costs about $0.50 a month.',
+        keys: [{ name: 'AUTH_TOKEN', label: 'Auth Token', required: true, about: 'The token of your account.' }],
+      },
+    ],
+    ...over,
+  };
 }
 
 /** Every waiting change can be decided here; the one model provider is invented. */
@@ -54,6 +78,18 @@ export function fakePerson(): PersonClient {
       ],
     }),
     giveKeys: async () => ({ stored: true, checked: true }),
+    phoneLine: async () => fakePhoneLine(),
+    connectPhone: async () => fakePhoneLine({ company: 'Example Phone', connected: true }),
+    phoneNumbers: async () => ({
+      account: 'Example Phone',
+      trial: false,
+      owned: [],
+      offers: [{ number: '+14155550101', place: 'Example City', price: { amount: '0.50', currency: 'USD' } }],
+      prices_on_request: false,
+    }),
+    takePhoneNumber: async (_receptionist, number) => fakePhoneLine({ number, connected: true, restart_needed: true }),
+    buyPhoneNumber: async (_receptionist, number) => fakePhoneLine({ number, connected: true, restart_needed: true }),
+    restart: async () => true,
   };
 }
 

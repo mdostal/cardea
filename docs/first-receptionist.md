@@ -106,6 +106,8 @@ cardea messages list <slug>
 
 ## 4. Take a phone call
 
+In the browser, open **Settings**, then **Phone line**: connect the phone company, pick a number, confirm the price and restart Cardea from the page. The rest of this section is the same at a terminal.
+
 ```sh
 cardea start
 ```

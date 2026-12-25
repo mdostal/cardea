@@ -110,7 +110,7 @@ const ALSO_IN_THE_BROWSER = new Set([
 ]);
 
 /** One line of printable characters: nothing that could start another line of the secret file. */
-const keyValue = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
+export const keyValue = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
 
 export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the machine that runs Cardea.';
 
@@ -292,6 +292,15 @@ export interface PersonRouteDeps {
   fetch?: typeof globalThis.fetch;
 }
 
+/** The signed-in browser session that may change things, or `undefined` once the refusal was sent. */
+export function signedInPerson(request: FastifyRequest, reply: FastifyReply, policy: OriginPolicy) {
+  reply.header('cache-control', 'no-store');
+  const caller = callerOf(request);
+  if (caller?.kind === 'ui' && caller.scopes.includes('write') && isSameOrigin(request, policy)) return caller;
+  void apiError(reply, 'forbidden');
+  return undefined;
+}
+
 export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps): void {
   const { home, ops, services } = deps;
   const port = createTerminalApprovals({ home, ops, services });
@@ -306,14 +315,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     consents.clear();
   });
 
-  /** The signed-in browser session that may change things, or `undefined` once the refusal was sent. */
-  function person(request: FastifyRequest, reply: FastifyReply) {
-    reply.header('cache-control', 'no-store');
-    const caller = callerOf(request);
-    if (caller?.kind === 'ui' && caller.scopes.includes('write') && isSameOrigin(request, deps.policy)) return caller;
-    void apiError(reply, 'forbidden');
-    return undefined;
-  }
+  const person = (request: FastifyRequest, reply: FastifyReply) => signedInPerson(request, reply, deps.policy);
 
   const reachesAll = (reach: readonly string[], slugs: readonly string[]) =>
     slugs.every((slug) => reach.includes(slug));
