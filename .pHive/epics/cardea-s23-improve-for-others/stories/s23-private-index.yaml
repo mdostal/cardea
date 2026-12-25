@@ -1,0 +1,66 @@
+id: s23-private-index
+epic: cardea-s23-improve-for-others
+title: "The install's private index and layer 3 of the checker: no lesson holds a word, run or number from its own data; fail-closed"
+status: in_progress
+ticket: PANT-3496
+complexity: medium
+methodology: bdd
+depends_on: [s23-lesson-format]
+track: L
+description: |
+  WHAT. Layer 3 of docs/plan.md section 3.3: at share time Cardea builds, in memory, an index of everything the
+  install keeps, and the checker refuses a lesson that holds an indexed word, an indexed run of 4 words or an indexed
+  number. The index is never written out. An index that cannot be built refuses every lesson.
+  WHY. The operator asked for it on 25 December 2026: an install that switches on "improve for others" shares what its
+  scored calls taught, as a reviewed change. "Never a name" has to be a check, not a hope: the names are the install's
+  own, and they are compared, not guessed.
+
+  IN SCOPE.
+  - `apps/receptionist/src/share/common-words.ts`: the fixed list of common English words shipped with the checker.
+    It exempts single words only ("please" does not block, "Halvorsen" does); runs and numbers never use it.
+  - `apps/receptionist/src/share/private-index.ts`: pure, no store import (scripts/lesson-check.mjs loads the checker
+    from source). The fold (case and accents), the same word split and run length (4) as `holdsCallerWords` and
+    `sealedLeak` in apps/receptionist/src/core/improve.ts, an index builder, and the layer 3 refusals of one field and
+    of the fields of a lesson file read together (a run split over two fields).
+  - `apps/receptionist/src/share/install-index.ts`: `buildInstallIndex(home)`, read-only, never throws. It reads every
+    table of every database the install keeps (`instance.db`, `install/memory.db`, each receptionist's `cardea.db`) and
+    the text files of every character folder, so a table added later is indexed without a change here:
+    - runs of 4 words of every text value (JSON is read leaf by leaf): transcripts of both parties, memory, knowledge,
+      persona, messages, notes, bookings, meetings, everything;
+    - single words of every short value (6 words or fewer: names, titles, labels, email addresses, brands, adapter
+      keys) and every word of the long values that are a person's or a business's own text: memory entries, the
+      persona block, never-say phrases, the screening persona, brand and blurb, character files;
+    - numbers: every phone-like digit run (7 digits or more), digits only.
+    A registered receptionist whose file is missing or unreadable, a missing registry or any read error gives
+    `{ ok: false }`. Nothing is written.
+  - `apps/receptionist/src/share/lesson-check.ts`: `CheckContext.privateIndex`; `checkShareLesson` and
+    `checkShareFile` require it, so the install path cannot leave layer 3 out. Layer 3 refusals name the field and the
+    rule (`word`, `run`, `number`, `run_across`, `no_index`), never the matched text. The repository side
+    (scripts/lesson-check.mjs) runs without it, as before.
+
+  OUT OF SCOPE. Candidates (s23-candidates), the judge's restatement (s23-restate), the setting, approval, hashing and
+  export (later stories). D122 stays proposed.
+
+  ANSWERS TAKEN FROM THE PLAN (section 9 recommended answers, per the ticket). `question_pattern` stays in and is
+  checked like every other kind. The index covers every table rather than a list of known fields: plan 3.3 says
+  fail-closed, and a list would miss a table added later. Known limit: a lesson that repeats 4 words the install stored
+  anywhere (also a default the install saved) is refused; the person rewords it and the check runs again.
+acceptance_criteria:
+- 'S23.10: Given an index, Then a lesson holding an indexed word (case-folded and accent-folded, also inside a brace or with a possessive), an indexed run of 4 words (any letter case) or an indexed number (also spelled out or split by spaces) is refused by layer 3 naming the field and the rule; a common word in the index does not block on its own; a run of 4 words split over two lessons of one file is refused as run_across. Test: `apps/receptionist/test/share/private-index.test.ts`'
+- 'S23.11: Given any layer 3 refusal, Then the result holds none of the matched text; given a clean lesson of each kind and an index of unrelated data, Then it passes. Test: `apps/receptionist/test/share/private-index.test.ts`'
+- 'S23.12: Given an index that could not be built, Then every lesson and every lesson file is refused (no_index); `checkShareLesson` and `checkShareFile` need an index, and the repository check runs without one as before. Test: `apps/receptionist/test/share/private-index.test.ts`'
+- 'S23.13: Given a test home seeded with invented private data in every place an install keeps it (operator name, company, two contacts with names, numbers and emails, a meeting titled with a client name, a booking, a memory entry, a knowledge entry, a never-say phrase, a forward number, two transcripts, a character file), Then `buildInstallIndex` indexes each one and the planted lessons of docs/plan.md section 4.4 are each refused by code, with the reason and no text; a lesson whose kind says style_note but carries a setting key is refused by the record. Test: `apps/receptionist/test/share/install-index.test.ts`'
+- 'S23.14: Given a home whose registry is missing, a registered receptionist whose file is missing or broken, Then `buildInstallIndex` gives `{ ok: false }` and does not throw; an install with no transcripts still builds its index from everything else; building writes no file into the home. Test: `apps/receptionist/test/share/install-index.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/share/common-words.ts
+  - apps/receptionist/src/share/private-index.ts
+  - apps/receptionist/src/share/install-index.ts
+  - apps/receptionist/src/share/lesson-check.ts
+  - apps/receptionist/src/share/lesson.ts
+  - apps/receptionist/src/core/improve.ts
+risks:
+- 'Indexing every table refuses some good lessons (a 4-word run that happens to be stored somewhere); the person rewords them.'
+- 'The common-word list is English only (grill G7); a name that is also a common word ("Rose") passes layer 3 as a single word and is caught by layer 4 only mid-sentence (grill G5).'
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md (sections 3.3, 4.4, 9, 10)
