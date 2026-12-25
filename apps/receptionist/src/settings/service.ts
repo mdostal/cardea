@@ -176,6 +176,7 @@ import {
   DIAL_IN_COUNTRIES_MAX,
   defaultRepliesHold,
   describeIssues,
+  earlyAnswerOf,
   effectiveRepliesHold,
   elevationOf,
   HANDOVER_WAIT_SECONDS,
@@ -1511,6 +1512,13 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => sellersOf(document).keep_limit,
     write: (document, value) => ({ ...document, sellers: { ...document.sellers, keep_limit: value } }),
   } satisfies Settable<number>,
+  // Not protected: it only moves when the model is asked, and every call it makes counts in the turn's budget.
+  'speech.early_answer': {
+    allowed: 'true or false',
+    parse: bool,
+    read: earlyAnswerOf,
+    write: (document, value) => ({ ...document, speech: { ...document.speech, early_answer: value } }),
+  } satisfies Settable<boolean>,
   'speech.pronunciations.set': {
     allowed: (document) =>
       Object.keys(pronunciationsOf(document)).length >= PRONUNCIATIONS_MAX
@@ -1697,6 +1705,7 @@ function chattinessShown(document: SettingsDocument, character: InstalledCharact
 function speechRows(document: SettingsDocument): SettingsView['settings'] {
   const entries = Object.entries(pronunciationsOf(document));
   return [
+    { setting: 'speech.early_answer', value: earlyAnswerOf(document) },
     {
       setting: 'speech.pronunciations',
       value: entries.length === 0 ? 'none' : entries.map(([term, spoken]) => `${term}=${spoken}`).join('; '),

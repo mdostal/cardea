@@ -582,6 +582,14 @@ as a call when it ends. It needs no phone number and no public address.
   the operator speaks). No second account is needed. Gemini Live is not used: it answers by itself and no model of
   it has passed the safety runs. `talk.voice` adds `heard_by` (`google` or `openai`), and the page says whose
   service the voice goes to beside the button.
+- **Answering sooner** (PANT-3435, `speech.early_answer`, off until set): once the operator's voice has been
+  quiet for 150 ms, the Google listener tells the words so far, and the conversation starts the model on them
+  while Google still waits out its 400 ms pause. The turn takes that answer only when its final words are the
+  same; otherwise the answer is dropped and the model is asked again. Only the model call starts early: no tool,
+  booking, memory write or spoken word comes before the turn is final, and a dropped call counts in the turn
+  and cost budgets like any other. Words that hold the passphrase or end in three or more of its characters are
+  never sent early. The setting applies to every voice channel that tells it when the caller goes quiet
+  (the Talk page today); a realtime model (Gemini Live) is not affected.
 - **When voice is not ready**: `talk.voice` answers `configured` and, when false, what is `missing`:
   `voice_runtime` (a link to that setting), `receptionist` (a link to Settings), `speech_key` (the key box
   for `voice_runtime.livekit` in the page, the terminal command second) or `not_running` (`cardea start`).

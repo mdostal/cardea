@@ -12,8 +12,11 @@
 // - A receptionist whose recording question is unanswered takes no session at all.
 import {
   buildModelInput,
+  type EarlyLlmAdapter,
   type LlmAdapter,
+  type LlmRequest,
   type RecordingControl,
+  startsEarly,
   systemNotice,
   type Turn,
   type TurnHandler,
@@ -291,16 +294,20 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
 
       return {
         mode: sessions.mode(sessionId) ?? decided,
-        llm: (inner) => ({
-          id: inner.id,
-          generate: (req) =>
+        llm: (inner) => {
+          const noticed = <T>(req: LlmRequest<T>): LlmRequest<T> =>
             notice === undefined
-              ? inner.generate(req)
-              : inner.generate({
+              ? req
+              : {
                   ...req,
                   input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(STOP_NOTICES[notice])]),
-                }),
-        }),
+                };
+          const adapter: LlmAdapter = { id: inner.id, generate: (req) => inner.generate(noticed(req)) };
+          // An early call asks what the turn's own call would ask now (PANT-3435).
+          if (!startsEarly(inner)) return adapter;
+          const early: EarlyLlmAdapter = { ...adapter, early: (req, call) => inner.early(noticed(req), call) };
+          return early;
+        },
         handler: (inner) => (turn, signal) => handle(inner, turn, signal),
         openingLine(line) {
           const spoken =

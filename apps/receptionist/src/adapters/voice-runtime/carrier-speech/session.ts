@@ -265,6 +265,11 @@ export function createRelaySession(
         if (message.voicePrompt.trim() === '') return;
         // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
         if (!message.last) {
+          // Quiet: the model may start on the words so far; the turn is still only the final prompt (PANT-3435).
+          if (message.quiet === true) {
+            conversation.anticipate?.(partyTurn('text', { type: 'text', text: message.voicePrompt, origin: 'party' }));
+            return;
+          }
           if (!listening) emit({ type: 'speech', speaker: 'caller' });
           listening = true;
           speaking = false;

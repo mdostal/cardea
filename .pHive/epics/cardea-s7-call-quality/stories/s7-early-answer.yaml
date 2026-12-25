@@ -1,0 +1,54 @@
+id: s7-early-answer
+epic: cardea-s7-call-quality
+title: On voice the model starts on the words so far as soon as the caller goes quiet
+status: done
+ticket: PANT-3435
+proof:
+- packages/conversation/test/loop/early-model.test.ts
+- apps/receptionist/test/channels/early-answer.test.ts
+- apps/receptionist/test/settings/early-answer.test.ts
+- apps/receptionist/test/adapters/google-listening.test.ts
+- apps/receptionist/test/adapters/carrier-speech/session.test.ts
+- apps/receptionist/test/channels/browser-voice.test.ts
+- apps/receptionist/test/channels/elevation-filter.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S7-W2
+description: |
+  WHAT. On the Talk page (0.1.0-dev.18, Google listening) answers started 2.6 to 3.7 s after the caller stopped: about 0.7 to 0.9 s to hear the stop and the words (our 400 ms pause is part of that), 1.6 to 2.3 s for the model, and about 0.6 s to the first voice sound. With `speech.early_answer` on, the model call starts on the words heard so far once the caller has been quiet for 150 ms. When the final words are the same, that answer is used; otherwise it is dropped and the model is asked again. WHY. The operator asked for answers to start sooner without switching to a smaller model (PANT-3435). Streaming the first sentence early gains nothing.
+
+  IN SCOPE.
+  - The engine (`packages/conversation`): `createEarlyModel` matches the final request to the early one by input, history, output limit and schema. `anticipate(turn)` gathers context in a mode where the hooks have no side effects.
+  - Only the model call starts early. No tool, booking, memory write or spoken word happens before the turn is final.
+  - Budgets count every model call, dropped ones included.
+  - Every voice channel passes through the conversation host, which gives `anticipate` to the live conversation when the setting is on. The Google listener has a `quiet(words)` signal, and the Talk page relays it as a quiet prompt.
+  - No passphrase, or start of one of three characters or more, and no keyed pairing code goes to the model early.
+  - The setting `speech.early_answer` (true or false, off by default) on the CLI, the API and MCP.
+
+  OUT OF SCOPE. Switching to flash-lite. Streaming the first sentence early.
+acceptance_criteria:
+- 'Given the setting is on, When the final words are the same as the early ones, Then the early answer is used and the model is asked once. Tests: `packages/conversation/test/loop/early-model.test.ts`, `apps/receptionist/test/channels/early-answer.test.ts`'
+- 'Given an early call, When the final words differ, Then the early answer is dropped and the model is asked again. Tests: `packages/conversation/test/loop/early-model.test.ts`, `apps/receptionist/test/channels/early-answer.test.ts`'
+- 'Given an early call, When it returns before the turn is final, Then no tool, booking, memory write or speech happens. Tests: `packages/conversation/test/loop/early-model.test.ts`, `apps/receptionist/test/channels/early-answer.test.ts`'
+- 'Given a dropped early call, When the budget is counted, Then the dropped call counts in it. Test: `packages/conversation/test/loop/early-model.test.ts`'
+- 'Given passphrase protection, When the words so far hold the passphrase or a start of it, Then nothing goes to the model early. Tests: `apps/receptionist/test/channels/elevation-filter.test.ts`, `apps/receptionist/test/channels/early-answer.test.ts`'
+- 'Given Google listening on the Talk page, When the caller goes quiet for 150 ms, Then the words so far are relayed once as a quiet prompt, which starts the model and is no turn. Tests: `apps/receptionist/test/adapters/google-listening.test.ts`, `apps/receptionist/test/channels/browser-voice.test.ts`, `apps/receptionist/test/adapters/carrier-speech/session.test.ts`'
+- 'Given the setting `speech.early_answer`, When it is unset or false, Then nothing starts early, and it accepts only true or false. Tests: `apps/receptionist/test/settings/early-answer.test.ts`, `apps/receptionist/test/channels/early-answer.test.ts`'
+- 'Given the Talk page with the setting off, then on, When the operator measures 10 or more turns each, Then the median answer start is 2.2 s or less. Not proven by a test: it needs a person speaking on the Talk page with the operator Google key, and the before and after tables go in the pull request.'
+context:
+  key_files:
+  - packages/conversation/src/early-model.ts
+  - packages/conversation/src/loop/conversation.ts
+  - apps/receptionist/src/channels/host.ts
+  - apps/receptionist/src/channels/elevation-filter.ts
+  - apps/receptionist/src/adapters/stt/google.ts
+  - apps/receptionist/src/adapters/carrier-speech/session.ts
+  - apps/receptionist/src/channels/local/browser-voice.ts
+  - apps/receptionist/src/settings/schema.ts
+design_decisions:
+- The early call sits innermost, below the seller-turn and recording wrappers, so the request it matches is exactly the one the final turn sends.
+- A start of the passphrase of three characters or more is enough to hold the early call back, which is stricter than the mask on the final turn.
+- Off by default; a behaviour that could reasonably go either way is a setting (D56).
+references:
+- docs/operator-ui.md

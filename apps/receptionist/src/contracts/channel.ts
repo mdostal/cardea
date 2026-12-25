@@ -9,6 +9,7 @@ import type {
   GuardVerdict,
   RealtimeGovernor,
   ThoughtRecord,
+  Turn,
   TurnHandler,
 } from '@cardea/conversation';
 import type { ContactIdKind } from './contact.js';
@@ -109,6 +110,12 @@ export interface LiveConversation {
    * without an engine behind them.
    */
   noteActivity?(): void;
+  /**
+   * The caller went quiet and these are the words heard so far, while the end of the turn is still being
+   * decided (PANT-3435). Only the model is asked; its answer is used when the final turn has the same
+   * words and dropped otherwise. Nothing is done or said before the turn is final. Absent or off: no-op.
+   */
+  anticipate?(turn: Turn): void;
   /**
    * Until when the other party asked it to wait (PANT-3398, a setup interview's "I will be right back"):
    * the channel does not count silence before then, nor leave a meeting for it. Undefined when it is not

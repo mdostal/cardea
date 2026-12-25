@@ -717,6 +717,8 @@ const sellers = z.strictObject({
 });
 
 const speech = z.strictObject({
+  /** Start the model on the words heard so far when the caller goes quiet (PANT-3435). Off until it is set. */
+  early_answer: flag('speech.early_answer').optional(),
   pronunciations: z
     .record(
       z
@@ -1120,6 +1122,11 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
 }
 
 /** The operator-configured pronunciation hints of a document, or an empty map when none are set. */
+/** `speech.early_answer`: whether a voice turn starts the model before the caller's pause is over. Off by default. */
+export function earlyAnswerOf(document: object): boolean {
+  return (document as { speech?: { early_answer?: unknown } }).speech?.early_answer === true;
+}
+
 export function pronunciationsOf(document: { speech?: z.infer<typeof speech> }): PronunciationMap {
   return document.speech?.pronunciations ?? {};
 }

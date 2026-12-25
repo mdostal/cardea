@@ -24,6 +24,11 @@ const PromptSchema = z.object({
   voicePrompt: z.string(),
   lang: z.string().max(35).optional(),
   last: z.boolean(),
+  /**
+   * With `last: false`: the caller went quiet and these are the words so far, while the end of the turn is
+   * still being decided (PANT-3435). Sent by Cardea's own listeners; a carrier that never sends it changes nothing.
+   */
+  quiet: z.boolean().optional(),
 });
 
 const DtmfSchema = z.object({

@@ -36,13 +36,17 @@ export {
   type SecretBackend,
 } from './capabilities/secrets.js';
 export type { DoctorContext, DoctorFinding } from './doctor-types.js';
+export { createEarlyModel } from './early-model.js';
 export {
+  type EarlyCall,
+  type EarlyLlmAdapter,
   type HistoryMessage,
   type LlmAdapter,
   LlmError,
   type LlmErrorKind,
   type LlmRequest,
   type LlmResponse,
+  startsEarly,
 } from './llm.js';
 export {
   ActionSchema,
@@ -68,6 +72,7 @@ export {
   type ConversationMemory,
   createConversation,
   DEFAULT_MODEL_TIMEOUT_MS,
+  type EarlyAsk,
   type ExchangedLine,
   MEMORY_PART_MAX_CHARS,
   REMEMBERED_MAX_CHARS,

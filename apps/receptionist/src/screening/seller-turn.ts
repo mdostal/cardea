@@ -7,7 +7,7 @@
 // - no number is said that is not in `sellers.standing_offer` (the decline line when none is set);
 // - once `sellers.keep_limit` replies were kept, the closing line is said and the conversation ends,
 //   stored as `ended`, why `pitch_kept`.
-import { ActionSchema, type LlmAdapter, type LlmRequest } from '@cardea/conversation';
+import { ActionSchema, type EarlyCall, type LlmAdapter, type LlmRequest, startsEarly } from '@cardea/conversation';
 import { z } from 'zod';
 import type { SellersConfig } from '../contracts/index.js';
 import { createPitchController, PITCH_CLOSING_LINE } from './pitch.js';
@@ -32,12 +32,33 @@ const PITCH_FIELD = z
 export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: SellerTurnState): LlmAdapter {
   // A guard rephrase asks again in the same turn: a turn's reply is counted once.
   let countedAt = -1;
+  // One extended schema per turn schema, so an early call and the turn's own call ask the same thing (PANT-3435).
+  const extended = new WeakMap<object, z.ZodType>();
+  const withPitch = <T>(request: LlmRequest<T>): LlmRequest<T> | undefined => {
+    const schema = request.schema;
+    if (!(schema instanceof z.ZodObject) || !schema.shape.say) return undefined;
+    let pitched = extended.get(schema);
+    if (pitched === undefined) {
+      pitched = schema.extend({ pitch: PITCH_FIELD });
+      extended.set(schema, pitched);
+    }
+    return { ...request, schema: pitched as unknown as LlmRequest<T>['schema'] };
+  };
+  // The early call only asks: the seller state moves when the turn's own call takes the answer.
+  const early = startsEarly(model)
+    ? {
+        early<T>(request: LlmRequest<T>, call: EarlyCall) {
+          model.early(withPitch(request) ?? request, call);
+        },
+      }
+    : {};
   return {
     id: model.id,
+    ...early,
     async generate<T>(request: LlmRequest<T>) {
-      const schema = request.schema;
-      if (!(schema instanceof z.ZodObject) || !schema.shape.say) return model.generate(request);
-      const response = await model.generate({ ...request, schema: schema.extend({ pitch: PITCH_FIELD }) });
+      const pitched = withPitch(request);
+      if (pitched === undefined) return model.generate(request);
+      const response = await model.generate(pitched);
       const { pitch, ...answer } = response.value as Record<string, unknown>;
       state.pitch = pitch === true;
       if (state.pitch && typeof answer.say === 'string') {
