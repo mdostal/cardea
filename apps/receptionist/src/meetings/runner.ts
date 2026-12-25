@@ -59,6 +59,13 @@ import {
   roomPictureAskLine,
 } from './behaviour/lines.js';
 import { moderator, type RoomResult, type Tool, type ToolRequest, type ToolResult, tools } from './call-tools.js';
+import {
+  type CompanionSit,
+  companionAsk,
+  companionLines,
+  LATE_ARRIVAL_GAP_MS,
+  quietMedia,
+} from './companion/sit-in.js';
 import { type MeetingSource, meetingContact } from './contact.js';
 import { createHearingMonitor, type HearingChange } from './hearing.js';
 import type { MeetingStorePort, StoredMeetingRunState } from './store-port.js';
@@ -209,6 +216,12 @@ export interface MeetingRun {
   speaks(): boolean;
   /** The operator's lines, and their end of the conversation: the receptionist then leaves the meeting. */
   readonly output: Pick<OperatorOutput, 'speak' | 'terminate'>;
+  /**
+   * Stays in the meeting as the operator's internal assistant (s18-sit-in): the conversation is handed over and
+   * ended without a word, and the assistant announces itself once and listens, saying nothing else. False when
+   * this way in cannot (it has no text media, or it is leaving or between rooms); the caller then leaves.
+   */
+  sitIn(sit: CompanionSit): Promise<boolean>;
   readonly done: Promise<MeetingRunResult>;
 }
 
@@ -265,6 +278,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let leaving: Promise<MeetingRunResult> | undefined;
       let tool: MeetingRun['tool'];
       let leaveNow: ((reason: LeaveReason) => Promise<StayResult>) | undefined;
+      let sitInNow: ((sit: CompanionSit) => Promise<boolean>) | undefined;
       let inside: MeetingMedia | undefined;
       /** The one rejoin after a dropped connection was used (PANT-2764). */
       let rejoined = false;
@@ -275,7 +289,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         state: MeetingState,
         extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio' | 'room'> = {},
       ) => {
-        if (state !== 'hearing_lost' && state !== 'hearing_restored') currentState = state;
+        if (state !== 'hearing_lost' && state !== 'hearing_restored' && state !== 'listening_stopped')
+          currentState = state;
         const data = {
           state,
           ...(state === 'left' && roomResult ? { roomResult } : {}),
@@ -516,6 +531,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         /** Why a conversation that ended by itself did. */
         let endedWith: LeaveReason = 'outcome';
         let leavingFor: LeaveReason | undefined;
+        /** Sitting in as the operator's internal assistant (s18-sit-in): its lines, and whether it still listens. */
+        let sitting: { name: string; stopped: boolean; lastLine: number } | undefined;
         let leaveWith: (reason: LeaveReason) => void = () => {};
 
         const noteLeaving = (reason: LeaveReason): void => {
@@ -802,10 +819,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (result !== undefined) return result;
           tool = undefined;
           noteLeaving(wanted);
-          const reason = leavingFor ?? wanted;
+          // Sitting in, the conversation was already recorded as handed over: the meeting ends for its own reason.
+          const reason = sitting === undefined ? (leavingFor ?? wanted) : wanted;
           // The joiner reported the connection dropped, nothing else was ending it, and the one rejoin is
           // still unused: it is joined once more (PANT-2764). A removal is the host's decision and never is.
-          const drop = reason === 'lost' && over === 'lost' && rejoinMs > 0 && !rejoined && stopReason === undefined;
+          const drop =
+            reason === 'lost' &&
+            over === 'lost' &&
+            rejoinMs > 0 &&
+            !rejoined &&
+            stopReason === undefined &&
+            sitting === undefined;
           result = (async (): Promise<StayResult> => {
             endWelcome.abort();
             deps.clock.clearInterval(rules);
@@ -816,7 +840,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             // The last words of a conversation that ended by itself were part of it.
             const silent = isMeetingEnd(reason) || reason === endedWith || asked?.reached === 'yes';
             const line =
-              welcoming || (silent && fetching !== 'waiting')
+              welcoming || sitting !== undefined || (silent && fetching !== 'waiting')
                 ? undefined
                 : meetingLeavingLine(receptionistName, behaviour.names.openingLine !== undefined);
             if (session !== undefined) {
@@ -828,7 +852,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                   () => {}, // Nobody can hear it: the operator's phone is ringing, or the line went.
                 );
               }
-              await finish(first).catch(() => undefined);
+              if (sitting === undefined) await finish(first).catch(() => undefined);
             }
             if (reason === 'asked_to_end' && media.endRoom) {
               roomResult = await media
@@ -836,6 +860,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 .catch(() => 'not_confirmed' as const);
             } else if (
               reason !== 'asked_to_end' &&
+              sitting === undefined &&
               media.removeRecorders &&
               allowed('remove_recorders') &&
               (await hosting())
@@ -882,6 +907,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             return 'cleared';
           }
           if (!person || !media.removePerson) return 'unavailable';
+          // Sitting in it says nothing: a warning to somebody is a spoken line.
+          if (sitting !== undefined && (action === 'disruption' || action === 'overstay')) return 'unavailable';
           if (action === 'remove_person') {
             await media.removePerson(person);
             return 'removed';
@@ -890,6 +917,79 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         };
         leaveNow = leave;
         leaveWith = (reason) => void leave(reason);
+
+        sitInNow = async (sit) => {
+          if (media.kind !== 'text' || result !== undefined || leavingFor !== undefined || changing) return false;
+          const lines = companionLines(sit);
+          const quiet = quietMedia(media, lines);
+          const say = (line: string): void => {
+            if (sitting === undefined || result !== undefined) return;
+            sitting.lastLine = deps.clock.now();
+            void quiet.speak(line).then(
+              () => said(line),
+              () => {},
+            );
+          };
+          // The conversation is over, handed over to the operator, and nothing is said as it ends.
+          noteLeaving('handed_over');
+          sitting = { name: sit.name, stopped: false, lastLine: deps.clock.now() };
+          deps.clock.clearInterval(rules);
+          endWelcome.abort();
+          stopWaiting();
+          welcoming = false;
+          const ended = session;
+          session = undefined;
+          await ended?.end(endHow('handed_over')).catch(() => undefined);
+          if (result !== undefined) return false;
+          // It still leaves by the fixed rules: the meeting's end, its time, or being left alone. Silence is not one:
+          // the operator is there.
+          rules = deps.clock.setInterval(() => {
+            if (result !== undefined) return;
+            const rule = leaveRule(
+              {
+                joinedAt,
+                maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
+                ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
+                ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: true }),
+              },
+              deps.clock.now(),
+            );
+            if (rule !== undefined) void leave(rule);
+          }, RULES_TICK_MS);
+          const stopListening = (reason: 'stop_recording' | 'asked_to_leave'): void => {
+            if (sitting === undefined || sitting.stopped) return;
+            sitting.stopped = true;
+            publish('listening_stopped', { joinerId: entry.id, reason });
+          };
+          media.onState((signal) => {
+            if (signal !== 'participant_joined' || sitting === undefined || sitting.stopped) return;
+            if (deps.clock.now() - sitting.lastLine < LATE_ARRIVAL_GAP_MS) return;
+            say(lines.lateArrival);
+          });
+          media.onUtterance((line) => {
+            // A chat line is dropped before anything reads it; once stopped it hears nothing more.
+            if (sitting === undefined || sitting.stopped || result !== undefined || line.kind === 'chat') return;
+            const group = (media.guests?.() ?? 2) > 1;
+            switch (companionAsk(line.text, sitting.name, group)) {
+              case 'leave':
+                stopListening('asked_to_leave');
+                void leave('asked_to_leave');
+                return;
+              case 'stop':
+                stopListening('stop_recording');
+                return;
+              case 'person':
+                say(lines.notPerson);
+                return;
+              default:
+                // Spoken to by name or not, it answers nothing else.
+                return;
+            }
+          });
+          publish('sitting_in', { joinerId: entry.id });
+          say(lines.announcement);
+          return true;
+        };
 
         if (over !== undefined) return leave(over);
         if (stopReason !== undefined) return leave(stopReason);
@@ -1150,6 +1250,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         },
         done,
         tool: (input) => tool?.(input) ?? Promise.resolve('unavailable'),
+        sitIn: (sit) => (leaving === undefined ? (sitInNow?.(sit) ?? Promise.resolve(false)) : Promise.resolve(false)),
         leave: leaveFor,
       };
     },

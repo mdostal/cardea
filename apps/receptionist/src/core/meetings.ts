@@ -12,6 +12,7 @@ import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
 import { confirmation } from '../meetings/call-tools.js';
+import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/cover/store.js';
@@ -396,6 +397,57 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             await auditMeeting(tx, store.receptionistId, `mode_${mode}`, id, by);
             return { ok: true as const, id, mode, changed: true };
           });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async companion(home, slug, { id, companion, series = false }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          if (!MODE_STATES.includes(meeting.state)) {
+            throw new MeetingRefusal(
+              `Only a coming or running meeting can have the internal assistant; this one is ${meeting.state}.`,
+            );
+          }
+          const settings = meetingsOf((await readSettings(store)).document).companion;
+          return store.transaction(async (tx) => {
+            const companions = createMeetingCompanionStore(tx, now);
+            const before = await companionOf(companions, meeting, settings);
+            const own = await companions.get(id);
+            const onSeries = await companions.series(meeting.eventUid);
+            const unchanged = series ? own === undefined && onSeries === (companion === 'on') : own === companion;
+            if (unchanged) return { ok: true as const, id, ...before, changed: false };
+            if (series) {
+              await companions.setSeries(meeting.eventUid, companion === 'on');
+              await companions.set(id, undefined);
+            } else await companions.set(id, companion);
+            await auditMeeting(
+              tx,
+              store.receptionistId,
+              series ? `companion_series_${companion}` : `companion_${companion}`,
+              id,
+              by,
+            );
+            return { ok: true as const, id, ...(await companionOf(companions, meeting, settings)), changed: true };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async companionStatus(home, slug, { id }) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          const meeting = await found(createMeetingStore(store, now), slug, id);
+          const settings = meetingsOf((await readSettings(store)).document).companion;
+          const effective = await companionOf(createMeetingCompanionStore(store, now), meeting, settings);
+          return { ok: true as const, id, ...effective };
         });
       } catch (error) {
         if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };

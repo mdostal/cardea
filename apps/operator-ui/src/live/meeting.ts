@@ -9,7 +9,7 @@ export interface LiveMeeting {
   id: string;
   /**
    * A code of `meeting.state`: joining, waiting, in_meeting, operator_asked, changing_room, in_room,
-   * rejoining, left or failed.
+   * rejoining, sitting_in, left or failed.
    */
   state: string;
   reason?: string;
@@ -18,6 +18,11 @@ export interface LiveMeeting {
    * `hearing_restored`, a move to another room, or the end. It never replaces the state.
    */
   deaf?: string;
+  /**
+   * The internal assistant sitting in stopped listening (`listening_stopped`, s18-sit-in), and why; told on top
+   * of the state, and kept for the rest of the meeting.
+   */
+  stopped?: string;
   /** Over for the receptionist: nothing can be pressed any more. */
   over: boolean;
 }
@@ -30,6 +35,7 @@ const UNDER_WAY: readonly string[] = [
   'changing_room',
   'in_room',
   'rejoining',
+  'sitting_in',
 ];
 const OVER: readonly string[] = ['left', 'failed'];
 /** Whether it can hear the meeting: told on top of the state, not instead of it. */
@@ -51,6 +57,11 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
           : rest;
       continue;
     }
+    if (data.state === 'listening_stopped') {
+      if (current?.id !== id || current.over) continue;
+      current = { ...current, stopped: typeof data.reason === 'string' ? data.reason : 'unknown' };
+      continue;
+    }
     const over = OVER.includes(data.state);
     // A meeting that failed at the door without an event before it was never under way here.
     if (!UNDER_WAY.includes(data.state) && !(over && current?.id === id)) continue;
@@ -60,7 +71,8 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
       current?.id === id && current.deaf !== undefined && !over && !NEW_ROOM.includes(data.state)
         ? { deaf: current.deaf }
         : {};
-    current = { id, state: data.state, over, ...reason, ...kept };
+    const stopped = current?.id === id && current.stopped !== undefined && !over ? { stopped: current.stopped } : {};
+    current = { id, state: data.state, over, ...reason, ...kept, ...stopped };
   }
   return current;
 }

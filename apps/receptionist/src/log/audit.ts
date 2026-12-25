@@ -194,6 +194,13 @@ export const MEETING_ACTIONS = [
   'cover_reply_carry_on',
   'cover_say_late',
   'cover_say_wait',
+  // The internal assistant sitting in (s18-sit-in): one meeting's switch, or the rule for its series.
+  'companion_on',
+  'companion_off',
+  'companion_series_on',
+  'companion_series_off',
+  /** It stayed in the meeting as the internal assistant when the operator came in (s18-sit-in). */
+  'companion_sit_in',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
@@ -364,6 +371,11 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
+  // The companion's choices (s18-sit-in); its two lines are operator wording and never recorded.
+  [/^meetings\.companion\.room_voice$/, z.enum(['ask_first', 'within_limits'])],
+  [/^meetings\.companion\.ask_about$/, z.enum(['own_line', 'word_for_word'])],
+  [/^meetings\.companion\.sit_in$/, z.enum(['switched_on', 'every_attended'])],
+  [/^meetings\.companion\.slack$/, z.enum(['full_note', 'link_only'])],
   [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
   // Persona text (offers, examples, department, purpose) is operator wording and never recorded; fillers is a flag.
   [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],

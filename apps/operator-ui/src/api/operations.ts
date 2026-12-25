@@ -408,6 +408,11 @@ export interface PersonRow {
   level: string | null;
 }
 
+/** Whether the internal assistant sits in on a meeting (s18-sit-in). */
+export type CompanionSwitch = 'on' | 'off';
+/** Where a meeting's companion switch comes from. */
+export type CompanionSource = 'meeting' | 'series' | 'setting' | 'default';
+
 /** The states a meeting is stored in. */
 export type MeetingState =
   | 'held'
@@ -1415,6 +1420,14 @@ export interface Operations {
     output: { cover: CoverView; changed: boolean };
   };
   'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
+  'meetings.companion': {
+    input: MeetingRef & { companion: CompanionSwitch; series?: boolean };
+    output: { id: string; companion: CompanionSwitch; source: CompanionSource; changed: boolean };
+  };
+  'meetings.companion.status': {
+    input: MeetingRef;
+    output: { id: string; companion: CompanionSwitch; source: CompanionSource };
+  };
   'meetings.cover.reply': {
     input: MeetingRef & { answer: CoverReply };
     output: {

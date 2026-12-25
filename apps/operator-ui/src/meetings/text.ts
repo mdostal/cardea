@@ -26,6 +26,9 @@ export const STATES: Record<string, string> = {
   // Told by events only, and shown as a banner over the state, never in its place (PANT-2804).
   hearing_lost: 'Cannot hear the meeting',
   hearing_restored: 'Can hear the meeting again',
+  // The internal assistant staying in with you (s18-sit-in); stopping is a banner over the state.
+  sitting_in: 'Your assistant is sitting in, listening only',
+  listening_stopped: 'Your assistant stopped listening',
 };
 
 export const REASONS: Record<string, string> = {
@@ -69,6 +72,10 @@ export const REASONS: Record<string, string> = {
   speech_not_captioned: 'somebody is speaking but none of their words reach it',
   // why it waits although it would be joined
   not_ready: 'the receptionist is not ready for it, and you chose that it waits',
+  // why the internal assistant stopped listening, or could not sit in
+  stop_recording: 'somebody asked it to stop recording',
+  no_inside_role: 'this install has no internal role to sit in, so it left',
+  way_in_cannot_sit_in: 'this way into the meeting cannot keep it in the meeting, so it left',
   // a meeting made to hold a chat the operator imported
   imported: 'its chat was imported',
 };

@@ -383,3 +383,23 @@ checks:
     claims:
       - value policy
       - over your limit
+  - id: companion-sit-in
+    tickets: [PANT-3347]
+    where: docs/meetings.md (Your assistant sitting in); apps/receptionist/test/meetings/companion/sit-in.test.ts (stand-ins only)
+    title: The internal assistant stays in a real meeting, announced and silent
+    criterion: >-
+      After meeting-live-check (L1) passes, on the operator's own Google Meet with one tester and an
+      internal role with a default assistant: switch the meeting's companion on, join, and press "I am in
+      it". The seat stays and says its announcement once, with the assistant's name. The tester speaks to
+      it by name and asks it to post in the chat: nothing is spoken or posted. The tester asks whether it
+      is a real person: it says the not-a-person line. The tester says "stop recording": the live view
+      shows that it stopped listening and why, and it answers nothing more. Record the tested commit, date
+      and a link to redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - sits in with you
+      - listening only
