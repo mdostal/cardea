@@ -105,8 +105,10 @@ it('draws the character’s own model, changes with the state, and speaks with t
   const faces = page.getByRole('region', { name: 'Face' });
   expect(await faces.getByRole('radio', { name: '2D' }).isDisabled()).toBe(true);
   await faces.getByText(/unavailable: the character has no layered 2D art/).waitFor();
-  await faces.getByRole('radio', { name: '3D' }).check();
-  await expect.poll(() => faces.getByRole('radio', { name: '3D' }).isChecked()).toBe(true);
+  // The controlled radio changes only after the server saves the choice.
+  const model = faces.getByRole('radio', { name: '3D' });
+  await model.click();
+  await expect.poll(() => model.isChecked()).toBe(true);
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
   await page.locator('.talk-rest .character-panel canvas[data-drawn="true"]').waitFor();
   expect(await page.locator('.talk-rest .character-panel').getAttribute('data-face')).toBe('3d');
