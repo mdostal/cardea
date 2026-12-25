@@ -1,7 +1,9 @@
 id: s21-value-rehearsal
 epic: cardea-s21-value-and-who-takes-the-call
 title: 'The done-when fixture set runs in scripts/verify'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/value/rehearsal.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
@@ -21,10 +23,11 @@ description: |
 
   PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
 acceptance_criteria:
-- 'S21.22: Given the fixture set on the default setting, Then every item gets its expected band, outcome, pair and reasons, nothing is assigned before confirmation, the self-rating copy matches the original plus one red flag, and the canary appears in no guest-facing output. Test: `apps/receptionist/test/value/rehearsal.test.ts`'
+- 'S21.22: Given the fixture set on the default setting, Then every item gets its expected band, outcome, pair and reasons, only items of 70 and up wait for confirmation (items under 70 go to the assistant at once, D117), a booking past a limit the operator set waits and is never given to the assistant, the self-rating copy matches the original plus one red flag, and the canary appears in no guest-facing output. Test: `apps/receptionist/test/value/rehearsal.test.ts`'
 context:
   key_files:
-  - apps/receptionist/test/fixtures
+  - apps/receptionist/test/fixtures/value/rehearsal.ts
+  - apps/receptionist/test/value/rehearsal.test.ts
 references:
 - .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
 - .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
