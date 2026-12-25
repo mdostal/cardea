@@ -3,13 +3,13 @@
 // counts once the code sent to it is typed back. Stand-in Slack, placeholder ids.
 import { describe, expect, it } from 'vitest';
 import {
+  clearNoteDestination,
   NOTE_CODE_ATTEMPTS,
   NOTE_CODE_TTL_MS,
   noteDestinationState,
   setNoteDestination,
   verifiedNoteDm,
   verifyNoteDestination,
-  clearNoteDestination,
 } from '../../src/meetings/companion/slack-destination.js';
 import {
   CHANNEL,

@@ -29,8 +29,8 @@ import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
-import { insideAssistant } from '../meetings/companion/inside.js';
 import type { PrivateNoteMode } from '../meetings/companion/delivery.js';
+import { insideAssistant } from '../meetings/companion/inside.js';
 import {
   createInsideStep,
   type InsideStep,

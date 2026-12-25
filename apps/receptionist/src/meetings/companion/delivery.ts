@@ -38,10 +38,12 @@ export interface NoteDelivery {
   deliver(slug: string, meetingId: string, note: KeptNote, mode: PrivateNoteMode): Promise<CompanionDeliveryState>;
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed.
+const UNSAFE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g;
+
 /** The note as plain text for Slack: no control characters, one line per line, capped. */
 function plainNote(text: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed.
-  const clean = text.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim();
+  const clean = text.replace(UNSAFE, ' ').trim();
   return clean.length > NOTE_MESSAGE_MAX ? `${clean.slice(0, NOTE_MESSAGE_MAX - 1)}…` : clean;
 }
 
@@ -85,7 +87,10 @@ export function createNoteDelivery(deps: NoteDeliveryDeps): NoteDelivery {
         if (slack.conversationInfo !== undefined) {
           const info = await slack.conversationInfo(dm.channel);
           if (!info.isIm || info.isMpim || info.isChannel || info.user !== dm.user) {
-            deps.warn({ slug, meetingId, noteId: note.id }, 'private note not delivered: destination is no longer the DM');
+            deps.warn(
+              { slug, meetingId, noteId: note.id },
+              'private note not delivered: destination is no longer the DM',
+            );
             return said('not_delivered', 'not_dm');
           }
         }

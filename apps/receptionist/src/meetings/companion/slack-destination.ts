@@ -33,8 +33,7 @@ export type NoteDestinationRefusal =
   | 'wrong_code';
 
 export type NoteDestinationResult<T> =
-  | ({ ok: true } & T)
-  | { ok: false; refusal: NoteDestinationRefusal; reason: string };
+  ({ ok: true } & T) | { ok: false; refusal: NoteDestinationRefusal; reason: string };
 
 export interface NoteDestinationDeps {
   readonly secrets: SecretBackend;
