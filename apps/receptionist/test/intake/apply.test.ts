@@ -6,12 +6,17 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
+import type { HomeRuntime } from '../../src/core/adapters.js';
+import { setupBooking } from '../../src/core/follow-up-booking.js';
+import { joinFollowUp } from '../../src/core/setup-follow-up.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { CONNECTIONS, planIntake } from '../../src/intake/apply.js';
 import { type Answer, type Checklist, emptyChecklist } from '../../src/intake/checklist.js';
+import { followUpOf, rememberFollowUp } from '../../src/intake/follow-up.js';
 import { operations } from '../../src/operations/index.js';
 import type { Slug } from '../../src/store/slug.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { fakeGoogle } from '../support/fake-google-booking.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 
 let install: FakeInstall | undefined;
@@ -199,4 +204,56 @@ describe('S16-10 intake apply', () => {
     expect(() => planIntake(list, [SLUG], [{ id: 'r9' }])).toThrow(/no receptionist r9/);
     expect(() => planIntake(list, [SLUG], [{ id: 'r1', slug: SLUG }])).toThrow(/taken/);
   });
+});
+
+it('F.1–2 books a Google slot and joins once under the original host and interview name', async () => {
+  const h = await ready(twoReceptionists('hold'));
+  const applied = await h.run(['intake', 'apply', SLUG, NAME, '--json'], {
+    confirm: async () => true,
+    isTerminal: true,
+  });
+  expect(applied.err).toBe('');
+  const slug = JSON.parse(applied.out).created[0].slug as Slug;
+  const plan = followUpOf(h.home, slug);
+  if (!plan) throw new Error('missing follow-up');
+  const { adapter, event } = fakeGoogle();
+  const book = setupBooking({
+    now: () => Date.parse('2032-01-05T08:00:00Z'),
+    open: () =>
+      ({
+        resolver: {
+          get: async (_: string, kind: string) =>
+            kind === 'booking' ? { ok: true, adapterId: 'booking.google', instance: adapter } : { ok: false },
+        },
+        close: async () => {},
+      }) as unknown as HomeRuntime,
+  });
+  const offer = await book(h.home, slug);
+  expect(offer?.times).toHaveLength(3);
+  expect(event).toEqual({});
+  const start = offer?.times[1];
+  if (!start) throw new Error('missing slot');
+  const result = await book(h.home, slug, { start, email: 'owner@example.com' });
+  expect(result?.link).toBe('https://meet.google.com/abc-defg-hij');
+  expect(event).toMatchObject({
+    start: { dateTime: start },
+    conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
+  });
+  if (!result?.booking) throw new Error('missing booking');
+  rememberFollowUp(h.home, slug, { ...plan, booking: result.booking });
+  const joins: string[] = [];
+  const join = async (host: Slug, wanted: { intake?: string; text: string }, feedback: string) => {
+    joins.push(host);
+    expect(wanted.intake).toBe(NAME);
+    expect(wanted.text).toBe(result.link);
+    expect(feedback).toContain('calls');
+    const resumed = await (await h.services.intakes?.(h.home, host))?.begin(NAME, 'ct-example');
+    expect(resumed?.resumed).toBe(true);
+    expect(resumed?.checklist.company.company_name?.value).toBe('Example Shop');
+  };
+  await joinFollowUp(h.home, slug, Date.parse(start) - 1, join);
+  expect(joins).toEqual([]);
+  await joinFollowUp(h.home, slug, Date.parse(start), join);
+  await joinFollowUp(h.home, slug, Date.parse(start) + 1, join);
+  expect(joins).toEqual([SLUG]);
 });
