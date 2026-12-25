@@ -5,15 +5,17 @@
 // brief that arrives late) adds a new version; the earlier one stays in the history.
 import { createHash } from 'node:crypto';
 import type { LlmAdapter } from '@cardea/conversation';
+import type { RoleAudience } from '../assistants/model.js';
 import { readBrief } from '../booking/brief.js';
 import { openBookingStore, type StoredBooking } from '../booking/store.js';
+import { askCrm, CRM_TIMEOUT_MS, type Crm, type CrmQuery } from '../contracts/crm.js';
 import type { Store } from '../store/sqlite.js';
 import { domainOf, isFreeMail } from '../triage/signals.js';
 import { classifyRequestOutcome } from './kind.js';
-import { type FoundFact, rate } from './rate.js';
+import { type CrmFinding, type FoundFact, rate, type Scoring } from './rate.js';
 import { screenText } from './steering.js';
 import { clearKindTries, currentRating, readKindTries, type StoredRating, saveKindTries, saveRating } from './store.js';
-import type { RequestKind, ValueClaim, ValueItemRef, ValueSource } from './types.js';
+import type { CrmRefusal, RequestKind, ValueClaim, ValueItemRef, ValueSource } from './types.js';
 
 export interface ValueDeps {
   /** The model for the one closed-kind call; without it the kind is `unknown`. */
@@ -24,6 +26,15 @@ export interface ValueDeps {
   onRated?: ((rating: StoredRating) => void) | undefined;
   now?: (() => Date) | undefined;
   kindTimeoutMs?: number | undefined;
+  /** The operator's points and bands (s21-value-policy, D117); the shipped ones without it. */
+  scoring?: Scoring | undefined;
+  /** The receptionist's CRM (s21-crm-gigradar); without one, nothing is asked and nothing changes. */
+  crm?: Crm | undefined;
+  crmTimeoutMs?: number | undefined;
+  /** The most the CRM moves the number, either way; the policy's `crm_suggestion` points without it. */
+  crmCap?: number | undefined;
+  /** A role of this install, to check a role or assistant the CRM names; undefined for no such role. */
+  roleOf?: ((role: string) => Promise<{ audience: RoleAudience; assistants: string[] } | undefined>) | undefined;
 }
 
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -100,6 +111,8 @@ async function suspected(db: Store, address: string | null, contactId: string | 
 
 interface Gathered {
   item: ValueItemRef;
+  /** What the CRM is told: the address, its company domain and the event type, nothing else. */
+  query: CrmQuery;
   facts: FoundFact[];
   requestText: string;
   suspect: boolean;
@@ -144,6 +157,55 @@ async function kindFor(
   return outcome.kind;
 }
 
+/** The query for one address: lowercase, and no domain for a free mail service. */
+function crmQuery(address: string | null | undefined, eventType: string | null): CrmQuery {
+  const email = address?.trim().toLowerCase() || null;
+  const domain = email ? domainOf(email) : '';
+  return { email, domain: domain && !isFreeMail(domain) ? domain : null, eventType };
+}
+
+/**
+ * Asks the CRM and checks what it named. Every item rated here is an outside item, so an inside role is
+ * refused, and an assistant is kept only when the kept role allows it. Its notes are kept as data only.
+ */
+async function crmFinding(g: Gathered, deps: ValueDeps): Promise<CrmFinding | undefined> {
+  const result = await askCrm(deps.crm, g.query, deps.crmTimeoutMs ?? CRM_TIMEOUT_MS);
+  const ref = `CRM on ${refOf(g.item)}`;
+  if (result.status === 'none') return undefined;
+  if (result.status === 'no_answer') return { status: 'no_answer', ref };
+  const a = result.answer;
+  const refused: CrmRefusal[] = [];
+  let role: string | null = null;
+  let allowed: string[] = [];
+  if (a.role) {
+    const found = deps.roleOf ? await deps.roleOf(a.role).catch(() => null) : null;
+    if (found === null) refused.push('no_role_check');
+    else if (found === undefined) refused.push('unknown_role');
+    else if (found.audience === 'inside') refused.push('inside_role');
+    else {
+      role = a.role;
+      allowed = found.assistants;
+    }
+  }
+  let assistant: string | null = null;
+  if (a.assistant) {
+    if (role === null) refused.push('assistant_without_role');
+    else if (!allowed.includes(a.assistant)) refused.push('assistant_not_allowed');
+    else assistant = a.assistant;
+  }
+  return {
+    status: 'answered',
+    ref,
+    rating: a.rating,
+    outcome: a.outcome ?? null,
+    role,
+    assistant,
+    refused,
+    notes: a.reasons,
+    refs: a.refs,
+  };
+}
+
 async function finish(db: Store, g: Gathered, deps: ValueDeps) {
   const screened = screenText(g.requestText);
   const requestHash = sha(screened.clean);
@@ -152,7 +214,20 @@ async function finish(db: Store, g: Gathered, deps: ValueDeps) {
   const facts: FoundFact[] = [...g.facts];
   if (screened.clean.trim() !== '') facts.push({ fact: 'request_kind', ref: refOf(g.item), kind });
   const claims: ValueClaim[] = screened.claims.map((text) => ({ source: g.claimSource, text }));
-  const computed = rate({ item: g.item, facts, claims, steering: screened.steering, suspect: g.suspect, kind });
+  const crm = await crmFinding(g, deps);
+  const computed = rate(
+    {
+      item: g.item,
+      facts,
+      claims,
+      steering: screened.steering,
+      suspect: g.suspect,
+      kind,
+      crm,
+      crmCap: deps.crmCap,
+    },
+    deps.scoring,
+  );
   const fingerprint = sha({ ...computed });
   const saved = await saveRating(db, { ...computed, ratedAt: at.toISOString() }, fingerprint, requestHash);
   if (saved.created) deps.onRated?.(saved.rating);
@@ -185,7 +260,8 @@ async function rateBookingRecord(db: Store, b: StoredBooking, deps: ValueDeps) {
   );
   const requestText = [b.title, b.note].filter((t): t is string => Boolean(t)).join('\n');
   const suspect = await suspected(db, b.attendeeEmail ?? null, b.contactId);
-  return finish(db, { item, facts, requestText, suspect, claimSource: 'request' }, deps);
+  const query = crmQuery(b.attendeeEmail, b.eventTypeId || null);
+  return finish(db, { item, query, facts, requestText, suspect, claimSource: 'request' }, deps);
 }
 
 interface ThreadRow {
@@ -228,7 +304,8 @@ async function rateThreadRow(db: Store, t: ThreadRow, deps: ValueDeps) {
   const suspect =
     t.route === 'quarantine_scam' || (quarantined?.n ?? 0) > 0 || (await suspected(db, t.sender_address, null));
   const requestText = [t.subject, t.preview].filter((x): x is string => Boolean(x)).join('\n');
-  return finish(db, { item, facts, requestText, suspect, claimSource: 'request' }, deps);
+  const query = crmQuery(t.sender_address, null);
+  return finish(db, { item, query, facts, requestText, suspect, claimSource: 'request' }, deps);
 }
 
 const SWEEP_LIMIT = 50;

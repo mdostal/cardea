@@ -970,6 +970,19 @@ export type MeetingActionResult = { ok: true; id: string; state: MeetingStoreSta
 export type MeetingModeResult =
   { ok: true; id: string; mode: import('../meetings/networking/store.js').MeetingMode; changed: boolean } | Refused;
 
+/** Whether the internal assistant sits in on a meeting (s18-sit-in), and where that comes from. */
+export interface MeetingCompanionView {
+  id: string;
+  companion: import('../meetings/companion/store.js').CompanionSwitch;
+  source: import('../meetings/companion/store.js').CompanionSource;
+}
+
+/** The switch after `meetings.companion`, or why it was not set, in fixed text. */
+export type MeetingCompanionResult = ({ ok: true; changed: boolean } & MeetingCompanionView) | Refused;
+
+/** The switch of one meeting (`meetings.companion.status`), or why there is none, in fixed text. */
+export type MeetingCompanionStatusResult = ({ ok: true } & MeetingCompanionView) | Refused;
+
 /** One meeting's own cover setting as it is asked for (s19): `unset` follows the role again. */
 export interface MeetingCoverChange {
   id: string;
@@ -1085,6 +1098,18 @@ export interface MeetingsServices {
     meeting: { id: string; mode: import('../meetings/networking/store.js').MeetingMode },
     by: ChangeBy,
   ): Promise<MeetingModeResult>;
+  /**
+   * Switches the internal assistant on or off for one meeting, or with `series` for every meeting of its
+   * series (s18-sit-in); a series switch drops the meeting's own, so it follows the series.
+   */
+  companion(
+    home: HomePath,
+    slug: Slug,
+    change: { id: string; companion: import('../meetings/companion/store.js').CompanionSwitch; series?: boolean },
+    by: ChangeBy,
+  ): Promise<MeetingCompanionResult>;
+  /** Whether the internal assistant sits in on one meeting, and where that comes from (s18-sit-in). */
+  companionStatus(home: HomePath, slug: Slug, meeting: { id: string }): Promise<MeetingCompanionStatusResult>;
   /** Gives one meeting its own cover mode or N, or puts it back on the role's (s19). */
   cover(home: HomePath, slug: Slug, change: MeetingCoverChange, by: ChangeBy): Promise<MeetingCoverResult>;
   /** The cover mode and N of a role, or of one of its meetings, and where each comes from (s19). */

@@ -31,6 +31,8 @@ import { characterLocalDescriptor } from './character/local.js';
 import { contactsSinkGigRadar } from './contacts-sink/gigradar.js';
 import { contactsSinkNone } from './contacts-sink/none.js';
 import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
+import { crmGigRadar } from './crm/gigradar.js';
+import { crmNone } from './crm/none.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
@@ -177,6 +179,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkNone,
   contactsSinkRolodex,
   contactsSinkGigRadar,
+  crmNone,
+  crmGigRadar,
   ovhDescriptor,
   hetznerDescriptor,
   ionosDescriptor,

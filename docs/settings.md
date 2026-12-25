@@ -28,4 +28,17 @@ cardea settings set studio meetings.cover.operator_names "Ada Example, Ada"
 cardea settings set studio meetings.cover.operator_spoken_name Ada
 ```
 
+## Your assistant sitting in
+
+The internal assistant that stays in a meeting with you (s18, [meetings.md](meetings.md#your-assistant-sitting-in)). Each default is the careful choice of proposed D118; every key is protected, so only a person at the terminal changes one (D41). `room_voice`, `ask_about` and `slack` are read by later s18 stories; they are settings now so the defaults are written down.
+
+| Key | Default | What it may be | Protected | What it does |
+|---|---|---|---|---|
+| `meetings.companion.announcement` | a line with the assistant's name, that it is an AI assistant listening, and that "stop recording" stops it | 1 to 300 characters on one line | yes | What it says once when it stays. |
+| `meetings.companion.not_person_line` | "No, I am not a person. I am <name>, an AI assistant, only listening." | 1 to 300 characters on one line | yes | What it says when somebody asks whether it is a person. |
+| `meetings.companion.sit_in` | `switched_on` | `switched_on`, `every_attended` | yes | Which meetings it sits in on: only those switched on (per meeting or series), or every meeting you attend. |
+| `meetings.companion.room_voice` | `ask_first` | `ask_first`, `within_limits` | yes | With the room voice on (s18-speak-up): show you each line and wait for yes, or speak within the limits. |
+| `meetings.companion.ask_about` | `own_line` | `own_line`, `word_for_word` | yes | What "ask about ..." does: the outside step writes its own line with outside knowledge only, or the words are said as they are. |
+| `meetings.companion.private_note` | `full_note` | `full_note`, `link_only` | yes | What a verified Slack direct message gets: the full note, or only that there is a new note and a link to the live view. |
+
 The audit records each change with its value before and after.

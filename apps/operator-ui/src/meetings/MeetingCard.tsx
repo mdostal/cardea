@@ -10,6 +10,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { when } from '../records/text';
 import { MeetingCapture } from './MeetingCapture';
 import { MeetingChat } from './MeetingChat';
+import { MeetingCompanion } from './MeetingCompanion';
 import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
 import { MeetingText } from './MeetingText';
@@ -165,6 +166,7 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
         </p>
       ) : null}
       {COVERABLE.includes(meeting.state) ? <MeetingCover slug={slug} id={meeting.id} /> : null}
+      {COVERABLE.includes(meeting.state) ? <MeetingCompanion slug={slug} id={meeting.id} /> : null}
       <div className="meeting-actions">
         {acts.map((what) => (
           <Button

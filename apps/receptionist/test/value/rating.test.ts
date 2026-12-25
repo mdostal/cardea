@@ -11,7 +11,7 @@ import { giveBrief, giveThread, kindModel, valueDb } from './fixtures.js';
 const FREE = ['sam.placeholder', 'gmail.com'].join('@');
 
 describe('S21.1: a placeholder set lands in the expected bands, and every reason names its source', () => {
-  it('rates bookings and threads into operator, together and assistant', async () => {
+  it('rates bookings and threads into operator and assistant (D117 default bands)', async () => {
     const v = await valueDb();
     const strong = await v.booking();
     await giveBrief(v.db, strong, 'https://northwind.example/');
@@ -63,7 +63,8 @@ describe('S21.1: a placeholder set lands in the expected bands, and every reason
       tSeller: (await rateThread(v.db, 'channel.gmail', 't-seller', { llm }))?.rating,
     };
     expect(out.strong).toMatchObject({ band: 'operator', kind: 'buy', thin: false, hold: null });
-    expect(out.middling).toMatchObject({ band: 'together', kind: 'advice', thin: false });
+    // D117: no together band by default; everything under 70 goes to the assistant.
+    expect(out.middling).toMatchObject({ band: 'assistant', kind: 'advice', thin: false });
     expect(out.weak).toMatchObject({ band: 'assistant', kind: 'pitch_to_us' });
     expect(out.tStrong).toMatchObject({ band: 'operator', kind: 'buy' });
     expect(out.tSeller).toMatchObject({ band: 'assistant', kind: 'pitch_to_us' });

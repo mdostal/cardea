@@ -75,6 +75,12 @@ function deafText(cause: string): string {
   return `${stateText('hearing_lost')}${why ? `: ${why}` : ''}. Open the meeting to check its captions and sound.`;
 }
 
+/** The banner once the assistant sitting in stopped listening: why, and that it stays stopped. */
+function stoppedText(cause: string): string {
+  const why = reasonText('listening_stopped', cause);
+  return `${stateText('listening_stopped')}${why ? `: ${why}` : ''}. It hears nothing more in this meeting.`;
+}
+
 export interface MeetingBarProps {
   slug: string;
   events: readonly StreamEvent[];
@@ -218,7 +224,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
 
   const reason = reasonText(meeting.state, meeting.reason);
   const fix = fixText(meeting.reason, slug);
-  const inside = ['in_meeting', 'operator_asked', 'changing_room', 'in_room'].includes(meeting.state);
+  const inside = ['in_meeting', 'operator_asked', 'changing_room', 'in_room', 'sitting_in'].includes(meeting.state);
   const elapsed = inside && since !== null ? clock(time - since) : null;
   return (
     <section className="meeting-bar" aria-label="Meeting" data-meeting={meeting.id} data-state={meeting.state}>
@@ -249,6 +255,13 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         <div className="meeting-deaf" role="alert" data-hearing="lost">
           <StatusLine tone="warn" still>
             {deafText(meeting.deaf)}
+          </StatusLine>
+        </div>
+      ) : null}
+      {meeting.stopped !== undefined && !meeting.over ? (
+        <div className="meeting-deaf" role="status" data-listening="stopped">
+          <StatusLine tone="info" still>
+            {stoppedText(meeting.stopped)}
           </StatusLine>
         </div>
       ) : null}

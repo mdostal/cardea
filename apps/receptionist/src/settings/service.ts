@@ -165,6 +165,11 @@ import {
   CHATTINESS,
   type ChannelEntry,
   type Chattiness,
+  COMPANION_ASK_ABOUT,
+  COMPANION_LINE_MAX,
+  COMPANION_PRIVATE_NOTE,
+  COMPANION_ROOM_VOICE,
+  COMPANION_SIT_IN,
   COVER_AFTER_MINUTES,
   COVER_MODES,
   COVER_OPERATOR_NAME_MAX,
@@ -803,6 +808,40 @@ const withCover = (document: SettingsDocument, change: Partial<MeetingSettings['
   return { ...document, meetings: { ...rest, cover: next as NonNullable<SettingsDocument['meetings']>['cover'] } };
 };
 
+/** The internal assistant sitting in (s18-sit-in): one part changed, the rest kept; undefined drops it. */
+const withCompanion = (document: SettingsDocument, change: Partial<MeetingSettings['companion']>): SettingsDocument => {
+  const { companion, ...rest } = document.meetings ?? {};
+  const next: Record<string, unknown> = { ...companion, ...change };
+  for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+  return {
+    ...document,
+    meetings: { ...rest, companion: next as NonNullable<SettingsDocument['meetings']>['companion'] },
+  };
+};
+
+/** One of the companion's own lines (s18-sit-in): operator text, or default for the built-in one. */
+const companionLine = (key: 'announcement' | 'not_person_line'): Settable<string | null> => ({
+  allowed: `1 to ${COMPANION_LINE_MAX} characters on one line, or default`,
+  parse: (value) => {
+    const trimmed = value.trim();
+    if (trimmed === 'default' || trimmed === 'none') return null;
+    return trimmed.length >= 1 && trimmed.length <= COMPANION_LINE_MAX && SEGMENT.test(trimmed) ? trimmed : INVALID;
+  },
+  read: (document) => meetingsOf(document).companion[key] ?? null,
+  write: (document, value) => withCompanion(document, { [key]: value ?? undefined }),
+});
+
+/** One of the companion's choices (s18-sit-in, proposed D118). */
+const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'private_note'>(
+  key: K,
+  values: readonly MeetingSettings['companion'][K][],
+): Settable<MeetingSettings['companion'][K]> => ({
+  allowed: values.join(' or '),
+  parse: oneOf(values),
+  read: (document) => meetingsOf(document).companion[key],
+  write: (document, value) => withCompanion(document, { [key]: value }),
+});
+
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
@@ -1362,6 +1401,13 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).cover.operator_spoken_name ?? null,
     write: (document, value) => withCover(document, { operator_spoken_name: value ?? undefined }),
   } satisfies Settable<string | null>,
+  // The internal assistant sitting in (s18-sit-in, proposed D118): every key is protected (protected.ts).
+  'meetings.companion.announcement': companionLine('announcement'),
+  'meetings.companion.not_person_line': companionLine('not_person_line'),
+  'meetings.companion.room_voice': companionChoice('room_voice', COMPANION_ROOM_VOICE),
+  'meetings.companion.ask_about': companionChoice('ask_about', COMPANION_ASK_ABOUT),
+  'meetings.companion.sit_in': companionChoice('sit_in', COMPANION_SIT_IN),
+  'meetings.companion.private_note': companionChoice('private_note', COMPANION_PRIVATE_NOTE),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1780,6 +1826,12 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.cover.after_minutes', value: meetings.cover.after_minutes },
     { setting: 'meetings.cover.operator_names', value: list(meetings.cover.operator_names) },
     { setting: 'meetings.cover.operator_spoken_name', value: coverSpokenName(meetings.cover) ?? 'none' },
+    { setting: 'meetings.companion.announcement', value: meetings.companion.announcement ?? 'default' },
+    { setting: 'meetings.companion.not_person_line', value: meetings.companion.not_person_line ?? 'default' },
+    { setting: 'meetings.companion.room_voice', value: meetings.companion.room_voice },
+    { setting: 'meetings.companion.ask_about', value: meetings.companion.ask_about },
+    { setting: 'meetings.companion.sit_in', value: meetings.companion.sit_in },
+    { setting: 'meetings.companion.private_note', value: meetings.companion.private_note },
   ];
 }
 

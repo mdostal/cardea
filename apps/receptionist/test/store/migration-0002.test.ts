@@ -141,6 +141,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0062',
       '0063',
       '0064',
+      '0065',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -194,6 +195,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'meeting_capture_segments',
       'meeting_captures',
       'meeting_chat',
+      'meeting_companion',
+      'meeting_companion_series',
       'meeting_contacts',
       'meeting_cover',
       'meeting_cover_say',
@@ -321,6 +324,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0020_setup_chats.sql',
       '0021_daily_brief.sql',
       '0022_assistant_faces.sql',
+      '0023_value_policy.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -363,6 +367,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'schema_migrations',
       'setup_chats',
       'system_audit',
+      'value_outcomes',
+      'value_policy_revisions',
     ]);
     expect(upgraded.receptionists).toEqual(before.receptionists);
     // An install that had receptionists keeps 3D faces: the first assistants read seeds them (PANT-3429).

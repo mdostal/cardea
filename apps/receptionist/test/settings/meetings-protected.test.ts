@@ -44,7 +44,9 @@ const DEFAULTS = {
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
   cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
+  companion: { room_voice: 'ask_first', ask_about: 'own_line', sit_in: 'switched_on', private_note: 'full_note' },
 };
+const COMPANION = DEFAULTS.companion;
 
 /** Each protected key with a widening value, then a narrowing one, and what is stored after each. */
 const CHANGES: readonly (readonly [key: string, value: string, stored: Record<string, unknown>])[] = [
@@ -162,6 +164,27 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
     'false',
     { networking: { intro_links: [], intro_post: 'ask', chat_invites: false } },
   ],
+  // The internal assistant sitting in (s18-sit-in): what it says and who gets what it hears.
+  [
+    'meetings.companion.announcement',
+    'Bo is here as an AI assistant, only listening.',
+    { companion: { ...COMPANION, announcement: 'Bo is here as an AI assistant, only listening.' } },
+  ],
+  ['meetings.companion.announcement', 'default', { companion: COMPANION }],
+  [
+    'meetings.companion.not_person_line',
+    'No, I am an AI assistant.',
+    { companion: { ...COMPANION, not_person_line: 'No, I am an AI assistant.' } },
+  ],
+  ['meetings.companion.not_person_line', 'default', { companion: COMPANION }],
+  ['meetings.companion.room_voice', 'within_limits', { companion: { ...COMPANION, room_voice: 'within_limits' } }],
+  ['meetings.companion.room_voice', 'ask_first', { companion: COMPANION }],
+  ['meetings.companion.ask_about', 'word_for_word', { companion: { ...COMPANION, ask_about: 'word_for_word' } }],
+  ['meetings.companion.ask_about', 'own_line', { companion: COMPANION }],
+  ['meetings.companion.sit_in', 'every_attended', { companion: { ...COMPANION, sit_in: 'every_attended' } }],
+  ['meetings.companion.sit_in', 'switched_on', { companion: COMPANION }],
+  ['meetings.companion.private_note', 'link_only', { companion: { ...COMPANION, private_note: 'link_only' } }],
+  ['meetings.companion.private_note', 'full_note', { companion: COMPANION }],
 ];
 
 describe('J3.33 settings: the protected meeting keys', () => {

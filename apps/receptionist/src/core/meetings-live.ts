@@ -28,6 +28,8 @@ import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
+import { insideAssistant } from '../meetings/companion/inside.js';
+import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
 import { handBackMeeting } from '../meetings/cover/hand-back.js';
@@ -195,6 +197,8 @@ interface Live {
   seat: boolean;
   /** Set once somebody asked to leave. */
   leaving: boolean;
+  /** It stays as the operator's internal assistant (s18-sit-in): the next leave takes it out. */
+  sitting?: boolean;
   /** The run is over, its record is written and everything opened for it is closed. */
   finished: Promise<void>;
   /** Networking mode's intro drop, once a text way in is in the meeting. */
@@ -1025,6 +1029,59 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     return first;
   };
 
+  /** Tells the operator's stream why a meeting switched on did not sit in, or stopped listening. */
+  const listeningStopped = (slug: Slug, meetingId: string, reason: 'no_inside_role' | 'way_in_cannot_sit_in') => {
+    try {
+      live.bus.publishMeeting({
+        scopeId: slug,
+        meetingId,
+        type: 'meeting.state',
+        data: { state: 'listening_stopped', reason },
+      });
+    } catch {
+      // An invalid event is counted by the bus and dropped; it never fails a meeting.
+    }
+  };
+
+  /**
+   * Whether the meeting's companion switch is on and the internal assistant now sits in it. Off, it leaves as it
+   * always has; on without an inside role, or on a way in that cannot sit in, it leaves and the stream says why.
+   */
+  const sitsIn = async (held: Live, id: string): Promise<boolean> => {
+    const stored = await createMeetingStore(held.store).get(id);
+    if (stored === undefined) return false;
+    const settings = meetingsOf((await readSettings(held.store)).document);
+    const { companion } = await companionOf(
+      createMeetingCompanionStore(held.store, () => clock.now()),
+      {
+        id,
+        eventUid: stored.eventUid,
+        ...(stored.operatorAttends === undefined ? {} : { operatorAttends: stored.operatorAttends }),
+      },
+      settings.companion,
+    );
+    if (companion !== 'on') return false;
+    const inside = await insideAssistant(home).catch(() => undefined);
+    if (inside === undefined) {
+      listeningStopped(held.slug, id, 'no_inside_role');
+      return false;
+    }
+    const sat = await held.run.sitIn({
+      name: inside.name,
+      ...(settings.companion.announcement === undefined ? {} : { announcement: settings.companion.announcement }),
+      ...(settings.companion.not_person_line === undefined
+        ? {}
+        : { notPersonLine: settings.companion.not_person_line }),
+    });
+    if (!sat) {
+      listeningStopped(held.slug, id, 'way_in_cannot_sit_in');
+      return false;
+    }
+    // Nothing else of the receptionist's speaks or posts now: no intro to the chat, no cover asks.
+    held.intro?.drop.decline();
+    return true;
+  };
+
   /** Joins an invitation the calendar loop moved to `joining`. What fails before the door fails the meeting. */
   const enterInvitation = async (slug: Slug, meeting: StoredMeeting, target: MeetingTarget): Promise<void> => {
     const { id, platform, eventUid } = meeting;
@@ -1216,6 +1273,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         return { ok: true, id, state: stored.state, changed: false };
       }
       if (handedOver) held.presence?.here();
+      // A meeting switched on keeps its seat when the operator is in it: the internal assistant sits in (s18-sit-in).
+      if (handedOver && !held.leaving && !held.sitting && (await sitsIn(held, id))) {
+        held.sitting = true;
+        await auditMeeting(held.store, held.store.receptionistId, 'companion_sit_in', id, by);
+        return { ok: true, id, state: 'in_meeting', changed: true };
+      }
       const changed = !held.leaving;
       held.leaving = true;
       if (changed) await auditMeeting(held.store, held.store.receptionistId, 'leave', id, by);

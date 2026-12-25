@@ -173,6 +173,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     about:
       'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
   },
+  'crm.none': {
+    label: 'No CRM',
+    about: 'Rates bookings and mail threads from Cardea’s own signals only.',
+  },
+  'crm.gigradar': {
+    label: 'GigRadar',
+    about: 'Asks GigRadar for a suggested rating per booker. It moves the rating by at most your cap.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about:
@@ -277,6 +285,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   room_sound: { label: 'Background sound', about: 'A quiet room sound behind its voice.' },
   memory: { label: 'Memory', about: 'What it remembers about people.' },
   embeddings: { label: 'Finding related notes', about: 'Helps memory find what is related.' },
+  crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
   host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.' },

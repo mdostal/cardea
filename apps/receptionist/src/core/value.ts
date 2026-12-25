@@ -2,10 +2,15 @@
 // each ready receptionist, and rate again when a new fact is known (a brief that arrived late). Each new
 // rating goes to the operator's stream as `value.rated`, never to a guest-facing surface.
 import type { LlmAdapter } from '@cardea/conversation';
+import { allowedAssistants } from '../assistants/model.js';
+import { readRole } from '../assistants/store.js';
+import type { Crm } from '../contracts/crm.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import { contactLevelOf } from '../handover/store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Slug } from '../store/slug.js';
+import { decideOutcomes } from '../value/outcomes.js';
+import { readValuePolicy } from '../value/policy-store.js';
 import { sweepValue } from '../value/service.js';
 import type { StoredRating } from '../value/store.js';
 import { withReceptionistFile } from './meetings-access.js';
@@ -35,8 +40,8 @@ export function startValue(opts: {
   home: HomePath;
   slugs: Slug[];
   bus: Pick<ConversationEventBus, 'publishValue'>;
-  /** The receptionist's own model, opened for one sweep; `close` ends it. */
-  model: (slug: Slug) => Promise<{ llm: LlmAdapter | undefined; close: () => Promise<void> }>;
+  /** The receptionist's own model and CRM (s21-crm-gigradar), opened for one sweep; `close` ends them. */
+  model: (slug: Slug) => Promise<{ llm: LlmAdapter | undefined; crm?: Crm | undefined; close: () => Promise<void> }>;
   warn: (slug: Slug) => void;
   intervalMs?: number;
 }) {
@@ -49,9 +54,17 @@ export function startValue(opts: {
       try {
         const model = await opts.model(slug);
         close = model.close;
-        await withReceptionistFile(opts.home, slug, (store) =>
-          sweepValue(store, {
+        // The operator's points and bands (s21-value-policy, D117), read once per receptionist per sweep.
+        const { policy } = await readValuePolicy(opts.home);
+        await withReceptionistFile(opts.home, slug, async (store) => {
+          await sweepValue(store, {
+            scoring: policy,
             llm: model.llm,
+            crm: model.crm,
+            async roleOf(role) {
+              const found = await readRole(opts.home, role);
+              return found && { audience: found.pairing.audience, assistants: allowedAssistants(found.pairing) };
+            },
             levelOf: (contactId) => contactLevelOf(store, contactId),
             onRated: (rating) => {
               try {
@@ -60,8 +73,10 @@ export function startValue(opts: {
                 // An id the stream cannot carry stays in the store; the operations still show it.
               }
             },
-          }),
-        );
+          });
+          // Then the outcome of each rating under the policy, install-wide limits included.
+          await decideOutcomes(opts.home, slug, store);
+        });
       } catch {
         opts.warn(slug);
       } finally {

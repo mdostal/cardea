@@ -1,7 +1,13 @@
 // `cardea value ...` (s21-value-rating, PANT-3402, D27): thin wrappers over the value rating operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { valueRatingGetOperation, valueRatingsListOperation } from '../../operations/ops/value.js';
+import {
+  valuePolicyApplyOperation,
+  valuePolicyGetOperation,
+  valuePolicyProposeOperation,
+  valueRatingGetOperation,
+  valueRatingsListOperation,
+} from '../../operations/ops/value.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 
@@ -33,4 +39,26 @@ export function registerCommands(program: Command): void {
       { flags: '--history', field: 'history', description: 'every earlier rating too' },
     ],
   });
+  const policy = value
+    .command('policy')
+    .description(
+      "This install's value policy: who takes a booking by its number. A change is a proposal a person approves at this terminal or in the browser.",
+    );
+  registerOperationCommand(policy, valuePolicyGetOperation, { name: 'show' });
+  const change = [
+    {
+      flags: '--base-revision <n>',
+      field: 'base_revision',
+      description: 'the revision `cardea value policy show` printed; the proposal applies only while it is active',
+      parse: (v: string) => Number(v),
+    },
+    {
+      flags: '--file <path>',
+      field: 'policy',
+      description: 'a JSON file holding the whole policy, in the shape `cardea value policy show --json` prints it',
+      read: 'json-file',
+    },
+  ] as const;
+  registerOperationCommand(policy, valuePolicyProposeOperation, { name: 'propose', options: [...change] });
+  registerOperationCommand(policy, valuePolicyApplyOperation, { name: 'apply', options: [...change] });
 }

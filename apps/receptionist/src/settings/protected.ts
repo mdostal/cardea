@@ -75,6 +75,13 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.networking.intro_links.remove': 'meetings',
   'meetings.networking.intro_post': 'meetings',
   'meetings.networking.chat_invites': 'meetings',
+  // The internal assistant sitting in (s18-sit-in): what it says aloud, and who hears or receives what it hears.
+  'meetings.companion.announcement': 'meetings',
+  'meetings.companion.not_person_line': 'meetings',
+  'meetings.companion.room_voice': 'meetings',
+  'meetings.companion.ask_about': 'meetings',
+  'meetings.companion.sit_in': 'meetings',
+  'meetings.companion.private_note': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',
