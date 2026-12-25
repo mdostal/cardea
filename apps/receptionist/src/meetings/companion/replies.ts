@@ -16,9 +16,8 @@
 // operator's own; it is compared here, and only an ask or a spoken line goes on, never into an event or an audit.
 import type { Clock } from '@cardea/conversation';
 import type { CompanionReply, CompanionReplyReason } from '../../events/types.js';
-import { COMPANION_NOTE_GAP_SECONDS, COMPANION_NOTES_PER_CALL } from '../../settings/schema.js';
 import { checkOperatorLine, lineRate, OPERATOR_LINE_REFUSALS } from '../../takeover/operator-line.js';
-import type { InsideStep, NoticeLimits } from './notice.js';
+import { type InsideStep, NOTICE_GAP_SECONDS, NOTICE_NOTES, type NoticeLimits } from './notice.js';
 import { type OperatorAsk, operatorAsk } from './outside.js';
 
 /** "more" and "less" move the gap between notes by this much. */
@@ -219,13 +218,10 @@ export function createCompanionReplies(cfg: CompanionRepliesConfig): CompanionRe
     const now = inside?.limits;
     if (inside === undefined || now === undefined) return undefined;
     const moved = inside.setLimits({
-      notesPerCall: Math.min(
-        COMPANION_NOTES_PER_CALL.max,
-        Math.max(COMPANION_NOTES_PER_CALL.min, now.notesPerCall + by),
-      ),
+      notesPerCall: Math.min(NOTICE_NOTES.max, Math.max(NOTICE_NOTES.min, now.notesPerCall + by)),
       gapSeconds: Math.min(
-        COMPANION_NOTE_GAP_SECONDS.max,
-        Math.max(COMPANION_NOTE_GAP_SECONDS.min, now.gapSeconds - by * REPLY_GAP_STEP_SECONDS),
+        NOTICE_GAP_SECONDS.max,
+        Math.max(NOTICE_GAP_SECONDS.min, now.gapSeconds - by * REPLY_GAP_STEP_SECONDS),
       ),
     });
     return { notesPerCall: moved.notesPerCall, gapSeconds: moved.gapSeconds };

@@ -977,6 +977,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { user: 'U0000001', channel: 'D0000001', verified: true },
   },
   'meetings.companion.slack.clear': { input: { slug: 'studio' }, output: { cleared: true } },
+  'meetings.companion.reply': {
+    input: { slug: 'studio', id: 'meeting-1', reply: 'stay_quiet' },
+    output: { id: 'meeting-1', reply: 'stay_quiet', quiet: true, message: 'Staying quiet for the rest of this call.' },
+  },
+  'meetings.companion.reply.ask': {
+    input: { slug: 'studio', id: 'meeting-1', topic: 'pricing' },
+    output: { id: 'meeting-1', reply: 'ask_about', quiet: false, held: true, message: 'Held until it may speak.' },
+  },
+  'meetings.companion.reply.say': {
+    input: { slug: 'studio', id: 'meeting-1', line: 'One moment, please.' },
+    output: { id: 'meeting-1', reply: 'say', quiet: false, message: 'Said in the room.' },
+  },
   'meetings.companion': {
     input: { slug: 'studio', id: 'meeting-1', companion: 'on' },
     output: { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true },

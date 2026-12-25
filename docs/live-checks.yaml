@@ -528,6 +528,27 @@ checks:
     measurements: null
     claims:
       - notes in slack
+  - id: companion-operator-replies
+    tickets: [PANT-3350]
+    where: docs/meetings.md (Answering your assistant); apps/receptionist/test/companion/replies.test.ts, replies-slack.test.ts and apps/operator-ui/test/live/companion-replies.test.tsx (stand-ins only)
+    title: The operator answers the sitting-in assistant privately, and nobody else can
+    criterion: >-
+      After companion-private-notes passes, on the operator's own Google Meet with one tester and the
+      assistant sitting in: the operator sends "less", then "useful" from the live view and "ask about
+      pricing" from the verified Slack direct message; the live view shows each outcome and the Slack
+      conversation does not answer. The tester sends "stay quiet" in the meeting chat, and a second Slack
+      user sends it to the bot: nothing changes and the audit log records both as ignored. Then the
+      operator sends "stay quiet" from Slack: no further note arrives and nothing more is said in the room
+      for the rest of the meeting, and the live view says it is staying quiet. Record the tested commit,
+      date and a link to redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - operator replies
+      - stay quiet
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)

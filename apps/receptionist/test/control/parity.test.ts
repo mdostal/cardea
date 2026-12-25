@@ -61,6 +61,9 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.admit',
   'meetings.decline',
   'meetings.intro.approve',
+  // s18-operator-replies: words in the room are the operator's; an MCP client is not offered ask or say.
+  'meetings.companion.reply.ask',
+  'meetings.companion.reply.say',
   'meetings.capture.start',
   'meetings.leave',
   'meetings.open',
