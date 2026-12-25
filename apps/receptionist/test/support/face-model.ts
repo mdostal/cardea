@@ -129,6 +129,27 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
     attributes.JOINTS_0 = accessor({ bufferView: view(joints), componentType: 5121, count, type: 'VEC4' });
     attributes.WEIGHTS_0 = accessor({ bufferView: view(weights), componentType: 5126, count, type: 'VEC4' });
   }
+  // Every joint only moves, so its inverse bind matrix moves back from where it sits.
+  const jointPlaces: [number, number, number][] = [
+    [0, CENTER_Y, 0],
+    [0, CENTER_Y + FACE_MODEL_JAW[1], FACE_MODEL_JAW[2]],
+    ...(options.lidBones
+      ? ([
+          [-0.03, CENTER_Y + 0.03, 0.07],
+          [0.03, CENTER_Y + 0.03, 0.07],
+        ] as [number, number, number][])
+      : []),
+  ];
+  const inverseBind = skinned
+    ? accessor({
+        bufferView: view(
+          Float32Array.from(jointPlaces.flatMap(([x, y, z]) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -x, -y, -z, 1])),
+        ),
+        componentType: 5126,
+        count: jointPlaces.length,
+        type: 'MAT4',
+      })
+    : undefined;
   const targets = names.map((name) => {
     const dense = new Float32Array(count * 3);
     const moved: number[] = [];
@@ -197,7 +218,9 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
           ]
         : []),
     ],
-    ...(skinned ? { skins: [{ joints: options.lidBones ? [2, 3, 4, 5] : [2, 3] }] } : {}),
+    ...(skinned
+      ? { skins: [{ joints: options.lidBones ? [2, 3, 4, 5] : [2, 3], inverseBindMatrices: inverseBind }] }
+      : {}),
     meshes: [
       {
         primitives: [{ attributes, indices: index, material: 0, targets }],
