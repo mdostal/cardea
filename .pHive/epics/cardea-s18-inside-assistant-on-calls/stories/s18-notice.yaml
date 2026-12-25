@@ -16,6 +16,7 @@ action_id: S18-02
 tickets:
 - PANT-3348
 - PANT-3493   # the internal role overrides the limits for itself
+- PANT-3504   # retry of PANT-3493, including capture when the role lookup fails
 description: |
   WHAT. An inside step reads the call as it goes, with the brief (PANT-3324), the agenda and the inside levels of the internal role, and writes short notes of three kinds: forgot, question, fact. Local capture feeds it too.
   WHY. This is what the operator asked for: something that notices what was missed. It must be few and useful, not a stream.
