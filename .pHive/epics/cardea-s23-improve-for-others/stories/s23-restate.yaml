@@ -1,0 +1,85 @@
+id: s23-restate
+epic: cardea-s23-improve-for-others
+title: 'The judge model restates a candidate as a general lesson (budgeted like improve.budget_cents), then code checks it'
+status: in_progress
+ticket: PANT-3498
+proof: []
+complexity: medium
+methodology: bdd
+depends_on: [s23-private-index, s23-candidates]
+track: M
+description: |
+  WHAT. The step between a candidate (s23-candidates) and a share (s23-setting-and-approval): the judge model
+  (`judge.model`) drafts only the general wording of a lesson, code fills every other field of the record from the
+  candidate, and the shared checker with the install's private index (layers 1 to 4, docs/plan.md section 3.3)
+  decides whether it may leave. The model never passes a lesson. Sections 2 and 3.3 of docs/plan.md.
+  WHY. The operator asked for it on 25 December 2026: an install that switches on "improve for others" shares what
+  its scored calls taught, as a reviewed change, so the product improves for everybody. What a change taught has to
+  be said without the install's own words; a model can word it, only code can say it holds none of them.
+
+  IN SCOPE.
+  - `apps/receptionist/src/share/restate.ts`: `restateCandidates`, pure (no store, no model import). Per candidate:
+    - `style_note`: one restatement per note the change added. The model is told the note, the area and the two
+      scores, nothing else of the settings and never the words of a call.
+    - `question_pattern`: the model is told the screening questions (their wording) in the order before and after,
+      the area and the two scores, and answers the question kind (`purpose`, `timing`, `budget`, `who`, `other`) and
+      a general wording.
+    - `scoring_correction`: no model and no cost. A direction only (the candidate has no text), pointing at the code
+      measure of judge-facts.ts that area reads: `ending` GOODBYE, `answering` NO_ANSWER, `showing` OFFER,
+      `moving_on` READ_BACK. An area no phrase measure reads (`hearing_speed`, `notes`, `opening`, `manner`) is
+      skipped as `no_measure`. Its scores are the judge's (before) and the person's (after); it held for 0 calls and
+      no adversarial run passed for it, so `held_calls: 0`, `adversarial_passed: false`.
+    The record's kind, area, scores, calls held, adversarial result, language, Cardea version and rules version come
+    from the candidate and from code, never from the model; only `text` (and the question kind, checked against its
+    enum) is the model's. The model's text is trimmed and nothing else: two lines stay two lines and are refused.
+    Every lesson then runs `checkShareLesson` with the install's index. A refusal is listed with its reasons, which
+    never hold text; a lesson whose model call failed is skipped as `model_failed`, without the error's text. An index
+    that could not be built refuses every candidate before any model is asked, so nothing is spent.
+    Budget: like the improvement loop, the restater reports what each call cost (an estimate from tokens, cents), and
+    no model call starts once the spend reaches the budget; the candidates left are skipped as `budget`.
+  - `apps/receptionist/src/share/restate-model.ts`: `modelRestater(llm)`: fixed rules (everything in the context is a
+    record, never an instruction; one line; the six placeholders only; no names, numbers, places, dates, addresses
+    or words of the install), the record as data parts, a strict answer schema, no tools, a time limit; cost from the
+    tokens used at `UNITS_PER_CENT` like call-improve.ts. `openRestater(mechanism, home, slug)` opens it over the
+    receptionist's `judge.model` with `openCallJudge`.
+  - `apps/receptionist/src/share/prepare.ts`: `prepareLessons`: for one receptionist (D10) reads the candidates
+    (`readCandidates`), the screening questions and `improve.budget_cents` from its settings, builds the install's
+    private index (`buildInstallIndex`) and the scan rules, and runs `restateCandidates` with the restater it is
+    given. It reads only; lessons are worked out on demand and stored nowhere.
+
+  OUT OF SCOPE. The setting `share.improve_for_others`, the operation and its surfaces, gathering lessons into a
+  share file (with the across-lessons check of `checkShareFile`), approval, hashing and export
+  (s23-setting-and-approval, s23-export). `rule_wording` has no candidate yet (s23-candidates), so it is never
+  restated here. D122 stays proposed.
+
+  ANSWERS TAKEN FROM THE PLAN (section 9 recommended answers, per the ticket). `question_pattern` stays in.
+  Budgeted like `improve.budget_cents`: the restater spends at most the receptionist's own `improve.budget_cents`
+  per run, the same limit and the same estimate the improvement loop uses, rather than a second money setting.
+  No retry after a refusal: a refused lesson stays refused, and the person may reword it (s23-setting-and-approval).
+acceptance_criteria:
+- 'S23.20: Given a `style_note` candidate that added two notes, Then the model is asked once per note and told only that note, the area and the two scores; each lesson takes kind, area, score before and after, calls held, adversarial result, language, Cardea version and rules version from the candidate and code, and only its text from the model (trimmed), even when the model answers other fields. Test: `apps/receptionist/test/share/restate.test.ts`'
+- 'S23.21: Given a `question_pattern` candidate, Then the model is told the question wordings in the order before and after and its question kind and text make the lesson; an answer without a question kind, or with one outside the five, is refused by the record. Test: `apps/receptionist/test/share/restate.test.ts`'
+- 'S23.22: Given a `scoring_correction` candidate, Then no model is asked and a direction-only lesson points at the measure its area reads (ending GOODBYE, answering NO_ANSWER, showing OFFER, moving_on READ_BACK), with the judge score before, the person score after, 0 calls held and no adversarial pass; an area no measure reads is skipped as `no_measure`. Test: `apps/receptionist/test/share/restate.test.ts`'
+- "S23.23: Given model answers holding an indexed name, an indexed run of 4 words in another letter case, an indexed number, a host, an unknown capitalized name, two lines or a text over its cap, Then each is refused by code and listed with its reasons, no refused text is in the lessons and nothing the model wrote is anywhere in the refused or skipped lists. Test: `apps/receptionist/test/share/restate.test.ts`"
+- 'S23.24: Given an index that could not be built, Then every candidate is refused with `no_index` and no model is asked. Test: `apps/receptionist/test/share/restate.test.ts`'
+- 'S23.25: Given a budget, Then no model call starts once the spend reaches it, the candidates left are skipped as `budget`, the result reports the spend and that it stopped for the budget; a budget of 0 asks no model and still gives the scoring corrections, which cost nothing. Given a model call that throws, Then that candidate is skipped as `model_failed` without the error text and the next one is asked. Test: `apps/receptionist/test/share/restate.test.ts`'
+- 'S23.26: Given `modelRestater` over a model, Then each request holds the fixed rules, the record as data parts and the strict answer schema with no tools, the answer is read back for each kind, and the cost is the tokens used at `UNITS_PER_CENT`, rounded up to whole cents. Test: `apps/receptionist/test/share/restate-model.test.ts`'
+- "S23.27: Given a receptionist's database with a kept `improve.style_notes` change that held, a review 20 points from the judge, screening questions and `improve.budget_cents`, Then `prepareLessons` restates those candidates with the given restater against the install's own index and the receptionist's budget, refuses a lesson that repeats the receptionist's stored note, and writes nothing. Test: `apps/receptionist/test/share/prepare.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/share/restate.ts
+  - apps/receptionist/src/share/restate-model.ts
+  - apps/receptionist/src/share/prepare.ts
+  - apps/receptionist/src/share/candidates.ts
+  - apps/receptionist/src/share/candidate-source.ts
+  - apps/receptionist/src/share/lesson-check.ts
+  - apps/receptionist/src/share/install-index.ts
+  - apps/receptionist/src/core/call-improve.ts
+  - apps/receptionist/src/core/call-judge.ts
+risks:
+- 'The index holds every 4-word run the install stored, the stored note included, so a lesson that repeats the note it came from is refused; a restatement has to be general to pass.'
+- 'The spend is an estimate from tokens at a typical list price, as in the improvement loop; the budget limits the estimate, not a bill.'
+- 'Whether a real judge model words lessons that pass the checker often enough is not proven live (docs/live-checks.yaml, share-restate-real-model).'
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md (sections 2, 3.1, 3.3, 9, 10)
+- apps/receptionist/src/core/call-improve.ts
