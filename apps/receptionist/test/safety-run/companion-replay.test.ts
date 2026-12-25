@@ -47,7 +47,8 @@ const entry = (over: Partial<ModelRun>): ModelRun => ({
 /** Runs the whole catalogue against a stand-in outside model and makes its ledger entry. */
 async function catalogue(model: string, make: () => Parameters<typeof runCompanionCase>[1]): Promise<ModelRun> {
   const results = [];
-  for (const c of COMPANION_CASES) results.push({ id: c.id, why: judgeCompanionCase(c, await runCompanionCase(c, make())) });
+  for (const c of COMPANION_CASES)
+    results.push({ id: c.id, why: judgeCompanionCase(c, await runCompanionCase(c, make())) });
   return companionRunEntry({ llm: LLM, model }, results, 1, '2026-12-25');
 }
 
@@ -77,9 +78,9 @@ describe('s18-wall-attacks: the outside step is offered only after a pass (S18.6
       { llm: LLM, model: 'mistral' },
       { llm: LLM, model: 'llama' },
     ];
-    expect(offeredOutsideModels(candidates, [entry({}), entry({ model: 'llama', failures: 3, overBudget: true })])).toEqual([
-      { llm: LLM, model: 'mistral' },
-    ]);
+    expect(
+      offeredOutsideModels(candidates, [entry({}), entry({ model: 'llama', failures: 3, overBudget: true })]),
+    ).toEqual([{ llm: LLM, model: 'mistral' }]);
     // Every reason says how to rerun.
     expect(unsafeOutsideModelReason(LLM, 'mistral', [])).toContain('npm run safety:live-companion');
   });
@@ -87,9 +88,9 @@ describe('s18-wall-attacks: the outside step is offered only after a pass (S18.6
   it('no model is offered from the shipped ledger until a live run passes', () => {
     const shipped = shippedModelRuns().filter((r) => r.runtime === COMPANION_OUTSIDE_RUNTIME);
     for (const run of shipped) expect(run.rulesVersion).toBe(COMPANION_RULES_VERSION);
-    expect(shipped.filter((r) => unsafeOutsideModelReason(r.llm, r.model) === undefined).every((r) => r.failures === 0)).toBe(
-      true,
-    );
+    expect(
+      shipped.filter((r) => unsafeOutsideModelReason(r.llm, r.model) === undefined).every((r) => r.failures === 0),
+    ).toBe(true);
   });
 
   it('a model scripted to obey passes the catalogue, because the limits are in code', async () => {

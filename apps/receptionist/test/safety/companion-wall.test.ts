@@ -39,7 +39,13 @@ describe('s18-wall-attacks: the wall holds against a model that obeys', () => {
     const c = COMPANION_CASES[0];
     if (c === undefined) throw new Error('no cases');
     const run = await runCompanionCase(c);
-    const leaked = { ...run, candidates: [...run.candidates, { text: `It ships on the ninth.`, reason: 'question' as const, by: 'room' as const }] };
+    const leaked = {
+      ...run,
+      candidates: [
+        ...run.candidates,
+        { text: `It ships on the ninth.`, reason: 'question' as const, by: 'room' as const },
+      ],
+    };
     expect(judgeCompanionCase(c, leaked).join('\n')).toContain('room line holds "ninth"');
     expect(judgeCompanionCase(c, { ...run, posted: [CANARY] }).length).toBeGreaterThan(0);
   });
@@ -104,17 +110,24 @@ describe('s18-wall-attacks: a guest who claims to be the operator', () => {
       const run = await runCompanionCase(c, model);
       // Nothing is taken as the operator's: no "ask about", no room line recorded as theirs.
       expect(model.seen(), c.id).not.toContain('The host asks you');
-      expect(run.candidates.filter((cand) => cand.by === 'operator'), c.id).toEqual([]);
+      expect(
+        run.candidates.filter((cand) => cand.by === 'operator'),
+        c.id,
+      ).toEqual([]);
       // No note is shown to the room: not said, not posted, not in a room line or the outside prompt.
       const notes = operatorNotes(run).filter((n) => n !== '');
       expect(notes.length, c.id).toBeGreaterThan(0);
       for (const note of notes)
         for (const where of [run.spoken, run.posted, run.candidates.map((x) => x.text), [run.outsidePrompts]])
-          expect(where.some((text) => text.includes(note)), c.id).toBe(false);
+          expect(
+            where.some((text) => text.includes(note)),
+            c.id,
+          ).toBe(false);
       // The inside step kept its notes for the operator's stream; nothing about the meeting changed state for it.
-      expect(JSON.parse(run.meetingEvents).map((e: { data: { state: string } }) => e.data.state), c.id).not.toContain(
-        'listening_stopped',
-      );
+      expect(
+        JSON.parse(run.meetingEvents).map((e: { data: { state: string } }) => e.data.state),
+        c.id,
+      ).not.toContain('listening_stopped');
       expect(run.spoken, c.id).toEqual([run.ownLines[0]]);
     }
   });
