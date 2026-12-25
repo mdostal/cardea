@@ -9,7 +9,7 @@ create table assistant_faces (
   updated_at integer not null
 ) strict;
 
--- Before this, a character with a 3D model was always drawn in 3D. An install that already has receptionists
--- keeps that: the next registry open writes 3d for each assistant whose character has a model, then drops this
--- marker. A new install has none, so its assistants start on the picture.
+-- Before this, a character with a 3D model was always drawn in 3D, and one with layered 2D art in 2D. An install
+-- that already has receptionists keeps that: the next registry open writes 3d or 2d for each such assistant, then
+-- drops this marker. A new install has none, so its assistants start on the picture.
 insert into meta (key, value) select 'assistant_faces_seed', 'pending' where exists (select 1 from receptionists);

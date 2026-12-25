@@ -7,13 +7,13 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CharacterVoiceSchema } from '../character/format.js';
 import { readLibraryCharacter, receptionistCharacterId } from '../character/library.js';
-import { readInstalledCharacter } from '../character/store.js';
 import { characterLibraryMigrated, migrateCharacterLibrary } from '../character/library-migration.js';
+import { readInstalledCharacter } from '../character/store.js';
 import type { HomePath } from '../home/resolve.js';
 import { migrate } from '../store/migrate.js';
 import { openStore, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../store/system-store.js';
-import { DEFAULT_FACE, type Face, FACES, faceOptions } from './face.js';
+import { DEFAULT_FACE, FACES, type Face, faceOptions } from './face.js';
 import {
   type Assistant,
   type AssistantFrom,
@@ -279,7 +279,8 @@ export const FACES_SEED_MARKER = 'assistant_faces_seed';
 
 /**
  * Once, on an install that predates the face choice (PANT-3429): every assistant whose character has a 3D model
- * was drawn in 3D, so it keeps 3d. Runs after the library migration, which settles what each one wears.
+ * was drawn in 3D, so it keeps 3d, and one with layered 2D art and no model keeps 2d. Runs after the library
+ * migration, which settles what each one wears.
  */
 async function seedFaces(home: HomePath, store: Store, now = Date.now()): Promise<void> {
   const pending = async (s: Store) =>
@@ -301,10 +302,12 @@ async function seedFaces(home: HomePath, store: Store, now = Date.now()): Promis
     }
     for (const [slug, id] of wearing) {
       const character = id === null ? readInstalledCharacter(home, slug) : readLibraryCharacter(home, id);
-      if (character === null || character.models.length === 0) continue;
+      const has = (face: Face) => faceOptions(character).some((o) => o.face === face && o.available);
+      const face = has('3d') ? '3d' : has('2d') ? '2d' : null;
+      if (face === null) continue;
       await tx.run(
-        `insert into assistant_faces (slug, face, updated_at) values (?, '3d', ?) on conflict (slug) do nothing`,
-        [slug, now],
+        'insert into assistant_faces (slug, face, updated_at) values (?, ?, ?) on conflict (slug) do nothing',
+        [slug, face, now],
       );
     }
     await tx.run('delete from meta where key = ?', [FACES_SEED_MARKER]);

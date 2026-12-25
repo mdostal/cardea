@@ -24,7 +24,7 @@ export function faceOptions(
   character: Pick<InstalledCharacter, 'manifest' | 'images' | 'models'> | null,
 ): FaceOption[] {
   const body = character?.manifest.layers?.body;
-  const layered = body !== undefined && character !== null && character.images.some((i) => i.path === body);
+  const layered = body !== undefined && character?.images.some((i) => i.path === body) === true;
   const modelled = character !== null && character.models.length > 0;
   return [
     { face: 'picture', available: true },

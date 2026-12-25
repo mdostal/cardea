@@ -27,8 +27,8 @@ import {
   livekitUnwired,
   loadMeetCamera,
   meetBrowserDescriptor,
-  meetCameraFace,
   meetBrowserUnwired,
+  meetCameraFace,
   meetHostedUnwired,
   openSignInView,
   phoneTwilioUnwired,
@@ -1575,7 +1575,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       // Picture, 2D or 3D, as the assistant's face is set (PANT-3429); the meeting is never held up for it.
       const face = meetCameraFace(mode, await readFace(origin.home, paired?.assistant ?? scope.id));
       return loadMeetCamera(origin.home, wearer, face, (reason) =>
-        opts.logger?.warn({ receptionist: scope.id, reason }, `${LIVE_FACE_ID}: the 3D face cannot be drawn, so the camera falls back`),
+        opts.logger?.warn(
+          { receptionist: scope.id, reason },
+          `${LIVE_FACE_ID}: the 3D face cannot be drawn, so the camera falls back`,
+        ),
       );
     },
     onJoinError(scope, { errorClass, message }) {
