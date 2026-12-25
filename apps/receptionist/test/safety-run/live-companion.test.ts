@@ -4,8 +4,9 @@
 // to the model ledger as a companion.outside run; a run with any failed case means the model is not offered
 // (unsafeOutsideModelReason). The inside step stays a stand-in: what is tested is the outside model behind the wall.
 // Not run by the gate, and no result here claims a real call or meeting.
-import { Secret } from '@cardea/conversation';
+
 import { readFileSync } from 'node:fs';
+import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createAiSdkLlm } from '../../src/adapters/llm/ai-sdk.js';
 import type { LlmProviderId } from '../../src/adapters/llm/models.js';
