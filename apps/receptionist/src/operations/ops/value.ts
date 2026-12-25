@@ -35,6 +35,7 @@ import {
   POLICY_OUTCOMES,
   VALUE_OUTCOMES,
   valuePolicySchema,
+  weightsOf,
 } from '../../value/policy.js';
 import {
   applyValuePolicy,
@@ -60,6 +61,7 @@ import {
 } from '../../value/suggest.js';
 import {
   CRM_REFUSALS,
+  FACT_NOTES,
   RED_FLAG_NOTES,
   REQUEST_KINDS,
   VALUE_BANDS,
@@ -303,6 +305,14 @@ const policyGetOutput = z.strictObject({
   approved_at: z.string().nullable(),
   /** Proposals waiting for a person; none of them changes any outcome yet. */
   pending: z.array(pendingField),
+  /**
+   * The points in force for every fact a policy may weigh and every request kind, with the shipped ones and the
+   * fixed note of each fact, so a screen shows them without its own copy (PANT-3506).
+   */
+  points: z.strictObject({
+    facts: z.array(z.strictObject({ fact: z.string(), note: z.string(), points: z.number(), shipped: z.number() })),
+    kinds: z.array(z.strictObject({ kind: z.enum(REQUEST_KINDS), points: z.number(), shipped: z.number() })),
+  }),
 });
 
 export const valuePolicyGetOperation: Operation<typeof policyGetInput, typeof policyGetOutput> = {
@@ -326,9 +336,24 @@ export const valuePolicyGetOperation: Operation<typeof policyGetInput, typeof po
       pending: pending
         .filter((p) => p.operation === VALUE_POLICY_APPLY)
         .map((p) => ({ id: p.id, summary: p.summary, expires_at: new Date(p.expiresAt).toISOString() })),
+      points: pointsOf(active.policy),
     };
   },
 };
+
+function pointsOf(policy: z.infer<typeof valuePolicySchema>) {
+  const shipped = weightsOf({ weights: {}, kind_weights: {} });
+  const now = weightsOf(policy);
+  return {
+    facts: VALUE_FACTS.filter((fact) => fact !== 'crm_no_answer').map((fact) => ({
+      fact,
+      note: FACT_NOTES[fact],
+      points: now.facts[fact],
+      shipped: shipped.facts[fact],
+    })),
+    kinds: REQUEST_KINDS.map((kind) => ({ kind, points: now.kinds[kind], shipped: shipped.kinds[kind] })),
+  };
+}
 
 const policyChangeInput = z.strictObject({
   /** The revision this proposal was made against; it applies only while that one is still active. */

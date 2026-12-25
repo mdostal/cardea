@@ -36,6 +36,11 @@ describe('the value policy in the browser (PANT-3506)', () => {
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     const { revision, policy } = read.body.data;
     expect(policy.bands).toContainEqual({ from: 70, outcome: 'operator' });
+    // The points in force come with it, so the screen keeps no copy of the shipped ones.
+    expect(read.body.data.points.kinds).toContainEqual({ kind: 'buy', points: 20, shipped: 20 });
+    expect(read.body.data.points.facts).toContainEqual(
+      expect.objectContaining({ fact: 'request_seller', points: -15, shipped: -15 }),
+    );
 
     const changed = {
       ...policy,
