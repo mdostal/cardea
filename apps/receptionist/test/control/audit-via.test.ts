@@ -236,6 +236,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         rating: 'good',
         note: 'Solid call.',
         tags: ['tone'],
+        areas: {},
         reviewed_at: '2026-01-01T00:00:00.000Z',
         updated_at: '2026-01-01T00:00:00.000Z',
       },

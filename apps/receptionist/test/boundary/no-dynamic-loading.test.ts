@@ -37,6 +37,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('operations', 'ops', 'host.ts')]:
     'the host-pending-<label>.json records of rent orders with an unknown outcome in the Cardea home (JSON, never code)',
   [join('character', 'library.ts')]: 'the character folders in the install library (data, never code)',
+  [join('share', 'install-index.ts')]:
+    'the text files of the character folders, read into the private index of a share (data, never code)',
 };
 
 const LISTING_CALLS = ['readdir', 'readdirSync', 'opendir', 'opendirSync', 'glob', 'globSync'];
