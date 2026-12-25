@@ -229,6 +229,12 @@ export interface MeetingRun {
    * False when it does not sit in, or the run is over.
    */
   companionSay?(line: string): Promise<boolean>;
+  /**
+   * Says or posts a room line the outside step wrote, once speak-up let it go (s18-speak-up): a code-started turn of
+   * this seat only, past the gate that holds the assistant to its three lines. False when it does not sit in, the run
+   * is over, or the way in cannot post to the chat.
+   */
+  companionRoomLine?(text: string, via: 'voice' | 'chat'): Promise<boolean>;
   readonly done: Promise<MeetingRunResult>;
 }
 
@@ -287,6 +293,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let leaveNow: ((reason: LeaveReason) => Promise<StayResult>) | undefined;
       let sitInNow: ((sit: CompanionSit) => Promise<boolean>) | undefined;
       let companionSayNow: ((line: string) => Promise<boolean>) | undefined;
+      let companionRoomLineNow: ((text: string, via: 'voice' | 'chat') => Promise<boolean>) | undefined;
       let inside: MeetingMedia | undefined;
       /** The one rejoin after a dropped connection was used (PANT-2764). */
       let rejoined = false;
@@ -968,6 +975,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             if (sitting === undefined || sitting.stopped) return;
             sitting.stopped = true;
             sit.inside?.stop();
+            sit.room?.stop();
             publish('listening_stopped', { joinerId: entry.id, reason });
           };
           media.onState((signal) => {
@@ -999,6 +1007,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               default:
                 // Spoken to by name or not, it answers nothing else; the inside step reads the line (s18-notice).
                 sit.inside?.hear({ text: line.text });
+                sit.room?.heard({ text: line.text, speaker: line.speaker });
                 return;
             }
           });
@@ -1007,6 +1016,22 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             sitting.lastLine = deps.clock.now();
             await media.speak(line);
             said(line);
+            return true;
+          };
+          media.onHearing?.((sample) => {
+            if (sitting === undefined || sitting.stopped || result !== undefined) return;
+            sit.room?.speaking(sample.othersSpeaking);
+          });
+          companionRoomLineNow = async (text, via) => {
+            if (sitting === undefined || sitting.stopped || result !== undefined) return false;
+            if (via === 'chat') {
+              if (media.sendChat === undefined) return false;
+              await media.sendChat(text);
+              return true;
+            }
+            sitting.lastLine = deps.clock.now();
+            await media.speak(text);
+            said(text);
             return true;
           };
           publish('sitting_in', { joinerId: entry.id });
@@ -1276,6 +1301,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         sitIn: (sit) => (leaving === undefined ? (sitInNow?.(sit) ?? Promise.resolve(false)) : Promise.resolve(false)),
         companionSay: (line) =>
           leaving === undefined ? (companionSayNow?.(line) ?? Promise.resolve(false)) : Promise.resolve(false),
+        companionRoomLine: (text, via) =>
+          leaving === undefined
+            ? (companionRoomLineNow?.(text, via) ?? Promise.resolve(false))
+            : Promise.resolve(false),
         leave: leaveFor,
       };
     },

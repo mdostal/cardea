@@ -885,4 +885,40 @@ export const CompanionStateEventSchema = z.strictObject({
   ]),
 });
 export type CompanionStateEvent = z.infer<typeof CompanionStateEventSchema>;
-export type CompanionEvent = CompanionNoteEvent | CompanionStateEvent;
+
+/** The steps of one room line (s18-speak-up, proposed D127). */
+export const COMPANION_ROOM_LINE_STATES = ['pending', 'approved', 'said', 'posted', 'dropped'] as const;
+export const COMPANION_ROOM_LINE_DROPS = [
+  'limit',
+  'gap',
+  'repeat',
+  'expired',
+  'stale',
+  'quiet',
+  'not_delivered',
+] as const;
+
+/**
+ * One step of a room line the outside step wrote (s18-speak-up): `pending` waits for the operator's yes until
+ * `until`, `said` or `posted` it reached the room, `dropped` it never will (with why). Operator only. The line is
+ * untrusted text of the origin `assistant`, on `pending`, `said` and `posted` only.
+ */
+export const CompanionRoomLineEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('companion.room_line'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    lineId: eventId(),
+    state: z.enum(COMPANION_ROOM_LINE_STATES),
+    via: z.enum(['voice', 'chat']),
+    by: z.enum(['room', 'operator']).optional(),
+    reason: z.enum(COMPANION_ROOM_LINE_DROPS).optional(),
+    until: z.iso.datetime().optional(),
+  }),
+  untrusted: untrusted({ line: untrustedSchema('assistant') }),
+});
+export type CompanionRoomLineEvent = z.infer<typeof CompanionRoomLineEventSchema>;
+export type CompanionEvent = CompanionNoteEvent | CompanionStateEvent | CompanionRoomLineEvent;
