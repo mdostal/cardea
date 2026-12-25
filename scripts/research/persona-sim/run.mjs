@@ -314,7 +314,8 @@ export function browserScreen(out, values, refused = []) {
     const held = out.protected_values.find((value) => value.field === field.name);
     if (held?.after_apply && !held.present) {
       const next = 'Nothing to do here: you paste this key on the page after setup. Have it ready, or add it later.';
-      lines.push('', `Box: ${field.label}. ${next}`);
+      // SecretHandOff draws a card of text here, with nothing to type into.
+      lines.push('', `${field.label} (a note, with no box to type in). ${next}`);
       continue;
     }
     lines.push(
