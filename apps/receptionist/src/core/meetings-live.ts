@@ -1226,7 +1226,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           return { step: held.inside, own: false };
         const meeting = await createMeetingStore(store).get(meetingId);
         if (meeting === undefined) return undefined;
-        const inside = await insideAssistant(home).catch(() => undefined);
+        // Let lookup errors reach the capture handler so it skips the feed instead of bypassing a stricter role limit.
+        const inside = await insideAssistant(home);
         const step = await insideStepFor(
           { slug, store, brief: [], agenda: meeting.agenda ?? [] },
           meetingId,
