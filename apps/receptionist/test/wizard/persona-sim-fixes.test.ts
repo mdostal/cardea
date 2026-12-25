@@ -80,7 +80,7 @@ describe('persona simulation fixes (S11.20)', () => {
       brand: 'Example Desk',
       slug: 'example-desk',
       type: 'full',
-      'where.models': 'hosted',
+      'model.skip': false,
       'integrations.more': true,
       'integrations.outreach_check': true,
       'integrations.notes_source': true,
@@ -89,8 +89,11 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(llm?.title).toBe('Choose the conversation model');
     expect(llm?.fields[0]?.label).toBe('Conversation model');
     const llmHelp = llm?.help?.split('\n') ?? [];
-    expect(llmHelp[0]).toMatch(/^The AI your assistant thinks and talks with/);
-    expect(llmHelp[1]).toMatch(/^Not sure\? Google Gemini is recommended: /);
+    expect(llmHelp[0]).toBe(
+      'Cardea itself runs on this computer either way; this is only about which AI it uses to think.',
+    );
+    expect(llmHelp[1]).toMatch(/^The AI your assistant thinks and talks with/);
+    expect(llmHelp[2]).toMatch(/^Not sure\? Google Gemini is recommended: /);
     const outreach = stepOf(answers, 'adapters.outreach_check');
     expect(outreach?.title).toBe('Choose the sales outreach tool');
     expect(outreach?.help).toContain('For people who run cold outreach campaigns');

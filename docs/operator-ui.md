@@ -532,6 +532,9 @@ every setting from `settings.show`, and applying runs the existing operations.
   an online model; list each key once with the account it belongs to in plain words (a Calendly key
   used for both calendar and booking is one line); and gather parts left for later in one "Connect
   these next" card naming each part's button in Settings → Connections.
+- **Finished page** (`Finished.tsx`, PANT-3459): the first two things after the test talk are "Connect your
+  phone" (Settings → Phone) and "Connect your calendar" (the calendar wizard), for the parts not set up;
+  whatever else was left for later follows under "What you left for later".
 - **Try it now** (`TryIt.tsx`, PANT-3007): after a new receptionist is applied, a card offers a short
   typed try through `try.start`, `try.say` and `try.end`, with no memory and nothing stored. The
   receptionist's lines are drawn only from the envelope's `untrusted` part, as text. A line such as

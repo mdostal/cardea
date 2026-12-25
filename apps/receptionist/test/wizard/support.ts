@@ -80,7 +80,7 @@ export const ROLE_DEFAULTS = {
 } satisfies Answers;
 
 /** What a script answers to the model pages and "Talk to it first?": a hosted model, and on with the rest. */
-export const MODEL_DEFAULTS = { 'model.skip': false, 'where.models': 'hosted', 'talk.first': false } satisfies Answers;
+export const MODEL_DEFAULTS = { 'model.skip': false, 'talk.first': false } satisfies Answers;
 
 /** What Enter answers to "Where it runs" (s11-where-it-runs): this machine, started by hand. */
 export const WHERE_DEFAULTS = {

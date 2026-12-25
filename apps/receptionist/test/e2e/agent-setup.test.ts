@@ -145,7 +145,6 @@ describe('acceptance:agent (PANT-3396)', () => {
       'where.place': 'this-machine',
       // Never a user service on the machine that runs this test.
       'where.start_at_boot': false,
-      'where.models': 'hosted',
       'adapters.llm': 'llm.openai',
       'screening.fit_criteria': 'Has a project starting within three months',
     };

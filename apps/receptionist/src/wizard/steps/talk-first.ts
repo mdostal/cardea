@@ -12,7 +12,7 @@ export const TALK_FIRST_STEP: CoreWizardStep = {
   id: TALK_FIRST_STEP_ID,
   title: 'Talk to it first?',
   help: [
-    'You can make it now and have a test talk. The phone, the calendar and the rest can wait.',
+    'You can make it now and have a test talk. Right after it, on the next page, you connect your phone and your calendar.',
     'Or set those up first. You can skip any part.',
   ].join('\n'),
   fields: [

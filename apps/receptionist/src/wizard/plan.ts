@@ -72,6 +72,7 @@ import {
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
 import { integrationsStep, moreIntegrationsStep, showsMore, ticked } from './steps/integrations.js';
+import { oneModelQuestion } from './steps/model-choice.js';
 import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNumberStep } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
@@ -870,7 +871,7 @@ function resolve(
           .map((step) => adapterStep(browserVoice, step, undefined, only === undefined));
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
-    model: [...modelSteps().map(coreStep), ...details(groups.model)],
+    model: [...modelSteps(answers).map(coreStep), ...details(groups.model)],
     phone: [
       coreStep(reachStep(answers)),
       ...(byPhone && hasPlivo
@@ -937,6 +938,10 @@ function resolve(
   };
   const characterNote = characterReviewNote(answers, joins);
   if (characterNote !== undefined) notes.push(characterNote);
+  oneModelQuestion(
+    sections.model.map((step) => step.view),
+    answers,
+  );
   preferLocalModel(
     sections.model.map((step) => step.view),
     answers,

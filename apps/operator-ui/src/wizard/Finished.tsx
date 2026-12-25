@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
+import { CONNECT_LABELS, type ConnectPart, connectHref } from '../screens/connect-next';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
 import { TryIt } from './TryIt';
@@ -16,6 +17,32 @@ export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
 export const TALK_LABEL = 'Start a test talk';
 /** Shown by the disabled talk button while the model key is still missing (PANT-3411). */
 export const TALK_NEEDS_KEY = 'Enter the key first';
+
+/** The sections the page offers to connect first, right after the test talk (PANT-3459), in that order. */
+const CONNECT_FIRST: readonly ConnectPart[] = ['phone', 'integrations'];
+
+/**
+ * The sections a setup left for later, by their skip question: skipped, or deferred by talking first (which defers
+ * every section after the model without asking its skip question). The phone and the calendar among them are offered
+ * first, right after the test talk; the titles of the rest are "What you left for later".
+ */
+export function leftForLater(
+  steps: readonly { title: string; skipField?: string | undefined }[],
+  answers: Readonly<Record<string, unknown>>,
+): { connect: ConnectPart[]; later: string[] } {
+  const deferred = steps.filter(
+    (step) =>
+      step.skipField !== undefined &&
+      step.skipField !== '' &&
+      step.skipField !== 'model.skip' &&
+      (answers[step.skipField] === true || answers['talk.first'] === true),
+  );
+  const connect = CONNECT_FIRST.filter((part) => deferred.some((step) => step.skipField === `${part}.skip`));
+  const later = deferred
+    .filter((step) => !connect.some((part) => step.skipField === `${part}.skip`))
+    .map((step) => step.title);
+  return { connect, later };
+}
 
 export interface FinishedCommand {
   command: string;
@@ -64,6 +91,8 @@ export interface FinishedProps {
   /** Every role this setup made and who does it, the main one first (PANT-3395); empty for a plain one. */
   made?: readonly MadeRole[];
   later?: readonly string[];
+  /** The phone and the calendar when they were left for later: offered first after the test talk (PANT-3459). */
+  connect?: readonly ConnectPart[];
   modelSkipped?: boolean;
   /** The main assistant's name from the answers, used for a plain setup whose `made` list is empty. */
   assistant?: string | undefined;
@@ -77,6 +106,7 @@ export function Finished({
   keys = NO_KEYS,
   made = [],
   later = [],
+  connect = [],
   modelSkipped = false,
   assistant,
 }: FinishedProps) {
@@ -193,6 +223,17 @@ export function Finished({
           name={talkName}
           disabledReason={modelKeyMissing ? TALK_NEEDS_KEY : undefined}
         />
+      ) : null}
+      {connect.length > 0 ? (
+        <ul className="finished-connect" aria-label="Next">
+          {connect.map((part) => (
+            <li key={part}>
+              <Link href={connectHref(part)} onClick={() => select(slug)}>
+                {CONNECT_LABELS[part]}
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {later.length > 0 ? (
         <>

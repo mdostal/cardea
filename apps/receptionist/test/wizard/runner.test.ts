@@ -302,7 +302,6 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'slug',
       'role.external-receptionist.knowledge',
       'model.skip',
-      'where.models',
       'talk.first',
       'phone.skip',
       'reach.phone',

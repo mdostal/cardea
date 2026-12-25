@@ -89,8 +89,8 @@ export const SETUP_CHOICES = [
     // What a model is and what skipping costs (PANT-2746, f25, f32).
     help: [
       'The model is the AI your assistants think and talk with. Without one they cannot talk.',
-      'You can use one from a company such as Google, which needs a key and costs a little per talk.',
-      'Or run one on your own computer.',
+      'Cardea itself runs on this computer either way; this is only about which AI it uses to think.',
+      'The next page lists the models with what each typically costs.',
     ].join('\n'),
   },
   {
@@ -739,6 +739,9 @@ export function reviewSections(
       }
       const secret = value === SECRET_AT_APPROVAL ? 'you type it in the page when you approve this change' : 'set';
       lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? secret : shown(field, value)}`);
+      // Without the old question (PANT-3459), where the model runs follows the model chosen.
+      if (field.name === 'adapters.llm' && answers[WHERE_MODELS_KEY] === undefined)
+        lines.push(...(modelPlaceLines(answers, named) ?? []));
     }
   }
   // What it costs a month, after what it is (PANT-3164).

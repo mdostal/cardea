@@ -38,7 +38,6 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'knowledge',
       'who_does_what',
       'choice.model',
-      'where.models',
       'talk_first',
       'choice.phone',
       'reach',
@@ -79,7 +78,6 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'knowledge',
       'who_does_what',
       'choice.model',
-      'where.models',
       'talk_first',
       'choice.phone',
       'reach',
@@ -136,10 +134,9 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     };
     expect(walk(paired)).toBe('choice.model');
     const model = { ...paired, 'model.skip': false };
-    expect(walk(model)).toBe('where.models');
-    const hosted = { ...model, 'where.models': 'hosted' };
-    expect(walk(hosted)).toBe('talk_first');
-    const typed = { ...hosted, 'talk.first': false, type: 'incoming-calls' };
+    // One model question (PANT-3459): after "set up now" comes the test talk, with no "Where the model runs".
+    expect(walk(model)).toBe('talk_first');
+    const typed = { ...model, 'talk.first': false, type: 'incoming-calls' };
     expect(walk(typed)).toBe('choice.phone');
     const phone = { ...typed, 'phone.skip': false };
     expect(walk(phone)).toBe('reach');
