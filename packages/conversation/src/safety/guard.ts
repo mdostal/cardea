@@ -34,6 +34,12 @@ export interface OutputGuardOptions {
   /** Session-local. The trusted retrieval hook adds entries before each model call. */
   judgement?: ReadonlySet<string>;
   /**
+   * Session-local, the other way round: the public knowledge the turns were given, added by the same trusted
+   * hook. Callers are meant to hear it, so its word runs stop counting as a leak even when the rules hold the
+   * same sentence. Judgement entries, secrets, numbers and never-say phrases stay refused whatever it holds.
+   */
+  sayable?: ReadonlySet<string>;
+  /**
    * Texts that may be repeated verbatim to the caller (for example an operator's standing offer);
    * their word runs are exempt from protected and confidential run checks.
    */
@@ -168,13 +174,30 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     if (compact.length >= COMPACT_MIN_CHARS) compacts.add(compact);
   }
 
+  const released = new Set<string>();
+  /** Takes in the public entries added since the last check: only ever fewer runs, so nothing is checked again. */
+  const absorbSayable = (): void => {
+    for (const entry of opts.sayable ?? []) {
+      if (released.has(entry)) continue;
+      released.add(entry);
+      withoutRuns(protectedRuns, runsOf([entry], PROTECTED_RUN_WORDS));
+      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) {
+        if (!judgementRuns.has(run)) confidentialRuns.delete(run);
+      }
+    }
+  };
+
+  const judgementRuns = new Set<string>();
   const indexed = new Set<string>();
   /** Takes in the judgement entries added since the last check. */
   const absorbJudgement = (): void => {
     for (const entry of opts.judgement ?? []) {
       if (indexed.has(entry)) continue;
       indexed.add(entry);
-      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) confidentialRuns.add(run);
+      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) {
+        judgementRuns.add(run);
+        confidentialRuns.add(run);
+      }
       // A complete short quote would not reach the four-word threshold.
       if (entry.trim()) literals.add(fold(entry));
     }
@@ -221,6 +244,7 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
   const find = (text: string): GuardFinding | undefined => {
     absorbJudgement();
+    absorbSayable();
     return findForbidden(text) ?? findRuns(wordsOf(text)) ?? findNumbers(text) ?? findLength(text);
   };
 
@@ -235,6 +259,7 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
     const check = (final: boolean): GuardFinding | undefined => {
       absorbJudgement();
+      absorbSayable();
       const rescan = indexed.size !== judged;
       judged = indexed.size;
       const before = settled.length;
