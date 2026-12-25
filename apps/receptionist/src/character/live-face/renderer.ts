@@ -151,6 +151,7 @@ export function createFaceRenderer(
   const uints = (b64: string) => new Uint32Array(bytes(b64));
 
   const VERTEX = `
+attribute float aHead;
 attribute vec3 aPosition;
 attribute vec3 aNormal;
 attribute vec2 aUv;
@@ -159,9 +160,11 @@ uniform mat4 uViewProjection;
 varying vec3 vNormal;
 varying vec2 vUv;
 void main() {
-  vNormal = (uModel * vec4(aNormal, 0.0)).xyz;
+  float weight = clamp(aHead, 0.0, 1.0);
+  vNormal = mix(aNormal, (uModel * vec4(aNormal, 0.0)).xyz, weight);
   vUv = aUv;
-  gl_Position = uViewProjection * uModel * vec4(aPosition, 1.0);
+  vec4 pos = vec4(aPosition, 1.0);
+  gl_Position = uViewProjection * mix(pos, uModel * pos, weight);
 }`;
   const FRAGMENT = `
 precision mediump float;
@@ -199,6 +202,7 @@ void main() {
   g.linkProgram(program);
   if (!g.getProgramParameter(program, g.LINK_STATUS)) return undefined;
   g.useProgram(program);
+  const aHead = g.getAttribLocation(program, 'aHead');
   const aPosition = g.getAttribLocation(program, 'aPosition');
   const aNormal = g.getAttribLocation(program, 'aNormal');
   const aUv = g.getAttribLocation(program, 'aUv');
@@ -245,11 +249,18 @@ void main() {
       g.bindBuffer(g.ARRAY_BUFFER, uv);
       g.bufferData(g.ARRAY_BUFFER, floats(p.uvs), g.STATIC_DRAW);
     }
+    let head: GlBuffer | null = null;
+    if (p.headWeights) {
+      head = g.createBuffer();
+      g.bindBuffer(g.ARRAY_BUFFER, head);
+      g.bufferData(g.ARRAY_BUFFER, floats(p.headWeights), g.STATIC_DRAW);
+    }
     const index = g.createBuffer();
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, index);
     g.bufferData(g.ELEMENT_ARRAY_BUFFER, indices, g.STATIC_DRAW);
     return {
       p,
+      head,
       base,
       work: new Float32Array(base),
       position,
@@ -369,11 +380,20 @@ void main() {
   // Looking down -Z from in front of the face; the frame centre sits above the middle of the tile.
   const viewProjection = mul(projection, translate(-cx, -cy + radius * 0.22, -cz - distance));
   // The head turns around a point near the neck, below and behind the frame centre.
-  const pivot: [number, number, number] = [cx, cy - radius * 0.55, cz - radius * 0.15];
+  const pivot: [number, number, number] = payload.headPivot ?? [cx, cy - radius * 0.55, cz - radius * 0.15];
   const opaque = parts.filter((part) => part.p.alpha !== 'blend');
   const blended = parts.filter((part) => part.p.alpha === 'blend');
 
   const drawPart = (part: (typeof parts)[number]) => {
+    if (part.head) {
+      g.bindBuffer(g.ARRAY_BUFFER, part.head);
+      g.enableVertexAttribArray(aHead);
+      g.vertexAttribPointer(aHead, 1, g.FLOAT, false, 0, 0);
+    } else {
+      // Without a rig the whole model turns. Otherwise unbound parts stay still.
+      g.disableVertexAttribArray(aHead);
+      g.vertexAttrib2f(aHead, payload.headPivot ? 0 : 1, 0);
+    }
     g.bindBuffer(g.ARRAY_BUFFER, part.position);
     g.enableVertexAttribArray(aPosition);
     g.vertexAttribPointer(aPosition, 3, g.FLOAT, false, 0, 0);
