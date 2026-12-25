@@ -11,6 +11,7 @@ proof:
 - apps/operator-ui/test/screens/home.test.tsx
 - apps/operator-ui/test/screens/settings.test.tsx
 - apps/operator-ui/test/screens/call-detail.test.tsx
+- apps/operator-ui/test/app/shortcuts-theme.test.tsx
 description: |
   From the second Ariadne pass (PANT-3424): Contacts asked for an id nobody knows, a call row said only the
   time and how it ended, Home put setup above what was waiting, Settings drew more than a hundred controls
@@ -27,3 +28,4 @@ acceptance_criteria:
 - "Settings draws the full list by technical name only once it is opened (settings.test.tsx)."
 - "A call page starts with the caller, the outcome, the summary, the notes and the transcript; rating and scoring are one step further (call-detail.test.tsx)."
 - "A read that fails says so and offers another try; the browser tab names the screen (home.test.tsx, in-page-alert.test.tsx)."
+- "Single-key shortcuts go to a screen, through a list and to the search box, stay quiet while typing and can be switched off; the menu has a light or dark choice over the device setting (shortcuts-theme.test.tsx)."

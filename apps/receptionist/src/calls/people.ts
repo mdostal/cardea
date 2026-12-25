@@ -36,7 +36,8 @@ export async function listPeople(
       values.push(`%${digits}%`);
     }
   }
-  const having = tests.length === 0 ? '' : `having max(${tests.map((test) => `coalesce(${test}, 0)`).join(' or ')}) = 1`;
+  const having =
+    tests.length === 0 ? '' : `having max(${tests.map((test) => `coalesce(${test}, 0)`).join(' or ')}) = 1`;
   const grouped = `select contact_id, max(at) as last_at, sum(talk) as conversations from (${SEEN})
     group by contact_id ${having}`;
   const total = (await store.get<{ n: number }>(`select count(*) as n from (${grouped})`, values))?.n ?? 0;

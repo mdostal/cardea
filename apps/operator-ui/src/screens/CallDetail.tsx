@@ -230,6 +230,8 @@ export function CallDetail({ id }: { id: string }) {
   }
 
   const outcome = outcomeDetail(call.outcome);
+  // The name from the call itself, else from the message it left (an older service).
+  const name = untrustedAt(loaded.untrusted, 'call.caller_name') ?? caller.name;
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
   const record = isRecord(call) ? call : null;
   const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
@@ -237,17 +239,17 @@ export function CallDetail({ id }: { id: string }) {
   return (
     <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>
       {back}
-      {caller.name ? (
+      {name?.text ? (
         <UntrustedCard mark={CALLER_MARK}>
           <h1 id="screen-title">
-            <UntrustedText inline bare text={caller.name.text} source="party" truncated={caller.name.truncated} />
+            <UntrustedText inline bare text={name.text} source="party" truncated={name.truncated} />
           </h1>
         </UntrustedCard>
       ) : (
         <h1 id="screen-title">{channelName(call)}</h1>
       )}
       <p className="call-when small muted">
-        {caller.name ? `${channelName(call)} · ` : null}
+        {name?.text ? `${channelName(call)} · ` : null}
         <time dateTime={call.started_at}>{whenInList(call.started_at)}</time> ·{' '}
         {duration(call.started_at, call.ended_at)}
       </p>

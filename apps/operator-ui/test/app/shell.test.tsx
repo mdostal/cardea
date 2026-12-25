@@ -95,7 +95,7 @@ describe('UI.24 shell layout', () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     renderApp();
-    const select = await screen.findByRole('combobox');
+    const select = await screen.findByRole('combobox', { name: 'Receptionist' });
     await waitFor(() => expect((select as HTMLSelectElement).value).toBe('front-desk'));
     expect(
       within(select)

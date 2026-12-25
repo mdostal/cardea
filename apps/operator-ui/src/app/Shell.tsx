@@ -20,7 +20,9 @@ import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
 import { PendingNotice } from './PendingNotice';
 import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
+import { SHOW_SHORTCUTS, Shortcuts } from './Shortcuts';
 import { useSelection, useServices } from './services';
+import { chooseTheme, savedTheme, type Theme } from './theme';
 import { useUnread } from './unread';
 import { useDocumentTitle } from './useDocumentTitle';
 
@@ -181,8 +183,30 @@ function SignOutButton() {
   );
 }
 
+function ThemeChoice() {
+  const [theme, setTheme] = useState<Theme>(savedTheme);
+  return (
+    <label className="theme-choice">
+      Colours
+      <select
+        className="field"
+        value={theme}
+        onChange={(event) => {
+          const next = event.target.value as Theme;
+          setTheme(next);
+          chooseTheme(next);
+        }}
+      >
+        <option value="device">As the device</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  );
+}
+
 /** What is used less, one tap away: the live view in its own window, the app, the devices and signing out. */
-function AccountMenu({ onPopOut }: { onPopOut: (() => void) | null }) {
+function AccountMenu({ onPopOut, onShortcuts }: { onPopOut: (() => void) | null; onShortcuts: (() => void) | null }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [location] = useLocation();
   // biome-ignore lint/correctness/useExhaustiveDependencies: a move to another screen closes the menu.
@@ -217,6 +241,12 @@ function AccountMenu({ onPopOut }: { onPopOut: (() => void) | null }) {
         ) : null}
         <Link href={INSTALL_PATH}>Install the app</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
+        {onShortcuts ? (
+          <Button variant="secondary" onClick={onShortcuts}>
+            Keyboard shortcuts
+          </Button>
+        ) : null}
+        <ThemeChoice />
         <SignOutButton />
       </div>
     </details>
@@ -287,12 +317,16 @@ export function Shell() {
           Cardea
         </span>
         <Switcher />
-        <AccountMenu onPopOut={poppedOut ? null : () => popOut(base)} />
+        <AccountMenu
+          onPopOut={poppedOut ? null : () => popOut(base)}
+          onShortcuts={wide ? () => window.dispatchEvent(new Event(SHOW_SHORTCUTS)) : null}
+        />
       </header>
       {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
       {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
       {main}
       {wide ? null : nav}
+      <Shortcuts />
     </div>
   );
 }

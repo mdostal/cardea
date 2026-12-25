@@ -2807,8 +2807,21 @@ h1 + .btn,
   margin-left: 0;
 }
 
-.filter-search {
-  flex: 1 1 14rem;
+.filters label {
+  flex: 1 1 8rem;
+}
+
+.filters .filter-search {
+  flex: 4 1 14rem;
+}
+
+.filters select.field {
+  width: 100%;
+}
+
+.card h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font: var(--weight-semibold) var(--scale-base) / var(--lh-snug) var(--font-body);
 }
 
 .filter-search .field {
@@ -2880,4 +2893,76 @@ h1 + .btn,
     padding-right: var(--space-6);
     mask-image: linear-gradient(to right, #000 calc(100% - var(--space-6)), transparent);
   }
+}
+
+/* The menu's colour choice, and the list of shortcuts */
+.account-menu > .theme-choice {
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.account-menu > .theme-choice {
+  white-space: nowrap;
+}
+
+.theme-choice .field {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+.account-menu {
+  min-width: 17rem;
+}
+
+.call-notes {
+  margin-top: var(--space-6);
+}
+
+.call-notes h3 {
+  margin-top: var(--space-4);
+  font: var(--weight-semibold) var(--scale-base) / var(--lh-snug) var(--font-body);
+}
+
+.shortcuts {
+  width: min(92vw, 26rem);
+  padding: var(--space-6);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-large);
+}
+
+.shortcuts dl {
+  margin: 0 0 var(--space-4);
+}
+
+.shortcuts dl > div {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.shortcuts dt {
+  flex: 0 0 4.5rem;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+.shortcuts kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 var(--space-1);
+  font: var(--scale-sm) / var(--lh-body) var(--font-mono);
+  text-align: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+}
+
+.shortcuts-off {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch);
 }

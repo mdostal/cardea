@@ -14,12 +14,12 @@ import {
   contactsCardShowOperation,
 } from '../../operations/ops/contacts-card.js';
 import { contactsImportOperation } from '../../operations/ops/contacts-import.js';
-import { contactsListOperation } from '../../operations/ops/contacts-list.js';
 import {
   contactsIdentitiesLinkOperation,
   contactsIdentitiesListOperation,
   contactsIdentitiesUnlinkOperation,
 } from '../../operations/ops/contacts-links.js';
+import { contactsListOperation } from '../../operations/ops/contacts-list.js';
 import {
   contactsOutboxDropOperation,
   contactsOutboxListOperation,

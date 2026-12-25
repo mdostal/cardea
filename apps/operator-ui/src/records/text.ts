@@ -42,10 +42,11 @@ export function outcomeDetail(outcome: CallOutcome): { title: string; detail: st
   return outcomeText(toOutcome(outcome));
 }
 
-/** The semantic colour class for an outcome: forwarded is good news, a message is news, an end is a warning. */
+/** The semantic colour class for an outcome: forwarded or finished is good, a message is news, any other end a warning. */
 export function outcomeTone(outcome: CallOutcome): 'ok' | 'info' | 'warn' {
   if (outcome.kind === 'forwarded') return outcome.reached === 'no' ? 'warn' : 'ok';
-  return outcome.kind === 'message_taken' ? 'info' : 'warn';
+  if (outcome.kind === 'message_taken') return 'info';
+  return !outcome.why || outcome.why === 'completed' ? 'ok' : 'warn';
 }
 
 export const OUTCOME_FILTERS = [

@@ -134,6 +134,8 @@ const showOutput = z.strictObject({
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
+    /** Who it was: the name they gave in a message or a booking request (PANT-3425). */
+    caller_name: callerText(),
     summary: summaryText().nullable(),
     transcript: z
       .array(
@@ -203,6 +205,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         audio_lead_ms: sensitive ? (call.audioLeadMs ?? null) : null,
         memory: call.memory,
         sensitive_withheld: !sensitive,
+        caller_name: sensitive ? (call.callerName ?? null) : null,
         summary: sensitive ? call.summary : null,
         transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
         research,

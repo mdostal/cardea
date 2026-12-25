@@ -16,7 +16,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { whenInList } from '../records/text';
 import { ContactList } from './ContactList';
 
@@ -36,6 +36,29 @@ function buildRef(slug: string, by: LookupBy, query: string): ContactCardRef {
   return { slug, contact: trimmed };
 }
 
+/** The newest name this person gave, for the title; the card itself holds only what it remembers. */
+function usePersonName(slug: string | null, contact: string | undefined): Untrusted[string] | undefined {
+  const { client } = useServices();
+  const [name, setName] = useState<Untrusted[string]>();
+  useEffect(() => {
+    setName(undefined);
+    if (!slug || !contact) return;
+    let live = true;
+    client.call('contacts.list', { slug, limit: 200 }).then(
+      (result) => {
+        if (!live || result.kind !== 'done') return;
+        const at = (result.data.people ?? []).findIndex((person) => person.contact_id === contact);
+        if (at >= 0) setName(untrustedAt(result.untrusted, `people[${at}].names[0].name`));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, contact]);
+  return name;
+}
+
 export interface ContactCardProps {
   /** Optional initial contact id (when rendered directly in tests). */
   contactId?: string;
@@ -53,6 +76,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
     slug && initialContact ? { slug, contact: initialContact } : null,
   );
   const [loaded, setLoaded] = useState<LoadedCard | null>(null);
+  const name = usePersonName(slug, loaded?.data.contact_id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -197,7 +221,15 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
         </p>
       ) : null}
       <header className="row between">
-        <h1>{activeRef ? 'Contact' : 'Contacts'}</h1>
+        {activeRef && name ? (
+          <UntrustedCard mark="Name shown as text, as the person gave it">
+            <h1>
+              <UntrustedText {...name} label="Name" inline bare />
+            </h1>
+          </UntrustedCard>
+        ) : (
+          <h1>{activeRef ? 'Contact' : 'Contacts'}</h1>
+        )}
       </header>
 
       {activeRef ? null : <ContactList key={slug} slug={slug} />}

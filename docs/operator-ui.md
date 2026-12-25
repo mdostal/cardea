@@ -407,6 +407,14 @@ that every handled type is a server type and that the fixtures parse with the se
 `ui.live_event_to_paint_ms` (`test/live/paint-metric.test.tsx`) reports the p95 from an event arriving
 to its line painting over 200 events; the target is 100 ms.
 
+## Shortcuts and colours
+
+On a wide screen "?" lists the single-key shortcuts (`src/app/Shortcuts.tsx`): `g` and a letter goes to a
+screen, `j` and `k` step through the list on it, `/` goes to its search box. They do nothing while someone
+types or a dialog is open, never approve anything, and can be switched off in that list. The menu's Colours
+choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark
+rules, so no colour is written twice.
+
 ## Calls and messages
 
 `/calls`, `/calls/<id>` and `/messages` (`src/screens/Calls.tsx`, `CallDetail.tsx`, `Messages.tsx`;

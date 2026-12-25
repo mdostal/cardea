@@ -22,6 +22,7 @@ import type { ReceptionistStore, ReceptionistStores } from '../store/receptionis
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallScore } from './judge.js';
+import { listPeople } from './people.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type {
   CallNotesRow,
@@ -33,7 +34,6 @@ import type {
   StoredMessage,
   StoredTurn,
 } from './records.js';
-import { listPeople } from './people.js';
 import { listUsage } from './usage.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
