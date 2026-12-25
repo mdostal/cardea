@@ -1,9 +1,12 @@
 id: s23-restate
 epic: cardea-s23-improve-for-others
 title: 'The judge model restates a candidate as a general lesson (budgeted like improve.budget_cents), then code checks it'
-status: in_progress
+status: done
 ticket: PANT-3498
-proof: []
+proof:
+- apps/receptionist/test/share/restate.test.ts
+- apps/receptionist/test/share/restate-model.test.ts
+- apps/receptionist/test/share/prepare.test.ts
 complexity: medium
 methodology: bdd
 depends_on: [s23-private-index, s23-candidates]

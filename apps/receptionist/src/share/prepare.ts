@@ -29,7 +29,11 @@ function questionsOf(document: ScreeningSettingsDocument): Record<string, string
 }
 
 /** The lessons the receptionist of `store` could share, checked against the install at `home`. Writes nothing. */
-export async function prepareLessons(home: HomePath, store: ReceptionistStore, restater: Restater): Promise<RestateResult> {
+export async function prepareLessons(
+  home: HomePath,
+  store: ReceptionistStore,
+  restater: Restater,
+): Promise<RestateResult> {
   const { candidates } = await readCandidates(store);
   const document = (await readSettings(store)).document as ScreeningSettingsDocument;
   return restateCandidates(restater, candidates, {

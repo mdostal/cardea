@@ -18,7 +18,13 @@ function model(value: unknown, usage = { inputTokens: 1, outputTokens: 1 }) {
   return { llm, requests };
 }
 
-const STYLE = { kind: 'style_note', area: 'manner', score_before: 48, score_after: 66, note: 'Keep it brief.' } as const;
+const STYLE = {
+  kind: 'style_note',
+  area: 'manner',
+  score_before: 48,
+  score_after: 66,
+  note: 'Keep it brief.',
+} as const;
 const QUESTION = {
   kind: 'question_pattern',
   area: 'moving_on',

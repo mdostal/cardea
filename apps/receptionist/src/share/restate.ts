@@ -34,7 +34,7 @@ interface Scores {
 /** What the model is told: one note, or the question wordings in order; never a call's words. */
 export type RestateRequest =
   | (Scores & { kind: 'style_note'; note: string })
-  | (Scores & { kind: 'question_pattern'; order_before: string[]; order_after: string[] });
+  | (Scores & { kind: 'question_pattern'; order_before: readonly string[]; order_after: readonly string[] });
 
 /** What the model answers. Only these are read; the record checks the question kind against its enum. */
 export interface RestateAnswer {
@@ -116,7 +116,8 @@ export async function restateCandidates(
   };
 
   /** Only the text, trimmed; anything else the model answered is never read. */
-  const textOf = (answer: RestateAnswer): unknown => (typeof answer.text === 'string' ? answer.text.trim() : answer.text);
+  const textOf = (answer: RestateAnswer): unknown =>
+    typeof answer.text === 'string' ? answer.text.trim() : answer.text;
 
   for (const candidate of candidates) {
     if (candidate.kind === 'scoring_correction') {

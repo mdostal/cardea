@@ -91,7 +91,8 @@ describe('S23.27 prepareLessons', () => {
       { 'improve.question_order': ['reason', 'name'] },
       { area: 'answering', from: 40, to: 60 },
     );
-    for (let i = 0; i < HELD_CALLS_MIN; i += 1) await call(studio, `call-${i + 1}`, later(i), { moving_on: 66, answering: 60 });
+    for (let i = 0; i < HELD_CALLS_MIN; i += 1)
+      await call(studio, `call-${i + 1}`, later(i), { moving_on: 66, answering: 60 });
     await createCallRecordsAccess(studio).reviewCall('call-1', {
       rating: 'good',
       note: '',
@@ -132,7 +133,11 @@ describe('S23.27 prepareLessons', () => {
     expect(result.spentCents).toBe(4);
     // The note repeats what the receptionist stored, so its own index refuses it.
     expect(result.refused).toEqual([
-      { from: 'v1', kind: 'style_note', refused: expect.arrayContaining([{ layer: 'private', field: 'text', rule: 'run' }]) },
+      {
+        from: 'v1',
+        kind: 'style_note',
+        refused: expect.arrayContaining([{ layer: 'private', field: 'text', rule: 'run' }]),
+      },
     ]);
     expect(result.lessons.map(({ from, lesson }) => [from, lesson.kind])).toEqual([
       ['v2', 'question_pattern'],

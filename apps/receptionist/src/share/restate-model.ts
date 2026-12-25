@@ -10,8 +10,8 @@ import {
   type TrustedRules,
 } from '@cardea/conversation';
 import { z } from 'zod';
-import { type CallJudge, openCallJudge } from '../core/call-judge.js';
 import { UNITS_PER_CENT } from '../core/call-improve.js';
+import { type CallJudge, openCallJudge } from '../core/call-judge.js';
 import type { AdapterMechanism } from '../core/main.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import { LESSON_CAPS, PLACEHOLDERS, QUESTION_KINDS } from './lesson.js';
@@ -44,7 +44,11 @@ function partsOf(request: RestateRequest): ContentPart[] {
     `Area of the scorecard: ${request.area}. Its score (0 to 100) went from ${request.score_before} to ${request.score_after}.`,
   );
   if (request.kind === 'style_note')
-    return [part('Kind: a style note the receptionist was given.'), scores, part(`The note: ${JSON.stringify(request.note)}`)];
+    return [
+      part('Kind: a style note the receptionist was given.'),
+      scores,
+      part(`The note: ${JSON.stringify(request.note)}`),
+    ];
   return [
     part('Kind: the order of the screening questions changed.'),
     scores,

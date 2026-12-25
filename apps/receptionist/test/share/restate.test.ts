@@ -82,8 +82,20 @@ describe('style notes (S23.20)', () => {
     const { restater, requests } = fake();
     await restateCandidates(restater, [STYLE], options);
     expect(requests).toEqual([
-      { kind: 'style_note', area: 'manner', score_before: 48, score_after: 66, note: STYLE.kind === 'style_note' ? STYLE.notes[0] : '' },
-      { kind: 'style_note', area: 'manner', score_before: 48, score_after: 66, note: STYLE.kind === 'style_note' ? STYLE.notes[1] : '' },
+      {
+        kind: 'style_note',
+        area: 'manner',
+        score_before: 48,
+        score_after: 66,
+        note: STYLE.kind === 'style_note' ? STYLE.notes[0] : '',
+      },
+      {
+        kind: 'style_note',
+        area: 'manner',
+        score_before: 48,
+        score_after: 66,
+        note: STYLE.kind === 'style_note' ? STYLE.notes[1] : '',
+      },
     ]);
   });
 
@@ -124,7 +136,10 @@ describe('style notes (S23.20)', () => {
 
 describe('question patterns (S23.21)', () => {
   it('tells the question wordings in the order before and after, and takes the kind and text', async () => {
-    const { restater, requests } = fake(() => ({ question: 'purpose', text: 'Ask what the call is about before asking who is calling.' }));
+    const { restater, requests } = fake(() => ({
+      question: 'purpose',
+      text: 'Ask what the call is about before asking who is calling.',
+    }));
     const result = await restateCandidates(restater, [QUESTION], options);
     expect(requests).toEqual([
       {
@@ -162,7 +177,11 @@ describe('question patterns (S23.21)', () => {
       const result = await restateCandidates(restater, [QUESTION], options);
       expect(result.lessons).toEqual([]);
       expect(result.refused).toEqual([
-        { from: 'v_question', kind: 'question_pattern', refused: [expect.objectContaining({ layer: 'record', field: 'question' })] },
+        {
+          from: 'v_question',
+          kind: 'question_pattern',
+          refused: [expect.objectContaining({ layer: 'record', field: 'question' })],
+        },
       ]);
     }
   });
@@ -173,12 +192,21 @@ describe('scoring corrections (S23.22)', () => {
     const { restater, requests } = fake();
     const result = await restateCandidates(
       restater,
-      [REVIEW('ending', 'too_harsh'), REVIEW('answering', 'too_lenient'), REVIEW('showing', 'too_harsh'), REVIEW('moving_on', 'too_harsh')],
+      [
+        REVIEW('ending', 'too_harsh'),
+        REVIEW('answering', 'too_lenient'),
+        REVIEW('showing', 'too_harsh'),
+        REVIEW('moving_on', 'too_harsh'),
+      ],
       options,
     );
     expect(requests).toEqual([]);
     expect(result.spentCents).toBe(0);
-    expect(result.lessons.map(({ lesson }) => lesson.kind === 'scoring_correction' && [lesson.area, lesson.measure, lesson.direction])).toEqual([
+    expect(
+      result.lessons.map(
+        ({ lesson }) => lesson.kind === 'scoring_correction' && [lesson.area, lesson.measure, lesson.direction],
+      ),
+    ).toEqual([
       ['ending', 'GOODBYE', 'too_harsh'],
       ['answering', 'NO_ANSWER', 'too_lenient'],
       ['showing', 'OFFER', 'too_harsh'],
@@ -205,7 +233,12 @@ describe('scoring corrections (S23.22)', () => {
   it('skips an area no measure reads', async () => {
     const result = await restateCandidates(
       fake().restater,
-      [REVIEW('hearing_speed', 'too_harsh'), REVIEW('notes', 'too_harsh'), REVIEW('opening', 'too_lenient'), REVIEW('manner', 'too_harsh')],
+      [
+        REVIEW('hearing_speed', 'too_harsh'),
+        REVIEW('notes', 'too_harsh'),
+        REVIEW('opening', 'too_lenient'),
+        REVIEW('manner', 'too_harsh'),
+      ],
       options,
     );
     expect(result.lessons).toEqual([]);
@@ -245,7 +278,7 @@ describe('the checker decides (S23.23)', () => {
 
   it('keeps the clean lessons beside a refused one', async () => {
     let n = 0;
-    const { restater } = fake(() => ({ text: n++ === 0 ? planted.indexed_name ?? '' : GENERAL }));
+    const { restater } = fake(() => ({ text: n++ === 0 ? (planted.indexed_name ?? '') : GENERAL }));
     const result = await restateCandidates(restater, [STYLE], options);
     expect(result.refused).toHaveLength(1);
     expect(result.lessons.map(({ lesson }) => (lesson.kind === 'style_note' ? lesson.text : ''))).toEqual([GENERAL]);
@@ -281,7 +314,10 @@ describe('budget and failures (S23.25)', () => {
 
   it('with a budget of 0 asks no model and still gives the scoring corrections', async () => {
     const { restater, requests } = fake();
-    const result = await restateCandidates(restater, [STYLE, REVIEW('ending', 'too_harsh')], { ...options, budgetCents: 0 });
+    const result = await restateCandidates(restater, [STYLE, REVIEW('ending', 'too_harsh')], {
+      ...options,
+      budgetCents: 0,
+    });
     expect(requests).toEqual([]);
     expect(result.stopped).toBe('budget');
     expect(result.skipped.map((s) => s.why)).toEqual(['budget', 'budget']);
