@@ -76,7 +76,8 @@ describe('jaw bone for a model without face morphs (PANT-3455)', () => {
   });
 
   it('finds the jaw by its VRM humanoid bone, in VRM 1.0 and 0.x', () => {
-    const [vrm0, vrm1] = ([0, 1] as const).map((vrm) => read(faceModelBytes({ morphs: [], jawBone: 'skin', vrm })));
+    const vrm0 = read(faceModelBytes({ morphs: [], jawBone: 'skin', vrm: 0 }));
+    const vrm1 = read(faceModelBytes({ morphs: [], jawBone: 'skin', vrm: 1 }));
     const jawOf = (model: ReturnType<typeof read>) => model.morphs[model.bones?.jaw?.[0] ?? -1];
     expect(jawOf(vrm1)?.deltas[1]).toBeLessThan(0);
     // The test head's chin is at +Z in the file, so once a VRM 0.x is turned it sits behind the jaw: the same
