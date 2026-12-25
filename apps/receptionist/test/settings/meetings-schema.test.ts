@@ -227,7 +227,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.companion.room_voice': 'ask_first',
       'meetings.companion.ask_about': 'own_line',
       'meetings.companion.sit_in': 'switched_on',
-      'meetings.companion.slack': 'full_note',
+      'meetings.companion.private_note': 'full_note',
     });
   });
 });

@@ -3,8 +3,11 @@
 // note and weight here is fixed text from code; text that came from outside (a claim, a source page) is
 // kept apart as untrusted data and never moves the number.
 
-/** Where a fact came from. Fewer than two of these on one rating marks it `thin`. */
-export const VALUE_SOURCES = ['brief', 'request', 'history'] as const;
+/**
+ * Where a fact came from. Fewer than two of these on one rating marks it `thin`. `crm` is a CRM's suggestion
+ * (s21-crm-gigradar); a CRM that did not answer adds a reason line but no source.
+ */
+export const VALUE_SOURCES = ['brief', 'request', 'history', 'crm'] as const;
 export type ValueSource = (typeof VALUE_SOURCES)[number];
 
 /** The one closed kind a model may give a request; anything else is `unknown` and worth nothing. */
@@ -44,6 +47,8 @@ export const VALUE_FACTS = [
   'history_judge_low',
   'history_booked_before',
   'history_opted_out',
+  'crm_suggestion',
+  'crm_no_answer',
 ] as const;
 export type ValueFact = (typeof VALUE_FACTS)[number];
 
@@ -68,6 +73,8 @@ export const FACT_SOURCE: Record<ValueFact, ValueSource> = {
   history_judge_low: 'history',
   history_booked_before: 'history',
   history_opted_out: 'history',
+  crm_suggestion: 'crm',
+  crm_no_answer: 'crm',
 };
 
 export const FACT_NOTES: Record<ValueFact, string> = {
@@ -90,6 +97,8 @@ export const FACT_NOTES: Record<ValueFact, string> = {
   history_judge_low: 'Earlier calls from this contact scored under 40.',
   history_booked_before: 'This contact has booked with you before.',
   history_opted_out: 'This contact opted out of outreach before.',
+  crm_suggestion: 'Your CRM suggested a rating; it moves the number by at most the cap.',
+  crm_no_answer: 'CRM did not answer',
 };
 
 /**
@@ -116,7 +125,28 @@ export const DEFAULT_WEIGHTS: Record<ValueFact, number> = {
   history_judge_low: -5,
   history_booked_before: 5,
   history_opted_out: -10,
+  // The most a CRM's rating moves the number, either way; not points added.
+  crm_suggestion: 20,
+  crm_no_answer: 0,
 };
+
+/**
+ * The most a CRM's rating moves the number, either way (s21-crm-gigradar, PROPOSED D119). Its points are its
+ * rating minus the base of 50, held to this cap. The operator sets it as the policy's `crm_suggestion`
+ * points (D117); never above 50.
+ */
+export const CRM_CAP_MAX = 50;
+
+/** Fixed lines for what a CRM's suggestion asked for and was refused; never text from the CRM. */
+export const CRM_REFUSALS = {
+  inside_role: 'The CRM named an inside role for an outside item; refused.',
+  unknown_role: 'The CRM named a role that is not set up here; refused.',
+  no_role_check: 'The CRM named a role that could not be checked; refused.',
+  assistant_not_allowed: "The CRM named an assistant outside the role's list; refused.",
+  assistant_without_role: 'The CRM named an assistant without a role to check it against; refused.',
+  lift_hold: 'The CRM suggested an outcome that would lift the decline hold; refused.',
+} as const;
+export type CrmRefusal = keyof typeof CRM_REFUSALS;
 
 /** Points for each request kind; `unknown` is always 0. */
 export const KIND_WEIGHTS: Record<RequestKind, number> = {
@@ -163,6 +193,27 @@ export interface ValueReason {
   level?: string;
   /** Where the fact was found: a booking or thread id, a public page, a count of calls. */
   ref: string;
+  /** What the CRM suggested, for `crm_suggestion` only. */
+  crm?: CrmDetail;
+}
+
+/**
+ * A CRM's suggestion as Cardea kept it. The rating, outcome, role and assistant are checked values; the
+ * refusals are fixed lines; `notes` and `refs` are the CRM's own words, untrusted data that never move the
+ * number or the outcome.
+ */
+export interface CrmDetail {
+  rating: number;
+  outcome: 'operator' | 'together' | 'assistant' | 'decline_hold' | null;
+  /** True only when the outcome agrees with the thresholds (or the hold) of the final number. */
+  outcomeCounts: boolean;
+  /** The role it named, kept only when that role is an outside role here. */
+  role: string | null;
+  /** The assistant it named, kept only when the kept role allows it. */
+  assistant: string | null;
+  refused: CrmRefusal[];
+  notes: string[];
+  refs: string[];
 }
 
 /** A guest's own claim (budget, size): shown as a claim, worth 0 points (plan decision 1). */

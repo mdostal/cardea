@@ -44,7 +44,7 @@ const DEFAULTS = {
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
   cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
-  companion: { room_voice: 'ask_first', ask_about: 'own_line', sit_in: 'switched_on', slack: 'full_note' },
+  companion: { room_voice: 'ask_first', ask_about: 'own_line', sit_in: 'switched_on', private_note: 'full_note' },
 };
 const COMPANION = DEFAULTS.companion;
 
@@ -183,8 +183,8 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.companion.ask_about', 'own_line', { companion: COMPANION }],
   ['meetings.companion.sit_in', 'every_attended', { companion: { ...COMPANION, sit_in: 'every_attended' } }],
   ['meetings.companion.sit_in', 'switched_on', { companion: COMPANION }],
-  ['meetings.companion.slack', 'link_only', { companion: { ...COMPANION, slack: 'link_only' } }],
-  ['meetings.companion.slack', 'full_note', { companion: COMPANION }],
+  ['meetings.companion.private_note', 'link_only', { companion: { ...COMPANION, private_note: 'link_only' } }],
+  ['meetings.companion.private_note', 'full_note', { companion: COMPANION }],
 ];
 
 describe('J3.33 settings: the protected meeting keys', () => {

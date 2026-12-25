@@ -45,6 +45,11 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     purpose:
       'Adds the people who get in touch to your contacts, after you approve each one. Skip it to keep them in Cardea only.',
   },
+  crm: {
+    name: 'CRM',
+    purpose:
+      'A pipeline you already keep, such as GigRadar, suggests how much each booking is likely worth. Skip it to rate from Cardea’s own signals.',
+  },
   stt: { name: 'Speech to text', purpose: 'Turns what callers say into text.' },
   tts: { name: 'Text to speech', purpose: 'Speaks the replies.' },
 });

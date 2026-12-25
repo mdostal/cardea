@@ -466,7 +466,7 @@ export const COMPANION_ASK_ABOUT = ['own_line', 'word_for_word'] as const;
 /** Which meetings it sits in on: only those switched on, or every meeting the operator attends. */
 export const COMPANION_SIT_IN = ['switched_on', 'every_attended'] as const;
 /** What a verified Slack direct message gets: the full note, or only that there is one and a link. */
-export const COMPANION_SLACK = ['full_note', 'link_only'] as const;
+export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -661,7 +661,7 @@ const meetings = z.strictObject({
       room_voice: meetingChoice('companion.room_voice', COMPANION_ROOM_VOICE),
       ask_about: meetingChoice('companion.ask_about', COMPANION_ASK_ABOUT),
       sit_in: meetingChoice('companion.sit_in', COMPANION_SIT_IN),
-      slack: meetingChoice('companion.slack', COMPANION_SLACK),
+      private_note: meetingChoice('companion.private_note', COMPANION_PRIVATE_NOTE),
     })
     .optional(),
 });
@@ -1026,7 +1026,7 @@ export interface MeetingSettings {
     room_voice: (typeof COMPANION_ROOM_VOICE)[number];
     ask_about: (typeof COMPANION_ASK_ABOUT)[number];
     sit_in: (typeof COMPANION_SIT_IN)[number];
-    slack: (typeof COMPANION_SLACK)[number];
+    private_note: (typeof COMPANION_PRIVATE_NOTE)[number];
   };
 }
 
@@ -1103,7 +1103,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       room_voice: stored.companion?.room_voice ?? 'ask_first',
       ask_about: stored.companion?.ask_about ?? 'own_line',
       sit_in: stored.companion?.sit_in ?? 'switched_on',
-      slack: stored.companion?.slack ?? 'full_note',
+      private_note: stored.companion?.private_note ?? 'full_note',
     },
   };
 }

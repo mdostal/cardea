@@ -167,9 +167,9 @@ import {
   type Chattiness,
   COMPANION_ASK_ABOUT,
   COMPANION_LINE_MAX,
+  COMPANION_PRIVATE_NOTE,
   COMPANION_ROOM_VOICE,
   COMPANION_SIT_IN,
-  COMPANION_SLACK,
   COVER_AFTER_MINUTES,
   COVER_MODES,
   COVER_OPERATOR_NAME_MAX,
@@ -832,7 +832,7 @@ const companionLine = (key: 'announcement' | 'not_person_line'): Settable<string
 });
 
 /** One of the companion's choices (s18-sit-in, proposed D118). */
-const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'slack'>(
+const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'private_note'>(
   key: K,
   values: readonly MeetingSettings['companion'][K][],
 ): Settable<MeetingSettings['companion'][K]> => ({
@@ -1407,7 +1407,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.companion.room_voice': companionChoice('room_voice', COMPANION_ROOM_VOICE),
   'meetings.companion.ask_about': companionChoice('ask_about', COMPANION_ASK_ABOUT),
   'meetings.companion.sit_in': companionChoice('sit_in', COMPANION_SIT_IN),
-  'meetings.companion.slack': companionChoice('slack', COMPANION_SLACK),
+  'meetings.companion.private_note': companionChoice('private_note', COMPANION_PRIVATE_NOTE),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1831,7 +1831,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.companion.room_voice', value: meetings.companion.room_voice },
     { setting: 'meetings.companion.ask_about', value: meetings.companion.ask_about },
     { setting: 'meetings.companion.sit_in', value: meetings.companion.sit_in },
-    { setting: 'meetings.companion.slack', value: meetings.companion.slack },
+    { setting: 'meetings.companion.private_note', value: meetings.companion.private_note },
   ];
 }
 

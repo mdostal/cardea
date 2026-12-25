@@ -81,7 +81,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.companion.room_voice': 'meetings',
   'meetings.companion.ask_about': 'meetings',
   'meetings.companion.sit_in': 'meetings',
-  'meetings.companion.slack': 'meetings',
+  'meetings.companion.private_note': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',

@@ -108,8 +108,8 @@ export const valuePolicySchema = z
         blocks: z.array(policyBlockSchema).max(POLICY_BLOCKS_MAX).default([]),
       })
       .default({ zone: 'UTC', per_day: null, per_week: null, blocks: [] }),
-    /** Points per fact, replacing the shipped ones for the facts named. */
-    weights: z.partialRecord(z.enum(VALUE_FACTS), weight).default({}),
+    /** Points per fact, replacing the shipped ones for the facts named; for `crm_suggestion`, the most it moves. */
+    weights: z.partialRecord(z.enum(VALUE_FACTS).exclude(['crm_no_answer']), weight).default({}),
     /** Points per request kind, replacing the shipped ones for the kinds named. `unknown` stays 0. */
     kind_weights: z.partialRecord(z.enum(REQUEST_KINDS), weight).default({}),
   })

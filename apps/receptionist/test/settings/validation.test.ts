@@ -32,7 +32,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.networking.intro_post, meetings.networking.chat_invites, meetings.cover.mode, ' +
         'meetings.cover.after_minutes, meetings.cover.operator_names, meetings.cover.operator_spoken_name, ' +
         'meetings.companion.announcement, meetings.companion.not_person_line, meetings.companion.room_voice, ' +
-        'meetings.companion.ask_about, meetings.companion.sit_in, meetings.companion.slack, ' +
+        'meetings.companion.ask_about, meetings.companion.sit_in, meetings.companion.private_note, ' +
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +
