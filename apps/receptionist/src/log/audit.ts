@@ -197,6 +197,10 @@ export const MEETING_ACTIONS = [
   // The internal assistant sitting in (s18-sit-in): one meeting's switch, or the rule for its series.
   'companion_on',
   'companion_off',
+  // On, with where a room line may go in the meeting (s18-speak-up).
+  'companion_private',
+  'companion_voice',
+  'companion_chat',
   'companion_series_on',
   'companion_series_off',
   /** It stayed in the meeting as the internal assistant when the operator came in (s18-sit-in). */

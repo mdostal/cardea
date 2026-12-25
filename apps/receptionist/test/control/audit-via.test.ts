@@ -993,7 +993,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'meetings.companion': {
     input: { slug: 'studio', id: 'meeting-1', companion: 'on' },
-    output: { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true },
+    output: { id: 'meeting-1', companion: 'on', source: 'meeting', room: 'voice', changed: true },
   },
   'meetings.intro.approve': {
     input: { slug: 'studio', id: 'meeting-1' },

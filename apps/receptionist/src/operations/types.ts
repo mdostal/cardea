@@ -985,6 +985,8 @@ export interface MeetingCompanionView {
   id: string;
   companion: import('../meetings/companion/store.js').CompanionSwitch;
   source: import('../meetings/companion/store.js').CompanionSource;
+  /** Where a room line may go in this meeting (s18-speak-up); `voice` unless the operator chose. */
+  room: import('../meetings/companion/store.js').CompanionRoom;
 }
 
 /** The switch after `meetings.companion`, or why it was not set, in fixed text. */
@@ -1130,12 +1132,13 @@ export interface MeetingsServices {
   ): Promise<MeetingModeResult>;
   /**
    * Switches the internal assistant on or off for one meeting, or with `series` for every meeting of its
-   * series (s18-sit-in); a series switch drops the meeting's own, so it follows the series.
+   * series (s18-sit-in); a series switch drops the meeting's own, so it follows the series. `private`, `voice`
+   * and `chat` switch one meeting on and choose where a room line may go (s18-speak-up).
    */
   companion(
     home: HomePath,
     slug: Slug,
-    change: { id: string; companion: import('../meetings/companion/store.js').CompanionSwitch; series?: boolean },
+    change: { id: string; companion: import('../meetings/companion/store.js').CompanionChoice; series?: boolean },
     by: ChangeBy,
   ): Promise<MeetingCompanionResult>;
   /** Whether the internal assistant sits in on one meeting, and where that comes from (s18-sit-in). */

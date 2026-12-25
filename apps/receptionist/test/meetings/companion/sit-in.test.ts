@@ -178,7 +178,7 @@ describe('"I am in it" in the running service (s18-sit-in)', () => {
   it('S18.01: switch on and "I am in it": the seat stays, announces once, and speaks no conversation turn', async () => {
     const { home, service, id, media } = await joinedService();
     const on = await service.confirmed('meetings.companion', { slug: SLUG, id, companion: 'on' });
-    expect(on.body.data).toEqual({ id, companion: 'on', source: 'meeting', changed: true });
+    expect(on.body.data).toEqual({ id, companion: 'on', source: 'meeting', room: 'voice', changed: true });
 
     const spoken = media.spoken.length;
     const leave = await service.call('meetings.leave', { slug: SLUG, id, handed_over: true });

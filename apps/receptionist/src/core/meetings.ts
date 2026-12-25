@@ -13,7 +13,7 @@ import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
 import { confirmation } from '../meetings/call-tools.js';
 import { replyText } from '../meetings/companion/replies.js';
-import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
+import { companionOf, createMeetingCompanionStore, isCompanionRoom } from '../meetings/companion/store.js';
 import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/cover/store.js';
@@ -415,22 +415,31 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
               `Only a coming or running meeting can have the internal assistant; this one is ${meeting.state}.`,
             );
           }
+          // Where a room line may go is one meeting's choice (s18-speak-up); a series is switched on or off only.
+          if (series && isCompanionRoom(companion)) {
+            throw new MeetingRefusal('Where a room line may go is set for one meeting, not for a series.');
+          }
           const settings = meetingsOf((await readSettings(store)).document).companion;
           return store.transaction(async (tx) => {
             const companions = createMeetingCompanionStore(tx, now);
             const before = await companionOf(companions, meeting, settings);
             const own = await companions.get(id);
             const onSeries = await companions.series(meeting.eventUid);
-            const unchanged = series ? own === undefined && onSeries === (companion === 'on') : own === companion;
+            const unchanged = series
+              ? own === undefined && onSeries === (companion === 'on')
+              : isCompanionRoom(companion)
+                ? own === 'on' && (await companions.room(id)) === companion
+                : own === companion;
             if (unchanged) return { ok: true as const, id, ...before, changed: false };
             if (series) {
               await companions.setSeries(meeting.eventUid, companion === 'on');
               await companions.set(id, undefined);
-            } else await companions.set(id, companion);
+            } else if (isCompanionRoom(companion)) await companions.setRoom(id, companion);
+            else await companions.set(id, companion);
             await auditMeeting(
               tx,
               store.receptionistId,
-              series ? `companion_series_${companion}` : `companion_${companion}`,
+              series ? `companion_series_${companion === 'on' ? 'on' : 'off'}` : `companion_${companion}`,
               id,
               by,
             );

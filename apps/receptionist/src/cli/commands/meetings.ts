@@ -237,7 +237,11 @@ export function registerCommands(program: Command): void {
     .description('Whether the internal assistant stays in a meeting with you, listening only.');
   registerOperationCommand(companion, meetingsCompanionOperation, {
     name: 'set',
-    arguments: [slug, id, { name: 'switch', field: 'companion', description: 'on or off' }],
+    arguments: [
+      slug,
+      id,
+      { name: 'switch', field: 'companion', description: 'on, off, or on with private, voice or chat' },
+    ],
     options: [{ flags: '--series', field: 'series', description: "for every meeting of this meeting's series" }],
   });
   registerOperationCommand(companion, meetingsCompanionStatusOperation, { name: 'status', arguments: [slug, id] });

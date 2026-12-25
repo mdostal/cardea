@@ -36,32 +36,40 @@ describe('meetings.companion on every surface (S18.05, D27)', () => {
     h = await meetingsHome();
     const id = await h.hold();
     const status = async () => (await h?.api('meetings.companion.status', { slug: SLUG, id }))?.body.data;
-    expect(await status()).toEqual({ id, companion: 'off', source: 'default' });
+    expect(await status()).toEqual({ id, companion: 'off', source: 'default', room: 'voice' });
 
     // MCP: switching on asks for the confirmation first and changes nothing until it is sent.
     const asked = await h.mcp.callTool('meetings.companion', { slug: SLUG, id, companion: 'on' });
     expect(asked.isError).toBe(true);
     const text = asked.content[0]?.text ?? '';
     expect(text).toMatch(/confirm/i);
-    expect(await status()).toEqual({ id, companion: 'off', source: 'default' });
+    expect(await status()).toEqual({ id, companion: 'off', source: 'default', room: 'voice' });
     const confirm = /Confirmation required: (.+?)(?:"|$)/.exec(text)?.[1] ?? '';
     expect(confirm).toContain(id);
     const viaMcp = await h.mcp.callTool('meetings.companion', { slug: SLUG, id, companion: 'on', confirm });
     expect(viaMcp.isError, viaMcp.content[0]?.text).toBeFalsy();
-    expect(mcpData(viaMcp)).toEqual({ id, companion: 'on', source: 'meeting', changed: true });
-    expect(await status()).toEqual({ id, companion: 'on', source: 'meeting' });
+    expect(mcpData(viaMcp)).toEqual({ id, companion: 'on', source: 'meeting', room: 'voice', changed: true });
+    expect(await status()).toEqual({ id, companion: 'on', source: 'meeting', room: 'voice' });
 
     // The API switches it off (no confirmation for off), the terminal on again, and the series rule.
     expect((await h.api('meetings.companion', { slug: SLUG, id, companion: 'off' })).body.data).toEqual({
       id,
       companion: 'off',
       source: 'meeting',
+      room: 'voice',
       changed: true,
     });
     await h.must(['meetings', 'companion', 'set', SLUG, id, 'on'], person);
     await h.must(['meetings', 'companion', 'set', SLUG, id, 'on', '--series'], person);
-    expect(await status()).toEqual({ id, companion: 'on', source: 'series' });
+    expect(await status()).toEqual({ id, companion: 'on', source: 'series', room: 'voice' });
     expect((await h.run(['meetings', 'companion', 'status', SLUG, id])).out).toContain('series');
+
+    // Where a room line may go is one meeting's choice (s18-speak-up): it switches that meeting on; a series refuses it.
+    await h.must(['meetings', 'companion', 'set', SLUG, id, 'chat'], person);
+    expect(await status()).toEqual({ id, companion: 'on', source: 'meeting', room: 'chat' });
+    const onSeries = await h.api('meetings.companion', { slug: SLUG, id, companion: 'voice', series: true });
+    expect(onSeries.status).not.toBe(200);
+    expect(await status()).toEqual({ id, companion: 'on', source: 'meeting', room: 'chat' });
 
     const rows = (await h.audit()).filter((row) => String(row.reason).startsWith('companion_'));
     expect(rows.map(({ reason, surface }) => [reason, surface])).toEqual([
@@ -69,6 +77,7 @@ describe('meetings.companion on every surface (S18.05, D27)', () => {
       ['companion_off', 'api'],
       ['companion_on', 'cli'],
       ['companion_series_on', 'cli'],
+      ['companion_chat', 'cli'],
     ]);
     for (const row of rows) expect(row.subject_id).toBe(id);
 

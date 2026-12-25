@@ -467,6 +467,7 @@ export const COMPANION_LINE_MAX = 300;
  * approved at the terminal (D41).
  */
 export const COMPANION_ROOM_VOICE = ['off', 'ask', 'auto'] as const;
+export type CompanionRoomVoice = (typeof COMPANION_ROOM_VOICE)[number];
 /** The values stored before the room voice existed: both read as `off`. */
 const COMPANION_ROOM_VOICE_STORED = [...COMPANION_ROOM_VOICE, 'ask_first', 'within_limits'] as const;
 /** What "ask about ..." does: the outside step writes its own line, or the words are said as they are. */
