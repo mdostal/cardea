@@ -154,7 +154,8 @@ export function createSpeakUp(deps: SpeakUpDeps): SpeakUp {
     }, ROOM_LINE_STALE_MS);
   };
 
-  const take = (candidates: readonly RoomCandidate[]) => {
+  /** Takes the first candidate it may hold, and drops the rest; returns the line it holds. */
+  const take = (candidates: readonly RoomCandidate[]): Line | undefined => {
     for (const candidate of candidates) {
       const id = deps.newId();
       const why = line !== undefined ? 'limit' : barred(candidate.text);
@@ -176,6 +177,7 @@ export function createSpeakUp(deps: SpeakUpDeps): SpeakUp {
       }, ROOM_LINE_ASK_MS);
       deps.record({ state: 'pending', lineId: id, text: held.text, by: held.by, until: held.until });
     }
+    return line;
   };
 
   const atPause = async () => {
@@ -188,9 +190,9 @@ export function createSpeakUp(deps: SpeakUpDeps): SpeakUp {
     const run = await deps.outside.run().catch(() => ({ status: 'nothing' as const }));
     running = false;
     if (stopped || run.status !== 'candidates') return;
-    take(run.candidates);
+    const taken = take(run.candidates);
     // The model took a moment: the line goes only if the pause still holds, otherwise at the next one.
-    if (line?.state === 'ready' && paused()) await deliver(line);
+    if (taken?.state === 'ready' && paused()) await deliver(taken);
   };
 
   return {
