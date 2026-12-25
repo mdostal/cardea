@@ -4,6 +4,7 @@
 // words from code; a guest's claims, the place a fact was found and a mail thread's id can come from
 // outside, so the output marks them untrusted and the API and MCP return them in the `untrusted` envelope.
 // A CRM's notes and refs (s21-crm-gigradar) are marked the same way; its rating is operator-only like the rest.
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -11,6 +12,8 @@ import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
 import type { Store } from '../../store/sqlite.js';
+import { changeLine, listMarks, markWorthIt, proposeFromMarks, readMark, replayCount } from '../../value/feedback.js';
+import { factsOf } from '../../value/outcomes.js';
 import { DECISION_NOTE_TEXT, type DecisionNote, VALUE_OUTCOMES, valuePolicySchema } from '../../value/policy.js';
 import {
   applyValuePolicy,
@@ -183,6 +186,8 @@ const getOutput = z.strictObject({
   history: z.array(ratingOutput()),
   /** What the operator's value policy decides for it (s21-value-policy): computed and shown, not applied yet. */
   outcome: outcomeOutput.nullable(),
+  /** The operator's worth-it mark on it (s21-value-feedback), if any. */
+  feedback: z.strictObject({ worth_it: z.boolean(), marked_at: z.string() }).nullable(),
 });
 
 export const valueRatingGetOperation: Operation<typeof getInput, typeof getOutput> = {
@@ -206,7 +211,13 @@ export const valueRatingGetOperation: Operation<typeof getInput, typeof getOutpu
         `There is no value rating of ${item} ${id} for receptionist ${slug} yet; run cardea value list ${slug}.`,
       );
     const outcome = await readValueOutcome(ctx.home, slug, ref);
-    return { rating: present(current), history: earlier.map(present), outcome: outcome && presentOutcome(outcome) };
+    const mark = await readMark(ctx.home, slug, ref);
+    return {
+      rating: present(current),
+      history: earlier.map(present),
+      outcome: outcome && presentOutcome(outcome),
+      feedback: mark && { worth_it: mark.worthIt, marked_at: mark.markedAt },
+    };
   },
 };
 
@@ -316,7 +327,7 @@ function policySummary(input: z.infer<typeof policyChangeInput>): string {
   return `Replace value policy revision ${input.base_revision}: ${bands}; ${n} rule${n === 1 ? '' : 's'}; limits ${limits.length === 0 ? 'none' : limits.join(', ')}.`;
 }
 
-async function proposePolicy(ctx: OperationContext, input: z.infer<typeof policyChangeInput>) {
+async function proposePolicy(ctx: OperationContext, input: z.infer<typeof policyChangeInput>, why?: string) {
   // Checked now so a stale base or a pair that crosses the wall is said at once, then held for a person.
   try {
     await checkValueProposal(ctx.home, input.base_revision, input.policy);
@@ -325,7 +336,12 @@ async function proposePolicy(ctx: OperationContext, input: z.infer<typeof policy
     throw error;
   }
   const pending = await withApprovalsStore(ctx.home, (store) =>
-    store.request({ operation: VALUE_POLICY_APPLY, input, summary: policySummary(input), surface: ctx.via }),
+    store.request({
+      operation: VALUE_POLICY_APPLY,
+      input,
+      summary: why === undefined ? policySummary(input) : `${why} ${policySummary(input)}`,
+      surface: ctx.via,
+    }),
   );
   return {
     status: 'pending' as const,
@@ -385,10 +401,133 @@ export const valuePolicyApplyOperation: Operation<typeof policyChangeInput, type
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------
+// Feedback from outcomes (s21-value-feedback, PANT-3407, D106, D117): the operator marks a decided item
+// worth it or not. A pattern over enough marks of one kind proposes a per-kind rule as a pending
+// value.policy.apply approval, with how many past items would move, replayed on a copy. A value policy
+// change is always `ask`: the improvement loop's auto settings are never read here, and nothing changes
+// until a person approves it at the terminal or, signed in, in the browser.
+
+export const VALUE_FEEDBACK_MARK = 'value.feedback.mark';
+
+const yesNo = z.union([z.boolean(), z.enum(['yes', 'no']).transform((v) => v === 'yes')]);
+
+const markInput = z.strictObject({
+  slug: slugField,
+  item: z.enum(VALUE_ITEM_KINDS),
+  id: recordIdField,
+  connection: connectionField.optional(),
+  /** Was the call worth it? `yes` or `no`. */
+  worth_it: yesNo,
+});
+const markOutput = z.strictObject({
+  item: z.enum(VALUE_ITEM_KINDS),
+  id: untrusted(z.string(), { source: 'party' }),
+  worth_it: z.boolean(),
+  /** The outcome, number and kind the item had when it was marked. */
+  outcome: z.enum(VALUE_OUTCOMES),
+  score: z.number().int().min(0).max(100),
+  kind: z.enum(KINDS),
+  marked_at: z.string(),
+  /** The change the marks propose, waiting for a person; null when no pattern holds yet. */
+  proposal: z
+    .strictObject({
+      changes: z.array(
+        z.strictObject({
+          kind: z.enum(REQUEST_KINDS),
+          direction: z.enum(['lower', 'raise']),
+          operator_from: z.number().int().min(0).max(100),
+          marks: z.number().int().min(1),
+          rule: z.string(),
+        }),
+      ),
+      /** How many past items would get another outcome under the proposal, replayed on a copy. */
+      replay_moved: z.number().int().min(0),
+      pending_approval: pendingField,
+    })
+    .nullable(),
+  /** Why no proposal was made, when one could have been (a token limited to some receptionists). */
+  note: z.string().nullable(),
+});
+
+export const valueFeedbackMarkOperation: Operation<typeof markInput, typeof markOutput> = {
+  name: VALUE_FEEDBACK_MARK,
+  description:
+    'Mark a decided booking or mail thread as worth it (yes) or not (no) after its call, replacing an earlier mark. When three or more marks of one kind point the same way (assistant calls worth it, or operator calls not worth it), it proposes a per-kind rule that moves the operator threshold for that kind, with how many past items would move, replayed on a copy. The proposal is a pending value.policy.apply approval: the policy stays unchanged until a person approves it, whatever the improve settings say.',
+  input: markInput,
+  output: markOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, item, id, connection, worth_it }) {
+    const ref = { kind: item, channel: item === 'thread' ? (connection ?? 'channel.gmail') : '', id };
+    const outcome = await readValueOutcome(ctx.home, slug, ref);
+    if (outcome === null)
+      throw new OperationError(
+        `There is no decided outcome for ${item} ${id} of receptionist ${slug} yet, so there is nothing to mark; run cardea value show ${slug} ${item} ${id}.`,
+      );
+    const found = await withStore(ctx.home, slug, async (store) => ({
+      rating: await currentRating(store, ref),
+      facts: await factsOf(store, ref),
+    }));
+    if (found.rating === null || found.facts === null)
+      throw new OperationError(`The ${item} ${id} of receptionist ${slug} is gone, so there is nothing to mark.`);
+    const mark = await markWorthIt(ctx.home, {
+      outcome,
+      worthIt: worth_it,
+      kind: found.rating.kind,
+      source: found.facts.source,
+      eventType: found.facts.eventType,
+    });
+    const base = {
+      item,
+      id,
+      worth_it: mark.worthIt,
+      outcome: mark.outcome,
+      score: mark.score,
+      kind: mark.kind,
+      marked_at: mark.markedAt,
+    };
+    // The proposal is install-wide, so only a caller with install authority makes one (D10, D58).
+    if (ctx.receptionists !== undefined)
+      return { ...base, proposal: null, note: 'Marked. A token limited to some receptionists makes no policy proposal.' };
+    const active = await readValuePolicy(ctx.home);
+    const proposed = proposeFromMarks(active.policy, await listMarks(ctx.home));
+    if (proposed === null) return { ...base, proposal: null, note: null };
+    const moved = await replayCount(ctx.home, active.policy, proposed.policy);
+    const input = { base_revision: active.revision, policy: proposed.policy };
+    // The same proposal still waiting is not asked twice.
+    const waiting = (await withApprovalsStore(ctx.home, (store) => store.listPending())).find(
+      (p) => p.operation === VALUE_POLICY_APPLY && isDeepStrictEqual(JSON.parse(p.inputJson), input),
+    );
+    const why = `From your worth-it marks: ${proposed.changes.map(changeLine).join('; ')}. Replayed on a copy: ${moved} past item${moved === 1 ? '' : 's'} would move.`;
+    const pending_approval = waiting
+      ? { id: waiting.id, summary: waiting.summary, expires_at: new Date(waiting.expiresAt).toISOString() }
+      : (await proposePolicy(ctx, input, why)).pending_approval;
+    return {
+      ...base,
+      proposal: {
+        changes: proposed.changes.map((c) => ({
+          kind: c.kind,
+          direction: c.direction,
+          operator_from: c.operatorFrom,
+          marks: c.marks,
+          rule: c.ruleId,
+        })),
+        replay_moved: moved,
+        pending_approval,
+      },
+      note: null,
+    };
+  },
+};
+
 export const VALUE_OPERATIONS = [
   valueRatingGetOperation,
   valueRatingsListOperation,
   valuePolicyGetOperation,
   valuePolicyProposeOperation,
   valuePolicyApplyOperation,
+  valueFeedbackMarkOperation,
 ] as const;

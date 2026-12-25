@@ -11,8 +11,7 @@
 // Pure code over fixed values: the outcome, the number, the request kind, the source and the event type.
 // No model and no guest text reaches a proposal, so a guest cannot write one.
 import { openReceptionistFile } from '../store/receptionist-store.js';
-import type { Slug } from '../store/slug.js';
-import type { HomePath } from '../home/resolve.js';
+import type { HomePath, Slug } from '../store/slug.js';
 import { factsOf } from './outcomes.js';
 import {
   decide,
