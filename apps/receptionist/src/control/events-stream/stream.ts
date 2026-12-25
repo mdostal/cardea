@@ -19,7 +19,7 @@ import type {
   MeetingKnockEvent,
   MeetingPeopleEvent,
   MeetingStateEvent,
-  ScreenStateEvent,
+  ScreenEvent,
   ValueRatedEvent,
 } from '../../events/types.js';
 import { type FrameEvent, formatFrame, heartbeat, resetFrame } from './frames.js';
@@ -175,7 +175,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         | ValueRatedEvent
         | CompanionEvent
         | MeetingPeopleEvent
-        | ScreenStateEvent
+        | ScreenEvent
       )[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };

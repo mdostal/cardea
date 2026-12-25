@@ -25,7 +25,10 @@ import {
   MeetingStateEventSchema,
   type NewConversationEvent,
   type NewMeetingStateEvent,
-  type ScreenStateEvent,
+  ScreenAgendaEventSchema,
+  ScreenCandidateEventSchema,
+  type ScreenEvent,
+  ScreenPointEventSchema,
   ScreenStateEventSchema,
   type SessionRef,
   type ValueRatedEvent,
@@ -87,11 +90,11 @@ export interface ConversationEventBus {
   publishPeople(event: Omit<MeetingPeopleEvent, 'seq' | 'at'>): void;
   subscribePeople(filter: { scopeId: string }, fn: (event: MeetingPeopleEvent) => unknown): () => void;
   /**
-   * Where the call screen's steps stand (s24-listening-gate): to the operator's stream only, never to `subscribe`
-   * or `subscribeAll`. Throws only on an invalid event.
+   * Where the call screen's steps stand (s24-listening-gate) and what its points step wrote (s24-points): to the
+   * operator's stream only, never to `subscribe` or `subscribeAll`. Throws only on an invalid event.
    */
-  publishScreen(event: Omit<ScreenStateEvent, 'seq' | 'at'>): ScreenStateEvent;
-  subscribeScreen(filter: { scopeId: string }, fn: (event: ScreenStateEvent) => unknown): () => void;
+  publishScreen(event: DistributiveOmit<ScreenEvent, 'seq' | 'at'>): ScreenEvent;
+  subscribeScreen(filter: { scopeId: string }, fn: (event: ScreenEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
 
@@ -294,10 +297,18 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
     },
     publishScreen(input) {
       const seq = (seqs.get(input.scopeId) ?? 0) + 1;
-      const parsed = ScreenStateEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      const candidate = { ...input, seq, at: new Date(opts.clock.now()).toISOString() };
+      const parsed =
+        input.type === 'screen.state'
+          ? ScreenStateEventSchema.safeParse(candidate)
+          : input.type === 'screen.point'
+            ? ScreenPointEventSchema.safeParse(candidate)
+            : input.type === 'screen.agenda'
+              ? ScreenAgendaEventSchema.safeParse(candidate)
+              : ScreenCandidateEventSchema.safeParse(candidate);
       if (!parsed.success) {
         counters.rejected++;
-        throw new Error('invalid screen.state event');
+        throw new Error(`invalid ${input.type} event`);
       }
       seqs.set(input.scopeId, seq);
       counters.published++;
