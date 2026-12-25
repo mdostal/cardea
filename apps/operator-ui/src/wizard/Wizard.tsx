@@ -15,7 +15,7 @@ import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
-import { type ConnectPart, Finished, type MissingKey } from './Finished';
+import { Finished, leftForLater, type MissingKey } from './Finished';
 import { HELD_CARD_TITLE, HELD_NOTE } from './HeldSecret';
 import { waitsForProtectedValue } from './protected-values';
 import { Review, type ReviewCard } from './Review';
@@ -88,8 +88,6 @@ function needsDecision(step: WizardStepView) {
 
 /** "Skip to review" passes at most this many steps; a plan is far shorter. */
 const MAX_SKIPPED_STEPS = 60;
-/** The skip question of each part the finished page offers to connect first. */
-const CONNECT_SKIP: Record<ConnectPart, string> = { phone: 'phone.skip', calendar: 'integrations.skip' };
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
@@ -362,19 +360,7 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   const all = plan?.steps ?? [];
   // Talk first defers every section after the model on the server, without asking its skip question.
-  const deferred = all.filter(
-    (step) =>
-      step.skipField &&
-      step.skipField !== 'model.skip' &&
-      (answers[step.skipField] === true || answers['talk.first'] === true),
-  );
-  // The phone and the calendar come first after the test talk (PANT-3459); the rest stays in "left for later".
-  const connect = (['phone', 'calendar'] as const).filter((part) =>
-    deferred.some((step) => step.skipField === CONNECT_SKIP[part]),
-  );
-  const later = deferred
-    .filter((step) => !connect.some((part) => step.skipField === CONNECT_SKIP[part]))
-    .map((step) => step.title);
+  const { connect, later } = leftForLater(all, answers);
   const stillMissing = useMemo(
     () => missingKeys(plan?.protected_values ?? [], text(answers.slug), made),
     [plan, answers.slug, made],

@@ -6,7 +6,7 @@ import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
-import { PHONE_PATH, reconfigurePath } from '../screens/Settings';
+import { CONNECT_LABELS, type ConnectPart, connectHref } from '../screens/connect-next';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
 import { TryIt } from './TryIt';
@@ -18,14 +18,31 @@ export const TALK_LABEL = 'Start a test talk';
 /** Shown by the disabled talk button while the model key is still missing (PANT-3411). */
 export const TALK_NEEDS_KEY = 'Enter the key first';
 
-/** The parts the test talk left for later that the page offers first, right after the talk (PANT-3459). */
-export type ConnectPart = 'phone' | 'calendar';
-export const CONNECT_LABELS: Record<ConnectPart, string> = {
-  phone: 'Connect your phone',
-  calendar: 'Connect your calendar',
-};
-// Settings imports this page through the wizard, so its paths are read when the page renders.
-const connectHref = (part: ConnectPart): string => (part === 'phone' ? PHONE_PATH : reconfigurePath('booking'));
+/** The sections the page offers to connect first, right after the test talk (PANT-3459), in that order. */
+const CONNECT_FIRST: readonly ConnectPart[] = ['phone', 'integrations'];
+
+/**
+ * The sections a setup left for later, by their skip question: skipped, or deferred by talking first (which defers
+ * every section after the model without asking its skip question). The phone and the calendar among them are offered
+ * first, right after the test talk; the titles of the rest are "What you left for later".
+ */
+export function leftForLater(
+  steps: readonly { title: string; skipField?: string | undefined }[],
+  answers: Readonly<Record<string, unknown>>,
+): { connect: ConnectPart[]; later: string[] } {
+  const deferred = steps.filter(
+    (step) =>
+      step.skipField !== undefined &&
+      step.skipField !== '' &&
+      step.skipField !== 'model.skip' &&
+      (answers[step.skipField] === true || answers['talk.first'] === true),
+  );
+  const connect = CONNECT_FIRST.filter((part) => deferred.some((step) => step.skipField === `${part}.skip`));
+  const later = deferred
+    .filter((step) => !connect.some((part) => step.skipField === `${part}.skip`))
+    .map((step) => step.title);
+  return { connect, later };
+}
 
 export interface FinishedCommand {
   command: string;
