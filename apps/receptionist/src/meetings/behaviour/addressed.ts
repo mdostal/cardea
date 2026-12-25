@@ -44,7 +44,8 @@ export function isDirectQuestion(text: string): boolean {
 const DO_VERB =
   /^(?:(?:ok|okay|now|so|then|next|great|right|first|and) )*(?:please )?(?:restart|reopen|open|close|click|press|tap|type|enter|go|run|turn|switch|copy|paste|check|start|stop|scan|choose|pick|select|try|put|plug|unplug|sign|log|install|download|save|reload|refresh|connect|share|set|add)\b/;
 /** "... and tell me when it is back", "let me know once it is done", "say done when ...". */
-const REPORT_BACK = /\b(?:tell me|let me know|say (?:done|ok|okay|next|when)|give me a shout)\b.*\b(?:when|once|after)\b|\bsay (?:done|ok|okay|next)\b/;
+const REPORT_BACK =
+  /\b(?:tell me|let me know|say (?:done|ok|okay|next|when)|give me a shout)\b.*\b(?:when|once|after)\b|\bsay (?:done|ok|okay|next)\b/;
 
 /**
  * True when the receptionist's words ask somebody to do something and come back (S21, plan 9.2): "Restart Cardea
