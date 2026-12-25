@@ -17,15 +17,15 @@ The script writes Markdown to stdout and individual onset delays, frame counts a
 
 | Test profile | Test face | CPU cores | RSS MiB | fps | Mouth ms | Bytes | Start ms | Est. cameras | Pair | Art cash |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Talk | picture | 0.067 | 515 | still | — | 4190 | 184 | — | — | $0 |
-| Talk | 2d | 0.457 | 523 | 60.1 | 85 (3/3) | 21852 | 249 | — | — | $0 |
-| Talk | 3d | 1.605 | 621 | 59.7 | 91 (3/3) | 815930 | 346 | — | — | $0 |
-| Pixel 5 emulated | picture | 0.072 | 494 | still | — | 4190 | 142 | — | — | $0 |
-| Pixel 5 emulated | 2d | 0.390 | 508 | 60.1 | 106 (3/3) | 21852 | 265 | — | — | $0 |
-| Pixel 5 emulated | 3d | 3.328 | 644 | 56.5 | 113 (3/3) | 814607 | 336 | — | — | $0 |
-| Camera | picture | 0.126 | 458 | 14.9 | — | 3221 | 91 | 13 | 2/2 | $0 |
-| Camera | 2d | 0.206 | 461 | 14.9 | 124 (3/3) | 15583 | 119 | 13 | 2/2 | $0 |
-| Camera | 3d | 0.911 | 575 | 14.9 | 129 (3/3) | 26171 | 153 | 3 | 2/2 | $0 |
+| Talk | picture | 0.069 | 516 | still | — | 2095 | 147 | — | — | $0 |
+| Talk | 2d | 0.447 | 519 | 60.1 | 79 (3/3) | 8274 | 239 | — | — | $0 |
+| Talk | 3d | 1.591 | 622 | 59.7 | 98 (3/3) | 801023 | 298 | — | — | $0 |
+| Pixel 5 emulated | picture | 0.067 | 501 | still | — | 2095 | 154 | — | — | $0 |
+| Pixel 5 emulated | 2d | 0.482 | 511 | 59.9 | 91 (3/3) | 7834 | 276 | — | — | $0 |
+| Pixel 5 emulated | 3d | 3.299 | 655 | 54.1 | 115 (3/3) | 801023 | 310 | — | — | $0 |
+| Camera | picture | 0.146 | 458 | 14.9 | — | 3221 | 63 | 13 | 2/2 | $0 |
+| Camera | 2d | 0.266 | 461 | 14.8 | 125 (3/3) | 15583 | 127 | 11 | 2/2 | $0 |
+| Camera | 3d | 1.175 | 584 | 14.9 | 340 (3/3) | 26171 | 178 | 2 | below target | $0 |
 
 ## Reading the numbers
 
@@ -33,11 +33,13 @@ The script writes Markdown to stdout and individual onset delays, frame counts a
 - CPU is Chromium process CPU seconds per elapsed second during replay. RSS is the larger sum of Linux resident memory at the start and end, including shared pages counted per process. Each solo row starts a fresh browser. Service, carrier and model costs are excluded.
 - Talk fps counts animation ticks with a visible face. The picture has no animation loop. Camera fps counts video frames on the receiving tile at 1280×720 with a target of 15. Start measures from the Talk click to a visible image or drawn canvas, or from meeting navigation to video playback and a moving draw when applicable. It excludes launching Chromium and pairing.
 - Mouth shows the median signed delay from the first scheduled sample above 1.5% amplitude to mouth opening, with detections out of three. Negative means the mouth led the sound. Talk observes the mouth layer or red VRM mouth pixels. The camera observes layer selection or a successful draw with the bust’s only mouth morph (`aa`) above 1%. These probes add overhead and exclude speaker, display and network delay. A missing vowel can delay this single-shape bust. A still has no mouth measurement.
-- Bytes count decoded image, model and lazy face renderer script responses through Talk playback, including repeat loads. Camera bytes count the serialized character configuration including base64 data and packed model, transferred locally. Neither includes the common app or video traffic.
+- Bytes count decoded image, model and lazy face renderer script responses through Talk playback, counting decoded network chunks as they arrive. Camera bytes count the serialized character configuration including base64 data and packed model, transferred locally. Neither includes the common app or video traffic.
 - Pair checks two concurrent camera pages in one browser. Both must sustain at least 14 fps with no recorded fallback and show mouth movement for animated faces. Estimated cameras per 4-core, 8 GiB host use separate browsers and 25% reserve, rounded down from `0.75 × min(4 / CPU, 8192 / RSS)`. A dash means inapplicable or below target. This projects the camera component alone. Measure sustained full calls with encoding, transport and speech services before setting a host limit.
 
 ## Inputs for the wrapper
 
-One hour of 2D camera time added 0.080 core-hours and 3 MiB over picture in this sample. 3D added 0.785 core-hours and 117 MiB. For usage-based infrastructure, multiply incremental core-hours and GiB-hours by the host rates. For a dedicated machine divide hourly host cost by verified concurrent calls at expected occupancy. Use one method to avoid counting compute twice. Talk rendering runs on the client. Budget about 0.79 MB extra per cold desktop 3D load over 2D before compression.
+One paired 3D camera fell back twice despite the tile staying near 15 fps. An earlier run sustained both, so treat the two-camera projection as optimistic. Plan for one 3D camera here until longer load tests establish a safe limit.
+
+One hour of 2D camera time added 0.120 core-hours and 3 MiB over picture in this sample. 3D added 1.029 core-hours and 126 MiB. For usage-based infrastructure, multiply incremental core-hours and GiB-hours by the host rates. For a dedicated machine divide hourly host cost by verified concurrent calls at expected occupancy. Use one method to avoid counting compute twice. Talk rendering runs on the client. Budget about 0.79 MB extra per cold desktop 3D load over 2D before compression.
 
 Art cash is the incremental purchase cost of generating these fixtures locally with existing code. It excludes engineering time. No maker quote or real character was supplied. Add the maker fee and rigging and QA hours at the applicable rates, divided by expected lifetime use, before pricing a production character. Repeat with commissioned assets and a physical phone before committing to capacity or price.
