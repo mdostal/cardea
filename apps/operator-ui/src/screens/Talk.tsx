@@ -42,6 +42,7 @@ export const TALK_BY_TYPING = 'Talk by typing';
 export const VOICE_HEARD_BY = {
   google: 'By voice, what you say goes to Google to be written down.',
   openai: 'By voice, what you say goes to OpenAI to be written down.',
+  own_server: 'By voice, what you say goes to your own speech server to be written down. The audio stays on your own computer or server.',
 } as const;
 export const VOICE_ADAPTER = 'voice_runtime.livekit';
 export const VOICE_LISTENING = 'Speak when you are ready. Speak over the receptionist to interrupt it.';
@@ -53,6 +54,8 @@ export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
   voice_runtime: 'Voice is not set up for this receptionist. Choose its voice in Settings.',
   receptionist: 'This receptionist is not ready yet. Finish its setup in Settings first.',
   speech_key: 'Voice needs its speech key. Paste it below.',
+  speech_server:
+    'Your speech server cannot be reached, so the voice is off. Start it, or choose another speech provider in Settings. Cardea does not send the audio anywhere else.',
   not_running: 'Voice is set up but not running. Restart Cardea on the machine that runs it, then try again.',
 };
 
@@ -96,7 +99,7 @@ type Phase =
   | { kind: 'ended'; sessionId: string | null };
 
 type VoiceState =
-  { kind: 'unknown' } | { kind: 'ready'; heardBy?: 'openai' | 'google' } | { kind: 'missing'; missing?: VoiceMissing };
+  { kind: 'unknown' } | { kind: 'ready'; heardBy?: keyof typeof VOICE_HEARD_BY } | { kind: 'missing'; missing?: VoiceMissing };
 
 function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
@@ -139,6 +142,10 @@ function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceM
       {missing === 'voice_runtime' ? (
         <p className="small">
           <Link href={reconfigurePath('voice_runtime')}>Set up voice</Link>
+        </p>
+      ) : missing === 'speech_server' ? (
+        <p className="small">
+          <Link href={reconfigurePath('voice_runtime')}>Choose the speech provider</Link>
         </p>
       ) : missing === 'receptionist' ? (
         <p className="small">

@@ -217,7 +217,13 @@ import { receptionistStatus } from './status.js';
 import { createStorageServices } from './storage-services.js';
 import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
-import { openStoredVoice, storedVoiceHook, type VoiceOptions, voiceMissing } from './stored-voice.js';
+import {
+  openStoredVoice,
+  storedVoiceHeardBy,
+  storedVoiceHook,
+  type VoiceOptions,
+  voiceMissing,
+} from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
@@ -719,6 +725,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           ...(talkGoogle === undefined ? {} : { googleReady: talkGoogle.ready }),
           voiceMissing: (slug) =>
             voiceMissing({
+              home,
+              slug,
+              runtime: openedHome(),
+              registry: mechanism.registry,
+              settings: mechanism.stored as NonNullable<typeof mechanism.stored>,
+            }),
+          localHeardBy: (slug) =>
+            storedVoiceHeardBy({
               home,
               slug,
               runtime: openedHome(),

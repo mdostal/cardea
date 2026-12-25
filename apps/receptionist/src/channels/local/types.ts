@@ -20,13 +20,17 @@ export interface TalkTurn {
 
 /**
  * Why local voice is not running for a receptionist (PANT-3415): no voice runtime chosen, the
- * receptionist not ready, no speech key, or set up but not started by this service.
+ * receptionist not ready, no speech key, the speech server of your own not answering (PANT-3460),
+ * or set up but not started by this service.
  */
-export const VOICE_MISSING = ['voice_runtime', 'receptionist', 'speech_key', 'not_running'] as const;
+export const VOICE_MISSING = ['voice_runtime', 'receptionist', 'speech_key', 'speech_server', 'not_running'] as const;
 export type VoiceMissing = (typeof VOICE_MISSING)[number];
 
-/** The provider the operator's voice goes to on the Talk page: the local pair's speech provider, or Google. */
-export const VOICE_HEARD_BY = ['openai', 'google'] as const;
+/**
+ * The provider the operator's voice goes to on the Talk page: the local pair's speech provider (OpenAI, or
+ * the operator's own speech server, PANT-3460), or Google.
+ */
+export const VOICE_HEARD_BY = ['openai', 'own_server', 'google'] as const;
 export type VoiceHeardBy = (typeof VOICE_HEARD_BY)[number];
 
 type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };

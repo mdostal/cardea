@@ -31,6 +31,8 @@ import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
 import { plannedCapabilities, plannedFor } from '../adapters/planned.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { speechFindings } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 import { NO_EVENT_TYPE, withDefaultEventType } from '../booking/event-type.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
@@ -339,6 +341,16 @@ export async function homeAdapterFindings(
               });
             }
           }
+          if (adapter.id === LIVEKIT_RUNTIME_ID) {
+            // What hears the audio, and whether a speech server of your own answers (PANT-3460).
+            const secrets = runtime.access.secretsFor(row.slug, adapter);
+            for (const finding of await speechFindings({
+              scopeId: row.slug,
+              settings: choice.settings,
+              hasSecret: async (name) => (await secrets.get(name)) !== undefined,
+            }))
+              findings.push({ receptionist: row.slug, adapter: adapter.id, ...finding });
+          }
           if (adapter === circleback) {
             const key = await runtime.access.secretsFor(row.slug, adapter).get('API_KEY');
             if (key) findings.push({ receptionist: row.slug, adapter: adapter.id, ...(await checkCircleback(key)) });
@@ -472,10 +484,44 @@ export async function homeAdapterFindings(
         }
       }
     }
+    findings.push(...(await browserVoiceSpeech(core, runtime, home)));
     return [...findings, ...(await allAdapterFindings(targets))];
   } finally {
     await runtime.close();
   }
+}
+
+/**
+ * The speech checks of a browser voice kept in `response_rules.local_voice` while the voice runtime choice is
+ * another adapter (PANT-3460): what hears the audio, and whether a speech server of your own answers.
+ */
+async function browserVoiceSpeech(
+  core: AdapterCoreOptions,
+  runtime: ReturnType<AdapterCoreOptions['open']>,
+  home: HomePath,
+): Promise<AdapterFinding[]> {
+  const adapter = core.registry.get(LIVEKIT_RUNTIME_ID);
+  if (adapter === undefined) return [];
+  const findings: AdapterFinding[] = [];
+  for (const row of await runtime.access.receptionists()) {
+    try {
+      if ((await chosen(runtime.choose, row.slug, adapter.capability))?.adapterId === adapter.id) continue;
+      const stored = await receptionistSettings(home, row.slug);
+      if (!stored.ok) continue;
+      const block = stored.settings.document.response_rules?.local_voice as Record<string, unknown> | undefined;
+      if (block?.version !== 1 || block.enabled !== true || block.adapter !== adapter.id) continue;
+      const secrets = runtime.access.secretsFor(row.slug, adapter);
+      for (const finding of await speechFindings({
+        scopeId: row.slug,
+        settings: block.settings,
+        hasSecret: async (name) => (await secrets.get(name)) !== undefined,
+      }))
+        findings.push({ receptionist: row.slug, adapter: adapter.id, ...finding });
+    } catch {
+      // A receptionist whose settings cannot be read is reported by the settings checks; never throw from doctor.
+    }
+  }
+  return findings;
 }
 
 /** A settings field's JSON type, or "value" when the schema has no plain JSON form. */
@@ -681,6 +727,16 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
           message,
           ...(fix === undefined ? {} : { fix }),
         }));
+        if (adapter.id === LIVEKIT_RUNTIME_ID) {
+          // The speech checks need the stored settings, which the descriptor's doctor never gets (PANT-3460).
+          const secrets = runtime.access.secretsFor(receptionist, adapter);
+          for (const { level, message, fix } of await speechFindings({
+            scopeId: receptionist,
+            settings: choice.settings,
+            hasSecret: async (name) => (await secrets.get(name)) !== undefined,
+          }))
+            findings.push({ level, message, ...(fix === undefined ? {} : { fix }) });
+        }
         if (!resolved.ok) {
           findings.unshift({ level: 'fail', message: inspection.scrub(resolved.reason) });
           return { ok: true, receptionist, capability, adapter: adapter.id, probe: 'skipped', findings };
