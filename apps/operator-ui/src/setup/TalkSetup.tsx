@@ -9,7 +9,7 @@ import { type IntakeSoFar, type OperationOutput, type Untrusted, untrustedAt } f
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
-import { UntrustedText } from '../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { TalkWith } from '../screens/Talk';
 import { InterviewReview } from './InterviewReview';
 import { itemLabel } from './interview-items';
@@ -74,22 +74,24 @@ function Notes({ notes }: { notes: Noted | null }) {
       {rows.length === 0 ? (
         <p className="small muted">What you say fills in here. You can change all of it before anything is made.</p>
       ) : (
-        <dl className="talk-notes">
-          {rows.map(({ item, state, at }) => {
-            const value = notes === null ? undefined : untrustedAt(notes.untrusted, at);
-            return value === undefined ? null : (
-              <div key={at} data-note={item}>
-                <dt className="small muted">
-                  {itemLabel(item)}
-                  {state === 'assumed' ? ' (a guess)' : ''}
-                </dt>
-                <dd>
-                  <UntrustedText text={value.text} source="party" truncated={value.truncated} label="Your words" />
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
+        <UntrustedCard mark="From your words">
+          <dl className="talk-notes">
+            {rows.map(({ item, state, at }) => {
+              const value = notes === null ? undefined : untrustedAt(notes.untrusted, at);
+              return value === undefined ? null : (
+                <div key={at} data-note={item}>
+                  <dt className="small muted">
+                    {itemLabel(item)}
+                    {state === 'assumed' ? ' (a guess)' : ''}
+                  </dt>
+                  <dd>
+                    <UntrustedText text={value.text} source="party" truncated={value.truncated} bare />
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </UntrustedCard>
       )}
     </section>
   );
@@ -191,9 +193,11 @@ export function TalkSetup() {
             <div className="setup-talk">
               <TalkWith key={talk.interview} slug={talk.slug} interview={talk.interview} onEnded={ended} />
               {noted ? (
-                <Button variant="secondary" onClick={() => setReading(true)}>
-                  That is enough, show me the draft
-                </Button>
+                <p className="actions">
+                  <Button variant="secondary" onClick={() => setReading(true)}>
+                    That is enough, show me the draft
+                  </Button>
+                </p>
               ) : null}
             </div>
             <Notes notes={notes} />

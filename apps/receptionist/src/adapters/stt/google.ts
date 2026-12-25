@@ -12,6 +12,8 @@ const endpoint =
 
 /** A pause this long ends a turn. Google's own default waits about twice as long. */
 const PAUSE_MS = 400;
+/** Somebody answering an open question stops to think between sentences: a setup interview waits this long. */
+export const THINKING_PAUSE_MS = 1100;
 /** Somebody reading out a number pauses between its parts: words that end in a digit wait this long for more. */
 const NUMBER_PAUSE_MS = 1200;
 /**
@@ -40,7 +42,7 @@ const messageSchema = z.object({
 
 // One receiver per connection. Only what Google wrote down crosses the meeting boundary, one turn at a
 // time: a sentence can arrive in several messages, and it is whole when Google hears the voice stop.
-export function googleListening(key: Secret, vocabulary: string[], url = endpoint): StreamingStt {
+export function googleListening(key: Secret, vocabulary: string[], url = endpoint, pauseMs = PAUSE_MS): StreamingStt {
   return (final, failed, heard, quiet) => {
     const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
@@ -89,7 +91,7 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
           setup: {
             model: 'models/gemini-3.5-transcribe-live',
             inputAudioTranscription: { customVocabulary: vocabulary },
-            realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: PAUSE_MS } },
+            realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: pauseMs } },
           },
         }),
       );

@@ -3,7 +3,7 @@
 // at the end of the setup talk (PANT-3461). The drafted words came from a conversation: they are shown as text only,
 // through `UntrustedText` or in the box they are edited in. "Create" sends `intake.apply`, which over the API only
 // makes a pending approval: the batch is created after the signed-in person approves it on this page (D110).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import { type IntakeCard, type IntakeEdit, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
@@ -53,6 +53,7 @@ function Drafted({
 }) {
   const drafted = untrustedAt(untrusted, path);
   const [first] = useState(drafted?.truncated ? '' : (drafted?.text ?? ''));
+  const kept = useRef(first);
   return (
     <>
       {drafted?.truncated ? <UntrustedText text={drafted.text} source="party" truncated label={SAID} /> : null}
@@ -65,7 +66,9 @@ function Drafted({
         placeholder={drafted?.truncated ? 'Keep as drafted' : undefined}
         onBlur={(event) => {
           const value = event.currentTarget.value.trim();
-          if (value !== first || !drafted?.truncated) change(value);
+          if (value === kept.current.trim()) return;
+          kept.current = value;
+          change(value);
         }}
       />
     </>
@@ -134,11 +137,6 @@ function CardForm({
 }) {
   const at = `receptionists[${index}]`;
   const field = (name: string) => `intake-${card.id}-${name}`;
-  /** A text field that changes the card when it is left; empty keeps the draft. */
-  const text = (name: 'brand' | 'blurb' | 'assistant') => (event: React.FocusEvent<HTMLInputElement>) => {
-    const value = event.currentTarget.value.trim();
-    change({ [name]: value === '' ? undefined : value });
-  };
   return (
     <li className="card stack" data-card={card.id}>
       <h3>
@@ -146,26 +144,38 @@ function CardForm({
       </h3>
       {card.confirmed ? null : <StatusLine tone="warn">Not all of the read-back was agreed to</StatusLine>}
 
-      <span className="lbl">Its name</span>
-      <Said untrusted={untrusted} path={`${at}.assistant`} />
       <label className="lbl" htmlFor={field('assistant')}>
-        Change its name
+        Its name
       </label>
-      <input id={field('assistant')} className="field" placeholder="Keep as drafted" onBlur={text('assistant')} />
+      <Drafted
+        id={field('assistant')}
+        untrusted={untrusted}
+        path={`${at}.assistant`}
+        rows={1}
+        change={(assistant) => change({ assistant: assistant || undefined })}
+      />
 
-      <span className="lbl">Company</span>
-      <Said untrusted={untrusted} path={`${at}.brand`} />
       <label className="lbl" htmlFor={field('brand')}>
-        Change the company name
+        Company
       </label>
-      <input id={field('brand')} className="field" placeholder="Keep as drafted" onBlur={text('brand')} />
+      <Drafted
+        id={field('brand')}
+        untrusted={untrusted}
+        path={`${at}.brand`}
+        rows={1}
+        change={(brand) => change({ brand: brand || undefined })}
+      />
 
-      <span className="lbl">What it says about you</span>
-      <Said untrusted={untrusted} path={`${at}.blurb`} />
       <label className="lbl" htmlFor={field('blurb')}>
-        Change that line
+        What it is there for
       </label>
-      <input id={field('blurb')} className="field" placeholder="Keep as drafted" onBlur={text('blurb')} />
+      <Drafted
+        id={field('blurb')}
+        untrusted={untrusted}
+        path={`${at}.blurb`}
+        rows={2}
+        change={(blurb) => change({ blurb: blurb || undefined })}
+      />
 
       <label className="lbl" htmlFor={field('booking')}>
         Meetings
@@ -193,7 +203,7 @@ function CardForm({
           change({ audience: value === '' ? undefined : (value as 'outside' | 'inside') });
         }}
       >
-        <option value="">Both, grants as they are</option>
+        <option value="">Both</option>
         <option value="outside">People outside</option>
         <option value="inside">Your own people</option>
       </select>
@@ -225,7 +235,7 @@ function CardForm({
           checked={card.answering}
           onChange={(event) => change({ answering: event.currentTarget.checked })}
         />{' '}
-        Let it answer callers (a draft never does on its own)
+        Let it answer callers as soon as they can reach it
       </label>
       <label className="opt">
         <input type="checkbox" onChange={(event) => change({ skip: event.currentTarget.checked || undefined })} /> Leave

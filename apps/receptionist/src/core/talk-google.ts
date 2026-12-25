@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import type { Registry, Secret, TtsAdapter } from '@cardea/conversation';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { googleLlm } from '../adapters/llm/google.js';
-import { googleListening, googleStt } from '../adapters/stt/google.js';
+import { googleListening, googleStt, THINKING_PAUSE_MS } from '../adapters/stt/google.js';
 import { createGoogleSpeech } from '../adapters/tts/ai-sdk-speech.js';
 import {
   GOOGLE_SPEECH_MAX_CHARS,
@@ -174,7 +174,9 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
       const { sessionId } = conversation;
       const voice = browserVoice({
         sessionId,
-        listening: (deps.listening ?? googleListening)(key, names),
+        listening:
+          deps.listening?.(key, names) ??
+          googleListening(key, names, undefined, interview === undefined ? undefined : THINKING_PAUSE_MS),
         speech,
         ...page,
         clock,

@@ -33,13 +33,13 @@ export const agreesTo = (text: string): boolean => {
 /** "No, that is all": nothing to add. */
 const ADDS = /\b(?:but|except|also|change|add|actually|must|never|dont|wrong)\b/;
 const COVERED =
-  /^(?:(?:um|uh|oh|well|no|nope|ok|okay|yes|yeah|i think|think|that|we|you|youve|weve|have) )*covered\b|\bgood to go$/;
+  /^(?:(?:um|uh|oh|well|no|nope|nah|ok|okay|yes|yeah|i think|think|that|we|you|youve|weve|have) )*covered\b|\bgood to go$/;
 export const isNothing = (text: string): boolean => {
   const said = plain(text);
   // "I think you covered everything, we should be good to go": also when it takes a few more words.
   if (COVERED.test(said) && said.split(' ').length <= 18 && !ADDS.test(said)) return true;
   return (
-    /^(?:(?:um|uh|oh|well|ok|okay|i think) )*(?:no|nope|nothing|none|not really|thats (?:it|all|everything)|im good|were good|all good)\b/.test(
+    /^(?:(?:um|uh|oh|well|ok|okay|i think) )*(?:no|nope|nah|nothing|none|not really|thats (?:it|all|everything)|im good|were good|all good)\b/.test(
       said,
     ) &&
     said.split(' ').length <= 9 &&

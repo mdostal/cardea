@@ -458,7 +458,11 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
     for (const one of plan.receptionists) {
       const made = await ctx.services.createReceptionist(
         ctx.home,
-        setupRequest(ctx, { ...creationAnswersOf(one), ...brain }),
+        // The install keeps that model's key already: nothing is asked for it here.
+        {
+          ...setupRequest(ctx, { ...creationAnswersOf(one), ...brain }),
+          ...(model === undefined ? {} : { keysLater: true }),
+        },
       );
       if (!made.ok) stop(one, made.reason);
       created.push({ id: one.id, slug: one.slug });

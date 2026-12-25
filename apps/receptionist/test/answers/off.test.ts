@@ -37,6 +37,21 @@ describe('M5.40 answering off', () => {
     expect(message.model.requests[0]?.input.rules.text.toLowerCase()).not.toContain('knowledge entry');
   });
 
+  it('a practice talk answers while may_respond is off, and only then (PANT-3461)', async () => {
+    const a = await answering();
+    const turn = { parts: [{ type: 'text', text: HOURS_QUESTION, origin: 'party' }] } as never;
+    const texts = async (practice: boolean) =>
+      (await a.provider.context(turn, undefined, { practice })).map((part) => ('text' in part ? part.text : ''));
+    await a.set({ may_respond: false });
+    expect(await texts(true)).toEqual([HOURS_TEXT]);
+    expect((await a.provider.atStart({ practice: true })).answering).toBeDefined();
+    expect(await texts(false)).toEqual([]);
+    expect((await a.provider.atStart()).answering).toBeUndefined();
+    // Without answer rules there is nothing to practise.
+    await a.set({ answers: null });
+    expect(await texts(true)).toEqual([]);
+  });
+
   it('a switch turned off during a conversation counts from the next turn', async () => {
     const a = await answering();
     let calls = 0;

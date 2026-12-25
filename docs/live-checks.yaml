@@ -334,6 +334,22 @@ checks:
       - cover for me
       - hosts when you are late
 
+  - id: setup-by-talking
+    tickets: [PANT-3461]
+    where: docs/intake.md (Setting up by talking); apps/operator-ui/test/setup/talk-setup.test.tsx (fakes only)
+    title: A person sets up a new install by talking to it
+    criterion: >-
+      On a clean install, a person opens the start page, gives a model key, holds the setup talk by voice
+      from start to goodbye, corrects something in the read-back, reads the draft, creates and approves
+      the receptionist, and hears it answer from what was said in the talk and decline what it was told
+      never to say. A simulated owner speaking into the page's microphone does not pass this check.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - set up by talking
+      - setup by talking
+
   - id: local-speech-server
     tickets: [PANT-3460]
     where: docs/adapters.md (Speech on your own computer); apps/receptionist/test/adapters/livekit/speech-server-standin.test.ts (stand-in only)

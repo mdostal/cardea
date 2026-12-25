@@ -331,7 +331,11 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
                     sound={phase.kind === 'voice' ? hearVoice : undefined}
                   />
                 )}
-                <LiveTranscript key={sessionId} lines={view?.lines ?? []} />
+                <LiveTranscript
+                  key={sessionId}
+                  lines={view?.lines ?? []}
+                  partyLabel={interview === undefined ? undefined : 'You'}
+                />
               </div>
             </div>
           ) : (
