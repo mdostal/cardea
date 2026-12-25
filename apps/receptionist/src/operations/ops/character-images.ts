@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { DEFAULT_FACE, drawnFace, FACES, faceOptions } from '../../assistants/face.js';
+import { readFaces } from '../../assistants/store.js';
 import { CHARACTER_STATES, MOUTH_SHAPES, type MouthShape, resolveStateImage } from '../../character/format.js';
 import { backgroundId, backgroundOptions, placeImage } from '../../character/store.js';
 import { OperationError } from '../registry.js';
@@ -40,6 +42,7 @@ const galleryLayers = z.strictObject({
     })
     .optional(),
 });
+const faceName = z.enum(FACES);
 const gallery = z.strictObject({ ...characterRefFields, image: imageId.optional() });
 const view = z.strictObject({
   backgrounds: z.array(asset),
@@ -48,6 +51,18 @@ const view = z.strictObject({
   states: z.array(z.strictObject({ state: stateName, image: imageId, fallback: z.boolean() })),
   preview: z.string().nullable(),
   layers: galleryLayers.optional(),
+  /**
+   * With --slug, how the receptionist's own assistant (the one wearing this character) has its face drawn
+   * (PANT-3429): its choice, what is drawn before anything fails, and what each face needs.
+   */
+  face: z
+    .strictObject({
+      assistant: z.string(),
+      chosen: faceName,
+      drawn: faceName,
+      faces: z.array(z.strictObject({ face: faceName, available: z.boolean(), reason: z.string().nullable() })),
+    })
+    .optional(),
   profile: z
     .strictObject({
       age: z.literal('adult'),
@@ -127,6 +142,17 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
         };
       }
     }
+    let face: z.infer<typeof view>['face'];
+    if (slug !== undefined) {
+      const chosen = (await readFaces(ctx.home))[slug] ?? DEFAULT_FACE;
+      const options = faceOptions(installed);
+      face = {
+        assistant: slug,
+        chosen,
+        drawn: drawnFace(chosen, options),
+        faces: options.map((o) => ({ face: o.face, available: o.available, reason: o.reason ?? null })),
+      };
+    }
     const hasProfile = Boolean(manifest.sheet || installed.wiki.length > 0 || installed.models.length > 0 || layers);
     const mouthShapes = layers?.mouth ? (Object.keys(layers.mouth) as MouthShape[]) : [];
     return {
@@ -136,6 +162,7 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
       states,
       preview: selected && preview ? `data:image/${selected.format};base64,${preview}` : null,
       ...(layers ? { layers } : {}),
+      ...(face ? { face } : {}),
       ...(hasProfile
         ? {
             profile: {

@@ -311,8 +311,12 @@ async function seedFaces(home: HomePath, store: Store, now = Date.now()): Promis
   });
 }
 
-/** Each assistant's stored face choice, by slug; an assistant missing here is drawn as `DEFAULT_FACE`. */
+/**
+ * Each assistant's stored face choice, by slug; an assistant missing here is drawn as `DEFAULT_FACE`. An install
+ * with no registry yet has none, and reading creates none.
+ */
 export function readFaces(home: HomePath): Promise<Record<string, Face>> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve({});
   return withRegistry(home, async (store) => facesIn(store));
 }
 
