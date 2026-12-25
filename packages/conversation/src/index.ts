@@ -67,6 +67,7 @@ export {
 } from './loop/brain.js';
 export {
   CONTEXT_HOOK_MAX_CHARS,
+  hookParts,
   type Conversation,
   type ConversationConfig,
   type ConversationMemory,

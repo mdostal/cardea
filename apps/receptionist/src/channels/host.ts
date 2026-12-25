@@ -19,6 +19,7 @@ import {
   createEarlyModel,
   type EarlyAsk,
   type ExchangedLine,
+  hookParts,
   type LlmAdapter,
   LlmError,
   type OutputGuard,
@@ -488,13 +489,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
         }
         // Speculative requests can finish after the real turn. Only its own lookup grants exceptions.
+        const texts: string[] = [];
+        const pending: readonly string[] = [];
+        if (!early) publicTexts = pending;
         if (contextHook) {
-          const texts: string[] = [];
-          const pending: readonly string[] = [];
-          if (!early) publicTexts = pending;
           parts.push(...(await contextHook(turn, (text) => texts.push(text))));
-          // A cancelled lookup may also finish after the next turn has started.
-          if (publicTexts === pending) publicTexts = texts;
         }
         if (bookingSession) {
           // A lookup that answers within a moment is in this reply, not the next one (PANT-3418). An early call
@@ -506,6 +505,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           parts.push(...bookingSession.contextParts());
         }
         parts.push(...policyParts);
+        // A cancelled lookup may finish after the next turn starts. Live applies its own memory-only
+        // budget in the governor. For ordinary turns, notices and account data can crowd out an entry.
+        if (publicTexts === pending && texts.length) {
+          const kept = deps.realtime ? parts : hookParts(parts);
+          publicTexts = texts.filter((text) =>
+            kept.some((part) => part.type === 'text' && part.origin === 'memory' && part.text.includes(text)),
+          );
+        }
         return parts;
       };
 
