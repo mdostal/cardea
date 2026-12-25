@@ -125,16 +125,19 @@ export const DEFAULT_WEIGHTS: Record<ValueFact, number> = {
   history_judge_low: -5,
   history_booked_before: 5,
   history_opted_out: -10,
-  // A CRM's points come from its rating, capped by `CRM_CAP_DEFAULT`; these weights are never used.
-  crm_suggestion: 0,
+  // A CRM's points are its rating minus the base, held to this many either way (the cap, D117 point 1:
+  // the operator changes it with the other points). A CRM that did not answer is always worth 0.
+  crm_suggestion: 20,
   crm_no_answer: 0,
 };
 
 /**
- * The most a CRM's rating moves the number, either way (s21-crm-gigradar, PROPOSED D117). Its points are its
- * rating minus the base of 50, held to this cap; `ValueDeps.crmCap` overrides it, never above 50.
+ * The most a CRM's rating moves the number, either way (s21-crm-gigradar, D117). It is the shipped points of
+ * `crm_suggestion`: like every point, it is the operator's to change (D117 point 1); the operator's number
+ * reaches the rating as `ValueDeps.crmCap`. Its points are its rating minus the base of 50, held to this
+ * cap, never above 50.
  */
-export const CRM_CAP_DEFAULT = 20;
+export const CRM_CAP_DEFAULT = DEFAULT_WEIGHTS.crm_suggestion;
 export const CRM_CAP_MAX = 50;
 
 /** Fixed lines for what a CRM's suggestion asked for and was refused; never text from the CRM. */

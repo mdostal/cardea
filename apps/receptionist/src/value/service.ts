@@ -29,7 +29,7 @@ export interface ValueDeps {
   /** The receptionist's CRM (s21-crm-gigradar); without one, nothing is asked and nothing changes. */
   crm?: Crm | undefined;
   crmTimeoutMs?: number | undefined;
-  /** The most the CRM moves the number, either way (default 20). */
+  /** The most the CRM moves the number, either way: the operator's `crm_suggestion` points (D117; default 20). */
   crmCap?: number | undefined;
   /** A role of this install, to check a role or assistant the CRM names; undefined for no such role. */
   roleOf?: ((role: string) => Promise<{ audience: RoleAudience; assistants: string[] } | undefined>) | undefined;

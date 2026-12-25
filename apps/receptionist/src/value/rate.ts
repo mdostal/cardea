@@ -58,7 +58,7 @@ export interface RatingInput {
   suspect: boolean;
   kind: RequestKind;
   crm?: CrmFinding | undefined;
-  /** The most the CRM moves the number, either way; `CRM_CAP_DEFAULT` when unset. */
+  /** The most the CRM moves the number, either way: the operator's `crm_suggestion` points (D117), `CRM_CAP_DEFAULT` when unset. */
   crmCap?: number | undefined;
 }
 
@@ -85,7 +85,7 @@ export function rate(input: RatingInput): ComputedRating {
     ref: f.ref,
   }));
   const crm = input.crm;
-  const cap = Math.max(0, Math.min(CRM_CAP_MAX, Math.round(input.crmCap ?? CRM_CAP_DEFAULT)));
+  const cap = Math.max(0, Math.min(CRM_CAP_MAX, Math.abs(Math.round(input.crmCap ?? CRM_CAP_DEFAULT))));
   const crmReason: ValueReason | undefined =
     crm === undefined
       ? undefined

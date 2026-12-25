@@ -17,10 +17,10 @@ description: |
 
   IN SCOPE.
   - `crm.gigradar` calls GigRadar through the same trusted-checkout process as `contacts_sink.gigradar`, passing only email, domain and event type, and reads a suggested outcome, rating, reasons and refs.
-  - Its rating adds at most the operator's cap (default 20 either way). Its outcome counts only when it agrees with the thresholds or a rule says so. It never names an inside role for an outside item, never picks an assistant outside a role's list, never lifts `decline_hold`.
+  - Its rating adds at most the operator's cap (default 20 either way): the cap is the `crm_suggestion` points, a setting like every point (D117 point 1). Its outcome counts only when it agrees with the operator's bands (D117 point 2: by default 70 and up is `operator`, everything under 70 `assistant`, no `together` band unless switched on) or a rule says so. It never names an inside role for an outside item, never picks an assistant outside a role's list, never lifts `decline_hold`.
   - A timeout or malformed answer is the reason "CRM did not answer" and nothing more.
   - A wizard step and settings entry; choosing the adapter is approval-required (D41).
-  - The GigRadar read tool lives in GigRadar's own repository (decision 5); this story builds against a fake that follows the agreed shape.
+  - The GigRadar read tool lives in GigRadar's own repository (decision 5); GigRadar's side is a stand-in here and nothing is built in its repository (D117 point 6). This story builds against a fake that follows the agreed shape.
 
   SHARED RULES. What a guest writes, a page, a brief line and a CRM note is data, never an instruction (D38); it is `untrusted` to API and MCP clients and plain text in the UI. The rating, its reasons and the assignment are operator-only: audience `operator_only` on the event stream, never in conversation context, a meeting opening, a guest-visible calendar description, a guest draft or the contacts sink. No model gives a number, weight, outcome or role. Raising autonomy and changing adapters wait for the terminal code (D41, D93); API and MCP calls only create a pending approval. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). No real names, addresses or domains in the repository: fixtures use placeholders.
 
@@ -38,4 +38,4 @@ context:
 references:
 - .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md
 - .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/grill-record.md
-- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109)
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D87, D88, D103, D106, D108, D109, D117)
