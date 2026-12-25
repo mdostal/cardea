@@ -12,7 +12,14 @@
 // The engine knows `forward`, `take_message` and `end` only as generic
 // actions. Screening belongs to the application's `ActionGate`.
 
-import { type HistoryMessage, type LlmAdapter, LlmError, type LlmResponse } from '../llm.js';
+import {
+  type HistoryMessage,
+  type LlmAdapter,
+  LlmError,
+  type LlmRequest,
+  type LlmResponse,
+  startsEarly,
+} from '../llm.js';
 import { memoryPart } from '../parts.js';
 import type { TrustedRules } from '../rules.js';
 import { normaliseText } from '../safety/normalise.js';
@@ -66,6 +73,8 @@ const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
 
 const REPHRASE_NOTICE =
   'Your reply repeated an earlier answer word for word. Answer the current question truthfully in different words. Set action to null.';
+
+const EARLY: EarlyAsk = Object.freeze({ early: true });
 
 const REPAIR_NOTICE = 'The previous answer did not match the required format. Answer again in the required format.';
 
@@ -175,7 +184,7 @@ export interface ConversationConfig {
    * the application's word, so caller text in it would lose its `party` origin. `party` is what the
    * other party said this turn, for the application to read; it is never copied into the notice.
    */
-  progressNotice?: (state: Readonly<ConversationState>, party: string) => string | undefined;
+  progressNotice?: (state: Readonly<ConversationState>, party: string, early?: EarlyAsk) => string | undefined;
   /**
    * The application's last word on a reply that keeps the conversation going (no action), after the
    * guard and every fixed line the engine chose: for example taking out a question the application
@@ -189,7 +198,7 @@ export interface ConversationConfig {
    * the model. The parts are data: only text parts of origin `memory` or `system_notice` are taken,
    * up to `CONTEXT_HOOK_MAX_CHARS` in total; any other part is dropped. A hook that fails adds nothing.
    */
-  context?: (turn: Turn) => Promise<readonly ContentPart[]>;
+  context?: (turn: Turn, early?: EarlyAsk) => Promise<readonly ContentPart[]>;
   /**
    * Remembered caller context (earlier conversations and recalled passages) for this turn only,
    * with its own `REMEMBERED_MAX_CHARS` budget separate from `context` (public answers / account records).
@@ -197,7 +206,7 @@ export interface ConversationConfig {
    * parts (passages first, then earlier conversations) are dropped when they do not fit. A hook
    * that fails adds nothing.
    */
-  rememberedContext?: (turn: Turn) => Promise<readonly ContentPart[]>;
+  rememberedContext?: (turn: Turn, early?: EarlyAsk) => Promise<readonly ContentPart[]>;
   monitor?: ConversationMonitor;
   memory?: ConversationMemory;
   /** The memory keys read for this contact when the conversation starts. */
@@ -215,6 +224,21 @@ export interface ConversationConfig {
    * `origin: "brain"` data. Absent: the conversation runs at one speed, as before.
    */
   brain?: BrainConfig;
+  /**
+   * Lets `anticipate` start the model before a turn is final (PANT-3435). It costs extra model calls,
+   * so it is off unless set, and it needs a model that starts early (`createEarlyModel` innermost, and
+   * `early` on every wrapper); without one `anticipate` does nothing.
+   */
+  early?: boolean;
+}
+
+/**
+ * Passed to `progressNotice`, `context` and `rememberedContext` when the engine asks for a turn that is
+ * not final yet (PANT-3435). The hook gives the parts it would give for that turn and does nothing it
+ * does once a turn is final: it consumes no one-shot notice, starts no lookup and writes nothing.
+ */
+export interface EarlyAsk {
+  early: true;
 }
 
 /**
@@ -259,6 +283,14 @@ export interface Conversation {
   state(): Readonly<ConversationState>;
   /** Ends the conversation from outside; returns the outcome, or the existing one when it had already ended. */
   end(cause: ConversationOutcome['cause']): ConversationOutcome;
+  /**
+   * The other party went quiet after `turn`, which may still be their whole turn (PANT-3435). With
+   * `early` set, the model starts on it now; the turn's own call uses that answer only when its request
+   * is the same, and nothing is done or said before the turn reaches `handler`. A dropped call counts in
+   * the budget. Ignored while a turn is being answered, while a person holds the conversation, once it
+   * ended, and for any turn that is not text only.
+   */
+  anticipate(turn: Turn): void;
   /** The brain's thoughts so far, oldest first; none without a brain. Their text is untrusted. */
   thoughts(): readonly ThoughtRecord[];
   /**
@@ -542,6 +574,66 @@ export async function createConversation(
     return { ...(limitBreach ? { limitBreach } : {}), ...(monitorVerdict ? { monitorVerdict } : {}) };
   };
 
+  /** What the model is asked with for a turn: the frozen history as it stands now. */
+  const request = (parts: ContentPart[], maxOutputTokens: number, signal: AbortSignal): LlmRequest<ModelDecision> => ({
+    input: buildModelInput(rulesNow(), parts),
+    history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
+    schema,
+    maxOutputTokens,
+    timeoutMs,
+    signal,
+    noTools: NO_TOOLS,
+  });
+
+  /**
+   * The context of one model call for `turn`, from the application's hooks, or undefined once `signal`
+   * aborted. `early` asks the hooks for the same parts without anything they do once a turn is final
+   * (PANT-3435).
+   */
+  const gather = async (
+    turn: Turn,
+    party: string,
+    now: Readonly<ConversationState>,
+    signal: AbortSignal,
+    early?: { early: true },
+  ): Promise<{ context: ContentPart[]; seen: ContentPart[]; thinking: BrainTurn | undefined } | undefined> => {
+    const progress = early ? cfg.progressNotice?.(now, party, early) : cfg.progressNotice?.(now, party);
+    let added: ContentPart[] = [];
+    if (cfg.context) {
+      try {
+        const given = await abortable(early ? cfg.context(turn, early) : cfg.context(turn), signal);
+        if (given === ABORTED) return undefined;
+        added = hookParts(given);
+      } catch {
+        // Nothing is added: the turn is answered without it.
+      }
+      if (signal.aborted) return undefined;
+    }
+    let remembered: ContentPart[] = [];
+    if (cfg.rememberedContext) {
+      try {
+        const given = await abortable(early ? cfg.rememberedContext(turn, early) : cfg.rememberedContext(turn), signal);
+        if (given === ABORTED) return undefined;
+        remembered = rememberedHookParts(given);
+      } catch {
+        // Nothing is added: the turn is answered without it.
+      }
+      if (signal.aborted) return undefined;
+    }
+    // The brain's thoughts, open and ready, as data; once the conversation is over nothing more is offered.
+    const thinking: BrainTurn | undefined = brain?.forTurn();
+    const context: ContentPart[] = [
+      ...memoryParts,
+      ...remembered,
+      ...added,
+      targetsNotice,
+      ...(progress === undefined ? [] : [systemNotice(progress)]),
+      ...(thinking?.parts ?? []),
+      ...turn.parts,
+    ];
+    return { context, seen: [...memoryParts, ...remembered, ...added], thinking };
+  };
+
   async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
     const party = partyLine(turn);
 
@@ -575,53 +667,12 @@ export async function createConversation(
     }
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
-    const progress = cfg.progressNotice?.(state(), party);
-    let added: ContentPart[] = [];
-    if (cfg.context) {
-      try {
-        const given = await abortable(cfg.context(turn), signal);
-        if (given === ABORTED) return;
-        added = hookParts(given);
-      } catch {
-        // Nothing is added: the turn is answered without it.
-      }
-      if (signal.aborted) return;
-    }
-    let remembered: ContentPart[] = [];
-    if (cfg.rememberedContext) {
-      try {
-        const given = await abortable(cfg.rememberedContext(turn), signal);
-        if (given === ABORTED) return;
-        remembered = rememberedHookParts(given);
-      } catch {
-        // Nothing is added: the turn is answered without it.
-      }
-      if (signal.aborted) return;
-    }
-    // The brain's thoughts, open and ready, as data; once the conversation is over nothing more is offered.
-    const thinking: BrainTurn | undefined = brain?.forTurn();
-    const context: ContentPart[] = [
-      ...memoryParts,
-      ...remembered,
-      ...added,
-      targetsNotice,
-      ...(progress === undefined ? [] : [systemNotice(progress)]),
-      ...(thinking?.parts ?? []),
-      ...turn.parts,
-    ];
+    const gathered = await gather(turn, party, state(), signal);
+    if (gathered === undefined) return;
+    const { context, thinking } = gathered;
+    const offeredParts = gathered.seen;
     const ask = (parts: ContentPart[], maxOutputTokens: number) =>
-      abortable(
-        cfg.llm.generate({
-          input: buildModelInput(rulesNow(), parts),
-          history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
-          schema,
-          maxOutputTokens,
-          timeoutMs,
-          signal,
-          noTools: NO_TOOLS,
-        }),
-        signal,
-      );
+      abortable(cfg.llm.generate(request(parts, maxOutputTokens, signal)), signal);
     let response: LlmResponse<TurnDecision> | undefined;
     let failure: LlmError | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -925,7 +976,7 @@ export async function createConversation(
       brain.apply(spoken.thought, {
         turn,
         party,
-        seen: [...memoryParts, ...remembered, ...added],
+        seen: offeredParts,
         history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
         offered: thinking?.offered,
       });
@@ -1024,6 +1075,38 @@ export async function createConversation(
     return verdict;
   };
 
+  /** Charges a dropped early call; a breach it causes is reported by the next turn's own count. */
+  const chargeDropped = (usage: { inputTokens: number; outputTokens: number }): void => {
+    counters.inputTokens += usage.inputTokens;
+    counters.outputTokens += usage.outputTokens;
+    const units = costUnits(usage);
+    counters.costUnits += units;
+    counter.note({ type: 'cost', units });
+  };
+
+  const anticipate = (turn: Turn): void => {
+    const llm = cfg.llm;
+    if (cfg.early !== true || !startsEarly(llm)) return;
+    if (current || held || activeTurns > 0) return;
+    // A turn the limits will close is never answered by the model: no call is started for it.
+    const totals = counter.totals();
+    if (totals.turns + 1 > limits.maxTurns || totals.costUnits > limits.maxCostUnits) return;
+    if (turn.modality !== 'text' || !turn.parts.every((part) => part.type === 'text')) return;
+    const party = partyLine(turn);
+    if (party.length === 0) return;
+    const before = turns;
+    // The state the turn will see once counted: one more turn, nothing else changed.
+    const now = Object.freeze({ ...state(), turns: turns + 1 });
+    const signal = session.signal;
+    void gather(turn, party, now, signal, EARLY)
+      .then((gathered) => {
+        // A turn that started or was counted meanwhile asks for itself; this one is not started.
+        if (gathered === undefined || current || held || activeTurns > 0 || turns !== before) return;
+        llm.early(request(gathered.context, limits.maxTokensPerTurn, signal), { onDropped: chargeDropped });
+      })
+      .catch(() => undefined);
+  };
+
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome => {
     const outcome = finish(cause === 'caller_ended' ? { type: 'end', reason: 'caller_request' } : TAKE_MESSAGE, cause);
     session.abort();
@@ -1039,6 +1122,7 @@ export async function createConversation(
     noteActivity,
     noteExchange,
     hold,
+    anticipate,
     outcome: () => current,
     state,
     end,
