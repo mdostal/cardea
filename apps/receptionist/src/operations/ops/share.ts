@@ -191,6 +191,8 @@ export const shareSetOperation: Operation<typeof setInput, typeof setOutput> = {
   approvalRequiredWhen: ({ on }) => on,
   approvalRequiredWhenLabel: 'switching it on',
   approvalSummary: ({ on }) => (on ? 'Switch improve for others on for this install' : undefined),
+  // The person approving reads what leaves and what never does, at the terminal and in the browser.
+  approvalDetails: ({ on }) => (on ? SHARE_HELP : []),
   confirm: {
     required: () => true,
     describe: ({ on }) =>
