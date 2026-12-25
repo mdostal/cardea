@@ -4,6 +4,8 @@
 //   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears (its look),
 //                      its own voice and the name a meeting shows (PANT-3338), the same on every role it holds
 //   assistants.remove  removes a stored assistant no role uses
+//   assistants.face    how its face is drawn on the Talk page and the meeting camera: the still picture, 2D or
+//                      3D (PANT-3429); a face its character has no files for is refused with the reason
 //   roles.templates    the four ready-made roles
 //   roles.show         each role's audience, default assistant, the others it allows and how it picks
 //   roles.assign       sets one role's audience, default assistant, allowed list and pick: `one` (the default
@@ -29,9 +31,11 @@
 import { z } from 'zod';
 import { publicReachRefusal } from '../../assistants/audience.js';
 import { COMPARE_MIN_CALLS, compareAssistants } from '../../assistants/compare.js';
+import { DEFAULT_FACE, drawnFace, FACES, type FaceOption, faceOptions } from '../../assistants/face.js';
 import { writeMeetingAssistant } from '../../assistants/meeting.js';
 import {
   ASSISTANT_CAPS,
+  allowedAssistants,
   assistantNameField,
   assistantSlugField,
   characterIdField,
@@ -49,8 +53,11 @@ import {
   checkAllowed,
   checkPairing,
   readAssistants,
+  readFaces,
   removeAssistant,
+  wornCharacter,
   writeAssistant,
+  writeFace,
   writeLineAssistant,
   writePairing,
 } from '../../assistants/store.js';
@@ -77,6 +84,14 @@ function refused(error: unknown): never {
 
 const operatorText = untrusted(z.string(), { source: 'operator' });
 
+const faceField = z.enum(FACES);
+/** Each face and whether the worn character has the files for it; `reason` says why not. */
+const faceOptionsOut = z.array(
+  z.strictObject({ face: faceField, available: z.boolean(), reason: z.string().nullable() }),
+);
+const faceOptionsOf = (options: FaceOption[]) =>
+  options.map((o) => ({ face: o.face, available: o.available, reason: o.reason ?? null }));
+
 const assistantOut = z.strictObject({
   slug: z.string(),
   name: operatorText,
@@ -97,6 +112,11 @@ const assistantOut = z.strictObject({
   meeting_name: operatorText.nullable(),
   /** True for a receptionist's own name and character, before anything is stored for it. */
   derived: z.boolean(),
+  /** How its face is drawn on the Talk page and the meeting camera (PANT-3429). */
+  face: faceField,
+  /** What is drawn now: the face, or its fallback when the character has no files for it. */
+  face_drawn: faceField,
+  faces: faceOptionsOut,
   /** The roles that use it by default or allow it. */
   roles: z.array(z.strictObject({ role: z.string(), audience: z.enum(ROLE_AUDIENCES), default: z.boolean() })),
 });
@@ -119,28 +139,36 @@ export const assistantsListOperation: Operation<typeof listInput, typeof listOut
     const pairings = read.pairings.filter((p) => mayReach(ctx, p.role));
     const held = (slug: string) => pairings.some((p) => p.defaultAssistant === slug || p.allowed.includes(slug));
     const assistants = ctx.receptionists === undefined ? read.assistants : read.assistants.filter((a) => held(a.slug));
+    const faces = await readFaces(ctx.home);
     return {
-      assistants: assistants.map((a) => ({
-        slug: a.slug,
-        name: a.name,
-        tone: a.personality.tone ?? null,
-        bio: a.personality.bio ?? null,
-        character: a.character,
-        voice:
-          a.voice === undefined
-            ? null
-            : {
-                provider: a.voice.provider ?? null,
-                model: a.voice.model ?? null,
-                voice: a.voice.voice ?? null,
-                instructions: a.voice.instructions ?? null,
-              },
-        meeting_name: a.meetingName ?? null,
-        derived: a.derived,
-        roles: pairings
-          .filter((p) => p.defaultAssistant === a.slug || p.allowed.includes(a.slug))
-          .map((p) => ({ role: p.role, audience: p.audience, default: p.defaultAssistant === a.slug })),
-      })),
+      assistants: assistants.map((a) => {
+        const face = faces[a.slug] ?? DEFAULT_FACE;
+        const options = faceOptions(wornCharacter(ctx.home, a));
+        return {
+          slug: a.slug,
+          name: a.name,
+          tone: a.personality.tone ?? null,
+          bio: a.personality.bio ?? null,
+          character: a.character,
+          voice:
+            a.voice === undefined
+              ? null
+              : {
+                  provider: a.voice.provider ?? null,
+                  model: a.voice.model ?? null,
+                  voice: a.voice.voice ?? null,
+                  instructions: a.voice.instructions ?? null,
+                },
+          meeting_name: a.meetingName ?? null,
+          derived: a.derived,
+          face,
+          face_drawn: drawnFace(face, options),
+          faces: faceOptionsOf(options),
+          roles: pairings
+            .filter((p) => p.defaultAssistant === a.slug || p.allowed.includes(a.slug))
+            .map((p) => ({ role: p.role, audience: p.audience, default: p.defaultAssistant === a.slug })),
+        };
+      }),
     };
   },
 };
@@ -234,6 +262,38 @@ export const assistantsRemoveOperation: Operation<typeof removeInput, typeof cha
     requireInstallAuthority(ctx, 'assistants.remove');
     await removeAssistant(ctx.home, assistant).catch(refused);
     return { slug: assistant, status: 'removed' };
+  },
+};
+
+const faceInput = z.strictObject({ assistant: assistantSlugField, face: faceField });
+const faceOutput = z.strictObject({
+  slug: z.string(),
+  face: faceField,
+  face_drawn: faceField,
+  faces: faceOptionsOut,
+});
+
+export const assistantsFaceOperation: Operation<typeof faceInput, typeof faceOutput> = {
+  name: 'assistants.face',
+  description:
+    "Choose how one assistant's face is drawn on the Talk page and the meeting camera: picture (the still picture, the default), 2d (the character's layered 2D art) or 3d (its 3D model). A face the character it wears has no files for is refused with the reason. A face that cannot be drawn during a call, or drops below the frame limit, falls back without holding up the call: 3d to 2d when there is 2D art, then to the picture. A token limited to some receptionists may set it only for an assistant whose roles are all its own.",
+  input: faceInput,
+  output: faceOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { assistant, face }) {
+    if (ctx.receptionists !== undefined) {
+      // The look is the same on every role it holds, so only a token that reaches all of them changes it (D10).
+      const { pairings } = await readAssistants(ctx.home);
+      const holders = pairings.filter((p) => allowedAssistants(p).includes(assistant)).map((p) => p.role);
+      if (holders.length === 0 || !holders.every((role) => mayReach(ctx, role))) {
+        throw new ForbiddenOperationError('assistants.face');
+      }
+    }
+    const found = await writeFace(ctx.home, assistant, face).catch(refused);
+    const options = faceOptions(wornCharacter(ctx.home, found));
+    return { slug: assistant, face, face_drawn: drawnFace(face, options), faces: faceOptionsOf(options) };
   },
 };
 
@@ -623,6 +683,7 @@ export const ASSISTANTS_OPERATIONS = [
   assistantsListOperation,
   assistantsSetOperation,
   assistantsRemoveOperation,
+  assistantsFaceOperation,
   rolesTemplatesOperation,
   rolesShowOperation,
   rolesAssignOperation,

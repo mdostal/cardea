@@ -4,6 +4,7 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   assistantsCompareOperation,
+  assistantsFaceOperation,
   assistantsListOperation,
   assistantsRemoveOperation,
   assistantsSetOperation,
@@ -65,6 +66,13 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(assistants, assistantsRemoveOperation, {
     name: 'remove',
     arguments: [{ name: 'assistant', field: 'assistant', description: 'the assistant slug' }],
+  });
+  registerOperationCommand(assistants, assistantsFaceOperation, {
+    name: 'face',
+    arguments: [
+      { name: 'assistant', field: 'assistant', description: 'the assistant slug' },
+      { name: 'face', field: 'face', description: 'picture, 2d or 3d' },
+    ],
   });
   registerOperationCommand(assistants, assistantsCompareOperation, {
     name: 'compare',

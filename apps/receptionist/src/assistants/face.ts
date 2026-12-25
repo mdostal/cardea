@@ -20,7 +20,9 @@ export interface FaceOption {
 }
 
 /** Which faces `character` has files for, in `FACES` order. The picture is always there. */
-export function faceOptions(character: Pick<InstalledCharacter, 'manifest' | 'images' | 'models'> | null): FaceOption[] {
+export function faceOptions(
+  character: Pick<InstalledCharacter, 'manifest' | 'images' | 'models'> | null,
+): FaceOption[] {
   const body = character?.manifest.layers?.body;
   const layered = body !== undefined && character !== null && character.images.some((i) => i.path === body);
   const modelled = character !== null && character.models.length > 0;
