@@ -31,6 +31,7 @@ import { GEMINI_LIVE_REUSE_FIELD } from '../adapters/voice-runtime/gemini-live/d
 import { GEMINI_LIVE_RUNTIME_ID } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
+import { LOCAL_SPEECH } from '../adapters/voice-runtime/livekit/speech-server.js';
 
 /** The answers key of the key an OpenAI model was given. */
 const OPENAI_MODEL_KEY = `llm.openai.${LLM_KEY_SECRET}`;
@@ -90,8 +91,21 @@ const numbersTwilio: AdapterAnswers = (own) => ({
  */
 const livekit: AdapterAnswers = (own) => {
   const provider = typeof own.stt_provider === 'string' ? own.stt_provider : 'openai';
-  const voice = typeof own.tts_voice === 'string' && own.tts_voice !== '' ? { voice: own.tts_voice } : {};
   const path = typeof own.serverBinary === 'string' && own.serverBinary !== '' ? own.serverBinary : null;
+  if (provider === LOCAL_SPEECH) {
+    // A speech server of your own (PANT-3460): its address and names; no OpenAI key is copied or asked.
+    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+    return {
+      ok: true,
+      settings: {
+        stt: { provider, model: text(own.stt_model) },
+        tts: { provider, model: text(own.tts_model), voice: text(own.tts_voice_name) },
+        speechServer: { baseUrl: text(own.baseUrl) },
+        serverBinary: path,
+      },
+    };
+  }
+  const voice = typeof own.tts_voice === 'string' && own.tts_voice !== '' ? { voice: own.tts_voice } : {};
   return {
     ok: true,
     settings: { stt: { provider }, tts: { provider, ...voice }, serverBinary: path },

@@ -20,7 +20,7 @@ import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { keyMayWait } from '../phone/carrier-keys.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
-import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
+import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS, suggestedSpeech } from './adapter-defaults.js';
 import { bookingStep, googleBookingStep } from './booking-event.js';
 import { choiceWords } from './choice-words.js';
 import { guideStepId, withGuide } from './guide.js';
@@ -338,11 +338,21 @@ function adapterAnswers(adapterId: string, answers: Answers): Answers {
   return own;
 }
 
+/**
+ * An adapter's answers with the suggestion of a field not answered yet (PANT-3460): the steps that follow the
+ * speech provider are chosen as Enter would answer it.
+ */
+function withSuggestions(adapterId: string, own: Answers, answers: Answers): Answers {
+  const speech = suggestedSpeech(adapterId, 'stt_provider', answers);
+  return speech === undefined || own.stt_provider !== undefined ? own : { ...own, stt_provider: speech };
+}
+
 function adapterStep(
   adapter: AdapterDescriptor<string>,
   step: WizardStep,
   current?: TypePreset['current'],
   setup = false,
+  answers: Answers = {},
 ): ResolvedStep {
   // During setup every required key may wait (PANT-3163); a settings run on one piece is where it is given.
   const mayWait = setup || keyMayWait(adapter);
@@ -359,7 +369,7 @@ function adapterStep(
         required: field.required,
       };
       if (field.choices !== undefined) copy.choices = [...field.choices];
-      const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
+      const preset = suggestedSpeech(adapter.id, field.name, answers) ?? ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
       if (field.kind === 'secret' && (field.required || insisted) && mayWait) copy.later = adapter.capability;
@@ -748,7 +758,7 @@ function resolve(
       },
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
-    const own = chosen === undefined ? {} : adapterAnswers(chosen.id, answers);
+    const own = chosen === undefined ? {} : withSuggestions(chosen.id, adapterAnswers(chosen.id, answers), answers);
     const steps =
       chosen === undefined
         ? []
@@ -756,7 +766,7 @@ function resolve(
             .filter((step) => step.when === undefined || step.when(own))
             // Cal.com booking on the Cal.com calendar of this run: the account is asked once, on the calendar (PANT-3165).
             .filter(() => only !== undefined || sharedCalendar(chosen.id, answers) === undefined)
-            .map((step) => adapterStep(chosen, step, preset.current, only === undefined));
+            .map((step) => adapterStep(chosen, step, preset.current, only === undefined, answers));
     for (const { view } of steps) {
       if (chosen?.id === 'channel.phone-plivo' && (own.callers || own.menu || own.acceptFrom)) {
         // Answers files from before the shared-number question already specify routing.
@@ -867,8 +877,12 @@ function resolve(
     browserVoice === undefined
       ? []
       : browserVoice.wizardSteps
-          .filter((step) => step.when === undefined || step.when(adapterAnswers(browserVoice.id, answers)))
-          .map((step) => adapterStep(browserVoice, step, undefined, only === undefined));
+          .filter(
+            (step) =>
+              step.when === undefined ||
+              step.when(withSuggestions(browserVoice.id, adapterAnswers(browserVoice.id, answers), answers)),
+          )
+          .map((step) => adapterStep(browserVoice, step, undefined, only === undefined, answers));
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
     model: [...modelSteps(answers).map(coreStep), ...details(groups.model)],
