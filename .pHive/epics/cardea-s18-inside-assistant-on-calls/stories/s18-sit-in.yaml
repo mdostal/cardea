@@ -1,7 +1,11 @@
 id: s18-sit-in
 epic: cardea-s18-inside-assistant-on-calls
 title: 'It stays in a meeting with the operator as the internal assistant, announced, listening, saying nothing'
-status: pending
+status: done
+proof:
+- apps/receptionist/test/meetings/companion/sit-in.test.ts
+- apps/receptionist/test/operations/companion-surfaces.test.ts
+- apps/operator-ui/test/screens/MeetingsCompanion.test.tsx
 complexity: high
 methodology: bdd
 depends_on:

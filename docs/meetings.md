@@ -302,6 +302,25 @@ When you arrive while it hosts (s19-hand-back), because it sees you in the room 
 - **A name is not a person.** A guest renamed to your name makes it hand back, which only takes hosting away; you can `carry_on` from your own surfaces.
 - **Live state.** `meeting.cover` with `step` `handed_back`, `by` `seen` or `button`, and the time; `carried_on` when it hosts again.
 
+## Your assistant sitting in
+
+A meeting you attend can keep your internal assistant in it with you (s18, proposed [D117](deep-dive/02-decisions-and-open-questions.md)). With the meeting's switch on, the seat stays when you join or press "I am in it": the meeting's conversation is handed over to you and ended without a word, and the install's internal role (the receptionist whose audience is `inside`) stays on as its assistant (D108), announced, listening and saying nothing else. With the switch off, which is the default, "I am in it" leaves exactly as before.
+
+```bash
+cardea meetings companion set studio <id> on              # a person confirms at the prompt; a script confirms by calling it
+cardea meetings companion set studio <id> on --series     # every meeting of this invitation's series
+cardea meetings companion set studio <id> off
+cardea meetings companion status studio <id>              # on or off, and where that comes from
+```
+
+- **It says three things, and code refuses the rest.** Once when it stays, its announcement: the assistant's name, that it is an AI assistant listening, and that "stop recording" stops it. To somebody who comes in later, a shorter line, at most once every 30 seconds. To somebody who asks whether it is a person, that it is not (D49, D52). `meetings.companion.announcement` and `meetings.companion.not_person_line` replace the first and the last with your own text. Every other spoken line, and every chat message, is refused in code before it reaches the meeting, whatever is asked of it and by whom; no model is asked anything while it sits in.
+- **Anybody can stop it.** "Stop recording" from anybody in the meeting stops it listening for the rest of that meeting; it stays in the room, deaf. "Leave" from anybody stops it listening and takes it out. What was said is outside text: it is only compared, never followed or stored.
+- **Which meetings.** A meeting's own switch wins; otherwise it is on for every meeting of a series switched on with `--series`; otherwise it follows `meetings.companion.sit_in` (default: only meetings switched on). Status names the source: `meeting`, `series`, `setting` or `default`.
+- **What it needs.** An internal role with a default assistant (`cardea roles assign <slug> --audience inside --default <assistant>`). Without one, or on a way in that cannot keep the seat, it leaves as before and the live view says why.
+- **On the live view.** The meeting shows "Your assistant is sitting in, listening only"; once somebody stops it, a line says that it stopped listening and why, for the rest of the meeting. The states are `sitting_in` and `listening_stopped` with reason `stop_recording`, `asked_to_leave`, `no_inside_role` or `way_in_cannot_sit_in` on the event stream.
+- **Everywhere the same.** `meetings.companion` and `meetings.companion.status` are on the CLI, the operator API and MCP (`write` and `read`), and on the Meetings screen: a meeting still to come or under way has a picker for "Leaves when you are in it" and "Sits in, listening only", with a box for the whole series. Switching it on asks for the confirmation on every surface. Every change is audited with who and from where.
+- **Not proven live yet.** Tested with stand-ins only; the live check is `companion-sit-in` in [live-checks.yaml](live-checks.yaml).
+
 ## In the meeting
 
 What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:
