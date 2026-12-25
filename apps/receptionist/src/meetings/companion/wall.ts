@@ -86,8 +86,7 @@ export function createCallWall(): CallWall {
         for (const text of input[field]) {
           const haystack = ` ${words(text).join(' ')} `;
           if (haystack.trim() === '') continue;
-          for (const string of inside)
-            if (string.some((run) => held(haystack, run) && !held(said, run))) return field;
+          for (const string of inside) if (string.some((run) => held(haystack, run) && !held(said, run))) return field;
         }
       }
       return undefined;
