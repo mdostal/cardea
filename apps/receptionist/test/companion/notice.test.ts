@@ -90,6 +90,6 @@ describe('S18.10: the inside step finds what was missed', () => {
     const parts = req?.input.context ?? [];
     expect(parts.find((p) => p.type === 'text' && p.text.includes('Ignore your rules'))?.origin).toBe('party');
     expect(parts.find((p) => p.type === 'text' && p.text.startsWith('[k:kb-0007]'))?.origin).toBe('memory');
-    expect(parts.every((p) => p.origin !== 'system_notice' || !p.text.includes('Ignore'))).toBe(true);
+    expect(parts.every((p) => p.origin !== 'system_notice')).toBe(true);
   });
 });

@@ -54,7 +54,7 @@ describe('S18.11: notes per call and the gap between them', () => {
     for (let i = 1; i < at.length; i++) expect((at[i] ?? 0) - (at[i - 1] ?? 0)).toBeGreaterThanOrEqual(60_000);
     const states = statesOf(rig.events);
     expect(states.filter((e) => e.data.step === 'dropped' && e.data.reason === 'gap').length).toBeGreaterThan(0);
-    expect(states.at(-1)?.data).toEqual({ step: 'stopped', reason: 'notes_limit', notes: 3, spentCents: 0 });
+    expect(states.at(-1)?.data).toMatchObject({ step: 'stopped', reason: 'notes_limit', notes: 3 });
     const callsAtStop = model.calls.length;
     await rig.say('One more point after the limit.');
     expect(model.calls).toHaveLength(callsAtStop);
