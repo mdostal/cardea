@@ -147,7 +147,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, host, crm$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, crm, host$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active(\s+-)+$/m);
     expect(plain.out).toMatch(/^email\s+-\s+-\s+not available in this version(\s+-)+$/m);
@@ -205,8 +205,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'character',
       'outreach_check',
       'contacts_sink',
-      'host',
       'crm',
+      'host',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
     expect([...CAPABILITY_IDS]).toEqual([
@@ -229,8 +229,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'character',
       'outreach_check',
       'contacts_sink',
-      'host',
       'crm',
+      'host',
     ]);
     expect(new Set(CAPABILITY_IDS).size).toBe(21);
     expect(CAPABILITY_IDS).not.toContain('calls');

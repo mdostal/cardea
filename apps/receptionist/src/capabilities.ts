@@ -22,8 +22,8 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'character',
   'outreach_check',
   'contacts_sink',
-  'host',
   'crm',
+  'host',
 ] as const);
 
 export type ApplicationCapabilityId = (typeof APPLICATION_CAPABILITY_IDS)[number];

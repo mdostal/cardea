@@ -349,3 +349,18 @@ checks:
     claims:
       - speech server of your own
       - local speech
+
+  - id: crm-gigradar-suggestion
+    tickets: [PANT-3406]
+    where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)
+    title: GigRadar suggests a rating for a booking
+    criterion: >-
+      With crm.gigradar chosen and a real GigRadar checkout that provides suggest_cardea_rating, a new
+      booking is rated with a crm_suggestion reason whose points stay within the cap, GigRadar receives only
+      the email address, its domain and the event type, and stopping GigRadar gives "CRM did not answer"
+      with the same number as crm.none.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - GigRadar suggests
