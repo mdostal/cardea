@@ -8,6 +8,7 @@ import { createOperationsClient } from '../src/api/client';
 import type { BookingRow, Untrusted } from '../src/api/operations';
 import { createMemorySession } from '../src/api/session';
 import { HeldBookings } from '../src/inbox/HeldBookings';
+import { hasStarted, videoHref } from '../src/meetings/BookingsSection';
 import { MeetingsBadge } from '../src/meetings/held';
 import { CALENDAR_PATH, Calendar } from '../src/screens/Calendar';
 import { fakeServices } from './support/render';
@@ -27,8 +28,9 @@ function bookingRow(id: string, state: BookingRow['state'] = 'requested'): Booki
   return {
     id,
     event_type_id: '101',
-    slot_start: '2026-12-18T14:00:00.000Z',
-    slot_end: '2026-12-18T14:30:00.000Z',
+    // A future slot, so a booked meeting can still be cancelled (PANT-3434).
+    slot_start: '2099-12-18T14:00:00.000Z',
+    slot_end: '2099-12-18T14:30:00.000Z',
     state,
     provider_booking_id: state === 'booked' ? 'prov-1' : null,
     attendee_time_zone: 'UTC',
@@ -360,5 +362,86 @@ describe('PANT-3416 held requests', () => {
     expect(video?.textContent).toContain('Invitations sent to 1 attendee; video link added.');
     const requested = document.querySelector<HTMLElement>('[data-booking="bk-1"]');
     expect(requested?.textContent).toContain('Waiting for your yes');
+  });
+  it('PANT-3434: a meeting that has started offers no cancel', async () => {
+    const past = { ...bookingRow('bk-past', 'booked'), slot_start: '2020-01-01T10:00:00.000Z' };
+    const server = fakeBookingServer([
+      { row: past, name: 'Pat', email: 'pat@example.com' },
+      { row: bookingRow('bk-future', 'booked'), name: 'Fran', email: 'fran@example.com' },
+    ]);
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    const future = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-future"]');
+      if (!el) throw new Error('waiting');
+      return el;
+    });
+    expect(within(future).getByRole('button', { name: 'Cancel meeting' })).toBeTruthy();
+    const started = document.querySelector<HTMLElement>('[data-booking="bk-past"]');
+    if (!started) throw new Error('missing started booking');
+    expect(within(started).queryByRole('button', { name: 'Cancel meeting' })).toBeNull();
+    expect(hasStarted(past, Date.parse('2020-01-01T10:00:00.000Z'))).toBe(true);
+    expect(hasStarted(past, Date.parse('2020-01-01T09:59:59.000Z'))).toBe(false);
+  });
+
+  it('PANT-3434: the video link opens in a new tab, and only for http(s)', async () => {
+    const booked = { ...bookingRow('bk-v', 'booked'), invites_go_out: true, meeting_url: 'https://meet.example/abc' };
+    const server = fakeBookingServer([{ row: booked, name: 'Riley', email: 'riley@example.com' }]);
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    const link = await screen.findByRole('link', { name: 'https://meet.example/abc' });
+    expect(link.getAttribute('href')).toBe('https://meet.example/abc');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(videoHref('javascript:alert(1)')).toBeNull();
+    expect(videoHref('not a url')).toBeNull();
+    expect(videoHref(null)).toBeNull();
+  });
+
+  it('PANT-3434: caller name, email and note are label and value rows, not boxes', async () => {
+    const server = fakeBookingServer([
+      { row: bookingRow('bk-rows', 'requested'), name: 'Alex', email: 'alex@example.com', note: 'Redesign' },
+    ]);
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    const card = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-rows"]');
+      if (!el) throw new Error('waiting');
+      return el;
+    });
+    const fields = card.querySelector('.booking-fields');
+    expect(fields).not.toBeNull();
+    const rows = [...(fields?.querySelectorAll<HTMLElement>('.untrusted') ?? [])];
+    expect(rows.map((row) => row.querySelector('.tag')?.textContent)).toEqual([
+      'Caller name',
+      'Caller email',
+      'Booking note',
+    ]);
+    // Rows, not the one-line inline boxes they were before.
+    expect(rows.every((row) => !row.classList.contains('inline'))).toBe(true);
+  });
+
+  it('PANT-3434: the New meeting button sits in its own spaced row', async () => {
+    const server = fakeBookingServer([{ row: bookingRow('bk-1', 'requested'), name: 'Alex' }]);
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    const button = await screen.findByRole('button', { name: 'New meeting' });
+    expect(button.parentElement?.classList.contains('bookings-new')).toBe(true);
+  });
+
+  it('PANT-3434: a cancelled booking says nothing about invitations and shows no video link', async () => {
+    const cancelled = {
+      ...bookingRow('bk-c', 'cancelled'),
+      invites_go_out: true,
+      meeting_url: 'https://meet.example/gone',
+    };
+    const server = fakeBookingServer([{ row: cancelled, name: 'Casey', email: 'casey@example.com' }]);
+    renderScreen(<Calendar />, { services: fakeServices({ client: server.client }), path: CALENDAR_PATH });
+    const card = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-c"]');
+      if (!el) throw new Error('waiting');
+      return el;
+    });
+    expect(card.textContent).toContain('Cancelled');
+    expect(card.textContent).not.toContain('Invitations');
+    expect(card.querySelector('[data-invites]')).toBeNull();
+    expect(card.querySelector('[data-video-link]')).toBeNull();
+    expect(card.textContent).not.toContain('meet.example/gone');
   });
 });
