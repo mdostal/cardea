@@ -13,8 +13,11 @@ export const JAW_BONE_TURN = (18 * Math.PI) / 180;
 export const LID_BONE_TURN = (30 * Math.PI) / 180;
 /** A skin weight below this does not move a vertex with its bone. */
 const SKIN_EPSILON = 1e-3;
+const EYE_TURN = (25 * Math.PI) / 180;
+type BoneControl = 'jaw' | 'lids' | 'lookLeft' | 'lookRight' | 'lookUp' | 'lookDown';
 
 export interface FacePrimitive {
+  headWeights?: Float32Array;
   positions: Float32Array;
   normals: Float32Array;
   indices: Uint32Array;
@@ -56,7 +59,8 @@ export interface FaceModel {
    * Morphs (indices into `morphs`) made from the model's jaw and eyelid bones rather than read from the file:
    * each is the bone's turn baked into the vertices it moves, for a model without face morphs (PANT-3455).
    */
-  bones?: { jaw?: number[]; lids?: number[] };
+  bones?: Partial<Record<BoneControl, number[]>>;
+  headPivot?: [number, number, number];
 }
 
 export type FaceModelResult = { ok: true; model: FaceModel } | { ok: false; reason: string };
@@ -366,11 +370,21 @@ const NOT_LID = /low|bot|mesh|geo/i;
  * The offset `w` times a turn about the model's left-right axis moves the point `p` around `pivot`. The model
  * faces +Z here, so a positive turn swings what is in front of the pivot down: a jaw opens, an eyelid shuts.
  */
-function hingeDelta(p: [number, number, number], pivot: [number, number, number], turn: number, w: number) {
+function hingeDelta(
+  p: [number, number, number],
+  pivot: [number, number, number],
+  turn: number,
+  w: number,
+  horizontal: boolean,
+) {
   const y = p[1] - pivot[1];
   const z = p[2] - pivot[2];
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
+  if (horizontal) {
+    const x = p[0] - pivot[0];
+    return [(x * cos + z * sin - x) * w, 0, (z * cos - x * sin - z) * w] as const;
+  }
   return [0, (y * cos - z * sin - y) * w, (y * sin + z * cos - z) * w] as const;
 }
 
@@ -478,10 +492,29 @@ function parse(bytes: Uint8Array): FaceModel {
   const lidNodes = named(LID_NAME, NOT_LID).filter(
     (i) => !named(LID_NAME, NOT_LID).some((o) => o !== i && carries(o, i)),
   );
-  const rigBones: { kind: 'jaw' | 'lids'; node: number; pivot: [number, number, number]; turn: number }[] = [];
+  const headJoint = headNode ?? named(/(^|[^a-z])head$/i, /mesh|geo/i)[0];
+  const headPivot = headJoint === undefined ? undefined : placeOf(headJoint);
+  const eyes = ['leftEye', 'rightEye']
+    .map(
+      (side) =>
+        gltf.extensions?.VRMC_vrm?.humanoid?.humanBones?.[side]?.node ??
+        gltf.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === side)?.node,
+    )
+    .filter((i): i is number => i !== undefined);
+  const eyeNodes = eyes.length
+    ? eyes
+    : named(/(?:left|right|(?:^|[_. -])[lr])[_ .-]?eye$|eye[_ .-]?(?:left|right|l|r)$/i, /lid|brow|mesh|geo/i).slice(
+        0,
+        2,
+      );
+  const rigBones: { kind: BoneControl; node: number; pivot: [number, number, number]; turn: number }[] = [];
   for (const [kind, list, turn] of [
     ['jaw', jawNode === undefined ? [] : [jawNode], JAW_BONE_TURN],
     ['lids', lidNodes, LID_BONE_TURN],
+    ['lookLeft', eyeNodes, EYE_TURN],
+    ['lookRight', eyeNodes, -EYE_TURN],
+    ['lookUp', eyeNodes, -EYE_TURN],
+    ['lookDown', eyeNodes, EYE_TURN],
   ] as const) {
     for (const node of list) {
       const pivot = placeOf(node);
@@ -593,18 +626,28 @@ function parse(bytes: Uint8Array): FaceModel {
           skinSets.push({ joints: j.data, weights: w.data });
         }
       }
-      for (const bone of rigBones) {
-        const weights = new Float64Array(count);
+      const weightsFor = (jointNode: number) => {
+        const weights = new Float32Array(count);
         if (joints && skinSets.length > 0) {
-          const moves = joints.map((joint) => carries(bone.node, joint));
+          const moves = joints.map((joint) => carries(jointNode, joint));
           for (const set of skinSets) {
             for (let i = 0; i < count * 4; i++) {
               if (moves[set.joints[i] ?? -1]) weights[i >> 2] = (weights[i >> 2] ?? 0) + (set.weights[i] ?? 0);
             }
           }
-        } else if (skin === undefined && carries(bone.node, nodeIndex)) {
+        } else if (skin === undefined && carries(jointNode, nodeIndex)) {
           weights.fill(1);
         }
+        return weights;
+      };
+      const part = primitives[primitive];
+      if (headJoint !== undefined && headPivot && part) {
+        const weights = weightsFor(headJoint);
+        if (weights.some((w) => w >= SKIN_EPSILON)) part.headWeights = weights;
+      }
+      for (const bone of rigBones) {
+        const weights = weightsFor(bone.node);
+        const horizontal = bone.kind === 'lookLeft' || bone.kind === 'lookRight';
         const moved: number[] = [];
         const deltas: number[] = [];
         for (let i = 0; i < count; i++) {
@@ -615,8 +658,8 @@ function parse(bytes: Uint8Array): FaceModel {
             positions[i * 3 + 1] ?? 0,
             positions[i * 3 + 2] ?? 0,
           ];
-          const [dx, dy, dz] = hingeDelta(p, bone.pivot, bone.turn, w);
-          if (Math.abs(dy) > MORPH_EPSILON || Math.abs(dz) > MORPH_EPSILON) {
+          const [dx, dy, dz] = hingeDelta(p, bone.pivot, bone.turn, w, horizontal);
+          if (Math.abs(dx) > MORPH_EPSILON || Math.abs(dy) > MORPH_EPSILON || Math.abs(dz) > MORPH_EPSILON) {
             moved.push(i);
             deltas.push(dx, dy, dz);
           }
@@ -626,7 +669,7 @@ function parse(bytes: Uint8Array): FaceModel {
         list.push(morphs.length);
         bones[bone.kind] = list;
         morphs.push({
-          name: `${bone.kind === 'jaw' ? 'jaw' : 'eyelid'} bone ${textOf(nodes[bone.node]?.name, 48) ?? bone.node}`,
+          name: `${bone.kind === 'lids' ? 'eyelid' : bone.kind} bone ${textOf(nodes[bone.node]?.name, 48) ?? bone.node}`,
           primitive,
           indices: Uint32Array.from(moved),
           deltas: Float32Array.from(deltas),
@@ -684,7 +727,8 @@ function parse(bytes: Uint8Array): FaceModel {
     bounds: { min, max },
     ...(head ? { head } : {}),
     ...(testModel ? { testModel } : {}),
-    ...(bones.jaw || bones.lids ? { bones } : {}),
+    ...(headPivot && primitives.some((p) => p.headWeights) ? { headPivot } : {}),
+    ...(Object.keys(bones).length ? { bones } : {}),
   };
 }
 

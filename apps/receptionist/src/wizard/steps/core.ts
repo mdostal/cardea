@@ -14,9 +14,10 @@ import { monthlyCostLine } from '../costs.js';
 import { optionWords, pickedOf } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
+import { PHONE_BUY_KEY, PHONE_NUMBER_KEY } from './phone.js';
 import { roleSlugProblem } from './roles.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
-import { LOCAL_MODEL_ADAPTER, WHERE_MODELS_KEY } from './where.js';
+import { LOCAL_MODEL_ADAPTER, WHERE_MODELS_KEY, wantsRental } from './where.js';
 
 export const IDENTITY_STEP_ID = 'identity';
 export const TYPE_STEP_ID = 'type';
@@ -454,10 +455,14 @@ export const CONNECT_SECTION_TITLE = 'Connect these next';
 
 /** The browser review's first card for a new receptionist: what pressing Create does (PANT-3458, f77). */
 export const CREATE_SECTION_TITLE = 'When you press Create';
-export const CREATE_SECTION_LINES: readonly string[] = Object.freeze([
-  'Cardea makes the assistant. Then you can talk to it here in the browser, by voice or by typing.',
-  'Creating it charges nothing.',
-]);
+const CREATE_LINE = 'Cardea makes the assistant. Then you can talk to it here in the browser, by voice or by typing.';
+
+/** The card's lines; it promises no charge only when the answers name no number to buy and no server to rent. */
+export function createSectionLines(answers: Answers): string[] {
+  const number = answers[PHONE_NUMBER_KEY];
+  const buys = answers[PHONE_BUY_KEY] === 'first_match' || (typeof number === 'string' && number.trim() !== '');
+  return buys || wantsRental(answers) ? [CREATE_LINE] : [CREATE_LINE, 'Creating it charges nothing.'];
+}
 
 /** Where a model runs, by its adapter: on your own computer, or online at the company that makes it (PANT-3458, f14). */
 const MODEL_COMPANY: Readonly<Record<string, string>> = Object.freeze({

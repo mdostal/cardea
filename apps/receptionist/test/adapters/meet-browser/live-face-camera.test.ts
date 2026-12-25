@@ -15,6 +15,7 @@ import {
   LIVE_FACE_BUDGET_MS,
   LIVE_FACE_COOLDOWN_MS,
   LIVE_FACE_MAX_FALLBACKS,
+  type LiveFaceKit,
   type LiveFacePayload,
   liveFaceKitScript,
 } from '../../../src/character/live-face/index.js';
@@ -112,6 +113,8 @@ interface Fake {
 }
 declare const window: {
   fake: Fake;
+  cardeaLiveFaceKit: LiveFaceKit;
+  pose: string;
   cardeaVoice: { play(encoded: string): Promise<void> };
   cardeaCamera?: {
     setState(state: string): void;
@@ -281,6 +284,52 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     expect(after?.frames).toBeGreaterThan(drawing?.frames ?? 0);
     expect(after?.p50).toBeGreaterThan(0);
   }, 60_000);
+
+  it('latency budgets and independent gaze, jaw and head motion on a bone-only camera track (PANT-3431)', async () => {
+    const read = readFaceModel(faceModelBytes({ morphs: [], jawBone: 'skin', eyeBones: true }));
+    if (!read.ok) throw new Error(read.reason);
+    // Keep sampling through individual software WebGL stalls. Compare the median with the production budget.
+    const page = await meeting({ ...live, budgetMs: 5_000 });
+    expect(
+      await page.evaluate((model) => {
+        const kit = window.cardeaLiveFaceKit;
+        const driver = kit.createFaceDriver();
+        driver.update = () => ({
+          weights: { [window.pose]: 1 },
+          yaw: window.pose === 'turn' ? 20 : 0,
+          pitch: 0,
+          roll: 0,
+        });
+        kit.createFaceDriver = () => driver;
+        window.pose = 'rest';
+        return window.cardeaCamera?.loadFace(model);
+      }, faceModelPayload(read.model)),
+    ).toBe(true);
+    const frame = async (pose: string) => {
+      const before = (await stats(page))?.frames ?? 0;
+      await page.evaluate((name) => {
+        window.pose = name;
+      }, pose);
+      await until(
+        () => stats(page),
+        (s) => (s?.frames ?? 0) >= before + 5 && !s?.onStills,
+        pose,
+      );
+      return sample(page);
+    };
+    const rest = await frame('rest');
+    for (const pose of ['lookLeft', 'jawOpen', 'turn']) {
+      expect(changed(rest, await frame(pose)), pose).toBeGreaterThan(5);
+    }
+    expect(changed(rest, await frame('rest'))).toBeLessThan(5);
+    const timing = await stats(page);
+    expect(timing?.onStills).toBe(false);
+    // Like the call latency checks, measure with one worker in the dedicated gate step.
+    if (process.env.CARDEA_LATENCY_BUDGETS === '1') {
+      console.info('Bone-only camera draw times (ms)', timing);
+      expect(timing?.p50).toBeLessThanOrEqual(LIVE_FACE_BUDGET_MS);
+    }
+  }, 60000);
 
   it('falls back to the stills when frames miss the budget', async () => {
     // A budget no frame can keep: every live frame is a miss, so the camera goes to the stills.

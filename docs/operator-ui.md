@@ -637,6 +637,23 @@ with software WebGL: `e2e/live-face.e2e.ts` checks every state and the voice, an
 counts the red mouth's pixels every 10 ms and checks it is shut 150 ms after an interruption stops the audio.
 `CARDEA_UI_E2E_SHOTS=<folder>` saves a laptop and a 390 px picture.
 
+### The 2D face from layers
+
+A character with layered 2D art (`layers` in [character-format.md](character-format.md)) whose assistant chose
+`2d`, or whose 3D face cannot be drawn, is drawn moving by `src/live/LayeredFace.tsx` (PANT-3430). The same
+driver picks the layers through `layeredFace` (`apps/receptionist/src/character/live-face/layered.ts`), so one
+pose moves the 3D face and the 2D one with the same control names:
+
+- Eyes: `closed` in a blink, `wide` when listening hard or surprised, `squint` in a broad smile, else `open`.
+- Brows: `furrowed` when thinking, `raised` when pleased, sorry or unsure, else `neutral`.
+- Mouth: the loudest vowel in the voice (aa `D`, ee `B`, ih `C`, oh `E`, ou `F`), else `X`. A variant the
+  character lacks falls back to the nearest it has.
+- The head turns, nods and tilts a little, and the eyes shift with the gaze.
+- Reduced motion: the expression and the mouth only.
+
+`test/live/layered-face.test.tsx` builds a test character and checks a full blink, the five mouths, the mouth
+shut within 150 ms of an interruption, a different look for each state, and reduced motion.
+
 ## Development against a running listener
 
 ```

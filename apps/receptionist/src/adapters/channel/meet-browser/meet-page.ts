@@ -92,6 +92,10 @@ interface PageCanvasContext {
   ellipse?(x: number, y: number, rx: number, ry: number, rot: number, start: number, end: number): void;
   fill(): void;
   stroke(): void;
+  save?(): void;
+  restore?(): void;
+  translate?(x: number, y: number): void;
+  rotate?(angle: number): void;
 }
 interface PageCanvas {
   width: number;
@@ -249,23 +253,35 @@ export function installVoice(camera?: MeetCameraBoot) {
           img.src = uri;
           images.set(key, img);
         };
+        // The 2D face's variants the character has (PANT-3430), for the shared driver to pick from.
+        const layerParts: { eyes: string[]; brows: string[]; mouth: string[] } = { eyes: [], brows: [], mouth: [] };
         loadPictures = ({ background, states, layers }) => {
           if (background.startsWith('data:')) load('__bg__', background);
           for (const [state, uri] of Object.entries(states)) load(state, uri);
           load('__layer_body__', layers?.body);
+          layerParts.eyes = Object.keys(layers?.eyes ?? {});
+          layerParts.brows = Object.keys(layers?.brows ?? {});
+          layerParts.mouth = Object.keys(layers?.mouth ?? {});
           for (const [k, uri] of Object.entries(layers?.eyes ?? {})) load(`__layer_eyes_${k}__`, uri);
           for (const [k, uri] of Object.entries(layers?.brows ?? {})) load(`__layer_brows_${k}__`, uri);
           for (const [k, uri] of Object.entries(layers?.mouth ?? {})) load(`__layer_mouth_${k}__`, uri);
         };
         loadPictures(camera);
 
-        const drawCentered = (img: PageImage, bounceY: number) => {
+        const drawCentered = (img: PageImage, bounceY: number, dx = 0) => {
           const maxH = 540;
           const scale = Math.min(maxH / img.naturalHeight, 720 / img.naturalWidth);
           const w = Math.round(img.naturalWidth * scale);
           const h = Math.round(img.naturalHeight * scale);
-          ctx.drawImage(img, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) / 2) - bounceY, w, h);
+          ctx.drawImage(
+            img,
+            Math.round((canvas.width - w) / 2 + dx),
+            Math.round((canvas.height - h) / 2) - bounceY,
+            w,
+            h,
+          );
         };
+        const drawn = (img: PageImage | undefined): img is PageImage => Boolean(img?.complete && img.naturalWidth > 0);
 
         const [name, ...parts] = (camera.displayName ?? '').split('·');
         const persona = name?.trim();
@@ -273,28 +289,16 @@ export function installVoice(camera?: MeetCameraBoot) {
         // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
         let face: { renderer: FaceRenderer; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
         let budget: FrameBudget | undefined;
-        loadFace = (payload) => {
+        // One driver moves the face, the 3D model or the 2D layers (PANT-3430), so a fall back to the
+        // layers keeps the same blink, gaze and mouth. It is made once, with the voice read into it.
+        let driver: FaceDriver | undefined;
+        const faceDriver = () => {
           const kit = window.cardeaLiveFaceKit;
-          const faceBudget = camera.faceBudget;
-          if (!kit || !faceBudget) return false;
-          const renderer = kit.createFaceRenderer(
-            document as unknown as FaceDocument,
-            payload,
-            canvas.width,
-            canvas.height,
-          );
-          if (!renderer) return false;
-          budget = kit.createFrameBudget(faceBudget);
-          const driver = kit.createFaceDriver();
-          face = {
-            renderer,
-            driver,
-            budget,
-            ...(payload.notice ? { notice: payload.notice } : {}),
-          };
+          if (driver || !kit) return driver;
+          const made = kit.createFaceDriver();
+          driver = made;
           // The mouth shapes come from the voice being played, read faster than the camera draws so a
           // closing mouth or a new vowel is never a whole frame late. Silence is read as silence.
-          if (voiceTimer !== undefined) clearInterval(voiceTimer);
           if (analyser && samples && typeof kit.createVoiceAnalyser === 'function') {
             const voiceAnalyser = kit.createVoiceAnalyser();
             const wave = new Float32Array(analyser.fftSize);
@@ -307,9 +311,30 @@ export function installVoice(camera?: MeetCameraBoot) {
                   for (let i = 0; i < wave.length; i++) wave[i] = ((samples[i] ?? 128) - 128) / 128;
                 }
               } else wave.fill(0);
-              driver.setVoice(voiceAnalyser.analyse(wave, rate), performance.now());
+              made.setVoice(voiceAnalyser.analyse(wave, rate), performance.now());
             }, VOICE_SHAPE_MS);
           }
+          return made;
+        };
+        loadFace = (payload) => {
+          const kit = window.cardeaLiveFaceKit;
+          const faceBudget = camera.faceBudget;
+          if (!kit || !faceBudget) return false;
+          const renderer = kit.createFaceRenderer(
+            document as unknown as FaceDocument,
+            payload,
+            canvas.width,
+            canvas.height,
+          );
+          const shared = renderer ? faceDriver() : undefined;
+          if (!renderer || !shared) return false;
+          budget = kit.createFrameBudget(faceBudget);
+          face = {
+            renderer,
+            driver: shared,
+            budget,
+            ...(payload.notice ? { notice: payload.notice } : {}),
+          };
           return true;
         };
         faceStats = () => budget?.stats();
@@ -380,39 +405,72 @@ export function installVoice(camera?: MeetCameraBoot) {
               ctx.textAlign = 'right';
               ctx.fillText(face.notice, 1232, 64, 584);
             }
-          } else if (bodyLayer?.complete && bodyLayer.naturalWidth > 0) {
+          } else if (drawn(bodyLayer)) {
             // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
-            drawCentered(bodyLayer, bounce);
+            const kit = window.cardeaLiveFaceKit;
+            const layered = kit && typeof kit.layeredFace === 'function' ? faceDriver() : undefined;
+            if (kit && layered) {
+              // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
+              // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
+              layered.setState(currentState);
+              layered.setLoudness(level);
+              const frame = kit.layeredFace(layered.update(now), layerParts);
+              const tilt =
+                frame.head.roll !== 0 &&
+                typeof ctx.save === 'function' &&
+                typeof ctx.translate === 'function' &&
+                typeof ctx.rotate === 'function' &&
+                typeof ctx.restore === 'function';
+              if (tilt) {
+                ctx.save?.();
+                ctx.translate?.(canvas.width / 2, canvas.height / 2);
+                ctx.rotate?.((frame.head.roll * Math.PI) / 180);
+                ctx.translate?.(-canvas.width / 2, -canvas.height / 2);
+              }
+              const hx = frame.head.x * canvas.height;
+              const hy = -frame.head.y * canvas.height;
+              drawCentered(bodyLayer, hy, hx);
+              const brow = images.get(`__layer_brows_${frame.brows}__`);
+              if (drawn(brow)) drawCentered(brow, hy, hx);
+              const eye = images.get(`__layer_eyes_${frame.eyes}__`);
+              if (drawn(eye)) drawCentered(eye, hy - frame.gaze.y * canvas.height, hx + frame.gaze.x * canvas.height);
+              const mouth = images.get(`__layer_mouth_${frame.mouth}__`);
+              if (drawn(mouth)) drawCentered(mouth, hy, hx);
+              if (tilt) ctx.restore?.();
+            } else {
+              // Without the kit: brows by state, a blink now and then, the mouth opened by loudness.
+              drawCentered(bodyLayer, bounce);
 
-            const browKey =
-              currentState === 'pleased' || currentState === 'confused'
-                ? 'raised'
-                : currentState === 'sorry' || currentState === 'thinking'
-                  ? 'furrowed'
-                  : 'neutral';
-            const browImg = images.get(`__layer_brows_${browKey}__`) ?? images.get('__layer_brows_neutral__');
-            if (browImg?.complete && browImg.naturalWidth > 0) drawCentered(browImg, bounce);
+              const browKey =
+                currentState === 'pleased' || currentState === 'confused'
+                  ? 'raised'
+                  : currentState === 'sorry' || currentState === 'thinking'
+                    ? 'furrowed'
+                    : 'neutral';
+              const browImg = images.get(`__layer_brows_${browKey}__`) ?? images.get('__layer_brows_neutral__');
+              if (browImg?.complete && browImg.naturalWidth > 0) drawCentered(browImg, bounce);
 
-            const blinking = !talking && tick % 60 >= 58;
-            const eyeKey = blinking
-              ? 'closed'
-              : currentState === 'confused' || currentState === 'pleased'
-                ? 'wide'
-                : 'open';
-            const eyeImg = images.get(`__layer_eyes_${eyeKey}__`) ?? images.get('__layer_eyes_open__');
-            if (eyeImg?.complete && eyeImg.naturalWidth > 0) drawCentered(eyeImg, bounce);
+              const blinking = !talking && tick % 60 >= 58;
+              const eyeKey = blinking
+                ? 'closed'
+                : currentState === 'confused' || currentState === 'pleased'
+                  ? 'wide'
+                  : 'open';
+              const eyeImg = images.get(`__layer_eyes_${eyeKey}__`) ?? images.get('__layer_eyes_open__');
+              if (eyeImg?.complete && eyeImg.naturalWidth > 0) drawCentered(eyeImg, bounce);
 
-            const speakingShapes = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'A'];
-            const mouthShape =
-              level > 0.04
-                ? (speakingShapes[Math.min(speakingShapes.length - 1, Math.floor(level * speakingShapes.length))] ??
-                  'D')
-                : 'X';
-            const mouthImg =
-              images.get(`__layer_mouth_${mouthShape}__`) ??
-              images.get('__layer_mouth_X__') ??
-              images.get('__layer_mouth_A__');
-            if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
+              const speakingShapes = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'A'];
+              const mouthShape =
+                level > 0.04
+                  ? (speakingShapes[Math.min(speakingShapes.length - 1, Math.floor(level * speakingShapes.length))] ??
+                    'D')
+                  : 'X';
+              const mouthImg =
+                images.get(`__layer_mouth_${mouthShape}__`) ??
+                images.get('__layer_mouth_X__') ??
+                images.get('__layer_mouth_A__');
+              if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
+            }
           } else {
             const sprite = images.get(currentState) ?? images.get('idle');
             if (sprite?.complete && sprite.naturalWidth > 0) {
@@ -1251,7 +1309,8 @@ export function meetPage(page: Page, capture = false) {
         background: CHARACTER_DEFAULT_BACKGROUND,
         states: {},
       };
-      if (liveFace) await page.addInitScript({ content: liveFaceKitScript() });
+      // The kit draws the live face and moves the 2D layers with the same driver (PANT-3430).
+      if (liveFace || layers) await page.addInitScript({ content: liveFaceKitScript() });
       if (liveKit) await page.addInitScript({ path: liveKit.client });
       await page.addInitScript(installVoice, {
         ...small,

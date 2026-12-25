@@ -29,8 +29,8 @@ import {
   APPLY_STEP_ID,
   BRAND_KEY,
   CALENDAR_CAPABILITY,
-  CREATE_SECTION_LINES,
   CREATE_SECTION_TITLE,
+  createSectionLines,
   isOptionalKey,
   NOTES_SECTION_TITLE,
   presetOf,
@@ -470,7 +470,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     }
     // A new receptionist's browser review opens with what pressing Create does (PANT-3458, f77).
     if (next === null && input.capability === undefined && input.slug === undefined) {
-      cards.unshift({ title: CREATE_SECTION_TITLE, lines: [...CREATE_SECTION_LINES] });
+      cards.unshift({ title: CREATE_SECTION_TITLE, lines: createSectionLines(answers) });
     }
 
     return {

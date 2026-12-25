@@ -107,7 +107,7 @@ Pantheon mode is an optional, later tie-in behind the same adapter interfaces (D
 
 ## State
 
-**The standalone foundation epic (S0) is in progress**, followed by the conversation engine and phone calls. See `KICKOFF.md` for the epic order and `.pHive/epics/` for the stories.
+**Preparing the first release (0.1.0).** [`CHANGELOG.md`](CHANGELOG.md) says what works, what has only been tested against stand-ins, and the known limits. `.pHive/epics/` holds the stories.
 
 - [`KICKOFF.md`](KICKOFF.md) — scope, epic order, vertical slices (S0–S6), hard lines, and the deferred Pantheon tack-on checklist
 - [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) — problem anatomy, first-call chat + Rolodex-only model, 6-stage pipeline, openers/cheatsheet/dossier contract
