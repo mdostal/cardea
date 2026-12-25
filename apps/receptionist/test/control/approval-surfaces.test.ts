@@ -318,6 +318,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "minutes=<fewer than now>",
         },
         {
+          "operation": "value.autonomy.set",
+          "when": "a level above the one in force for that kind",
+        },
+        {
           "operation": "value.policy.apply",
           "when": "always",
         },

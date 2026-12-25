@@ -27,6 +27,7 @@ import type { CallRecord, CallRecordPort } from './ports.js';
 import type {
   CallNotesRow,
   CallRecordsAccess,
+  CallReviewAreas,
   CallReviewRating,
   CallReviewTag,
   StoredCall,
@@ -364,6 +365,7 @@ interface ReviewRow {
   rating: CallReviewRating;
   note: string;
   tags_json: string;
+  areas_json: string;
   reviewed_at: string;
   updated_at: string;
 }
@@ -373,6 +375,7 @@ const toStoredReview = (row: ReviewRow): StoredCallReview => ({
   rating: row.rating,
   note: row.note,
   tags: JSON.parse(row.tags_json) as CallReviewTag[],
+  areas: JSON.parse(row.areas_json) as CallReviewAreas,
   reviewedAt: row.reviewed_at,
   updatedAt: row.updated_at,
 });
@@ -527,26 +530,29 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         if (exists === undefined) return undefined;
         const uniqueTags = [...new Set(review.tags)];
         const tagsJson = JSON.stringify(uniqueTags);
-        const existing = await tx.get<{ reviewed_at: string }>(
-          'select reviewed_at from call_reviews where call_id = ?',
+        const existing = await tx.get<{ reviewed_at: string; areas_json: string }>(
+          'select reviewed_at, areas_json from call_reviews where call_id = ?',
           [callId],
         );
         const reviewedAt = existing?.reviewed_at ?? review.at;
+        const areasJson = review.areas === undefined ? (existing?.areas_json ?? '{}') : JSON.stringify(review.areas);
         await tx.run(
-          `insert into call_reviews (call_id, rating, note, tags_json, reviewed_at, updated_at)
-             values (?, ?, ?, ?, ?, ?)
+          `insert into call_reviews (call_id, rating, note, tags_json, areas_json, reviewed_at, updated_at)
+             values (?, ?, ?, ?, ?, ?, ?)
              on conflict(call_id) do update set
                rating = excluded.rating,
                note = excluded.note,
                tags_json = excluded.tags_json,
+               areas_json = excluded.areas_json,
                updated_at = excluded.updated_at`,
-          [callId, review.rating, review.note, tagsJson, reviewedAt, review.at],
+          [callId, review.rating, review.note, tagsJson, areasJson, reviewedAt, review.at],
         );
         return {
           callId,
           rating: review.rating,
           note: review.note,
           tags: uniqueTags,
+          areas: JSON.parse(areasJson) as CallReviewAreas,
           reviewedAt,
           updatedAt: review.at,
         };
@@ -554,7 +560,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     },
     async getReview(callId) {
       const row = await store.get<ReviewRow>(
-        'select call_id, rating, note, tags_json, reviewed_at, updated_at from call_reviews where call_id = ?',
+        'select call_id, rating, note, tags_json, areas_json, reviewed_at, updated_at from call_reviews where call_id = ?',
         [callId],
       );
       return row ? toStoredReview(row) : undefined;
@@ -573,7 +579,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       const where = conditions.length > 0 ? `where ${conditions.join(' and ')}` : '';
       params.push(limit);
       const rows = await store.all<ReviewRow>(
-        `select call_id, rating, note, tags_json, reviewed_at, updated_at
+        `select call_id, rating, note, tags_json, areas_json, reviewed_at, updated_at
            from call_reviews ${where}
            order by reviewed_at desc, call_id desc limit ?`,
         params,

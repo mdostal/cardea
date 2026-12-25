@@ -412,6 +412,18 @@ export interface PersonRow {
 export type CompanionSwitch = 'on' | 'off';
 /** Where a meeting's companion switch comes from. */
 export type CompanionSource = 'meeting' | 'series' | 'setting' | 'default';
+/** A ready word to the internal assistant sitting in (s18-operator-replies). */
+export type CompanionReadyReply = 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful';
+/** What the running service answers for a reply. */
+export interface CompanionReplyAnswer {
+  id: string;
+  reply: CompanionReadyReply | 'ask_about' | 'say';
+  quiet: boolean;
+  notes_per_call?: number;
+  gap_seconds?: number;
+  held?: boolean;
+  message: string;
+}
 
 /** The states a meeting is stored in. */
 export type MeetingState =
@@ -898,6 +910,8 @@ export interface CallReviewRow {
   rating: CallReviewRating;
   note: string;
   tags: CallReviewTag[];
+  /** The person's own score per scorecard area (s23-candidates); the form does not set these yet. */
+  areas?: Partial<Record<ScoreArea, number>>;
   reviewed_at: string;
   updated_at: string;
 }
@@ -1352,7 +1366,14 @@ export interface Operations {
     };
   };
   'calls.review': {
-    input: { slug: string; id: string; rating: CallReviewRating; note?: string; tags?: CallReviewTag[] };
+    input: {
+      slug: string;
+      id: string;
+      rating: CallReviewRating;
+      note?: string;
+      tags?: CallReviewTag[];
+      areas?: Partial<Record<ScoreArea, number>>;
+    };
     output: { review: CallReviewRow };
   };
   'calls.reviews': {
@@ -1387,7 +1408,12 @@ export interface Operations {
     output: {
       call_id: string;
       score: CallScoreRow | null;
-      review: { rating: CallReviewRating; tags: CallReviewTag[]; note: string } | null;
+      review: {
+        rating: CallReviewRating;
+        tags: CallReviewTag[];
+        note: string;
+        areas?: Partial<Record<ScoreArea, number>>;
+      } | null;
       other_notes: Record<string, never> | null;
     };
   };
@@ -1482,6 +1508,12 @@ export interface Operations {
     output: { user: string; channel: string; verified: true };
   };
   'meetings.companion.slack.clear': { input: { slug: string }; output: { cleared: boolean } };
+  'meetings.companion.reply': {
+    input: MeetingRef & { reply: CompanionReadyReply };
+    output: CompanionReplyAnswer;
+  };
+  'meetings.companion.reply.ask': { input: MeetingRef & { topic: string }; output: CompanionReplyAnswer };
+  'meetings.companion.reply.say': { input: MeetingRef & { line: string }; output: CompanionReplyAnswer };
   'meetings.cover.reply': {
     input: MeetingRef & { answer: CoverReply };
     output: {

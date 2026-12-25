@@ -14,6 +14,7 @@ import {
   type ImproveSettings,
   ImproveUndoError,
   type ImproveVersion,
+  type KeptChange,
   sameSetting,
 } from '../core/improve.js';
 import { type AuditActor, type AuditSurface, type ConfirmedVia, SETTINGS_CHANGED, writeAudit } from '../log/audit.js';
@@ -84,6 +85,9 @@ interface VersionRow {
   before_json: string;
   after_json: string;
   undone_at: string | null;
+  area: string | null;
+  from_score: number | null;
+  to_score: number | null;
 }
 
 interface ProposalRow {
@@ -119,6 +123,9 @@ const versionOf = (row: VersionRow): StoredVersion => ({
   callId: row.call_id,
   createdAt: row.created_at,
   undoneAt: row.undone_at,
+  ...(row.area !== null && row.from_score !== null && row.to_score !== null
+    ? { kept: { area: row.area as JudgeArea, from: row.from_score, to: row.to_score } }
+    : {}),
 });
 
 const proposalOf = (row: ProposalRow): StoredProposal => ({
@@ -177,7 +184,12 @@ export function improveStore(store: ReceptionistStore, by: ImproveBy, callId?: s
   };
 
   /** Writes `changes` as one version inside `tx`. */
-  const applyIn = async (tx: Store, changes: ImproveSettings, forCall: string | undefined): Promise<ImproveVersion> => {
+  const applyIn = async (
+    tx: Store,
+    changes: ImproveSettings,
+    forCall: string | undefined,
+    kept: KeptChange | undefined,
+  ): Promise<ImproveVersion> => {
     for (const key of Object.keys(changes)) {
       if (!isImproveSettingKey(key)) throw new SettingsError(`${key} is not a setting the improvement loop changes`);
     }
@@ -188,11 +200,21 @@ export function improveStore(store: ReceptionistStore, by: ImproveBy, callId?: s
     await audit(tx, Object.keys(changes));
     const id = await nextId(tx, 'improve_versions', 'v');
     await tx.run(
-      `insert into improve_versions (id, seq, call_id, created_at, before_json, after_json)
-       values (?, ?, ?, ?, ?, ?)`,
-      [id, Number(id.slice(1)), forCall ?? null, new Date().toISOString(), storedValues(before), storedValues(changes)],
+      `insert into improve_versions (id, seq, call_id, created_at, before_json, after_json, area, from_score, to_score)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        Number(id.slice(1)),
+        forCall ?? null,
+        new Date().toISOString(),
+        storedValues(before),
+        storedValues(changes),
+        kept?.area ?? null,
+        kept?.from ?? null,
+        kept?.to ?? null,
+      ],
     );
-    return { id, before, after: structuredClone(changes) };
+    return { id, before, after: structuredClone(changes), ...(kept === undefined ? {} : { kept: { ...kept } }) };
   };
 
   return {
@@ -200,7 +222,7 @@ export function improveStore(store: ReceptionistStore, by: ImproveBy, callId?: s
       return improveSettingsIn((await readSettings(store)).document);
     },
 
-    apply: (changes) => store.transaction((tx) => applyIn(tx, changes, callId)),
+    apply: (changes, kept) => store.transaction((tx) => applyIn(tx, changes, callId, kept)),
 
     undo: (id) =>
       store.transaction(async (tx) => {
@@ -278,7 +300,17 @@ export function improveStore(store: ReceptionistStore, by: ImproveBy, callId?: s
               reason: `${proposal.change.key} changed since ${id} was drafted; run calls improve again.`,
             };
           }
-          const version = await applyIn(tx, { [proposal.change.key]: proposal.change.after }, row.call_id ?? undefined);
+          const { area, from, to } = proposal.change;
+          const version = await applyIn(
+            tx,
+            { [proposal.change.key]: proposal.change.after },
+            row.call_id ?? undefined,
+            {
+              area,
+              from,
+              to,
+            },
+          );
           await tx.run(
             "update improve_proposals set status = 'accepted', decided_at = ?, version_id = ? where id = ?",
             [decidedAt, version.id, id],

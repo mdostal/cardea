@@ -364,7 +364,7 @@ describe('calls.judge and calls.score', () => {
     expect(await invoke(ctx, 'calls.score', input)).toEqual({
       call_id: CALL_ID,
       score: judged.score,
-      review: { rating: 'needs_work', tags: ['tone'], note: 'Would not leave.' },
+      review: { rating: 'needs_work', tags: ['tone'], note: 'Would not leave.', areas: {} },
       other_notes: { notes: 'Asked about the studio.', missed: 'The office' },
     });
   });

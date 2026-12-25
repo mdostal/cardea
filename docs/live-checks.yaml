@@ -528,6 +528,27 @@ checks:
     measurements: null
     claims:
       - notes in slack
+  - id: companion-operator-replies
+    tickets: [PANT-3350]
+    where: docs/meetings.md (Answering your assistant); apps/receptionist/test/companion/replies.test.ts, replies-slack.test.ts and apps/operator-ui/test/live/companion-replies.test.tsx (stand-ins only)
+    title: The operator answers the sitting-in assistant privately, and nobody else can
+    criterion: >-
+      After companion-private-notes passes, on the operator's own Google Meet with one tester and the
+      assistant sitting in: the operator sends "less", then "useful" from the live view and "ask about
+      pricing" from the verified Slack direct message; the live view shows each outcome and the Slack
+      conversation does not answer. The tester sends "stay quiet" in the meeting chat, and a second Slack
+      user sends it to the bot: nothing changes and the audit log records both as ignored. Then the
+      operator sends "stay quiet" from Slack: no further note arrives and nothing more is said in the room
+      for the rest of the meeting, and the live view says it is staying quiet. Record the tested commit,
+      date and a link to redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - operator replies
+      - stay quiet
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)
@@ -542,3 +563,17 @@ checks:
     evidence: null
     claims:
       - GigRadar suggests
+  - id: value-assign-and-tell-notice
+    tickets: [PANT-3405]
+    where: .pHive/epics/cardea-s21-value-and-who-takes-the-call/docs/plan.md (6.2); apps/receptionist/test/value/autonomy.test.ts (fakes only)
+    title: Assign mine too and tell me
+    criterion: >-
+      With value.autonomy at assign_and_tell for a kind, a real booking from a real calendar connection that
+      rates 70 or more is assigned to the operator at once, a push notice (kind booking, id only) reaches the
+      operator's installed app, and the operator can change or drop the assignment from it until the booking's
+      start time, after which it is refused.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - assign mine too and tell me

@@ -84,7 +84,7 @@ grill:
   answer: 'CRM is one capped source and cannot do either; the wall check runs again on the call (G6).'
 - challenge: 'The rating could reach a guest through the stream, the contacts sink or a draft.'
   answer: 'Own table, operator_only audience, canary test; the link choice leaks one bit and is accepted (G7, G8).'
-- challenge: 'Under assign, a scam hold could send a decline.'
+- challenge: 'Under assign_and_tell (formerly assign), a scam hold could send a decline.'
   answer: 'decline_hold only holds at every level; sending stays under D88 (G10).'
 deferred:
 - 'The sit-in that carries out together (s18, proposed D110)'

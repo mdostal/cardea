@@ -137,6 +137,8 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'meetings.admit',
     'meetings.decline',
     'meetings.intro.approve',
+    'meetings.companion.reply.ask',
+    'meetings.companion.reply.say',
     'meetings.capture.start',
     'meetings.leave',
     'meetings.open',

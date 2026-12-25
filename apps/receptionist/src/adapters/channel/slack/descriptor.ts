@@ -169,6 +169,7 @@ export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): Slack
         ...(opts.reconnectBaseMs !== undefined ? { reconnectBaseMs: opts.reconnectBaseMs } : {}),
         ...(opts.reconnectMaxMs !== undefined ? { reconnectMaxMs: opts.reconnectMaxMs } : {}),
         ...(context?.onError ? { onError: context.onError } : {}),
+        ...(context?.operatorReply ? { operatorReply: context.operatorReply } : {}),
       });
 
       const runnerDeps = context ?? {

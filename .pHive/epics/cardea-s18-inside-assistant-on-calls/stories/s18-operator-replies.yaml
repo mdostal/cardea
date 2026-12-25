@@ -1,7 +1,12 @@
 id: s18-operator-replies
 epic: cardea-s18-inside-assistant-on-calls
 title: 'The operator answers privately: stay quiet, more, less, ask about, useful'
-status: pending
+status: done   # built 2026-12-25 (PANT-3350) with stand-ins; replies from the live view, the verified Slack DM, CLI and API, ask and say not on MCP (proposed D126); not proven live (companion-operator-replies)
+proof:
+- apps/receptionist/test/companion/replies.test.ts
+- apps/receptionist/test/companion/replies-slack.test.ts
+- apps/receptionist/test/operations/companion-surfaces.test.ts
+- apps/operator-ui/test/live/companion-replies.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:

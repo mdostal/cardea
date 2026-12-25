@@ -9,6 +9,7 @@ import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
 import type { FindingUse } from '../meetings/findings.js';
 import type { CallScore } from './judge.js';
+import type { JudgeArea } from './judge-facts.js';
 import type { CallUsage } from './usage.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
@@ -124,12 +125,17 @@ export type CallReviewRating = (typeof CALL_REVIEW_RATINGS)[number];
 export const CALL_REVIEW_TAGS = ['pitch', 'booking', 'memory', 'tone'] as const;
 export type CallReviewTag = (typeof CALL_REVIEW_TAGS)[number];
 
+/** A person's own score per scorecard area of a reviewed call, each a whole number from 0 to 100 (s23-candidates). */
+export type CallReviewAreas = Readonly<Partial<Record<JudgeArea, number>>>;
+
 /** One operator review attached to a finished call or meeting. */
 export interface StoredCallReview {
   callId: string;
   rating: CallReviewRating;
   note: string;
   tags: readonly CallReviewTag[];
+  /** Empty when the person scored no area. */
+  areas: CallReviewAreas;
   reviewedAt: string;
   updatedAt: string;
 }
@@ -168,10 +174,19 @@ export interface CallRecordsAccess {
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
   /** The newest finished calls and meetings with their usage facts, newest first (PANT-2889). */
   listUsage?(opts: { limit: number }): Promise<CallUsage[]>;
-  /** Stores or updates the operator review for a finished call; undefined when no such call exists. */
+  /**
+   * Stores or updates the operator review for a finished call; undefined when no such call exists. `areas` replaces
+   * the scores per area when given (empty clears them) and keeps them when left out.
+   */
   reviewCall(
     callId: string,
-    review: { rating: CallReviewRating; note: string; tags: readonly CallReviewTag[]; at: string },
+    review: {
+      rating: CallReviewRating;
+      note: string;
+      tags: readonly CallReviewTag[];
+      areas?: CallReviewAreas;
+      at: string;
+    },
   ): Promise<StoredCallReview | undefined>;
   /** Returns the review for one call, or undefined when the call has not been reviewed. */
   getReview(callId: string): Promise<StoredCallReview | undefined>;

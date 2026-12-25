@@ -21,8 +21,9 @@ import { openBookingStore } from '../booking/store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Store } from '../store/sqlite.js';
 import { INSTANCE_DB } from '../store/system-store.js';
-import { type ConfirmMode, POLICY_OUTCOMES, type PolicyOutcome, type ValueOutcome } from './policy.js';
-import { active, pairProblem, type StoredOutcome, withRegistry } from './policy-store.js';
+import { type AutonomyLevel, levelIn } from './autonomy.js';
+import { POLICY_OUTCOMES, type PolicyOutcome, type ValueOutcome } from './policy.js';
+import { pairProblem, type StoredOutcome, withRegistry } from './policy-store.js';
 import type { RequestKind, ValueItemRef } from './types.js';
 
 export const SUGGESTION_STATES = ['pending', 'auto', 'confirmed', 'changed', 'dropped', 'superseded'] as const;
@@ -45,6 +46,11 @@ export interface Suggestion {
   proposedPair: Pair | null;
   waits: boolean;
   state: SuggestionState;
+  /**
+   * True for an operator or together call assigned at once under `assign_and_tell` (s21-autonomy-ladder): the
+   * operator was told, and can still change or drop it until the call starts.
+   */
+  told: boolean;
   assigned: ValueOutcome | null;
   assignedPair: Pair | null;
   createdAt: string;
@@ -84,6 +90,7 @@ interface Row {
   proposed_pair_json: string | null;
   waits: number;
   state: SuggestionState;
+  told: number;
   assigned: ValueOutcome | null;
   assigned_pair_json: string | null;
   created_at: number;
@@ -107,6 +114,7 @@ function suggestionOf(row: Row): Suggestion {
     proposedPair: pairOf(row.proposed_pair_json),
     waits: row.waits === 1,
     state: row.state,
+    told: row.told === 1,
     assigned: row.assigned,
     assignedPair: pairOf(row.assigned_pair_json),
     createdAt: new Date(Number(row.created_at)).toISOString(),
@@ -125,13 +133,18 @@ async function assignedRow(store: Store, slug: string, item: ValueItemRef): Prom
   );
 }
 
-/** Whether an outcome is assigned without asking under this setting. */
+/**
+ * Whether an outcome is assigned without asking at this autonomy level (s21-autonomy-ladder): never at
+ * `suggest`, never for anything that waits (a thin rating, a limit, a block) and never for a scam hold; an
+ * assistant call at the default and above; an operator or together call only at `assign_and_tell`.
+ */
 export function assignsAtOnce(
-  mode: ConfirmMode,
+  level: AutonomyLevel,
   outcome: Pick<StoredOutcome, 'outcome' | 'waits'>,
   prior: Assignment | null,
 ): boolean {
-  if (mode === 'every' || outcome.outcome !== 'assistant' || outcome.waits) return false;
+  if (level === 'suggest' || outcome.waits || outcome.outcome === 'decline_hold') return false;
+  if (outcome.outcome !== 'assistant' && level !== 'assign_and_tell') return false;
   // An assignment a person made is never replaced silently.
   return prior === null || prior.state === 'auto';
 }
@@ -141,6 +154,11 @@ export interface SuggestResult {
   suggestion: Suggestion | null;
   /** True for a new pending suggestion: it goes to the operator (push kind `approval`, id only). */
   ask: boolean;
+  /**
+   * True for an operator or together call assigned at once under `assign_and_tell`: the operator is told
+   * (push kind `booking`, id only) and can change or drop it until the call starts.
+   */
+  tell: boolean;
 }
 
 /**
@@ -155,7 +173,7 @@ export function suggestFor(
 ): Promise<SuggestResult> {
   return withRegistry(home, (store) =>
     store.transaction(async (tx) => {
-      const { policy } = await active(tx);
+      const level = await levelIn(tx, outcome.slug, kind);
       const prior = await assignedRow(tx, outcome.slug, outcome.item);
       const pending = await tx.get<Row>(
         `select * from value_suggestions where ${itemWhere} and state = 'pending' order by created_at desc limit 1`,
@@ -169,7 +187,7 @@ export function suggestFor(
             pending.id,
           ]);
         }
-        return { suggestion: null, ask: false };
+        return { suggestion: null, ask: false, tell: false };
       }
       const proposes = (
         row: Row | undefined,
@@ -184,7 +202,7 @@ export function suggestFor(
         ) &&
         pending === undefined
       ) {
-        return { suggestion: null, ask: false };
+        return { suggestion: null, ask: false, tell: false };
       }
       if (
         proposes(
@@ -193,7 +211,7 @@ export function suggestFor(
           (r) => pairOf(r.proposed_pair_json),
         )
       ) {
-        return { suggestion: null, ask: false };
+        return { suggestion: null, ask: false, tell: false };
       }
       if (pending !== undefined) {
         await tx.run(`update value_suggestions set state = 'superseded', answered_at = ? where id = ?`, [
@@ -209,9 +227,10 @@ export function suggestFor(
           (r) => pairOf(r.assigned_pair_json),
         )
       ) {
-        return { suggestion: null, ask: false };
+        return { suggestion: null, ask: false, tell: false };
       }
-      const auto = assignsAtOnce(policy.confirm, outcome, prior === undefined ? null : assignmentOf(prior));
+      const auto = assignsAtOnce(level, outcome, prior === undefined ? null : assignmentOf(prior));
+      const told = auto && outcome.outcome !== 'assistant';
       const pairJson = outcome.pair === null ? null : JSON.stringify(outcome.pair);
       const row: Row = {
         id: `vs_${randomBytes(12).toString('hex')}`,
@@ -227,6 +246,7 @@ export function suggestFor(
         proposed_pair_json: pairJson,
         waits: outcome.waits ? 1 : 0,
         state: auto ? 'auto' : 'pending',
+        told: told ? 1 : 0,
         assigned: auto ? outcome.outcome : null,
         assigned_pair_json: auto ? pairJson : null,
         created_at: at,
@@ -235,8 +255,8 @@ export function suggestFor(
       await tx.run(
         `insert into value_suggestions (id, slug, item_kind, channel_id, item_id, request_kind, rating_version,
            policy_revision, score, proposed, proposed_pair_json, waits, state, assigned, assigned_pair_json,
-           created_at, answered_at)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           created_at, answered_at, told)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           row.id,
           row.slug,
@@ -255,9 +275,10 @@ export function suggestFor(
           row.assigned_pair_json,
           row.created_at,
           row.answered_at,
+          row.told,
         ],
       );
-      return { suggestion: suggestionOf(row), ask: !auto };
+      return { suggestion: suggestionOf(row), ask: !auto, tell: told };
     }),
   );
 }
@@ -319,7 +340,8 @@ export type Answer =
   | { kind: 'change'; outcome: PolicyOutcome; role?: string; assistant?: string };
 
 /**
- * The operator's answer to one pending suggestion. A change names another outcome and, for together or
+ * The operator's answer to one pending suggestion, or to one assigned at once with a notice under
+ * `assign_and_tell` (until the call starts: the caller passes `started` when it has). A change names another outcome and, for together or
  * assistant, may name the role and assistant; both are checked like a policy pair (an outside role that allows
  * that assistant), and the role's default assistant answers when none is named. Throws SuggestionError.
  */
@@ -329,13 +351,21 @@ export function answerSuggestion(
   id: string,
   answer: Answer,
   now: () => number = () => Date.now(),
+  opts: { started?: boolean } = {},
 ): Promise<{ suggestion: Suggestion; assignment: Assignment | null }> {
   return withRegistry(home, async (store) => {
     const roles = await assistantsIn(home, store);
     return store.transaction(async (tx) => {
       const row = await tx.get<Row>('select * from value_suggestions where id = ? and slug = ?', [id, slug]);
       if (row === undefined) throw new SuggestionError('not_found', `No suggestion ${id} for ${slug}.`);
-      if (row.state !== 'pending') {
+      const told = row.state === 'auto' && row.told === 1;
+      if (told && opts.started === true) {
+        throw new SuggestionError(
+          'answered',
+          `Suggestion ${id} was assigned with a notice and its call has started; nothing changed.`,
+        );
+      }
+      if (row.state !== 'pending' && !told) {
         throw new SuggestionError(
           'answered',
           `Suggestion ${id} is ${row.state}, not pending; nothing changed. List the pending ones and answer the newest.`,

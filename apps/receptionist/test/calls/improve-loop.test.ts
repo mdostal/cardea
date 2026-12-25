@@ -211,6 +211,8 @@ describe('the improvement loop (PANT-3287)', () => {
     expect(result.applied).toHaveLength(1);
     expect(result.applied[0]?.change).toMatchObject({ key: 'persona.examples', from: 40, to: 72 });
     expect(await r.history.read()).toEqual({ ...LIVE, 'persona.examples': ANSWERING_EXAMPLE });
+    // s23-candidates (S23.14): the version keeps the area it raised and the two scores.
+    expect(r.history.versions()[0]?.kept).toEqual({ area: 'answering', from: 40, to: 72 });
     expect(r.proposals).toEqual([]);
     // Answering reached the bar and every other area was above it, so the loop stopped there.
     expect(result.stopped).toBe('bar');

@@ -1159,6 +1159,265 @@
     }
   },
   {
+    "name": "meetings.companion.reply",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "reply": {
+          "type": "string",
+          "enum": [
+            "stay_quiet",
+            "more",
+            "less",
+            "useful",
+            "not_useful"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "reply"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string",
+          "enum": [
+            "stay_quiet",
+            "more",
+            "less",
+            "useful",
+            "not_useful",
+            "ask_about",
+            "say"
+          ]
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "notes_per_call": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "gap_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reply",
+        "quiet",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.companion.reply.ask",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "topic"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string",
+          "enum": [
+            "stay_quiet",
+            "more",
+            "less",
+            "useful",
+            "not_useful",
+            "ask_about",
+            "say"
+          ]
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "notes_per_call": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "gap_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reply",
+        "quiet",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.companion.reply.say",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "line": {
+          "type": "string",
+          "maxLength": 10000
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "line"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string",
+          "enum": [
+            "stay_quiet",
+            "more",
+            "less",
+            "useful",
+            "not_useful",
+            "ask_about",
+            "say"
+          ]
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "notes_per_call": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "gap_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reply",
+        "quiet",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.companion.slack.clear",
     "surfaces": {
       "cli": true,

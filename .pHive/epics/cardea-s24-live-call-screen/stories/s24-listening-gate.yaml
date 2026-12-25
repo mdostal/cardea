@@ -1,0 +1,41 @@
+id: s24-listening-gate
+epic: cardea-s24-live-call-screen
+title: 'Screen steps run only while Cardea is announced and listening; stop recording, leave and the end stop them'
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- s24-screen-shell
+wave: S24-W2
+action_id: S24-02
+description: |
+  WHAT. One gate in code that every screen step asks before it runs, and the `screen.state` event that says why a step is stopped.
+  WHY. Question 1 of the plan: the screen adds no listener. It is fed only where Cardea is already announced (D49, D52, D97, proposed D118).
+
+  IN SCOPE.
+  - The gate is open only while the meeting's companion is `sitting_in`, or local capture runs with its notice, or Cardea hosts the call. Otherwise every step reports `stopped` and the screen says "Cardea is not in this call, so no notes from it".
+  - "Stop recording" or "leave" from anybody, and the end of the meeting, close the gate for the rest of the meeting at once; `screen.state` carries `listening_stopped` or `ended` and the screen says who stopped it in s18's words.
+  - After a stop, the ask step may still answer from lines heard before it (decision 1 default); nothing new is heard.
+  - A phone call Cardea put through is not offered.
+  - The screen never turns on `meetings.record_audio`.
+
+  OUT OF SCOPE. The steps themselves.
+
+  THE WALL (D58, D108, proposed D120). Every string a screen step writes, and every operator note, is registered with the call's wall (`InsideOutput.register`) before it is published; the outside step refuses input carrying five words in a row of them that nobody said. No screen step has a path to `calls.live.say`, the meeting chat or a guest channel. The operator is the only bridge.
+
+  SHARED RULES. Call text, participant names and page text come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, rendered through `UntrustedText`. Screen events are `operator_only` and published like `companion.note`. Limits are enforced in code, outside the models. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings only create a pending approval over the API and MCP (D41). The engine package gets no meeting or screen code (D22). No prices in Cardea (D8): spend is the internal estimate of `noticeCostCents`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S24.10: Given a meeting where the seat is not sitting in, Then no screen step runs and the screen says why. Test: `apps/receptionist/test/screen/gate.test.ts`'
+- 'S24.11: Given a guest says "stop recording", Then every screen step is stopped within 2 seconds, screen.state says listening_stopped, and no step runs again in that meeting. Test: `apps/receptionist/test/screen/gate.test.ts`'
+- 'S24.12: Given a stop, When the operator asks a question, Then the answer uses only lines with seq before the stop. Test: `apps/receptionist/test/screen/gate.test.ts`'
+- 'S24.13: Given a forwarded phone call, Then no screen is offered for it. Test: `apps/receptionist/test/screen/gate.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/meetings/companion/sit-in.ts
+  - docs/meetings.md
+  - docs/recording.md
+references:
+- .pHive/epics/cardea-s24-live-call-screen/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D38, D41, D42, D47, D58, D108, D109, proposed D125)

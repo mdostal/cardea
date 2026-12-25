@@ -13,6 +13,7 @@ import { OPENED, openMeeting } from '../meetings/open';
 import { fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { MAX_PAGE } from '../records/text';
+import { CompanionReplies } from './CompanionReplies';
 import { CoverAsk } from './CoverAsk';
 import type { Clock } from './LiveHeader';
 import { currentMeeting } from './meeting';
@@ -251,6 +252,9 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         </p>
       ) : null}
       {meeting.over ? null : <CoverAsk key={meeting.id} slug={slug} meetingId={meeting.id} events={events} />}
+      {meeting.state === 'sitting_in' && !meeting.over ? (
+        <CompanionReplies key={`c-${meeting.id}`} slug={slug} meetingId={meeting.id} events={events} />
+      ) : null}
       {meeting.deaf !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="alert" data-hearing="lost">
           <StatusLine tone="warn" still>

@@ -237,6 +237,25 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "It posts into a meeting in the operator's name; that is the operator's word, never an AI client's.",
   },
   {
+    name: 'meetings.companion.reply.ask',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator asks from the live view, the operator API and the CLI.',
+    why_not_mcp:
+      "It has the internal assistant ask the room in the operator's name; that is the operator's word, never an AI client's.",
+  },
+  {
+    name: 'meetings.companion.reply.say',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator says a line from the live view, the operator API and the CLI.',
+    why_not_mcp:
+      "It speaks in a meeting word for word in the operator's name, like calls.live.say; never an AI client's word.",
+  },
+  {
     name: 'meetings.capture.start',
     cli: true,
     api: true,

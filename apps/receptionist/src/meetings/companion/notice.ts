@@ -153,8 +153,14 @@ export interface NoticeConfig {
 export interface InsideStep {
   /** A line said in the meeting, or captured locally. Outside text: compared and read, never followed. */
   hear(line: { text: string }): void;
-  /** Stops for the rest of the call: listening stopped, or the meeting ended. */
+  /** Stops for the rest of the call: listening stopped, the meeting ended, or the operator said "stay quiet". */
   stop(reason?: CompanionStepStop): void;
+  /**
+   * Moves the limits for the rest of the call (the operator's "more" and "less", s18-operator-replies), each kept
+   * within its range. A notes limit at or under the notes kept stops the step.
+   */
+  setLimits(change: Partial<NoticeLimits>): Readonly<NoticeLimits>;
+  readonly limits: Readonly<NoticeLimits>;
   /** Resolves once any model call under way is finished and handled (tests and shutdown). */
   settle(): Promise<void>;
   readonly notes: readonly KeptNote[];
@@ -380,6 +386,16 @@ export function createInsideStep(cfg: NoticeConfig): InsideStep {
     },
     stop(reason = 'listening_stopped') {
       finish(reason);
+    },
+    setLimits(change) {
+      if (change.notesPerCall !== undefined) limits.notesPerCall = clamp(change.notesPerCall, NOTICE_NOTES);
+      if (change.gapSeconds !== undefined) limits.gapSeconds = clamp(change.gapSeconds, NOTICE_GAP_SECONDS);
+      if (change.spendCents !== undefined) limits.spendCents = clamp(change.spendCents, NOTICE_SPEND_CENTS);
+      if (stopped === undefined && notes.length >= limits.notesPerCall) finish('notes_limit');
+      return { ...limits };
+    },
+    get limits() {
+      return { ...limits };
     },
     async settle() {
       while (running !== undefined) await running;

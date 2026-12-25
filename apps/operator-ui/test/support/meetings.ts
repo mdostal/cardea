@@ -31,6 +31,11 @@ import {
   meetingsCompanionStatusOperation,
 } from '../../../receptionist/src/operations/ops/meetings-companion.ts';
 import {
+  meetingsCompanionReplyAskOperation,
+  meetingsCompanionReplyOperation,
+  meetingsCompanionReplySayOperation,
+} from '../../../receptionist/src/operations/ops/meetings-companion-replies.ts';
+import {
   meetingsCoverOperation,
   meetingsCoverReplyOperation,
   meetingsCoverStatusOperation,
@@ -72,6 +77,9 @@ export const MEETING_OPERATIONS = {
   meetingsCoverStatusOperation,
   meetingsCompanionOperation,
   meetingsCompanionStatusOperation,
+  meetingsCompanionReplyOperation,
+  meetingsCompanionReplyAskOperation,
+  meetingsCompanionReplySayOperation,
 };
 const byName = new Map(Object.values(MEETING_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -429,6 +437,13 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const at = String(input.id);
         const own = server.companions[at];
         return { data: { id: at, companion: own ?? 'off', source: own ? 'meeting' : 'default' }, untrusted: {} };
+      }
+      case 'meetings.companion.reply':
+      case 'meetings.companion.reply.ask':
+      case 'meetings.companion.reply.say': {
+        const reply = name.endsWith('.ask') ? 'ask_about' : name.endsWith('.say') ? 'say' : String(input.reply);
+        const data = { id: String(input.id), reply, quiet: reply === 'stay_quiet', message: 'Done.' };
+        return { data, untrusted: {} };
       }
       case 'meetings.cover.reply': {
         const phase = input.answer === 'notes_only' ? 'notes' : input.answer === 'cancel' ? 'left' : 'hosting';

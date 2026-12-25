@@ -1,13 +1,17 @@
 // Operator reviews of finished calls and export to conversation fixtures (s7-call-review, D63).
-// `calls.review` stores or updates a call's rating (`good` or `needs_work`), note and tags;
+// `calls.review` stores or updates a call's rating (`good` or `needs_work`), note, tags and, optionally, the
+// person's own score of each scorecard area (s23-candidates: a score 20 or more from the judge's is a scoring
+// correction "improve for others" may share, as a direction only);
 // `calls.reviews` lists and filters reviews; `calls.review.export` builds a placeholder-redacted
 // conversation fixture and optionally writes it to a local file on this machine. The fixture asserts
 // the operator's expected outcome and reply texts and is replayed before it is returned (PANT-2790):
 // a `needs_work` fixture must fail that replay, a `good` one must pass it.
 import { z } from 'zod';
+import { JUDGE_AREAS, type JudgeArea } from '../../calls/judge-facts.js';
 import {
   CALL_REVIEW_RATINGS,
   CALL_REVIEW_TAGS,
+  type CallReviewAreas,
   type CallReviewTag,
   type StoredCallReview,
 } from '../../calls/records.js';
@@ -21,12 +25,21 @@ import { limitField, recordIdField } from './records.js';
 
 const ratingSchema = z.enum(CALL_REVIEW_RATINGS);
 const tagSchema = z.enum(CALL_REVIEW_TAGS);
+const areaScore = z.number().int().min(0).max(100);
+/** A score per scorecard area; an area not named here is refused. */
+export const reviewAreasSchema = z.strictObject(
+  Object.fromEntries(JUDGE_AREAS.map((area) => [area, areaScore.optional()])) as Record<
+    JudgeArea,
+    z.ZodOptional<typeof areaScore>
+  >,
+);
 
 const reviewOutput = z.strictObject({
   call_id: z.string(),
   rating: ratingSchema,
   note: z.string(),
   tags: z.array(tagSchema),
+  areas: reviewAreasSchema,
   reviewed_at: z.string(),
   updated_at: z.string(),
 });
@@ -37,6 +50,7 @@ function formatReview(review: StoredCallReview) {
     rating: review.rating,
     note: review.note,
     tags: [...review.tags],
+    areas: { ...review.areas },
     reviewed_at: review.reviewedAt,
     updated_at: review.updatedAt,
   };
@@ -60,6 +74,25 @@ function parseTags(raw: readonly CallReviewTag[] | string | undefined): CallRevi
   return [...new Set(out)];
 }
 
+/** `manner=40,ending=90` from the command line, or the object the API and MCP send; undefined keeps what is kept. */
+export function parseAreas(raw: CallReviewAreas | string | undefined): CallReviewAreas | undefined {
+  if (raw === undefined || typeof raw !== 'string') return raw;
+  const out: Partial<Record<JudgeArea, number>> = {};
+  for (const part of raw.split(',').map((p) => p.trim())) {
+    if (part.length === 0) continue;
+    const [name = '', value = '', ...rest] = part.split('=').map((p) => p.trim());
+    if (!(JUDGE_AREAS as readonly string[]).includes(name)) {
+      throw new OperationError(`Unknown scorecard area "${name}"; expected one of: ${JUDGE_AREAS.join(', ')}.`);
+    }
+    const score = /^\d{1,3}$/.test(value) && rest.length === 0 ? Number(value) : Number.NaN;
+    if (!(score >= 0 && score <= 100)) {
+      throw new OperationError(`The score of ${name} must be a whole number from 0 to 100, as ${name}=60.`);
+    }
+    out[name as JudgeArea] = score;
+  }
+  return out;
+}
+
 // --- calls.review ------------------------------------------------------------------------------
 
 const reviewInput = z.strictObject({
@@ -68,6 +101,8 @@ const reviewInput = z.strictObject({
   rating: ratingSchema,
   note: z.string().max(2000).optional(),
   tags: z.union([z.array(tagSchema), z.string().max(200)]).optional(),
+  /** The person's own score per scorecard area; replaces the kept ones when given, `{}` clears them. */
+  areas: z.union([reviewAreasSchema, z.string().max(400)]).optional(),
 });
 
 const reviewResult = z.strictObject({
@@ -76,19 +111,22 @@ const reviewResult = z.strictObject({
 
 export const callsReviewOperation: Operation<typeof reviewInput, typeof reviewResult> = {
   name: 'calls.review',
-  description: 'Review a finished call as good or needs_work with an optional note and tags.',
+  description:
+    "Review a finished call as good or needs_work with an optional note, tags and the person's own score per scorecard area.",
   input: reviewInput,
   output: reviewResult,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, id, rating, note, tags }) {
+  async handler(ctx, { slug, id, rating, note, tags, areas }) {
+    const scores = parseAreas(areas);
     const records = await ctx.services.callRecords(ctx.home, slug);
     const saved = await records.reviewCall(id, {
       rating,
       note: note ?? '',
       tags: parseTags(tags),
+      ...(scores !== undefined ? { areas: scores } : {}),
       at: new Date().toISOString(),
     });
     if (saved === undefined) {

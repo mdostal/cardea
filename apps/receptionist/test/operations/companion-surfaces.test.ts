@@ -79,3 +79,41 @@ describe('meetings.companion on every surface (S18.05, D27)', () => {
     expect(mcpData(noop).changed).toBe(false);
   });
 });
+
+// s18-operator-replies, S18.35 (D27): the operator's replies are operations on the CLI, the API and MCP, except
+// that asking the room and saying a line are not MCP tools, each with its written exclusion.
+const REPLIES = ['meetings.companion.reply', 'meetings.companion.reply.ask', 'meetings.companion.reply.say'] as const;
+
+describe('the operator replies on every surface but ask and say on MCP (S18.35, D27)', () => {
+  it('an MCP client is offered the ready words, never ask or say, and both have their exclusion', async () => {
+    h = await meetingsHome();
+    expect(operations.get('meetings.companion.reply')?.surfaces).toEqual({ cli: true, api: true, mcp: true });
+    for (const name of ['meetings.companion.reply.ask', 'meetings.companion.reply.say']) {
+      expect(operations.get(name)?.surfaces).toEqual({ cli: true, api: true, mcp: false });
+      const excluded = EXCLUSIONS.find((entry) => entry.name === name);
+      expect(excluded).toMatchObject({ cli: true, api: true, mcp: false });
+      expect(excluded?.why_not_mcp).toContain('AI client');
+    }
+    for (const name of REPLIES) expect(operations.get(name)).toMatchObject({ mutates: true, scopes: ['write'] });
+
+    const onMcp = h.mcp.operations.map((op) => op.name);
+    expect(onMcp).toContain('meetings.companion.reply');
+    expect(onMcp).not.toContain('meetings.companion.reply.ask');
+    expect(onMcp).not.toContain('meetings.companion.reply.say');
+    const asked = await h.mcp.callTool('meetings.companion.reply.say', { slug: SLUG, id: 'meeting-1', line: 'Hi.' });
+    expect(asked.isError).toBe(true);
+  });
+
+  it('a reply to a meeting nobody sits in is refused on every surface, and nothing is said', async () => {
+    h = await meetingsHome();
+    const id = await h.hold();
+    const viaMcp = await h.mcp.callTool('meetings.companion.reply', { slug: SLUG, id, reply: 'stay_quiet' });
+    expect(viaMcp.isError).toBe(true);
+    const viaApi = await h.api('meetings.companion.reply.say', { slug: SLUG, id, line: 'Hello, room.' });
+    expect(viaApi.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(viaApi.body)).not.toContain('Hello, room.');
+    const viaCli = await h.run(['meetings', 'companion', 'ask', SLUG, id, 'pricing']);
+    expect(viaCli.exitCode).not.toBe(0);
+    expect(viaCli.err).not.toBe('');
+  });
+});
