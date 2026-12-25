@@ -1,7 +1,8 @@
 // The wizard's "Where it runs" choice (D75, s11-where-it-runs). It opens with where Cardea runs:
 // this machine (the default), a newly rented server, or the operator’s
-// own server, reached over an SSH host they already use. Then whether the model is hosted or runs on
-// the machine through an OpenAI-compatible server such as Ollama; the model and memory choices follow.
+// own server, reached over an SSH host they already use; the memory choice follows. Whether the model runs online or
+// on the machine is no longer a question of its own (PANT-3459): the model choice offers a model on your own
+// computer last, and `where.models` stays only for answers that still give it.
 //
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
 // `host.rent` or `where.move`, which a person approves at the terminal (D41).
@@ -188,7 +189,7 @@ export function wantsLocalModel(answers: Answers): boolean {
  * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
  */
 export function setsUpHostedModel(answers: Answers): boolean {
-  return answers['model.skip'] === false && answers[WHERE_MODELS_KEY] === 'hosted';
+  return answers['model.skip'] === false && !wantsLocalModel(answers);
 }
 
 /** True when the answers set up a phone number (the phone section is not skipped and the phone is chosen). */
@@ -229,9 +230,13 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
   return [PLACE_STEP, bootStep(answers), ...(answers[WHERE_BOOT_KEY] === true ? [SERVICE_STEP] : [])];
 }
 
-/** The questions of the model section before the model choice itself (PANT-3395: a section of its own). */
-export function modelSteps(): CoreWizardStep[] {
-  return [MODELS_STEP];
+/**
+ * The questions of the model section before the model choice itself (PANT-3395: a section of its own). None
+ * since PANT-3459: 16 of 18 simulated people read "Where the model runs" as where Cardea runs. Answers that still
+ * give `where.models` keep it as a question of the plan, answered, so they apply as before and nothing more is asked.
+ */
+export function modelSteps(answers: Answers): CoreWizardStep[] {
+  return answers[WHERE_MODELS_KEY] === undefined ? [] : [MODELS_STEP];
 }
 
 /**

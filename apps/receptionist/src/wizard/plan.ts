@@ -103,6 +103,7 @@ import {
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
 import { quieted, TALK_FIRST_STEP, talksFirst } from './steps/talk-first.js';
+import { oneModelQuestion } from './steps/model-choice.js';
 import { modelSteps, preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
@@ -870,7 +871,7 @@ function resolve(
           .map((step) => adapterStep(browserVoice, step, undefined, only === undefined));
   const details = (group: StepGroup) => [...group.choices, ...group.adapterSteps];
   const sections: Record<SetupChoice, ResolvedStep[]> = {
-    model: [...modelSteps().map(coreStep), ...details(groups.model)],
+    model: [...modelSteps(answers).map(coreStep), ...details(groups.model)],
     phone: [
       coreStep(reachStep(answers)),
       ...(byPhone && hasPlivo
@@ -937,6 +938,10 @@ function resolve(
   };
   const characterNote = characterReviewNote(answers, joins);
   if (characterNote !== undefined) notes.push(characterNote);
+  oneModelQuestion(
+    sections.model.map((step) => step.view),
+    answers,
+  );
   preferLocalModel(
     sections.model.map((step) => step.view),
     answers,

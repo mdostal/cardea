@@ -41,6 +41,17 @@ function modelCost(adapter: string, answers: Answers): { perCall: number; by?: s
   return cost === undefined || cost === null ? null : { perCall: cost, by: PROVIDER_NAMES[provider] };
 }
 
+/**
+ * What a model online typically costs for the month's conversations, as the model choice shows it on each option
+ * (PANT-3459): "Cost: about $4.50 for 100 conversations, at typical prices as of …". `undefined` for a model whose
+ * cost is not known and for one that costs nothing a call.
+ */
+export function modelCostNote(adapter: string, answers: Answers): string | undefined {
+  const model = modelCost(adapter, answers);
+  if (model === null || model.perCall <= 0) return undefined;
+  return `Cost: about ${usd(COST_CALLS * model.perCall)} for ${COST_CALLS} conversations, at typical prices as of ${PRICES_AS_OF}.`;
+}
+
 /** "A", "A and B", "A, B and C". */
 function listed(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;

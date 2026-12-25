@@ -59,6 +59,7 @@ import {
 } from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
 import { TALK_FIRST_STEP } from './steps/talk-first.js';
+import { MODELS_STEP } from './steps/where.js';
 import { isTokenShaped } from './token-shape.js';
 
 export { isTokenShaped };
@@ -133,6 +134,8 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     PUBLIC_ADDRESS_STEP,
     ADDRESS_STEP,
     ADDRESS_URL_STEP,
+    // Asked no more since PANT-3459; an answers file that still gives it keeps working.
+    MODELS_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
