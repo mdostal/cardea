@@ -262,3 +262,10 @@ export async function listContactLevels(
     contacts: rows,
   };
 }
+
+/** The level the operator gave one contact, or null; null too when install contact storage is absent. */
+export async function contactLevelOf(store: ReceptionistStore, contactId: string): Promise<string | null> {
+  if (!store.installMemory || !store.contactSalt) return null;
+  const { db, receptionistId } = contactStore(store);
+  return (await readLevel(db, receptionistId, contactId))?.level ?? null;
+}
