@@ -1056,6 +1056,9 @@ export type MeetingCompanionReplyResult =
     }
   | Refused;
 
+/** The operator's yes to a room line waiting in a meeting (s18-speak-up), or why it was not taken. */
+export type MeetingCompanionRoomLineResult = { ok: true; id: string; lineId: string } | Refused;
+
 /** The operator's answer to an intro waiting in a meeting (PANT-2766). */
 export type IntroAnswer = 'approve' | 'decline';
 
