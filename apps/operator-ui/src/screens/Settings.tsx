@@ -4,7 +4,8 @@
 // and the note that it takes effect only after approval at a terminal: changing it answers 202, the
 // screen shows the pending approval, and the value shown stays the one in force. "Reconfigure" opens
 // the wizard for one capability; adapters change there, never by name here. How it books comes first, in
-// plain words ("Ask me first" or "Book it straight away", PANT-3416).
+// plain words ("Ask me first" or "Book it straight away", PANT-3416), then who takes a booking and how far
+// Cardea assigns on its own (PANT-3506): saving the policy or raising a level is approved in the page.
 //
 // A protected meeting setting is stricter: it is shown with the command that changes it and has no
 // control at all (j3-meetings-ui), since it decides what an outsider's invitation can do. Where the internal
@@ -29,6 +30,7 @@ import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
+import { WhoTakesABooking } from '../value/BookingPolicy';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
 import { Wizard } from '../wizard/Wizard';
 import { Answering } from './Answering';
@@ -223,6 +225,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     <>
       <Answering settings={settings.settings} set={setOne} changed={reload} />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
+      <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
       <ConnectionList adapters={settings.adapters} />
       {/* Dozens of controls by technical name: drawn only once someone opens it (PANT-3425). */}
       <details className="every-setting" onToggle={(event) => setEvery(event.currentTarget.open)}>

@@ -164,6 +164,16 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'value.suggestion.confirm': 'run',
   'value.suggestion.change': 'run',
   'value.suggestion.drop': 'run',
+  // "Who takes a booking" on the Settings screen (PANT-3506, D117): the policy is read, and saving it only asks; a
+  // signed-in person approves the pending value.policy.apply in the page (D110). A session holds no `admin`, so
+  // `value.policy.propose` is asked as that same approval (`BROWSER_ASKS_AS`), checked against the base first.
+  'value.policy.get': 'run',
+  'value.policy.propose': 'request',
+  'value.policy.apply': 'request',
+  // How far Cardea assigns on its own, per request kind, on the same screen. Lowering runs after its confirmation;
+  // a raise over the level in force waits for Approve (`approvalRequiredWhen`), and Cardea never raises itself.
+  'value.autonomy.show': 'run',
+  'value.autonomy.set': 'run',
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',
@@ -223,6 +233,14 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'assistants.compare': 'run',
 };
 
+/**
+ * An operation whose only effect is to store a pending approval of another: from a browser it is asked as that
+ * approval, with the same input, which is what the operation would store (PANT-3506).
+ */
+export const BROWSER_ASKS_AS: Readonly<Record<string, string>> = {
+  'value.policy.propose': 'value.policy.apply',
+};
+
 /** True when a browser session with `scopes` may send `op` at all. */
 export function browserMayCall(op: AnyOperation, scopes: readonly string[]): boolean {
   if (!Object.hasOwn(BROWSER_OPERATIONS, op.name)) return false;
@@ -233,7 +251,9 @@ export function browserMayCall(op: AnyOperation, scopes: readonly string[]): boo
 }
 
 function asksForApproval(op: AnyOperation): boolean {
-  return op.class === 'approval_required' || op.approvalRequiredWhen !== undefined;
+  return (
+    op.class === 'approval_required' || op.approvalRequiredWhen !== undefined || Object.hasOwn(BROWSER_ASKS_AS, op.name)
+  );
 }
 
 /**

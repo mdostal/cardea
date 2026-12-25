@@ -17,6 +17,11 @@ import { SLUG } from '../../../receptionist/test/support/fake-providers.ts';
  * browser it only stores a pending approval, which the second test proves.
  */
 const ASKED_ONLY = 'meetings.joiners.add';
+/**
+ * Listed although no screen calls it: "Who takes a booking" saves with `value.policy.propose`, which from a browser
+ * stores this one as the pending approval (PANT-3506). Asked for directly, it only waits too.
+ */
+const ASKED_AS = 'value.policy.apply';
 
 const SOURCES = import.meta.glob<string>('../../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
 
@@ -27,7 +32,8 @@ describe('what a signed-in browser may call', () => {
       for (const match of source.matchAll(/\.call\(\s*'([a-z_.]+)'/g)) called.add(match[1] ?? '');
     }
     expect(called.has(ASKED_ONLY)).toBe(false);
-    expect([...called, ASKED_ONLY].sort()).toEqual(Object.keys(BROWSER_OPERATIONS).sort());
+    expect(called.has(ASKED_AS)).toBe(false);
+    expect([...called, ASKED_ONLY, ASKED_AS].sort()).toEqual(Object.keys(BROWSER_OPERATIONS).sort());
   });
 
   it('only asks for a character for an assistant (PANT-3380)', () => {

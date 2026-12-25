@@ -808,6 +808,41 @@ export type ValueBand = 'operator' | 'together' | 'assistant';
 /** What a value policy decides for an item; `decline_hold` is the scam hold. */
 export type ValueOutcome = ValueBand | 'decline_hold';
 export type SuggestionState = 'pending' | 'auto' | 'confirmed' | 'changed' | 'dropped' | 'superseded';
+/** A request kind a value policy weighs; `unknown` is the kind of a request it could not tell. */
+export type RequestKind = 'buy' | 'hire' | 'partner' | 'advice' | 'pitch_to_us' | 'other';
+/** How far Cardea assigns on its own for one request kind (s21-autonomy-ladder, PANT-3405). */
+export type AutonomyLevel = 'suggest' | 'assistant_calls' | 'assign_and_tell';
+export type AutonomyKind = '*' | RequestKind | 'unknown';
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export interface PolicyPair {
+  role: string;
+  assistant?: string;
+}
+/** This install's value policy as `value.policy.get` prints it and `value.policy.propose` takes it (D117). */
+export interface ValuePolicy {
+  bands: { from: number; outcome: ValueBand }[];
+  rules: {
+    id: string;
+    when: { event_type?: string; source?: 'booking' | 'mail' | 'linkedin'; kind?: RequestKind };
+    outcome?: ValueBand;
+    operator_from?: number;
+  }[];
+  assign: { together?: PolicyPair; assistant?: PolicyPair };
+  limits: {
+    zone: string;
+    per_day: number | null;
+    per_week: number | null;
+    blocks: { days: Weekday[]; from: string; to: string }[];
+  };
+  weights: Partial<Record<string, number>>;
+  kind_weights: Partial<Record<RequestKind, number>>;
+  confirm: 'operator_calls' | 'every';
+}
+export interface ValuePolicyChange {
+  status: 'pending' | 'applied';
+  revision: number;
+  pending_approval: { id: string; summary: string; expires_at: string } | null;
+}
 export interface ValuePair {
   role: string;
   assistant: string;
@@ -1575,6 +1610,37 @@ export interface Operations {
       } | null;
       note: string | null;
     };
+  };
+  // Who takes a booking and how far Cardea assigns alone (PANT-3506): saving the policy and raising a level only
+  // ask, and a signed-in person approves them in the page; lowering a level takes effect after its confirmation.
+  'value.policy.get': {
+    input: Record<string, never>;
+    output: {
+      revision: number;
+      policy: ValuePolicy;
+      approved_at: string | null;
+      pending: { id: string; summary: string; expires_at: string }[];
+      points: {
+        facts: { fact: string; note: string; points: number; shipped: number }[];
+        kinds: { kind: RequestKind; points: number; shipped: number }[];
+      };
+    };
+  };
+  'value.policy.propose': { input: { base_revision: number; policy: ValuePolicy }; output: ValuePolicyChange };
+  // No `value.policy.apply`: a browser saves with `value.policy.propose`, stored as that pending approval (PANT-3506).
+  'value.autonomy.show': {
+    input: { slug: string };
+    output: {
+      base: AutonomyLevel;
+      kinds: { kind: Exclude<AutonomyKind, '*'>; level: AutonomyLevel; set_here: boolean }[];
+      levels: { level: AutonomyLevel; what: string }[];
+      raises: { kind: AutonomyKind; from: AutonomyLevel; to: AutonomyLevel; confirmed: number; next: string }[];
+      raise_after: number;
+    };
+  };
+  'value.autonomy.set': {
+    input: { slug: string; kind: AutonomyKind; level: AutonomyLevel };
+    output: { kind: AutonomyKind; from: AutonomyLevel; to: AutonomyLevel; changed: boolean; next: string };
   };
   'booking.list': {
     input: { slug: string; limit?: number };
