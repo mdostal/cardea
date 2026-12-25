@@ -24,6 +24,8 @@ import {
   type MeetingStateEvent,
   MeetingStateEventSchema,
   type NewConversationEvent,
+  type ScreenNoteEvent,
+  ScreenNoteEventSchema,
   type NewMeetingStateEvent,
   type SessionRef,
   type ValueRatedEvent,
@@ -84,6 +86,12 @@ export interface ConversationEventBus {
    */
   publishPeople(event: Omit<MeetingPeopleEvent, 'seq' | 'at'>): void;
   subscribePeople(filter: { scopeId: string }, fn: (event: MeetingPeopleEvent) => unknown): () => void;
+  /**
+   * The operator's own notes on the call screen (s24-own-notes): to the operator's stream only, never to
+   * `subscribe` or `subscribeAll`. Throws only on an invalid event.
+   */
+  publishScreen(event: Omit<ScreenNoteEvent, 'seq' | 'at'>): void;
+  subscribeScreen(filter: { scopeId: string }, fn: (event: ScreenNoteEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
 
@@ -282,6 +290,28 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(`people:${scopeId}`, listener);
       return () => {
         emitter.off(`people:${scopeId}`, listener);
+      };
+    },
+    publishScreen(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = ScreenNoteEventSchema.safeParse({
+        ...input,
+        seq,
+        at: new Date(opts.clock.now()).toISOString(),
+      });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid screen.note event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`screen:${input.scopeId}`, parsed.data);
+    },
+    subscribeScreen({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`screen:${scopeId}`, listener);
+      return () => {
+        emitter.off(`screen:${scopeId}`, listener);
       };
     },
     publishMeeting(input) {
