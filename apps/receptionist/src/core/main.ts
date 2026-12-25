@@ -791,8 +791,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorReply: (slug, message) =>
             slackOperatorReplies({
               secrets: secretsBackend,
-              reply: (to, text) =>
-                meetings.companionReply(to as Slug, { text }, { actor: 'operator', via: 'api', client: 'slack' }),
+              async reply(to, text) {
+                const by = { actor: 'operator', via: 'api', client: 'slack' } as const;
+                const result = await meetings.companionReply(to as Slug, { text }, by);
+                return result.ok ? result.message : result.reason;
+              },
+              // A short fixed confirmation in the verified DM (s18-speak-up), never the reply's words.
+              confirm: (to, text) => noteDelivery?.tell(to, text) ?? Promise.resolve(false),
               ignored: (to, reason) => meetings.companionIgnored(to as Slug, reason),
             })(slug, message),
           warn: warnFor,
