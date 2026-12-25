@@ -1,5 +1,43 @@
-# Face comparison (PANT-3432)
+# Which face to use (PANT-3432)
 
-Replay the same three recorded turns in the built Talk page and the meeting camera on an intercepted meeting page. Compare picture, layered PNG and a rigged test head. Keep the service local and make no paid calls.
+Keep the picture as the default on phones and shared meeting hosts. Use 2D for a talking character on the Talk page or the camera. Reserve 3D for a device that has passed a replay with its actual model. On this CPU-only host it cost substantially more CPU without improving camera cadence.
 
-Accept a moving result only with evidence of its renderer, mouth movement and no fallback. Separate client and server costs. Record CPU, memory, cadence, audio onset to mouth, payload and startup, then estimate meeting density and state the character cost basis. Label emulation and test assets. A camera without conferencing overhead gives a planning bound only.
+## Reproduce
+
+From the repository root on Linux with Node 24.15 or newer and four available logical CPUs numbered 0–3, run
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npx playwright-core install chromium
+taskset -c 0-3 node --import tsx scripts/research/face-comparison.mjs > faces.md
+```
+
+The script writes Markdown to stdout and individual onset delays, frame counts and fallback counts to stderr. One run on a shared Ryzen 9 5950X host with Chromium 160 headless, GPU disabled and software WebGL. **All characters are test assets** from Doorway, generated PNG layers and the same small VRM bust on both surfaces. Pixel 5 is Playwright mobile emulation on this CPU. Physical phone thermals, battery and GPU performance remain unmeasured.
+
+| Test profile | Test face | CPU cores | RSS MiB | fps | Mouth ms | Bytes | Start ms | Est. cameras | Pair | Art cash |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Talk | picture | 0.067 | 515 | still | — | 4190 | 184 | — | — | $0 |
+| Talk | 2d | 0.457 | 523 | 60.1 | 85 (3/3) | 21852 | 249 | — | — | $0 |
+| Talk | 3d | 1.605 | 621 | 59.7 | 91 (3/3) | 815930 | 346 | — | — | $0 |
+| Pixel 5 emulated | picture | 0.072 | 494 | still | — | 4190 | 142 | — | — | $0 |
+| Pixel 5 emulated | 2d | 0.390 | 508 | 60.1 | 106 (3/3) | 21852 | 265 | — | — | $0 |
+| Pixel 5 emulated | 3d | 3.328 | 644 | 56.5 | 113 (3/3) | 814607 | 336 | — | — | $0 |
+| Camera | picture | 0.126 | 458 | 14.9 | — | 3221 | 91 | 13 | 2/2 | $0 |
+| Camera | 2d | 0.206 | 461 | 14.9 | 124 (3/3) | 15583 | 119 | 13 | 2/2 | $0 |
+| Camera | 3d | 0.911 | 575 | 14.9 | 129 (3/3) | 26171 | 153 | 3 | 2/2 | $0 |
+
+## Reading the numbers
+
+- The recorded turns are the three spoken questions in `scripts/live/questions`, replayed in order as assistant speech with half-second gaps. This is a fixed speech workload without a live model or caller. Talk signs into the built UI on a local test service and streams 16 kHz PCM. The meeting runs the production camera and WAV player at 24 kHz on a locally intercepted page. No Google call is placed.
+- CPU is Chromium process CPU seconds per elapsed second during replay. RSS is the larger sum of Linux resident memory at the start and end, including shared pages counted per process. Each solo row starts a fresh browser. Service, carrier and model costs are excluded.
+- Talk fps counts animation ticks with a visible face. The picture has no animation loop. Camera fps counts video frames on the receiving tile at 1280×720 with a target of 15. Start measures from the Talk click to a visible image or drawn canvas, or from meeting navigation to video playback and a moving draw when applicable. It excludes launching Chromium and pairing.
+- Mouth shows the median signed delay from the first scheduled sample above 1.5% amplitude to mouth opening, with detections out of three. Negative means the mouth led the sound. Talk observes the mouth layer or red VRM mouth pixels. The camera observes layer selection or a successful draw with the bust’s only mouth morph (`aa`) above 1%. These probes add overhead and exclude speaker, display and network delay. A missing vowel can delay this single-shape bust. A still has no mouth measurement.
+- Bytes count decoded image, model and lazy face renderer script responses through Talk playback, including repeat loads. Camera bytes count the serialized character configuration including base64 data and packed model, transferred locally. Neither includes the common app or video traffic.
+- Pair checks two concurrent camera pages in one browser. Both must sustain at least 14 fps with no recorded fallback and show mouth movement for animated faces. Estimated cameras per 4-core, 8 GiB host use separate browsers and 25% reserve, rounded down from `0.75 × min(4 / CPU, 8192 / RSS)`. A dash means inapplicable or below target. This projects the camera component alone. Measure sustained full calls with encoding, transport and speech services before setting a host limit.
+
+## Inputs for the wrapper
+
+One hour of 2D camera time added 0.080 core-hours and 3 MiB over picture in this sample. 3D added 0.785 core-hours and 117 MiB. For usage-based infrastructure, multiply incremental core-hours and GiB-hours by the host rates. For a dedicated machine divide hourly host cost by verified concurrent calls at expected occupancy. Use one method to avoid counting compute twice. Talk rendering runs on the client. Budget about 0.79 MB extra per cold desktop 3D load over 2D before compression.
+
+Art cash is the incremental purchase cost of generating these fixtures locally with existing code. It excludes engineering time. No maker quote or real character was supplied. Add the maker fee and rigging and QA hours at the applicable rates, divided by expected lifetime use, before pricing a production character. Repeat with commissioned assets and a physical phone before committing to capacity or price.
