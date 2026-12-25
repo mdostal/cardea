@@ -76,6 +76,27 @@ export function parseReply(text: string): ParsedReply {
   return { refused: 'not_understood' };
 }
 
+/** One reply as an operation sends it: a ready word, a topic to ask about, or a line to say. */
+export type CompanionReplyInput =
+  | { reply: 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' }
+  | { reply: 'ask_about'; topic: string }
+  | { reply: 'say'; line: string };
+
+const READY_WORDS = {
+  stay_quiet: 'stay quiet',
+  more: 'more',
+  less: 'less',
+  useful: 'useful',
+  not_useful: 'not useful',
+} as const;
+
+/** The words of a reply an operation sends, read again by `parseReply` like any typed one. */
+export function replyText(input: CompanionReplyInput): string {
+  if (input.reply === 'ask_about') return `ask about ${input.topic}`;
+  if (input.reply === 'say') return `say: ${input.line}`;
+  return READY_WORDS[input.reply];
+}
+
 /** Whether `text` reads as a reply at all: a guest's "stay quiet" in the chat is recorded as ignored, never obeyed. */
 export const looksLikeReply = (text: string): boolean => {
   const parsed = parseReply(text);
@@ -227,7 +248,7 @@ export function createCompanionReplies(cfg: CompanionRepliesConfig): CompanionRe
       const parsed = parseReply(text);
       if ('refused' in parsed) return refuse('refused', parsed.refused, parsed.reply);
       const { reply } = parsed;
-      switch (reply) {
+      switch (parsed.reply) {
         case 'stay_quiet':
           quiet = true;
           asks.length = 0;
@@ -243,9 +264,9 @@ export function createCompanionReplies(cfg: CompanionRepliesConfig): CompanionRe
           break;
       }
       if (quiet) return refuse('refused', 'quiet', reply);
-      if (reply === 'more' || reply === 'less') {
-        const limits = move(reply === 'more' ? 1 : -1);
-        return applied(reply, limits === undefined ? {} : { limits }, MESSAGES[reply]);
+      if (parsed.reply === 'more' || parsed.reply === 'less') {
+        const limits = move(parsed.reply === 'more' ? 1 : -1);
+        return applied(reply, limits === undefined ? {} : { limits }, MESSAGES[parsed.reply]);
       }
       if (parsed.reply === 'ask_about') {
         if (outside !== undefined) {
@@ -256,6 +277,7 @@ export function createCompanionReplies(cfg: CompanionRepliesConfig): CompanionRe
         if (asks.length > REPLY_ASKS_HELD) asks.splice(0, asks.length - REPLY_ASKS_HELD);
         return applied(reply, { held: true }, MESSAGES.ask_held);
       }
+      if (parsed.reply !== 'say') return refuse('refused', 'not_understood', reply);
       const checked = checkOperatorLine(parsed.line, cfg.secrets?.() ?? []);
       if (!checked.ok) {
         return refuse('refused', 'line_refused', reply, `Not said: ${OPERATOR_LINE_REFUSALS[checked.refusal]}`);

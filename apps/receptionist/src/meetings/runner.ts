@@ -59,6 +59,7 @@ import {
   roomPictureAskLine,
 } from './behaviour/lines.js';
 import { moderator, type RoomResult, type Tool, type ToolRequest, type ToolResult, tools } from './call-tools.js';
+import { looksLikeReply } from './companion/replies.js';
 import {
   type CompanionSit,
   companionAsk,
@@ -66,7 +67,6 @@ import {
   LATE_ARRIVAL_GAP_MS,
   quietMedia,
 } from './companion/sit-in.js';
-import { looksLikeReply } from './companion/replies.js';
 import { type MeetingSource, meetingContact } from './contact.js';
 import { createHearingMonitor, type HearingChange } from './hearing.js';
 import type { MeetingStorePort, StoredMeetingRunState } from './store-port.js';

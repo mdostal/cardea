@@ -135,6 +135,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The internal assistant sitting in (s18-sit-in): the switch on a meeting card. Its settings stay at the terminal.
   'meetings.companion': 'run',
   'meetings.companion.status': 'run',
+  // The operator's private replies in the live view (s18-operator-replies): its own words, so they run.
+  'meetings.companion.reply': 'run',
+  'meetings.companion.reply.ask': 'run',
+  'meetings.companion.reply.say': 'run',
   // Booking requests beside held meetings on the Meetings screen.
   'booking.list': 'run',
   'booking.approve': 'run',
