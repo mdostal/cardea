@@ -28,7 +28,12 @@ beforeAll(async () => {
   if (!loggerOptions()) initializeLogger({ pretty: false, level: 'silent' });
   server = createServer(async (request, response) => {
     const body = await read(request);
-    seen.push({ method: request.method ?? '', path: request.url ?? '', authorization: request.headers.authorization, body });
+    seen.push({
+      method: request.method ?? '',
+      path: request.url ?? '',
+      authorization: request.headers.authorization,
+      body,
+    });
     if (request.url === '/v1/audio/transcriptions') {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ text: 'I would like to book a call' }));

@@ -63,7 +63,7 @@ describe('point 2: the address follows the local model rules', () => {
       const speech = issue(LiveKitSettingsSchema, { ...LOCAL, speechServer: { baseUrl } });
       expect(llm).toHaveLength(1);
       expect(speech).toEqual(llm);
-      expect(SPEECH_SERVER_STEP.check?.({ ...answersFor(baseUrl) })).toBe(baseUrlProblem(baseUrl));
+      expect(SPEECH_SERVER_STEP.check?.(answersFor(baseUrl))).toBe(baseUrlProblem(baseUrl));
     },
   );
 
@@ -85,7 +85,7 @@ describe('point 2: the address follows the local model rules', () => {
   });
 });
 
-function answersFor(baseUrl: string): Record<string, unknown> {
+function answersFor(baseUrl: string): Record<string, string> {
   return { stt_provider: 'openai-compatible', baseUrl, stt_model: 's', tts_model: 't', tts_voice_name: 'v' };
 }
 
