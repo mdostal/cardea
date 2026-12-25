@@ -42,8 +42,7 @@ export const TALK_BY_TYPING = 'Talk by typing';
 export const VOICE_HEARD_BY = {
   google: 'By voice, what you say goes to Google to be written down.',
   openai: 'By voice, what you say goes to OpenAI to be written down.',
-  own_server:
-    'By voice, what you say goes to your own speech server to be written down. The audio stays on your own computer or server.',
+  own_server: 'By voice, what you say goes to your own speech server to be written down.',
 } as const;
 export const VOICE_ADAPTER = 'voice_runtime.livekit';
 export const VOICE_LISTENING = 'Speak when you are ready. Speak over the receptionist to interrupt it.';

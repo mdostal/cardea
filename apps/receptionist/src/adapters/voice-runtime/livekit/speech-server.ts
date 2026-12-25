@@ -1,6 +1,7 @@
 // The local speech server (PANT-3460): a server on your own computer, or one you run, that speaks the
 // OpenAI audio calls (`/v1/audio/transcriptions`, `/v1/audio/speech`). Cardea never falls back to a
 // company when it cannot be reached: doctor, start and the Talk page say so and the voice stays off.
+import { isPrivateOrLoopbackHost } from '../../calendar/ics-feed/url-guard.js';
 
 /** The provider id of a speech server that speaks the OpenAI audio API. */
 export const LOCAL_SPEECH = 'openai-compatible';
@@ -23,6 +24,18 @@ export function speechHost(baseUrl: string): string {
     return new URL(baseUrl).host;
   } catch {
     return 'the address in the settings';
+  }
+}
+
+/**
+ * Whether an address is certainly on the operator's own computer or network: loopback or a private address. A
+ * public name or address may be the operator's own server or a company's, so nothing is promised about it.
+ */
+export function onOwnNetwork(baseUrl: string): boolean {
+  try {
+    return isPrivateOrLoopbackHost(new URL(baseUrl.trim()).hostname);
+  } catch {
+    return false;
   }
 }
 
