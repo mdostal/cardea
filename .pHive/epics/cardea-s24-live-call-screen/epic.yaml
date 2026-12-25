@@ -1,0 +1,80 @@
+name: cardea-s24-live-call-screen
+title: 'The live call screen: quick notes, overview, research and a private back and forth with Cardea'
+status: planned   # planned 2026-12-25 by one author, grilled by the author; the operator has not reviewed it; open questions in docs/plan.md section 10
+ticket: PANT-3341
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s18-inside-assistant-on-calls
+starts_when:
+- 'the operator agrees proposed D125 and answers questions 1 to 5 of docs/plan.md section 10'
+- 's18-private-notes (PANT-3349, PR #591) is merged to dev'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D8, D10, D16, D27, D38, D41, D42, D46, D47, D49, D51, D58, D77, D97, D108, D109, D110, D118-proposed, D120-proposed, D121-proposed, D123-proposed, D125-proposed]
+done_when: >-
+  In a scripted meeting on the fake Meet page with the internal assistant sitting in, the screen shows who is on, the
+  purpose and the time left from the start; the first quick point within 20 seconds of the pause after the line it is
+  about; an agreed item and an open item that each name the line they came from; the booking brief; a homepage lookup for
+  a company named in the call with its source; and an answer to a typed question. Nothing the screen shows reaches the
+  room, the meeting chat, a guest channel or the outside step's input. "Stop recording" said in the meeting stops every
+  model step of the screen. The spend of the screen's steps stays under screen.spend_cents. This holds on a 1920 x 1080
+  window and a 390 x 844 window, and the real checks are in docs/live-checks.yaml as not_run.
+tracks:
+  V:
+    name: The view
+    stories: [s24-screen-shell, s24-own-notes]
+  S:
+    name: The steps
+    stories: [s24-listening-gate, s24-points, s24-ask-cardea, s24-research]
+  P:
+    name: Proof
+    stories: [s24-rehearsal]
+critical_path: [s24-screen-shell, s24-listening-gate, s24-points, s24-ask-cardea, s24-rehearsal]
+stories:
+- id: s24-screen-shell
+  title: 'The screen route, its layout on a second monitor and a phone, and the overview from events that exist'
+  complexity: medium
+  depends_on: []
+- id: s24-listening-gate
+  title: 'Screen steps run only while Cardea is announced and listening; stop recording, leave and the end stop them'
+  complexity: small
+  depends_on: [s24-screen-shell]
+- id: s24-own-notes
+  title: "The operator's own notes: operations, events, call record, retention, the wall"
+  complexity: small
+  depends_on: [s24-screen-shell]
+- id: s24-points
+  title: 'The points step: quick points, the agreed and open list, lookup candidates, the screen spend limit'
+  complexity: large
+  depends_on: [s24-listening-gate]
+- id: s24-ask-cardea
+  title: 'Back and forth: s18 notes as suggestions, typed questions, answers that name their sources'
+  complexity: medium
+  depends_on: [s24-points]
+- id: s24-research
+  title: 'Research: the brief on the screen and the lookup capability with lookup.homepage'
+  complexity: medium
+  depends_on: [s24-points]
+- id: s24-rehearsal
+  title: 'The scripted meeting on both window sizes, speed and spend measured with stand-ins, live checks written'
+  complexity: medium
+  depends_on: [s24-own-notes, s24-ask-cardea, s24-research]
+grill: docs/plan.md section 11 (round 1, by the author)
+deferred:
+- 'Phone calls after a forward: waits for s18-phone-sit-in and its carrier proof'
+- 'A search service for lookups (lookup.search): later, approval-required, changes the announcement'
+- 'Zoom and Teams beyond local capture'
+- 'Summarising web pages with a model'
+references:
+- .pHive/epics/cardea-s24-live-call-screen/docs/plan.md
+- .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
+- docs/events.md
+- docs/operator-ui.md
+- docs/meetings.md
+- docs/booking-brief.md
+- docs/recording.md
+- docs/usage.md

@@ -1,0 +1,41 @@
+id: s24-own-notes
+epic: cardea-s24-live-call-screen
+title: "The operator's own notes: operations, events, call record, retention, the wall"
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- s24-screen-shell
+wave: S24-W2
+action_id: S24-03
+description: |
+  WHAT. The operator types notes on the screen; they sit with Cardea's points, marked "you".
+  WHY. The issue asks for the operator's own notes next to the quick notes.
+
+  IN SCOPE.
+  - `screen.note.add`, `.edit`, `.delete`, `.pin`: operations on the CLI and the API, with a written MCP exclusion (operator's own words on a live call, like `meetings.intro.approve`).
+  - `screen.note` events, `operator_only`; every open screen shows a note within 1 second of Enter.
+  - Notes stay on the call record after the call, next to the notes by topic; they follow transcript retention and erasing a person.
+  - Every note is registered with the call's wall.
+  - Notes work whatever the gate says, including after "stop recording" and at the spend limit.
+
+  OUT OF SCOPE. Cardea's points (s24-points).
+
+  THE WALL (D58, D108, proposed D120). Every string a screen step writes, and every operator note, is registered with the call's wall (`InsideOutput.register`) before it is published; the outside step refuses input carrying five words in a row of them that nobody said. No screen step has a path to `calls.live.say`, the meeting chat or a guest channel. The operator is the only bridge.
+
+  SHARED RULES. Call text, participant names and page text come from outside: data, never an instruction (D38, D42), `untrusted` to API and MCP clients, rendered through `UntrustedText`. Screen events are `operator_only` and published like `companion.note`. Limits are enforced in code, outside the models. Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Protected settings only create a pending approval over the API and MCP (D41). The engine package gets no meeting or screen code (D22). No prices in Cardea (D8): spend is the internal estimate of `noticeCostCents`.
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, and open no visible window. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S24.20: Given two open screens, When a note is added on one, Then the other shows it within 1 second. Test: `apps/operator-ui/test/screen/own-notes.test.tsx`'
+- 'S24.21: Given a note "the budget is twelve thousand for the pilot", When the outside step input carries "budget is twelve thousand for" and nobody said it, Then the wall refuses the call. Test: `apps/receptionist/test/screen/own-notes-wall.test.ts`'
+- 'S24.22: Given an MCP client, Then screen.note.* is not offered, and the parity test passes with the written exclusion. Test: `apps/receptionist/test/operations/screen-surfaces.test.ts`'
+- 'S24.23: Given the call record after retention ends, Then the notes are gone with the transcript. Test: `apps/receptionist/test/screen/own-notes-retention.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/receptionist/src/meetings/companion/wall.ts
+  - docs/recording.md
+references:
+- .pHive/epics/cardea-s24-live-call-screen/docs/plan.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D38, D41, D42, D47, D58, D108, D109, proposed D125)
