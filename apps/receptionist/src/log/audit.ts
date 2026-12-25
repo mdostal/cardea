@@ -203,6 +203,18 @@ export const MEETING_ACTIONS = [
   'companion_sit_in',
   /** The outside step was handed inside text and refused before the model (s18-room-writer, proposed D120). */
   'companion_wall_refused',
+  // The operator's private replies to the internal assistant (s18-operator-replies): the reply, never its text.
+  'companion_reply_stay_quiet',
+  'companion_reply_more',
+  'companion_reply_less',
+  'companion_reply_useful',
+  'companion_reply_not_useful',
+  'companion_reply_ask_about',
+  'companion_reply_say',
+  /** A reply that asked for what a reply never changes, came after "stay quiet", or could not be said. */
+  'companion_reply_refused',
+  /** A reply-like message from anybody but the verified operator, from a channel, or from the meeting chat. */
+  'companion_reply_ignored',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
