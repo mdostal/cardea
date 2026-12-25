@@ -102,6 +102,24 @@ describe('S18.10: the inside step finds what was missed', () => {
   });
 });
 
+describe('a long meeting', () => {
+  it('never reuses a line ref, so a note late in the call quotes the line it names', async () => {
+    let latest = '';
+    const model = fakeModel((req) => {
+      latest = [...contextText(req).matchAll(/^\[(t\d+)\] /gm)].at(-1)?.[1] ?? '';
+      const last = contextText(req).includes('Harbour lease renewal');
+      return { notes: last ? [{ kind: 'question', text: 'Ask who signs before summer.', sources: [latest] }] : [] };
+    });
+    const rig = insideRig({ model, sources: { brief: BRIEF, agenda: AGENDA, knowledge: [] } });
+    for (let i = 1; i <= 260; i++) rig.step.hear({ text: `Item ${i} is fine.` });
+    await rig.say('Harbour lease renewal comes up next.');
+    expect(latest).toBe('t261');
+    expect(rig.step.notes[0]?.sources).toEqual([
+      { kind: 'transcript', ref: 't261', text: 'Harbour lease renewal comes up next.' },
+    ]);
+  });
+});
+
 describe('the inside step while sitting in (s18-notice)', () => {
   it('hears each spoken line, never a chat line or "stop recording", and stops when listening stops', async () => {
     const joiner = scriptedJoiner({ media: 'text' });

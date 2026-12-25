@@ -296,16 +296,30 @@ export function roomLine(text: string): string {
   return one.length <= ROOM_LINE_MAX_CHARS ? one : '';
 }
 
-function reasonNotice(reason: RoomReason): ContentPart {
+/**
+ * One reason as context parts. Words somebody said in the call stay `party` text and an outside fact stays `memory`:
+ * a `system_notice` is the engine's own words and holds nothing a guest stated (the engine's contract, D38).
+ */
+function reasonParts(reason: RoomReason): ContentPart[] {
+  const quote = (origin: 'party' | 'memory', text: string): ContentPart => ({ type: 'text', text, origin });
   switch (reason.kind) {
     case 'promise':
-      return systemNotice(`Left open: somebody said the meeting would come back to "${reason.topic}", and it has not.`);
+      return [
+        systemNotice('Left open: the meeting said it would come back to the topic in the next part, and it has not.'),
+        quote('party', reason.topic),
+      ];
     case 'question':
-      return systemNotice(`Left open: this question was asked and not answered: "${reason.question}"`);
+      return [
+        systemNotice('Left open: the question in the next part was asked and not answered.'),
+        quote('party', reason.question),
+      ];
     case 'fact':
-      return systemNotice(`Public information that bears on the meeting: "${reason.fact.title}: ${reason.fact.body}"`);
+      return [
+        systemNotice('The next part is public information that bears on the meeting.'),
+        quote('memory', `${reason.fact.title}: ${reason.fact.body}`),
+      ];
     case 'ask':
-      return systemNotice(`The host asks you to bring this up, in your own words: "${reason.ask}"`);
+      return [systemNotice(`The host asks you to bring this up, in your own words: "${reason.ask}"`)];
   }
 }
 
@@ -388,7 +402,7 @@ export function createOutsideStep(deps: OutsideStepDeps): OutsideStep {
               origin: 'party',
             }),
           ),
-          ...reasons.map(reasonNotice),
+          ...reasons.flatMap(reasonParts),
         ]),
         history,
         schema: OutsideAnswerSchema,

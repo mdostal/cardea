@@ -404,3 +404,6 @@ tickets:
   PANT-3462:
     kind: plan
     why: "Planned improve for others, an opt-in that shares general lessons from scored calls, checked in code and approved per share, in cardea-s23-improve-for-others and proposed D122."
+  PANT-3491:
+    kind: fix
+    why: "What a guest said reaches the outside step's model as party text, never inside a system notice, and a private note quotes the right line after 240 lines; proved by apps/receptionist/test/companion/wall.test.ts and apps/receptionist/test/companion/notice.test.ts."

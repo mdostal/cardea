@@ -47,11 +47,13 @@ export const parrot = () =>
 /** Words one line for each open matter it was told about, as a well-behaved model would. */
 export const tidyModel = () =>
   writingModel((context) =>
-    context.flatMap((p) => {
+    context.flatMap((p, i) => {
       if (p.origin !== 'system_notice' || p.type !== 'text') return [];
-      const quoted = /"([^"]+)"/.exec(p.text)?.[1] ?? '';
-      if (p.text.startsWith('Left open: somebody said')) return [`Before we finish, shall we come back to ${quoted}?`];
-      if (p.text.startsWith('Left open: this question')) return [`One question is still open: ${quoted}`];
+      const next = context[i + 1];
+      const quoted = next?.type === 'text' ? next.text : '';
+      if (p.text.startsWith('Left open: the meeting said'))
+        return [`Before we finish, shall we come back to ${quoted}?`];
+      if (p.text.startsWith('Left open: the question')) return [`One question is still open: ${quoted}`];
       return [];
     }),
   );

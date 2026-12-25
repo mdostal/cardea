@@ -68,7 +68,7 @@ export const NOTICE_RULES_TEXT = [
 
 const RULES: TrustedRules = createRulesProvider({ shipped: NOTICE_RULES_TEXT }).rules();
 
-const SOURCE_ID = /^(?:[bat][1-9][0-9]{0,3}|k:[A-Za-z0-9][A-Za-z0-9_.:/-]{0,100})$/;
+const SOURCE_ID = /^(?:[bat][1-9][0-9]{0,5}|k:[A-Za-z0-9][A-Za-z0-9_.:/-]{0,100})$/;
 
 export const NoticeAnswerSchema = z.strictObject({
   notes: z
@@ -202,6 +202,8 @@ export function createInsideStep(cfg: NoticeConfig): InsideStep {
     .filter((k) => k.text !== '' && SOURCE_ID.test(`k:${k.id}`))
     .slice(0, 30);
   const lines: { ref: string; text: string; words: Set<string> }[] = [];
+  /** Lines heard in the whole call. Refs count on from it: old lines are dropped, and a ref is never reused. */
+  let heardLines = 0;
   const notes: KeptNote[] = [];
   const noteWords: Set<string>[] = [];
   let spent = 0;
@@ -359,7 +361,8 @@ export function createInsideStep(cfg: NoticeConfig): InsideStep {
       if (stopped !== undefined) return;
       const text = oneLine(line.text).slice(0, 1000);
       if (text === '') return;
-      lines.push({ ref: `t${lines.length + 1}`, text, words: words(text) });
+      heardLines += 1;
+      lines.push({ ref: `t${heardLines}`, text, words: words(text) });
       if (lines.length > 4 * NOTICE_TRANSCRIPT_LINES) lines.splice(0, lines.length - 4 * NOTICE_TRANSCRIPT_LINES);
       heardSinceRun = true;
       if (pause !== undefined) cfg.timers.clearTimeout(pause);
