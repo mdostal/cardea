@@ -85,6 +85,9 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.companion.notes_per_call': 'meetings',
   'meetings.companion.note_gap_seconds': 'meetings',
   'meetings.companion.spend_cents': 'meetings',
+  'meetings.companion.room_lines_per_call': 'meetings',
+  'meetings.companion.room_line_gap_minutes': 'meetings',
+  'meetings.companion.room_pause_seconds': 'meetings',
   'meetings.companion.capture_feed': 'meetings',
   'meetings.companion.role_max_notes': 'meetings',
   'meetings.companion.role_gap_seconds': 'meetings',
@@ -177,3 +180,14 @@ export const isRepliesHoldOff = (key: string, value: string): boolean => {
  */
 export const isCoverOn = (key: string, value: string): boolean =>
   key === 'meetings.cover.mode' && value.trim().toLowerCase() === 'cover';
+
+/**
+ * Turning the room voice up (s18-speak-up, proposed D127): `ask` lets the assistant sitting in put lines to the
+ * operator for a yes, `auto` lets it speak within the limits with no yes. Every change of the key is approved at the
+ * terminal like the rest of the companion block; these are the two that say what they let it do.
+ */
+export const roomVoiceUp = (key: string, value: string): 'ask' | 'auto' | undefined => {
+  if (key !== 'meetings.companion.room_voice') return undefined;
+  const to = value.trim().toLowerCase();
+  return to === 'ask' || to === 'auto' ? to : undefined;
+};

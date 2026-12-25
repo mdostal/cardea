@@ -172,6 +172,9 @@ import {
   COMPANION_PRIVATE_NOTE,
   COMPANION_ROOM_VOICE,
   COMPANION_SIT_IN,
+  COMPANION_ROOM_LINE_GAP_MINUTES,
+  COMPANION_ROOM_LINES_PER_CALL,
+  COMPANION_ROOM_PAUSE_SECONDS,
   COMPANION_SPEND_CENTS,
   COVER_AFTER_MINUTES,
   COVER_MODES,
@@ -847,7 +850,13 @@ const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'priv
 
 /** One of the inside step's limits (s18-notice, proposed D121): a whole number in its range. */
 const companionNumber = (
-  key: 'notes_per_call' | 'note_gap_seconds' | 'spend_cents',
+  key:
+    | 'notes_per_call'
+    | 'note_gap_seconds'
+    | 'spend_cents'
+    | 'room_lines_per_call'
+    | 'room_line_gap_minutes'
+    | 'room_pause_seconds',
   range: { min: number; max: number },
 ): Settable<number> => ({
   allowed: `a whole number from ${range.min} to ${range.max}`,
@@ -1446,6 +1455,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.companion.notes_per_call': companionNumber('notes_per_call', COMPANION_NOTES_PER_CALL),
   'meetings.companion.note_gap_seconds': companionNumber('note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
   'meetings.companion.spend_cents': companionNumber('spend_cents', COMPANION_SPEND_CENTS),
+  'meetings.companion.room_lines_per_call': companionNumber('room_lines_per_call', COMPANION_ROOM_LINES_PER_CALL),
+  'meetings.companion.room_line_gap_minutes': companionNumber(
+    'room_line_gap_minutes',
+    COMPANION_ROOM_LINE_GAP_MINUTES,
+  ),
+  'meetings.companion.room_pause_seconds': companionNumber('room_pause_seconds', COMPANION_ROOM_PAUSE_SECONDS),
   'meetings.companion.capture_feed': {
     allowed: 'true or false',
     parse: (value) => (value === 'true' ? true : value === 'false' ? false : INVALID),
@@ -1882,6 +1897,9 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.companion.notes_per_call', value: meetings.companion.notes_per_call },
     { setting: 'meetings.companion.note_gap_seconds', value: meetings.companion.note_gap_seconds },
     { setting: 'meetings.companion.spend_cents', value: meetings.companion.spend_cents },
+    { setting: 'meetings.companion.room_lines_per_call', value: meetings.companion.room_lines_per_call },
+    { setting: 'meetings.companion.room_line_gap_minutes', value: meetings.companion.room_line_gap_minutes },
+    { setting: 'meetings.companion.room_pause_seconds', value: meetings.companion.room_pause_seconds },
     { setting: 'meetings.companion.capture_feed', value: meetings.companion.capture_feed },
     { setting: 'meetings.companion.role_max_notes', value: meetings.companion.role_max_notes ?? 'default' },
     {

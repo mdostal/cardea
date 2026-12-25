@@ -15,6 +15,7 @@ import {
   isRepliesHoldOff,
   type ProtectedBlock,
   protectedBlockOf,
+  roomVoiceUp,
 } from '../../settings/protected.js';
 import type { Slug } from '../../store/slug.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
@@ -254,7 +255,11 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
               ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
               : isCoverOn(key, value)
                 ? `Let the receptionist cover for you (${key} cover): when you are late to a meeting it may speak for you there, not only take notes. Receptionist: ${slug}.`
-                : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+                : roomVoiceUp(key, value) === 'ask'
+                  ? `Let the assistant sitting in put lines to you for a yes (${key} ask): a line you approve within a minute is said or posted to the meeting, in a pause and within the limits. Receptionist: ${slug}.`
+                  : roomVoiceUp(key, value) === 'auto'
+                    ? `Let the assistant sitting in speak to the meeting without asking you (${key} auto): within the limits, in a pause. Receptionist: ${slug}.`
+                    : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
     scriptable: ({ key, value }) =>
       protectedChange(key) === undefined &&
       !isRepliesHoldOff(key, value) &&
