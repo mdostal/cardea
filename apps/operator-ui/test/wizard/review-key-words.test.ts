@@ -11,7 +11,11 @@ import type { HomePath } from '../../../receptionist/src/home/resolve.ts';
 import { createOperationContext } from '../../../receptionist/src/operations/context.ts';
 import { operations } from '../../../receptionist/src/operations/index.ts';
 import type { OperationServices } from '../../../receptionist/src/operations/types.ts';
-import { BROWSER_MODEL_KEY_LINE, KEYS_SECTION_TITLE } from '../../../receptionist/src/wizard/steps/core.ts';
+import {
+  BROWSER_MODEL_KEY_LINE,
+  CONNECT_SECTION_TITLE,
+  KEYS_SECTION_TITLE,
+} from '../../../receptionist/src/wizard/steps/core.ts';
 import type { WizardNext } from '../../src/api/operations';
 
 const scratch: string[] = [];
@@ -71,7 +75,7 @@ const keysCard = (reply: WizardNext): string[] =>
   reply.review_sections?.find((card) => card.title === KEYS_SECTION_TITLE)?.lines ?? [];
 
 describe('the keys card of the browser review (PANT-3411)', () => {
-  it('says the next screen asks for the model key, and nothing about a terminal, when that is the only key', async () => {
+  it('says the next page has a box for the model key, and nothing about a terminal, when that is the only key', async () => {
     const reply = await review(MODEL_ONLY);
     const card = keysCard(reply).join('\n');
     expect(card).toContain('Keys still needed: 1.');
@@ -97,8 +101,8 @@ describe('the keys card of the browser review (PANT-3411)', () => {
       expect(text).toContain('Booking calendar');
       expect(text).toContain(BROWSER_MODEL_KEY_LINE);
     }
-    expect((await review(MODEL_ONLY)).review_sections?.find((card) => card.title === 'Phone')?.lines[0]).toContain(
-      'Phone line and messages',
-    );
+    // The phone left for later is one line of "Connect these next" (PANT-3458), with the row its button is on.
+    const connect = (await review(MODEL_ONLY)).review_sections?.find((card) => card.title === CONNECT_SECTION_TITLE);
+    expect(connect?.lines.find((line) => line.startsWith('Phone: '))).toContain('Phone line and messages');
   });
 });

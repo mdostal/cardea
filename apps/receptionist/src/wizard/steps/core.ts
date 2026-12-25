@@ -2,6 +2,8 @@
 // types as setup sees them. Identity and type ask; review, apply and verify have nothing to answer and are
 // carried out by the runner in that order once every other step is answered.
 import type { Answers } from '@cardea/conversation';
+import { BOOKING_CALENDLY_REQUIRED_SCOPES } from '../../adapters/booking/calendly/settings.js';
+import { CALENDLY_REQUIRED_SCOPES } from '../../adapters/calendar/calendly/settings.js';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
@@ -9,8 +11,6 @@ import { isCarrierKey } from '../../phone/carrier-keys.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
 import { monthlyCostLine } from '../costs.js';
-import { BOOKING_CALENDLY_REQUIRED_SCOPES } from '../../adapters/booking/calendly/settings.js';
-import { CALENDLY_REQUIRED_SCOPES } from '../../adapters/calendar/calendly/settings.js';
 import { optionWords, pickedOf } from '../options.js';
 import type { AnswerValue, CapabilityAsk, CoreWizardStep, PlanField, PlanStep, StackRow, TypePreset } from '../plan.js';
 import { suggestShortName } from '../short-name.js';
