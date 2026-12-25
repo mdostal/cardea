@@ -10,13 +10,12 @@ describe('an answer that the playbook holds too (PANT-3487)', () => {
     const playbook = `${HOURS.body} ${rest}`;
     const desk = { offers: [], examples: [], fillers: false, playbook };
     const a = await answering('guests', { ...baseConfig(), desk });
-    const asked = await a.ask([HOURS_QUESTION], [say(HOURS.body)]);
+    const asked = await a.ask([HOURS_QUESTION, 'Mm, thanks.'], [say(HOURS.body), say(HOURS.body)]);
     expect(asked.memory[0]).toHaveLength(1);
     expect(asked.replies[0]).toBe(HOURS.body);
     // No question about it: the entry was not given, so the sentence is only the playbook's.
-    const unasked = await a.ask(['Mm, thanks.'], [say(HOURS.body)]);
-    expect(unasked.memory[0]).toEqual([]);
-    expect(unasked.replies[0]).not.toContain('nine to five');
+    expect(asked.memory[1]).toEqual([]);
+    expect(asked.replies[1]).not.toContain('nine to five');
     const leak = await a.ask([HOURS_QUESTION], [say(rest)]);
     expect(leak.replies[0]).not.toContain('angry');
   });

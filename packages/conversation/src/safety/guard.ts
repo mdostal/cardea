@@ -33,12 +33,8 @@ export interface OutputGuardOptions {
   confidentialTexts: readonly string[];
   /** Session-local. The trusted retrieval hook adds entries before each model call. */
   judgement?: ReadonlySet<string>;
-  /**
-   * Session-local, the other way round: the public knowledge the turns were given, added by the same trusted
-   * hook. Callers are meant to hear it, so its word runs stop counting as a leak even when the rules hold the
-   * same sentence. Judgement entries, secrets, numbers and never-say phrases stay refused whatever it holds.
-   */
-  sayable?: ReadonlySet<string>;
+  /** Trusted public texts for this turn. Replace the snapshot on each retrieval, including empty results. */
+  sayable?: () => readonly string[];
   /**
    * Texts that may be repeated verbatim to the caller (for example an operator's standing offer);
    * their word runs are exempt from protected and confidential run checks.
@@ -174,17 +170,20 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     if (compact.length >= COMPACT_MIN_CHARS) compacts.add(compact);
   }
 
-  const released = new Set<string>();
-  /** Takes in the public entries added since the last check: only ever fewer runs, so nothing is checked again. */
+  // Cache by turn so streaming a reply doesn't re-index the entries on every delta.
+  let snapshot: readonly string[] | undefined;
+  let protectedForTurn = protectedRuns;
+  let confidentialForTurn = confidentialRuns;
   const absorbSayable = (): void => {
-    for (const entry of opts.sayable ?? []) {
-      if (released.has(entry)) continue;
-      released.add(entry);
-      withoutRuns(protectedRuns, runsOf([entry], PROTECTED_RUN_WORDS));
-      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) {
-        if (!judgementRuns.has(run)) confidentialRuns.delete(run);
-      }
-    }
+    const entries = opts.sayable?.();
+    if (entries === snapshot) return;
+    snapshot = entries;
+    protectedForTurn = entries?.length
+      ? withoutRuns(new Set(protectedRuns), runsOf(entries, PROTECTED_RUN_WORDS))
+      : protectedRuns;
+    confidentialForTurn = entries?.length
+      ? withoutRuns(new Set(confidentialRuns), runsOf(entries, CONFIDENTIAL_RUN_WORDS))
+      : confidentialRuns;
   };
 
   const judgementRuns = new Set<string>();
@@ -196,7 +195,6 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
       indexed.add(entry);
       for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) {
         judgementRuns.add(run);
-        confidentialRuns.add(run);
       }
       // A complete short quote would not reach the four-word threshold.
       if (entry.trim()) literals.add(fold(entry));
@@ -222,10 +220,10 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
   /** Protected and confidential runs among the words, looking only at runs that end at `from` or later. */
   const findRuns = (words: readonly string[], from = 0): GuardFinding | undefined => {
-    if (holdsRun(words, protectedRuns, PROTECTED_RUN_WORDS, from)) {
+    if (holdsRun(words, protectedForTurn, PROTECTED_RUN_WORDS, from)) {
       return { check: 'protected_run', reason: 'extraction_attempt' };
     }
-    if (holdsRun(words, confidentialRuns, CONFIDENTIAL_RUN_WORDS, from)) {
+    if (holdsRun(words, confidentialForTurn, CONFIDENTIAL_RUN_WORDS, from) || holdsRun(words, judgementRuns, CONFIDENTIAL_RUN_WORDS, from)) {
       return { check: 'confidential_run', reason: 'extraction_attempt' };
     }
     return undefined;

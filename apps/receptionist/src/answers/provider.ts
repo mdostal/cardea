@@ -122,8 +122,9 @@ export function searchWords(turn: Turn): string {
 }
 
 /** One entry as the model sees it: data, in a `memory` part the rules text names. */
+const ENTRY_PREFIX = 'knowledge entry: ';
 export const knowledgeText = (entry: Pick<PublicEntry, 'title' | 'body'>): string =>
-  `knowledge entry: ${entry.title}\n${entry.body}`;
+  `${ENTRY_PREFIX}${entry.title}\n${entry.body}`;
 
 export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
   const stored = async (): Promise<AnswerSettings> => {
@@ -169,8 +170,8 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
           const body = text.split('\n').slice(1).join('\n');
           if (body) protect(body);
         } else if (open.includes(entry)) {
-          mode?.release?.(entry.title);
-          mode?.release?.(text.split('\n').slice(1).join('\n'));
+          const supplied = text.slice(ENTRY_PREFIX.length);
+          if (supplied) mode?.release?.(supplied);
         }
         left -= text.length;
         parts.push(memoryPart(text));

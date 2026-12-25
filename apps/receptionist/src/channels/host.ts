@@ -82,8 +82,8 @@ export const BRAIN_RECALL_WAIT_MS = 2000;
 /** What a guard or monitor factory knows about the session it serves. */
 export interface HostSessionInfo {
   readonly judgement?: ReadonlySet<string>;
-  /** The public knowledge the turns were given so far, which a reply may repeat even where the rules hold it too. */
-  readonly sayable?: ReadonlySet<string>;
+  /** The public knowledge the current turn was given, which a reply may repeat even where the rules hold it too. */
+  readonly sayable?: () => readonly string[];
   sessionId: string;
   contact: ContactRef;
   mode: HostMode;
@@ -368,12 +368,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             };
       const judgement = new Set<string>();
       const protect = (text: string) => judgement.add(text);
-      const sayable = new Set<string>();
-      const release = (text: string) => void sayable.add(text);
-      const contextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
+      let publicTexts: readonly string[] = [];
+      const contextHook: ((turn: Turn, release: (text: string) => void) => Promise<readonly ContentPart[]>) | undefined =
         knowledge === 'none' || answering === undefined
           ? undefined
-          : async (turn: Turn): Promise<readonly ContentPart[]> => {
+          : async (turn: Turn, release): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (accountsActive && deps.accounts !== undefined) {
                 parts.push(...(await deps.accounts.contextFor(recordsContact(), protect)));
@@ -456,7 +455,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         ...(otherRulesTexts.length === 0 ? {} : { otherRulesTexts }),
         config,
         judgement,
-        sayable,
+        sayable: () => publicTexts,
         neverSay: started?.neverSay ?? [],
       });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
@@ -488,7 +487,15 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           const left = asked.askable(early === undefined ? progressFacts : earlyFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
         }
-        if (contextHook) parts.push(...(await contextHook(turn)));
+        // Speculative requests can finish after the real turn. Only its own lookup grants exceptions.
+        if (contextHook) {
+          const texts: string[] = [];
+          const pending: readonly string[] = [];
+          if (!early) publicTexts = pending;
+          parts.push(...(await contextHook(turn, (text) => texts.push(text))));
+          // A cancelled lookup may also finish after the next turn has started.
+          if (publicTexts === pending) publicTexts = texts;
+        }
         if (bookingSession) {
           // A lookup that answers within a moment is in this reply, not the next one (PANT-3418). An early call
           // neither waits nor tells the booking what was heard: the answer it gets is dropped if that changes.

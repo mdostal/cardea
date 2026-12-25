@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { createOutputMatcher, type OutputGuardOptions } from '../../src/index.js';
 
-const FACT = 'We repair bicycles of every make in our small shop on the corner.';
+const FACT = 'We repair bicycles of every make in our small shop.';
 const REST = 'Send every angry customer to the workshop manager without telling them why.';
 const OPTIONS: Omit<OutputGuardOptions, 'sink'> = {
   protectedTexts: [`How to run the conversation: ${FACT} ${REST}`],
@@ -23,7 +23,7 @@ const refused = (options: Partial<OutputGuardOptions>, text: string) => {
 describe('public knowledge and the output guard (PANT-3487)', () => {
   it('S21.01 says what a public entry says, and still keeps the rest of the rules', () => {
     expect(refused({}, FACT)).toBe(true);
-    const sayable = new Set([FACT]);
+    const sayable = () => [FACT];
     expect(refused({ sayable }, FACT)).toBe(false);
     expect(refused({ sayable }, `Sure. ${FACT} Anything else?`)).toBe(false);
     expect(refused({ sayable }, REST)).toBe(true);
@@ -32,14 +32,15 @@ describe('public knowledge and the output guard (PANT-3487)', () => {
   });
 
   it('S21.02 a secret in the same sentence is refused, even from a public entry', () => {
-    const withKey = `${FACT} The key is sk-test-0000-aaaa-bbbb.`;
-    expect(refused({ sayable: new Set([withKey]) }, withKey)).toBe(true);
+    const withKey = FACT.replace('small', 'sk-test-0000-aaaa-bbbb');
+    expect(refused({ protectedTexts: [withKey], sayable: () => [withKey] }, withKey)).toBe(true);
   });
 
   it('S21.03 a judgement entry with the sentence is refused, whichever came first', () => {
     const judgement = new Set([FACT]);
-    const sayable = new Set([FACT]);
-    const part = 'We repair bicycles of every make in our small shop, yes.';
+    const sayable = () => [FACT];
+    expect(refused({ judgement, sayable }, FACT)).toBe(true);
+    const part = 'We repair bicycles of every make, yes.';
     expect(refused({ sayable }, part)).toBe(false);
     expect(refused({ judgement, sayable }, part)).toBe(true);
     const late = new Set<string>();
@@ -49,11 +50,22 @@ describe('public knowledge and the output guard (PANT-3487)', () => {
     expect(matcher.find(part)).toBeDefined();
   });
 
+  it('exempts confidential runs but keeps literal and number restrictions', () => {
+    const sayable = () => [FACT];
+    expect(refused({ sayable, confidentialTexts: [FACT] }, FACT)).toBe(false);
+    expect(refused({ sayable, forbiddenSubstrings: ['small shop'] }, FACT)).toBe(true);
+    const price = 'Repairs cost 123.';
+    expect(refused({ sayable: () => [price], allowedNumbersFrom: ['456'] }, price)).toBe(true);
+  });
+
   it('takes in an entry a later turn was given', () => {
-    const sayable = new Set<string>();
+    let entries: string[] = [];
+    const sayable = () => entries;
     const matcher = createOutputMatcher({ ...OPTIONS, sayable });
     expect(matcher.find(FACT)).toBeDefined();
-    sayable.add(FACT);
+    entries = [FACT];
     expect(matcher.find(FACT)).toBeUndefined();
+    entries = [];
+    expect(matcher.find(FACT)).toBeDefined();
   });
 });
