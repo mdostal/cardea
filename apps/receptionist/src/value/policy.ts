@@ -89,6 +89,10 @@ export const policyBlockSchema = z
   .strictObject({ days: z.array(z.enum(WEEKDAYS)).min(1).max(7), from: time, to: time })
   .refine((b) => b.from < b.to, 'a block ends after it starts, on the same day');
 
+/** Which assignments wait for the operator's confirmation (s21-suggest-confirm). */
+export const CONFIRM_MODES = ['operator_calls', 'every'] as const;
+export type ConfirmMode = (typeof CONFIRM_MODES)[number];
+
 export const valuePolicySchema = z
   .strictObject({
     bands: z.array(policyBandSchema).min(1).max(POLICY_BANDS_MAX),
@@ -112,6 +116,12 @@ export const valuePolicySchema = z
     weights: z.partialRecord(z.enum(VALUE_FACTS).exclude(['crm_no_answer']), weight).default({}),
     /** Points per request kind, replacing the shipped ones for the kinds named. `unknown` stays 0. */
     kind_weights: z.partialRecord(z.enum(REQUEST_KINDS), weight).default({}),
+    /**
+     * Which assignments wait for the operator (s21-suggest-confirm, D117): `operator_calls` (the default) puts
+     * an operator call, and a together call when that band is on, in front of the operator to confirm, change
+     * or drop, and assigns an assistant call at once; `every` makes every assignment wait.
+     */
+    confirm: z.enum(CONFIRM_MODES).default('operator_calls'),
   })
   .superRefine((value, ctx) => {
     const froms = value.bands.map((b) => b.from);
@@ -142,6 +152,7 @@ export const DEFAULT_VALUE_POLICY: ValuePolicy = Object.freeze({
   limits: { zone: 'UTC', per_day: null, per_week: null, blocks: [] },
   weights: {},
   kind_weights: {},
+  confirm: 'operator_calls',
 }) as ValuePolicy;
 
 /** The threshold offered when the operator switches a together band on (D117 point 3). */

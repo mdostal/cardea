@@ -47,7 +47,7 @@ export class ValuePolicyError extends Error {
   }
 }
 
-async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
+export async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   try {
     await migrate(store, REGISTRY_MIGRATIONS);
@@ -57,7 +57,7 @@ async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>)
   }
 }
 
-async function active(store: Store): Promise<ActiveValuePolicy> {
+export async function active(store: Store): Promise<ActiveValuePolicy> {
   const row = await store.get<{ revision: number; policy_json: string; created_at: number }>(
     'select revision, policy_json, created_at from value_policy_revisions order by revision desc limit 1',
   );

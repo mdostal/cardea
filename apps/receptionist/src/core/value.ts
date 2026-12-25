@@ -43,6 +43,8 @@ export function startValue(opts: {
   /** The receptionist's own model and CRM (s21-crm-gigradar), opened for one sweep; `close` ends them. */
   model: (slug: Slug) => Promise<{ llm: LlmAdapter | undefined; crm?: Crm | undefined; close: () => Promise<void> }>;
   warn: (slug: Slug) => void;
+  /** Tells the operator about a suggestion that waits for them (push kind `approval`, its id only, D92). */
+  ask?: (slug: Slug, suggestionId: string) => void;
   intervalMs?: number;
 }) {
   let closed = false;
@@ -75,7 +77,16 @@ export function startValue(opts: {
             },
           });
           // Then the outcome of each rating under the policy, install-wide limits included.
-          await decideOutcomes(opts.home, slug, store);
+          // Each new one becomes a suggestion (s21-suggest-confirm); one that waits is pushed by id only.
+          await decideOutcomes(opts.home, slug, store, undefined, {
+            ask: (suggestion) => {
+              try {
+                opts.ask?.(slug, suggestion.id);
+              } catch {
+                // A push that fails leaves the suggestion in the list.
+              }
+            },
+          });
         });
       } catch {
         opts.warn(slug);
