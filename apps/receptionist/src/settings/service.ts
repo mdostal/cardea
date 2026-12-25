@@ -167,9 +167,12 @@ import {
   type Chattiness,
   COMPANION_ASK_ABOUT,
   COMPANION_LINE_MAX,
+  COMPANION_NOTE_GAP_SECONDS,
+  COMPANION_NOTES_PER_CALL,
   COMPANION_PRIVATE_NOTE,
   COMPANION_ROOM_VOICE,
   COMPANION_SIT_IN,
+  COMPANION_SPEND_CENTS,
   COVER_AFTER_MINUTES,
   COVER_MODES,
   COVER_OPERATOR_NAME_MAX,
@@ -842,6 +845,20 @@ const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'priv
   write: (document, value) => withCompanion(document, { [key]: value }),
 });
 
+/** One of the inside step's limits (s18-notice, proposed D121): a whole number in its range. */
+const companionNumber = (
+  key: 'notes_per_call' | 'note_gap_seconds' | 'spend_cents',
+  range: { min: number; max: number },
+): Settable<number> => ({
+  allowed: `a whole number from ${range.min} to ${range.max}`,
+  parse: (value) => {
+    const n = /^(?:0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
+    return n >= range.min && n <= range.max ? n : INVALID;
+  },
+  read: (document) => meetingsOf(document).companion[key],
+  write: (document, value) => withCompanion(document, { [key]: value }),
+});
+
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
@@ -1408,6 +1425,15 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.companion.ask_about': companionChoice('ask_about', COMPANION_ASK_ABOUT),
   'meetings.companion.sit_in': companionChoice('sit_in', COMPANION_SIT_IN),
   'meetings.companion.private_note': companionChoice('private_note', COMPANION_PRIVATE_NOTE),
+  'meetings.companion.notes_per_call': companionNumber('notes_per_call', COMPANION_NOTES_PER_CALL),
+  'meetings.companion.note_gap_seconds': companionNumber('note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
+  'meetings.companion.spend_cents': companionNumber('spend_cents', COMPANION_SPEND_CENTS),
+  'meetings.companion.capture_feed': {
+    allowed: 'true or false',
+    parse: (value) => (value === 'true' ? true : value === 'false' ? false : INVALID),
+    read: (document) => meetingsOf(document).companion.capture_feed,
+    write: (document, value) => withCompanion(document, { capture_feed: value }),
+  } satisfies Settable<boolean>,
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1832,6 +1858,10 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.companion.ask_about', value: meetings.companion.ask_about },
     { setting: 'meetings.companion.sit_in', value: meetings.companion.sit_in },
     { setting: 'meetings.companion.private_note', value: meetings.companion.private_note },
+    { setting: 'meetings.companion.notes_per_call', value: meetings.companion.notes_per_call },
+    { setting: 'meetings.companion.note_gap_seconds', value: meetings.companion.note_gap_seconds },
+    { setting: 'meetings.companion.spend_cents', value: meetings.companion.spend_cents },
+    { setting: 'meetings.companion.capture_feed', value: meetings.companion.capture_feed },
   ];
 }
 

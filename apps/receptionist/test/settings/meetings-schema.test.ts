@@ -228,6 +228,10 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.companion.ask_about': 'own_line',
       'meetings.companion.sit_in': 'switched_on',
       'meetings.companion.private_note': 'full_note',
+      'meetings.companion.notes_per_call': 5,
+      'meetings.companion.note_gap_seconds': 90,
+      'meetings.companion.spend_cents': 25,
+      'meetings.companion.capture_feed': false,
     });
   });
 });

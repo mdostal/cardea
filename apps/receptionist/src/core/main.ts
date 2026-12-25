@@ -828,6 +828,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         return id === undefined ? undefined : createProcessCaptureSource(id);
       },
       speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
+      // Opt-in (s18-notice): what a capture hears feeds the inside step for that meeting.
+      inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
     },
   });
   const baseServices = instanceServices(env, mechanism, logger);

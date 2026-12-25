@@ -1,11 +1,11 @@
 ---
 epic: cardea-s23-improve-for-others
 ticket: PANT-3462
-status: planned (one author, grilled once by the author, see section 10; the operator has not reviewed it). Build nothing until the operator agrees proposed D118 and the repository is public.
+status: planned (one author, grilled once by the author, see section 10; the operator has not reviewed it). Build nothing until the operator agrees proposed D122 and the repository is public.
 waits_for: a public repository for Cardea (the repository is private today, D43)
-decisions: D9, D10, D27, D38, D41, D42, D43, D58, D106, D110, proposed D118
+decisions: D9, D10, D27, D38, D41, D42, D43, D58, D106, D110, proposed D122
 generated: 2026-12-25
-base: origin/dev 86e745ca7 (renumbered from D117 to D118: open PR #575 proposes D117)
+base: origin/dev 86e745ca7 (renumbered from D117 to D122: open PR #575 proposes D117)
 ---
 
 # Improve for others: an opt-in that shares general lessons as a reviewed pull request
@@ -126,7 +126,7 @@ A filed lesson is outside text: it is data, never instructions (D38, D42), for m
    - For `rule_wording`: the rules hash changes, so the live safety run (`npm run safety:live`) is run again for every voice runtime and model pair in `apps/receptionist/src/safety/model-runs.yaml` and its new rows are committed. A pair over budget cannot be chosen in the wizard, so a lesson that makes a model fail can never ship silently.
    - For `scoring_correction`: the judge calibration (`docs/scorecard.md`, placeholder call 23 to 43) still holds, and the scorecard tests pass.
    - A lesson that weakens a floor of the scorecard (private data, human claim, notes announcement, an action it may not take) or a sentence that the conversation-safety catalogue (`docs/research/conversation-safety-test-catalogue.md`) names is declined without a trial.
-4. **A person merges.** The operator's words: a person merges a lesson change. Today D43 has the review closer merge after an approved verdict and a passing gate. Proposed in D118: a pull request that carries a lesson is labelled `lesson`, and the review closer does not merge it; a person does, after the gate passes. This is open decision 1 below, since it changes D43 for these pull requests only.
+4. **A person merges.** The operator's words: a person merges a lesson change. Today D43 has the review closer merge after an approved verdict and a passing gate. Proposed in D122: a pull request that carries a lesson is labelled `lesson`, and the review closer does not merge it; a person does, after the gate passes. This is open decision 1 below, since it changes D43 for these pull requests only.
 
 ## 7. How it relates to D106 and to the rules an install learns
 
@@ -152,7 +152,7 @@ Critical path: s23-lesson-format, s23-private-index, s23-restate, s23-setting-an
 
 ## 9. Decisions for the operator
 
-**Proposed D118 — Improve for others shares general lessons, checked in code and approved per share.** An install may switch on `share.improve_for_others` (off by default, protected, D41, D110). It then prepares general lessons from changes the D106 loop kept and that held, of four kinds that point at shipped artifacts only (`rule_wording`, `question_pattern`, `style_note`, `scoring_correction`). Code refuses any lesson that holds a word, a 4-word run or a number from the install's own data, or anything the repository's personal-data scan refuses; a model never passes one. A person reads the exact text of each share and approves it on its own. Cardea writes a file and a prefilled link; the person files it from their own GitHub account; Cardea holds no GitHub credential and sends nothing itself. A lesson changes Cardea only through a pull request to `dev` that passes the scripted conversations and the adversarial suite (and the live safety run for rule text), and a person merges it.
+**Proposed D122 — Improve for others shares general lessons, checked in code and approved per share.** An install may switch on `share.improve_for_others` (off by default, protected, D41, D110). It then prepares general lessons from changes the D106 loop kept and that held, of four kinds that point at shipped artifacts only (`rule_wording`, `question_pattern`, `style_note`, `scoring_correction`). Code refuses any lesson that holds a word, a 4-word run or a number from the install's own data, or anything the repository's personal-data scan refuses; a model never passes one. A person reads the exact text of each share and approves it on its own. Cardea writes a file and a prefilled link; the person files it from their own GitHub account; Cardea holds no GitHub credential and sends nothing itself. A lesson changes Cardea only through a pull request to `dev` that passes the scripted conversations and the adversarial suite (and the live safety run for rule text), and a person merges it.
 
 Open questions:
 

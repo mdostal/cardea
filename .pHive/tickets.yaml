@@ -403,4 +403,4 @@ tickets:
     why: "Compare picture, layered 2D and VRM rendering on Talk and the meeting camera. The replay and results in docs/research/face-comparison.md leave application behaviour unchanged."
   PANT-3462:
     kind: plan
-    why: "Planned improve for others, an opt-in that shares general lessons from scored calls, checked in code and approved per share, in cardea-s23-improve-for-others and proposed D118."
+    why: "Planned improve for others, an opt-in that shares general lessons from scored calls, checked in code and approved per share, in cardea-s23-improve-for-others and proposed D122."
