@@ -137,6 +137,8 @@ Raising the level is approval-required: the CLI, API and MCP only create a pendi
 
 After each call the scoring step reads the outcome (the dispatch outcome, the judge score, the operator's own mark "worth it: yes/no" in the call record) next to the rating it had. When a pattern holds over enough calls (for example three `assistant` calls in a row that the operator marked "should have been mine"), it proposes a policy change: a threshold, a weight, a per-kind rule. The proposal shows how many past items would have moved, replayed on a copy. A person accepts it; value policy changes are always `ask`, never `auto`, because they decide who a guest meets. The receptionist never changes the policy itself.
 
+As built (PANT-3407): the "worth it" mark is on the value item (the booking or thread with a decided outcome), because a call record has no link to its booking. Proposals are per-kind threshold rules from three or more consistent marks of one kind (worth it on `assistant` items lowers that kind's operator threshold to the lowest marked score; not worth it on `operator` items raises it above the highest). Weights are not proposed from marks. Each proposal is one `value.policy.apply` approval with its replay count in the summary; the improve settings never apply it.
+
 ## 8. Stories
 
 | Story | What the operator sees when it is done | Depends on |
