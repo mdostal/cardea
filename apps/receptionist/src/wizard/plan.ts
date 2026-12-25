@@ -369,7 +369,8 @@ function adapterStep(
         required: field.required,
       };
       if (field.choices !== undefined) copy.choices = [...field.choices];
-      const preset = suggestedSpeech(adapter.id, field.name, answers) ?? ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
+      const preset =
+        suggestedSpeech(adapter.id, field.name, answers) ?? ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
       if (field.kind === 'secret' && (field.required || insisted) && mayWait) copy.later = adapter.capability;

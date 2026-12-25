@@ -44,7 +44,11 @@ export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
  * Whether the speech server answers at all: any HTTP response counts (a 401 or 404 still proves a server
  * listens there); a refused connection or no answer within `timeoutMs` does not.
  */
-export async function speechServerReachable(baseUrl: string, fetchImpl: Fetch = fetch, timeoutMs = 3000): Promise<boolean> {
+export async function speechServerReachable(
+  baseUrl: string,
+  fetchImpl: Fetch = fetch,
+  timeoutMs = 3000,
+): Promise<boolean> {
   try {
     const response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/models`, {
       method: 'GET',

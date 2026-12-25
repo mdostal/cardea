@@ -30,7 +30,10 @@ import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
 import type { StartHook } from './start-hooks.js';
 
-type VoiceDeps = Pick<ReceptionistRuntimeDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'> & {
+type VoiceDeps = Pick<
+  ReceptionistRuntimeDeps,
+  'home' | 'slug' | 'runtime' | 'registry' | 'settings' | 'live' | 'warn'
+> & {
   /** Asks the speech server of your own whether it answers; the global fetch unless a test hands one. */
   fetch?: Fetch;
 };
@@ -120,7 +123,8 @@ export async function openStoredVoice(
   if (keyName.required && !speechKey) throw new Error(`Set up the browser voice key for ${slug} in the setup wizard.`);
   const server = speechServerOf(settings);
   // Never fall back to OpenAI: an unreachable server of your own keeps the voice off and says why.
-  if (server !== undefined && !(await speechServerReachable(server, deps.fetch))) throw new Error(unreachableSpeech(server));
+  if (server !== undefined && !(await speechServerReachable(server, deps.fetch)))
+    throw new Error(unreachableSpeech(server));
   const serverBinary = settings.serverBinary ?? (await voiceServerBinary({}, home, signal ? { signal } : {}));
   const opened = await openReceptionistRuntime({
     ...deps,

@@ -45,8 +45,8 @@ import * as silero from '@livekit/agents-plugin-silero';
 import { AudioFrame } from '@livekit/rtc-node';
 import type { StreamingStt } from '../../../contracts/meeting.js';
 import type { LiveKitSettings } from './descriptor.js';
-import { LOCAL_SPEECH } from './speech-server.js';
 import { type CardeaMessage, connectLink, speechChange, type WorkerLink } from './link.js';
+import { LOCAL_SPEECH } from './speech-server.js';
 
 /** The worker's settings, read once from its environment. */
 export interface WorkerEnv {

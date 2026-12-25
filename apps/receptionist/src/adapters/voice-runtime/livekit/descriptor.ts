@@ -60,36 +60,46 @@ export const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable'
  * the absolute path of a livekit-server the operator installed, or null for the pinned one the wizard
  * fetches into the home.
  */
-export const LiveKitSettingsSchema = z.strictObject({
-  stt: z
-    .strictObject({
-      provider: z.enum(SPEECH_PROVIDERS).default('openai'),
-      model: z.string().min(1).max(100).default(SPEECH_DEFAULTS.sttModel),
-    })
-    .default({ provider: 'openai', model: SPEECH_DEFAULTS.sttModel }),
-  tts: z
-    .strictObject({
-      provider: z.enum(SPEECH_PROVIDERS).default('openai'),
-      model: z.string().min(1).max(100).default(SPEECH_DEFAULTS.ttsModel),
-      voice: z.string().min(1).max(50).default(SPEECH_DEFAULTS.ttsVoice),
-    })
-    .default({ provider: 'openai', model: SPEECH_DEFAULTS.ttsModel, voice: SPEECH_DEFAULTS.ttsVoice }),
-  endpointingDelayMs: z.number().int().min(100).max(3000).default(500),
-  serverBinary: z
-    .string()
-    .min(1)
-    .max(4096)
-    .refine(isAbsolute, 'serverBinary must be an absolute path')
-    .nullable()
-    .default(null),
-  /** The address of a speech server of your own: the same rules as a local model's (PANT-3460). */
-  speechServer: z.strictObject({ baseUrl: baseUrlSchema }).nullable().default(null),
-}).superRefine((settings, ctx) => {
-  if (settings.stt.provider !== settings.tts.provider)
-    ctx.addIssue({ code: 'custom', path: ['tts', 'provider'], message: 'stt and tts must use the same speech provider' });
-  if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer === null)
-    ctx.addIssue({ code: 'custom', path: ['speechServer'], message: 'a speech server of your own needs its address' });
-});
+export const LiveKitSettingsSchema = z
+  .strictObject({
+    stt: z
+      .strictObject({
+        provider: z.enum(SPEECH_PROVIDERS).default('openai'),
+        model: z.string().min(1).max(100).default(SPEECH_DEFAULTS.sttModel),
+      })
+      .default({ provider: 'openai', model: SPEECH_DEFAULTS.sttModel }),
+    tts: z
+      .strictObject({
+        provider: z.enum(SPEECH_PROVIDERS).default('openai'),
+        model: z.string().min(1).max(100).default(SPEECH_DEFAULTS.ttsModel),
+        voice: z.string().min(1).max(50).default(SPEECH_DEFAULTS.ttsVoice),
+      })
+      .default({ provider: 'openai', model: SPEECH_DEFAULTS.ttsModel, voice: SPEECH_DEFAULTS.ttsVoice }),
+    endpointingDelayMs: z.number().int().min(100).max(3000).default(500),
+    serverBinary: z
+      .string()
+      .min(1)
+      .max(4096)
+      .refine(isAbsolute, 'serverBinary must be an absolute path')
+      .nullable()
+      .default(null),
+    /** The address of a speech server of your own: the same rules as a local model's (PANT-3460). */
+    speechServer: z.strictObject({ baseUrl: baseUrlSchema }).nullable().default(null),
+  })
+  .superRefine((settings, ctx) => {
+    if (settings.stt.provider !== settings.tts.provider)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tts', 'provider'],
+        message: 'stt and tts must use the same speech provider',
+      });
+    if (settings.stt.provider === LOCAL_SPEECH && settings.speechServer === null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['speechServer'],
+        message: 'a speech server of your own needs its address',
+      });
+  });
 export type LiveKitSettings = z.infer<typeof LiveKitSettingsSchema>;
 
 /**
