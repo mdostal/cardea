@@ -18,6 +18,11 @@ export const DEEPGRAM_LISTEN_URL = 'wss://api.deepgram.com/v1/listen';
 export const DEEPGRAM_MODEL = 'nova-3';
 /** The silence that ends a phrase on a phone line, in milliseconds. */
 export const DEEPGRAM_ENDPOINTING_MS = 400;
+/**
+ * The gap in words after which Deepgram sends `UtteranceEnd`, in milliseconds (its minimum). A lone short word
+ * ("Done.", "Restarted.") may never get `speech_final`; its final result is sent on `UtteranceEnd` (S21, plan 9.2).
+ */
+export const DEEPGRAM_UTTERANCE_END_MS = 1000;
 /** Audio held while the socket opens, or waiting in it, before the stream ends with `overflow`. */
 export const DEEPGRAM_MAX_BUFFERED_BYTES = 64_000;
 /** The longest phrase kept before it ends; a caller's sentence is far shorter. */
@@ -49,6 +54,7 @@ export function createDeepgramListener(opts: DeepgramListenerOptions): SttAdapte
         channels: '1',
         interim_results: 'true',
         endpointing: String(req.endpointingMs ?? DEEPGRAM_ENDPOINTING_MS),
+        utterance_end_ms: String(DEEPGRAM_UTTERANCE_END_MS),
       });
       const ws = new WebSocket(socketUrl(`${opts.url ?? DEEPGRAM_LISTEN_URL}?${query}`), {
         headers: { Authorization: `Token ${opts.apiKey.reveal()}` },
@@ -70,6 +76,13 @@ export function createDeepgramListener(opts: DeepgramListenerOptions): SttAdapte
         stop();
         req.onError(refuse(kind));
       };
+      /** Sends what is final so far as one phrase, once. */
+      const send = () => {
+        if (!phrase) return;
+        const final = phrase;
+        phrase = '';
+        req.onPhrase({ text: final, final: true });
+      };
       req.signal.addEventListener('abort', stop, { once: true });
       ws.on('unexpected-response', (_request, response) => {
         const status = response.statusCode ?? 0;
@@ -84,16 +97,15 @@ export function createDeepgramListener(opts: DeepgramListenerOptions): SttAdapte
         if (stopped) return;
         try {
           const result = JSON.parse(data.toString());
+          // The words stopped: what is final so far is a phrase, unless `speech_final` already sent it.
+          if (result.type === 'UtteranceEnd') return send();
           if (result.type !== 'Results') return;
           const text = result.channel.alternatives[0].transcript;
           if (typeof text !== 'string') return fail('invalid_output');
           if (result.is_final) phrase = `${phrase} ${text}`.trim();
           if (phrase.length > MAX_PHRASE_CHARS) return fail('invalid_output');
-          if (result.speech_final && phrase) {
-            const final = phrase;
-            phrase = '';
-            req.onPhrase({ text: final, final: true });
-          } else if (text) req.onPhrase({ text, final: false });
+          if (result.speech_final && phrase) send();
+          else if (text) req.onPhrase({ text, final: false });
         } catch {
           fail('invalid_output');
         }

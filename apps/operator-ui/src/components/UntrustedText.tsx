@@ -19,6 +19,7 @@ export const UNTRUSTED_LABELS: Record<UntrustedSource, string> = {
   summary: 'Summary',
   translation: 'Translation',
   brain: 'Background thought',
+  companion_note: 'Inside note',
 };
 
 /** What a screen reader hears for each source: who said it, so it is never taken as the app's own words. */
@@ -29,6 +30,7 @@ export const UNTRUSTED_SAID: Record<UntrustedSource, string> = {
   summary: 'Written by the model from the conversation',
   translation: 'Translated by the model',
   brain: 'Written by the model',
+  companion_note: 'Written by the model, for you only',
 };
 
 /** True inside a card that already shows the one mark for its outside text. */

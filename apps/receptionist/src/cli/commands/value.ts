@@ -2,6 +2,7 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
+  valueFeedbackMarkOperation,
   valuePolicyApplyOperation,
   valuePolicyGetOperation,
   valuePolicyProposeOperation,
@@ -37,6 +38,26 @@ export function registerCommands(program: Command): void {
         description: 'for a thread: channel.gmail (default), or channel.gmail:<account>',
       },
       { flags: '--history', field: 'history', description: 'every earlier rating too' },
+    ],
+  });
+  registerOperationCommand(value, valueFeedbackMarkOperation, {
+    name: 'mark',
+    arguments: [
+      slug,
+      { name: 'item', field: 'item', description: 'booking or thread' },
+      { name: 'id', field: 'id', description: 'the booking id or thread id, from cardea value list' },
+    ],
+    options: [
+      {
+        flags: '--worth-it <answer>',
+        field: 'worth_it',
+        description: 'was the call worth it: yes or no',
+      },
+      {
+        flags: '--connection <connection>',
+        field: 'connection',
+        description: 'for a thread: channel.gmail (default), or channel.gmail:<account>',
+      },
     ],
   });
   const policy = value

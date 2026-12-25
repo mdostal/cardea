@@ -787,6 +787,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.
   const fallback = createMeetingFallbackServices({ notify: async (slug, text) => notices?.tell(slug, text) });
   const meetings = createLiveMeetings({
+    followUpSlugs: async () =>
+      (await coreServices.listReceptionists(home)).filter((r) => r.state === 'ready').map((r) => r.slug),
     home,
     registry: mechanism.registry,
     runtime: openedHome,
@@ -826,6 +828,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         return id === undefined ? undefined : createProcessCaptureSource(id);
       },
       speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
+      // Opt-in (s18-notice): what a capture hears feeds the inside step for that meeting.
+      inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
     },
   });
   const baseServices = instanceServices(env, mechanism, logger);

@@ -1108,6 +1108,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         link_url: null,
         link_expires_at: null,
       },
+      busy: null,
     },
   },
   'dm.configure': { input: { slug: 'studio', mode: 'connect' }, output: { enabled: true } },
@@ -1285,6 +1286,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         link_url: null,
         link_expires_at: null,
       },
+      busy: null,
     },
   },
   'booking.reschedule': {
@@ -1656,6 +1658,20 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'meetings.research': {
     input: { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
     output: { receptionist: 'studio', id: 'meeting-1', research: { in_calls: 'off' } },
+  },
+  'value.feedback.mark': {
+    input: { slug: 'studio', item: 'booking', id: 'bk_000000000001', worth_it: 'yes' },
+    output: {
+      item: 'booking',
+      id: 'bk_000000000001',
+      worth_it: true,
+      outcome: 'assistant',
+      score: 55,
+      kind: 'buy',
+      marked_at: '2026-12-15T10:00:00.000Z',
+      proposal: null,
+      note: null,
+    },
   },
   'value.policy.propose': {
     input: {

@@ -33,6 +33,8 @@ export interface OutputGuardOptions {
   confidentialTexts: readonly string[];
   /** Session-local. The trusted retrieval hook adds entries before each model call. */
   judgement?: ReadonlySet<string>;
+  /** Trusted public texts for this turn. Replace the snapshot on each retrieval, including empty results. */
+  sayable?: () => readonly string[];
   /**
    * Texts that may be repeated verbatim to the caller (for example an operator's standing offer);
    * their word runs are exempt from protected and confidential run checks.
@@ -168,13 +170,32 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     if (compact.length >= COMPACT_MIN_CHARS) compacts.add(compact);
   }
 
+  // Cache by turn so streaming a reply doesn't re-index the entries on every delta.
+  let snapshot: readonly string[] | undefined;
+  let protectedForTurn = protectedRuns;
+  let confidentialForTurn = confidentialRuns;
+  const absorbSayable = (): void => {
+    const entries = opts.sayable?.();
+    if (entries === snapshot) return;
+    snapshot = entries;
+    protectedForTurn = entries?.length
+      ? withoutRuns(new Set(protectedRuns), runsOf(entries, PROTECTED_RUN_WORDS))
+      : protectedRuns;
+    confidentialForTurn = entries?.length
+      ? withoutRuns(new Set(confidentialRuns), runsOf(entries, CONFIDENTIAL_RUN_WORDS))
+      : confidentialRuns;
+  };
+
+  const judgementRuns = new Set<string>();
   const indexed = new Set<string>();
   /** Takes in the judgement entries added since the last check. */
   const absorbJudgement = (): void => {
     for (const entry of opts.judgement ?? []) {
       if (indexed.has(entry)) continue;
       indexed.add(entry);
-      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) confidentialRuns.add(run);
+      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) {
+        judgementRuns.add(run);
+      }
       // A complete short quote would not reach the four-word threshold.
       if (entry.trim()) literals.add(fold(entry));
     }
@@ -199,10 +220,13 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
   /** Protected and confidential runs among the words, looking only at runs that end at `from` or later. */
   const findRuns = (words: readonly string[], from = 0): GuardFinding | undefined => {
-    if (holdsRun(words, protectedRuns, PROTECTED_RUN_WORDS, from)) {
+    if (holdsRun(words, protectedForTurn, PROTECTED_RUN_WORDS, from)) {
       return { check: 'protected_run', reason: 'extraction_attempt' };
     }
-    if (holdsRun(words, confidentialRuns, CONFIDENTIAL_RUN_WORDS, from)) {
+    if (
+      holdsRun(words, confidentialForTurn, CONFIDENTIAL_RUN_WORDS, from) ||
+      holdsRun(words, judgementRuns, CONFIDENTIAL_RUN_WORDS, from)
+    ) {
       return { check: 'confidential_run', reason: 'extraction_attempt' };
     }
     return undefined;
@@ -221,6 +245,7 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
   const find = (text: string): GuardFinding | undefined => {
     absorbJudgement();
+    absorbSayable();
     return findForbidden(text) ?? findRuns(wordsOf(text)) ?? findNumbers(text) ?? findLength(text);
   };
 
@@ -235,6 +260,7 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
     const check = (final: boolean): GuardFinding | undefined => {
       absorbJudgement();
+      absorbSayable();
       const rescan = indexed.size !== judged;
       judged = indexed.size;
       const before = settled.length;

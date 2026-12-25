@@ -1,7 +1,12 @@
 id: s18-notice
 epic: cardea-s18-inside-assistant-on-calls
 title: 'The inside step finds what was missed, within limits and without repeats'
-status: pending
+status: done   # built 2026-12-25 (PANT-3348) with stand-ins; limits are install-wide protected settings (proposed D121); not proven live (companion-inside-notes)
+proof:
+- apps/receptionist/test/companion/notice.test.ts
+- apps/receptionist/test/companion/notice-limits.test.ts
+- apps/receptionist/test/events/companion-audience.test.ts
+- apps/receptionist/test/meetings/capture/capture.test.ts
 complexity: high
 methodology: bdd
 depends_on:

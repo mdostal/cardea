@@ -8,6 +8,9 @@ import { EventEmitter } from 'node:events';
 import type { Clock } from '@cardea/conversation';
 import { characterPublisher } from '../character/states.js';
 import {
+  type CompanionEvent,
+  CompanionNoteEventSchema,
+  CompanionStateEventSchema,
   type ConversationEvent,
   ConversationEventSchema,
   type MeetingChatEvent,
@@ -67,8 +70,16 @@ export interface ConversationEventBus {
   /** A new value rating (s21-value-rating): to the operator's stream only. Throws only on an invalid event. */
   publishValue(event: Omit<ValueRatedEvent, 'seq' | 'at'>): void;
   subscribeValue(filter: { scopeId: string }, fn: (event: ValueRatedEvent) => unknown): () => void;
+  /**
+   * A note or state of the inside step (s18-notice): to the operator's stream only, never to `subscribe`
+   * or `subscribeAll`. Throws only on an invalid event.
+   */
+  publishCompanion(event: DistributiveOmit<CompanionEvent, 'seq' | 'at'>): void;
+  subscribeCompanion(filter: { scopeId: string }, fn: (event: CompanionEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 const ALL = Symbol('all');
 // Prefixed so a scope id can never be the emitter's special `error` event.
@@ -219,6 +230,28 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(`value:${scopeId}`, listener);
       return () => {
         emitter.off(`value:${scopeId}`, listener);
+      };
+    },
+    publishCompanion(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const candidate = { ...input, seq, at: new Date(opts.clock.now()).toISOString() };
+      const parsed =
+        input.type === 'companion.note'
+          ? CompanionNoteEventSchema.safeParse(candidate)
+          : CompanionStateEventSchema.safeParse(candidate);
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error(`invalid ${input.type} event`);
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`companion:${input.scopeId}`, parsed.data);
+    },
+    subscribeCompanion({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`companion:${scopeId}`, listener);
+      return () => {
+        emitter.off(`companion:${scopeId}`, listener);
       };
     },
     publishMeeting(input) {

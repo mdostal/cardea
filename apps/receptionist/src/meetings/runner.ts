@@ -959,6 +959,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           const stopListening = (reason: 'stop_recording' | 'asked_to_leave'): void => {
             if (sitting === undefined || sitting.stopped) return;
             sitting.stopped = true;
+            sit.inside?.stop();
             publish('listening_stopped', { joinerId: entry.id, reason });
           };
           media.onState((signal) => {
@@ -982,7 +983,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 say(lines.notPerson);
                 return;
               default:
-                // Spoken to by name or not, it answers nothing else.
+                // Spoken to by name or not, it answers nothing else; the inside step reads the line (s18-notice).
+                sit.inside?.hear({ text: line.text });
                 return;
             }
           });
