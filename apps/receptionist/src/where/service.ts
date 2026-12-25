@@ -273,3 +273,21 @@ export async function removeService(shell: HostShell): Promise<{ removed: boolea
   await must(shell, ['systemctl', '--user', 'daemon-reload'], 'systemctl --user daemon-reload');
   return { removed: true, kind };
 }
+
+/** What a person does when this process cannot restart itself. */
+export const RESTART_BY_HAND =
+  'Cardea is not running as this computer’s service, so it cannot restart itself. Stop it where it runs (Ctrl+C) and run cardea start again.';
+
+/**
+ * Restarts the running service, for the browser's Phone line page (PANT-3453): only a process systemd started as
+ * the user unit (systemd sets INVOCATION_ID) asks it, without waiting, so the answer goes out before the process
+ * stops. Run by hand, or in a container where systemctl is not there, it says what the person does instead.
+ */
+export async function restartRunningService(
+  shell: HostShell,
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<{ restarted: true } | { restarted: false; how: string }> {
+  if (!env.INVOCATION_ID || (await installedKind(shell)) !== 'systemd') return { restarted: false, how: RESTART_BY_HAND };
+  const asked = await shell.run(['systemctl', '--user', '--no-block', 'restart', SERVICE_UNIT], { timeoutMs: 10_000 });
+  return asked.code === 0 ? { restarted: true } : { restarted: false, how: RESTART_BY_HAND };
+}

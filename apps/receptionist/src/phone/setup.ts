@@ -49,7 +49,9 @@ export interface PhoneSetup {
    * Gives the receptionist the number `e164`: the one it already has, one the account owns, or a
    * purchase of it. The number is stored at once, so a repeat never buys it again.
    */
-  buy(home: HomePath, slug: Slug, wanted: { e164: string; country: string }, by: ChangeBy): Promise<NumberBought>;
+  buy(home: HomePath, slug: Slug, wanted: WantedNumber, by: ChangeBy): Promise<NumberBought>;
+  /** The numbers the receptionist's carrier account already owns. Read-only at the carrier. */
+  owned(home: HomePath, slug: Slug): Promise<OwnedNumber[]>;
   /** Binds the receptionist's stored number to the stored public address, or leaves it to `cardea start`. */
   bind(home: HomePath, slug: Slug): Promise<NumberBound>;
   /** The receptionist's own number and numbers adapter id, as far as they are set up. */
@@ -65,12 +67,37 @@ export interface NumberSearch {
   limit: number;
 }
 
+/** A monthly price as the carrier reports it. */
+export interface MonthlyPrice {
+  amount: string;
+  currency: string;
+}
+
+export interface WantedNumber {
+  e164: string;
+  country: string;
+  /**
+   * The monthly price the person was shown for this number (PANT-3453): with it, a purchase goes ahead only
+   * while the carrier still offers the number at exactly that price; `null` when none was shown. Absent, the
+   * number alone is the confirmation, as at the terminal.
+   */
+  price?: MonthlyPrice | null;
+  /** Only a number the account already owns: never a purchase, whatever is on offer. */
+  ownedOnly?: true;
+}
+
 /** `kept`: the receptionist already had this number; `owned`: the account had it; `bought`: purchased now. */
 export interface NumberBought {
   e164: string;
   how: 'kept' | 'owned' | 'bought';
   /** The monthly price the carrier reported for a purchase, when it reported one. */
-  monthlyPrice?: { amount: string; currency: string };
+  monthlyPrice?: MonthlyPrice;
+}
+
+/** True when two reported prices are the same; both absent counts as the same. */
+function samePrice(shown: MonthlyPrice | null, offered: MonthlyPrice | undefined): boolean {
+  if (shown === null || offered === undefined) return shown === null && offered === undefined;
+  return shown.amount === offered.amount && shown.currency === offered.currency;
 }
 
 /** `now`: the carrier points the number at the stored address; `at_start`: `cardea start` binds it. */
@@ -127,7 +154,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     async search(home, slug, query) {
       return withNumbers(home, slug, ({ numbers }) => numbers.search(query));
     },
-    async buy(home, slug, { e164, country }, by) {
+    async buy(home, slug, { e164, country, price, ownedOnly }, by) {
       const found = await withNumbers(home, slug, async ({ numbers, stored }) => {
         if (stored !== undefined) {
           if (stored.e164 !== e164) {
@@ -140,11 +167,17 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         }
         const owned = (await numbers.list()).find((number) => number.e164 === e164);
         if (owned !== undefined) return { number: owned, result: { e164, how: 'owned' } as NumberBought, save: true };
+        if (ownedOnly === true) {
+          throw new NumbersError('not_found', 'The account does not own that number; nothing was bought. Look again.');
+        }
         // Bought only when it is on offer under exactly this number; the number itself is the confirmation.
         const offers = await numbers.search({ country, contains: e164, limit: 10 });
         const offer = offers.find((candidate) => candidate.e164 === e164);
         if (offer === undefined) {
           throw new NumbersError('not_found', 'That number is not on offer; search again and choose another.');
+        }
+        if (price !== undefined && !samePrice(price, offer.monthlyPrice)) {
+          throw new NumbersError('confirmation', 'The price of that number changed; nothing was bought. Look again.');
         }
         const number = await numbers.buy(offer.offerId, { e164 });
         const result: NumberBought = { e164, how: 'bought' };
@@ -154,6 +187,9 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       // Stored at once, so a repeat finds it and never buys a second time.
       if (found.save) await saveNumber(home, slug, found.number, by);
       return found.result;
+    },
+    async owned(home, slug) {
+      return withNumbers(home, slug, ({ numbers }) => numbers.list());
     },
     async bind(home, slug) {
       return withNumbers(home, slug, async ({ numbers, stored, system, receptionistId }) => {

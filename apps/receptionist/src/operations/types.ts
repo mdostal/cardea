@@ -142,11 +142,16 @@ export interface PhoneNumberServices {
   buy(
     home: HomePath,
     slug: Slug,
-    wanted: { e164: string; country: string },
+    wanted: import('../phone/setup.js').WantedNumber,
     by: ChangeBy,
   ): Promise<{ e164: string; how: 'kept' | 'owned' | 'bought'; monthlyPrice?: { amount: string; currency: string } }>;
   bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
+  /** The numbers the receptionist's carrier account already owns (the browser's Phone line page, PANT-3453). */
+  owned?(home: HomePath, slug: Slug): Promise<{ numberId: string; e164: string }[]>;
 }
+
+/** `restarted`: the service manager restarts Cardea in a moment; otherwise `how` says what the person does. */
+export type ServiceRestart = { restarted: true } | { restarted: false; how: string };
 
 /**
  * The carrier side of a receptionist's existing numbers (s11-one-phone): its own line and whether a
@@ -547,6 +552,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   /** The carrier numbers of a receptionist; absent where the build has no phone path wired. */
   phoneNumbers?: PhoneNumberServices;
   existingNumbers?: ExistingNumberServices;
+  /**
+   * Restarts the running service through this machine's service manager, so a new phone line answers
+   * (PANT-3453). Only the running service has it; it never restarts during a live call (the caller checks).
+   */
+  restartService?(home: HomePath): Promise<ServiceRestart>;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */

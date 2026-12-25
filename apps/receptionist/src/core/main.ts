@@ -146,6 +146,8 @@ import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createUpdateServices } from '../update/services.js';
+import { localShell } from '../where/host.js';
+import { restartRunningService } from '../where/service.js';
 import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';
@@ -418,6 +420,7 @@ export function instanceServices(
       search: (home, slug, query) => phone.search(home, slug, query),
       buy: (home, slug, wanted, by) => phone.buy(home, slug, wanted, by),
       bind: (home, slug) => phone.bind(home, slug),
+      owned: (home, slug) => phone.owned(home, slug),
     },
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),
@@ -805,6 +808,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...baseServices,
     linkedin: liveLinkedin,
     desk: deskService(mechanism, liveLinkedin),
+    // The Phone line page's restart (PANT-3453): only this running service restarts itself.
+    restartService: () => restartRunningService(localShell(env), env),
     ...live.services,
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
