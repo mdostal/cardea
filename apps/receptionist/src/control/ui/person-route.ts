@@ -153,7 +153,8 @@ function keysTypedHere(op: AnyOperation, input: unknown): boolean {
 function noteCodeFields(op: AnyOperation, input: unknown, services: OperationServices): KeyField[] {
   return (op.terminalSecrets?.(input as never, services) ?? []).map((field) => ({
     name: field.name,
-    label: field.label,
+    // Read in "Type the ... first." too, so a name without an article.
+    label: 'six-digit code from Slack',
     required: true,
     about: 'Cardea sent it to the Slack direct message a moment ago. It works for ten minutes and five tries.',
     looks_like: '123456',

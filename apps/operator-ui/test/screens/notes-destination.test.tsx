@@ -40,7 +40,7 @@ function stand() {
               keys: [
                 {
                   name: CODE,
-                  label: 'The six-digit code Cardea sent to the Slack direct message',
+                  label: 'six-digit code from Slack',
                   required: true,
                   about: 'Cardea sent it to the Slack direct message a moment ago.',
                   looks_like: '123456',
