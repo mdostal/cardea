@@ -6,9 +6,9 @@ import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
+import { PHONE_PATH, reconfigurePath } from '../screens/Settings';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
-import { PHONE_PATH, reconfigurePath } from '../screens/Settings';
 import { TryIt } from './TryIt';
 
 export const FINISHED_TITLE = 'Ready to talk';

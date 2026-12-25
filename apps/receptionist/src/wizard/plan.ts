@@ -72,6 +72,7 @@ import {
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
 import { integrationsStep, moreIntegrationsStep, showsMore, ticked } from './steps/integrations.js';
+import { oneModelQuestion } from './steps/model-choice.js';
 import { existingNumbersStep, NUMBER_CHOICE_FIELD, PUBLIC_ADDRESS_STEP, phoneNumberStep } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
@@ -103,7 +104,6 @@ import {
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
 import { quieted, TALK_FIRST_STEP, talksFirst } from './steps/talk-first.js';
-import { oneModelQuestion } from './steps/model-choice.js';
 import { modelSteps, preferLocalModel, setsUpHostedModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
