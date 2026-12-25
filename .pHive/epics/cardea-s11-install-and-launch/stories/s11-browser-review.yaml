@@ -1,0 +1,19 @@
+id: s11-browser-review
+epic: cardea-s11-install-and-launch
+title: Finish installing and reviewing a receptionist in the browser
+ticket: PANT-3452
+status: done
+proof:
+- test/scripts/install.test.ts
+- apps/receptionist/test/wizard/persona-sim-fixes.test.ts
+- apps/operator-ui/test/wizard/review-key-words.test.ts
+- apps/operator-ui/test/wizard/finished-keys.test.tsx
+- apps/receptionist/test/research/persona-sim.test.ts
+description: |
+  Use the installer from the same downloaded source as the app, then finish in the browser. Keep the clone rehearsal separate. Check review cards against Settings connection names and the finished page's key forms. Preserve CLI output, approvals and secret handling. Verify that removing commands from cards does not lose deferred sections after creation.
+  
+  Run the eight open findings against the original cohort using browser cards for browser participants. Compare the notes as well as counts before changing any blocker. A recorded-answer replay alone cannot clear a finding.
+acceptance_criteria:
+- Mac, Linux and Windows instructions share one install command ending in browser setup.
+- Browser cards point to the key forms and Settings. Skipped sections survive creation.
+- Rerun the same 18 people and leave a finding open if its problem remains in the notes.
