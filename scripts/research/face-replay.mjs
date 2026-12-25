@@ -150,26 +150,32 @@ async function camera(page, home, face) {
     await tile.play();
   }, liveFace);
   await page.waitForFunction((mode) => mode === 'picture' || window.probe.draws > 0, face);
-  return { startup: performance.now() - start, bytes: Buffer.byteLength(JSON.stringify({ ...config, liveFace })) };
+  return {
+    startup: performance.now() - start,
+    download: () => Buffer.byteLength(JSON.stringify({ ...config, liveFace })),
+  };
 }
 
 export async function replay(page, app, meeting, face) {
   const home = app.phone.h.home;
   if (meeting) return camera(page, home, face);
-  let bytes = 0;
-  const sizes = [];
+  const assets = [];
   page.on('response', (response) => {
-    if (/^(image\/|model\/|application\/octet-stream)/.test(response.headers()['content-type'] ?? '')) {
-      sizes.push(
-        response.body().then((body) => {
-          bytes += body.length;
-        }),
-      );
+    if (
+      /^(image\/|model\/|application\/octet-stream)/.test(response.headers()['content-type'] ?? '') ||
+      new URL(response.url()).pathname.includes('/assets/face-scene-')
+    ) {
+      assets.push(response);
     }
   });
   const startup = await talk(page, home, face);
-  await Promise.all(sizes);
-  return { startup, bytes };
+  return {
+    startup,
+    async download() {
+      const bodies = await Promise.all(assets.map((response) => response.body()));
+      return bodies.reduce((sum, body) => sum + body.length, 0);
+    },
+  };
 }
 
 export async function play(page, app, meeting) {

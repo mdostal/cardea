@@ -105,12 +105,41 @@ async function snapshot(cdp) {
   return { cpu, rss };
 }
 
+// Exercise concurrent camera tracks separately so their load never enters the solo timings.
+async function pair(browser, app, face) {
+  const pages = await Promise.all([browser.newPage(), browser.newPage()]);
+  for (const page of pages) {
+    page.setDefaultTimeout(15000);
+    await page.addInitScript(observe, { face, meeting: true });
+    await replay(page, app, true, face);
+  }
+  const results = await Promise.allSettled(
+    pages.map(async (page) => {
+      const sample = () =>
+        page.evaluate(() => ({
+          t: performance.now(),
+          frames: document.querySelector('video').getVideoPlaybackQuality().totalVideoFrames,
+          fallbacks: window.cardeaCamera.liveFace()?.fallbacks ?? 0,
+          delays: window.probe.delays,
+        }));
+      const before = await sample();
+      await play(page, app, true);
+      const after = await sample();
+      const fps = (1000 * (after.frames - before.frames)) / (after.t - before.t);
+      console.error('paired', face, fps, after.fallbacks);
+      return fps >= 14 && !after.fallbacks && (face === 'picture' || after.delays.some(Number.isFinite));
+    }),
+  );
+  for (const r of results) if (r.status === 'rejected') throw r.reason;
+  return results.every((r) => r.value) ? '2/2' : 'below target';
+}
+
 async function measure(app, profile, face) {
   const meeting = profile === 'Camera';
   const { browser, page } = await launch(profile.startsWith('Pixel'), app);
   try {
     await page.addInitScript(observe, { face, meeting });
-    const { startup, bytes } = await replay(page, app, meeting, face);
+    const { startup, download } = await replay(page, app, meeting, face);
     const cdp = await browser.newBrowserCDPSession();
     const before = await snapshot(cdp);
     const read = () =>
@@ -130,6 +159,7 @@ async function measure(app, profile, face) {
     const last = await read();
     const seconds = (performance.now() - start) / 1000;
     const after = await snapshot(cdp);
+    const bytes = await download();
     let cpu = 0;
     for (const [id, time] of after.cpu) cpu += time - (before.cpu.get(id) ?? 0);
     const cores = cpu / seconds;
@@ -142,7 +172,9 @@ async function measure(app, profile, face) {
     console.error(profile, face, { fps, ...last });
     if (moving && !fallback) assert(delays.length && last.draws > first.draws, 'no mouth detected');
     if (meeting) assert(fps > 0);
-    const density = meeting && !fallback && fps >= 14 ? Math.floor(0.75 * Math.min(6 / cores, 8192 / rss)) : '—';
+    const density = meeting && !fallback && fps >= 14 ? Math.floor(0.75 * Math.min(4 / cores, 8192 / rss)) : '—';
+    await page.close();
+    const concurrent = meeting ? await pair(browser, app, face) : '—';
     console.log(
       '|',
       [
@@ -155,6 +187,7 @@ async function measure(app, profile, face) {
         bytes,
         Math.round(startup),
         density,
+        concurrent,
         '$0',
       ].join(' | '),
       '|',
@@ -170,9 +203,9 @@ try {
   const app = await service();
   try {
     console.log(
-      '| Test profile | Test face | CPU cores | RSS MiB | fps | Mouth ms | Bytes | Start ms | Cameras | Art cash |',
+      '| Test profile | Test face | CPU cores | RSS MiB | fps | Mouth ms | Bytes | Start ms | Est. cameras | Pair | Art cash |',
     );
-    console.log('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+    console.log('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
     for (const profile of ['Talk', 'Pixel 5 emulated', 'Camera']) {
       for (const face of ['picture', '2d', '3d']) await measure(app, profile, face);
     }
