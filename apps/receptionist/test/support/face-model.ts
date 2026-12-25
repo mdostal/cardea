@@ -27,6 +27,8 @@ export interface FaceModelOptions {
   jawBone?: 'skin' | 'child';
   /** Upper eyelid bones, with the band of the sphere around the eyes skinned to them (needs `jawBone: 'skin'`). */
   lidBones?: boolean;
+  /** Use the same band for eye joints instead of lids. */
+  eyeBones?: boolean;
 }
 
 /** Where the jaw bone sits, relative to the head centre: behind and a little below it. */
@@ -110,6 +112,7 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
   });
   const index = accessor({ bufferView: view(indices), componentType: 5123, count: indices.length, type: 'SCALAR' });
   // Skin joints: 0 the head, 1 the jaw, 2 and 3 the left and right upper eyelids.
+  const eyeBand = options.lidBones || options.eyeBones;
   const skinned = options.jawBone === 'skin';
   const attributes: Record<string, number> = { POSITION: position };
   if (skinned) {
@@ -122,7 +125,7 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
       const front = z > 0.03;
       let joint = 0;
       if (y < -0.02 && front) joint = 1;
-      else if (options.lidBones && y > 0.01 && y < 0.05 && front) joint = x < 0 ? 2 : 3;
+      else if (eyeBand && y > 0.01 && y < 0.05 && front) joint = x < 0 ? 2 : 3;
       joints[i * 4] = joint;
       weights[i * 4] = 1;
     }
@@ -133,7 +136,7 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
   const jointPlaces: [number, number, number][] = [
     [0, CENTER_Y, 0],
     [0, CENTER_Y + FACE_MODEL_JAW[1], FACE_MODEL_JAW[2]],
-    ...(options.lidBones
+    ...(eyeBand
       ? ([
           [-0.03, CENTER_Y + 0.03, 0.07],
           [0.03, CENTER_Y + 0.03, 0.07],
@@ -203,7 +206,7 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
       {
         name: 'head',
         translation: [0, CENTER_Y, 0],
-        ...(options.jawBone ? { children: skinned && options.lidBones ? [3, 4, 5] : [3] } : {}),
+        ...(options.jawBone ? { children: skinned && eyeBand ? [3, 4, 5] : [3] } : {}),
       },
       ...(options.jawBone
         ? [{ name: 'Jaw', translation: [...FACE_MODEL_JAW], ...(options.jawBone === 'child' ? { children: [4] } : {}) }]
@@ -211,16 +214,14 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
       ...(options.jawBone === 'child'
         ? [{ name: 'lower_jaw', mesh: 0, translation: [0, -CENTER_Y - FACE_MODEL_JAW[1], -FACE_MODEL_JAW[2]] }]
         : []),
-      ...(skinned && options.lidBones
+      ...(skinned && eyeBand
         ? [
-            { name: 'Eyelid_Upper_L', translation: [-0.03, 0.03, 0.07] },
-            { name: 'Eyelid_Upper_R', translation: [0.03, 0.03, 0.07] },
+            { name: options.eyeBones ? 'Eye_L' : 'Eyelid_Upper_L', translation: [-0.03, 0.03, 0.07] },
+            { name: options.eyeBones ? 'Eye_R' : 'Eyelid_Upper_R', translation: [0.03, 0.03, 0.07] },
           ]
         : []),
     ],
-    ...(skinned
-      ? { skins: [{ joints: options.lidBones ? [2, 3, 4, 5] : [2, 3], inverseBindMatrices: inverseBind }] }
-      : {}),
+    ...(skinned ? { skins: [{ joints: eyeBand ? [2, 3, 4, 5] : [2, 3], inverseBindMatrices: inverseBind }] } : {}),
     meshes: [
       {
         primitives: [{ attributes, indices: index, material: 0, targets }],

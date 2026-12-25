@@ -126,3 +126,37 @@ describe('jaw bone for a model without face morphs (PANT-3455)', () => {
     expect(bindControls(read(faceModelBytes({ morphs: [] })))).toEqual({});
   });
 });
+
+describe('meeting gaze and head (PANT-3431)', () => {
+  it('looks in four directions about both eye pivots and carries eyes and jaw with the head', () => {
+    const model = read(faceModelBytes({ morphs: [], jawBone: 'skin', eyeBones: true }));
+    const payload = faceModelPayload(model);
+    expect(payload.headPivot).toEqual([0, 0.25, 0]);
+    const weights = floats(payload.primitives[0]?.headWeights ?? '');
+    expect(weights.length * 3).toBe(model.primitives[0]?.positions.length);
+    expect(weights.every((w) => w === 1)).toBe(true);
+    for (const [key, axis, sign] of [
+      ['lookLeft', 0, 1],
+      ['lookRight', 0, -1],
+      ['lookUp', 1, 1],
+      ['lookDown', 1, -1],
+    ] as const) {
+      const binds = payload.controls[key] ?? [];
+      expect(binds).toHaveLength(2);
+      for (const bind of binds) {
+        const delta = floats(payload.morphs[bind.morph]?.deltas ?? '');
+        expect(delta.some((v, i) => i % 3 === axis && v * sign > 0.005)).toBe(true);
+      }
+    }
+    expect(bindControls({ ...model, expressions: { lookleft: [{ morph: 0, weight: 0.4 }] } }).lookLeft).toEqual([
+      { morph: 0, weight: 0.4 },
+    ]);
+  });
+
+  it('leaves a rigid sibling still while carrying a nested jaw', () => {
+    const payload = faceModelPayload(read(faceModelBytes({ morphs: [], jawBone: 'child' })));
+    expect(payload.primitives[0]?.headWeights).toBeUndefined();
+    expect(payload.primitives[1]?.headWeights).toBeTruthy();
+    expect(faceModelPayload(read(faceModelBytes())).headPivot).toBeUndefined();
+  });
+});
