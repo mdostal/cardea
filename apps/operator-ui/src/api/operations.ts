@@ -898,6 +898,8 @@ export interface CallReviewRow {
   rating: CallReviewRating;
   note: string;
   tags: CallReviewTag[];
+  /** The person's own score per scorecard area (s23-candidates); the form does not set these yet. */
+  areas?: Partial<Record<ScoreArea, number>>;
   reviewed_at: string;
   updated_at: string;
 }
@@ -1344,7 +1346,14 @@ export interface Operations {
     };
   };
   'calls.review': {
-    input: { slug: string; id: string; rating: CallReviewRating; note?: string; tags?: CallReviewTag[] };
+    input: {
+      slug: string;
+      id: string;
+      rating: CallReviewRating;
+      note?: string;
+      tags?: CallReviewTag[];
+      areas?: Partial<Record<ScoreArea, number>>;
+    };
     output: { review: CallReviewRow };
   };
   'calls.reviews': {
@@ -1379,7 +1388,12 @@ export interface Operations {
     output: {
       call_id: string;
       score: CallScoreRow | null;
-      review: { rating: CallReviewRating; tags: CallReviewTag[]; note: string } | null;
+      review: {
+        rating: CallReviewRating;
+        tags: CallReviewTag[];
+        note: string;
+        areas?: Partial<Record<ScoreArea, number>>;
+      } | null;
       other_notes: Record<string, never> | null;
     };
   };

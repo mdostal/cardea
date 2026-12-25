@@ -139,6 +139,11 @@ export function registerCommands(program: Command): void {
       { flags: '--rating <rating>', field: 'rating', description: 'good or needs_work' },
       { flags: '--note <text>', field: 'note', description: 'review note' },
       { flags: '--tags <tags>', field: 'tags', description: 'comma-separated tags (pitch,booking,memory,tone)' },
+      {
+        flags: '--areas <scores>',
+        field: 'areas',
+        description: 'your own score per scorecard area, 0 to 100, e.g. manner=40,ending=90',
+      },
     ],
   });
   registerOperationCommand(calls, callsReviewsOperation, {

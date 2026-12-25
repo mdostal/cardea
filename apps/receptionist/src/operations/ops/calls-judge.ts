@@ -12,6 +12,7 @@ import type { CallJudge } from '../../core/call-judge.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
+import { reviewAreasSchema } from './calls-review.js';
 import { slugField } from './fields.js';
 import { recordIdField, summaryText } from './records.js';
 
@@ -144,7 +145,12 @@ const readOutput = z.strictObject({
   score: scoreOutput.nullable(),
   /** The operator's own review, when there is one. */
   review: z
-    .strictObject({ rating: z.enum(CALL_REVIEW_RATINGS), tags: z.array(z.enum(CALL_REVIEW_TAGS)), note: z.string() })
+    .strictObject({
+      rating: z.enum(CALL_REVIEW_RATINGS),
+      tags: z.array(z.enum(CALL_REVIEW_TAGS)),
+      note: z.string(),
+      areas: reviewAreasSchema,
+    })
     .nullable(),
   /** What another note-taker kept of the same call, once it was compared (`calls.compare` has all of it). */
   other_notes: z.strictObject({ notes: summaryText(), missed: summaryText() }).nullable(),
@@ -176,7 +182,7 @@ export const callsScoreOperation: Operation<typeof input, typeof readOutput> = {
     return {
       call_id: id,
       score: score === undefined ? null : formatScore(score),
-      review: review === undefined ? null : { rating: review.rating, tags: [...review.tags], note: review.note },
+      review: review === undefined ? null : { rating: review.rating, tags: [...review.tags], note: review.note, areas: { ...review.areas } },
       other_notes: notes === undefined ? null : { notes: notes.circleback.notes, missed: notes.missed },
     };
   },
