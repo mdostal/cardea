@@ -4,7 +4,7 @@ Cardea is an open-source AI receptionist that you pull down and run yourself. It
 
 ## Install in five minutes
 
-You need a Mac or Linux computer and an internet connection. On Windows, first install **Ubuntu** from the Microsoft Store, open it once and use its window for step 1.
+You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the line of step 1 into its window.
 
 1. Open **Terminal** (on a Mac: Applications, Utilities, Terminal). Paste this line and press Enter. It is the only thing you type there:
 
@@ -17,7 +17,7 @@ curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
 
 You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. To update, paste the same line again: your assistants and keys are kept.
 
-Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data. Rather answer the questions in the terminal? Leave out `-s -- --browser`.
+Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data.
 
 ## Install from a clone
 

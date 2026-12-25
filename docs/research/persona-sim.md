@@ -283,17 +283,19 @@ Five live runs were made on `gemini-3.5-flash`: a three-persona trial (64 calls,
 
 ## Browser review and installer rerun (PANT-3452, 25 December 2026)
 
-The original 18 people behind f04, f14, f29, f58, f77, f114, f116 and f117 reached review on gemini-3.5-flash (380 calls, 364185 tokens). Browser participants saw the review cards instead of the CLI transcript. The install section now describes opening the installer from the extracted download. The two changes affect comparison with earlier runs. In particular, this is a simulated reading of the instructions, not an installation on each OS.
+The original 18 people behind f04, f14, f29, f58, f77, f114, f116 and f117 read the new review cards on gemini-3.5-flash, twice: once with a downloaded folder and a double-click launcher (380 calls, 364185 tokens), once with one pasted line that ends in the browser (433 calls, 417492 tokens). Browser participants saw the review cards instead of the CLI transcript. This is a simulated reading of the instructions, not an installation on each OS.
 
-| Finding | Matched people | Why it stays open after reading the notes |
-|---|---:|---|
-| f04 | 14 | The download and Ubuntu still deter people. Eleven said they would stop at install. |
-| f14 | 2 | People still fear charges. |
-| f29 | 0 | p02 and p20 hesitate over the four outstanding keys (n050, n341). |
-| f58 | 0 | p08 and p16 cannot reconcile a local model with skipped hosting (n203, n283). |
-| f77 | 0 | p28 still expects to connect Outlook and sees a skipped calendar. |
-| f114 | 1 | p06 still cannot find a browser voice test. |
-| f116 | 0 | p18 reports a skipped character (n294). This run did not verify a configured character. |
-| f117 | 0 | p02 sees when to give the keys but still cannot enter the calendar link (n039, n050). The simulator describes a terminal handoff even for the held calendar field. Verify the actual field before clearing this. |
+| Finding | Launcher | One pasted line | Why it stays open after reading the notes |
+|---|---:|---:|---|
+| f04 | 14 | 13 | Terminal and, on Windows, Ubuntu still deter people. Six call it a blocker; at least three of those are on Windows and one is on a tablet. |
+| f14 | 2 | 1 | People still look for whether it will charge them. |
+| f29 | 0 | 5 | They see that keys are still needed on the next screen and expect more work. |
+| f58 | 0 | 0 | |
+| f77 | 0 | 0 | |
+| f114 | 1 | 1 | p06 still cannot find a browser voice test in the review. |
+| f116 | 0 | 0 | |
+| f117 | 0 | 3 | The same outstanding keys as f29. |
 
-The launcher version reduced install matches from 17 on the intermediate folder-command version to 14. Both are above the seven reported for dev.18. Eleven of the 18 said they would stop, but the runner continues to collect review feedback.
+The counts move by several people between runs of the same text, so small differences mean little. The one pasted line was kept: it does no worse, it needs no GitHub download, and an unsigned launcher is stopped by macOS. No wording removes f04 for somebody who will not open a terminal or has only a tablet; that takes a signed installer or Cardea run for them.
+
+The second run also showed one person choosing a model on their own computer and then Google, because Google carried the "(recommended)" mark. The mark is gone in that case.

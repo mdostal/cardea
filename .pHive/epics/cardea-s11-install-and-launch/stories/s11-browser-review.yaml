@@ -10,7 +10,7 @@ proof:
 - apps/operator-ui/test/wizard/finished-keys.test.tsx
 - apps/receptionist/test/research/persona-sim.test.ts
 description: |
-  Paste one line, once, then finish in the browser. A download with a double-click launcher was tried and dropped: more of the simulated people stopped at it (14, was 7). Keep the clone rehearsal separate. Check review cards against Settings connection names and the finished page's key forms. Preserve CLI output, approvals and secret handling. Verify that removing commands from cards does not lose deferred sections after creation.
+  Paste one line, once, then finish in the browser. A download with a double-click launcher was tried and dropped: the simulated people did no better with it, and macOS stops an unsigned launcher. Keep the clone rehearsal separate. Check review cards against Settings connection names and the finished page's key forms. Preserve CLI output, approvals and secret handling. Verify that removing commands from cards does not lose deferred sections after creation.
 
   Run the eight open findings against the original cohort using browser cards for browser participants. Compare the notes as well as counts before changing any blocker. A recorded-answer replay alone cannot clear a finding.
 acceptance_criteria:

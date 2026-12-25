@@ -34,6 +34,11 @@ describe('PANT-3162 recommended answers', () => {
     // Skipped, or with a local model, nothing is suggested.
     expect(fieldOf({ ...IDENTITY, 'model.skip': true }, 'adapters.llm')?.suggested).toBeUndefined();
     expect(fieldOf({ ...hosted, 'where.models': 'local' }, 'adapters.llm')?.suggested).not.toBe('llm.google');
+    // Nor is a hosted provider marked: a person who chose their own computer picked it by its mark (PANT-3452).
+    const marks = (answers: Answers) =>
+      fieldOf(answers, 'adapters.llm')?.options?.filter((option) => option.label.endsWith('(recommended)')).length;
+    expect(marks(hosted)).toBe(1);
+    expect(marks({ ...hosted, 'where.models': 'local' })).toBe(0);
   });
 
   it('#3: "Phone provider" and "Where it runs" suggest skipping; after "set up now" the phone is suggested', () => {

@@ -247,6 +247,8 @@ export function preferLocalModel(steps: readonly PlanStep[], answers: Answers): 
       if (field.name === 'adapters.llm' && field.choices?.includes(LOCAL_MODEL_ADAPTER)) {
         field.default = LOCAL_MODEL_ADAPTER;
         delete field.silent;
+        // No hosted provider is marked recommended either: one was picked over the ticked one by its mark (PANT-3452).
+        for (const option of field.options ?? []) option.label = option.label.replace(/ \(recommended\)$/, '');
       }
       if (field.name === `${LOCAL_MODEL_ADAPTER}.baseUrl` && field.default === undefined) {
         field.default = LOCAL_MODEL_ADDRESS;
