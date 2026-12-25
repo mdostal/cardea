@@ -610,9 +610,7 @@ export function checkInstallRehearsalSync(root = defaultRoot) {
   const scriptBlock = markerMatch[1].trim();
 
   if (readmeBlock !== scriptBlock) {
-    return [
-      'install-rehearsal sync: README.md "Install from a clone" block does not match scripts/install-rehearsal',
-    ];
+    return ['install-rehearsal sync: README.md "Install from a clone" block does not match scripts/install-rehearsal'];
   }
   return [];
 }
