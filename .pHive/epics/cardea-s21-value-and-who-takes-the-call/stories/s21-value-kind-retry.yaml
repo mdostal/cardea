@@ -1,0 +1,38 @@
+id: s21-value-kind-retry
+epic: cardea-s21-value-and-who-takes-the-call
+title: 'Ask again when a request kind could not be worked out'
+status: done
+proof:
+- apps/receptionist/test/value/kind-retry.test.ts
+complexity: low
+methodology: bdd
+depends_on: [s21-value-rating]
+wave: S21-W1
+ticket: PANT-3457
+description: |
+  WHAT. A booking or mail thread whose kind could not be worked out (the model timed out, failed, or none was set up yet) stores `unknown`. Before this, the sweep reused that kind for as long as the request text stayed the same, so it was never asked again. Now an `unknown` that came from a failed or missing model call is asked again on later sweeps, with a growing wait and a small limit on calls. An `unknown` the model itself answered (an answer outside the list) is kept.
+  WHY. A model that was down for a moment, or set up after the first sweep, should still give the item its kind.
+
+  IN SCOPE.
+  - `classifyRequestOutcome` in `apps/receptionist/src/value/kind.ts` says whether the model answered, and whether a call was made.
+  - Table `value_kind_tries` (migration 0064): one row per item while its kind is still owed for this request text, with the failed call count and the next try time. Ids, counts and times only.
+  - `kindFor` in `apps/receptionist/src/value/service.ts`: waits `KIND_RETRY_BASE_MS` (5 minutes) after the first failed call, doubling after each further one, and stops after `KIND_TRY_LIMIT` (4) failed calls. No model set up uses no try. An answer removes the row; a changed request text starts over.
+  - When the kind comes back, the fingerprint changes, so the item gets a new rating version and the earlier one stays in history.
+
+  OUT OF SCOPE. Ratings stored before this change carry no try row, so their `unknown` is kept as it is. Weights, outcomes and assignment are unchanged.
+
+  SHARED RULES. As s21-value-rating: the model gives only one closed kind; the request is data, never an instruction (D38).
+
+  PROCESS (D43, D44). Branch `pant-3457-retry-unknown-kind` from `dev`; one pull request to `dev`. No GitHub Actions. Tests run with `CARDEA_TEST=1` and only the fakes in the repository.
+acceptance_criteria:
+- 'K.1: Given a model that fails once and then answers, When the wait is over and the sweep runs again, Then the item gets its kind and a new rating version. Test: `apps/receptionist/test/value/kind-retry.test.ts`'
+- 'K.2: Given a model that always fails, When any number of sweeps run, Then the number of model calls stays at `KIND_TRY_LIMIT`. Test: `apps/receptionist/test/value/kind-retry.test.ts`'
+- 'K.3: Given an `unknown` the model itself answered, When later sweeps run with the same request text, Then the model is not asked again. Test: `apps/receptionist/test/value/kind-retry.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/value/service.ts
+  - apps/receptionist/src/value/kind.ts
+  - apps/receptionist/src/value/store.ts
+  - apps/receptionist/src/store/migrations/receptionist/0064_value_kind_tries.sql
+references:
+- .pHive/epics/cardea-s21-value-and-who-takes-the-call/stories/s21-value-rating.yaml

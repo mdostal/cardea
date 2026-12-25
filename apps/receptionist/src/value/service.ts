@@ -9,10 +9,10 @@ import { readBrief } from '../booking/brief.js';
 import { openBookingStore, type StoredBooking } from '../booking/store.js';
 import type { Store } from '../store/sqlite.js';
 import { domainOf, isFreeMail } from '../triage/signals.js';
-import { classifyRequest } from './kind.js';
+import { classifyRequestOutcome } from './kind.js';
 import { type FoundFact, rate } from './rate.js';
 import { screenText } from './steering.js';
-import { currentRating, type StoredRating, saveRating } from './store.js';
+import { clearKindTries, currentRating, readKindTries, type StoredRating, saveKindTries, saveRating } from './store.js';
 import type { RequestKind, ValueClaim, ValueItemRef, ValueSource } from './types.js';
 
 export interface ValueDeps {
@@ -106,20 +106,55 @@ interface Gathered {
   claimSource: ValueSource;
 }
 
+/** Model calls for one request text whose kind never came back, after which `unknown` is kept (PANT-3457). */
+export const KIND_TRY_LIMIT = 4;
+/** The wait after the first failed call; it doubles after each further one. */
+export const KIND_RETRY_BASE_MS = 5 * 60 * 1000;
+
+/**
+ * The kind for this request text. An unchanged text keeps its kind, except an `unknown` that came from a
+ * failed or missing model call: that is asked again once its wait is over, until `KIND_TRY_LIMIT` calls
+ * have failed. An `unknown` the model itself answered is kept.
+ */
+async function kindFor(
+  db: Store,
+  item: ValueItemRef,
+  text: string,
+  requestHash: string,
+  deps: ValueDeps,
+  now: Date,
+): Promise<RequestKind> {
+  const previous = await currentRating(db, item);
+  const tries = await readKindTries(db, item);
+  if (previous && previous.requestHash === requestHash) {
+    const owed = previous.kind === 'unknown' && tries !== null && tries.requestHash === requestHash;
+    if (!owed) return previous.kind;
+    const due = tries.failures < KIND_TRY_LIMIT && now.getTime() >= Date.parse(tries.nextTryAt);
+    if (!due || deps.llm === undefined) return previous.kind;
+  }
+  const outcome = await classifyRequestOutcome(deps.llm, text, deps.kindTimeoutMs);
+  if (outcome.answered) {
+    if (tries) await clearKindTries(db, item);
+    return outcome.kind;
+  }
+  const before = tries && tries.requestHash === requestHash ? tries.failures : 0;
+  const failures = before + (outcome.called ? 1 : 0);
+  const wait = outcome.called ? KIND_RETRY_BASE_MS * 2 ** (failures - 1) : 0;
+  await saveKindTries(db, item, { requestHash, failures, nextTryAt: new Date(now.getTime() + wait).toISOString() });
+  return outcome.kind;
+}
+
 async function finish(db: Store, g: Gathered, deps: ValueDeps) {
   const screened = screenText(g.requestText);
   const requestHash = sha(screened.clean);
-  const previous = await currentRating(db, g.item);
-  let kind: RequestKind;
-  if (previous && previous.requestHash === requestHash) kind = previous.kind;
-  else kind = await classifyRequest(deps.llm, screened.clean, deps.kindTimeoutMs);
+  const at = (deps.now ?? (() => new Date()))();
+  const kind = await kindFor(db, g.item, screened.clean, requestHash, deps, at);
   const facts: FoundFact[] = [...g.facts];
   if (screened.clean.trim() !== '') facts.push({ fact: 'request_kind', ref: refOf(g.item), kind });
   const claims: ValueClaim[] = screened.claims.map((text) => ({ source: g.claimSource, text }));
   const computed = rate({ item: g.item, facts, claims, steering: screened.steering, suspect: g.suspect, kind });
   const fingerprint = sha({ ...computed });
-  const now = (deps.now ?? (() => new Date()))().toISOString();
-  const saved = await saveRating(db, { ...computed, ratedAt: now }, fingerprint, requestHash);
+  const saved = await saveRating(db, { ...computed, ratedAt: at.toISOString() }, fingerprint, requestHash);
   if (saved.created) deps.onRated?.(saved.rating);
   return saved;
 }
