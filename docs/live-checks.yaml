@@ -383,6 +383,22 @@ checks:
     claims:
       - value policy
       - over your limit
+  - id: value-feedback-live
+    tickets: [PANT-3407]
+    where: apps/receptionist/test/value/feedback.test.ts, apps/operator-ui/test/value-reasons.test.tsx (stand-ins only)
+    title: Worth-it marks on real bookings propose a value policy change a person accepts
+    criterion: >-
+      On a running install with a real calendar, a signed-in person marks three real bookings of one kind
+      that went to the assistant "worth it" in the browser's value panel. One proposal to send that kind to
+      the operator appears on the Approvals screen with its replay count, the policy revision does not
+      move, and with every improve setting on auto it still waits. Approving it in the browser raises the
+      revision, and the next booking of that kind above the new threshold shows the operator. Nothing of
+      the mark reaches the guest. Record the commit, date and redacted screenshots.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - worth it
   - id: companion-sit-in
     tickets: [PANT-3347]
     where: docs/meetings.md (Your assistant sitting in); apps/receptionist/test/meetings/companion/sit-in.test.ts (stand-ins only)
