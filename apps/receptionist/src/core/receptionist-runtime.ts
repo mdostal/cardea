@@ -301,6 +301,45 @@ const realTimers = {
 
 const CAPABILITIES_WITH_NAMES = ['llm'] as const;
 
+const elevationSecretOwner = {
+  id: 'knowledge.elevation',
+  secrets: [{ name: 'PASSPHRASE', required: false, purpose: 'in-call knowledge elevation passphrase' }],
+} as unknown as Parameters<HomeRuntime['access']['secretsFor']>[1];
+
+/**
+ * What no line of this receptionist's may carry: every protected value of the adapters it uses and its elevation
+ * passphrase (`secrets`), and the names of its model (`names`). The operator's own lines are checked against the
+ * same values, on a call (`calls.live.say`) and in a meeting the assistant sits in ("say: …", s18-operator-replies).
+ */
+export async function heldSecretsOf(
+  runtime: HomeRuntime,
+  registry: Registry,
+  slug: Slug,
+): Promise<{ secrets: string[]; names: string[] }> {
+  const secrets: string[] = [];
+  const names: string[] = [];
+  for (const capability of registry.capabilities) {
+    const choice = await runtime.choose(slug, capability);
+    const adapter = choice === null ? undefined : registry.get(choice.adapterId);
+    if (choice === null || adapter === undefined) continue;
+    const scoped = runtime.access.secretsFor(slug, adapter);
+    for (const spec of adapter.secrets) {
+      const value = (await scoped.get(spec.name))?.reveal();
+      if (value !== undefined && value !== '') secrets.push(value);
+    }
+    if ((CAPABILITIES_WITH_NAMES as readonly string[]).includes(capability)) {
+      const settings = (choice.settings ?? {}) as Record<string, unknown>;
+      for (const key of ['model', 'baseUrl']) {
+        const value = settings[key];
+        if (typeof value === 'string' && value !== '') names.push(value);
+      }
+    }
+  }
+  const passphrase = (await runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'))?.reveal();
+  if (passphrase !== undefined && passphrase !== '') secrets.push(passphrase);
+  return { secrets, names };
+}
+
 /** Opens one receptionist for conversations. The caller closes it. */
 export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Promise<ReceptionistRuntime> {
   const { home, slug, runtime, registry } = deps;
@@ -453,38 +492,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       };
     };
 
-    const elevationSecretOwner = {
-      id: 'knowledge.elevation',
-      secrets: [{ name: 'PASSPHRASE', required: false, purpose: 'in-call knowledge elevation passphrase' }],
-    } as unknown as Parameters<typeof runtime.access.secretsFor>[1];
     // What no reply may carry: every protected value of the adapters this receptionist uses, and
     // the names of its model. Read again as each session starts, so a rotated key is covered.
     let secrets: string[] = [];
     let names: string[] = [];
     const refreshForbidden = async (): Promise<void> => {
-      const held: string[] = [...(deps.extraSecrets ?? [])];
-      const internal: string[] = [];
-      for (const capability of registry.capabilities) {
-        const choice = await runtime.choose(slug, capability);
-        const adapter = choice === null ? undefined : registry.get(choice.adapterId);
-        if (choice === null || adapter === undefined) continue;
-        const scoped = runtime.access.secretsFor(slug, adapter);
-        for (const spec of adapter.secrets) {
-          const value = (await scoped.get(spec.name))?.reveal();
-          if (value !== undefined && value !== '') held.push(value);
-        }
-        if ((CAPABILITIES_WITH_NAMES as readonly string[]).includes(capability)) {
-          const settings = (choice.settings ?? {}) as Record<string, unknown>;
-          for (const key of ['model', 'baseUrl']) {
-            const value = settings[key];
-            if (typeof value === 'string' && value !== '') internal.push(value);
-          }
-        }
-      }
-      const passphraseValue = (await runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'))?.reveal();
-      if (passphraseValue !== undefined && passphraseValue !== '') held.push(passphraseValue);
-      secrets = held;
-      names = internal;
+      const held = await heldSecretsOf(runtime, registry, slug);
+      secrets = [...(deps.extraSecrets ?? []), ...held.secrets];
+      names = held.names;
     };
 
     const safety = createSafetyFactories({

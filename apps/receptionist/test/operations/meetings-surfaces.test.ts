@@ -64,6 +64,8 @@ const PLAN = [
   ['meetings.companion.reply', 'plain', 'write', true, { ...ONE, reply: 'stay_quiet' }],
   ['meetings.companion.reply.ask', 'plain', 'write', false, { ...ONE, topic: 'pricing' }],
   ['meetings.companion.reply.say', 'plain', 'write', false, { ...ONE, line: 'One moment, please.' }],
+  // The yes to a room line (s18-speak-up): the operator's word, never an AI client's.
+  ['meetings.companion.room_line.approve', 'plain', 'write', false, { ...ONE, line_id: 'r1' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -149,6 +151,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.intro.approve',
         'meetings.companion.reply.ask',
         'meetings.companion.reply.say',
+        'meetings.companion.room_line.approve',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',

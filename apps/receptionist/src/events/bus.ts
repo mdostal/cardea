@@ -10,6 +10,7 @@ import { characterPublisher } from '../character/states.js';
 import {
   type CompanionEvent,
   CompanionNoteEventSchema,
+  CompanionRoomLineEventSchema,
   CompanionStateEventSchema,
   type ConversationEvent,
   ConversationEventSchema,
@@ -258,7 +259,9 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       const parsed =
         input.type === 'companion.note'
           ? CompanionNoteEventSchema.safeParse(candidate)
-          : CompanionStateEventSchema.safeParse(candidate);
+          : input.type === 'companion.room_line'
+            ? CompanionRoomLineEventSchema.safeParse(candidate)
+            : CompanionStateEventSchema.safeParse(candidate);
       if (!parsed.success) {
         counters.rejected++;
         throw new Error(`invalid ${input.type} event`);
