@@ -13,6 +13,10 @@
 //
 // - The gate (s24-listening-gate): the screen's steps run only while Cardea is announced and listening. Otherwise
 //   Notes and Cardea say why: not in this call, no longer in it, or who stopped it, in s18's words.
+// - The points step (s24-points): Notes lists Cardea's quick points, pinned first, each with Hide and Pin
+//   (`screen.point.hide`, `.pin`); the Overview lists what is agreed and still open, each naming its line;
+//   Research lists the names and sites heard. The band says the screen's spend, "Notes and answers: 12¢ of 40¢ so
+//   far"; at the limit Notes says the model steps stopped and own notes still work.
 //
 // Names, the purpose and the notes are outside text and go through `UntrustedText` only.
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -29,6 +33,18 @@ import { meetingFromEvents } from '../live/meeting';
 import { screenListening, stoppedText } from './listening';
 import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
+import {
+  candidatesOf,
+  itemsOf,
+  linesText,
+  pointsOf,
+  type ScreenItem,
+  type ScreenPoint,
+  type ScreenSpendShown,
+  SPEND_STOPPED,
+  spendOf,
+  spendText,
+} from './points';
 
 /** The second monitor: three columns. */
 export const SCREEN_THREE = '(min-width: 1280px)';
@@ -117,12 +133,14 @@ function Purpose({ shown, line }: { shown: Shown | null; line?: boolean }) {
 function Band({
   shown,
   roster,
+  spend,
   now,
   blank,
   toggle,
 }: {
   shown: Shown | null;
   roster: Roster | null;
+  spend: ScreenSpendShown | null;
   now: Clock;
   blank: boolean;
   toggle(): void;
@@ -138,6 +156,9 @@ function Band({
       </span>
       <span data-people>{peopleText(roster)}</span>
       <Purpose shown={shown} line />
+      <span className="small" data-spend>
+        {spendText(spend)}
+      </span>
       <button
         type="button"
         className="btn btn-secondary"
@@ -153,14 +174,42 @@ function Band({
   );
 }
 
+function Items({ items, kind, title }: { items: readonly ScreenItem[]; kind: ScreenItem['kind']; title: string }) {
+  const these = items.filter((item) => item.kind === kind);
+  if (these.length === 0) return null;
+  return (
+    <>
+      <h4>{title}</h4>
+      <ul className="screen-items" aria-label={title}>
+        {these.map((item) => (
+          <li key={item.id} data-item={item.id}>
+            {item.text ? (
+              <UntrustedText
+                text={item.text.text}
+                source="companion_note"
+                truncated={item.text.truncated}
+                label="Cardea"
+                inline
+              />
+            ) : null}{' '}
+            <span className="small muted">{linesText(item.lines)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function Overview({
   shown,
   roster,
+  items,
   events,
   id,
 }: {
   shown: Shown | null;
   roster: Roster | null;
+  items: readonly ScreenItem[];
   events: readonly StreamEvent[];
   id: string;
 }) {
@@ -211,7 +260,14 @@ function Overview({
         <Purpose shown={shown} />
       </p>
       <h3>Agreed and still open</h3>
-      <p className="muted">Nothing yet.</p>
+      {items.length === 0 ? (
+        <p className="muted">Nothing yet.</p>
+      ) : (
+        <>
+          <Items items={items} kind="agreed" title="Agreed" />
+          <Items items={items} kind="open" title="Still open" />
+        </>
+      )}
     </>
   );
 }
@@ -260,12 +316,111 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
   );
 }
 
-function Notes({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
-  const stop = stoppedText(screenListening(events, id, shown));
+function PointRow({ point, act }: { point: ScreenPoint; act(point: ScreenPoint, what: 'hide' | 'pin'): void }) {
   return (
-    <EmptyState title="No quick notes yet">
-      {stop ? <span data-stopped>{stop}</span> : 'Points from Cardea and your own notes will show here.'}
-    </EmptyState>
+    <li data-point={point.id} data-pinned={point.pinned} data-hidden={point.hidden}>
+      {point.hidden ? (
+        <span className="muted">Hidden point</span>
+      ) : point.text ? (
+        <UntrustedText text={point.text.text} source="companion_note" truncated={point.text.truncated} label="Cardea" />
+      ) : null}
+      <span className="small muted">{linesText(point.lines)}</span>{' '}
+      <button
+        type="button"
+        className="btn btn-secondary"
+        aria-pressed={point.hidden}
+        onClick={() => act(point, 'hide')}
+      >
+        {point.hidden ? 'Show' : 'Hide'}
+      </button>{' '}
+      <button type="button" className="btn btn-secondary" aria-pressed={point.pinned} onClick={() => act(point, 'pin')}>
+        {point.pinned ? 'Unpin' : 'Pin'}
+      </button>
+    </li>
+  );
+}
+
+/** Cardea's quick points under the operator's own notes, with Hide and Pin. */
+function Points({
+  slug,
+  points,
+  events,
+  id,
+}: {
+  slug: string;
+  points: readonly ScreenPoint[];
+  events: readonly StreamEvent[];
+  id: string;
+}) {
+  const { client } = useServices();
+  const [failed, setFailed] = useState<string | null>(null);
+  // What the last hide or pin answered, until the stream brings that point's next change.
+  const [answered, setAnswered] = useState<Record<string, ScreenPoint & { seen: number }>>({});
+  const seenOf = (pointId: string) =>
+    events.filter((event) => event.type === 'screen.point' && event.meetingId === id && event.data.pointId === pointId)
+      .length;
+  const act = (point: ScreenPoint, what: 'hide' | 'pin') => {
+    setFailed(null);
+    const undo = what === 'hide' ? point.hidden : point.pinned;
+    const seen = seenOf(point.id);
+    const input = { slug, id, point: point.id, undo };
+    (what === 'hide' ? client.call('screen.point.hide', input) : client.call('screen.point.pin', input)).then(
+      (answer) => {
+        if (answer.kind !== 'done') return;
+        setAnswered((was) => ({
+          ...was,
+          [point.id]: { ...point, hidden: answer.data.hidden, pinned: answer.data.pinned, seen },
+        }));
+      },
+      (error: unknown) => setFailed(error instanceof Error ? error.message : 'The point could not be changed.'),
+    );
+  };
+  const current = points.map((point) => {
+    const was = answered[point.id];
+    return was !== undefined && was.seen === seenOf(point.id)
+      ? { ...point, hidden: was.hidden, pinned: was.pinned }
+      : point;
+  });
+  const shownPoints = [...current.filter((point) => point.pinned), ...current.filter((point) => !point.pinned)];
+  return (
+    <>
+      {failed ? (
+        <p className="small" role="alert">
+          {failed}
+        </p>
+      ) : null}
+      <ul className="screen-points" aria-label="Quick points">
+        {shownPoints.map((point) => (
+          <PointRow key={point.id} point={point} act={act} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Research({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
+  const candidates = candidatesOf(events, id, shown);
+  if (candidates.length === 0) return <EmptyState title="No brief for this meeting" />;
+  return (
+    <>
+      <h3>Heard in the call</h3>
+      <ul className="screen-candidates" aria-label="Names and sites heard">
+        {candidates.map((candidate) => (
+          <li key={candidate.id} data-candidate={candidate.id}>
+            {candidate.text ? (
+              <UntrustedText
+                text={candidate.text.text}
+                source="party"
+                truncated={candidate.text.truncated}
+                label="Heard"
+                inline
+              />
+            ) : null}{' '}
+            <span className="small muted">{linesText(candidate.lines)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -293,7 +448,12 @@ function itemCounts(
     ...(shown?.data.notes ?? []).map((note) => note.id),
   ]);
   const rosters = events.filter((event) => event.type === 'meeting.people' && event.meetingId === id).length;
-  return { notes: ownNotes, cardea: notes.size, overview: rosters + (roster && rosters === 0 ? 1 : 0), research: 0 };
+  return {
+    notes: ownNotes + pointsOf(events, id, shown).filter((point) => !point.hidden).length,
+    cardea: notes.size,
+    overview: rosters + (roster && rosters === 0 ? 1 : 0) + itemsOf(events, id, shown).length,
+    research: candidatesOf(events, id, shown).length,
+  };
 }
 
 function Tabs({
@@ -353,6 +513,9 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
   const events = useEvents(store);
   const { shown, failed } = useShown(slug, id);
   const roster = useMemo(() => rosterOf(events, id, shown), [events, id, shown]);
+  const points = useMemo(() => pointsOf(events, id, shown), [events, id, shown]);
+  const items = useMemo(() => itemsOf(events, id, shown), [events, id, shown]);
+  const spend = useMemo(() => spendOf(events, id, shown), [events, id, shown]);
   const [blank, toggle] = useBlank();
   const [ownNotes, applyOwnNote] = useOwnNotes(shown, events, id);
   const three = useMediaQuery(SCREEN_THREE);
@@ -383,21 +546,24 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
   const panel = (name: ScreenPanel) => (
     <Panel key={name} name={name} blank={blank}>
       {name === 'overview' ? (
-        <Overview shown={shown} roster={roster} events={events} id={id} />
+        <Overview shown={shown} roster={roster} items={items} events={events} id={id} />
       ) : name === 'cardea' ? (
         <Cardea shown={shown} events={events} id={id} />
-      ) : name === 'notes' && slug ? (
-        <OwnNotes
-          slug={slug}
-          meetingId={id}
-          notes={ownNotes}
-          apply={applyOwnNote}
-          stopped={stoppedText(screenListening(events, id, shown))}
-        />
       ) : name === 'notes' ? (
-        <Notes shown={shown} events={events} id={id} />
+        slug ? (
+          <OwnNotes
+            slug={slug}
+            meetingId={id}
+            notes={ownNotes}
+            apply={applyOwnNote}
+            stopped={stoppedText(screenListening(events, id, shown))}
+            limit={spend?.stopped ? SPEND_STOPPED : null}
+          >
+            {points.length > 0 ? <Points slug={slug} points={points} events={events} id={id} /> : null}
+          </OwnNotes>
+        ) : null
       ) : (
-        <EmptyState title="No brief for this meeting" />
+        <Research shown={shown} events={events} id={id} />
       )}
     </Panel>
   );
@@ -416,7 +582,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
   return (
     <main className="call-screen" data-layout={layout} data-meeting={id} aria-label="Call screen">
       <h1 className="visually-hidden">Call screen</h1>
-      <Band shown={shown} roster={roster} now={now} blank={blank} toggle={toggle} />
+      <Band shown={shown} roster={roster} spend={spend} now={now} blank={blank} toggle={toggle} />
       {failed ? (
         <p className="small" role="alert">
           {failed}

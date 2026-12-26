@@ -1017,6 +1017,16 @@ export type ScreenStopCause = (typeof SCREEN_STOP_CAUSES)[number];
 export const SCREEN_HEARING = ['sitting_in', 'hosting', 'capture'] as const;
 export type ScreenHearing = (typeof SCREEN_HEARING)[number];
 
+/** What a screen step wrote and code dropped (s24-points): a quick point, an agreed/open item, a candidate. */
+export const SCREEN_DROPPED = ['point', 'item', 'candidate'] as const;
+export type ScreenDropped = (typeof SCREEN_DROPPED)[number];
+/**
+ * Why code dropped it: it names no line it was given (`none`), repeats an earlier one (`repeat`), is a candidate
+ * that is not a word or a host of a line (`not_heard`), or its lines were over 120 seconds old (`stale`).
+ */
+export const SCREEN_DROP_REASONS = ['none', 'repeat', 'not_heard', 'stale'] as const;
+export type ScreenDropReason = (typeof SCREEN_DROP_REASONS)[number];
+
 /**
  * Whether one step of the call screen may run in a meeting, and why not (s24-listening-gate). To the operator's
  * stream only, like `companion.state`. `beforeSeq` is the `seq` of the stop: the ask step may still read lines
@@ -1037,10 +1047,101 @@ export const ScreenStateEventSchema = z.strictObject({
     cause: z.enum(SCREEN_STOP_CAUSES).optional(),
     beforeSeq: z.number().int().positive().optional(),
     spentCents: count().max(100_000).optional(),
+    /** The screen's spend limit for the call, with `spentCents` (s24-points). */
+    limitCents: count().max(100_000).optional(),
+    /** What a step wrote and code dropped, with why (s24-points); the step goes on running. */
+    dropped: z.enum(SCREEN_DROPPED).optional(),
+    dropReason: z.enum(SCREEN_DROP_REASONS).optional(),
   }),
 });
 export type ScreenStateEvent = z.infer<typeof ScreenStateEventSchema>;
 
-/** Everything on the call screen's operator-only channel: the steps' state and the operator's own notes. */
-export const ScreenEventSchema = z.discriminatedUnion('type', [ScreenStateEventSchema, ScreenNoteEventSchema]);
+// --- Quick points, agreed and open, and candidates (s24-points) -----------------------------------
+
+/** The most call lines one point, item or candidate names. */
+export const SCREEN_LINES_MAX = 12;
+/** What an agreed/open item is. */
+export const SCREEN_AGENDA_KINDS = ['agreed', 'open'] as const;
+export type ScreenAgendaKind = (typeof SCREEN_AGENDA_KINDS)[number];
+/** What happened to an item: new, moved from open to agreed (or back), or dropped from the list. */
+export const SCREEN_AGENDA_CHANGES = ['added', 'moved', 'dropped'] as const;
+export type ScreenAgendaChange = (typeof SCREEN_AGENDA_CHANGES)[number];
+
+const callLines = () => z.array(z.number().int().positive()).min(1).max(SCREEN_LINES_MAX);
+
+/**
+ * One quick point of the points step (s24-points, proposed D125 (2)): to the operator's stream only, like
+ * `companion.note`, never to `subscribe` or `subscribeAll`. `data` names the point and the call lines (turn
+ * numbers) it came from, and whether the operator hid or pinned it; the point is outside text of the origin
+ * `companion_note`. A hide or a pin publishes the point again with the same id and no text.
+ */
+export const ScreenPointEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.point'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    pointId: eventId(),
+    lines: callLines(),
+    hidden: z.boolean().optional(),
+    pinned: z.boolean().optional(),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('companion_note') }),
+});
+export type ScreenPointEvent = z.infer<typeof ScreenPointEventSchema>;
+
+/**
+ * One change to the agreed/open list (s24-points): an item `added`, `moved` between open and agreed (the same id,
+ * never a second item), or `dropped`. `kind` is where the item is after the change. Its text is outside text of the
+ * origin `companion_note`.
+ */
+export const ScreenAgendaEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.agenda'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    itemId: eventId(),
+    kind: z.enum(SCREEN_AGENDA_KINDS),
+    change: z.enum(SCREEN_AGENDA_CHANGES),
+    lines: callLines(),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('companion_note') }),
+});
+export type ScreenAgendaEvent = z.infer<typeof ScreenAgendaEventSchema>;
+
+/**
+ * A name or a site somebody said, which the lookup step may look up when the operator asks (s24-points): only a
+ * word or a host that appears in the lines it names. Its text is outside text of the origin `party`.
+ */
+export const ScreenCandidateEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.candidate'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    candidateId: eventId(),
+    lines: callLines(),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('party') }),
+});
+export type ScreenCandidateEvent = z.infer<typeof ScreenCandidateEventSchema>;
+
+/**
+ * Everything on the call screen's operator-only channel: the steps' state, the operator's own notes, and the points
+ * step's points, agreed and open items and candidates.
+ */
+export const ScreenEventSchema = z.discriminatedUnion('type', [
+  ScreenStateEventSchema,
+  ScreenNoteEventSchema,
+  ScreenPointEventSchema,
+  ScreenAgendaEventSchema,
+  ScreenCandidateEventSchema,
+]);
 export type ScreenEvent = z.infer<typeof ScreenEventSchema>;

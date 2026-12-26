@@ -2,20 +2,32 @@
 // meeting the assistant is in and the private notes of the inside step, kept in memory from the operator-only bus
 // channels (`meeting.people`, `companion.note`). Nothing here is written to disk: a restart forgets it, and the
 // next roster change brings it back. One receptionist never reads another's (D10): the bus scope is the slug.
+//
+// The points step's output (s24-points) is kept the same way from the screen's own channel: the quick points with
+// whether the operator hid or pinned each, the agreed and open list, the candidates and the spend so far. The room
+// also holds each meeting's call wall and its one spend per call, which every screen step of the meeting shares.
 import type { ConversationEventBus } from '../events/bus.js';
 import {
   type CompanionNoteEvent,
   type MeetingPeopleEvent,
+  type ScreenAgendaKind,
+  type ScreenEvent,
   type ScreenNoteChange,
   type UntrustedText,
   untrustedText,
 } from '../events/types.js';
-import { createScreenGate, type ScreenGate, type ScreenListening } from './gate.js';
+import { type CallWall, createCallWall } from '../meetings/companion/wall.js';
+import { createScreenGate, type ScreenGate, type ScreenListening, SEAT_GONE } from './gate.js';
+import { createScreenSpend, type ScreenSpend } from './spend.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
 export const SCREEN_MEETINGS_KEPT = 8;
 /** The notes kept per meeting, the latest; the inside step writes far fewer (`notes_limit`). */
 export const SCREEN_NOTES_KEPT = 50;
+/** The quick points kept per meeting, the latest; the points step writes at most 180 in a call (60 runs of 3). */
+export const SCREEN_POINTS_KEPT = 200;
+/** The candidates kept per meeting, the latest. */
+export const SCREEN_CANDIDATES_KEPT = 50;
 
 export interface ScreenPeople {
   names: UntrustedText[];
@@ -32,11 +44,48 @@ export interface ScreenNote {
   at: string;
 }
 
+export interface ScreenPoint {
+  id: string;
+  lines: number[];
+  text?: UntrustedText;
+  hidden: boolean;
+  pinned: boolean;
+  at: string;
+}
+
+export interface ScreenItem {
+  id: string;
+  kind: ScreenAgendaKind;
+  lines: number[];
+  text?: UntrustedText;
+  at: string;
+}
+
+export interface ScreenCandidate {
+  id: string;
+  lines: number[];
+  text?: UntrustedText;
+  at: string;
+}
+
+/** The screen's spend in the call so far, and whether the model steps stopped at the limit. */
+export interface ScreenSpent {
+  spentCents: number;
+  limitCents: number;
+  stopped: boolean;
+}
+
 export interface ScreenMeeting {
   people?: ScreenPeople;
   notes: ScreenNote[];
+  points: ScreenPoint[];
+  items: ScreenItem[];
+  candidates: ScreenCandidate[];
+  spend?: ScreenSpent;
 }
 
+/** What the operator changes on one of Cardea's points: hide or pin it, or undo either. Never its text. */
+export type ScreenPointChange = { hidden: boolean } | { pinned: boolean };
 /** One change to an operator's own note, as every open screen is told of it (s24-own-notes). */
 export interface OwnNoteChange {
   noteId: string;
@@ -52,6 +101,11 @@ export interface ScreenAccess {
   /** Whether the screen's steps may run in the meeting, and why not (s24-listening-gate). */
   listening(meetingId: string): ScreenListening;
   /**
+   * Hides or pins one of Cardea's points (s24-points): publishes the point again with the same id and no text.
+   * Undefined when the room holds no such point.
+   */
+  point(meetingId: string, pointId: string, change: ScreenPointChange): ScreenPoint | undefined;
+  /**
    * Tells every open screen of `meetingId` about an own note. A meeting's outside step hears of it on the same
    * channel and registers the text with the wall it checks against (`notes-wall.ts`, S24.21).
    */
@@ -64,6 +118,13 @@ export interface ScreenRoom {
   access(slug: string): ScreenAccess;
   /** The gate every screen step asks before it runs (s24-listening-gate). */
   readonly gate: ScreenGate;
+  /**
+   * The meeting's one call wall: every string a screen step writes and every own note is registered with it before it
+   * is published. Dropped, with the spend, when the seat leaves the meeting for good.
+   */
+  wall(slug: string, meetingId: string): CallWall;
+  /** The meeting's one spend for every screen step; the limit is read when it is first asked for. */
+  spend(slug: string, meetingId: string, limitCents: number): ScreenSpend;
   close(): void;
 }
 
@@ -76,16 +137,30 @@ function namesOf(event: MeetingPeopleEvent): UntrustedText[] {
 
 /** Follows the operator-only channels of every receptionist `watch` names; a later `access` watches too. */
 export function createScreenRoom(
-  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion' | 'subscribeMeetings' | 'publishScreen'>,
+  bus: Pick<
+    ConversationEventBus,
+    'subscribePeople' | 'subscribeCompanion' | 'subscribeMeetings' | 'subscribeScreen' | 'publishScreen'
+  >,
   gate: ScreenGate = createScreenGate(bus),
 ): ScreenRoom {
   const kept = new Map<string, Map<string, ScreenMeeting>>();
   const stops = new Map<string, () => void>();
+  const walls = new Map<string, CallWall>();
+  const spends = new Map<string, ScreenSpend>();
+  /** One map per kind, keyed by slug and meeting, the latest last; the oldest is forgotten. */
+  const perMeeting = <T>(map: Map<string, T>, slug: string, meetingId: string, make: () => T): T => {
+    const key = JSON.stringify([slug, meetingId]);
+    const found = map.get(key) ?? make();
+    map.delete(key);
+    map.set(key, found);
+    for (const old of [...map.keys()].slice(0, Math.max(0, map.size - SCREEN_MEETINGS_KEPT * 4))) map.delete(old);
+    return found;
+  };
 
   const meetingOf = (slug: string, meetingId: string): ScreenMeeting => {
     const meetings = kept.get(slug) ?? new Map<string, ScreenMeeting>();
     kept.set(slug, meetings);
-    const found = meetings.get(meetingId) ?? { notes: [] };
+    const found = meetings.get(meetingId) ?? { notes: [], points: [], items: [], candidates: [] };
     // Re-inserted so the map's order is the latest first from its end.
     meetings.delete(meetingId);
     meetings.set(meetingId, found);
@@ -119,10 +194,80 @@ export function createScreenRoom(
         },
       ].slice(-SCREEN_NOTES_KEPT);
     });
+    const screen = bus.subscribeScreen({ scopeId: slug }, (event) => onScreen(slug, event));
+    // The wall holds what was said in the call, and the spend is per call: both go when the seat leaves for good.
+    const meetings = bus.subscribeMeetings({ scopeId: slug }, (event) => {
+      if (!SEAT_GONE.has(event.data.state)) return;
+      const key = JSON.stringify([slug, event.meetingId]);
+      walls.delete(key);
+      spends.delete(key);
+    });
     stops.set(slug, () => {
       people();
       notes();
+      screen();
+      meetings();
     });
+  };
+
+  const onScreen = (slug: string, event: ScreenEvent) => {
+    // The operator's own notes are read from the receptionist's file (screen.show), never kept here.
+    if (event.type === 'screen.note') return;
+    if (event.type === 'screen.state') {
+      if (event.data.spentCents === undefined || event.data.limitCents === undefined) return;
+      const meeting = meetingOf(slug, event.meetingId);
+      meeting.spend = {
+        spentCents: event.data.spentCents,
+        limitCents: event.data.limitCents,
+        stopped: (meeting.spend?.stopped ?? false) || event.data.reason === 'spend_limit',
+      };
+      return;
+    }
+    const meeting = meetingOf(slug, event.meetingId);
+    if (event.type === 'screen.point') {
+      const earlier = meeting.points.find((p) => p.id === event.data.pointId);
+      const text = event.untrusted.text ?? earlier?.text;
+      const point: ScreenPoint = {
+        id: event.data.pointId,
+        lines: event.data.lines,
+        ...(text === undefined ? {} : { text }),
+        hidden: event.data.hidden ?? earlier?.hidden ?? false,
+        pinned: event.data.pinned ?? earlier?.pinned ?? false,
+        at: earlier?.at ?? event.at,
+      };
+      meeting.points =
+        earlier === undefined
+          ? [...meeting.points, point].slice(-SCREEN_POINTS_KEPT)
+          : meeting.points.map((p) => (p.id === point.id ? point : p));
+    } else if (event.type === 'screen.agenda') {
+      const rest = meeting.items.filter((item) => item.id !== event.data.itemId);
+      if (event.data.change === 'dropped') {
+        meeting.items = rest;
+        return;
+      }
+      const earlier = meeting.items.find((item) => item.id === event.data.itemId);
+      const text = event.untrusted.text ?? earlier?.text;
+      meeting.items = [
+        ...rest,
+        {
+          id: event.data.itemId,
+          kind: event.data.kind,
+          lines: event.data.lines,
+          ...(text === undefined ? {} : { text }),
+          at: event.at,
+        },
+      ];
+    } else if (event.type === 'screen.candidate') {
+      meeting.candidates = [
+        ...meeting.candidates.filter((c) => c.id !== event.data.candidateId),
+        {
+          id: event.data.candidateId,
+          lines: event.data.lines,
+          ...(event.untrusted.text === undefined ? {} : { text: event.untrusted.text }),
+          at: event.at,
+        },
+      ].slice(-SCREEN_CANDIDATES_KEPT);
+    }
   };
 
   return {
@@ -132,6 +277,31 @@ export function createScreenRoom(
       return {
         meeting: (meetingId) => kept.get(slug)?.get(meetingId),
         listening: (meetingId) => gate.listening(slug, meetingId),
+        point(meetingId, pointId, change) {
+          const found = kept
+            .get(slug)
+            ?.get(meetingId)
+            ?.points.find((p) => p.id === pointId);
+          if (found === undefined) return undefined;
+          // Through the bus, so every open screen and this room hear the same change.
+          bus.publishScreen({
+            scopeId: slug,
+            meetingId,
+            type: 'screen.point',
+            audience: 'operator_only',
+            data: {
+              pointId,
+              lines: found.lines,
+              hidden: 'hidden' in change ? change.hidden : found.hidden,
+              pinned: 'pinned' in change ? change.pinned : found.pinned,
+            },
+            untrusted: {},
+          });
+          return kept
+            .get(slug)
+            ?.get(meetingId)
+            ?.points.find((p) => p.id === pointId);
+        },
         ownNote(meetingId, change) {
           bus.publishScreen({
             scopeId: slug,
@@ -145,8 +315,20 @@ export function createScreenRoom(
       };
     },
     gate,
+    wall(slug, meetingId) {
+      watch(slug);
+      return perMeeting(walls, slug, meetingId, createCallWall);
+    },
+    spend(slug, meetingId, limitCents) {
+      watch(slug);
+      return perMeeting(spends, slug, meetingId, () =>
+        createScreenSpend(bus, { scopeId: slug, meetingId }, limitCents),
+      );
+    },
     close() {
       gate.close();
+      walls.clear();
+      spends.clear();
       for (const stop of stops.values()) stop();
       stops.clear();
       kept.clear();

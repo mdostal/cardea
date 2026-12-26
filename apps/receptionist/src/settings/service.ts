@@ -248,6 +248,7 @@ import {
   textLimitsOf,
   WHEN_NOT_READY,
 } from './schema.js';
+import { SCREEN_SPEND_CENTS, screenOf } from './screen.js';
 
 const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
 const SETTING_KEY = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/;
@@ -1252,6 +1253,16 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, research: { ...document.research, drive: value } }),
     raises: researchRaises.drive,
   } satisfies Settable<boolean>,
+  // The call screen's spend per call (s24-points). Protected: it is what a call may cost (D41).
+  'screen.spend_cents': {
+    allowed: `a whole number from ${SCREEN_SPEND_CENTS.min} to ${SCREEN_SPEND_CENTS.max}`,
+    parse: (value) => {
+      const n = /^(?:0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
+      return n >= SCREEN_SPEND_CENTS.min && n <= SCREEN_SPEND_CENTS.max ? n : INVALID;
+    },
+    read: (document) => screenOf(document).spend_cents,
+    write: (document, value) => ({ ...document, screen: { ...document.screen, spend_cents: value } }),
+  } satisfies Settable<number>,
   // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
   // The improvement loop (PANT-3316, D106): which kinds apply by themselves, the bar and the money limit of a run.
   ...Object.fromEntries(AUTO_KINDS.map((kind) => [`improve.auto.${kind}`, improveAuto(kind)])),
@@ -1999,6 +2010,7 @@ function view(
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
     ...Object.entries(researchOf(document)).map(([key, value]) => ({ setting: `research.${key}`, value })),
+    { setting: 'screen.spend_cents', value: screenOf(document).spend_cents },
     ...improveRows(document),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
