@@ -60,7 +60,6 @@ import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
-import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import {
@@ -137,7 +136,6 @@ import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } 
 import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
-import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -1630,14 +1628,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
         const row = await origin.runtime.access.receptionist(scope.id);
         if (!key || !row) throw new Error('Google listening unavailable');
-        const config = await settingsConfigSource({
-          readSettings: async () => document as unknown as ScreeningSettingsDocument,
-        }).load();
-        const paired = await pairedPresence(home, scope.id);
-        return googleListening(key, [
-          paired?.name ?? meetingSpeakingName(config.receptionistName, readInstalledCharacter(home, scope.id)),
-          row.brand,
-        ]);
+        return googleListening(key);
       }
       // Only an explicit voice runtime selection delegates listening to the runtime.
       const runtime = made.get(scope)?.runtime;

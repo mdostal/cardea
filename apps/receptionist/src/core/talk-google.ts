@@ -40,7 +40,7 @@ export interface TalkGoogleDeps extends Pick<ReceptionistRuntimeDeps, 'settings'
   registry: Registry;
   warn(slug: string, error: unknown, message: string): void;
   /** Test seams: who listens, and who speaks. */
-  listening?(key: Secret, vocabulary: string[]): StreamingStt;
+  listening?(key: Secret): StreamingStt;
   speech?: TtsAdapter;
 }
 
@@ -134,7 +134,6 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
     const key = await keyOf(slug);
     if (key === undefined) throw new Error('no Google key for a voice conversation');
     const speech = await voiceOf(slug, key);
-    const row = await deps.runtime().access.receptionist(slug);
     if (page.gone.aborted) return;
     const runtime = createCarrierSpeechRuntime({
       clock,
@@ -162,8 +161,6 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
     });
     try {
       if (page.gone.aborted) return;
-      const { receptionistName } = await opened.screening();
-      const names = [receptionistName, row?.brand].filter((name): name is string => Boolean(name));
       const contact = localVoiceContact(opened.salt);
       const conversation = await opened.host.begin({
         channelSessionRef: `talk-${slug}-${randomUUID()}`,
@@ -175,8 +172,8 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
       const voice = browserVoice({
         sessionId,
         listening:
-          deps.listening?.(key, names) ??
-          googleListening(key, names, undefined, interview === undefined ? undefined : THINKING_PAUSE_MS),
+          deps.listening?.(key) ??
+          googleListening(key, undefined, interview === undefined ? undefined : THINKING_PAUSE_MS),
         speech,
         ...page,
         clock,

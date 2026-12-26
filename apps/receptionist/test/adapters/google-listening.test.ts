@@ -34,7 +34,7 @@ it.each(['final', 'close', 'refuse'])('Google listening with a real loopback soc
     });
   });
   try {
-    ears.start(googleListening(Secret.of('test-key'), ['Ada', 'Example'], `ws://127.0.0.1:${address.port}`));
+    ears.start(googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`));
     ears.frame({ id: 1, name: 'Guest', at: 1000, audio: Buffer.alloc(1024, 8).toString('base64') });
     ears.captions([{ speaker: 'Guest', text: 'Hi Aida' }]);
     expect(deliver).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ it.each(['final', 'close', 'refuse'])('Google listening with a real loopback soc
       expect(JSON.parse(frames[0] ?? '')).toMatchObject({
         setup: {
           model: 'models/gemini-3.5-transcribe-live',
-          inputAudioTranscription: { customVocabulary: ['Ada', 'Example'] },
+          inputAudioTranscription: { customVocabulary: [] },
           realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 400 } },
         },
       });
@@ -84,7 +84,7 @@ it('Google listening keeps a number read out in two parts together', async () =>
   });
   const final = vi.fn();
   const failed = vi.fn();
-  const stream = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(final, failed);
+  const stream = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`)(final, failed);
   try {
     await vi.waitFor(() => expect(final).toHaveBeenCalled(), { timeout: 10_000 });
     expect(final.mock.calls).toEqual([['My number is 555 0100.']]);
@@ -119,12 +119,7 @@ it('Google listening tells the words so far once the voice goes quiet, before th
   const final = vi.fn();
   const heard = vi.fn();
   const quiet = vi.fn();
-  const stream = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(
-    final,
-    vi.fn(),
-    heard,
-    quiet,
-  );
+  const stream = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`)(final, vi.fn(), heard, quiet);
   const loud = new Int16Array(480).fill(3000);
   const hush = new Int16Array(480);
   try {
@@ -170,13 +165,13 @@ it('Google listening tells the words while it waits out a number, and nothing wh
   });
   const final = vi.fn();
   const quiet = vi.fn();
-  const stream = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(
+  const stream = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`)(
     final,
     vi.fn(),
     undefined,
     quiet,
   );
-  const bare = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(vi.fn(), vi.fn());
+  const bare = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`)(vi.fn(), vi.fn());
   try {
     await vi.waitFor(() => expect(quiet.mock.calls).toEqual([['Call 555']]), { timeout: 4000 });
     expect(final).not.toHaveBeenCalled();
