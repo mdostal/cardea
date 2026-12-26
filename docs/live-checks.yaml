@@ -29,8 +29,8 @@ checks:
       During a real Google Meet call with the assistant sitting in, the call screen opened from the meeting bar shows
       who is on (recorders apart) within two seconds of each join and leave, the time left, and Cardea's private
       notes; Escape blanks every panel.
-    where: docs/operator-ui.md (Call screen)
-    tickets: [PANT-3507]
+    where: docs/operator-ui.md (Call screen); apps/receptionist/test/e2e/screen-rehearsal.test.ts (stand-ins only)
+    tickets: [PANT-3507, PANT-3513]
     status: not_run
     date: null
     evidence: null
@@ -40,8 +40,8 @@ checks:
     criterion: >-
       On a real phone browser signed in to the operator listener, the call screen shows the band and four tabs with
       counts of what is new while a real meeting runs, and a tap on the band blanks the panels.
-    where: docs/operator-ui.md (Call screen)
-    tickets: [PANT-3507]
+    where: docs/operator-ui.md (Call screen); apps/receptionist/test/e2e/screen-rehearsal.test.ts (stand-ins only)
+    tickets: [PANT-3507, PANT-3513]
     status: not_run
     date: null
     evidence: null
@@ -66,8 +66,8 @@ checks:
       During a real Google Meet call with the assistant sitting in and the call screen open, a guest says "stop
       recording": within two seconds every step of the screen shows stopped with who stopped it, nothing new is
       heard in that meeting, and a call screen opened for a real forwarded phone call is refused.
-    where: docs/meetings.md (Notes only you see)
-    tickets: [PANT-3508]
+    where: docs/meetings.md (Notes only you see); apps/receptionist/test/e2e/screen-rehearsal.test.ts (stand-ins only)
+    tickets: [PANT-3508, PANT-3513]
     status: not_run
     date: null
     evidence: null
@@ -103,8 +103,8 @@ checks:
       In one real meeting of about an hour with the call screen open, the screen's spend against
       screen.spend_cents is recorded with the model's real token counts and set against the plan's estimate, and the
       steps stop with spend_limit when a low limit is reached while the operator's own notes keep working.
-    where: docs/settings.md (screen.spend_cents)
-    tickets: [PANT-3510]
+    where: docs/settings.md (screen.spend_cents); apps/receptionist/test/e2e/screen-rehearsal.test.ts (stand-ins only)
+    tickets: [PANT-3510, PANT-3513]
     status: not_run
     date: null
     evidence: null
@@ -746,8 +746,8 @@ checks:
     claims:
       - a share leaves as a file and a link a person files themselves
   - id: live-screen-lookup
-    tickets: [PANT-3512]
-    where: .pHive/epics/cardea-s24-live-call-screen/stories/s24-research.yaml; apps/receptionist/test/screen/lookup.test.ts and lookup-injection.test.ts (fake fetcher only)
+    tickets: [PANT-3512, PANT-3513]
+    where: .pHive/epics/cardea-s24-live-call-screen/stories/s24-research.yaml; apps/receptionist/test/screen/lookup.test.ts and lookup-injection.test.ts (fake fetcher only); apps/receptionist/test/e2e/screen-rehearsal.test.ts (stand-ins only)
     title: A real homepage looked up from a name heard in a real meeting
     criterion: >-
       In a real meeting where Cardea sits in, a company site somebody says shows under Research on the call screen,
