@@ -83,12 +83,18 @@ it('shows only the ways to look that this phone company has', async () => {
 it('says what each number costs, does and demands', async () => {
   shown(() => ({
     offers: [
-      fakeOffer({ ...FIRST, one_off: { amount: '1.50', currency: 'USD' }, texts: false, needs: 'address_in_town' }),
+      fakeOffer({
+        ...FIRST,
+        price: { amount: '0.50000', currency: 'USD' },
+        one_off: { amount: '1.12500', currency: 'USD' },
+        texts: false,
+        needs: 'address_in_town',
+      }),
       { ...SECOND, price: null, texts: null },
     ],
   }));
   const [first, second] = within(await list()).getAllByRole('listitem');
-  expect(first?.textContent).toContain('Springfield, IL, 0.50 USD a month, plus 1.50 USD once');
+  expect(first?.textContent).toContain('Springfield, IL, 0.50 USD a month, plus 1.125 USD once');
   expect(first?.textContent).toContain('Calls work, texts do not.');
   expect(first?.textContent).toContain('Needs an address in its town');
   expect(second?.textContent).toContain('price shown by the phone company');

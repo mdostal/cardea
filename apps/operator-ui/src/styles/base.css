@@ -2192,6 +2192,18 @@ textarea.field {
   min-height: 44px;
 }
 
+.phone-boxes + p {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.phone-look {
+  margin-bottom: var(--space-6);
+}
+
+.phone-buy .actions {
+  justify-content: flex-start;
+}
+
 /* The numbers on offer and the places nearby (PANT-3544). */
 .number-written {
   font-variant-numeric: tabular-nums;

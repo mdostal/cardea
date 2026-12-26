@@ -36,7 +36,7 @@ You can look by area code, town and state, digits or a word (HELLO is 43556 on t
 | Telnyx | yes | yes | US and Canada | yes | yes |
 | Bandwidth (US only) | yes | with its state | yes | 4 to 7 digits | yes |
 | Sinch | yes | no | no | yes | no |
-| SignalWire | US and Canada | with its state | US and Canada | yes | yes |
+| SignalWire | US and Canada | US and Canada, with its state | US and Canada | yes | yes |
 
 A SIP trunk has no search: buy its numbers in the company's portal.
 

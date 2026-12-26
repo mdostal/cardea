@@ -23,10 +23,14 @@ const NEEDS: Readonly<Record<NonNullable<PhoneOffer['needs']>, string>> = {
   terms: 'You have to accept the phone company’s terms for it first.',
 };
 
+/** Phone companies write 0.50000; two decimals stay, and more only when they say something. */
+const amountOf = ({ amount, currency }: NonNullable<PhoneOffer['price']>) =>
+  `${amount.replace(/(\.\d\d\d*?)0+$/, '$1')} ${currency}`;
+
 export function priceOf(offer: PhoneOffer, onRequest = false): string {
-  const once = offer.one_off ? `, plus ${offer.one_off.amount} ${offer.one_off.currency} once` : '';
+  const once = offer.one_off ? `, plus ${amountOf(offer.one_off)} once` : '';
   if (offer.price === null) return `${onRequest ? 'price on request' : 'price shown by the phone company'}${once}`;
-  return `${offer.price.amount} ${offer.price.currency} a month${once}`;
+  return `${amountOf(offer.price)} a month${once}`;
 }
 const usesOf = ({ calls, texts }: PhoneOffer) =>
   texts === null
