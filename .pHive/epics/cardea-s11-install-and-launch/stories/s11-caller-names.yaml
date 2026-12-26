@@ -1,0 +1,17 @@
+id: s11-caller-names
+epic: cardea-s11-install-and-launch
+title: "The caller's company is never written down as our own"
+ticket: PANT-3522
+status: done
+proof:
+- apps/receptionist/test/adapters/google-listening.test.ts
+- apps/receptionist/test/screening/rules-text.test.ts
+- packages/conversation/test/loop/app-hooks.test.ts
+complexity: medium
+methodology: classic
+depends_on: [s11-voice-first-setup]
+description: |
+  WHAT. Listening is not steered toward our own business name, and a doubtful name is confirmed once.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: Listening is not steered toward our own business name, and a doubtful name is confirmed once. Test: `google-listening.test.ts`"

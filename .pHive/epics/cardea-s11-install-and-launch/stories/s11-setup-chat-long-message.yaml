@@ -1,0 +1,16 @@
+id: s11-setup-chat-long-message
+epic: cardea-s11-install-and-launch
+title: "The setup chat puts a long message into the plan and says what it kept"
+ticket: PANT-3516
+status: done
+proof:
+- apps/receptionist/test/setup-chat/heard.test.ts
+- apps/receptionist/test/setup-chat/setup-chat.test.ts
+complexity: medium
+methodology: classic
+depends_on: [s11-voice-first-setup]
+description: |
+  WHAT. A long message with several wishes fills the plan, and the chat only says it kept what is in the plan.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: A long message with several wishes fills the plan, and the chat only says it kept what is in the plan. Test: `heard.test.ts`"

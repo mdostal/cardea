@@ -1,0 +1,15 @@
+id: s11-setup-plan-optimistic
+epic: cardea-s11-install-and-launch
+title: "The setup plan answers every press at once and never loses a click"
+ticket: PANT-3515
+status: done
+proof:
+- apps/operator-ui/test/setup/setup-chat.test.tsx
+complexity: medium
+methodology: classic
+depends_on: [s11-voice-first-setup]
+description: |
+  WHAT. A press on the plan shows at once, is saved in order, and an older answer never overwrites a newer choice.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: A press on the plan shows at once, is saved in order, and an older answer never overwrites a newer choice. Test: `setup-chat.test.tsx`"

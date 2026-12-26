@@ -1,0 +1,16 @@
+id: s11-referral-links
+epic: cardea-s11-install-and-launch
+title: "Sign-up links for the providers, with an optional referral code"
+ticket: PANT-3528
+status: done
+proof:
+- apps/receptionist/test/adapters/sign-up-links.test.ts
+- apps/receptionist/test/settings/install.test.ts
+complexity: medium
+methodology: classic
+depends_on: [s11-voice-first-setup]
+description: |
+  WHAT. Each provider page links to its sign-up; an install may add its own referral links, and they are labelled as such.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: Each provider page links to its sign-up; an install may add its own referral links, and they are labelled as such. Test: `sign-up-links.test.ts`"
