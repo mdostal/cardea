@@ -108,6 +108,7 @@ import {
   type ImproveMode,
   improveOf,
 } from './improve.js';
+import { approvalWaitMinutes } from './approval-wait.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
   PERSONA_AUDIENCES,
@@ -2621,10 +2622,12 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const system = await openInstalledRegistry(home);
         try {
           const document = await readInstallDocument(system);
+          const stored = await system.installSettings();
           return {
             ok: true as const,
             public_base_url: document.public_base_url ?? null,
-            knowledge_levels: [...catalogue((await system.installSettings()).knowledge_levels)],
+            knowledge_levels: [...catalogue(stored.knowledge_levels)],
+            approvals_wait_minutes: approvalWaitMinutes(stored['approvals.wait_minutes']),
           };
         } finally {
           await system.close();

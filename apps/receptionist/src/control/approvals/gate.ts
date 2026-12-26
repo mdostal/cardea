@@ -4,7 +4,7 @@
 import type { Secret } from '@cardea/conversation';
 import { RefusedOperationError } from '../../operations/registry.js';
 import type { AnyOperation, ApprovalCheck, OperationVia } from '../../operations/types.js';
-import type { ApprovalsPort } from './port.js';
+import type { ApprovalsPort, ApprovalTarget } from './port.js';
 
 export interface PendingApprovalPayload {
   data: {
@@ -50,6 +50,25 @@ export function buildApprovalSummary(op: AnyOperation, input: unknown): string {
   return `Run ${op.name}.`;
 }
 
+/**
+ * What the thing `op` would change holds now, for an operation that can say (PANT-3542). Never fails a request:
+ * what cannot be read is simply not compared.
+ */
+export async function readApprovalTarget(
+  op: AnyOperation,
+  input: unknown,
+  check: ApprovalCheck | undefined,
+): Promise<ApprovalTarget | undefined> {
+  if (op.approvalTarget === undefined || check === undefined) return undefined;
+  try {
+    const parsed = op.input.safeParse(input);
+    if (!parsed.success) return undefined;
+    return await op.approvalTarget(check, parsed.data as never);
+  } catch {
+    return undefined;
+  }
+}
+
 function receptionistSlugOf(input: unknown, field = 'slug'): string | null {
   if (input !== null && typeof input === 'object') {
     const slug = (input as Record<string, unknown>)[field];
@@ -73,6 +92,8 @@ export async function gateApprovalRequired(opts: {
   held?: ReadonlyMap<string, Secret>;
   /** Waits for approval even when the operation's own condition does not ask for it (a browser's ask). */
   always?: boolean;
+  /** Who asked, as the surface knows them (`token:<id>`, `ui`, `mcp:<token or client>`); see ApprovalRequest. */
+  requester?: string;
 }): Promise<ApprovalGateResult> {
   if (opts.always !== true && !(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
   if (opts.check !== undefined && opts.op.precheck !== undefined) {
@@ -84,6 +105,7 @@ export async function gateApprovalRequired(opts: {
     if (!opts.check) throw new Error('Setup needs the wizard services.');
     summary = (await opts.op.confirm.batch(opts.check, opts.op.input.parse(opts.input))).summary;
   }
+  const target = await readApprovalTarget(opts.op, opts.input, opts.check);
   const pending = await opts.approvals.request({
     operation: opts.op.name,
     receptionistSlug: receptionistSlugOf(opts.input, opts.op.slugArg),
@@ -91,6 +113,8 @@ export async function gateApprovalRequired(opts: {
     summary,
     surface: opts.surface,
     ...(opts.held !== undefined && opts.held.size > 0 ? { held: opts.held } : {}),
+    ...(opts.requester === undefined ? {} : { requester: opts.requester }),
+    ...(target === undefined ? {} : { target }),
   });
   return {
     gated: true,

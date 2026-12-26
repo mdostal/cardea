@@ -9,6 +9,7 @@ import { ADAPTER_LABELS, CONNECTION_LABELS } from '../../adapters/labels.js';
 import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
+import { INSTALL_KEYS, openInstalledRegistry } from '../../settings/install.js';
 import {
   isCoverOn,
   isKeepPeriod,
@@ -215,6 +216,9 @@ async function autonomyRaised(slug: Slug, key: string, value: string, check?: Ap
   return from === undefined || autonomyRank(to) > autonomyRank(from);
 }
 
+/** A value as it is shown next to another before approval (PANT-3542): text, cut at 200 characters. */
+const shownValue = (value: string): string => (value.length > 200 ? `${value.slice(0, 200)}...` : value);
+
 /** Sets one setting of one receptionist. */
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
@@ -267,6 +271,13 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
       !autonomyAsksAPerson(key, value) &&
       !(key === 'response_rules.may_respond' && value === 'true') &&
       !(key === 'contacts_sink.auto_send' && value === 'true'),
+  },
+  // What the setting holds now, as settings show lists it; a key it does not list (an `.add`) is not compared.
+  async approvalTarget(check, { slug, key }) {
+    const shown = await check.services.showSettings(check.home, slug);
+    if (!shown.ok) return undefined;
+    const row = shown.settings.find((r) => r.setting === key);
+    return row === undefined ? undefined : { name: `${key} (${slug})`, value: shownValue(String(row.value)) };
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));
@@ -344,12 +355,13 @@ const installShowInput = z.strictObject({});
 const installShowOutput = z.strictObject({
   public_base_url: z.string().nullable(),
   knowledge_levels: z.array(levelSchema).optional(),
+  approvals_wait_minutes: z.number().int().optional(),
 });
 
 /** Shows the install-level settings. */
 export const settingsInstallShowOperation: Operation<typeof installShowInput, typeof installShowOutput> = {
   name: 'settings.install.show',
-  description: 'Show the public address and install knowledge levels.',
+  description: 'Show the public address, install knowledge levels and how long a change asked for waits for a person.',
   input: installShowInput,
   output: installShowOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -358,7 +370,11 @@ export const settingsInstallShowOperation: Operation<typeof installShowInput, ty
   async handler(ctx) {
     const result = await ctx.services.showInstallSettings(ctx.home);
     if (!result.ok) throw new OperationError(result.reason);
-    return { public_base_url: result.public_base_url, knowledge_levels: result.knowledge_levels };
+    return {
+      public_base_url: result.public_base_url,
+      knowledge_levels: result.knowledge_levels,
+      ...(result.approvals_wait_minutes === undefined ? {} : { approvals_wait_minutes: result.approvals_wait_minutes }),
+    };
   },
 };
 
@@ -393,6 +409,17 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
         return 'Invalid knowledge level definitions.';
       }
     },
+  },
+  // What the install setting holds now, as stored; null when it is not set.
+  async approvalTarget(check, { key }) {
+    if (!(INSTALL_KEYS as readonly string[]).includes(key)) return undefined;
+    const registry = await openInstalledRegistry(check.home);
+    try {
+      const stored = (await registry.installSettings())[key];
+      return { name: key, value: stored === undefined ? null : shownValue(stored) };
+    } finally {
+      await registry.close();
+    }
   },
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));

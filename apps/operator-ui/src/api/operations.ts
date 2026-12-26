@@ -1835,6 +1835,7 @@ export interface Operations {
     output: {
       public_base_url: string | null;
       knowledge_levels?: { id: string; name: string; kind: string; per_contact: boolean }[];
+      approvals_wait_minutes?: number;
     };
   };
   'settings.install.set': {
