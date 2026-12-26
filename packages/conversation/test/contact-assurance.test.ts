@@ -65,6 +65,7 @@ describe('contact assurance (B4.35)', () => {
       'adapterStorageKey',
       'agreesToTerms',
       'assertSecretValue',
+      'beforeParting',
       'buildModelInput',
       'claimsHuman', // Classifies outgoing text without altering contact assurance.
       'composeRules',
