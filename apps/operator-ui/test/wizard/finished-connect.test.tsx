@@ -51,7 +51,8 @@ it('puts "Connect your phone" and "Connect your calendar" right after the call',
   expect(at(talk)).toBeLessThan(at(phone));
   expect(at(phone)).toBeLessThan(at(calendar));
   const next = links.slice(at(talk) + 1).filter((node) => node.tagName === 'A');
-  expect(next.slice(0, 2)).toEqual([phone, calendar]);
+  // "Customize" belongs to the call card itself (PANT-3532).
+  expect(next.filter((link) => !link.closest('.call-card')).slice(0, 2)).toEqual([phone, calendar]);
   const later = screen.getByRole('list', { name: 'Left for later' });
   expect(later.textContent).toBe('Where it runs');
   expect(calendar.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

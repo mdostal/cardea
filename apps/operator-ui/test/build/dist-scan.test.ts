@@ -25,6 +25,8 @@ const TEXT_ONLY = [
   /^https:\/\/vrm\.dev\/licenses\/1\.0\/$/,
   /^http:\/\/hacksoflife\.blogspot\.ch\/2009\/11\/per-pixel-tangent-space-normal-mapping\.html$/,
   /^\/\/i\.test/,
+  // The example address in the command "cardea knowledge draft" that a page shows (PANT-3527).
+  /^https:\/\/www\.example\.com\/$/,
 ];
 
 function files(dir: string): string[] {

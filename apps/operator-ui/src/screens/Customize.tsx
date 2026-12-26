@@ -250,7 +250,12 @@ function Page({
     </div>
   );
   const voiceWords = shown.voice
-    ? [shown.voice, providers && providerOf(shown.provider, providers)?.title].filter(Boolean).join(', ')
+    ? [
+        voices?.find((one) => one.name === voiceNow)?.label ?? shown.voice,
+        providers && providerOf(shown.provider, providers)?.title,
+      ]
+        .filter(Boolean)
+        .join(', ')
     : 'its usual voice';
 
   return (

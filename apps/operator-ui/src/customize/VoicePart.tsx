@@ -2,7 +2,7 @@
 // voices come from the speech adapters of this build (`voices.providers`, `character.voices`); this page keeps no
 // list of either. A provider without its key says what it needs and takes the key here.
 import { useEffect, useId, useMemo, useState } from 'react';
-import type { OperationOutput, VoiceProvider } from '../api/operations';
+import { type OperationOutput, type Untrusted, untrustedAt, type VoiceProvider } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
@@ -11,7 +11,28 @@ import { CAPS, costLine, type Draft, filterWords, matches, wordsOf } from './dra
 import { PlayButton } from './PlayButton';
 import type { Sampler } from './sampler';
 
-export type Voice = OperationOutput<'character.voices'>['voices'][number];
+/** One voice on offer: its id as the provider takes it, what a person calls it, and how the provider describes it. */
+export interface Voice {
+  name: string;
+  label: string;
+  note: string | null;
+}
+
+/**
+ * The voices of an answer. What a provider says about an account's own voices is outside text, so it comes in the
+ * marked part (PANT-3533) and is only ever shown as text; a build without account lists leaves those out.
+ */
+export function voicesIn(data: OperationOutput<'character.voices'>, untrusted: Untrusted): Voice[] {
+  return data.voices.map((voice, i) => {
+    const said = (field: string) => untrustedAt(untrusted, `voices[${i}].${field}`)?.text.trim() || undefined;
+    const tags = said('tags')
+      ?.replace(/["[\]]/g, '')
+      .replace(/,\s*/g, ', ');
+    const words = [said('description'), tags, said('language')].filter(Boolean).join('. ');
+    return { name: voice.name, label: said('label') ?? voice.name, note: voice.note ?? (words || null) };
+  });
+}
+
 /** What `character.sample` and `assistants.set` take for a voice. */
 const VOICE_ID = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
 
@@ -31,7 +52,7 @@ export function useVoices(slug: string, provider: string | undefined) {
     client.call('character.voices', { slug, provider }, { signal: controller.signal }).then(
       (result) => {
         if (result.kind === 'done' && !controller.signal.aborted)
-          setLists((now) => ({ ...now, [provider]: result.data.voices }));
+          setLists((now) => ({ ...now, [provider]: voicesIn(result.data, result.untrusted) }));
       },
       () => !controller.signal.aborted && setFailed(provider),
     );
@@ -207,7 +228,7 @@ export function VoicePart({
               <li key={voice.name} data-chosen={chosen === voice.name ? 'yes' : undefined}>
                 <PlayButton
                   id={`voice:${provider.id}:${voice.name}`}
-                  label={voice.name}
+                  label={voice.label}
                   sampler={sampler}
                   onPlay={() => hear(voice.name)}
                 />
@@ -219,7 +240,7 @@ export function VoicePart({
                     onChange={() => pick(voice.name)}
                   />
                   <span>
-                    <strong>{voice.name}</strong>
+                    <strong>{voice.label}</strong>
                     {voice.note ? (
                       <span className="small muted">{wordsOf(voice.note).length > 0 ? voice.note : ''}</span>
                     ) : null}

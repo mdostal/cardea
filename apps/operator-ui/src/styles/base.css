@@ -3407,7 +3407,7 @@ h1 + .btn,
 @media (prefers-reduced-motion: no-preference) {
   .first-said li:last-child,
   .first-facts li:last-child {
-    animation: first-arrive var(--motion-calm) var(--motion-out);
+    animation: first-arrive 220ms ease-out;
   }
 
   @keyframes first-arrive {

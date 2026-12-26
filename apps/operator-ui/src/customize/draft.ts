@@ -96,10 +96,10 @@ const ALSO: Record<string, readonly string[]> = {
 };
 
 /** Whether a voice answers a search: by its name, by its description, or by another word for the same. */
-export function matches(voice: { name: string; note: string | null }, wanted: string): boolean {
+export function matches(voice: { name: string; label?: string; note: string | null }, wanted: string): boolean {
   if (!wanted) return true;
   const note = (voice.note ?? '').toLowerCase();
-  if (voice.name.toLowerCase().includes(wanted) || note.includes(wanted)) return true;
+  if (`${voice.name} ${voice.label ?? ''}`.toLowerCase().includes(wanted) || note.includes(wanted)) return true;
   return (ALSO[wanted] ?? []).some((word) => wordsOf(note).some((said) => said.startsWith(word)));
 }
 
