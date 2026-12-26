@@ -176,7 +176,7 @@ describe('PANT-3519 the menu at the top', () => {
 
   it('an empty install opened at its bare address still ends on the start page', async () => {
     const { location } = renderApp({ path: '/', services: install([]).services });
-    await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
+    await waitFor(() => expect(location.history.at(-1)).toBe('/start/company'));
   });
 
   it('one just made is chosen, not the first', async () => {
