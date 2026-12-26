@@ -1,4 +1,4 @@
-// Background jobs (PANT-3537, D131): the one shape of work the front model hands to somebody slower while
+// Background jobs (PANT-3537, D134): the one shape of work the front model hands to somebody slower while
 // the conversation goes on. A job has a kind, an input, a deadline and, when it is done, a result with the
 // sources the code attached. What the front sees of it is its state, and the result as `origin: "brain"`
 // data: never a rule, and never words the other party hears as they are (D38).

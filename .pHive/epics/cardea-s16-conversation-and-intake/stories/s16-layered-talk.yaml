@@ -61,5 +61,5 @@ acceptance_criteria:
 - 'L7: Given a deep model of another company, Then it is opened with that company''s own key. Test: same file'
 - 'L8: Six scripted talks with real models before and after, scored by a judge model. Report: `docs/research/layered-talk.md`'
 references:
-- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D58, D62, D131)
+- docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D58, D62, D134)
 - docs/screening.md

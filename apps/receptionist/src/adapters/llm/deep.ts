@@ -1,4 +1,4 @@
-// The deep thinker behind the quick front model (PANT-3537, D131): which model it is when nobody chose one,
+// The deep thinker behind the quick front model (PANT-3537, D134): which model it is when nobody chose one,
 // and what a call costs with it. Its default is the strongest model of the front model's own company, so no
 // second key is needed; a model of another company is `llm.<adapter>/<model>`, as `judge.model` has it.
 import { modelsOf, type StudyProvider } from './model-study/ranking.js';

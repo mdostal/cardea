@@ -1,4 +1,4 @@
-// PANT-3537 (D131): the deep thinker prepares before anybody asks. Fake timers, scripted models, no network.
+// PANT-3537 (D134): the deep thinker prepares before anybody asks. Fake timers, scripted models, no network.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BrainConfig,

@@ -179,7 +179,7 @@ On Gemini Live, where the model speaks for itself, the notice goes into the Live
 
 ## Thinking in the background
 
-Two models work on one conversation (D131): a quick one that does all the talking, and a stronger one behind it, the deep thinker. A quick model answers in time but says little of substance to an offer or a hard question; a strong one does, but takes several seconds. So the quick model speaks every turn, and the deep thinker works out better questions and answers meanwhile. The caller hears one voice and never waits for it. The comparison with real models is in [research/layered-talk.md](research/layered-talk.md).
+Two models work on one conversation (D134): a quick one that does all the talking, and a stronger one behind it, the deep thinker. A quick model answers in time but says little of substance to an offer or a hard question; a strong one does, but takes several seconds. So the quick model speaks every turn, and the deep thinker works out better questions and answers meanwhile. The caller hears one voice and never waits for it. The comparison with real models is in [research/layered-talk.md](research/layered-talk.md).
 
 It is on by default when the company of the chosen model has a stronger one. A model on a server of your own, or one that is the strongest already, works alone.
 

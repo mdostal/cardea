@@ -1,4 +1,4 @@
-// The wizard's thinking step (PANT-3537, D131): the quick model alone, or with a deep thinker behind it. Asked
+// The wizard's thinking step (PANT-3537, D134): the quick model alone, or with a deep thinker behind it. Asked
 // once the talking model is chosen, and only when its company has a stronger model. The default is the deep
 // thinker, which settings store as nothing at all; "Quick only" is the one answer that is written down.
 import type { Answers } from '@cardea/conversation';

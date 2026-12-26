@@ -28,12 +28,13 @@ export const PHONE_TWILIO_SECRET = 'AUTH_TOKEN';
 /** The wizard answer that says the number's carrier account also signs the call webhooks. */
 export const SAME_ACCOUNT_FIELD = 'same_account_as_number';
 
-/** The routes: six signed form posts, read as raw bytes, and the relay socket. */
+/** The routes: seven signed form posts, read as raw bytes, and the relay socket. */
 export const PHONE_TWILIO_ROUTES: readonly RouteTemplate[] = Object.freeze([
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.voice, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.action, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.whisper, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.dialResult, rawBody: true },
+  { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.companion, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: MEETING_ROUTES.voice, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: MEETING_ROUTES.status, rawBody: true },
   { kind: 'ws', method: 'GET', pathSuffix: PHONE_ROUTES.relay },

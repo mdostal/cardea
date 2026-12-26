@@ -1586,6 +1586,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).companion.capture_feed,
     write: (document, value) => withCompanion(document, { capture_feed: value }),
   } satisfies Settable<boolean>,
+  'meetings.companion.phone_calls': {
+    allowed: 'true or false',
+    parse: (value) => (value === 'true' ? true : value === 'false' ? false : INVALID),
+    read: (document) => meetingsOf(document).companion.phone_calls,
+    write: (document, value) => withCompanion(document, { phone_calls: value }),
+  } satisfies Settable<boolean>,
   'meetings.companion.role_max_notes': companionRoleNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
   'meetings.companion.role_gap_seconds': companionRoleNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
   'meetings.companion.role_spend_cents': companionRoleNumber('role_spend_cents', COMPANION_SPEND_CENTS),
@@ -2092,6 +2098,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.companion.room_line_gap_minutes', value: meetings.companion.room_line_gap_minutes },
     { setting: 'meetings.companion.room_pause_seconds', value: meetings.companion.room_pause_seconds },
     { setting: 'meetings.companion.capture_feed', value: meetings.companion.capture_feed },
+    { setting: 'meetings.companion.phone_calls', value: meetings.companion.phone_calls },
     { setting: 'meetings.companion.role_max_notes', value: meetings.companion.role_max_notes ?? 'default' },
     {
       setting: 'meetings.companion.role_gap_seconds',

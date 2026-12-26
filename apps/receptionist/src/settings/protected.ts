@@ -90,6 +90,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.companion.room_line_gap_minutes': 'meetings',
   'meetings.companion.room_pause_seconds': 'meetings',
   'meetings.companion.capture_feed': 'meetings',
+  'meetings.companion.phone_calls': 'meetings',
   'meetings.companion.role_max_notes': 'meetings',
   'meetings.companion.role_gap_seconds': 'meetings',
   'meetings.companion.role_spend_cents': 'meetings',

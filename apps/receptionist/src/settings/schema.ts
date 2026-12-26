@@ -710,6 +710,7 @@ const meetings = z.strictObject({
       room_line_gap_minutes: companionNumber('room_line_gap_minutes', COMPANION_ROOM_LINE_GAP_MINUTES),
       room_pause_seconds: companionNumber('room_pause_seconds', COMPANION_ROOM_PAUSE_SECONDS),
       capture_feed: flag('meetings.companion.capture_feed').optional(),
+      phone_calls: flag('meetings.companion.phone_calls').optional(),
       role_max_notes: companionNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
       role_gap_seconds: companionNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
       role_spend_cents: companionNumber('role_spend_cents', COMPANION_SPEND_CENTS),
@@ -1096,6 +1097,11 @@ export interface MeetingSettings {
     /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice, D97). */
     capture_feed: boolean;
     /**
+     * The inside assistant also sits in on phone calls Cardea put through to the operator (s18-phone-sit-in, opt-in),
+     * on carriers whose listening proof passed only; the caller hears a notice first.
+     */
+    phone_calls: boolean;
+    /**
      * The internal role's own inside step limits (PANT-3493): read only on the internal role, where each one set
      * overrides the meeting receptionist's value; undefined when not set.
      */
@@ -1186,6 +1192,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
       room_line_gap_minutes: stored.companion?.room_line_gap_minutes ?? COMPANION_ROOM_LINE_GAP_MINUTES.default,
       room_pause_seconds: stored.companion?.room_pause_seconds ?? COMPANION_ROOM_PAUSE_SECONDS.default,
       capture_feed: stored.companion?.capture_feed ?? false,
+      phone_calls: stored.companion?.phone_calls ?? false,
       ...(stored.companion?.role_max_notes === undefined ? {} : { role_max_notes: stored.companion.role_max_notes }),
       ...(stored.companion?.role_gap_seconds === undefined
         ? {}

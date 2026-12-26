@@ -1,4 +1,4 @@
-// How a receptionist thinks (PANT-3537, D131), in plain words: the quick model alone, or with a deep thinker behind
+// How a receptionist thinks (PANT-3537, D134), in plain words: the quick model alone, or with a deep thinker behind
 // it, which model does each and what 100 calls cost. One part for every page that shows it: it reads
 // `settings.thinking` itself and needs only the receptionist. `brain.mode` and `brain.model` are protected, so a
 // change is a pending approval that a signed-in person approves right here (D110).
