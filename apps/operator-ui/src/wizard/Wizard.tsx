@@ -57,7 +57,7 @@ function withoutCompany(step: WizardStepView): WizardStepView {
   return {
     ...step,
     title: 'A short name for this one',
-    help: 'Cardea filled it in. Most people keep it.',
+    help: undefined,
     fields: step.fields.filter((field) => field.name !== BRAND),
   };
 }

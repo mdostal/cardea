@@ -147,7 +147,7 @@ cardea init                                      # asks: slug, brand, blurb, the
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio   # exists, changes nothing
 cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
-cardea receptionist list                         # studio, personal: slug, brand, state
+cardea receptionist list                         # studio, personal: slug, brand, name, state
 cardea settings show studio                      # type, level, recording choice, the adapter of each capability
 cardea settings wizard studio memory             # reconfigure one capability through its adapter's wizard steps
 cardea doctor                                    # offline check of the home, modes, ports and adapters

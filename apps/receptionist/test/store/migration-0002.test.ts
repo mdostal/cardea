@@ -388,7 +388,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     ]);
     // Registry 0029 adds the operator's own name and the job, both empty for a receptionist made before it.
     expect(upgraded.receptionists).toEqual(
-      before.receptionists?.map((row) => ({ ...(row as object), operator_name: null, job: null })),
+      (before.receptionists as unknown[]).map((row) => ({ ...(row as object), operator_name: null, job: null })),
     );
     // An install that had receptionists keeps 3D faces: the first assistants read seeds them (PANT-3429).
     expect(upgraded.meta).toEqual(

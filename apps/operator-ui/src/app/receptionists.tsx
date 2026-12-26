@@ -101,15 +101,15 @@ export function ReceptionistsProvider({ children }: { children: ReactNode }) {
     };
   }, [reload]);
 
-  // A new install has no receptionist yet (PANT-3320): the list is read again on every move until the first one was
-  // made, and after that whenever the operator leaves a screen that makes one.
-  const none = read !== null && !read.all.some((one) => one.slug !== SETUP_HELPER);
+  // A new install has no receptionist yet (PANT-3320): until the first one was made, a list read on another screen is
+  // old and is read again. After that it is read again whenever the operator leaves a screen that makes one.
+  const old = read !== null && read.at !== location && !read.all.some((one) => one.slug !== SETUP_HELPER);
   const before = useRef(location);
   useEffect(() => {
     const from = before.current;
     before.current = location;
-    if (from !== location && (none || (makes(from) && !makes(location)))) void reload();
-  }, [location, none, reload]);
+    if (old || (makes(from) && !makes(location))) void reload();
+  }, [location, old, reload]);
 
   const value = useMemo<Receptionists>(() => {
     const names = new Map(read?.all.map((one) => [one.slug, one.name]));

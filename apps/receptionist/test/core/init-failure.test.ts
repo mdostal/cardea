@@ -339,8 +339,8 @@ describe('a crash during creation (B2.11)', () => {
     const list = await cardea({ CARDEA_HOME: home }, 'receptionist', 'list', '--json');
     expect(JSON.parse(list.out)).toEqual({
       receptionists: [
-        { slug: 'studio', brand: 'Example Studio', state: 'ready' },
-        { slug: 'personal', brand: 'Example Personal', state: 'ready' },
+        { slug: 'studio', brand: 'Example Studio', name: 'Front desk (studio)', named: false, state: 'ready' },
+        { slug: 'personal', brand: 'Example Personal', name: 'Front desk (personal)', named: false, state: 'ready' },
       ],
     });
     await expectNothingHalfMade(home, { settled: true });

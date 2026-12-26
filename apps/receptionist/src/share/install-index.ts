@@ -74,7 +74,7 @@ async function addDatabase(store: Store, builder: PrivateIndexBuilder): Promise<
       for (const [column, value] of Object.entries(row)) {
         if (typeof value !== 'string' || value === '') continue;
         // A role template's id (PANT-3519): one of Cardea's own four words, nobody's text.
-        if (name === 'receptionists' && column === 'job') continue;
+        if (column === 'job' && 'operator_name' in row) continue;
         eachLeaf(value, (leaf, path) => {
           if (isOwnText(name, column, row, path)) builder.addOwnText(leaf);
           else builder.addValue(leaf);

@@ -519,10 +519,7 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       const settings = await navPress(page, 'Settings');
       await press(settings.target, settings.press);
       if (settings.inSheet) await press(settings.inSheet, 'link "Settings"');
-      await press(
-        page.getByRole('link', { name: 'Add another receptionist' }),
-        'link "Add another receptionist"',
-      );
+      await press(page.getByRole('link', { name: 'Add another receptionist' }), 'link "Add another receptionist"');
       for (const label of await fillIdentity(page)) {
         path.push(`type in textbox "${label}"`);
         typed += 1;

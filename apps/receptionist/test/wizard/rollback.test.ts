@@ -203,6 +203,8 @@ describe('R0.16 wizard: rollback', { timeout: 120_000 }, () => {
     expect(JSON.parse(list.out).receptionists).toContainEqual({
       slug: 'personal',
       brand: 'Example Studio',
+      name: 'Front desk (personal)',
+      named: false,
       state: 'blocked',
     });
     // Loading the receptionists at start does not make it ready either.
