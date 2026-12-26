@@ -164,7 +164,7 @@ async function recordBrowser(browser: Browser, cli: string[], out: string): Prom
   const home = mkdtempSync(join(tmpdir(), 'cardea-home-'));
   const child = inTerminal([...cli, 'setup', 'browser', '--home', home], home, await freePort());
   try {
-    const { url, code } = await new Promise<{ url: string; code: string }>((done, failed) => {
+    const { url } = await new Promise<{ url: string; code: string }>((done, failed) => {
       let text = '';
       // Its input stays open when the command stops, so its end is read from what it printed, or from the clock.
       const late = setTimeout(() => failed(new Error(`cardea setup browser gave no code: ${text}`)), 120_000);

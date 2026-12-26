@@ -492,6 +492,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   // navigation after the click is not needed and timed out on a loaded host (PANT-3208).
   await page.locator('.account > summary').click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click({ noWaitAfter: true });
+  await page.getByRole('button', { name: 'Open Cardea' }).click({ timeout: 30000 });
   await page.getByLabel('Pairing code').waitFor({ timeout: 30000 });
   await audit('sign-in');
   expect(paths.size).toBeGreaterThanOrEqual(17);

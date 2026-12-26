@@ -18,7 +18,6 @@ import type { HomePath } from '../../receptionist/src/home/resolve.js';
 import type { IntakeDecision } from '../../receptionist/src/intake/session.js';
 import { saveInstallModel } from '../../receptionist/src/settings/install-model.js';
 import { SETUP_HELPER_SLUG } from '../../receptionist/src/setup-chat/helper.js';
-import { pairingCode } from '../../receptionist/test/support/browser-session.js';
 import { type FakeInstall, fakeInstall } from '../../receptionist/test/support/fake-providers.js';
 import { TALK_BY_VOICE, VOICE_LISTENING, VOICE_STOPPED } from '../src/screens/Talk';
 import { FIRST_TITLE } from '../src/setup/first/FirstFive';
@@ -216,7 +215,7 @@ afterAll(async () => {
   await h?.close();
 });
 
-async function signIn(): Promise<Page> {
+async function openHere(): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   // Counts the audio the page plays, so the test hears what a person would.
   await context.addInitScript(() => {
@@ -230,9 +229,6 @@ async function signIn(): Promise<Page> {
   });
   const page = await context.newPage();
   await page.goto(`${new URL(operatorUrl).origin}/ui/`);
-  // Signing in is the one thing a person types, before setup starts: the pairing code from the terminal.
-  await page.getByLabel('Pairing code').fill(await pairingCode(h.home));
-  await page.getByRole('button', { name: 'Sign in' }).click();
   return page;
 }
 
@@ -240,7 +236,7 @@ const played = (page: Page) =>
   page.evaluate(() => (window as unknown as { __played: { started: number } }).__played.started);
 
 it('start page, spoken setup, Create, then "Call Robin": all by voice and clicks, nothing typed', async () => {
-  const page = await signIn();
+  const page = await openHere();
   page.setDefaultTimeout(20_000);
   // Every operation the page sends: none of them may be the typed path (talk.start, talk.say, setup.chat.say).
   const operations: string[] = [];
