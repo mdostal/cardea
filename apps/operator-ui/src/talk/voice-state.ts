@@ -27,9 +27,9 @@ export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
 
 export type VoiceState =
   | { kind: 'unknown' }
-  | { kind: 'unchecked' }
   | { kind: 'ready'; heardBy?: keyof typeof VOICE_HEARD_BY }
-  | { kind: 'missing'; missing?: VoiceMissing };
+  | { kind: 'missing'; missing?: VoiceMissing }
+  | { kind: 'unchecked' };
 
 export function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
@@ -42,11 +42,7 @@ export function useVoiceState(slug: string | null): [VoiceState, () => void] {
     if (!slug) return;
     client.call('talk.voice', { slug }).then(
       (result) => {
-        if (asked !== latest.current) return;
-        if (result.kind !== 'done') {
-          setState({ kind: 'unchecked' });
-          return;
-        }
+        if (asked !== latest.current || result.kind !== 'done') return;
         const { configured, missing, heard_by: heardBy } = result.data;
         setState(
           configured
@@ -55,6 +51,7 @@ export function useVoiceState(slug: string | null): [VoiceState, () => void] {
         );
       },
       () => {
+        // Not reachable or not allowed: the button says so, it is never just gone.
         if (asked === latest.current) setState({ kind: 'unchecked' });
       },
     );

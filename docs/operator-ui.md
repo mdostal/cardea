@@ -710,6 +710,9 @@ as a call when it ends. It needs no phone number and no public address.
 missing state, plain http, the stopped lines), and that the page sends what the talk operations accept;
 `test/talk-voice.test.ts` the voice module; `e2e/talk-voice.e2e.ts` a browser walk against the real
 service with a fake voice runtime: click, speak, hear, interrupt, end.
+`e2e/spoken-setup.e2e.ts` walks a new install from the start page through "Talk it through" by voice (a scripted
+intake model, fake Google listener and voice) to Create, Approve and "Call <name>" on the new assistant's card, with a
+fake microphone and nothing typed after sign-in.
 
 ## The character's live face
 

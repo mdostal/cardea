@@ -260,6 +260,7 @@ describe('the setup chat', () => {
     expect(within(card).getByRole('button', { name: 'Talk by typing' }).className).toContain('btn-quiet');
     // Nothing stored about the company yet: said plainly before the first call.
     expect(await within(card).findByText(knowsNothingLine('Nova'))).toBeTruthy();
+    // Dictation also checks the existing receptionist. The card must check the newly created role.
     expect(seen.slice(beforeCreate)).toContainEqual(
       expect.objectContaining({ name: 'talk.voice', body: { slug: 'studio' } }),
     );
