@@ -19,6 +19,7 @@ import { createEventStore, useEvents } from '../api/events';
 import type { TalkOutcome, VoiceMissing } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { DictationButton, withWords } from '../components/DictationButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { CharacterPanel } from '../live/CharacterPanel';
@@ -27,6 +28,7 @@ import { reduceEvents, selectSession } from '../live/reduce';
 import { targetLabel, words } from '../live/text';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice } from '../talk/voice';
+import { PLAIN_HTTP_NOTE, useVoiceState, VOICE_HEARD_BY, VOICE_MISSING_LINE } from '../talk/voice-state';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const CALLER_NOTE = 'You are the caller in this test.';
@@ -38,27 +40,9 @@ export const THINGS_TO_TRY = [
 ] as const;
 export const TALK_BY_VOICE = 'Talk by voice';
 export const TALK_BY_TYPING = 'Talk by typing';
-/** Who hears the voice, said before the microphone is asked for (PANT-3420). */
-export const VOICE_HEARD_BY = {
-  google: 'By voice, what you say goes to Google to be written down.',
-  openai: 'By voice, what you say goes to OpenAI to be written down.',
-  own_server: 'By voice, what you say goes to your own speech server to be written down.',
-} as const;
+export { PLAIN_HTTP_NOTE, VOICE_HEARD_BY, VOICE_MISSING_LINE };
 export const VOICE_ADAPTER = 'voice_runtime.livekit';
 export const VOICE_LISTENING = 'Speak when you are ready. Speak over the receptionist to interrupt it.';
-export const PLAIN_HTTP_NOTE =
-  'Talking by voice needs the microphone, and browsers only give it to a page on https or on the computer that runs Cardea. This page is on plain http from another device, so open Cardea at its https address, or on that computer.';
-
-/** What is missing for voice, in one line; the page puts the way to fix it beside it. */
-export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
-  voice_runtime: 'Voice is not set up for this receptionist. Choose its voice in Settings.',
-  receptionist: 'This receptionist is not ready yet. Finish its setup in Settings first.',
-  speech_key: 'Voice needs its speech key. Paste it below.',
-  speech_server:
-    'Your speech server cannot be reached, so the voice is off. Start it, or choose another speech provider in Settings. Cardea does not send the audio anywhere else.',
-  not_running: 'Voice is set up but not running. Restart Cardea on the machine that runs it, then try again.',
-};
-
 /** What a voice conversation that stopped says, when it stopped for a reason. */
 export const VOICE_STOPPED: Partial<Record<VoiceNotice['t'] | 'microphone' | 'connection', string>> = {
   ended: 'Voice conversation ended.',
@@ -97,44 +81,6 @@ type Phase =
   | { kind: 'connecting' }
   | { kind: 'voice'; sessionId: string }
   | { kind: 'ended'; sessionId: string | null };
-
-type VoiceState =
-  | { kind: 'unknown' }
-  | { kind: 'ready'; heardBy?: keyof typeof VOICE_HEARD_BY }
-  | { kind: 'missing'; missing?: VoiceMissing };
-
-function useVoiceState(slug: string | null): [VoiceState, () => void] {
-  const { client } = useServices();
-  const [state, setState] = useState<VoiceState>({ kind: 'unknown' });
-  // Only the latest question's answer counts.
-  const latest = useRef(0);
-  const ask = useCallback(() => {
-    const asked = ++latest.current;
-    setState({ kind: 'unknown' });
-    if (!slug) return;
-    client.call('talk.voice', { slug }).then(
-      (result) => {
-        if (asked !== latest.current || result.kind !== 'done') return;
-        const { configured, missing, heard_by: heardBy } = result.data;
-        setState(
-          configured
-            ? { kind: 'ready', ...(heardBy ? { heardBy } : {}) }
-            : { kind: 'missing', ...(missing ? { missing } : {}) },
-        );
-      },
-      () => {
-        // Not reachable or not allowed: say nothing about voice.
-      },
-    );
-  }, [client, slug]);
-  useEffect(() => {
-    ask();
-    return () => {
-      latest.current++;
-    };
-  }, [ask]);
-  return [state, ask];
-}
 
 /** What is missing for voice and the way to fix it: the setting, the key box, or a restart. */
 function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceMissing; onStored(): void }) {
@@ -365,6 +311,10 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
                 maxLength={2000}
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
+              />
+              <DictationButton
+                slug={slug}
+                onWords={(heard) => setDraft((now) => withWords(now, heard).slice(0, 2000))}
               />
               <Button type="submit" disabled={busy || !draft.trim()}>
                 Say

@@ -3,9 +3,10 @@
 // same page. Invented names and text only.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { SetupChat as Answer } from '../../src/api/operations';
 import type { PersonClient } from '../../src/api/person';
+import { SPEAK } from '../../src/components/DictationButton';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { JUST_DO_IT, LOOK_AGAIN_MS } from '../../src/setup/SetupChat';
 import { Start } from '../../src/setup/Start';
@@ -100,6 +101,24 @@ describe('the setup chat', () => {
     const [nova] = within(screen.getByRole('list', { name: 'Assistants' })).getAllByRole('listitem');
     expect((within(nova as HTMLElement).getByLabelText('Name') as HTMLInputElement).value).toBe('Nova');
     expect(within(nova as HTMLElement).getByText(/my guess/)).toBeTruthy();
+  });
+
+  it('has the Speak button beside the box, saying who hears the voice (PANT-3517)', async () => {
+    Object.defineProperty(window.navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(window.navigator, 'mediaDevices');
+    });
+    open({
+      'setup.chat.start': () => envelope(base),
+      'talk.voice': () => ({ status: 200, body: { data: { configured: true, heard_by: 'openai' }, untrusted: {} } }),
+    });
+    const box = await screen.findByLabelText(/What you want/);
+    const speak = await screen.findByRole('button', { name: SPEAK });
+    expect(speak.closest('form')).toBe(box.closest('form'));
+    expect(screen.getByText(/goes to OpenAI to be written down/)).toBeTruthy();
   });
 
   it('every part is changed by hand, and an emptied name comes back', async () => {
