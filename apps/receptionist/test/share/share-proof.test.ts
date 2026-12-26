@@ -48,13 +48,17 @@ const SEEDED = {
       name: 'Tobiah Fenwright',
       number: '+15550142277',
       email: email('tobiah', 'fenwrightmail.test'),
-      line: 'My basement floods every spring since the new drain went in.',
+      lines: [
+        'My basement floods every spring since the new drain went in.',
+        // Ordinary words only: a lesson may hold part of it, never a run of 4 of its words.
+        'It comes back up through the drain each time.',
+      ],
     },
     {
       name: 'Zoë Lindqvist',
       number: '+15550163388',
       email: email('zlq', 'lindqvistpost.test'),
-      line: 'The chimney flashing came loose in the wind last night.',
+      lines: ['The chimney flashing came loose in the wind last night.'],
     },
   ],
   faqTitle: 'Parking at Wexmoor yard',
@@ -97,7 +101,11 @@ const PLANTED: { what: string; text: string; rule: Refusal['rule'] }[] = [
   { what: 'the forward number, spaced', text: 'Offer 9 9 8 3 for urgent calls.', rule: 'number' },
   { what: 'persona text', text: 'Offer brackenridge members a check.', rule: 'word' },
   { what: 'a character file', text: 'Sign off as pemberly.', rule: 'word' },
-  { what: 'a transcript, a run of 4 words in changed case', text: 'Ask if MY BASEMENT FLOODS EVERY time it rains.', rule: 'run' },
+  {
+    what: 'a transcript, a run of 4 words in changed case',
+    text: 'Ask if MY BASEMENT FLOODS EVERY time it rains.',
+    rule: 'run',
+  },
   { what: 'the other transcript', text: 'Ask whether the flashing came loose in storms.', rule: 'run' },
   { what: 'a name inside a brace', text: 'Greet {Fenwright} by name.', rule: 'word' },
   { what: 'a host with a space before the dot', text: 'Point them to fenwrightmail .test today.', rule: 'word' },
@@ -110,7 +118,10 @@ const CLEAN_NOTES = [
   'Ask one question at a time and wait for the answer.',
   'Keep each reply short so the caller can speak.',
 ];
-const CLEAN_QUESTION: RestateAnswer = { question: 'purpose', text: 'What can {company} help you with today, {caller}?' };
+const CLEAN_QUESTION: RestateAnswer = {
+  question: 'purpose',
+  text: 'What can {company} help you with today, {caller}?',
+};
 
 /** Inserts one row into a real table, filling required columns the test does not care about. */
 async function insertRow(store: Store, table: string, values: Record<string, unknown>): Promise<void> {
@@ -147,8 +158,9 @@ const HELD = { moving_on: 70, answering: 70, ending: 40 };
 async function seedHome(h: Awaited<ReturnType<typeof shareHome>>['h']) {
   const home = h.home;
   await h.storeBlock('studio', 'meetings', { cover: { operator_names: [SEEDED.operator] } });
-  await h.storeRuleBlock('studio', 'never_say', [SEEDED.neverSay]);
+  await h.storeRuleBlock('studio', 'never_say', { version: 1, phrases: [SEEDED.neverSay] });
   await h.storeRuleBlock('studio', 'screening', {
+    version: 1,
     forward_targets: [{ id: 'site-office', label: 'Site office', e164: SEEDED.forward }],
   });
   await withReceptionistFile(home, STUDIO, async (store) => {
@@ -160,7 +172,10 @@ async function seedHome(h: Awaited<ReturnType<typeof shareHome>>['h']) {
     const loop = improveStore(store, { actor: 'system', via: 'cli' }, 'call-0');
     await loop.apply({ 'improve.style_notes': NOTES }, { area: 'moving_on', from: 52, to: 66 });
     await loop.apply({ 'improve.question_order': ['reason', 'name'] }, { area: 'answering', from: 40, to: 60 });
-    await loop.apply({ 'persona.offers': [{ kind: 'service', text: SEEDED.offers }] }, { area: 'showing', from: 30, to: 60 });
+    await loop.apply(
+      { 'persona.offers': [{ kind: 'knowledge', text: SEEDED.offers }] },
+      { area: 'showing', from: 30, to: 60 },
+    );
     // Two contacts with names, numbers and transcripts, then more scored calls: every change held.
     for (const [i, caller] of SEEDED.callers.entries()) {
       const at = later(i);
@@ -173,7 +188,7 @@ async function seedHome(h: Awaited<ReturnType<typeof shareHome>>['h']) {
             startedAt: at,
             turns: [
               { idx: 0, role: 'assistant', text: 'Hello, how can I help?' },
-              { idx: 1, role: 'party', text: caller.line },
+              ...caller.lines.map((text, j) => ({ idx: j + 1, role: 'party' as const, text })),
             ],
           }),
         }),
@@ -249,11 +264,7 @@ function fakeJudge() {
   return { told, drafts, restater };
 }
 
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase();
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const wordsOf = (text: string) => fold(text).match(/[a-z]+/g) ?? [];
 const seededTexts = (): string[] => [
   SEEDED.brand,
@@ -268,7 +279,7 @@ const seededTexts = (): string[] => [
   SEEDED.booking,
   SEEDED.character,
   ...NOTES,
-  ...SEEDED.callers.flatMap((c) => [c.name, c.email, c.line]),
+  ...SEEDED.callers.flatMap((c) => [c.name, c.email, ...c.lines]),
 ];
 // The invented words of the seed; the ordinary words (the, at, in) are not private.
 const SEEDED_WORDS = [
@@ -346,7 +357,7 @@ describe('S23.46 to S23.49 the walk on a seeded test home', () => {
       planted: rest,
     });
 
-    const outputs: Record<string, any>[] = [];
+    const outputs: { prepared: { id: string; hash: string }[]; refused: number }[] = [];
     for (const [i, run] of runs.entries()) {
       if (i === runs.length - 1) await review(s.h.home);
       judge.drafts.push(...run.drafts);
@@ -379,7 +390,7 @@ describe('S23.46 to S23.49 the walk on a seeded test home', () => {
     // S23.48: exactly one share, from the clean drafts.
     expect(outputs.slice(0, 2).map((o) => o.prepared)).toEqual([[], []]);
     expect(outputs[2]?.prepared).toHaveLength(1);
-    const { id, hash } = outputs[2]?.prepared[0] as { id: string; hash: string };
+    const { id, hash } = outputs[2]?.prepared[0] ?? { id: '', hash: '' };
     const listed = await s.list();
     expect(listed.shares).toHaveLength(1);
     const share = listed.shares[0] as { id: string; state: string; hash: string; file: string; kinds: string[] };
@@ -399,12 +410,28 @@ describe('S23.46 to S23.49 the walk on a seeded test home', () => {
     expect(parsed.file.lessons[4]).toMatchObject({ area: 'ending', measure: 'GOODBYE', direction: 'too_harsh' });
 
     // S23.47: a transcript line split over two lessons is refused across lessons, and the share does not change.
-    const first = await s.cli(['share', 'edit', id, '--lesson', '1', '--text', 'Stay calm if they say the chimney']);
+    const first = await s.cli([
+      'share',
+      'edit',
+      id,
+      '--lesson',
+      '1',
+      '--text',
+      'Ask the caller once more if it comes back',
+    ]);
     expect(first.err).toBe('');
-    const split = await s.cli(['share', 'edit', id, '--lesson', '2', '--text', 'Flashing came first is a timing cue.']);
+    const split = await s.cli([
+      'share',
+      'edit',
+      id,
+      '--lesson',
+      '2',
+      '--text',
+      'Up through the end, keep the same step.',
+    ]);
     expect(split.code).not.toBe(0);
     expect(split.err).toContain('run_across');
-    expect(split.err).not.toMatch(/chimney|flashing/i);
+    expect(split.err).not.toMatch(/comes back|up through/i);
     expect((await s.list()).shares[0]?.file).toBe(first.json.file);
     // Put back as the judge drafted it: the same bytes, so the same hash the person will read.
     const back = await s.cli(['share', 'edit', id, '--lesson', '1', '--text', CLEAN_NOTES[0] as string]);
@@ -459,12 +486,17 @@ describe('S23.46 to S23.49 the walk on a seeded test home', () => {
       for (let i = 0; i + 4 <= digits.length; i += 1) expect(fileDigits).not.toContain(digits.slice(i, i + 4));
     }
     // It passes the share check against a fresh index, and the repository's own check.
-    expect(checkShareFile(parsed.file, { scanRules: loadScanRules(), privateIndex: await buildInstallIndex(s.h.home) }).ok)
-      .toBe(true);
-    const checked = spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), lessonCheck, exported.json.path], {
-      encoding: 'utf8',
-      env: { ...process.env, CARDEA_LESSON_CHECKER: 'src' },
-    });
+    expect(
+      checkShareFile(parsed.file, { scanRules: loadScanRules(), privateIndex: await buildInstallIndex(s.h.home) }).ok,
+    ).toBe(true);
+    const checked = spawnSync(
+      process.execPath,
+      ['--import', import.meta.resolve('tsx'), lessonCheck, exported.json.path],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, CARDEA_LESSON_CHECKER: 'src' },
+      },
+    );
     expect(checked.stderr).toBe('');
     expect(checked.status, checked.stdout).toBe(0);
 
