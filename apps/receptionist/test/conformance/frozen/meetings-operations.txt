@@ -1201,7 +1201,9 @@
             "more",
             "less",
             "useful",
-            "not_useful"
+            "not_useful",
+            "read",
+            "decline"
           ]
         }
       },
@@ -1227,6 +1229,8 @@
             "less",
             "useful",
             "not_useful",
+            "read",
+            "decline",
             "ask_about",
             "say"
           ]
@@ -1312,6 +1316,8 @@
             "less",
             "useful",
             "not_useful",
+            "read",
+            "decline",
             "ask_about",
             "say"
           ]
@@ -1396,6 +1402,8 @@
             "less",
             "useful",
             "not_useful",
+            "read",
+            "decline",
             "ask_about",
             "say"
           ]
