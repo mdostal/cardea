@@ -72,7 +72,7 @@ function WaitingShare({ share, notice, changed }: { share: ShareRow; notice: str
   return (
     <li className="share" data-share={share.id} data-hash={hash}>
       <p className="small">{notice}</p>
-      <pre className="mono share-file" aria-label={`Share ${share.id}`}>
+      <pre className="mono share-file" data-file={share.id}>
         {share.file}
       </pre>
       <p className="small muted">

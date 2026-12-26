@@ -1,9 +1,16 @@
 id: s23-setting-and-approval
 epic: cardea-s23-improve-for-others
 title: 'The setting share.improve_for_others (protected, browser-approvable) and each share approved by a person after reading its exact bytes, on every surface'
-status: in_progress
+status: done
 ticket: PANT-3499
-proof: []
+proof:
+- apps/receptionist/test/share/share-setting.test.ts
+- apps/receptionist/test/share/share-ops.test.ts
+- apps/receptionist/test/share/share-approve.test.ts
+- apps/receptionist/test/share/share-browser.test.ts
+- apps/receptionist/test/share/install-index.test.ts
+- apps/receptionist/test/share/share-docs.test.ts
+- apps/operator-ui/test/screens/improve-for-others.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: [s23-restate]

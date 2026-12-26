@@ -1899,7 +1899,10 @@ export interface Operations {
       next: string;
     };
   };
-  'share.approve': { input: { id: string; hash: string }; output: { id: string; state: ShareState; hash: string; next: string } };
+  'share.approve': {
+    input: { id: string; hash: string };
+    output: { id: string; state: ShareState; hash: string; next: string };
+  };
   'share.edit': {
     input: { id: string; lesson: number; text: string };
     output: { id: string; state: ShareState; kinds: LessonKind[]; hash: string; file: string; next: string };

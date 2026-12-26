@@ -98,7 +98,8 @@ describe('S23.37 Settings, Improve for others', () => {
     const two = share('00000000000000b2', 'c'.repeat(64), 'Ask one clear question at a time.');
     const { seen, container, now } = stand({ on: true, shares: [one, two] });
 
-    const block = await screen.findByLabelText('Share 00000000000000b1');
+    await screen.findByRole('button', { name: 'Approve share 00000000000000b1' });
+    const block = container.querySelector('[data-file="00000000000000b1"]') as HTMLElement;
     expect(block.tagName).toBe('PRE');
     expect(block.className).toContain('mono');
     expect(block.textContent).toBe(one.file);
@@ -131,13 +132,13 @@ describe('S23.37 Settings, Improve for others', () => {
     const user = userEvent.setup();
     const one = share('00000000000000b1', 'a'.repeat(64), 'Keep it short, then wait quietly.');
     const two = share('00000000000000b2', 'c'.repeat(64), 'Ask one clear question at a time.');
-    const { now } = stand({ on: true, shares: [one, two] });
+    const { container, now } = stand({ on: true, shares: [one, two] });
 
     await user.click(await screen.findByRole('button', { name: 'Drop share 00000000000000b1' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Confirm' });
     expect(within(dialog).getByText(DROP)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: /confirm/i }));
-    await waitFor(() => expect(screen.queryByLabelText('Share 00000000000000b1')).toBeNull());
+    await waitFor(() => expect(container.querySelector('[data-file="00000000000000b1"]')).toBeNull());
     expect(now().shares.map((s) => s.id)).toEqual(['00000000000000b2']);
 
     await user.click(screen.getByRole('button', { name: 'Switch off' }));
