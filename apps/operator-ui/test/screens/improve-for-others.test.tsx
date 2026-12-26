@@ -57,7 +57,7 @@ function stand(opts: { on?: boolean; shares?: ShareRow[]; repository?: string | 
       const found = shares.find((s) => s.id === body.id) as ShareRow;
       return ok({
         id: found.id,
-        path: `/home/exports/lesson-${found.id}.yaml`,
+        path: `/data/cardea/exports/lesson-${found.id}.yaml`,
         file: found.file,
         hash: found.hash,
         links: repository === null ? [] : [linkOf(found.file as string)],

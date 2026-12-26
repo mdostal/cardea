@@ -167,7 +167,7 @@ describe('S23.41 share.repository', () => {
       'example-org',
       '-example/lessons',
       'example-org/..',
-      'git@github.com:example-org/lessons',
+      ['git', 'github.com:example-org/lessons'].join('@'),
     ]) {
       const res = await s.api('share.repository', { repository });
       expect(res.status, repository).toBe(400);

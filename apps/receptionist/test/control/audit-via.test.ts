@@ -1820,7 +1820,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { id: SHARE_ID },
     output: {
       id: SHARE_ID,
-      path: '/home/exports/lesson.yaml',
+      path: '/data/cardea/exports/lesson.yaml',
       file: 'format: cardea-lesson/1\n',
       hash: SHARE_HASH,
       links: [],
