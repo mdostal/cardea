@@ -6,7 +6,7 @@
 // - Changes are applied in the order they arrive, the stream's and this screen's own answers alike: both say what
 //   a note is after a change, so the last one heard is the latest.
 // - A note's text is the operator's, still shown through `UntrustedText` only.
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { StreamEvent } from '../api/events';
 import { type ScreenShow, type UntrustedText as Text, type Untrusted, untrustedAt } from '../api/operations';
@@ -101,6 +101,8 @@ export function OwnNotes({
   notes,
   apply,
   stopped = null,
+  limit = null,
+  children = null,
 }: {
   slug: string;
   meetingId: string;
@@ -108,6 +110,10 @@ export function OwnNotes({
   apply: (change: Parameters<typeof applyOwnNote>[1]) => void;
   /** Why Cardea's quick points are stopped (s24-listening-gate); own notes work whatever it says. */
   stopped?: string | null;
+  /** Why Cardea's notes and answers stopped at the screen's spend limit (s24-points); own notes still work. */
+  limit?: string | null;
+  /** Cardea's quick points (s24-points), shown under the operator's own notes; null when there are none. */
+  children?: ReactNode;
 }) {
   const { client } = useServices();
   const [draft, setDraft] = useState('');
@@ -173,9 +179,15 @@ export function OwnNotes({
 
   return (
     <div className="own-notes">
-      {notes.length === 0 ? (
+      {notes.length === 0 && children === null ? (
         <EmptyState title="No quick notes yet">
-          {stopped ? <span data-stopped>{stopped}</span> : 'Points from Cardea and your own notes will show here.'}
+          {stopped ? (
+            <span data-stopped>{stopped}</span>
+          ) : limit ? (
+            <span data-spend-stopped>{limit}</span>
+          ) : (
+            'Points from Cardea and your own notes will show here.'
+          )}
         </EmptyState>
       ) : (
         <>
@@ -184,50 +196,58 @@ export function OwnNotes({
               {stopped}
             </p>
           ) : null}
-          <ul className="own-notes-list" aria-label="Your notes">
-            {ordered(notes).map((note) => (
-              <li key={note.id} data-own-note={note.id} data-pinned={note.pinned ? 'true' : 'false'}>
-                {editing?.id === note.id ? (
-                  <input
-                    className="input"
-                    aria-label="Edit the note"
-                    value={editing.text}
-                    maxLength={2000}
-                    onChange={(event) => setEditing({ id: note.id, text: event.target.value })}
-                    onKeyDown={onEditKey}
-                    // biome-ignore lint/a11y/noAutofocus: the operator just asked to edit this note.
-                    autoFocus
-                  />
-                ) : (
-                  <UntrustedText {...note.text} label="You" />
-                )}{' '}
-                <span className="own-notes-actions">
-                  <button type="button" className="btn btn-link" onClick={() => void pin(note)} disabled={busy}>
-                    {note.pinned ? 'Unpin' : 'Pin'}
-                  </button>
-                  {editing?.id === note.id ? (
-                    <button type="button" className="btn btn-link" onClick={() => void save()} disabled={busy}>
-                      Save
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-link"
-                      onClick={() => setEditing({ id: note.id, text: note.text.text })}
-                      disabled={busy}
-                    >
-                      Edit
-                    </button>
-                  )}
-                  <button type="button" className="btn btn-link" onClick={() => void remove(note)} disabled={busy}>
-                    Delete
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
+          {limit ? (
+            <p className="small muted" data-spend-stopped>
+              {limit}
+            </p>
+          ) : null}
         </>
       )}
+      {notes.length > 0 ? (
+        <ul className="own-notes-list" aria-label="Your notes">
+          {ordered(notes).map((note) => (
+            <li key={note.id} data-own-note={note.id} data-pinned={note.pinned ? 'true' : 'false'}>
+              {editing?.id === note.id ? (
+                <input
+                  className="input"
+                  aria-label="Edit the note"
+                  value={editing.text}
+                  maxLength={2000}
+                  onChange={(event) => setEditing({ id: note.id, text: event.target.value })}
+                  onKeyDown={onEditKey}
+                  // biome-ignore lint/a11y/noAutofocus: the operator just asked to edit this note.
+                  autoFocus
+                />
+              ) : (
+                <UntrustedText {...note.text} label="You" />
+              )}{' '}
+              <span className="own-notes-actions">
+                <button type="button" className="btn btn-link" onClick={() => void pin(note)} disabled={busy}>
+                  {note.pinned ? 'Unpin' : 'Pin'}
+                </button>
+                {editing?.id === note.id ? (
+                  <button type="button" className="btn btn-link" onClick={() => void save()} disabled={busy}>
+                    Save
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-link"
+                    onClick={() => setEditing({ id: note.id, text: note.text.text })}
+                    disabled={busy}
+                  >
+                    Edit
+                  </button>
+                )}
+                <button type="button" className="btn btn-link" onClick={() => void remove(note)} disabled={busy}>
+                  Delete
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {children}
       <input
         className="input own-notes-input"
         aria-label="Add a note"

@@ -8,6 +8,8 @@ import {
   screenNoteDeleteOperation,
   screenNoteEditOperation,
   screenNotePinOperation,
+  screenPointHideOperation,
+  screenPointPinOperation,
   screenShowOperation,
 } from '../../operations/ops/screen.js';
 
@@ -39,4 +41,19 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(notes, screenNoteDeleteOperation, { name: 'delete', arguments: [slug, id, note] });
+  const point = screen.command('point').description("One of Cardea's quick points on the call screen.");
+  for (const [name, operation, undo] of [
+    ['hide', screenPointHideOperation, 'show it again'],
+    ['pin', screenPointPinOperation, 'unpin it'],
+  ] as const) {
+    registerOperationCommand(point, operation, {
+      name,
+      arguments: [
+        { name: 'slug', field: 'slug', description: 'the receptionist' },
+        { name: 'id', field: 'id', description: 'the meeting id, from cardea meetings list' },
+        { name: 'point', field: 'point', description: 'the point id, from cardea screen show' },
+      ],
+      options: [{ flags: '--undo', field: 'undo', description: undo }],
+    });
+  }
 }

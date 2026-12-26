@@ -64,6 +64,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'research.in_calls                         when_hosting',
         'research.depth                            basic',
         'research.drive                            false',
+        'screen.spend_cents                        40',
         'improve.auto.examples                     ask',
         'improve.auto.offer_wording                ask',
         'improve.auto.question_order               ask',

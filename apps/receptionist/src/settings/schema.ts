@@ -52,6 +52,7 @@ import { contextAsksBlock } from './context-asks.js';
 import { improveBlock } from './improve.js';
 import { personaBlock } from './persona.js';
 import { researchBlock } from './research.js';
+import { screenBlock } from './screen.js';
 
 export {
   CHATTINESS,
@@ -894,6 +895,8 @@ export const settingsDocument = z.strictObject({
    * and whether it may steer. Absent: `when_hosting`, `basic`, no steering. `research.*` are protected keys (D41).
    */
   research: researchBlock.optional(),
+  /** The operator's call screen (s24-points): its spend per call. Absent: 40. `screen.spend_cents` is protected (D41). */
+  screen: screenBlock.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;

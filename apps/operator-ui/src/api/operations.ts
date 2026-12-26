@@ -475,7 +475,7 @@ export interface MeetingRow {
 
 /**
  * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]`,
- * `notes[<i>].note` and `own_notes[<i>].text`.
+ * `notes[<i>].note`, `own_notes[<i>].text`, `points[<i>].text`, `agenda[<i>].text` and `candidates[<i>].text`.
  */
 export interface ScreenShow {
   meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
@@ -492,6 +492,12 @@ export interface ScreenShow {
   notes: { id: string; kind: string; note?: string | null; at: string }[];
   /** The operator's own notes (s24-own-notes), the oldest first; absent from a server of an older version. */
   own_notes?: OwnNoteRow[];
+  /** The points step (s24-points); absent from a server of an older version. */
+  points?: { id: string; text?: string | null; lines: number[]; hidden: boolean; pinned: boolean; at: string }[];
+  agenda?: { id: string; kind: 'agreed' | 'open'; text?: string | null; lines: number[]; at: string }[];
+  candidates?: { id: string; text?: string | null; lines: number[]; at: string }[];
+  /** The screen's spend in the call against `screen.spend_cents`; null before its first model call. */
+  spend?: { spent_cents: number; limit_cents: number; stopped: boolean } | null;
 }
 
 /** One of the operator's own notes; its text is under `untrusted` (`text`, or the path to it). */
@@ -501,6 +507,13 @@ export interface OwnNoteRow {
   pinned: boolean;
   created_at: string;
   edited_at: string | null;
+}
+
+/** `screen.point.hide` and `.pin`: the point's flags after the change. */
+export interface ScreenPointFlags {
+  point: string;
+  hidden: boolean;
+  pinned: boolean;
 }
 
 export interface ScreenListening {
@@ -1586,6 +1599,8 @@ export interface Operations {
   };
   // The call screen's one read (s24-screen-shell); the purpose, the names and the notes are under `untrusted`.
   'screen.show': { input: MeetingRef; output: ScreenShow };
+  'screen.point.hide': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
+  'screen.point.pin': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
   // The operator's own notes (s24-own-notes); the note's text is under `untrusted` (`note.text`).
   'screen.note.add': { input: MeetingRef & { text: string }; output: { note: OwnNoteRow; live: boolean } };
   'screen.note.edit': {
