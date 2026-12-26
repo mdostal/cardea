@@ -99,6 +99,17 @@ function readSourceJson(dir: string): (Partial<CharacterSourceMeta> & StoredChoi
   }
 }
 
+/** The credit and licence kept in `source.json`, when both are well formed (PANT-3535). */
+function creditOf(parsed: Partial<CharacterSourceMeta>): Pick<CharacterSourceMeta, 'credit' | 'licence'> {
+  const out: Pick<CharacterSourceMeta, 'credit' | 'licence'> = {};
+  if (typeof parsed.credit === 'string') out.credit = parsed.credit;
+  const licence = parsed.licence;
+  if (licence && typeof licence.name === 'string' && typeof licence.url === 'string') {
+    out.licence = { name: licence.name, url: licence.url };
+  }
+  return out;
+}
+
 /** Only offer manifest backgrounds and plain palette colours. Keep file paths local. */
 export function backgroundOptions({ manifest }: Pick<InstalledCharacter, 'manifest'>): string[] {
   return [
@@ -148,6 +159,7 @@ export function readCharacterDir(
         adapter: parsed.adapter,
         source: parsed.source,
         imported_at: typeof parsed.imported_at === 'string' ? parsed.imported_at : '',
+        ...creditOf(parsed),
       };
     }
   }
@@ -252,7 +264,7 @@ function commit(home: HomePath, staging: string, id: string): void {
 export function importIntoLibrary(
   home: HomePath,
   sourceFolder: string,
-  meta: { adapter: string; source: string; now?: Date },
+  meta: { adapter: string; source: string; now?: Date } & Pick<CharacterSourceMeta, 'credit' | 'licence'>,
   opts: { id?: string } = {},
 ): ImportCharacterResult {
   const validation = validateCharacterFolder(sourceFolder);
@@ -273,6 +285,7 @@ export function importIntoLibrary(
       adapter: meta.adapter,
       source: meta.source,
       imported_at: (meta.now ?? new Date()).toISOString(),
+      ...creditOf(meta),
     };
     writeFileSync(join(staging, SOURCE_META_FILE), `${JSON.stringify(sourceMeta, null, 2)}\n`, { mode: FILE_MODE });
 
@@ -280,7 +293,7 @@ export function importIntoLibrary(
     if (id === undefined) {
       const same = findByContent(home, contentHashOf(staging));
       const existing = same === undefined ? null : readLibraryCharacter(home, same);
-      if (existing !== null) return { ok: true, character: existing };
+      if (existing !== null && same !== undefined) return { ok: true, character: keepCredit(home, same, existing, meta) };
       id =
         meta.adapter === 'default' && !existsSync(libraryDirOf(home, DEFAULT_CHARACTER_ID))
           ? DEFAULT_CHARACTER_ID
@@ -293,6 +306,24 @@ export function importIntoLibrary(
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
+}
+
+/**
+ * An identical character already in the library is reused; a credit taken with this import is written to it
+ * when it has none, so the maker's credit is never lost to the reuse (PANT-3535).
+ */
+function keepCredit(
+  home: HomePath,
+  id: string,
+  existing: InstalledCharacter,
+  meta: Pick<CharacterSourceMeta, 'credit' | 'licence'>,
+): InstalledCharacter {
+  const credit = creditOf(meta);
+  if (credit.credit === undefined || existing.source.credit !== undefined) return existing;
+  const path = join(libraryDirOf(home, id), SOURCE_META_FILE);
+  const stored = readSourceJson(libraryDirOf(home, id)) ?? {};
+  writeFileSync(path, `${JSON.stringify({ ...stored, ...credit }, null, 2)}\n`, { mode: FILE_MODE });
+  return readLibraryCharacter(home, id) ?? existing;
 }
 
 /**
