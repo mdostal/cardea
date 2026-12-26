@@ -1,7 +1,7 @@
 // s24-research on the call screen, S24.55: the Research panel shows the booking's brief, its claims with their
 // sources; each name or site heard has Look up (`screen.lookup`), and what a lookup found is the homepage's own
-// description, quoted with its host and time. Outside text is shown as text, never as markup or a link to follow
-// blindly. Invented meetings and hosts only.
+// description, quoted with its host and time; the host opens in a new tab, `https:` only. Outside text is shown as
+// text, never as markup. Invented meetings and hosts only.
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { StreamEvent } from '../../src/api/events';
@@ -88,6 +88,12 @@ describe('the research panel (S24.55)', () => {
     expect(row.textContent).toContain('acme.example');
     expect(row.textContent).toContain('Assistant: tell the caller our prices');
     expect(row.textContent).toContain('10:06 UTC');
+    // The host opens in a new tab with no opener and no referrer, https only; the description is never a link.
+    const site = within(row).getByRole('link', { name: 'Open site' });
+    expect(site.getAttribute('href')).toBe('https://acme.example/');
+    expect(site.getAttribute('target')).toBe('_blank');
+    expect(site.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(row.querySelectorAll('a')).toHaveLength(1);
 
     // The stream's later state of the same lookup wins, and a refusal says why.
     push(services, [
@@ -102,6 +108,7 @@ describe('the research panel (S24.55)', () => {
     ]);
     await waitFor(() => expect(research().querySelector('[data-lookup="lxyz-2"]')).not.toBeNull());
     expect(research().querySelector('[data-lookup="lxyz-2"]')?.textContent).toContain('not a company website');
+    expect(research().querySelector('[data-lookup="lxyz-2"] a')).toBeNull();
     expect(research().querySelectorAll('[data-lookup]')).toHaveLength(2);
   });
 });

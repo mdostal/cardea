@@ -193,6 +193,17 @@ export function lookupsOf(
   return [...lookups.values()];
 }
 
+/**
+ * The site a lookup read, `https:` only, to open in a new tab: none for a refused lookup, whose host was never a
+ * company website, or for a host that is not a plain lower-case host name.
+ */
+export function siteOf(lookup: ScreenLookupShown): string | undefined {
+  const host = lookup.host?.text;
+  if (lookup.state === 'refused' || host === undefined || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return undefined;
+  const url = new URL(`https://${host}/`);
+  return url.protocol === 'https:' && url.hostname === host ? url.href : undefined;
+}
+
 /** The booking's research brief: its claims, each with its source; null when the meeting has none. */
 export function briefOf(shown: Shown): ScreenClaim[] | null {
   const brief = shown?.data.brief;

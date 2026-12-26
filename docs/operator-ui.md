@@ -539,8 +539,9 @@ screen, on the operator listener only; the guest listener answers 404.
   brief for this meeting"; the names and sites heard (`screen.candidate`), each with Look up, which calls
   `screen.lookup`; and what each lookup came to (`screen.lookup`): the host, then the homepage's own description
   quoted with the time it was read, "Nothing found on its homepage", "The homepage did not answer" or why it was not
-  looked up (not a company website, switched off, the call's 10 lookups). The host, the description, the claims and
-  the sources are outside text, shown through `UntrustedText` only and never as a link.
+  looked up (not a company website, switched off, the call's 10 lookups). Open site opens the host's `https:` page in
+  a new tab with no opener and no referrer; a refused lookup has none. The host, the description, the claims and the
+  sources are outside text, shown through `UntrustedText` only; the description and the sources are never links.
 - **Spend**: the band shows "Notes and answers: 12¢ of 40¢ so far" from `screen.show`'s `spend` and the stream's
   `screen.state`, with ", limit reached" at `screen.spend_cents`. Notes then says Cardea's notes and answers stopped
   for this call and that your own notes still work, and the own notes keep adding, editing, pinning and deleting;

@@ -50,6 +50,7 @@ import {
   type ScreenPoint,
   type ScreenSpendShown,
   SPEND_STOPPED,
+  siteOf,
   spendOf,
   spendText,
 } from './points';
@@ -413,6 +414,14 @@ function LookupRow({ lookup }: { lookup: ScreenLookupShown }) {
         <UntrustedText text={lookup.host.text} source="party" truncated={lookup.host.truncated} label="Site" inline />
       ) : null}{' '}
       <span className="small muted">{lookupText(lookup)}</span>
+      {siteOf(lookup) ? (
+        <>
+          {' '}
+          <a href={siteOf(lookup)} target="_blank" rel="noopener noreferrer">
+            Open site
+          </a>
+        </>
+      ) : null}
       {lookup.description ? (
         <UntrustedText
           text={lookup.description.text}
