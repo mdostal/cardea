@@ -5,7 +5,14 @@
 // guides beside their descriptors.
 import type { AdapterGuide, GuideFetch, GuideStep, GuideValue } from '@cardea/conversation';
 import { basic, probeKey } from './guide-probe.js';
-import { carrierPriceLine, deepgramPriceLine, GEMINI_LIVE_PRICE, PRICES_AS_OF, usd } from './prices.js';
+import {
+  carrierPriceLine,
+  deepgramPriceLine,
+  GEMINI_LIVE_PRICE,
+  PRICES_AS_OF,
+  speechPriceLine,
+  usd,
+} from './prices.js';
 
 const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 const at = (values: Readonly<Record<string, string>>, field: string): string => values[field] ?? '';
@@ -156,6 +163,77 @@ export const deepgramGuide: AdapterGuide = {
   values: [deepgramValue('DEEPGRAM_API_KEY')],
   checkFields: ['DEEPGRAM_API_KEY'],
   check: (values, fetch) => deepgramCheck(at(values, 'DEEPGRAM_API_KEY'), 2, fetch),
+};
+
+/** Deepgram's key for its Aura voice (`tts.deepgram`): the same key and check as listening. */
+export const deepgramSpeechGuide: AdapterGuide = {
+  ...deepgramGuide,
+  cost: `${speechPriceLine('tts.deepgram')} A new account starts with $200 of free credit.`,
+};
+
+// The pages below were read on 2026-12-25 (PANT-3533).
+
+export const elevenlabsGuide: AdapterGuide = {
+  provider: 'ElevenLabs',
+  cost: `${speechPriceLine('tts.elevenlabs')} The free plan has a small monthly allowance of characters.`,
+  steps: [
+    { text: 'Make an ElevenLabs account, or sign in', url: 'https://elevenlabs.io/app/sign-up' },
+    {
+      text: 'Open API keys under Developers, create a key that may use Text to Speech and read Voices, and copy it',
+      url: 'https://elevenlabs.io/app/developers/api-keys',
+    },
+    PASTE,
+  ],
+  values: [
+    {
+      field: 'ELEVENLABS_API_KEY',
+      where: 'the key you just created.',
+      looksLike: 'A long run of letters, digits and underscores.',
+    },
+  ],
+  checkFields: ['ELEVENLABS_API_KEY'],
+  // Reading one voice of the account is read-only, and the voice list needs the same permission.
+  check: (values, fetch) =>
+    probeKey(
+      {
+        provider: 'ElevenLabs',
+        url: 'https://api.elevenlabs.io/v2/voices?page_size=1',
+        headers: { 'xi-api-key': at(values, 'ELEVENLABS_API_KEY') },
+        redo: 2,
+      },
+      fetch,
+    ),
+};
+
+/** The API version every Cartesia request names; Cartesia refuses a request without one. */
+export const CARTESIA_VERSION = '2026-08-14';
+
+export const cartesiaGuide: AdapterGuide = {
+  provider: 'Cartesia',
+  cost: `${speechPriceLine('tts.cartesia')} The free plan has 20,000 characters a month.`,
+  steps: [
+    { text: 'Make a Cartesia account, or sign in', url: 'https://play.cartesia.ai/' },
+    { text: 'Open API Keys, create a key and copy it (it is shown only once)', url: 'https://play.cartesia.ai/keys' },
+    PASTE,
+  ],
+  values: [
+    {
+      field: 'CARTESIA_API_KEY',
+      where: 'the key you just created.',
+      looksLike: 'A long run of letters, digits and underscores.',
+    },
+  ],
+  checkFields: ['CARTESIA_API_KEY'],
+  check: (values, fetch) =>
+    probeKey(
+      {
+        provider: 'Cartesia',
+        url: 'https://api.cartesia.ai/voices?limit=1',
+        headers: { ...bearer(at(values, 'CARTESIA_API_KEY')), 'cartesia-version': CARTESIA_VERSION },
+        redo: 2,
+      },
+      fetch,
+    ),
 };
 
 // Phone carriers -------------------------------------------------------------------------------------------------

@@ -58,7 +58,10 @@ export function listsAccountVoices(descriptor: AdapterDescriptor<string> | undef
 const cap = (value: unknown, max: number): string | undefined => {
   if (typeof value !== 'string') return undefined;
   // One line, no control characters: the text is shown in a list, never run.
-  const line = value.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const line = value
+    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return line === '' ? undefined : line.slice(0, max);
 };
 
@@ -87,12 +90,16 @@ export interface RawVoice {
 
 /** One voice from a provider's answer, or undefined when its id is not one a request can carry. */
 export function voiceFrom(raw: RawVoice): TtsVoice | undefined {
-  const name = cap(raw.id, 64);
-  if (name === undefined || !VOICE_ID.test(name)) return undefined;
+  // The id goes into a request as it is, so it is checked as sent, never cleaned up first.
+  if (typeof raw.id !== 'string' || !VOICE_ID.test(raw.id)) return undefined;
+  const name = raw.id;
   const label = cap(raw.label, 80);
   const description = cap(raw.description, 300);
   const language = cap(raw.language, 40);
-  const tags = (raw.tags ?? []).map((t) => cap(t, 30)).filter((t): t is string => t !== undefined).slice(0, 8);
+  const tags = (raw.tags ?? [])
+    .map((t) => cap(t, 30))
+    .filter((t): t is string => t !== undefined)
+    .slice(0, 8);
   const preview = previewOf(raw.preview);
   return Object.freeze({
     name,

@@ -252,7 +252,12 @@ export function createHttpSpeech(opts: HttpSpeechOptions): TtsAdapter {
     return 'unavailable';
   }
 
-  async function post(want: SpeechWant, req: Omit<SpeechRequest, 'format'>, key: string | undefined, signal: AbortSignal) {
+  async function post(
+    want: SpeechWant,
+    req: Omit<SpeechRequest, 'format'>,
+    key: string | undefined,
+    signal: AbortSignal,
+  ) {
     const instructions = req.instructions ?? opts.instructions;
     const { url, headers, body } = opts.call(want, req.text, key, instructions);
     const response = await fetchImpl(url, { method: 'POST', headers, body, signal });
