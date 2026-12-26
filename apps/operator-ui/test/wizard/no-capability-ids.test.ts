@@ -39,7 +39,8 @@ function capabilityIds(): string[] {
 function adapterNames(capabilities: string[]): string[] {
   // Field keys such as room_sound.choice also match the adapter pattern. The browser
   // knows "choice" as a field kind, but must still never name the full key. "test" is the contract suite's memory adapter and a word of the talk button.
-  const generic = new Set(['local', 'builtin', 'none', 'choice', 'test', ...capabilities]);
+  // "search" is the planned lookup.search (s24-research) and the query part of a URL, which a link shows.
+  const generic = new Set(['local', 'builtin', 'none', 'choice', 'test', 'search', ...capabilities]);
   const sources = [
     ...files(join(root, 'apps', 'receptionist', 'src', 'adapters')),
     ...files(join(root, 'packages', 'conversation', 'src')),
