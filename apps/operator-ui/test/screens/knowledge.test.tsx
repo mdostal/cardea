@@ -164,6 +164,26 @@ it('asks for one approval of the shown list for every chosen receptionist', asyn
   expect(sent('knowledge.facts.share')).toEqual([{ slug: SLUG, list: LIST, others: ['sales'], answering: true }]);
 });
 
+it('says that callers hear none of the facts shared before, and asks once to let it answer (PANT-3553)', async () => {
+  const { user, sent } = stand(
+    [{ title: 'Sign', body: 'Painted', state: 'shared' }],
+    {},
+    {
+      'knowledge.facts.share': () => ({
+        kind: 'pending_approval',
+        approval: { id: 'approval-0003', summary: 'Share', expires_at: '2026-12-25T10:00:00Z' },
+        untrusted: {},
+      }),
+    },
+  );
+  const share = await screen.findByRole('region', { name: 'Let callers hear it' });
+  expect(within(share).getByText(/^1 fact is ready, but callers hear none of it/)).toBeTruthy();
+  expect(within(share).getByText('It will answer.')).toBeTruthy();
+  await user.click(within(share).getByRole('button', { name: 'Let it answer from them' }));
+  expect(await within(share).findByRole('button', { name: 'Approve' })).toBeTruthy();
+  expect(sent('knowledge.facts.share')).toEqual([{ slug: SLUG, list: 'shared', others: [], answering: true }]);
+});
+
 it('an outdated change has no Approve button and can be removed', async () => {
   const refused: string[] = [];
   renderWithServices(

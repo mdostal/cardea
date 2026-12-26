@@ -16,6 +16,7 @@ import { START_PATH, Start } from '../setup/Start';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
+import { NewVersion } from './NewVersion';
 import { PendingNotice } from './PendingNotice';
 import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
 import { SHOW_SHORTCUTS, Shortcuts } from './Shortcuts';
@@ -186,6 +187,7 @@ export function Shell() {
 
   const main = (
     <main className="shell-main">
+      <NewVersion />
       <CallAlerts />
       <PendingNotice />
       <SectionTabs section={open} />

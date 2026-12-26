@@ -42,6 +42,7 @@ import { Wizard } from '../wizard/Wizard';
 import { Answering } from './Answering';
 import { ConnectionList } from './ConnectionList';
 import { JoinerSignIn } from './JoinerSignIn';
+import { SHARED_BEFORE } from './Knowledge';
 import { PhoneLine } from './PhoneLine';
 import { addAnotherPath, SETUP_PATH } from './setup-paths';
 import { VoicesAndModels } from './VoicesAndModels';
@@ -238,7 +239,21 @@ function ReceptionistSettings({ slug }: { slug: string }) {
   return (
     <>
       <NameSetting slug={slug} />
-      <Answering settings={settings.settings} set={setOne} changed={reload} />
+      <Answering
+        settings={settings.settings}
+        set={setOne}
+        share={
+          settings.knowledge_entries?.some(({ level }) => level === 'public')
+            ? (confirm) =>
+                client.call(
+                  'knowledge.facts.share',
+                  { slug, list: SHARED_BEFORE, others: [], answering: true },
+                  { confirm },
+                )
+            : undefined
+        }
+        changed={reload}
+      />
       <ThinkingPart key={`thinking-${slug}`} slug={slug} />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
       <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />

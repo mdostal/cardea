@@ -10,7 +10,7 @@ import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
 import { UntrustedText } from '../../components/UntrustedText';
 import { DEMO_FILE, DEMO_NAME, DEMO_PAGE } from './demo';
-import { canSpeak, hush, speak } from './speak';
+import { useSpoken } from './speak';
 import { type FirstFact, RECEPTIONIST_PATH, TOPIC_WORDS, topicsSaid, useFirst } from './state';
 
 export const TALK_TO_CARDEA = 'Talk to Cardea';
@@ -67,26 +67,27 @@ export function CompanyPlace() {
   const [error, setError] = useState<string | null>(null);
   const stop = useRef<AbortController | null>(null);
   const voice = useRef(false);
+  const spoken = useSpoken();
 
   useEffect(
     () => () => {
       stop.current?.abort();
-      hush();
     },
     [],
   );
 
   const tell = (line: string) => {
     setLines((old) => [...old, line]);
-    if (voice.current) speak(line);
+    if (voice.current) spoken.say(line);
   };
 
   async function read(from: string | Typed, label: string, withVoice: boolean, company?: string) {
     stop.current?.abort();
-    hush();
+    if (withVoice) spoken.begin();
+    else spoken.hush();
     const controller = new AbortController();
     stop.current = controller;
-    voice.current = withVoice && canSpeak();
+    voice.current = withVoice;
     setAloud(voice.current);
     setBusy(true);
     setError(null);
@@ -97,6 +98,7 @@ export function CompanyPlace() {
     const queue = [from];
     const visited = new Set<string>();
     const keys = new Set<string>();
+    const announced = new Set<string>();
     let found = 0;
     let skipped = 0;
     let named = company ?? '';
@@ -149,7 +151,10 @@ export function CompanyPlace() {
           if (fresh.length) {
             found += fresh.length;
             change((old) => ({ facts: [...old.facts, ...fresh] }));
-            tell(`Found ${topicsSaid(fresh)}.`);
+            // Each topic is said once, however many pages have some of it.
+            const news = fresh.filter(({ topic }) => !announced.has(topic));
+            for (const { topic } of news) announced.add(topic);
+            if (news.length) tell(`Found ${topicsSaid(news)}.`);
           }
         } catch (caught) {
           if (controller.signal.aborted) break;
@@ -280,7 +285,7 @@ export function CompanyPlace() {
                 onClick={() => {
                   voice.current = false;
                   setAloud(false);
-                  hush();
+                  spoken.hush();
                 }}
               >
                 Quiet

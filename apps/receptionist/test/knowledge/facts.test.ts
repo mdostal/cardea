@@ -300,6 +300,26 @@ it('an approval whose list changed says it is outdated and cannot be approved', 
   await call('knowledge.facts.share', { list: '0123456789abcdef' }, 400);
 });
 
+it('facts shared without answering are put to use later by one approval (PANT-3553)', async () => {
+  h = await calendarHome();
+  const ask = { list: 'shared', others: [], answering: true };
+  expect(JSON.stringify(await call('knowledge.facts.share', ask, 400))).toContain(
+    'No fact of this receptionist is shared yet',
+  );
+  await call('knowledge.facts.add', { group: 'company', title: 'Parking', body: 'Behind the shop.' });
+  const { data } = await list();
+  const first = await call('knowledge.facts.share', { list: data.list, others: [], answering: false }, 202);
+  await approveAt(first.pending_approval.id);
+  expect((await list()).data.receptionists[0]).toMatchObject({ slug: SLUG, answering: false });
+
+  const asked = await call('knowledge.facts.share', ask, 202);
+  const shown = await approveAt(asked.pending_approval.id);
+  expect(shown).toContain('No new fact is shared; approved before: 1.');
+  expect(shown).toContain(`Answering is switched on for ${SLUG}`);
+  expect((await list()).data.receptionists[0]).toMatchObject({ slug: SLUG, answering: true });
+  expect(await heard(SLUG)).toHaveLength(1);
+});
+
 it('a drafted list that was replaced is outdated too, and approving one switches on whatever answering needs', async () => {
   h = await calendarHome();
   expect((await h.run(['settings', 'set', SLUG, 'type', 'incoming-calls'], { confirm: true })).err).toBe('');

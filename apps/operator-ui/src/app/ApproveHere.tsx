@@ -33,6 +33,9 @@ export interface ApproveHereProps {
 
 type State = 'open' | 'busy' | 'approved' | 'refused';
 
+/** More lines than this scroll in a box of their own, so the buttons and the page below stay in reach. */
+const LONG_LIST = 8;
+
 const leaveForGoogle = (url: string) => window.location.assign(url);
 
 export function ApproveHere({
@@ -64,6 +67,7 @@ export function ApproveHere({
 
   const keys = change?.keys ?? [];
   const google = change?.google_consent;
+  const long = (change?.details.length ?? 0) > LONG_LIST;
   const decide = async (yes: boolean, typed?: Record<string, string>) => {
     setState('busy');
     setProblem(null);
@@ -110,11 +114,20 @@ export function ApproveHere({
     <div className="approve-here" data-approval={id}>
       {change && !brief ? <p>{change.summary}</p> : null}
       {change && change.details.length > 0 ? (
-        <ul className="small" aria-label="What changes">
-          {change.details.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <>
+          {long ? (
+            <p className="small muted">All {change.details.length} lines are in this box. Scroll to read them.</p>
+          ) : null}
+          <ul
+            className={long ? 'small long-changes' : 'small'}
+            aria-label="What changes"
+            {...(long ? { tabIndex: 0 } : {})}
+          >
+            {change.details.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {change?.changed ? (
         <div className="approval-changed" data-testid="approval-changed">

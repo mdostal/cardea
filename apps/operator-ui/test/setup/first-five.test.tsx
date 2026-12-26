@@ -195,13 +195,49 @@ describe('your company', () => {
     await screen.findByText(/That is 2 facts/);
     const read = seen.filter(({ name }) => name === 'knowledge.scan').map(({ body }) => body.from);
     expect(read).toEqual(['https://example.com/', 'https://example.com/prices']);
-    expect(said).toHaveBeenCalledWith('Found hours.');
-    expect(said).toHaveBeenCalledWith('Found prices.');
+    // No speech provider answers here, so the browser says the lines.
+    await waitFor(() => expect(said).toHaveBeenCalledWith('Found hours.'));
+    await waitFor(() => expect(said).toHaveBeenCalledWith('Found prices.'));
     expect(said.mock.calls.flat().join(' ')).not.toContain('24/7');
     expect(JSON.parse(localStorage.getItem(FIRST_KEY) ?? '{}')).toMatchObject({
       company: 'Example Bikes',
       site: 'https://example.com/',
     });
+  });
+
+  it('speaks through the speech provider that is set up, says a topic once, and never the read text', async () => {
+    const played: string[] = [];
+    vi.stubGlobal(
+      'Audio',
+      class {
+        src = '';
+        onended: (() => void) | null = null;
+        pause() {}
+        play() {
+          played.push(this.src);
+          queueMicrotask(() => this.onended?.());
+          return Promise.resolve();
+        }
+      },
+    );
+    const user = userEvent.setup();
+    const { seen } = open('/start/company', {
+      'knowledge.scan': (body) =>
+        body.from === 'https://example.com/'
+          ? scanned('https://example.com/', [['hours', 'Hours', 'Open 24/7']], ['https://example.com/more'])
+          : scanned('https://example.com/more', [['hours', 'More hours', 'Closed on Sunday']]),
+      'character.sample': () => ok({ audio: 'data:audio/wav;base64,AAAA' }),
+      'setup.talk.start': () => ok({ slug: 'setup-helper', needs_model: false }),
+    });
+    await user.type(screen.getByLabelText('Your web address'), 'example.com');
+    await user.click(screen.getByRole('button', { name: TALK_TO_CARDEA }));
+    await screen.findByText(/That is 2 facts/);
+    const lines = () => seen.filter(({ name }) => name === 'character.sample').map(({ body }) => body);
+    await waitFor(() => expect(played.filter((src) => src.endsWith('AAAA')).length).toBe(lines().length));
+    expect(lines().every(({ provider, audio }) => provider === 'google' && audio === true)).toBe(true);
+    expect(lines().filter(({ text }) => text === 'Found hours.')).toHaveLength(1);
+    expect(JSON.stringify(lines())).not.toMatch(/24\/7|Sunday/);
+    expect(said).not.toHaveBeenCalled();
   });
 
   it('works with no website: the name and a few words are read the same way', async () => {
@@ -253,7 +289,8 @@ describe('your receptionist', () => {
     expect(screen.getByText('A tune-up is $85')).toBeTruthy();
     expect(said).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Hear it' }));
-    expect(said).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(said).toHaveBeenCalledTimes(3));
+    expect(said.mock.calls[1]).toEqual(['A tune-up is $85']);
     await user.type(screen.getByLabelText(/emergency/), 'A flood');
     await user.type(screen.getByLabelText(/never say/), 'Other prices');
     expect(JSON.parse(localStorage.getItem(FIRST_KEY) ?? '{}')).toMatchObject({

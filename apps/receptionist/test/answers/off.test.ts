@@ -47,9 +47,10 @@ describe('M5.40 answering off', () => {
     expect((await a.provider.atStart({ practice: true })).answering).toBeDefined();
     expect(await texts(false)).toEqual([]);
     expect((await a.provider.atStart()).answering).toBeUndefined();
-    // Without answer rules there is nothing to practise.
-    await a.set({ answers: null });
-    expect(await texts(true)).toEqual([]);
+    // Made before setup wrote answer rules (PANT-3553): the operator still hears what it will say, a caller does not.
+    await a.set({ answers: null, level: 'basic' });
+    expect(await texts(true)).toEqual([HOURS_TEXT]);
+    expect(await texts(false)).toEqual([]);
   });
 
   it('a switch turned off during a conversation counts from the next turn', async () => {

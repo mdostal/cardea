@@ -9,6 +9,7 @@ import { notificationState } from './permission';
 export const CALL_START_TITLE = 'Cardea: a call has started';
 /** A `session.started` older than this (a replay on load) lights the banner but does not notify. */
 export const FRESH_MS = 2 * 60_000;
+const TEST_TALK = 'channel.local';
 
 export interface CallChange {
   kind: 'started' | 'ended';
@@ -32,7 +33,8 @@ export function createCallWatch(now: () => number = Date.now): CallWatch {
       const id = event.sessionId;
       if (!id) return null;
       if (event.type === 'session.started') {
-        if (seen.has(id)) return null;
+        // The operator's own test talk is no call to be told about.
+        if (seen.has(id) || event.channel?.id === TEST_TALK) return null;
         seen.add(id);
         live.add(id);
         const at = Date.parse(event.at);

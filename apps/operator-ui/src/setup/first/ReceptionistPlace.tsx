@@ -10,7 +10,7 @@ import { StatusLine } from '../../components/StatusLine';
 import { UntrustedText } from '../../components/UntrustedText';
 import { type ChatView, viewOf } from '../view';
 import { FIRST_MANNER, FIRST_NAME, suggest } from './draft';
-import { canSpeak, hush, speak } from './speak';
+import { FIRST_VOICES, useSpoken } from './speak';
 import { COMPANY_PATH, likeliestCall, TALK_PATH, useFirst } from './state';
 
 export const HEAR_IT = 'Hear it';
@@ -21,6 +21,7 @@ const failure = (error: unknown) =>
 export function ReceptionistPlace() {
   const { client } = useServices();
   const { state, change } = useFirst();
+  const spoken = useSpoken();
   const [chat, setChat] = useState<ChatView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +36,6 @@ export function ReceptionistPlace() {
     })().catch((caught) => live && setError(failure(caught)));
     return () => {
       live = false;
-      hush();
     };
   }, [client]);
 
@@ -101,17 +101,16 @@ export function ReceptionistPlace() {
         </p>
         {sketch.fact ? <UntrustedText source="party" label="From your site" text={sketch.fact.body} /> : null}
         <p>{sketch.close}</p>
-        {canSpeak() ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              hush();
-              speak(`${sketch.greeting} ${sketch.fact?.body ?? ''} ${sketch.close}`);
-            }}
-          >
-            {HEAR_IT}
-          </Button>
-        ) : null}
+        <Button
+          variant="secondary"
+          onClick={() => {
+            spoken.begin();
+            // Apart: a sample holds a short line only, and each is asked for at once.
+            for (const line of [sketch.greeting, sketch.fact?.body ?? '', sketch.close]) spoken.say(line, FIRST_VOICES);
+          }}
+        >
+          {HEAR_IT}
+        </Button>
         {state.facts.length === 0 ? (
           <p className="small muted">
             It knows nothing about the company yet. <Link href={COMPANY_PATH}>Give it your web address</Link>.

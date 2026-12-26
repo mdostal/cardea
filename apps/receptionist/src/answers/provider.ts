@@ -6,13 +6,13 @@
 // Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
 // block. With one of them off no knowledge is added, whatever the rules text says. The one exception is
 // a practice conversation on the operator's own Talk page (PANT-3461): nobody outside can reach it, so it
-// answers as it will once `may_respond` is on.
+// answers as it will once a person switched answering on, which turns on all three (PANT-3553).
 
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
 import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { AnswerEntry, LevelSearch } from '../knowledge/public-knowledge.js';
 import { byRelevance } from '../knowledge/relevance.js';
-import { type AnswerRules, answerRulesOf, type WhenUnknown } from './rules.js';
+import { ANSWERS_BLOCK, type AnswerRules, answerRulesOf, DEFAULT_ANSWER_RULES, type WhenUnknown } from './rules.js';
 
 /** The most of a caller's turn that is looked up. */
 export const QUERY_MAX_CHARS = 300;
@@ -42,7 +42,7 @@ export interface AnswersAtStart {
 
 /** How one conversation is held. */
 export interface AnswersMode {
-  /** The signed-in operator plays the caller: answer as if `may_respond` were on. Never set for a caller. */
+  /** The signed-in operator plays the caller: answer as if answering were on. Never set for a caller. */
   practice?: boolean;
   /** Told each public entry the turn is given, so that the guard lets a reply repeat it (never a level's entry). */
   release?: (text: string) => void;
@@ -65,11 +65,17 @@ export const EVERYTHING_MAX_CHARS = 16_000;
 
 /** The block, when all three switches are on (or this is practice) and it names a kind. */
 function activeRules(settings: AnswerSettings, { practice = false }: AnswersMode = {}): AnswerRules | undefined {
-  if (settings.level !== 'responding') return undefined;
   const { response_rules: rules } = settings;
   if (typeof rules !== 'object' || rules === null) return undefined;
-  if (!practice && (rules as Record<string, unknown>).may_respond !== true) return undefined;
   const answers = answerRulesOf(rules);
+  if (practice) {
+    // A block that names no kind was left off by setup; one this build cannot read answers nothing.
+    if (answers === undefined && Object.hasOwn(rules, ANSWERS_BLOCK)) return undefined;
+    return answers !== undefined && answers.sources.length > 0
+      ? answers
+      : { ...DEFAULT_ANSWER_RULES, ...answers, sources: DEFAULT_ANSWER_RULES.sources };
+  }
+  if (settings.level !== 'responding' || (rules as Record<string, unknown>).may_respond !== true) return undefined;
   return answers === undefined || answers.sources.length === 0 ? undefined : answers;
 }
 

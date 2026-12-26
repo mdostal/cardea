@@ -306,5 +306,6 @@ describe('J3.33 settings: the protected meeting keys', () => {
       from_value: 'own',
       to_value: 'US,GB',
     });
-  });
+    // Some fifty changes, each through its own prompt.
+  }, 300_000);
 });

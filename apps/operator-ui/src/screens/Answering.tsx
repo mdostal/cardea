@@ -12,10 +12,13 @@ type Saved = { kind: 'idle' } | { kind: 'pending'; approval: PendingApproval } |
 export function Answering({
   settings,
   set,
+  share,
   changed,
 }: {
   settings: readonly { setting: string; value: unknown }[];
   set(key: string, value: string, confirm: Confirm): Promise<CallResult<unknown>>;
+  /** Given when it has facts to answer from: one approval then turns on whatever answering needs (PANT-3553). */
+  share?: ((confirm: Confirm) => Promise<CallResult<unknown>>) | undefined;
   changed(): void;
 }) {
   const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
@@ -24,7 +27,7 @@ export function Answering({
   const on = String(row.value) === 'true';
   const run = async (confirm: Confirm) => {
     try {
-      const result = await set(ANSWERING, on ? 'false' : 'true', confirm);
+      const result = await (!on && share ? share(confirm) : set(ANSWERING, on ? 'false' : 'true', confirm));
       setSaved(result.kind === 'pending_approval' ? { kind: 'pending', approval: result.approval } : { kind: 'idle' });
     } catch (error) {
       setSaved({ kind: 'failed', message: error instanceof OperationError ? error.message : 'Not saved; try again.' });
