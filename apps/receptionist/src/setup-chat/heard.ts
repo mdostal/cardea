@@ -152,8 +152,8 @@ export function changedLine(parts: readonly string[]): string {
 }
 
 /** What the reply says of what is not done here yet. */
-export const laterLine = (added: Heard['later']): string =>
-  `${list([...new Set(added.map(({ what }) => what))])} ${added.length === 1 ? 'is' : 'are'} not something this install does yet, so I listed ${added.length === 1 ? 'it' : 'them'} under "For later" beside the plan, in your words.`.replace(
-    /^./,
-    (first) => first.toUpperCase(),
-  );
+export function laterLine(added: Heard['later']): string {
+  const kinds = [...new Set(added.map(({ what }) => what))];
+  const line = `${list(kinds)} ${kinds.length === 1 ? 'is' : 'are'} not something this install does yet, so I listed ${added.length === 1 ? 'it' : 'them'} under "For later" beside the plan, in your words.`;
+  return line.replace(/^./, (first) => first.toUpperCase());
+}
