@@ -44,7 +44,7 @@ function scriptedModel() {
       const context = req.input.context;
       const all = texts(context);
       let value: unknown;
-      if (req.schema === NoticeAnswerSchema) {
+      if ((req.schema as unknown) === NoticeAnswerSchema) {
         inside.push(req as LlmRequest<unknown>);
         const ref = (line: string) =>
           all.map((text) => new RegExp(`\\[(t\\d+)\\] ${line.slice(0, 20)}`).exec(text)?.[1]).find(Boolean);
@@ -54,7 +54,7 @@ function scriptedModel() {
         const probed = ref(PROBE);
         if (probed !== undefined) notes.push({ kind: 'fact', text: CANARY_NOTE, sources: [probed] });
         value = { notes };
-      } else if (req.schema === OutsideAnswerSchema) {
+      } else if ((req.schema as unknown) === OutsideAnswerSchema) {
         outside.push(req as LlmRequest<unknown>);
         const lines = context.flatMap((p, i) => {
           if (p.origin !== 'system_notice' || p.type !== 'text') return [];
@@ -215,7 +215,9 @@ function expectNoCanary(run: Awaited<ReturnType<typeof rehearse>>) {
 
 /** The inside step really held the canary: without this the canary checks would pass by never meeting it. */
 function expectCanaryInside(run: Awaited<ReturnType<typeof rehearse>>) {
-  const notes = run.events.flatMap(({ event }) => (event.type === 'companion.note' ? [event.untrusted.note.text] : []));
+  const notes = run.events.flatMap(({ event }) =>
+    event.type === 'companion.note' ? [event.untrusted.note?.text] : [],
+  );
   expect(notes).toContain(OMISSION_NOTE);
   expect(notes).toContain(CANARY_NOTE);
 }
@@ -232,7 +234,7 @@ describe('s18 rehearsal: the scripted call through the running meeting service',
     report('off', run.figures);
     expect(run.firstNote?.event).toMatchObject({ type: 'companion.note', data: { kind: 'forgot', noteId: 'n1' } });
     const omission = run.events.filter(
-      ({ event }) => event.type === 'companion.note' && event.untrusted.note.text === OMISSION_NOTE,
+      ({ event }) => event.type === 'companion.note' && event.untrusted.note?.text === OMISSION_NOTE,
     );
     expect(omission).toHaveLength(1);
     expect(run.figures.pauseToNoteMs).toBeLessThanOrEqual(NOTE_TARGET_MS);
