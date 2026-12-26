@@ -1144,6 +1144,8 @@ export interface SetupChat {
       job: SetupValue;
       assistants: string[];
     }[];
+    /** What was asked for that the install does not do yet; each is marked text at `draft.later[i]` (PANT-3516). */
+    later?: string[];
   };
   missing: string[];
   ready: boolean;

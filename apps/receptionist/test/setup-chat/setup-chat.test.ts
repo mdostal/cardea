@@ -12,7 +12,13 @@ import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { saveInstallModel } from '../../src/settings/install-model.js';
 import { DEFAULT_NAME } from '../../src/setup-chat/draft.js';
-import { FAILED_LINES, GUESSED_LINE, READY_LINE, SETUP_SECRET_LINE } from '../../src/setup-chat/lines.js';
+import {
+  FAILED_LINES,
+  GUESSED_LINE,
+  NOTHING_CHANGED_LINE,
+  READY_LINE,
+  SETUP_SECRET_LINE,
+} from '../../src/setup-chat/lines.js';
 import {
   claimsDone,
   type SetupDecision,
@@ -202,7 +208,9 @@ describe('the setup chat', () => {
       ]),
     );
     await call('start');
-    expect(last(await call('say', { text: 'Nova' }))).toBe('Noted. How should she sound?');
+    expect(last(await call('say', { text: 'Nova' }))).toBe(
+      'Changed in the plan: a new assistant, Nova. How should she sound?',
+    );
     for (const claim of ['Nova is live.', "I've set up your receptionist.", 'Everything is done.', 'All set.']) {
       expect(claimsDone(claim), claim).toBe(true);
     }
@@ -213,6 +221,91 @@ describe('the setup chat', () => {
     ]) {
       expect(claimsDone(fine), fine).toBe(false);
     }
+  });
+
+  // PANT-3516: everything was typed by hand, then one long message; the model noted nothing and claimed it had.
+  describe('a long message on a plan filled by hand', () => {
+    const LONG = [
+      'I want the assistants to take notes on every call and capture what each caller needs.',
+      'They should keep my calendars straight and book meetings with clients.',
+      'Screen the strangers and spam before anything reaches me.',
+      'Internally they help my team with reminders and follow ups.',
+      'Later I would also like outreach campaigns to new prospects from my other product.',
+    ].join(' ');
+    const byHand = async () => {
+      const made = await empty();
+      const { call } = made;
+      await call('start');
+      await call('edit', { what: 'company', name: 'Sample Bikes' });
+      await call('edit', { what: 'assistant', name: 'Nova', manner: 'cheerful' });
+      await call('edit', { what: 'assistant', name: 'Otto', manner: 'dry' });
+      await call('edit', { what: 'role', kind: 'external-receptionist', assistants: ['Nova'] });
+      await call('edit', { what: 'role', kind: 'general-screener', assistants: ['Nova'] });
+      await call('edit', { what: 'role', kind: 'sales', assistants: ['Otto'] });
+      const ready = await call('edit', {
+        what: 'role',
+        kind: 'internal-assistant',
+        job: 'my own words',
+        assistants: ['Otto'],
+      });
+      expect(ready.draft.roles.map((role: Out) => role.job?.value ?? null)).toEqual([null, null, null, 'my own words']);
+      return made;
+    };
+
+    it('fills every empty job it fits, keeps what was typed, names what changed and lists what is for later', async () => {
+      const { h, call } = await byHand();
+      h.script(model([{ say: 'Everything is already captured in your draft. Anything else?' }]));
+      const out = await call('say', { text: LONG });
+      const jobs = out.draft.roles.map((role: Out) => role.job);
+      expect(jobs[0]).toMatchObject({ source: 'said' });
+      expect(jobs[0].value).toContain('take notes on every call');
+      expect(jobs[1].value).toContain('Screen the strangers');
+      expect(jobs[2].value).toContain('book meetings with clients');
+      // Typed by hand: never replaced.
+      expect(jobs[3]).toEqual({ value: 'my own words', source: 'edited' });
+      expect(out.draft.later).toEqual([
+        'Later I would also like outreach campaigns to new prospects from my other product',
+      ]);
+      expect(JSON.stringify(jobs)).not.toContain('outreach');
+      const reply = last(out);
+      expect(reply).not.toContain('already captured');
+      expect(reply).toContain('Changed in the plan: the role to answer people who call: its job');
+      expect(reply).toContain('Outreach is not something this install does yet');
+      expect(reply).toContain('For later');
+      expect(out.draft.assistants.map((one: Out) => [one.name.value, one.manner.value])).toEqual([
+        ['Nova', 'cheerful'],
+        ['Otto', 'dry'],
+      ]);
+    });
+
+    it('a job the model writes for a kind of role fills that role, not a new one, and never one typed by hand', async () => {
+      const { h, call } = await byHand();
+      h.script(
+        model([
+          {
+            changes: [
+              put('role', 'new:x', { kind: 'sales', job: 'book meetings with clients' }),
+              put('role', 'r6', { job: 'replaced by the model' }),
+            ],
+            say: 'Sounds good.',
+          },
+        ]),
+      );
+      const out = await call('say', { text: 'Otto books meetings with clients.' });
+      expect(out.draft.roles).toHaveLength(4);
+      expect(out.draft.roles[2].job).toEqual({ value: 'book meetings with clients', source: 'said' });
+      expect(out.draft.roles[3].job).toEqual({ value: 'my own words', source: 'edited' });
+    });
+
+    it('says so when nothing changed, and where to write it, never that it noted anything', async () => {
+      const { h, call } = await empty();
+      h.script(model([{ say: 'Got it, all of that is in your plan now.' }]));
+      await call('start');
+      const out = await call('say', { text: 'I really like the colour blue and my dog is called Biscuit.' });
+      expect(out.draft.roles).toEqual([]);
+      expect(last(out)).toContain(NOTHING_CHANGED_LINE);
+      expect(last(out)).not.toContain('in your plan now');
+    });
   });
 
   it('fills in the rest on "just set it up", without a model', async () => {
