@@ -156,6 +156,8 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
+import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
 import { localShell } from '../where/host.js';
 import { selfRestart } from '../where/self-restart.js';
@@ -277,6 +279,11 @@ export interface StartServiceOptions {
   talkVoice?: TalkVoiceSeam;
   /** Test seam: the listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
   talkGoogle?: Pick<TalkGoogleDeps, 'listening' | 'speech'>;
+  /**
+   * Restarts this process on the program scripts/install put in its place; given, the service watches for
+   * one and calls it once nothing is live (PANT-3605). Only the process owner (`cardea start`) gives it.
+   */
+  restartForUpdate?: () => Promise<void>;
 }
 
 /** A stand-in for the local voice pair the Talk page talks to: which receptionists have it, and a new leg. */
@@ -1137,6 +1144,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   let listeners: Listeners;
   let stopHooks: () => Promise<void>;
   let closing: Promise<void> | undefined;
+  let installWatch: InstallWatch | undefined;
   try {
     // One channel that cannot start is reported with its reason; the phone and the rest still run.
     const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
@@ -1303,12 +1311,37 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await Promise.allSettled([listeners.operator.close(), listeners.public?.close()]);
       throw error;
     }
+    // A program scripts/install puts in place is picked up once nothing is live (PANT-3605).
+    const restartForUpdate = opts.restartForUpdate;
+    installWatch =
+      restartForUpdate === undefined
+        ? undefined
+        : watchNewInstall({
+            home,
+            running: version,
+            async live() {
+              // Every receptionist of the home, also one the browser made after the start.
+              const registry = await openSystemStore(home);
+              let slugs: string[];
+              try {
+                slugs = (await registry.listReceptionists()).map((row) => row.slug);
+              } finally {
+                await registry.close();
+              }
+              let calls = 0;
+              for (const slug of slugs) calls += (await live.services.liveCalls(home, slug as Slug)).list().length;
+              return { calls, meetings: (await meetingFacts(home, Date.now())).meetingsInProgress };
+            },
+            restart: restartForUpdate,
+            warn: (message, error) => logger.warn({ err: error }, message),
+          });
     // Where a CLI command on this home finds this service (the removal of a receptionist on a call).
     try {
       writeRunFile(home, {
         pid: process.pid,
         operatorUrl: urlOf(listeners.operator),
         ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
+        ...(installWatch === undefined ? {} : { restartsOnInstall: true }),
       });
     } catch (error) {
       logger.warn({ err: error }, 'the run file could not be written; a removal will not wait for live calls');
@@ -1456,6 +1489,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     // Streams end first so no client holds a listener open, then hooks, newest first, then the listeners, then what the public side held open. A second call waits for the first.
     close() {
       closing ??= (async () => {
+        installWatch?.stop();
         removeRunFile(home, process.pid);
         capture.closeAll();
         streams.dispose();
