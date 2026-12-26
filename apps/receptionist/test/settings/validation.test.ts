@@ -35,7 +35,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.companion.ask_about, meetings.companion.sit_in, meetings.companion.private_note, ' +
         'meetings.companion.notes_per_call, meetings.companion.note_gap_seconds, meetings.companion.spend_cents, ' +
         'meetings.companion.room_lines_per_call, meetings.companion.room_line_gap_minutes, ' +
-        'meetings.companion.room_pause_seconds, meetings.companion.capture_feed, ' +
+        'meetings.companion.room_pause_seconds, meetings.companion.capture_feed, meetings.companion.phone_calls, ' +
         'meetings.companion.role_max_notes, meetings.companion.role_gap_seconds, meetings.companion.role_spend_cents, ' +
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
