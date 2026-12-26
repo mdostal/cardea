@@ -13,7 +13,18 @@ export const DRAFT_TITLE_MAX = 120;
 const QUOTE_MAX = 300;
 
 /** What an entry is about, in the order a person reads them. */
-export const DRAFT_TOPICS = ['company', 'audience', 'start', 'price', 'offer', 'question'] as const;
+export const DRAFT_TOPICS = [
+  'company',
+  'audience',
+  'start',
+  'price',
+  'offer',
+  'question',
+  'hours',
+  'contact',
+  'people',
+  'policies',
+] as const;
 export type DraftTopic = (typeof DRAFT_TOPICS)[number];
 
 const draftEntrySchema = z.strictObject({
@@ -44,6 +55,10 @@ export const knowledgeDraftSchema = z.strictObject({
 export type KnowledgeDraft = Readonly<z.infer<typeof knowledgeDraftSchema>>;
 
 const HEADINGS: readonly [DraftTopic, RegExp][] = [
+  ['hours', /hours|opening times/i],
+  ['contact', /contact|location/i],
+  ['people', /team|people|staff/i],
+  ['policies', /polic(y|ies)|terms/i],
   ['price', /\b(pric(e|es|ing)|costs?|fees?|rates?)\b/i],
   [
     'start',
@@ -150,6 +165,12 @@ export function proposeEntries(text: string, format: PageFormat): { entries: Dra
     if (heading === undefined || topic === undefined || held.length === 0) continue;
     const own = HEADINGS.find(([, words]) => words.test(heading.text))?.[0];
     switch (topic) {
+      case 'hours':
+      case 'contact':
+      case 'people':
+      case 'policies':
+        add(topic, 'info', heading.text, held);
+        break;
       case 'question':
         // A heading under a question that asks nothing itself belongs to the page, not to the question.
         if (heading.text.endsWith('?')) add('question', 'faq', heading.text, held);

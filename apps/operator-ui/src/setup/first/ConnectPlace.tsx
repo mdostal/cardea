@@ -1,0 +1,100 @@
+// "Connect" (PANT-3527): after the first talk, what comes next, one thing at a time: a phone number, a calendar,
+// another role copied from this one, and more knowledge. "Not now" shows the next one; nothing is pushed.
+import { useState } from 'react';
+import { Link, useLocation } from 'wouter';
+import { OperationError } from '../../api/client';
+import type { SetupRoleKind } from '../../api/operations';
+import { useServices } from '../../app/services';
+import { Button } from '../../components/Button';
+import { StatusLine } from '../../components/StatusLine';
+import { CALENDAR_PATH } from '../../screens/Calendar';
+import { PHONE_PATH } from '../../screens/Settings';
+import { viewOf } from '../view';
+import { copyOf, ROLE_WORDS } from './draft';
+import { RECEPTIONIST_PATH, TALK_PATH, useFirst } from './state';
+
+export const OFFERS = ['A phone number', 'A calendar', 'Another role', 'More knowledge'] as const;
+const OTHER_KINDS: SetupRoleKind[] = ['sales', 'general-screener', 'internal-assistant'];
+
+export function ConnectPlace() {
+  const { client } = useServices();
+  const { state, change } = useFirst();
+  const [, go] = useLocation();
+  const [kind, setKind] = useState<SetupRoleKind>('sales');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const at = state.next % OFFERS.length;
+
+  const copy = async () => {
+    setBusy(true);
+    try {
+      const shown = await client.call('setup.chat.show', {});
+      if (shown.kind === 'done' && (await copyOf(client, viewOf(shown.data, shown.untrusted), { kind })))
+        go(RECEPTIONIST_PATH);
+    } catch (caught) {
+      setError(caught instanceof OperationError ? caught.message : 'Cardea could not be reached. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="connect-title" className="first-place">
+      <h2 id="connect-title">Connect</h2>
+      {state.talked ? null : (
+        <p className="small muted">
+          Best after a first talk: <Link href={TALK_PATH}>talk to your receptionist</Link>.
+        </p>
+      )}
+      {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
+      <div className="card first-offer" aria-live="polite">
+        <p className="small muted">
+          {at + 1} of {OFFERS.length}
+        </p>
+        <h3>{OFFERS[at]}</h3>
+        {at === 0 ? (
+          <>
+            <p>Give it a number of its own, so people can call it. The price is shown before anything is bought.</p>
+            <Link href={PHONE_PATH} className="btn btn-primary">
+              Get a phone number
+            </Link>
+          </>
+        ) : at === 1 ? (
+          <>
+            <p>Let it see when you are free, so it can offer times instead of taking a message.</p>
+            <Link href={CALENDAR_PATH} className="btn btn-primary">
+              Connect a calendar
+            </Link>
+          </>
+        ) : at === 2 ? (
+          <>
+            <p>Another job, copied from this one: the same company and the same assistant, ready to change.</p>
+            <label>
+              Which job
+              <select className="field" value={kind} onChange={(event) => setKind(event.target.value as SetupRoleKind)}>
+                {OTHER_KINDS.map((one) => (
+                  <option key={one} value={one}>
+                    {ROLE_WORDS[one]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button disabled={busy} onClick={() => void copy()}>
+              Copy it for {ROLE_WORDS[kind].toLowerCase()}
+            </Button>
+          </>
+        ) : (
+          <>
+            <p>Add pages, files or answers it does not have yet, and see what it already knows.</p>
+            <Link href="/knowledge" className="btn btn-primary">
+              Add knowledge
+            </Link>
+          </>
+        )}
+        <Button variant="quiet" onClick={() => change({ next: state.next + 1 })}>
+          Not now
+        </Button>
+      </div>
+    </section>
+  );
+}

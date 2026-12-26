@@ -3263,3 +3263,157 @@ h1 + .btn,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The first five minutes (PANT-3527): four places in one column that wraps, so nothing scrolls sideways at phone
+   width, 768 px or 1280 by 720; the talk and what sits beside it go side by side only on a wide screen. */
+.first {
+  max-width: 60rem;
+  min-width: 0;
+}
+
+.first-places {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.first-places a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.first-places a[aria-current="page"] {
+  border-color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.first-step {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: var(--radius-full);
+  background: var(--color-raised);
+  font-size: var(--scale-sm);
+}
+
+.first-places a[aria-current="page"] .first-step {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.first-place {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+  min-width: 0;
+}
+
+.first-place label:not(.first-keep) {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.first-ask,
+.first-who,
+.first-rules,
+.first-instead {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.first-place > .btn {
+  justify-self: start;
+}
+
+.first-said ol {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-6);
+}
+
+.first-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.first-facts li {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.first-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+}
+
+.first-sketch p {
+  margin: 0 0 var(--space-2);
+}
+
+.first-talk {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.first-beside {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.first-offer {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.first-offer h3,
+.first-offer p {
+  margin: 0;
+}
+
+@media (min-width: 1200px) {
+  .first-talk {
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .first-said li:last-child,
+  .first-facts li:last-child {
+    animation: first-arrive var(--motion-calm) var(--motion-out);
+  }
+
+  @keyframes first-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

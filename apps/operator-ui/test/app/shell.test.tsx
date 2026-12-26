@@ -6,8 +6,8 @@ import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
-/** The menu: seven entries (PANT-3419). */
-const LABELS = ['Home', 'Talk', 'Conversations', 'Calendar', 'Contacts', 'Assistants', 'Settings'];
+/** The menu: eight entries (PANT-3419). */
+const LABELS = ['Home', 'Talk', 'Conversations', 'Calendar', 'Contacts', 'Knowledge', 'Assistants', 'Settings'];
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
@@ -118,7 +118,7 @@ describe('UI.24 shell layout', () => {
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     const { location } = renderApp({ path: '/home', services: fakeServices({ client }) });
-    await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
+    await waitFor(() => expect(location.history.at(-1)).toMatch(/^\/start\/(company|receptionist|talk|connect)$/));
     expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
 
     // Setup created the first receptionist; the next move reads the list again and Home stays.

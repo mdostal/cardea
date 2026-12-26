@@ -387,9 +387,15 @@ describe('the setup interview', () => {
 });
 
 describe('what code decides', () => {
-  const session = (steps: readonly Step[], clock = { now: () => 0 }) => {
+  const session = (steps: readonly Step[], clock = { now: () => 0 }, interviewName = 'first-interview') => {
     const llm = model(steps);
-    const made = createIntakeSession({ checklist: emptyChecklist(), resumed: false, clock, save: async () => {} });
+    const made = createIntakeSession({
+      interviewName,
+      checklist: emptyChecklist(),
+      resumed: false,
+      clock,
+      save: async () => {},
+    });
     const wrapped = made.model(llm);
     const opening = made.opening();
     const turn = async (text: string) => {
@@ -419,6 +425,20 @@ describe('what code decides', () => {
     };
     return { made, turn, llm, opening };
   };
+
+  it('asks only missing knowledge questions and keeps private answers separate', async () => {
+    const { turn, opening, made } = session([], undefined, 'gaps-rhn-1');
+    expect(opening).toBe('Who may reach you?');
+    expect((await turn('Only staff.')).say).toBe('What are your hours?');
+    expect((await turn('Open weekdays.')).say).toBe('What must a receptionist never say?');
+    expect((await turn('Personal details.')).action).toMatchObject({ type: 'end' });
+    expect(made.checklist().company).toMatchObject({
+      hand_over: { value: 'Only staff.' },
+      hours: { value: 'Open weekdays.' },
+      never_say: { value: 'Personal details.' },
+    });
+    expect(made.checklist().company.may_say).toBeUndefined();
+  });
 
   it('asks one question at a time and never for a password', async () => {
     const { turn } = session([

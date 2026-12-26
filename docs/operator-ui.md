@@ -267,7 +267,7 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   home with no receptionist, starts Cardea in that window, and prints `<address>/ui/start`
   with a code that reaches the install's receptionists (none yet). It runs only at a terminal, like
   `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the start page once, which
-  offers a talk by voice or typing ([intake.md](intake.md)), the setup chat ([setup-chat.md](setup-chat.md)) and the wizard; the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
+  opens the first five minutes ([first-five.md](first-five.md)) and offers a talk by voice or typing ([intake.md](intake.md)), the setup chat ([setup-chat.md](setup-chat.md)) and the wizard; the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
   the receptionist list is read again on each move until one exists. The model's key is given in
   the browser (`ModelKeyForm.tsx`); for other keys the wizard shows the terminal command.
   The screen posts `{code, device, remember}` as JSON to

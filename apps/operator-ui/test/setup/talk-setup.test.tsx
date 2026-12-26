@@ -76,7 +76,7 @@ function open(more: Handlers, person: Parameters<typeof fakeServices>[0] = {}) {
     }),
     ...more,
   });
-  renderScreen(<Start />, { services: fakeServices({ client, ...person }), path: '/start/talk' });
+  renderScreen(<Start />, { services: fakeServices({ client, ...person }), path: '/start/interview' });
   return calls;
 }
 

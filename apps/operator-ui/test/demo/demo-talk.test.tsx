@@ -8,11 +8,8 @@ import { createDemoClient, createDemoPerson } from '../../src/demo/client';
 import { TALK_BY_TYPING, VOICE_OFF } from '../../src/screens/Talk';
 import { CallCard } from '../../src/talk/CallCard';
 import { knowsNothingLine } from '../../src/talk/knows';
-<<<<<<< HEAD
 import { createFakeOpenStream } from '../support/fake-stream';
-=======
 import { fakeServices } from '../support/render';
->>>>>>> origin/pant-3518-voice-first-setup
 import { renderScreen } from '../support/screens';
 
 it('talks by typing on a call card in the demo, the replies under the name', async () => {
@@ -21,6 +18,7 @@ it('talks by typing on a call card in the demo, the replies under the name', asy
   renderScreen(<CallCard slug="front-desk" name="Nora" />, {
     services: {
       ...fakeServices(),
+      setupPath: '/setup',
       session: createMemorySession('demo'),
       client,
       person: createDemoPerson(),
