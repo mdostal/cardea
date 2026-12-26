@@ -118,7 +118,7 @@ describe('UI.24 shell layout', () => {
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     const { location } = renderApp({ path: '/home', services: fakeServices({ client }) });
-    await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
+    await waitFor(() => expect(location.history.at(-1)).toMatch(/^\/start\/(company|receptionist|talk|connect)$/));
     expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
 
     // Setup created the first receptionist; the next move reads the list again and Home stays.

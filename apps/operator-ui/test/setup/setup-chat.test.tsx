@@ -79,20 +79,16 @@ function open(handlers: Record<string, () => Reply>) {
 afterEach(() => vi.useRealTimers());
 
 describe('the start page', () => {
-  it('offers the talk first, then the chat and the step by step setup', () => {
-    renderScreen(<Start />, { path: '/start' });
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/start/talk',
+  it('opens on the first of the four places, with the other ways as small links (PANT-3527)', async () => {
+    const { location } = renderScreen(<Start />, { path: '/start' });
+    await waitFor(() => expect(location.history.at(-1)).toBe('/start/company'));
+    expect(screen.getByRole('button', { name: 'Talk to Cardea' }).classList.contains('btn-call')).toBe(true);
+    const others = within(screen.getByRole('list', { name: 'Other ways' }));
+    expect(others.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/start/interview',
       '/start/chat',
       '/settings/setup',
     ]);
-  });
-
-  it('makes speaking the one main way and the others small links (PANT-3518)', () => {
-    renderScreen(<Start />, { path: '/start' });
-    expect(screen.getByRole('link', { name: 'Talk it through' }).classList.contains('btn-call')).toBe(true);
-    const others = within(screen.getByRole('list', { name: 'Other ways' }));
-    expect(others.getAllByRole('link').map((link) => link.textContent)).toEqual(['Type it instead', 'Step by step']);
     expect(others.getByRole('link', { name: 'Type it instead' }).classList.contains('btn')).toBe(false);
   });
 });

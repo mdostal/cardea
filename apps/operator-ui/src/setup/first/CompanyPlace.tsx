@@ -112,7 +112,11 @@ export function CompanyPlace() {
         controller.signal.addEventListener('abort', abort);
         const timer = setTimeout(abort, PAGE_WAIT_MS);
         try {
-          const res = await client.call('knowledge.scan', { from: page, linked: page !== from }, { signal: one.signal });
+          const res = await client.call(
+            'knowledge.scan',
+            { from: page, linked: page !== from },
+            { signal: one.signal },
+          );
           if (res.kind !== 'done' || controller.signal.aborted) break;
           const text = (key: string) => res.untrusted[key]?.text ?? '';
           const source = text('source');
@@ -227,11 +231,7 @@ export function CompanyPlace() {
           </label>
         )}
         <div className="first-actions">
-          <Button
-            className="btn-call"
-            disabled={busy}
-            onClick={() => (without ? fromWords(true) : fromAddress(true))}
-          >
+          <Button className="btn-call" disabled={busy} onClick={() => (without ? fromWords(true) : fromAddress(true))}>
             {TALK_TO_CARDEA}
           </Button>
           <Button type="submit" variant="secondary" disabled={busy}>
@@ -291,7 +291,9 @@ export function CompanyPlace() {
             <input value={state.company} onChange={(event) => change({ company: event.target.value })} />
           </label>
           <h3>What I found</h3>
-          <p className="small muted">Untick anything callers should not hear. Nothing is public until you approve it.</p>
+          <p className="small muted">
+            Untick anything callers should not hear. Nothing is public until you approve it.
+          </p>
           <ul className="first-facts">
             {state.facts.map((fact) => (
               <li key={fact.key} className="card">

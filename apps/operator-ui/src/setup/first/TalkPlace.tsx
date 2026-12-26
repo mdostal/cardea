@@ -63,7 +63,8 @@ export function TalkPlace() {
   const addToPlaybook = useCallback(
     async (line: string): Promise<string | null> => {
       const shown = await client.call('settings.show', { slug });
-      const old = shown.kind === 'done' ? shown.data.settings.find((one) => one.setting === 'persona.playbook') : undefined;
+      const old =
+        shown.kind === 'done' ? shown.data.settings.find((one) => one.setting === 'persona.playbook') : undefined;
       const before = typeof old?.value === 'string' ? old.value.trim() : '';
       const value = (before ? `${before} | ${line}` : line).slice(0, PLAYBOOK_MAX);
       const res = await client.call('settings.set', { slug, key: 'persona.playbook', value });
@@ -84,7 +85,11 @@ export function TalkPlace() {
           review: {
             targets: [slug],
             answering: false,
-            facts: kept.map(({ title, body, topic }) => ({ title: title.slice(0, 120), text: body.slice(0, 600), topic })),
+            facts: kept.map(({ title, body, topic }) => ({
+              title: title.slice(0, 120),
+              text: body.slice(0, 600),
+              topic,
+            })),
           },
         });
         if (res.kind === 'pending_approval') change((old) => ({ waits: { ...old.waits, publish: res.approval.id } }));
@@ -160,11 +165,21 @@ export function TalkPlace() {
             </Button>
           </div>
         ) : (
-          <ModelKeyStep model={chat.model} busy={busy} onCheck={() => void run(() => client.call('setup.chat.show', { chat_id: chat.id }))} />
+          <ModelKeyStep
+            model={chat.model}
+            busy={busy}
+            onCheck={() => void run(() => client.call('setup.chat.show', { chat_id: chat.id }))}
+          />
         )
       ) : null}
       {waiting.map((one) => (
-        <ApproveHere key={one.id} id={approvalId(one.approve ?? '')} label={name} onApproved={finish} onRefused={finish} />
+        <ApproveHere
+          key={one.id}
+          id={approvalId(one.approve ?? '')}
+          label={name}
+          onApproved={finish}
+          onRefused={finish}
+        />
       ))}
       {state.waits.publish ? (
         <div className="card">
@@ -208,7 +223,12 @@ export function TalkPlace() {
               </Button>
             </form>
             {insteadWait ? (
-              <ApproveHere id={insteadWait} label="The change" onApproved={() => setInsteadWait('')} onRefused={() => setInsteadWait('')} />
+              <ApproveHere
+                id={insteadWait}
+                label="The change"
+                onApproved={() => setInsteadWait('')}
+                onRefused={() => setInsteadWait('')}
+              />
             ) : null}
           </aside>
         </div>

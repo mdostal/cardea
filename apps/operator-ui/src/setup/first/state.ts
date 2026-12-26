@@ -127,7 +127,8 @@ export function likeliestCall(company: string, name: string, facts: FirstFact[])
   const greeting = `${company.trim() || 'Hello'}, this is ${name.trim() || 'your receptionist'}.`;
   for (const [topic, caller] of LIKELY) {
     const fact = kept.find((one) => one.topic === topic);
-    if (fact) return { caller, greeting, fact, close: 'Shall I take your name and number so someone gets back to you?' };
+    if (fact)
+      return { caller, greeting, fact, close: 'Shall I take your name and number so someone gets back to you?' };
   }
   return {
     caller: 'Hi, can I speak to someone?',

@@ -124,11 +124,7 @@ export function ReceptionistPlace() {
         </label>
         <label>
           What is private, and how should it handle a caller who asks?
-          <textarea
-            rows={2}
-            value={state.privately}
-            onChange={(event) => change({ privately: event.target.value })}
-          />
+          <textarea rows={2} value={state.privately} onChange={(event) => change({ privately: event.target.value })} />
         </label>
         <label>
           What must it never say?

@@ -16,7 +16,7 @@ export const ROLE_WORDS: Record<SetupRoleKind, string> = {
 };
 
 export function jobOf(kind: SetupRoleKind, company: string): string {
-  const who = company.trim() || 'us';
+  const who = company.trim().slice(0, 60) || 'us';
   switch (kind) {
     case 'sales':
       return `Talk with people who want to buy from ${who}, answer what they ask and book them in.`;
@@ -44,7 +44,8 @@ export async function suggest(
     const next = shown(await client.call('setup.chat.edit', { chat_id: view.id, ...change }));
     if (next) view = next;
   };
-  if (wanted.company.trim() && view.company === null) await edit({ what: 'company', name: wanted.company.trim().slice(0, 60) });
+  if (wanted.company.trim() && view.company === null)
+    await edit({ what: 'company', name: wanted.company.trim().slice(0, 60) });
   await edit({ what: 'assistant', name: wanted.name ?? FIRST_NAME, manner: wanted.manner ?? FIRST_MANNER });
   const assistant = view.assistants[0]?.id;
   const kind = wanted.kind ?? 'external-receptionist';
