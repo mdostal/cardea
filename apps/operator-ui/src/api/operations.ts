@@ -1215,7 +1215,24 @@ export interface NoteDestination {
   expires_at?: string;
 }
 
+export interface PhoneEntry {
+  number: string;
+  label: string;
+  account: string;
+  target: string;
+  assistant: string;
+  allowed: string[];
+  company: string;
+  live: boolean;
+  last_call: number | null;
+}
 export interface Operations {
+  'numbers.list': { input: Record<string, never>; output: { lines: PhoneEntry[] } };
+  'numbers.assign': {
+    input: Pick<PhoneEntry, 'number' | 'label' | 'target' | 'assistant' | 'allowed'>;
+    output: { message: string };
+  };
+  'numbers.release': { input: { number: string }; output: { message: string } };
   'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
   'setup.chat.say': { input: { chat_id?: string; text: string }; output: SetupChat };
   'setup.chat.show': { input: { chat_id?: string }; output: SetupChat };

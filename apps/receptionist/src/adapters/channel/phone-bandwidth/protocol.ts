@@ -185,7 +185,6 @@ export function bandwidthVerbs(password: string | undefined): Verbs {
     // `wait` holds the call until the stream's socket closes; the redirect then asks what is next.
     afterStream: (url) =>
       `<StopStream name="${STREAM}" wait="true"/><Redirect redirectUrl="${url}" redirectMethod="POST" ${creds}/>`,
-    redirect: (url) => `<Redirect redirectUrl="${url}" redirectMethod="POST" ${creds}/>`,
     // No `transferCallerId`: the operator sees the caller's own number.
     dial: ({ number, confirm, result, timeoutSeconds }) =>
       `<Transfer callTimeout="${timeoutSeconds}" transferCompleteUrl="${result}" transferCompleteMethod="POST" ${creds}><PhoneNumber transferAnswerUrl="${confirm}" transferAnswerMethod="POST" ${creds}>${number}</PhoneNumber></Transfer>`,

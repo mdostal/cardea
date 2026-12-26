@@ -1,4 +1,4 @@
-// `cardea numbers list|search|buy|bind|assistant|label|move|release`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
+// `cardea numbers list|assign|release|search|buy|bind|assistant`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
 // tunnel operations (s1-wizard-e2e); no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
@@ -14,18 +14,10 @@ import {
   NUMBERS_COMMAND,
   numbersBindOperation,
   numbersBuyOperation,
-  numbersLabelOperation,
-  numbersListOperation,
-  numbersMoveOperation,
-  numbersReleaseOperation,
   numbersSearchOperation,
   tunnelStatusOperation,
 } from '../../operations/ops/numbers.js';
-
-const repeat = (value: string, previous: unknown): string[] => [
-  ...(Array.isArray(previous) ? (previous as string[]) : []),
-  value,
-];
+import { assignLine, listLines, releaseLine } from '../../operations/ops/phone-lines.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const country = { flags: '--country <code>', field: 'country', description: 'two-letter country code (default US)' };
@@ -33,11 +25,23 @@ const country = { flags: '--country <code>', field: 'country', description: 'two
 export function registerCommands(program: Command): void {
   const numbers = program
     .command(NUMBERS_COMMAND)
-    .description("The install's phone numbers: list, search, buy, bind, move, let go.");
-  const ownNumber = { name: 'number', field: 'number', description: 'the number, in international form' };
-  registerOperationCommand(numbers, numbersListOperation, {
-    name: 'list',
-    options: [{ flags: '--receptionist <slug>', field: 'slug', description: 'only the numbers of this receptionist' }],
+    .description('The phone numbers: list, search, buy, say who answers, move, let go.');
+  const line = { name: 'number', field: 'number', description: 'the number, in international form' };
+  registerOperationCommand(numbers, listLines, { name: 'list' });
+  registerOperationCommand(numbers, releaseLine, { name: 'release', arguments: [line] });
+  registerOperationCommand(numbers, assignLine, {
+    name: 'assign',
+    arguments: [line, { name: 'receptionist', field: 'receptionist', description: 'the receptionist that answers it' }],
+    options: [
+      { flags: '--assistant <assistant>', field: 'assistant', description: 'who answers by default' },
+      {
+        flags: '--other <assistant>',
+        field: 'others',
+        description: 'another that takes turns with it (repeat for more)',
+        parse: (value: string, previous: unknown) => [...(Array.isArray(previous) ? previous : []), value],
+      },
+      { flags: '--label <text>', field: 'label', description: 'a short name for your own list' },
+    ],
   });
   registerOperationCommand(numbers, numbersSearchOperation, {
     name: 'search',
@@ -61,32 +65,8 @@ export function registerCommands(program: Command): void {
     options: [
       { flags: '--assistant <assistant>', field: 'assistant', description: 'an assistant the role allows' },
       { flags: '--clear', field: 'clear', description: "back to the role's default assistant" },
-      { flags: '--number <number>', field: 'number', description: 'for this number only' },
-      {
-        flags: '--other <assistant>',
-        field: 'others',
-        description: 'another that takes turns on that number (repeat for more)',
-        parse: repeat,
-      },
     ],
   });
-  registerOperationCommand(numbers, numbersLabelOperation, {
-    name: 'label',
-    arguments: [slugArg, ownNumber],
-    options: [
-      { flags: '--label <text>', field: 'label', description: 'a short name for your own list' },
-      { flags: '--clear', field: 'clear', description: 'take the label off' },
-    ],
-  });
-  registerOperationCommand(numbers, numbersMoveOperation, {
-    name: 'move',
-    arguments: [
-      slugArg,
-      ownNumber,
-      { name: 'to', field: 'to', description: 'the receptionist that answers it from then on' },
-    ],
-  });
-  registerOperationCommand(numbers, numbersReleaseOperation, { name: 'release', arguments: [slugArg, ownNumber] });
 
   // The operator's old lines, forwarded or ported to the receptionist's number (s11-one-phone).
   const existing = numbers

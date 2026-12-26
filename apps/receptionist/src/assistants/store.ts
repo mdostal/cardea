@@ -505,30 +505,32 @@ async function pickFromMix(
 
 /**
  * The assistant for one call of `role`. `requested` comes only from what brought the call, never from what is
- * said in it. Undefined when the role answers as it always has: its own derived name and character. `among`: the
- * others that take turns with `requested` on the number that was called, when the role picks by weight.
+ * said in it. Undefined when the role answers as it always has: its own derived name and character.
  */
 export async function assistantForCall(
   home: HomePath,
   role: string,
-  requested?: string,
+  requested?: string | { defaultAssistant: string; allowed: string[] },
   mix?: MixPick,
-  among: readonly string[] = [],
 ): Promise<CallAssistant | undefined> {
   const found = await readRole(home, role);
   if (found === undefined) return undefined;
-  const turns = Object.fromEntries(
-    Object.entries(found.pairing.mix?.weights ?? {}).filter(([slug]) => slug === requested || among.includes(slug)),
-  );
-  // The called number names several (PANT-3521): the role's mix picks among those only. Fewer than two left is no
-  // mix, and the number's default answers.
-  if (
-    mix !== undefined &&
-    found.pairing.mix !== undefined &&
-    requested !== undefined &&
-    Object.keys(turns).length > 1
-  ) {
-    found.pairing = { ...found.pairing, mix: { ...found.pairing.mix, weights: turns } };
+  // A line can narrow a mixed role but cannot confer permission to speak for it.
+  if (typeof requested === 'object') {
+    const own = found.pairing;
+    const allowed = requested.allowed.filter((a) => allowedAssistants(own).includes(a));
+    const fallback = allowed.includes(requested.defaultAssistant) ? requested.defaultAssistant : allowed[0];
+    // None of the line's assistants is allowed any more: the role answers as it does without the line.
+    if (fallback !== undefined) {
+      const weights = Object.fromEntries(Object.entries(own.mix?.weights ?? {}).filter(([a]) => allowed.includes(a)));
+      const { mix: _wide, ...rest } = own;
+      found.pairing = {
+        ...rest,
+        defaultAssistant: fallback,
+        allowed,
+        ...(own.mix && Object.keys(weights).length > 1 ? { mix: { ...own.mix, weights } } : {}),
+      };
+    }
     requested = undefined;
   }
   // Without a call to pick for (the carrier's first line, the speech voice, a meeting), a mixed role gives its

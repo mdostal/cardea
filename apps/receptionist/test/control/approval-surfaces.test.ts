@@ -206,6 +206,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "copies caller cards and conversations to another memory adapter",
         },
         {
+          "operation": "numbers.assign",
+          "when": "always",
+        },
+        {
+          "operation": "numbers.release",
+          "when": "always",
+        },
+        {
           "operation": "operator_address.set",
           "when": "always",
         },

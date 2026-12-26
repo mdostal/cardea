@@ -27,10 +27,10 @@ export interface SipProvisioned {
 /** The caller as the SIP bridge reports them: the participant's identity and the number it says. */
 export interface SipCaller {
   identity: string;
+  /** The trunk number that was called. */
+  called?: string;
   /** The caller's number as the INVITE gave it; absent for a withheld number. Untrusted. */
   number?: string;
-  /** The number on the trunk that was called (PANT-3521). */
-  called?: string;
 }
 
 export type DialResult = 'answered' | 'not_answered';

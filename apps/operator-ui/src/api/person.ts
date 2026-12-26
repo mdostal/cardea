@@ -151,9 +151,9 @@ export interface PersonClient {
   /** The numbers the account has and the ones on offer. Buys nothing. */
   phoneNumbers(receptionist: string, look: { country?: string; area_code?: string }): Promise<PhoneNumbers>;
   /** Takes a number the account already has. */
-  takePhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
+  takePhoneNumber(receptionist: string, number: string, additional?: boolean): Promise<PhoneLine>;
   /** Buys exactly this number: the phone company charges for it each month. */
-  buyPhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
+  buyPhoneNumber(receptionist: string, number: string, additional?: boolean): Promise<PhoneLine>;
   /** Restarts Cardea; false when it must be restarted by hand. */
   restart(receptionist: string): Promise<boolean>;
   /** The keys a receptionist's carrier, calendar, joiner or channel takes. */
@@ -231,8 +231,10 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),
-    takePhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, use: number }),
-    buyPhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, buy: number }),
+    takePhoneNumber: (receptionist, number, additional) =>
+      post<PhoneLine>(PHONE_ROUTE, { receptionist, ...(additional ? { additional } : {}), use: number }),
+    buyPhoneNumber: (receptionist, number, additional) =>
+      post<PhoneLine>(PHONE_ROUTE, { receptionist, ...(additional ? { additional } : {}), buy: number }),
     restart: async (receptionist) =>
       (await post<{ restarting: boolean }>(PHONE_ROUTE, { receptionist, restart: true })).restarting,
     adapterKeys: (receptionist, adapter) => post<AdapterKeys>(KEY_ROUTE, { receptionist, adapter }),

@@ -1,13 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import type { ContactRef } from '@cardea/conversation';
 import {
-  calledLine,
   type ForwardResult,
   type LiveChannelAdapter,
   NEVER_SILENT_LINES,
   type RoutedAdapterInstance,
 } from '../../../contracts/index.js';
-import type { PublicHttpHandler, PublicResponse, PublicSocketHandler } from '../../../contracts/public-routes.js';
+import type { PublicHttpHandler, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import {
@@ -21,10 +20,9 @@ import {
   type PlivoWiring,
   type Settings,
   speechOf,
-  whoseCall,
 } from '../phone-plivo/adapter.js';
 import type { Speech } from '../phone-plivo/media.js';
-import { calledE164, FORWARD_TEST_LINE } from '../phone-twilio/handlers.js';
+import { FORWARD_TEST_LINE } from '../phone-twilio/handlers.js';
 import {
   bridge,
   CALLER,
@@ -44,8 +42,6 @@ import {
 export const SINCH = 'channel.phone-sinch';
 
 export interface SinchWiring extends PlivoWiring {
-  /** Another receptionist's Sinch channel: every number of one Sinch service rings the same address (PANT-3521). */
-  channelOf?(slug: string): Promise<object | undefined>;
   /** The Sinch account the line's number is on; `undefined` while numbers are not set up with Sinch. */
   sinch(): Promise<SinchVoice | undefined>;
 }
@@ -54,10 +50,6 @@ export interface SinchWiring extends PlivoWiring {
 interface SinchCall extends Call {
   leg: string;
 }
-
-type Urls = { event: string; stream: string };
-/** Takes a call another receptionist's channel checked and handed on, by channel instance. */
-const takers = new WeakMap<object, (event: SinchEvent, urls: Urls) => Promise<PublicResponse>>();
 
 const refused = { status: 403 };
 const E164 = /^\+[1-9]\d{1,14}$/;
@@ -95,21 +87,11 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     if (!sinch) return refused;
     const event = verifiedEvent(req, base, sinch.serviceId, secret, wiring.clock.now());
     if (!event) return refused;
-    const urlsOf = (routeId: string): Urls => ({
-      event: base + publicRoutePath('http', routeId, 'event'),
-      stream: base.replace(/^https:/, 'wss:') + publicRoutePath('ws', routeId, 'media'),
-    });
-    const urls = urlsOf(req.routeId);
-    if (req.pathSuffix === 'voice') {
-      if (event.event !== 'call.incoming') return nothing();
-      const whose = await whoseCall(self, calledE164(event.call.to?.phone?.number));
-      if (typeof whose !== 'object') return whose === 'own' ? incoming(event, urls) : refused;
-      // The number is another receptionist's on the same service: its own channel takes the call from here on.
-      const other = await wiring.channelOf?.(whose.slug).catch(() => undefined);
-      const take = other === undefined ? undefined : takers.get(other);
-      if (take === undefined || whose.routeId === undefined) return svaml({ commands: [hangup()] });
-      return take(event, urlsOf(whose.routeId));
-    }
+    const urls = {
+      event: base + publicRoutePath('http', req.routeId, 'event'),
+      stream: base.replace(/^https:/, 'wss:') + publicRoutePath('ws', req.routeId, 'media'),
+    };
+    if (req.pathSuffix === 'voice') return event.event === 'call.incoming' ? incoming(event, urls) : nothing();
     const id = event.call.sessionId;
     const leg = event.call.callName;
     const current = calls.get(id);
@@ -123,8 +105,8 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
       if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
       if (current && leg !== current.leg) return nothing();
-      const own = current === undefined ? undefined : (calledLine(current.contact) ?? settings.numberE164);
-      if (current?.phase !== 'forward' || !current.target || !own) return svaml({ commands: [hangup(CALLER)] });
+      if (current?.phase !== 'forward' || !current.target || !settings.numberE164)
+        return svaml({ commands: [hangup(CALLER)] });
       current.phase = 'dialling';
       const target = await wiring.forwardTargets.resolve(current.target);
       if (!target || !E164.test(target.e164) || calls.get(id) !== current) {
@@ -137,7 +119,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       wiring.reports?.forwardAttempted(current.live?.sessionId ?? '', target.id, by(current));
       // The operator's phone shows the line's own number: Sinch places the leg from it.
       const whisper = whisperLine(current.live?.callerStated?.());
-      return svaml({ commands: [operatorDial(own, target.e164, whisper, urls.event)] });
+      return svaml({ commands: [operatorDial(settings.numberE164, target.e164, whisper, urls.event)] });
     }
 
     if (event.event === 'call.webhook.operator.accept') {
@@ -211,12 +193,11 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     if (bridged.size < 100) bridged.set(id, now + 14400000);
   }
 
-  async function incoming(event: SinchEvent, urls: Urls): Promise<PublicResponse> {
+  async function incoming(event: SinchEvent, urls: { event: string; stream: string }) {
     const id = event.call.sessionId;
     const busy = svaml({ commands: [hangup()] });
     if (calls.has(id) || full(self)) return busy;
-    const line = calledE164(event.call.to?.phone?.number);
-    if (line === undefined) return refused;
+    if (!settings.numberE164 || international(event.call.to?.phone?.number) !== settings.numberE164) return refused;
     const from = international(event.call.from?.phone?.number);
     // The operator's forwarding test of an old line, come back through it (s11-one-phone).
     if (wiring.forwardTestArrived !== undefined) {
@@ -228,7 +209,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     try {
       if (await wiring.recordingAnnouncement?.()) return busy;
       // The caller's assistant is picked before the greeting, and the call's voice is that assistant's (PANT-3386).
-      contact = await callerOf(self, from, id, line);
+      contact = await callerOf(self, from, id);
       greeting = await wiring.openingLine('screen', contact);
     } catch {
       return busy;
@@ -371,7 +352,6 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       return call.result;
     },
   };
-  takers.set(channel, incoming);
   wiring.opened?.(channel);
   return channel;
 }

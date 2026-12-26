@@ -47,7 +47,7 @@ function useStep() {
   return { busy, problem, run };
 }
 
-function Company({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+export function Company({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const [id, setId] = useState(line.companies.find((one) => one.title === line.company)?.id ?? line.companies[0]?.id);
   const { busy, problem, run } = useStep();
@@ -93,7 +93,7 @@ function Company({ slug, line, onLine }: { slug: string; line: State; onLine(lin
   );
 }
 
-function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+export function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const [found, setFound] = useState<PhoneNumbers | null>(null);
   const [buying, setBuying] = useState<PhoneOffer | null>(null);
@@ -150,7 +150,11 @@ function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(lin
                   variant="secondary"
                   disabled={busy}
                   aria-label={`Use ${number}`}
-                  onClick={() => run(async () => onLine(await person.takePhoneNumber(slug, number)))}
+                  onClick={() =>
+                    run(async () =>
+                      onLine(await person.takePhoneNumber(slug, number, line.number !== null || undefined)),
+                    )
+                  }
                 >
                   Use this one
                 </Button>
@@ -197,7 +201,11 @@ function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(lin
           <div className="actions">
             <Button
               disabled={busy}
-              onClick={() => run(async () => onLine(await person.buyPhoneNumber(slug, buying.number)))}
+              onClick={() =>
+                run(async () =>
+                  onLine(await person.buyPhoneNumber(slug, buying.number, line.number !== null || undefined)),
+                )
+              }
             >
               {busy ? 'Buying...' : `Buy ${buying.number}`}
             </Button>
@@ -211,7 +219,7 @@ function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(lin
   );
 }
 
-function Restart({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+export function Restart({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const { busy, problem, run } = useStep();
   const live = useRef(true);

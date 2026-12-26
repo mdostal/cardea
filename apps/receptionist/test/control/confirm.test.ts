@@ -23,6 +23,8 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'brief.daily.set': { to: 'channel', receptionist: 'studio', connection: 'channel.slack' },
   'assistants.remove': { assistant: 'front' },
   'roles.assign': { role: 'studio', audience: 'outside', default_assistant: 'front' },
+  'numbers.assign': { number: '+14155550100', receptionist: 'studio' },
+  'numbers.release': { number: '+14155550100' },
   'numbers.assistant': { slug: 'studio', assistant: 'front' },
   'meetings.assistant': { slug: 'studio', id: 'meeting-1', assistant: 'front' },
   'meetings.research': { slug: 'studio', id: 'meeting-1', in_calls: 'off' },
@@ -215,6 +217,9 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'assistants.set') return { slug: 'front', status: 'stored' };
       if (op.name === 'assistants.remove') return { slug: 'front', status: 'removed' };
+      if (op.name === 'numbers.assign')
+        return { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] };
+      if (op.name === 'numbers.release') return { number: '+14155550100', note: 'ok' };
       if (op.name === 'numbers.assistant') return { receptionist: 'studio', assistant: 'front' };
       if (op.name === 'meetings.assistant') return { receptionist: 'studio', id: 'meeting-1', assistant: 'front' };
       if (op.name === 'meetings.research')

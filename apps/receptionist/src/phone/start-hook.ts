@@ -25,12 +25,13 @@ import type { HomePath } from '../home/resolve.js';
 import { meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
+import type { Slug } from '../store/slug.js';
 import type { ReceptionistRow } from '../store/system-store.js';
 import { ensureBinary } from '../tunnel/binary.js';
 import { cloudflaredProvider } from '../tunnel/cloudflared.js';
 import type { TunnelHandle, TunnelProvider } from '../tunnel/port.js';
-import { bindPhoneNumber } from './bind.js';
-import { bookNumber, markNumber, readBook } from './number-book.js';
+import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
+import { byNumber, lines, markBound, type PhoneEntry } from './lines.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
 /** The install setting that names how this install gets its public address. */
@@ -78,7 +79,7 @@ async function reachedWithoutPhone(home: HomePath, slug: ReceptionistRow['slug']
 
 export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
   let tunnel: TunnelHandle | undefined;
-  let held: HomePath | undefined;
+  let tunnelHome: HomePath | undefined;
   let closing = new AbortController();
   return {
     name: 'phone',
@@ -131,9 +132,52 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       // Not awaited: loading takes seconds, and a call that arrives meanwhile is still answered.
       for (const { slug } of phones) void warmModel(slug);
 
+      const bindHeld = async (slug: Slug, held: readonly PhoneEntry[], publicBaseUrl: string): Promise<void> => {
+        const numbers = await runtime.resolver.get(slug, 'numbers');
+        for (const line of held) {
+          // A phone number is a public line, never pointed at an inside role (PANT-3339).
+          const inside =
+            line.target === null ||
+            (await roleAudienceOf(ctx.home, line.target).catch(() => 'outside' as const)) === 'inside';
+          if (inside) {
+            log.warn(
+              { receptionist: line.target },
+              'an inside role answers the team only, so its phone number is not bound to the public address',
+            );
+            continue;
+          }
+          try {
+            if (!numbers.ok || numbers.adapterId !== line.carrier) {
+              throw new NumbersError(
+                'invalid',
+                `The phone company of this number is not connected on ${slug} any more.`,
+              );
+            }
+            await (numbers.instance as NumbersAdapter).bind(line.provider_id, {
+              voiceUrl: voiceWebhookUrl(publicBaseUrl, line.route),
+            });
+            await markBound(ctx.home, line.route, true);
+            log.info({ receptionist: line.target }, 'the phone number is bound to the public address');
+          } catch (error) {
+            const why = error instanceof NumbersError ? error.message : 'The phone company did not take the address.';
+            await markBound(ctx.home, line.route, false, why);
+            log.warn(
+              { err: error, receptionist: line.target },
+              `the phone number could not be bound to the public address; run ${phoneSetupCommand(slug)}`,
+            );
+          }
+        }
+      };
+
       const bindAll = async (publicBaseUrl: string): Promise<void> => {
         for (const row of phones) {
           try {
+            // Every number this account holds, whoever answers it, each at its own address (PANT-3521).
+            const held = (await lines(ctx.home)).filter((line) => line.account === row.slug);
+            if (held.length > 0) {
+              await bindHeld(row.slug, held, publicBaseUrl);
+              continue;
+            }
             // A phone number is a public line, never pointed at an inside role (PANT-3339). A role whose audience
             // cannot be read is bound as before: its conversations are walled in the runtime all the same.
             if ((await roleAudienceOf(ctx.home, row.slug).catch(() => 'outside' as const)) === 'inside') {
@@ -143,58 +187,23 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
               );
               continue;
             }
-            const chosen = await runtime.choose(row.slug, 'numbers');
-            const { numberId, e164 } = (chosen?.settings ?? {}) as { numberId?: unknown; e164?: unknown };
-            // The number of an install from before the number book is written in it, and never taken from a
-            // receptionist it moved to since (PANT-3521).
-            if (chosen && typeof numberId === 'string' && typeof e164 === 'string') {
-              await bookNumber(
-                ctx.home,
-                { e164, numberId, role: row.slug, adapterId: chosen.adapterId },
-                { keep: true },
-              );
-            }
-            const book = await readBook(ctx.home);
-            const own = book.filter((one) => one.role === row.slug && one.state === 'in_use');
-            const known = book.some((one) => one.e164 === e164);
-            const wanted: Array<{ numberId: string; e164?: string }> = [...own];
-            // Settings that name only the carrier's id of a number still get their calls.
-            if (typeof numberId === 'string' && !known) wanted.push({ numberId });
+            const settings = ((await runtime.choose(row.slug, 'numbers'))?.settings ?? {}) as { numberId?: unknown };
             const numbers = await runtime.resolver.get(row.slug, 'numbers');
-            if (wanted.length === 0 || !numbers.ok) {
+            if (typeof settings.numberId !== 'string' || !numbers.ok) {
               log.warn(
                 { receptionist: row.slug },
                 `no phone number is set up, so no call can arrive; run ${phoneSetupCommand(row.slug)}`,
               );
               continue;
             }
-            for (const number of wanted) {
-              const mark = async (problem?: string) => {
-                if (number.e164 === undefined) return;
-                await markNumber(ctx.home, number.e164, {
-                  waitingStart: false,
-                  ...(problem === undefined ? {} : { problem }),
-                });
-              };
-              try {
-                await bindPhoneNumber(
-                  { bindings, numbers: numbers.instance as NumbersAdapter },
-                  { receptionistId: row.id, numberId: number.numberId, publicBaseUrl },
-                );
-                await mark();
-                log.info({ receptionist: row.slug }, 'the phone number is bound to the public address');
-              } catch (error) {
-                await mark(
-                  error instanceof NumbersError
-                    ? error.message
-                    : 'The phone company did not take the address for calls.',
-                );
-                log.warn(
-                  { err: error, receptionist: row.slug },
-                  `the phone number could not be bound to the public address; run ${phoneSetupCommand(row.slug)}`,
-                );
-              }
-            }
+            const { e164 } = settings as { e164?: unknown };
+            // Every number it had was let go.
+            if (typeof e164 === 'string' && (await byNumber(ctx.home, e164)) !== undefined) continue;
+            await bindPhoneNumber(
+              { bindings, numbers: numbers.instance as NumbersAdapter },
+              { receptionistId: row.id, numberId: settings.numberId, publicBaseUrl },
+            );
+            log.info({ receptionist: row.slug }, 'the phone number is bound to the public address');
           } catch (error) {
             log.warn(
               { err: error, receptionist: row.slug },
@@ -232,7 +241,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         });
         publicBaseUrl = handle.publicUrl;
         tunnels.set(ctx.home, publicBaseUrl);
-        held = ctx.home;
+        tunnelHome = ctx.home;
         await install.set(PUBLIC_BASE_URL_KEY, publicBaseUrl);
       }
       if (publicBaseUrl === undefined || publicBaseUrl === '') {
@@ -247,7 +256,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       closing.abort();
       const running = tunnel;
       tunnel = undefined;
-      if (held !== undefined) tunnels.delete(held);
+      if (tunnelHome !== undefined) tunnels.delete(tunnelHome);
       await running?.stop();
     },
   };

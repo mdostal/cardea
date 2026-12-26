@@ -33,8 +33,6 @@ export interface Verbs {
   busy: string;
   /** Holds the call until its stream ends, then fetches `url` (the stream's `<Redirect>`). */
   afterStream(url: string): string;
-  /** Sends the call to another address now. */
-  redirect(url: string): string;
   /** Rings the operator: `confirm` gives the whisper on their leg, `result` gets the outcome. */
   dial(input: { number: string; confirm: string; result: string; timeoutSeconds: number }): string;
   /** The operator's leg: says `line` (escaped) and posts one key to `accept`; no key hangs up. */

@@ -32,7 +32,6 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
-import type { PhoneLines } from '../phone/lines.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
@@ -153,7 +152,7 @@ export interface PhoneNumberServices {
 }
 
 /** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
-export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line'> {
+export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line' | 'additional' | 'point'> {
   /** Chooses one adapter of the phone path (the company, its calls, the voice), as the person confirmed it. */
   choose(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** Finds or buys the number `intent` names (at most one per receptionist) and stores it. */
@@ -571,8 +570,6 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   existingNumbers?: ExistingNumberServices;
   /** Getting a number in the signed-in browser (PANT-3453); no operation calls it. */
   phoneLine?: PhoneLineServices;
-  /** Every number of the install, who answers it, and moving one (PANT-3521). */
-  phoneLines?: PhoneLines;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */

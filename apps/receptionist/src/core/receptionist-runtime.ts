@@ -11,7 +11,6 @@
 import { createHash } from 'node:crypto';
 import type {
   Clock,
-  ContactRef,
   ConversationLimits,
   LlmAdapter,
   LlmError,
@@ -45,7 +44,6 @@ import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
-import { calledLine } from '../contracts/channel.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type {
   CallOutcome,
@@ -63,7 +61,6 @@ import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
-import type { LineAssistants } from '../phone/number-book.js';
 import {
   type CalendarPolicy,
   createSessionPolicy,
@@ -221,10 +218,9 @@ export interface ReceptionistRuntimeDeps {
      * The assistant asked for by what brought the call: the line, the invitation or the desk rule (PANT-3333,
      * D108). Absent: the role's default. One the role does not allow is refused and the default answers. Never
      * taken from anything said in the conversation. A function is asked as each conversation starts, so a
-     * line whose assistant the operator changed answers with the new one on its next call (PANT-3337). It is
-     * given the number that was called, on a phone call (PANT-3521).
+     * line whose assistant the operator changed answers with the new one on its next call (PANT-3337).
      */
-    assistant?: string | ((line?: string) => Promise<string | LineAssistants | undefined>);
+    assistant?: string | (() => Promise<Parameters<typeof assistantForCall>[2]>);
     /**
      * How `assistant` was set when it was not named by the operator: a mixed role's pick at booking (PANT-3387).
      * The call record keeps it, so the comparison counts the meeting with the mix. Absent: `requested`.
@@ -264,18 +260,6 @@ export interface ReceptionistRuntimeDeps {
   trial?: { persona(): TrialPersona };
 }
 
-/** Whose call a setup is for, and the receptionist's number they called, on a phone call (PANT-3521). */
-export interface CallKey {
-  contactId: string;
-  line?: string;
-}
-
-/** The key of one contact's call. */
-export function callKey(contact: ContactRef): CallKey {
-  const line = calledLine(contact);
-  return { contactId: contact.contactId, ...(line === undefined ? {} : { line }) };
-}
-
 export interface ReceptionistRuntime {
   readonly host: HostedConversationHost;
   /** The receptionist's contact-id salt. */
@@ -285,12 +269,12 @@ export interface ReceptionistRuntime {
    * `call`, a mixed role makes (or reads back) that caller's pick first, so the carrier's first line names the
    * assistant the call is recorded with (PANT-3386); without it, the role's own name.
    */
-  screening(call?: CallKey): Promise<ScreeningSetup>;
+  screening(call?: { contactId: string }): Promise<ScreeningSetup>;
   /**
    * The assistant that answers this caller's call (PANT-3386): the same open pick `screening(call)` and the
    * conversation read, so the speech voice follows it. Undefined when the role answers as its own receptionist.
    */
-  assistantFor(call: CallKey): Promise<string | undefined>;
+  assistantFor(call: { contactId: string }): Promise<string | undefined>;
   readonly recording: HostRecording;
   /** The operator's stop and start of a live session's recording. */
   readonly operatorRecording: RecordingAccess;
@@ -414,7 +398,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
      * The setup for one conversation. `call` is set when a conversation is starting with a known contact;
      * without it (the carrier's first line, before anyone is known) a mixed role names no assistant.
      */
-    const screening = async (call?: CallKey): Promise<ScreeningSetup> => {
+    const screening = async (call?: { contactId: string }): Promise<ScreeningSetup> => {
       try {
         const loaded = await source.load();
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
@@ -422,10 +406,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         // (PANT-3359). A try-it conversation picks but keeps nothing. A meeting never picks here: a mixed role's
         // meeting names the assistant picked at booking (PANT-3387), so the invitation, the name in the room and
         // the voice agree.
-        const forLine =
-          typeof deps.path.assistant === 'function' ? await deps.path.assistant(call?.line) : deps.path.assistant;
-        const asked = typeof forLine === 'object' ? forLine.assistant : forLine;
-        const turns = typeof forLine === 'object' ? forLine.others : [];
+        const asked = typeof deps.path.assistant === 'function' ? await deps.path.assistant() : deps.path.assistant;
         const paired = await assistantForCall(
           home,
           slug,
@@ -435,7 +416,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             : deps.trial === undefined
               ? { picks: store, contactId: call.contactId }
               : { picks: store },
-          turns,
         );
         if (paired?.refused !== undefined) {
           warn(
@@ -446,8 +426,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const characterOwner = paired === undefined ? slug : paired.assistant.character;
         const character = characterOwner === null ? null : readCharacter(home, characterOwner);
         // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
-        const unnamed =
-          call === undefined && paired?.pairing.mix !== undefined && (asked === undefined || turns.length > 0);
+        const unnamed = call === undefined && paired?.pairing.mix !== undefined && typeof asked !== 'string';
         const worn =
           paired === undefined || unnamed
             ? loaded
@@ -656,7 +635,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         rulesHash: string;
         modelId: string;
         contactId: string;
-        line?: string;
         assistant?: NonNullable<ScreeningSetup['assistantPick']>;
       }
     >();
@@ -674,7 +652,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
         rulesHash: begun?.rulesHash ?? 'unknown',
-        ...(begun?.line === undefined ? {} : { line: begun.line }),
         ...(begun?.assistant === undefined ? {} : { assistant: { ...begun.assistant, contactId: begun.contactId } }),
         ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
         ...(kept === undefined
@@ -895,7 +872,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           recording,
           async loadConfig(ctx) {
             await refreshForbidden();
-            const config = await screening(ctx === undefined ? undefined : callKey(ctx.contact));
+            const config = await screening(ctx === undefined ? undefined : { contactId: ctx.contact.contactId });
             // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
             if (meeting !== undefined) return config;
             const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
@@ -1062,7 +1039,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               startedAt: new Date(clock.now()).toISOString(),
               rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
               modelId,
-              ...callKey(info.contact),
+              contactId: info.contact.contactId,
               ...(info.config.assistantPick === undefined ? {} : { assistant: info.config.assistantPick }),
             });
             return safety.guardFactory(info);

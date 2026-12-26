@@ -7,6 +7,7 @@
 // A forward nobody answers ends the call (the Plivo path takes a message instead; not yet here). The caller's
 // number is what the INVITE said: untrusted, so the contact is `claimed`, under the same derivation as every
 // other phone path, so a caller is the same contact on any of them.
+import type { ContactRef } from '@cardea/conversation';
 import type {
   CallOutcome,
   ConversationHost,
@@ -14,7 +15,6 @@ import type {
   ForwardResult,
   ForwardTargetResolver,
   LiveConversation,
-  PhoneParty,
 } from '../../../contracts/index.js';
 import { deriveContactId } from '../../../contracts/index.js';
 import { handoffFor } from '../../voice-runtime/carrier-speech/session.js';
@@ -31,6 +31,8 @@ export const BRIDGE_POLL_MS = 2_000;
 
 /** What the running service gives the line once it can answer. */
 export interface SipCallWiring {
+  /** Who answers a call to this number of the trunk (PANT-3521); it throws when nobody does. */
+  destination?(number: string): Promise<Pick<SipCallWiring, 'salt' | 'host' | 'targets'>>;
   host: ConversationHost;
   /** The receptionist's contact-id salt. */
   salt: string;
@@ -102,9 +104,15 @@ export function createSipLine(opts: SipLineOptions): SipLine {
     await live.control.deleteRoom(room).catch(() => {});
   };
 
-  const forward = async (room: string, identity: string, targetId: string): Promise<ForwardResult> => {
+  const forward = async (
+    room: string,
+    identity: string,
+    targetId: string,
+    targets: ForwardTargetResolver,
+    called: string | undefined,
+  ): Promise<ForwardResult> => {
     const live = serving;
-    const target = await live?.wiring.targets.resolve(targetId);
+    const target = await targets.resolve(targetId);
     if (!live || !target) return { targetId, mode: 'cold', reached: 'no' };
     const log = live.wiring.log ?? quietLog;
     try {
@@ -112,7 +120,7 @@ export function createSipLine(opts: SipLineOptions): SipLine {
         await live.control.refer(room, identity, target.e164);
         return { targetId, mode: 'cold', reached: 'unknown' };
       }
-      const answer = await live.control.dial(room, live.ids.outboundTrunkId, target.e164, opts.trunk.numbers[0]);
+      const answer = await live.control.dial(room, live.ids.outboundTrunkId, target.e164, called);
       if (answer === 'answered') {
         void watchBridge(room);
         return { targetId, mode: 'cold', reached: 'yes' };
@@ -129,13 +137,23 @@ export function createSipLine(opts: SipLineOptions): SipLine {
     if (!live) return;
     const { control, wiring, runtime } = live;
     const caller = await control.caller(room);
-    const line = opts.trunk.numbers.find((number) => number === caller?.called);
-    const contact: PhoneParty = Object.freeze({
-      contactId: deriveContactId(wiring.salt, 'phone', caller?.number ?? `anonymous:${room}`),
+    // The bridge may give the number without its plus. One it does not name is taken as the trunk's first.
+    const named = caller?.called === undefined ? undefined : `+${caller.called.replace(/^\+/, '')}`;
+    const called = opts.trunk.numbers.find((one) => one === named) ?? opts.trunk.numbers[0];
+    let destination: Pick<SipCallWiring, 'salt' | 'host' | 'targets'> = wiring;
+    try {
+      if (called !== undefined) destination = (await wiring.destination?.(called)) ?? wiring;
+    } catch {
+      // Nobody answers this number: it was let go, or its receptionist works for the team only.
+      link.close();
+      await control.deleteRoom(room).catch(() => {});
+      return;
+    }
+    const contact: ContactRef = Object.freeze({
+      contactId: deriveContactId(destination.salt, 'phone', caller?.number ?? `anonymous:${room}`),
       assurance: 'claimed',
-      ...(line === undefined ? {} : { line }),
     });
-    const conversation = await wiring.host.begin({ channelSessionRef: room, contact });
+    const conversation = await destination.host.begin({ channelSessionRef: room, contact });
     conversations.set(room, conversation);
     try {
       let how: EndHow;
@@ -158,7 +176,10 @@ export function createSipLine(opts: SipLineOptions): SipLine {
       const targetId = handoff.kind === 'forward' ? handoff.targetId : undefined;
       if (end.by === 'engine' && targetId !== undefined && caller) {
         await workerGone(link, wiring.timers);
-        how = { by: 'forward_result', result: await forward(room, caller.identity, targetId) };
+        how = {
+          by: 'forward_result',
+          result: await forward(room, caller.identity, targetId, destination.targets, called),
+        };
       } else if (keepRoom(room)) {
         // A forward with no caller left to put through.
         await control.deleteRoom(room).catch(() => {});

@@ -119,9 +119,9 @@ import type {
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
-import { createPhoneLines, type PhoneLinesCore } from '../phone/lines.js';
+import { byNumber, calledNumber, clearBound, importLines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
-import { createPhoneSetup, type PhoneSetupCore } from '../phone/setup.js';
+import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
@@ -338,6 +338,17 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
   };
 }
 
+/** A call to one number: the account that holds it brings the channel and its keys, the target everything else. */
+interface RoutedLine {
+  account: Slug;
+  target: Slug;
+  channel: string;
+  number: string;
+  route: string;
+}
+/** Per open home: the numbers that ring somebody other than by their account's own settings, by scope id. */
+const routesByRuntime = new WeakMap<HomeRuntime, Map<string, RoutedLine>>();
+
 /** How long a command waits for the running service to send an approved mail (PANT-2940). */
 const SEND_ANSWER_MS = 60_000;
 
@@ -360,11 +371,8 @@ export function instanceServices(
     settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
-  const phoneCore: PhoneLinesCore & PhoneSetupCore = {
+  const phone = createPhoneSetup({
     open: mechanism.open,
-    registry: mechanism.registry,
-    setAdapter,
-    saveKeys: saveAdapterKeys,
     async patchAdapter(home, { slug, capability, patch }, by) {
       const chooser = createSettingsChooser(home);
       let current: Awaited<ReturnType<typeof chooser.choose>>;
@@ -388,10 +396,7 @@ export function instanceServices(
         await store.close();
       }
     },
-  };
-  const phone = createPhoneSetup(phoneCore);
-  // Every number of the install, and moving one between its receptionists (PANT-3521).
-  const phoneLines = createPhoneLines(phoneCore);
+  });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
   // Cardea checking for, verifying and installing its own releases (PANT-3318).
@@ -442,7 +447,13 @@ export function instanceServices(
       async buy(home, slug, wanted, by) {
         const { e164 } = await phone.line(home, slug);
         if (e164 === undefined || e164 === wanted.e164) return phone.buy(home, slug, wanted, by);
-        return { e164: wanted.e164, ...(await phoneLines.add(home, slug, { ...wanted, buy: true }, by)) };
+        const known = await byNumber(home, wanted.e164);
+        if (known?.target === slug) return { e164: wanted.e164, how: 'kept' };
+        const offers = await phone.search(home, slug, { country: wanted.country, contains: wanted.e164, limit: 10 });
+        const offer = offers.find((one) => one.e164 === wanted.e164);
+        const { how } = await phone.additional(home, slug, wanted.e164, offer);
+        const price = how === 'bought' ? offer?.monthlyPrice : undefined;
+        return { e164: wanted.e164, how, ...(price === undefined ? {} : { monthlyPrice: { ...price } }) };
       },
       bind: (home, slug) => phone.bind(home, slug),
     },
@@ -450,8 +461,9 @@ export function instanceServices(
       line: (home, slug) => phone.line(home, slug),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
-    phoneLines,
     phoneLine: {
+      additional: (home, slug, e164, offer) => phone.additional(home, slug, e164, offer),
+      point: (home, e164) => phone.point(home, e164),
       choose: (home, request) => setup.settingsWizard(home, request),
       asked: (home, slug) => phone.asked(home, slug),
       look: (home, slug, query) => phone.look(home, slug, query),
@@ -1089,9 +1101,28 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       const open = openedHome();
       bindingStore = await openSystemStore(home);
       const bindings = createRouteBindings(bindingStore);
+      await importLines(home);
+      await clearBound(home);
+      const registryStore = bindingStore;
       mount = createMount({
         adapters: routed,
-        resolveBinding: (routeId) => bindings.resolveBinding(routeId),
+        async resolveBinding(routeId) {
+          const line = await registryStore.phoneRoute(routeId);
+          if (!line) return bindings.resolveBinding(routeId);
+          if (!line.target) return undefined;
+          const own = (await open.choose(line.account, 'channel'))?.settings as { numberE164?: string } | undefined;
+          // An account's own first number is answered by its channel as it stands, with its meetings and dial-ins.
+          if (line.target === line.account && own?.numberE164 === line.number) {
+            return { scopeId: line.account, adapterId: line.channel };
+          }
+          const scopeId = `phone:${routeId}:${line.target}`;
+          routesByRuntime.get(open)?.set(scopeId, { ...line, target: line.target, route: routeId });
+          return { scopeId, adapterId: line.channel };
+        },
+        async routeFor(routeId, pathSuffix, body) {
+          const number = pathSuffix === 'voice' ? calledNumber(body) : undefined;
+          return number === undefined ? undefined : routeOfCalled(home, routeId, number);
+        },
         // Asked on every request and never kept, so a settings revision serves the next request. A
         // connected text channel answers its own routes while it runs; once it stops or is
         // disconnected its binding names an adapter the resolver does not return, and is refused.
@@ -1516,7 +1547,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const env = opts.env ?? process.env;
   const stored = opts.stored;
   /** The home and the open runtime each scope was made for, so a wired adapter reads its own home. */
-  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide }>();
+  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide; line?: RoutedLine }>();
   /** Per open home: which of a receptionist's phone channels has a call, across a settings change. */
   const callOwners = new WeakMap<HomeRuntime, Map<string, CallOwners>>();
   const ownersOf = (runtime: HomeRuntime, slug: string): CallOwners => {
@@ -1563,6 +1594,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       registry,
       settings: stored,
       owners: ownersOf(origin.runtime, scope.id),
+      ...(origin.line ? { line: origin.line } : {}),
       ...(opts.logger ? { log: opts.logger } : {}),
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
@@ -1762,14 +1794,6 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       async resolveLine() {
         return undefined;
       },
-      // Another receptionist's channel of the same phone company, for a number that is its own (PANT-3521).
-      async channelOf(target: string) {
-        const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
-        const here = (await origin.runtime.choose(scope.id, 'channel'))?.adapterId;
-        if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== here) return undefined;
-        const resolved = await origin.runtime.resolver.get(row.slug, 'channel');
-        return resolved.ok ? (resolved.instance as object) : undefined;
-      },
       // The voice of the assistant this call is recorded with (PANT-3386).
       async tts(contact?: ContactRef) {
         const assistant = contact === undefined ? undefined : await wiring.callAssistant(contact);
@@ -1790,7 +1814,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         ...(await desk('Sinch')(scope)),
         // The Sinch account comes from the receptionist's numbers adapter: one key for both.
         async sinch() {
-          const resolved = await made.get(scope)?.runtime.resolver.get(scope.id, 'numbers');
+          const origin = made.get(scope);
+          const resolved = await origin?.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
           return resolved?.ok && resolved.adapterId === 'numbers.sinch'
             ? (resolved.instance as SinchNumbers)
             : undefined;
@@ -1836,13 +1861,29 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     // One resolver holds the role scopes and, beside them, one scope per role and assistant voice (PANT-3386):
     // a mixed role's call speaks in the voice of the assistant it picked, and a call in one voice never retires
     // the instance of a call in another. A voice scope uses its role's settings and secrets.
+    const routes = new Map<string, RoutedLine>();
     const resolver = createResolver({
       registry,
-      choose: (scopeId, capability) =>
-        isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability),
+      async choose(scopeId, capability) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability);
+        const source = await choose(line.account, capability);
+        if (source?.adapterId !== line.channel) return null;
+        return { ...source, settings: { ...(source.settings as object), numberE164: line.number } };
+      },
       drainBeforeReplace: (capability) => capability === 'memory',
-      scopeFor: (scopeId, adapter) =>
-        access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter),
+      async scopeFor(scopeId, adapter) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter);
+        // Only the channel's credentials follow the account. Storage, speech and screening belong to the destination.
+        const target = await access.scopeFor(line.target, adapter);
+        const source = await access.scopeFor(line.account, adapter);
+        const scope = { ...target, secrets: source.secrets };
+        made.set(scope, { home, runtime, line, ...(liveSide ? { live: liveSide } : {}) });
+        return scope;
+      },
       onSelect: (scopeId, capability, sessionId, adapterId) => {
         if (!isAssistantVoiceScope(scopeId)) access.onSelect(scopeId, capability, sessionId, adapterId);
       },
@@ -1881,6 +1922,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         await access.close();
       },
     };
+    routesByRuntime.set(runtime, routes);
     return runtime;
   };
 

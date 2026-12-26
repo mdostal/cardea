@@ -9,7 +9,6 @@ import {
   type LiveConversation,
   type MessageAfterForward,
   NEVER_SILENT_LINES,
-  type PhoneParty,
   type RoutedAdapterInstance,
 } from '../../../contracts/index.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
@@ -20,7 +19,7 @@ import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/ru
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
-import { calledE164, FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
+import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
 import type { Dialect, Verbs } from './dialect.js';
 import { adapterListening, hearsPhone, unheard } from './listening.js';
@@ -122,21 +121,8 @@ export function failed(call: Call) {
   for (const [key, expires] of marks) if (expires <= now) marks.delete(key);
   if (marks.size < 100) marks.set(call.id, now + 60000);
 }
-/**
- * Whose call it is, by the number that was called (PANT-3521): this line's own, another receptionist's, or nobody's.
- * A line the number book does not know answers the one number of its settings, as before.
- */
-export async function whoseCall(
-  desk: Desk,
-  line: string | undefined,
-): Promise<'own' | 'refused' | { slug: string; routeId?: string }> {
-  if (line === undefined) return 'refused';
-  const whose = (await desk.wiring.calledNumber?.(line).catch(() => 'unknown' as const)) ?? 'unknown';
-  if (typeof whose === 'object') return whose;
-  return whose === 'own' || line === desk.settings.numberE164 ? 'own' : 'refused';
-}
 /** The caller of a new call on `desk`, as the contact its conversation and its pick of assistant are kept for. */
-export async function callerOf(desk: Desk, from: string, callId: string, line: string): Promise<PhoneParty> {
+export async function callerOf(desk: Desk, from: string, callId: string): Promise<ContactRef> {
   const { wiring } = desk;
   const caller = phoneContact({
     salt: await wiring.contactSalt(),
@@ -145,7 +131,7 @@ export async function callerOf(desk: Desk, from: string, callId: string, line: s
     stirVerstat: undefined,
     callSid: callId,
   });
-  return { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId, line };
+  return { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId };
 }
 /** The voice of one new call on `desk`: its speech adapter when it has one that can speak a phone line. */
 export async function speechOf(desk: Desk, contact?: ContactRef): Promise<Speech> {
@@ -467,17 +453,8 @@ export function plivoChannel(
       current.timer = setTimeout(() => void current.finish(failedForward(current)), 60000);
       return streamXml(current, base, req.routeId, hook, verbs);
     }
-    if (current) return busy;
-    const line = calledE164(params.get('To'));
-    const whose = await whoseCall(self, line);
-    if (typeof whose === 'object') {
-      // The number moved to another receptionist: the carrier asks that one, whose route checks the request again.
-      if (route !== 'voice' || whose.routeId === undefined || whose.routeId === req.routeId) return busy;
-      const url = escapeXml(base + publicRoutePath('http', whose.routeId, 'voice'));
-      return xml(verbs ? verbs.redirect(url) : `<Redirect method="POST">${url}</Redirect>`);
-    }
-    if (whose === 'refused' || line === undefined) return refused;
-    if (full(self)) return busy;
+    if (current || full(self)) return busy;
+    if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
     // The operator's forwarding test of an old line, come back through it (s11-one-phone).
     if (wiring.forwardTestArrived !== undefined) {
@@ -519,7 +496,7 @@ export function plivoChannel(
       if (await desk.wiring.recordingAnnouncement?.()) return busy;
       // Who calls is known before the first word, so a role with several assistants greets and speaks
       // as the one picked for this caller (PANT-3386).
-      contact = await callerOf(desk, from, id, line);
+      contact = await callerOf(desk, from, id);
       greeting = await desk.wiring.openingLine('screen', contact);
     } catch {
       return busy;

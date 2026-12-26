@@ -19,12 +19,14 @@ import {
   speechServerReachable,
   unreachableSpeech,
 } from '../adapters/voice-runtime/livekit/speech-server.js';
+import { roleAudienceOf } from '../assistants/audience.js';
+import { readLineAssistant } from '../assistants/store.js';
 import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
 import { forwardTargetsFrom } from '../phone/forward-targets.js';
-import { lineAssistants } from '../phone/number-book.js';
+import { byRoute, importLines, lines, markBound, recordCall } from '../phone/lines.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
@@ -185,22 +187,48 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
   const password = (await secrets.get(SIP_PASSWORD))?.reveal();
   if (!username || !password) throw new Error(`Set up the SIP trunk credentials for ${slug} in the setup wizard.`);
   const channel = sipChannel(settings, username, password, slug);
-  const opened = await openReceptionistRuntime({
-    ...deps,
-    path: {
-      channelId: PHONE_SIP_ID,
-      audience: 'guests',
-      runtimeId,
-      runtimeAudioRecording: false,
-      // Who the called number asks for, else the line, read per call (PANT-3337, PANT-3521, D108).
-      assistant: (line) => lineAssistants(home, slug, line),
-    },
-    limits: firstNumberLimits,
-    extraSecrets: speechKey ? [speechKey, password] : [password],
-  });
+  await importLines(home);
+  const trunkLines = async () =>
+    (await lines(home)).filter(
+      (l) => l.account === slug && l.channel === PHONE_SIP_ID && settings.numbers.includes(l.number),
+    );
+  const openFor = (target: Slug, route?: string) =>
+    openReceptionistRuntime({
+      ...deps,
+      slug: target,
+      path: {
+        channelId: PHONE_SIP_ID,
+        audience: 'guests',
+        runtimeId,
+        runtimeAudioRecording: false,
+        assistant: async () => {
+          const line = route ? await byRoute(home, route) : undefined;
+          return line?.assistant
+            ? { defaultAssistant: line.assistant, allowed: JSON.parse(line.allowed) as string[] }
+            : readLineAssistant(home, target);
+        },
+      },
+      limits: firstNumberLimits,
+      extraSecrets: speechKey ? [speechKey, password] : [password],
+    });
+  const destinations = new Map<string, ReturnType<typeof openFor>>();
+  const opened = await openFor(slug);
+  for (const line of await trunkLines()) await markBound(home, line.route, true);
   let labels = new Map<string, string>();
   return {
     sip: {
+      async destination(number) {
+        const line = (await trunkLines()).find((l) => l.number === number);
+        if (!line?.target || (await roleAudienceOf(home, line.target)) === 'inside')
+          throw new Error('No public SIP destination');
+        const key = JSON.stringify([line.route, line.target]);
+        const pending = destinations.get(key) ?? openFor(line.target, line.route);
+        destinations.set(key, pending);
+        const current = await pending;
+        await recordCall(home, line.route);
+        labels = new Map((await current.screening()).forwardTargets.map(({ id, label }) => [id, label]));
+        return { salt: current.salt, host: current.host, targets: forwardTargetsFrom(() => current.screening()) };
+      },
       line: channel.line,
       bridge: channel.bridge,
       salt: opened.salt,
@@ -215,6 +243,8 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
     } satisfies NonNullable<VoiceReceptionist['sip']>,
     close: async () => {
       await channel.line.close();
+      for (const line of await trunkLines()) await markBound(home, line.route, false);
+      for (const pending of destinations.values()) await (await pending).close();
       await opened.close();
     },
   };

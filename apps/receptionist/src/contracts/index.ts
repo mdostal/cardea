@@ -6,7 +6,6 @@ export * from './calendar.js';
 export {
   type ChannelAdapterBase,
   type ConversationHost,
-  calledLine,
   type EndHow,
   type ExternalAuthor,
   type ForwardResult,
@@ -22,7 +21,6 @@ export {
   type MessageChannelAdapter,
   type MessageChannelParts,
   type MessageKindChannel,
-  type PhoneParty,
   type ResolvedTarget,
   type ThreadRef,
 } from './channel.js';
