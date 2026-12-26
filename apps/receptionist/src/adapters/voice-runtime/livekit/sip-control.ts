@@ -12,6 +12,8 @@ const TRANSPORT: Record<SipTransport, number> = { udp: 1, tcp: 2, tls: 3 };
 
 /** The SIP attribute livekit-sip puts the caller's number in. */
 const CALLER_NUMBER = 'sip.phoneNumber';
+/** The SIP attribute livekit-sip puts the called trunk number in. */
+const CALLED_NUMBER = 'sip.trunkPhoneNumber';
 /** The identity the dialled leg of a bridged forward joins under. */
 const FORWARD_LEG = 'forward';
 
@@ -55,7 +57,8 @@ export function livekitSipControl(httpUrl: string, apiKey: string, apiSecret: st
       );
       if (!found) return undefined;
       const number = found.attributes[CALLER_NUMBER];
-      return { identity: found.identity, ...(number ? { number } : {}) };
+      const called = found.attributes[CALLED_NUMBER];
+      return { identity: found.identity, ...(number ? { number } : {}), ...(called ? { called } : {}) };
     },
     async refer(room, identity, e164) {
       await sip.transferSipParticipant(room, identity, `tel:${e164}`);

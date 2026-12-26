@@ -32,6 +32,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { PhoneLines } from '../phone/lines.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
@@ -141,7 +142,7 @@ export interface PhoneNumberServices {
     slug: Slug,
     query: { country: string; areaCode?: string; contains?: string; limit: number },
   ): Promise<NumberOfferView[]>;
-  /** At most one purchase per receptionist: a number it has or the account owns is used, not bought. */
+  /** Never buys twice: a number it has or the account owns is used, not bought. */
   buy(
     home: HomePath,
     slug: Slug,
@@ -570,6 +571,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   existingNumbers?: ExistingNumberServices;
   /** Getting a number in the signed-in browser (PANT-3453); no operation calls it. */
   phoneLine?: PhoneLineServices;
+  /** Every number of the install, who answers it, and moving one (PANT-3521). */
+  phoneLines?: PhoneLines;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */

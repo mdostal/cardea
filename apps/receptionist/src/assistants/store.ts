@@ -46,7 +46,7 @@ export class AssistantsError extends Error {
   }
 }
 
-async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
+export async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   try {
     await migrate(store, REGISTRY_MIGRATIONS);
@@ -505,16 +505,32 @@ async function pickFromMix(
 
 /**
  * The assistant for one call of `role`. `requested` comes only from what brought the call, never from what is
- * said in it. Undefined when the role answers as it always has: its own derived name and character.
+ * said in it. Undefined when the role answers as it always has: its own derived name and character. `among`: the
+ * others that take turns with `requested` on the number that was called, when the role picks by weight.
  */
 export async function assistantForCall(
   home: HomePath,
   role: string,
   requested?: string,
   mix?: MixPick,
+  among: readonly string[] = [],
 ): Promise<CallAssistant | undefined> {
   const found = await readRole(home, role);
   if (found === undefined) return undefined;
+  const turns = Object.fromEntries(
+    Object.entries(found.pairing.mix?.weights ?? {}).filter(([slug]) => slug === requested || among.includes(slug)),
+  );
+  // The called number names several (PANT-3521): the role's mix picks among those only. Fewer than two left is no
+  // mix, and the number's default answers.
+  if (
+    mix !== undefined &&
+    found.pairing.mix !== undefined &&
+    requested !== undefined &&
+    Object.keys(turns).length > 1
+  ) {
+    found.pairing = { ...found.pairing, mix: { ...found.pairing.mix, weights: turns } };
+    requested = undefined;
+  }
   // Without a call to pick for (the carrier's first line, the speech voice, a meeting), a mixed role gives its
   // default: the same every time, never a second draw that could differ from the call's own pick.
   const { mix: _mix, ...unmixed } = found.pairing;

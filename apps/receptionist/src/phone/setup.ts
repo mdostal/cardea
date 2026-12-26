@@ -14,6 +14,7 @@ import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber } from './bind.js';
 import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
+import { bookNumber, findNumber } from './number-book.js';
 import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
@@ -100,9 +101,13 @@ interface NumbersSession {
   system: Awaited<ReturnType<typeof openSystemStore>>;
 }
 
-export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
-  /** Opens one receptionist's numbers adapter over `home`; throws a NumbersError naming the fix. */
-  async function withNumbers<T>(home: HomePath, slug: Slug, run: (session: NumbersSession) => Promise<T>): Promise<T> {
+/** Opens one receptionist's numbers adapter over `home`; throws a NumbersError naming the fix. */
+export function numbersOver(core: Pick<PhoneSetupCore, 'open'>) {
+  return async function withNumbers<T>(
+    home: HomePath,
+    slug: Slug,
+    run: (session: NumbersSession) => Promise<T>,
+  ): Promise<T> {
     const system = await openSystemStore(home);
     const runtime = core.open(home);
     try {
@@ -126,7 +131,38 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       await runtime.close();
       await system.close();
     }
-  }
+  };
+}
+
+/** Why `e164` cannot be given to `slug`: another receptionist answers it. One number reaches one receptionist. */
+export async function takenBy(home: HomePath, slug: string, e164: string): Promise<string | undefined> {
+  const number = await findNumber(home, e164);
+  return number?.state === 'in_use' && number.role !== slug ? number.role : undefined;
+}
+
+export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
+  const withNumbers = numbersOver(core);
+
+  /** Writes a number the receptionist now has in the install's number book too (PANT-3521). */
+  const keepInBook = async (home: HomePath, slug: Slug, number: OwnedNumber): Promise<void> => {
+    const runtime = core.open(home);
+    try {
+      const adapterId = (await runtime.choose(slug, 'numbers'))?.adapterId;
+      if (adapterId !== undefined) await bookNumber(home, { ...number, role: slug, adapterId });
+    } finally {
+      await runtime.close();
+    }
+  };
+
+  const refuseTaken = async (home: HomePath, slug: Slug, e164: string): Promise<void> => {
+    const other = await takenBy(home, slug, e164);
+    if (other !== undefined) {
+      throw new NumbersError(
+        'invalid',
+        `${other} answers that number; move it with cardea numbers move ${other} ${e164} ${slug}. Nothing was bought.`,
+      );
+    }
+  };
 
   const saveNumber = async (home: HomePath, slug: Slug, number: OwnedNumber, by: ChangeBy): Promise<void> => {
     await core.patchAdapter(
@@ -135,6 +171,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       by,
     );
     await core.patchAdapter(home, { slug, capability: 'channel', patch: { numberE164: number.e164 } }, by);
+    await keepInBook(home, slug, number);
   };
 
   return {
@@ -142,13 +179,11 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       return withNumbers(home, slug, ({ numbers }) => numbers.search(query));
     },
     async buy(home, slug, { e164, country }, by) {
+      await refuseTaken(home, slug, e164);
       const found = await withNumbers(home, slug, async ({ numbers, stored }) => {
         if (stored !== undefined) {
           if (stored.e164 !== e164) {
-            throw new NumbersError(
-              'invalid',
-              `${slug} already has a number; a second one is not bought. Change it with cardea settings adapter ${slug} numbers.`,
-            );
+            throw new NumbersError('invalid', `${slug} already has a number; a second one is not bought here.`);
           }
           return { number: stored, result: { e164, how: 'kept' } as NumberBought, save: false };
         }
@@ -253,6 +288,13 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
             lines: [`${slug} has no phone path to set up; run the setup wizard and answer yes to a phone number.`],
           };
         }
+        // A number that moved to another receptionist since is not taken back by finishing an old setup again.
+        const wanted = intent.number.choice === 'skip' ? undefined : intent.number.e164;
+        const other = wanted === undefined ? undefined : await takenBy(home, slug, wanted);
+        if (other !== undefined) {
+          const reason = `${other} answers that number now; choose another one.`;
+          return { state: 'pending', lines: [], reason };
+        }
         const numbers = await runtime.resolver.get(slug, 'numbers');
         const settings = ((await runtime.choose(slug, 'numbers'))?.settings ?? {}) as Record<string, unknown>;
         let retryIntent = intent;
@@ -275,14 +317,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
               retryIntent = { ...intent, number: { ...intent.number, e164, buy: 'named' } };
               await writePhoneSetup(store, { status: 'pending', intent: retryIntent });
             },
-            async saveNumber(number) {
-              await core.patchAdapter(
-                home,
-                { slug, capability: 'numbers', patch: { numberId: number.numberId, e164: number.e164 } },
-                by,
-              );
-              await core.patchAdapter(home, { slug, capability: 'channel', patch: { numberE164: number.e164 } }, by);
-            },
+            saveNumber: (number) => saveNumber(home, slug, number, by),
             async addExisting(e164, own) {
               try {
                 await addExistingNumber(store, { e164, own });

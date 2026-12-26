@@ -28,11 +28,12 @@ import { ttsLineSpeaker } from '../adapters/voice-runtime/gemini-live/tts-lines.
 import { chooseLiveVoice } from '../adapters/voice-runtime/gemini-live/voices.js';
 import type { LiveKitPhone } from '../adapters/voice-runtime/livekit/phone.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
-import { readLineAssistant } from '../assistants/store.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { LiveSide } from '../core/live-side.js';
 import {
+  type CallKey,
+  callKey,
   openReceptionistRuntime,
   type ReceptionistRuntime,
   type StoredSettingsAccess,
@@ -51,6 +52,7 @@ import { callOutput } from '../takeover/service.js';
 import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
+import { calledNumber, lineAssistants } from './number-book.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */
@@ -121,8 +123,8 @@ export type StoredPhoneWiring = Omit<PhoneTwilioWiring, 'runtime'> & {
 };
 
 /** The call a contact is, for the receptionist runtime: a mixed role picks for it (PANT-3386). */
-const callOf = (contact: ContactRef | undefined): { contactId: string } | undefined =>
-  contact === undefined ? undefined : { contactId: contact.contactId };
+const callOf = (contact: ContactRef | undefined): CallKey | undefined =>
+  contact === undefined ? undefined : callKey(contact);
 
 /** The receptionist's TTS voice for Live's fixed lines, when it has one that gives WAV. */
 async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>) {
@@ -243,8 +245,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       },
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
       speech: () => phoneSpeechAdapters({ slug, runtime }, channelId, speechRuntime.runtimeId),
-      // The assistant the line names, read per call (PANT-3337, D108); never anything the caller says.
-      assistant: () => readLineAssistant(home, slug),
+      // Who the called number asks for, else the line, read per call (PANT-3337, PANT-3521, D108); never anything
+      // the caller says.
+      assistant: (line) => lineAssistants(home, slug, line),
     },
     ...(recorder === undefined ? {} : { recorder }),
     limits: deps.limits ?? firstNumberLimits,
@@ -276,7 +279,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     host: receptionist.host,
     // The install desk may give a call on the install line to another receptionist (S13.20).
     deskAnswer: deskCallAnswer(home, slug),
-    callAssistant: (contact) => receptionist.assistantFor({ contactId: contact.contactId }),
+    callAssistant: (contact) => receptionist.assistantFor(callKey(contact)),
+    // A number that moved or was let go is not this receptionist's to answer (PANT-3521).
+    calledNumber: (e164) => calledNumber(home, slug, channelId, e164),
     // The operator's forwarding test of an old line came back to this number (s11-one-phone).
     forwardTestArrived: async (call) => {
       const file = await openReceptionistFile(home, slug);

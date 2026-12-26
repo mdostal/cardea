@@ -69,6 +69,8 @@ export interface CallFacts {
     companion?: readonly CompanionEvent[];
     research?: readonly PublicClaim[];
   };
+  /** The receptionist's own number the call came in on (PANT-3521); absent on every other channel. */
+  line?: string;
   /**
    * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
    * pick is closed when the call is recorded, so that person's next call is a new one.
@@ -225,6 +227,10 @@ export async function recordCall(
           use.saidAt ?? null,
         ]);
       }
+    }
+    // Column of migration 0070; null for a call on no number of the receptionist's.
+    if (facts.line !== undefined && /^\+[1-9]\d{6,14}$/.test(facts.line)) {
+      await tx.run('update calls set line = ? where id = ?', [facts.line, call.callId]);
     }
     // Columns of migration 0056; null for a call that wore no stored assistant.
     if (facts.assistant !== undefined) {

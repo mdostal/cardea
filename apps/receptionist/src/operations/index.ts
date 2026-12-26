@@ -108,6 +108,10 @@ import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation
 import {
   numbersBindOperation,
   numbersBuyOperation,
+  numbersLabelOperation,
+  numbersListOperation,
+  numbersMoveOperation,
+  numbersReleaseOperation,
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
@@ -234,6 +238,10 @@ export const ALL_OPERATIONS = [
   numbersSearchOperation,
   numbersBuyOperation,
   numbersBindOperation,
+  numbersListOperation,
+  numbersLabelOperation,
+  numbersMoveOperation,
+  numbersReleaseOperation,
   existingNumbersListOperation,
   existingNumbersAddOperation,
   existingNumbersVerifyOperation,

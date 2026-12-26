@@ -34,6 +34,7 @@ import {
   type LiveConversation,
   type MessageAfterForward,
   OPERATOR_ENDED,
+  type PhoneParty,
   type PublicHttpHandler,
   type PublicRequest,
   type PublicResponse,
@@ -43,6 +44,7 @@ import {
   type RuntimeEvent,
 } from '../../../contracts/index.js';
 import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
+import type { CalledNumber } from '../../../phone/number-book.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
@@ -78,6 +80,13 @@ export const PHONE_ROUTES = Object.freeze({
   dialResult: 'dial-result',
   relay: 'relay',
 } as const);
+
+/** Marks the address of a call the install desk gave to another receptionist; the carrier's signature covers it. */
+const BY_DESK = 'by=desk';
+
+/** A called number in international form, or `undefined` for anything else. */
+export const calledE164 = (value: string | null | undefined): string | undefined =>
+  value && /^\+?[1-9]\d{6,14}$/.test(value) ? `+${value.replace(/^\+/, '')}` : undefined;
 
 /** The key the operator presses to take a forwarded call. */
 export const ACCEPT_DIGIT = JOIN_KEY;
@@ -197,6 +206,12 @@ export interface PhoneCallDeps {
    * carrier says. Records it and resolves true only then; any other call is screened as usual.
    */
   forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
+  /**
+   * Whose call it is, by the number that was called (PANT-3521): a number that moved to another receptionist, or
+   * was let go, is not this one's to answer, whatever address the phone company still sends it to. Absent, or
+   * when it fails, every call that reaches this channel is its own.
+   */
+  calledNumber?(e164: string): Promise<CalledNumber>;
   /**
    * The install desk's answer for a new call on the install line (S13.20, D103): the route id of the
    * receptionist that answers it, or `undefined` when this receptionist answers it itself. It sees ids
@@ -496,6 +511,24 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (known?.phase === 'answered' && known.replay?.suffix === PHONE_ROUTES.voice) return xml(known.replay.body);
     if (known !== undefined) return xml(busyAndHangup());
 
+    // The number that was called says whose call it is. A call the install desk handed on carries its mark in the
+    // signed address: that decision stands, or the two would send the call back and forth.
+    const line = calledE164(formValue(auth.params, 'To'));
+    if (line !== undefined && deps.calledNumber !== undefined && req.query !== BY_DESK) {
+      const whose = await deps.calledNumber(line).catch((error) => {
+        warn(error, 'the called number could not be looked up; this receptionist answers it');
+        return 'unknown' as const;
+      });
+      if (typeof whose === 'object') {
+        return xml(
+          whose.routeId === undefined || whose.routeId === req.routeId
+            ? busyAndHangup()
+            : redirectTo(hookUrl(auth.base, whose.routeId, PHONE_ROUTES.voice)),
+        );
+      }
+      if (whose === 'gone' && line !== settings.numberE164) return xml(busyAndHangup());
+    }
+
     // The operator's forwarding test of an old line, come back through it (s11-one-phone).
     if (deps.forwardTestArrived !== undefined) {
       const test = await deps
@@ -516,7 +549,11 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     });
     // The id may be another contact's; the assurance stays what this call's own carrier says.
     const contactId = (await deps.resolveContact?.(caller.contactId)) ?? caller.contactId;
-    const contact: ContactRef = Object.freeze({ contactId, assurance: caller.assurance });
+    const contact: PhoneParty = Object.freeze({
+      contactId,
+      assurance: caller.assurance,
+      ...(line === undefined ? {} : { line }),
+    });
     // The install desk may give this call to another receptionist: the carrier is redirected to that
     // receptionist's own voice route, which checks the signature again and applies its own recording
     // notice, consent and cap. A repeated webhook gets the same answer from the desk's stored decision.
@@ -526,7 +563,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         return undefined;
       });
       if (routeId !== undefined && routeId !== req.routeId) {
-        return xml(redirectTo(hookUrl(auth.base, routeId, PHONE_ROUTES.voice)));
+        return xml(redirectTo(`${hookUrl(auth.base, routeId, PHONE_ROUTES.voice)}?${BY_DESK}`));
       }
     }
     // The announcement is said once, as the call is answered; the reopened relay after a failed

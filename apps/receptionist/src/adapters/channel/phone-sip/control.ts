@@ -29,6 +29,8 @@ export interface SipCaller {
   identity: string;
   /** The caller's number as the INVITE gave it; absent for a withheld number. Untrusted. */
   number?: string;
+  /** The number on the trunk that was called (PANT-3521). */
+  called?: string;
 }
 
 export type DialResult = 'answered' | 'not_answered';

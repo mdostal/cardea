@@ -19,12 +19,12 @@ import {
   speechServerReachable,
   unreachableSpeech,
 } from '../adapters/voice-runtime/livekit/speech-server.js';
-import { readLineAssistant } from '../assistants/store.js';
 import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
 import { forwardTargetsFrom } from '../phone/forward-targets.js';
+import { lineAssistants } from '../phone/number-book.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openReceptionistRuntime, type ReceptionistRuntimeDeps } from './receptionist-runtime.js';
@@ -192,8 +192,8 @@ async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string
       audience: 'guests',
       runtimeId,
       runtimeAudioRecording: false,
-      // The assistant the line names, read per call (PANT-3337, D108).
-      assistant: () => readLineAssistant(home, slug),
+      // Who the called number asks for, else the line, read per call (PANT-3337, PANT-3521, D108).
+      assistant: (line) => lineAssistants(home, slug, line),
     },
     limits: firstNumberLimits,
     extraSecrets: speechKey ? [speechKey, password] : [password],

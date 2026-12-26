@@ -119,8 +119,9 @@ import type {
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
+import { createPhoneLines, type PhoneLinesCore } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
-import { createPhoneSetup } from '../phone/setup.js';
+import { createPhoneSetup, type PhoneSetupCore } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
@@ -359,8 +360,11 @@ export function instanceServices(
     settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
-  const phone = createPhoneSetup({
+  const phoneCore: PhoneLinesCore & PhoneSetupCore = {
     open: mechanism.open,
+    registry: mechanism.registry,
+    setAdapter,
+    saveKeys: saveAdapterKeys,
     async patchAdapter(home, { slug, capability, patch }, by) {
       const chooser = createSettingsChooser(home);
       let current: Awaited<ReturnType<typeof chooser.choose>>;
@@ -384,7 +388,10 @@ export function instanceServices(
         await store.close();
       }
     },
-  });
+  };
+  const phone = createPhoneSetup(phoneCore);
+  // Every number of the install, and moving one between its receptionists (PANT-3521).
+  const phoneLines = createPhoneLines(phoneCore);
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
   const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
   // Cardea checking for, verifying and installing its own releases (PANT-3318).
@@ -432,13 +439,18 @@ export function instanceServices(
     },
     phoneNumbers: {
       search: (home, slug, query) => phone.search(home, slug, query),
-      buy: (home, slug, wanted, by) => phone.buy(home, slug, wanted, by),
+      async buy(home, slug, wanted, by) {
+        const { e164 } = await phone.line(home, slug);
+        if (e164 === undefined || e164 === wanted.e164) return phone.buy(home, slug, wanted, by);
+        return { e164: wanted.e164, ...(await phoneLines.add(home, slug, { ...wanted, buy: true }, by)) };
+      },
       bind: (home, slug) => phone.bind(home, slug),
     },
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
+    phoneLines,
     phoneLine: {
       choose: (home, request) => setup.settingsWizard(home, request),
       asked: (home, slug) => phone.asked(home, slug),
@@ -1749,6 +1761,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       ...wiring,
       async resolveLine() {
         return undefined;
+      },
+      // Another receptionist's channel of the same phone company, for a number that is its own (PANT-3521).
+      async channelOf(target: string) {
+        const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
+        const here = (await origin.runtime.choose(scope.id, 'channel'))?.adapterId;
+        if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== here) return undefined;
+        const resolved = await origin.runtime.resolver.get(row.slug, 'channel');
+        return resolved.ok ? (resolved.instance as object) : undefined;
       },
       // The voice of the assistant this call is recorded with (PANT-3386).
       async tts(contact?: ContactRef) {

@@ -19,7 +19,7 @@ import { MEET_HOSTED_ID } from '../adapters/channel/meet-hosted/settings.js';
 import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import { warmForCalls } from '../adapters/llm/latency.js';
 import { roleAudienceOf } from '../assistants/audience.js';
-import type { NumbersAdapter } from '../contracts/numbers.js';
+import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import type { StartHook, StartHookContext } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
 import { meetingsOf } from '../settings/schema.js';
@@ -30,10 +30,17 @@ import { ensureBinary } from '../tunnel/binary.js';
 import { cloudflaredProvider } from '../tunnel/cloudflared.js';
 import type { TunnelHandle, TunnelProvider } from '../tunnel/port.js';
 import { bindPhoneNumber } from './bind.js';
+import { bookNumber, markNumber, readBook } from './number-book.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
 /** The install setting that names how this install gets its public address. */
 export const TUNNEL_PROVIDER_KEY = 'tunnel.provider';
+
+/** The address each home's quick tunnel has now, while this process holds it open. */
+const tunnels = new Map<HomePath, string>();
+
+/** The quick tunnel's address, or undefined when this process runs none: the stored one is from an earlier start. */
+export const tunnelAddress = (home: HomePath): string | undefined => tunnels.get(home);
 
 export interface PhoneStartHookDeps {
   /** The quick-tunnel provider for a home, its pinned binary in place. Test seam; production downloads and checks it. */
@@ -71,6 +78,7 @@ async function reachedWithoutPhone(home: HomePath, slug: ReceptionistRow['slug']
 
 export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
   let tunnel: TunnelHandle | undefined;
+  let held: HomePath | undefined;
   let closing = new AbortController();
   return {
     name: 'phone',
@@ -135,20 +143,58 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
               );
               continue;
             }
-            const settings = ((await runtime.choose(row.slug, 'numbers'))?.settings ?? {}) as { numberId?: unknown };
+            const chosen = await runtime.choose(row.slug, 'numbers');
+            const { numberId, e164 } = (chosen?.settings ?? {}) as { numberId?: unknown; e164?: unknown };
+            // The number of an install from before the number book is written in it, and never taken from a
+            // receptionist it moved to since (PANT-3521).
+            if (chosen && typeof numberId === 'string' && typeof e164 === 'string') {
+              await bookNumber(
+                ctx.home,
+                { e164, numberId, role: row.slug, adapterId: chosen.adapterId },
+                { keep: true },
+              );
+            }
+            const book = await readBook(ctx.home);
+            const own = book.filter((one) => one.role === row.slug && one.state === 'in_use');
+            const known = book.some((one) => one.e164 === e164);
+            const wanted: Array<{ numberId: string; e164?: string }> = [...own];
+            // Settings that name only the carrier's id of a number still get their calls.
+            if (typeof numberId === 'string' && !known) wanted.push({ numberId });
             const numbers = await runtime.resolver.get(row.slug, 'numbers');
-            if (typeof settings.numberId !== 'string' || !numbers.ok) {
+            if (wanted.length === 0 || !numbers.ok) {
               log.warn(
                 { receptionist: row.slug },
                 `no phone number is set up, so no call can arrive; run ${phoneSetupCommand(row.slug)}`,
               );
               continue;
             }
-            await bindPhoneNumber(
-              { bindings, numbers: numbers.instance as NumbersAdapter },
-              { receptionistId: row.id, numberId: settings.numberId, publicBaseUrl },
-            );
-            log.info({ receptionist: row.slug }, 'the phone number is bound to the public address');
+            for (const number of wanted) {
+              const mark = async (problem?: string) => {
+                if (number.e164 === undefined) return;
+                await markNumber(ctx.home, number.e164, {
+                  waitingStart: false,
+                  ...(problem === undefined ? {} : { problem }),
+                });
+              };
+              try {
+                await bindPhoneNumber(
+                  { bindings, numbers: numbers.instance as NumbersAdapter },
+                  { receptionistId: row.id, numberId: number.numberId, publicBaseUrl },
+                );
+                await mark();
+                log.info({ receptionist: row.slug }, 'the phone number is bound to the public address');
+              } catch (error) {
+                await mark(
+                  error instanceof NumbersError
+                    ? error.message
+                    : 'The phone company did not take the address for calls.',
+                );
+                log.warn(
+                  { err: error, receptionist: row.slug },
+                  `the phone number could not be bound to the public address; run ${phoneSetupCommand(row.slug)}`,
+                );
+              }
+            }
           } catch (error) {
             log.warn(
               { err: error, receptionist: row.slug },
@@ -176,6 +222,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         }
         tunnel = handle;
         const adopt = async (address: string): Promise<void> => {
+          tunnels.set(ctx.home, address);
           await install.set(PUBLIC_BASE_URL_KEY, address);
           await bindAll(address);
         };
@@ -184,6 +231,8 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
           void adopt(address).catch((error) => log.warn({ err: error }, 'a new public address was not adopted'));
         });
         publicBaseUrl = handle.publicUrl;
+        tunnels.set(ctx.home, publicBaseUrl);
+        held = ctx.home;
         await install.set(PUBLIC_BASE_URL_KEY, publicBaseUrl);
       }
       if (publicBaseUrl === undefined || publicBaseUrl === '') {
@@ -198,6 +247,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       closing.abort();
       const running = tunnel;
       tunnel = undefined;
+      if (held !== undefined) tunnels.delete(held);
       await running?.stop();
     },
   };

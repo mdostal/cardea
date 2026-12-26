@@ -16,6 +16,17 @@ import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
 import type { InboundRoute, RecipientIdentity } from './recipient.js';
 
+/**
+ * The other party of a phone call, with the receptionist's own number they called (PANT-3521): it picks who answers
+ * and is kept with the call. It says nothing about the caller and gives them nothing.
+ */
+export interface PhoneParty extends ContactRef {
+  readonly line?: string;
+}
+
+/** The receptionist's number a contact called, on a phone call. */
+export const calledLine = (contact: ContactRef): string | undefined => (contact as PhoneParty).line;
+
 /** Starts one engine conversation for a channel session. */
 export interface ConversationHost {
   begin(init: {

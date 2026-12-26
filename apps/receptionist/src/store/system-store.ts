@@ -432,6 +432,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     recordReceptionistRemoved: ({ id, slug, counts, via }) =>
       store.transaction(async (tx) => {
         await tx.run('delete from route_bindings where receptionist_id = ?', [id]);
+        await tx.run('delete from phone_numbers where receptionist_id = ?', [id]);
         await tx.run('delete from receptionists where id = ?', [id]);
         await writeSystemAudit(tx, {
           kind: RECEPTIONIST_REMOVED,

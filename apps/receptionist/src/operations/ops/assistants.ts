@@ -62,6 +62,7 @@ import {
   writePairing,
 } from '../../assistants/store.js';
 import { CharacterVoiceSchema } from '../../character/format.js';
+import { NumbersError } from '../../contracts/numbers.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
@@ -69,6 +70,7 @@ import { parseSlug } from '../../store/slug.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { numberField, phoneLines } from './numbers.js';
 import { recordIdField } from './records.js';
 
 export const ROLES_ASSIGN = 'roles.assign';
@@ -617,29 +619,54 @@ const namedOutput = z.strictObject({
   assistant: z.string().nullable(),
 });
 
-const lineInput = z.strictObject({ slug: slugField, ...naming }).refine(oneOf, oneOfMessage);
+const lineInput = z
+  .strictObject({
+    slug: slugField,
+    ...naming,
+    /** One of its numbers (PANT-3521); absent names who answers those with no choice of their own. */
+    number: numberField.optional(),
+    /** Others that take turns with the assistant on this number, when the role picks by weight. */
+    others: z.array(assistantSlugField).max(ASSISTANT_CAPS.allowed).optional(),
+  })
+  .refine(oneOf, oneOfMessage)
+  .refine((input) => input.others === undefined || (input.number !== undefined && input.assistant !== undefined), {
+    message: 'others needs a number and an assistant',
+  });
+const lineOutput = namedOutput.extend({ number: z.string().nullable(), others: z.array(z.string()) });
 
-export const numbersAssistantOperation: Operation<typeof lineInput, typeof namedOutput> = {
+export const numbersAssistantOperation: Operation<typeof lineInput, typeof lineOutput> = {
   name: 'numbers.assistant',
   description:
-    "Name the assistant that answers calls on a receptionist's line (its number), or clear it so the role's default answers. Only an assistant the role allows can be named; the call checks it again, and nothing a caller says changes it.",
+    "Name the assistant that answers calls to a receptionist's numbers, or to one number, or clear it so the role's default answers. With a number, others may take turns with it when the role picks by weight. Only an assistant the role allows can be named; the call checks it again, and nothing a caller says changes it.",
   input: lineInput,
-  output: namedOutput,
+  output: lineOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, assistant }) =>
-      assistant === undefined
-        ? `Have calls on ${slug}'s line answered by its default assistant.`
-        : `Have calls on ${slug}'s line answered by assistant ${assistant}.`,
+    describe: ({ slug, assistant, number, others = [] }) => {
+      const line = number === undefined ? `${slug}'s line` : `${number} (${slug})`;
+      if (assistant === undefined) return `Have calls on ${line} answered by its default assistant.`;
+      const turns = others.length === 0 ? '' : `, taking turns with ${others.join(', ')}`;
+      return `Have calls on ${line} answered by assistant ${assistant}${turns}.`;
+    },
     scriptable: true,
   },
-  async handler(ctx, { slug, assistant }) {
-    await writeLineAssistant(ctx.home, slug, assistant ?? null).catch(refused);
-    return { receptionist: slug, assistant: assistant ?? null };
+  async handler(ctx, { slug, assistant, number, others = [] }) {
+    if (number === undefined) {
+      await writeLineAssistant(ctx.home, slug, assistant ?? null).catch(refused);
+    } else {
+      const who = assistant === undefined ? null : { assistant, others };
+      await phoneLines(ctx)
+        .answer(ctx.home, slug, number, who)
+        .catch((error: unknown) => {
+          if (error instanceof NumbersError) throw new OperationError(error.message);
+          refused(error);
+        });
+    }
+    return { receptionist: slug, number: number ?? null, assistant: assistant ?? null, others };
   },
 };
 

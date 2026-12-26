@@ -7,7 +7,6 @@
 // A forward nobody answers ends the call (the Plivo path takes a message instead; not yet here). The caller's
 // number is what the INVITE said: untrusted, so the contact is `claimed`, under the same derivation as every
 // other phone path, so a caller is the same contact on any of them.
-import type { ContactRef } from '@cardea/conversation';
 import type {
   CallOutcome,
   ConversationHost,
@@ -15,6 +14,7 @@ import type {
   ForwardResult,
   ForwardTargetResolver,
   LiveConversation,
+  PhoneParty,
 } from '../../../contracts/index.js';
 import { deriveContactId } from '../../../contracts/index.js';
 import { handoffFor } from '../../voice-runtime/carrier-speech/session.js';
@@ -129,9 +129,11 @@ export function createSipLine(opts: SipLineOptions): SipLine {
     if (!live) return;
     const { control, wiring, runtime } = live;
     const caller = await control.caller(room);
-    const contact: ContactRef = Object.freeze({
+    const line = opts.trunk.numbers.find((number) => number === caller?.called);
+    const contact: PhoneParty = Object.freeze({
       contactId: deriveContactId(wiring.salt, 'phone', caller?.number ?? `anonymous:${room}`),
       assurance: 'claimed',
+      ...(line === undefined ? {} : { line }),
     });
     const conversation = await wiring.host.begin({ channelSessionRef: room, contact });
     conversations.set(room, conversation);
