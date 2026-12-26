@@ -154,6 +154,36 @@ A Flayr bible whose `voice.source` is `clone` speaks with a Flayr voice clone, w
 
 Run `cardea character refresh <slug>` to review changes. API and MCP callers can request `character.refresh` with a slug. A person runs `cardea approve <id>` to see the changes and decide. The terminal reads the character again on confirmation and refuses to apply if the reviewed content changed. Remote clients can read the imported name and source under `untrusted` through `character.show`.
 
+## Starter gallery (PANT-3535)
+
+An operator with no character yet starts from the gallery. `cardea character starters [--folder <path>]` (operation `character.starters`, on the CLI, API and MCP) reads three adapters and changes nothing:
+
+- **Flayr**: the linked account's characters, when one is linked.
+- **A folder of your own** (`--folder`): the folder itself when it holds a `character.yaml`, or up to 50 subfolders that pass `character validate`. Each folder's `sheet.licence.holder` is shown as its credit.
+- **The starter catalogue** (adapter `character.catalogue`): the index that ships with Cardea, `apps/receptionist/src/character/starters/catalogue.yaml`. The sources and licences behind it are in [research/starter-gallery.md](research/starter-gallery.md).
+
+Each entry gives its picture, name, address, licence and credit, and the command that takes it. An entry offered only on the maker's own page has no command. Names and credits are outside text, so API and MCP clients get them under `untrusted`.
+
+The index is YAML (or JSON) with `format_version: 1`, a `title` and up to 200 `entries`. It holds text and addresses only, and nothing an entry names is copied into the repository. Each entry has:
+
+| Field | Meaning |
+|---|---|
+| `id` | Lowercase letters, digits and `-`, unique in the index |
+| `name`, `kind` | The character's name; `2d` or `3d` |
+| `address` | The maker's own page for it (public https) |
+| `picture` | Optional: a picture on the maker's site, shown in the gallery |
+| `licence` | `name`, `url` (the licence page on the source's site), `read_on` (the date it was read), and `commercial`, `modify`, `redistribute`, `credit_required` as true or false |
+| `credit` | The credit line the maker asks for |
+| `download` | Optional: the `picture` (PNG, JPEG or WebP) and an optional `model` (`format` `vrm` or `glb`, `url`, `bytes`, `sha256`) Cardea downloads when the character is taken |
+| `seller` | Optional, for a paid item: who sells it (`name`) and its `price` |
+| `referral` | Optional: the address through a referral programme |
+
+An entry whose licence is missing, or does not answer all four questions, is left out and named in `skipped`, as is any other malformed entry or a repeated id.
+
+`cardea character import --catalogue <id> [<slug>]` takes an entry that has a `download`. Before anything is downloaded, the confirmation shows where it comes from, a summary of what the licence allows, the licence page and the credit. Cardea downloads the picture and the model from the maker's address (public https only, no redirects followed). The model must match the listed size and SHA-256 and pass the glTF header check. Cardea writes the result in this format and imports it into the library. The credit and the licence name and page are kept in the character's `source.json`, and `character show` and `character list` return them. If the same character is already in the library without a credit, the credit is added to it.
+
+Prices and paid items say who sells them. Cardea takes no payment and has no paid step (D8, D66). A referral address follows PANT-3528: it is shown only with the disclosure sentence, and `cardea settings install set sign_up.referrals off` shows the plain address instead. Whether an entry has a referral never changes its place in the list. The bundled catalogue has no referral addresses.
+
 ## Conversation states and placements (PANT-2672)
 
 The operator stream carries `character.state` with `data.state` for each live session. Caller speech or interruption gives listening, a received turn gives thinking, and a reply or agent audio gives speaking. Silence returns to idle. Forwarding or a completed booking gives pleased, a refusal or no-fit gives sorry, and asking again gives confused. The last state is goodbye before the session closes. Only typed signals count. Transcripts never select a state.
