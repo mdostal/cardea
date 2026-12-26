@@ -11,6 +11,7 @@ import {
   settingsShowOperation,
   settingsWizardOperation,
 } from '../../operations/ops/settings.js';
+import { rulesLearnOperation } from '../../operations/ops/your-rules.js';
 
 export function registerCommands(program: Command): void {
   const settings = program.command('settings').description('Show and change the settings of a receptionist.');
@@ -52,6 +53,20 @@ export function registerCommands(program: Command): void {
     .command('rules')
     .description('Show and change what a receptionist may answer callers, and what it must never say.');
   registerOperationCommand(rules, settingsRulesShowOperation, { name: 'show', arguments: [slug] });
+  // PANT-3530: suggest rules from a file and recent calls, each with its sentence; nothing applies without a yes.
+  registerOperationCommand(rules, rulesLearnOperation, {
+    name: 'learn',
+    arguments: [slug],
+    options: [
+      { flags: '--file <path>', field: 'text', read: 'text', description: 'notes or a transcript, as a UTF-8 file' },
+      {
+        flags: '--calls <n>',
+        field: 'calls',
+        description: 'also read this many recent calls: their Circleback notes and your own lines',
+        parse: (value) => Number(value),
+      },
+    ],
+  });
   registerOperationCommand(rules, settingsRulesSetOperation, {
     name: 'set',
     arguments: [slug, { name: 'block', field: 'block', description: 'the rule block: answers or accounts' }],

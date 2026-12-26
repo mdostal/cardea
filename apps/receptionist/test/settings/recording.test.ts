@@ -287,6 +287,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('push', 'delivery.ts'),
       join('push', 'service.ts'),
       READER,
+      // Learn from my calls takes the caller-list form and the urgent-sign cap, to check a suggestion (PANT-3530).
+      join('rules-learn', 'suggest.ts'),
       // The call screen's spend reads only the limits of `screen.spend_cents` (s24-points, PANT-3510).
       join('screen', 'spend.ts'),
       // Who always or never gets through, and what is urgent when, from `house_rules` (PANT-3530).
