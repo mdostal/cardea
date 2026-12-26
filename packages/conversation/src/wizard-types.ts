@@ -38,6 +38,10 @@ export interface GuideStep {
   text: string;
   /** The direct page: sign up, add credit or a payment method, the page that shows the key. */
   url?: string;
+  /** Set on the step that makes the account: the provider's name in the app's table of sign-up links. */
+  signUp?: string;
+  /** Shown next to the page when the link may earn the app's makers something (a referral link). */
+  disclosure?: string | undefined;
 }
 
 /** Which value goes in which box, and what it looks like. `field` is a field name of the adapter's steps. */

@@ -216,6 +216,7 @@ import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
+import { loadSignUpChoice } from './sign-up-choice.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { chromeWarnings } from './start-warnings.js';
 import { receptionistStatus } from './status.js';
@@ -636,6 +637,8 @@ export function routedAdapters(registry: Registry): RoutedAdapter[] {
 export async function startService(opts: StartServiceOptions): Promise<StartedService> {
   const { home } = opts;
   if (!isInitialised(home)) throw new Error(notInitialised(home));
+  // The setup guides the browser shows link to the install's own sign-up pages, if it chose any (PANT-3528).
+  await loadSignUpChoice(home);
   const env = opts.env ?? process.env;
   const requested = opts.config ?? resolveListenConfig(env);
   const logger = opts.logger ?? createLogger();

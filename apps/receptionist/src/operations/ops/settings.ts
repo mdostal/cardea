@@ -370,7 +370,7 @@ const installSetOutput = z.strictObject({ setting: z.string(), changed: z.boolea
 export const settingsInstallSetOperation: Operation<typeof installSetInput, typeof installSetOutput> = {
   name: 'settings.install.set',
   description:
-    'Set an install-level setting. knowledge_levels takes the complete JSON array of levels and terminal approval. public_base_url must be an https URL with no credentials, query or fragment.',
+    'Set an install-level setting. knowledge_levels takes the complete JSON array of levels and terminal approval. public_base_url must be an https URL with no credentials, query or fragment. sign_up.referrals is on or off; sign_up.links is a JSON object from provider to the install\'s own sign-up page.',
   input: installSetInput,
   output: installSetOutput,
   surfaces: { cli: true, api: true, mcp: true },
