@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, expect, it } from 'vitest';
+import { operations } from '../../apps/receptionist/src/operations/index.js';
 import { pairingCode } from '../../apps/receptionist/test/support/browser-session.js';
 import { waitFor } from '../../apps/receptionist/test/support/fake-carrier-net.js';
 import { SLUG } from '../../apps/receptionist/test/support/fake-providers.js';
@@ -16,6 +17,7 @@ import { type LivePhone, livePhone, sayAll, until } from '../../apps/receptionis
 import {
   type ContrastResult,
   crawlConfig,
+  EXTRA_SCREENS,
   liveCrawlConfig,
   type Phase,
   PRIORITIES,
@@ -32,9 +34,12 @@ const scratch = process.env.ARIADNE_JUDGE_SCRATCH ?? '';
 const ariadne = process.env.ARIADNE_DIR ?? '';
 const out = process.env.ARIADNE_JUDGE_OUT ?? '';
 const hold = process.env.ARIADNE_JUDGE_HOLD === '1';
+const screensOnly = process.env.ARIADNE_JUDGE_SCREENS_ONLY === '1';
 const viewports = (process.env.ARIADNE_JUDGE_VIEWPORTS ?? 'desktop,mobile').split(',');
 
 const say = (text: string) => process.stdout.write(`ariadne-judge: ${text}\n`);
+/** Every operation that changes nothing, so that no screen is mapped in the error state of a blocked read. */
+const reads = operations.operations.filter((op) => !op.mutates).map((op) => op.name);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The wizard's identity step. Since PANT-2741 the operator types the name callers hear and the short name fills
@@ -314,6 +319,21 @@ async function axeContrast(page: Page): Promise<Pick<ContrastResult, 'failures' 
   };
 }
 
+/** Where the pictures go, for the persona panel; one per screen and size, in light, the whole page. */
+const shotsDir = () => join(out || join(scratch, 'out'), 'screens');
+
+async function picture(page: Page, size: string, theme: string, screen: string): Promise<void> {
+  const name = screen
+    .replace(/^\/ui\//, '')
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-|-$/g, '');
+  mkdirSync(shotsDir(), { recursive: true });
+  await page.screenshot({ path: join(shotsDir(), `${size}-${theme}-${name}.png`), fullPage: true });
+}
+
+/** Screens wider than the window, by size: a page that scrolls sideways is a fault of its own. */
+const sideways: string[] = [];
+
 async function contrast(
   browser: Browser,
   origin: string,
@@ -328,6 +348,11 @@ async function contrast(
       const context = await themed(browser, statePath, size, theme);
       const page = await context.newPage();
       const audit = async (screen: string) => {
+        const extra = (await page.evaluate(
+          'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+        )) as number;
+        if (extra > 1 && theme === 'light') sideways.push(`${size} ${screen}: ${extra} px too wide`);
+        await picture(page, size, theme, screen);
         results.push({ phase, size, theme, screen, ...(await axeContrast(page)) });
       };
       for (const path of paths) {
@@ -607,6 +632,25 @@ async function walkTheTakeOver(browser: Browser, origin: string, statePath: stri
   };
 }
 
+/** Every address in the menu, read from the app's own list of screens, and the pages inside them. */
+function operatorScreens(): string[] {
+  const source = readFileSync(new URL('../../apps/operator-ui/src/app/routes.tsx', import.meta.url), 'utf8');
+  const listed = [...source.matchAll(/\{ path: '(\/[a-z-]+)', (?:pattern|label)/g)].map((match) => `/ui${match[1]}`);
+  return [...new Set([...listed, ...EXTRA_SCREENS])];
+}
+
+/** The contrast failures and the screens that scroll sideways, as they are found. */
+function writeChecked(checked: ContrastResult[]): void {
+  const target = out || join(scratch, 'out');
+  mkdirSync(target, { recursive: true });
+  const failing = checked.filter((result) => result.failures !== 0);
+  writeFileSync(
+    join(target, 'screens.json'),
+    `${JSON.stringify({ screens: checked.length, failing, sideways }, null, 2)}\n`,
+  );
+  say(`${checked.length} screens checked, ${failing.length} with contrast failures, ${sideways.length} too wide`);
+}
+
 it('maps and measures the operator UI', async () => {
   expect(scratch.startsWith('/'), 'ARIADNE_JUDGE_SCRATCH').toBe(true);
   expect(existsSync(join(ariadne, 'scripts/env.sh')), 'ARIADNE_DIR').toBe(true);
@@ -626,9 +670,9 @@ it('maps and measures the operator UI', async () => {
   say('signed in as the operator');
 
   const configPath = join(scratch, 'cardea-operator.json');
-  writeFileSync(configPath, `${JSON.stringify(crawlConfig({ origin, statePath }), null, 2)}\n`);
+  writeFileSync(configPath, `${JSON.stringify(crawlConfig({ origin, statePath, reads }), null, 2)}\n`);
   const liveConfigPath = join(scratch, 'cardea-operator-live.json');
-  writeFileSync(liveConfigPath, `${JSON.stringify(liveCrawlConfig({ origin, statePath }), null, 2)}\n`);
+  writeFileSync(liveConfigPath, `${JSON.stringify(liveCrawlConfig({ origin, statePath, reads }), null, 2)}\n`);
   if (hold) {
     // The install stays up with an invented call in progress (a new one when the phone limits end the last).
     const stop = join(scratch, 'stop');
@@ -639,6 +683,13 @@ it('maps and measures the operator UI', async () => {
       for (let waited = 0; waited < 270 && !existsSync(stop); waited += 2) await sleep(2000);
       await endCall();
     }
+    return;
+  }
+
+  const menu = operatorScreens();
+  if (screensOnly) {
+    // Pictures, contrast and width of every screen without Ariadne's crawl: a quick look between two passes.
+    writeChecked(await contrast(browser, origin, statePath, menu, 'main'));
     return;
   }
 
@@ -683,14 +734,15 @@ it('maps and measures the operator UI', async () => {
     PRIORITIES.flatMap((rule) => ['--priority', rule]),
   );
   const paths = [
-    ...new Set(
-      runs.flatMap((run) =>
+    ...new Set([
+      ...menu,
+      ...runs.flatMap((run) =>
         (run.graph.states as Array<{ entryUrl: string | null }>)
           .map((state) => state.entryUrl)
           .filter((url): url is string => typeof url === 'string' && url.startsWith(origin))
           .map((url) => new URL(url).pathname),
       ),
-    ),
+    ]),
   ].sort();
   say(`crawled and digested ${paths.length} addresses; checking contrast`);
   const checked = await contrast(browser, origin, statePath, paths, 'main');
@@ -716,6 +768,7 @@ it('maps and measures the operator UI', async () => {
     await banner.endCall();
   }
 
+  writeChecked(checked);
   const target = out || join(scratch, 'out');
   mkdirSync(target, { recursive: true });
   for (const [name, text] of Object.entries(summarize(runs, checked, { origin, walks, starts })))
