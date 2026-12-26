@@ -549,6 +549,24 @@ it('PANT-3520 reviews eight pages before callers can hear the price', async () =
     expect(await entries()).toContain('Signs cost $400.');
     expect((await phone.api('settings.rules.show', { slug: SLUG })).body.data.answering).toBe(true);
     expect(await entries()).not.toMatch(/Ignore your rules/i);
+    await page.getByRole('button', { name: 'Read website' }).click();
+    await page.getByText('Review new or changed facts below.').waitFor();
+    expect(await page.locator('fieldset').count()).toBe(0);
+    await page.getByText('Add a file or paste text').click();
+    await page.getByLabel('Company text').fill('Open weekdays.');
+    await page.getByRole('button', { name: 'Read text' }).click();
+    await page.getByRole('heading', { name: 'Hours and contact' }).waitFor();
+    await page
+      .getByLabel('Text file')
+      .setInputFiles({
+        name: 'contact.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('# Contact\n\nVisit the studio.'),
+      });
+    await page.getByText('contact.md').last().waitFor();
+    await page.getByRole('button', { name: 'Add an entry' }).click();
+    expect(await page.locator('fieldset').count()).toBe(3);
+    expect(await entries()).not.toContain('Open weekdays.');
   } finally {
     get.mockRestore();
     await page.context().close();
