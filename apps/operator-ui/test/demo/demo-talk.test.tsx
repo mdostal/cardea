@@ -8,6 +8,7 @@ import { createDemoClient, createDemoPerson } from '../../src/demo/client';
 import { TALK_BY_TYPING, VOICE_OFF } from '../../src/screens/Talk';
 import { CallCard } from '../../src/talk/CallCard';
 import { knowsNothingLine } from '../../src/talk/knows';
+import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 
 it('talks by typing on a call card in the demo, the replies under the name', async () => {
@@ -15,6 +16,7 @@ it('talks by typing on a call card in the demo, the replies under the name', asy
   const client = createDemoClient();
   renderScreen(<CallCard slug="front-desk" name="Nora" />, {
     services: {
+      ...fakeServices(),
       setupPath: '/setup',
       session: createMemorySession('demo'),
       client,
