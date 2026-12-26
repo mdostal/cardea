@@ -41,13 +41,10 @@ describe('UI.88 service worker', () => {
     // No runtime caching strategy, no cache of its own beyond the precache.
     expect(worker).not.toMatch(/NetworkFirst|CacheFirst|StaleWhileRevalidate|NetworkOnly|CacheOnly|ExpirationPlugin/);
     expect(worker).not.toMatch(/caches\.open/);
-    // A new version waits for every old window to close: no claim, and skipWaiting only on request.
-    expect(worker).not.toMatch(/clientsClaim/);
-    expect(worker.match(/skipWaiting\(\)/g)).toHaveLength(1);
-    expect(worker).toMatch(/"SKIP_WAITING"===\w+\.data\.type&&self\.skipWaiting\(\)/);
-
-    // The one imported script shows a push and handles a notification click, and nothing else.
-    expect([...worker.matchAll(/importScripts\(("[^"]*")\)/g)].map((match) => match[1])).toEqual(['"notify-sw.js"']);
+    // Activate without waiting for a message or the last window to close.
+    expect(worker).toContain('self.skipWaiting()');
+    expect(worker).not.toContain('SKIP_WAITING');
+    expect(worker).toContain('importScripts("notify-sw.js","update-sw.js")');
     const notify = readFileSync(join(dist, 'notify-sw.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     expect(notify.match(/addEventListener\('(\w+)'/g)).toEqual([
       "addEventListener('push'",

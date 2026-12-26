@@ -7,7 +7,7 @@ import { registerServiceWorker } from '../../src/app/service-worker';
 function browser() {
   const register = vi.fn(async () => ({}) as ServiceWorkerRegistration);
   const listeners: Array<() => void> = [];
-  const nav = { serviceWorker: { register } } as unknown as Navigator;
+  const nav = { serviceWorker: { register, addEventListener: vi.fn() } } as unknown as Navigator;
   const win = {
     addEventListener: (_type: string, listener: () => void) => listeners.push(listener),
   } as unknown as Window;
