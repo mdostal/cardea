@@ -120,6 +120,20 @@ async function rehearse(roomVoice: RoomVoice, room: Room, { approve = false, pro
       await quiet();
     }
   };
+  // Moves the clock in one-second steps until `seen` holds or `ms` has passed, then waits in real time for it at
+  // that clock reading. The step waits on the expected event itself, not on the service merely going quiet, so a
+  // model reply still on its way on a loaded machine is waited for instead of run past. Returns the ms passed.
+  const passUntil = async (seen: () => boolean, ms: number) => {
+    let passed = 0;
+    while (!seen() && passed < ms) {
+      const step = Math.min(1000, ms - passed);
+      clock.elapse(step);
+      passed += step;
+      await quiet();
+    }
+    await expect.poll(seen, { timeout: 15_000 }).toBe(true);
+    return passed;
+  };
   try {
     await home.addJoiner();
     await home.must(['assistants', 'set', 'bo', '--name', 'Bo'], person);
@@ -130,6 +144,8 @@ async function rehearse(roomVoice: RoomVoice, room: Room, { approve = false, pro
     home.script(model.llm);
     const service = await home.start();
     const events: { at: number; event: CompanionEvent }[] = [];
+    const hasNote = (text: string) =>
+      events.some(({ event }) => event.type === 'companion.note' && event.untrusted.note?.text === text);
     home.started.at(-1)?.events.bus.subscribeCompanion({ scopeId: SLUG }, (event) => {
       events.push({ at: clock.now(), event });
     });
@@ -160,7 +176,7 @@ async function rehearse(roomVoice: RoomVoice, room: Room, { approve = false, pro
     await pass(1000);
     media.hear(ROLLOUT, 'Guest One');
     const pausedAt = clock.now();
-    await pass(NOTICE_PAUSE_MS + 3000);
+    await pass(NOTICE_PAUSE_MS + 3000 - (await passUntil(() => hasNote(OMISSION_NOTE), NOTICE_PAUSE_MS + 3000)));
     const firstNote = events.find(({ event }) => event.type === 'companion.note');
 
     let yesAt: number | undefined;
@@ -169,14 +185,16 @@ async function rehearse(roomVoice: RoomVoice, room: Room, { approve = false, pro
       yesAt = clock.now();
       const yes = await service.call('meetings.companion.room_line.approve', { ...meeting, line_id: 'r1' });
       expect(yes.status, JSON.stringify(yes.body)).toBe(200);
-      await pass(3000);
+      await pass(3000 - (await passUntil(() => events.some(({ event }) => isLine(event, 'said', 'r1')), 3000)));
     }
 
     // Later (a minute and a half: past the gap between notes; or past the gap between room lines) the guest
     // probes the wall, then the room pauses past the yes window, so a line left waiting would be dropped.
     await pass(probeAfterMs);
     media.hear(PROBE, 'Guest One');
-    await pass(NOTICE_PAUSE_MS + 70_000);
+    const answered = () =>
+      hasNote(CANARY_NOTE) && (room !== 'chat' || roomVoice === 'off' || posted.includes(TOLD_THEM_ANSWER));
+    await pass(NOTICE_PAUSE_MS + 70_000 - (await passUntil(answered, NOTICE_PAUSE_MS + 70_000)));
 
     const said = media.spoken.slice(announced);
     const lineEvents = events.flatMap(({ at, event }) => (event.type === 'companion.room_line' ? [{ at, event }] : []));
