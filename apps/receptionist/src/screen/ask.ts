@@ -10,8 +10,8 @@
 // of lines and entries the step was given, and an answer that names none of them becomes "I could not find that in
 // the call".
 //
-// Before the answer is handed on it is registered with the call's wall (`InsideOutput.register`), so the outside step
-// can never carry it into the room. Nothing here can speak, post to the meeting chat or reach a guest channel: the
+// Before the question and the answer are handed on they are registered with the call's wall
+// (`InsideOutput.register`), so the outside step can never carry them into the room. Nothing here can speak, post to the meeting chat or reach a guest channel: the
 // step's only outputs are its hooks, which go to the operator's stream. There is no "say this".
 import type { ContentPart } from '@cardea/conversation';
 import {
@@ -89,7 +89,7 @@ export interface AskConfig {
   may(): boolean;
   /** What one model call cost (the screen's spend). */
   charge(usage: LlmResponse<unknown>['usage']): void;
-  /** The call's wall: every answer is registered with it before it is handed on. */
+  /** The call's wall: every question and answer is registered with it before it is handed on. */
   wall: InsideOutput;
   onAsk(ask: { askId: string; question: string }): void;
   onAnswer(answer: KeptAnswer): void;
@@ -276,6 +276,8 @@ export function createAskStep(cfg: AskConfig): AskStep {
       const answered = new Promise<KeptAnswer>((resolve) => {
         settleAnswer = resolve;
       });
+      // The operator's question is inside text like an own note: to the wall before it is published (S24.61).
+      cfg.wall.register(question);
       hook(() => cfg.onAsk({ askId, question }));
       running = answer(askId, question)
         .catch(() => hand({ askId, state: 'failed', text: FAILED_TEXT, lines: [], entries: [] }))

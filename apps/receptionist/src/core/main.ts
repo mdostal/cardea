@@ -54,6 +54,7 @@ import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phon
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import { readFace } from '../assistants/store.js';
+import { homepageReader } from '../booking/brief.js';
 import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
@@ -107,6 +108,7 @@ import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
+import type { publicGet } from '../net/public-get.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import { operations } from '../operations/index.js';
 import type {
@@ -132,6 +134,7 @@ import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
+import type { ScreenRoom } from '../screen/room.js';
 import { saveAdapterKeys } from '../settings/adapter-keys.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { saveInstallModel } from '../settings/install-model.js';
@@ -264,6 +267,8 @@ export interface StartServiceOptions {
   pushFetch?: typeof fetch;
   /** Test seam: how keys typed in the browser are checked with their provider (PANT-3412). */
   keyCheckFetch?: typeof fetch;
+  /** Test seam: how the default lookup reads a homepage (s24-research), in place of the network: the fake fetcher. */
+  lookupGet?: typeof publicGet;
   /** Test seam: the Talk page's voice legs, as if each named receptionist's local voice ran (PANT-3415). */
   talkVoice?: TalkVoiceSeam;
   /** Test seam: the listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
@@ -293,6 +298,8 @@ export interface StartedService {
   readonly listeners: Listeners;
   /** The process's conversation event bus and live journal; the event stream follows them. */
   readonly events: { readonly bus: ConversationEventBus; readonly journal: LiveJournal };
+  /** The call screen's room on that bus (s24-rehearsal drives its steps with stand-in models). */
+  readonly screen: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
   /** Every ready receptionist's connected text channels as they stand now. */
   channels(): { slug: string; channels: ConnectedChannelView[] }[];
   close(): Promise<void>;
@@ -696,6 +703,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // The push service starts further down; a call only asks for a handover once it is running.
   let pushing: PushService | undefined;
   let noteDelivery: NoteDelivery | undefined;
+  // The call screen's default lookup reads homepages through the network, or the fake fetcher a test hands in.
+  const lookupCompany = opts.lookupGet === undefined ? undefined : homepageReader(opts.lookupGet);
   const live = createLiveSide({
     bus,
     journal,
@@ -883,7 +892,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     desk: deskService(mechanism, liveLinkedin),
     ...live.services,
     // The call screen's lookups (s24-research) through the receptionist's chosen adapter, on the shared home.
-    lookup: (_home, slug) => lookupOf(openedHome().resolver, slug),
+    lookup: (_home, slug) => lookupOf(openedHome().resolver, slug, lookupCompany),
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
     meetingFallback: fallback,
@@ -1364,6 +1373,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     warnings,
     listeners,
     events: { bus, journal },
+    screen: live.screenRoom,
     channels: () => connected?.views() ?? [],
     // Streams end first so no client holds a listener open, then hooks, newest first, then the listeners, then what the public side held open. A second call waits for the first.
     close() {
