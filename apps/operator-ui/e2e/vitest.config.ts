@@ -27,6 +27,7 @@ export default defineConfig({
       'e2e/gmail-connect.e2e.ts',
       'e2e/google-calendar-connect.e2e.ts',
       'e2e/talk-voice.e2e.ts',
+      'e2e/customize.e2e.ts',
       'e2e/live-face.e2e.ts',
       'e2e/live-face-interrupt.e2e.ts',
     ],

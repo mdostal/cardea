@@ -85,6 +85,24 @@ export function providerOf(stored: string, providers: readonly VoiceProvider[]):
 /** The words of one voice's description, lower case. */
 export const wordsOf = (note: string | null): string[] => note?.toLowerCase().match(/[\p{L}][\p{L}-]{2,}/gu) ?? [];
 
+/** Everyday words somebody may type, and the ones providers use for the same thing. */
+const ALSO: Record<string, readonly string[]> = {
+  young: ['youth'],
+  calm: ['soft', 'smooth', 'gentle', 'even', 'relaxed', 'sooth'],
+  friendly: ['warm', 'easy-going'],
+  happy: ['cheer', 'upbeat', 'bright'],
+  deep: ['gravel', 'low'],
+  professional: ['clear', 'informative', 'mature'],
+};
+
+/** Whether a voice answers a search: by its name, by its description, or by another word for the same. */
+export function matches(voice: { name: string; note: string | null }, wanted: string): boolean {
+  if (!wanted) return true;
+  const note = (voice.note ?? '').toLowerCase();
+  if (voice.name.toLowerCase().includes(wanted) || note.includes(wanted)) return true;
+  return (ALSO[wanted] ?? []).some((word) => wordsOf(note).some((said) => said.startsWith(word)));
+}
+
 const DULL = new Set(['and', 'the', 'with', 'for', 'voice', 'from', 'that', 'this', 'who', 'very', 'has', 'sounds']);
 
 /** The words to filter by: the ones the provider uses most, at most `most`, only when they tell voices apart. */

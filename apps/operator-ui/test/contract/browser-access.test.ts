@@ -42,10 +42,18 @@ describe('what a signed-in browser may call', () => {
   });
 
   it('imports from Flayr into the library and only asks for a refresh (s20-flayr-pick-import)', () => {
-    // The import runs after its confirmation; the server refuses any source but Flayr and any receptionist.
+    // The import runs after its confirmation; the server refuses it onto a receptionist, and more than one
+    // source. A folder on Cardea's machine is allowed from the Customize page and always asks (PANT-3532).
     expect(BROWSER_OPERATIONS['character.import']).toBe('run');
     expect(browserRefusal({ name: 'character.import' } as never, { flayr: 'two' })).toBeUndefined();
-    for (const input of [{ path: 'characters/desk' }, { flayr: 'two', slug: SLUG }, { default: true }])
+    for (const input of [{ default: true }, { folder: '/srv/characters/desk' }])
+      expect(browserRefusal({ name: 'character.import' } as never, input)).toBeUndefined();
+    for (const input of [
+      { path: 'characters/desk' },
+      { flayr: 'two', slug: SLUG },
+      { folder: '/srv/characters/desk', slug: SLUG },
+      { default: true, flayr: 'two' },
+    ])
       expect(browserRefusal({ name: 'character.import' } as never, input)).toBeDefined();
     // A refresh stores a pending approval.
     expect(BROWSER_OPERATIONS['character.refresh']).toBe('request');

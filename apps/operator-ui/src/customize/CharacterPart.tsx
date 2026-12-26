@@ -9,6 +9,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { useAsk } from '../meetings/useAsk';
 import { FlayrAccount } from '../screens/FlayrAccount';
 import { FlayrStill } from '../screens/FlayrCharacters';
 
@@ -75,6 +76,12 @@ export function Initial({ name }: { name: string }) {
 const messageOf = (error: unknown) =>
   error instanceof OperationError ? error.message : 'That did not work. Try again.';
 
+const BRING_IN = {
+  title: 'Bring this character in?',
+  detail: 'It joins the characters on this install. No caller sees it until you save.',
+  action: 'Bring it in',
+} as const;
+
 type Open = 'flayr' | 'folder' | null;
 
 export function CharacterPart({
@@ -92,6 +99,7 @@ export function CharacterPart({
   reload(): Promise<void>;
 }) {
   const { client } = useServices();
+  const { ask, sheet } = useAsk();
   const base = useId();
   const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -124,12 +132,12 @@ export function CharacterPart({
     setBusy(key);
     setProblem(null);
     try {
-      const result = await client.call('character.import', input);
+      const result = await client.call('character.import', input, { confirm: ask(BRING_IN) });
       if (result.kind === 'pending_approval') return setAsked(result.approval.id);
       await reload();
       onChoose(result.data.id);
     } catch (error) {
-      setProblem(messageOf(error));
+      if (!(error instanceof OperationError && error.code === 'confirm_declined')) setProblem(messageOf(error));
     } finally {
       setBusy(null);
     }
@@ -155,7 +163,12 @@ export function CharacterPart({
   );
   const way = (key: Exclude<Open, null>, title: string, about: string, picture: ReactNode, onOpen: () => void) => (
     <li key={key} data-chosen={open === key ? 'yes' : undefined}>
-      <button type="button" aria-expanded={open === key} onClick={() => (open === key ? setOpen(null) : onOpen())}>
+      <button
+        type="button"
+        className="custom-way"
+        aria-expanded={open === key}
+        onClick={() => (open === key ? setOpen(null) : onOpen())}
+      >
         <span className="portrait">{picture}</span>
         <strong>{title}</strong>
         <span className="small muted">{about}</span>
@@ -187,7 +200,12 @@ export function CharacterPart({
         )}
         {library && !library.some((one) => one.adapter === 'default') ? (
           <li>
-            <button type="button" disabled={busy !== null} onClick={() => void bring('default', { default: true })}>
+            <button
+              type="button"
+              className="custom-way"
+              disabled={busy !== null}
+              onClick={() => void bring('default', { default: true })}
+            >
               <span className="portrait">
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="portrait-sign">
                   <path d="M6 21V8a6 6 0 0 1 12 0v13M3 21h18M14.5 13.5v1.5" />
@@ -218,6 +236,7 @@ export function CharacterPart({
           () => setOpen('folder'),
         )}
       </ul>
+      {sheet}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {open === 'flayr' ? (
         <div className="custom-open">
@@ -239,6 +258,7 @@ export function CharacterPart({
                   <li key={one.id}>
                     <button
                       type="button"
+                      className="custom-way"
                       disabled={busy !== null}
                       onClick={() => void bring(one.id, { flayr: one.id })}
                     >

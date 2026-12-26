@@ -3555,6 +3555,15 @@ h1 + .btn,
   margin-top: 0;
 }
 
+.custom-filter {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.custom-all {
+  justify-self: start;
+}
+
 .custom-filter .field {
   width: 100%;
   max-width: 28rem;
@@ -3573,7 +3582,7 @@ h1 + .btn,
 }
 
 .custom-voices {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-2);
 }
 
@@ -3781,7 +3790,7 @@ h1 + .btn,
 }
 
 .custom-characters {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
 }
 
 .custom-characters li {
@@ -3939,11 +3948,12 @@ h1 + .btn,
 }
 
 .next-steps li.customize-it {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .customize-it > .customize-parts {
-  flex: 1 1 100%;
+  grid-column: 1 / -1;
   list-style: none;
 }
 

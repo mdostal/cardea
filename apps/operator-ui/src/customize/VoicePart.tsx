@@ -7,13 +7,16 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
-import { CAPS, costLine, type Draft, filterWords, wordsOf } from './draft';
+import { CAPS, costLine, type Draft, filterWords, matches, wordsOf } from './draft';
 import { PlayButton } from './PlayButton';
 import type { Sampler } from './sampler';
 
 export type Voice = OperationOutput<'character.voices'>['voices'][number];
 /** What `character.sample` and `assistants.set` take for a voice. */
 const VOICE_ID = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/;
+
+/** How many voices of a long list are there at first. */
+const FIRST = 12;
 
 /** The voices each provider lists, read once per provider. */
 export function useVoices(slug: string, provider: string | undefined) {
@@ -69,16 +72,17 @@ export function VoicePart({
 }) {
   const [search, setSearch] = useState('');
   const [typed, setTyped] = useState('');
+  const [all, setAll] = useState(false);
   const base = useId();
   const words = useMemo(() => filterWords(voices ?? []), [voices]);
   const wanted = search.trim().toLowerCase();
-  const shown = (voices ?? []).filter(
-    (voice) =>
-      !wanted || voice.name.toLowerCase().includes(wanted) || (voice.note ?? '').toLowerCase().includes(wanted),
-  );
   // What is chosen counts for this provider only when the draft is with it.
   const here = provider !== undefined && draft.provider === provider.id;
   const chosen = here ? draft.voice : '';
+  const found = (voices ?? []).filter((voice) => matches(voice, wanted));
+  // A long list starts short; a search, or asking for it, shows the rest. The chosen voice is always there.
+  const short = !all && !wanted && found.length > FIRST + 3;
+  const shown = short ? found.filter((voice, i) => i < FIRST || voice.name === chosen) : found;
   const unlisted = chosen !== '' && voices !== undefined && !voices.some((voice) => voice.name === chosen);
   const cost = provider ? costLine(provider, line) : undefined;
 
@@ -188,7 +192,7 @@ export function VoicePart({
             ) : null}
           </div>
           <p className="sr-only" role="status">
-            {shown.length} of {voices.length} voices
+            {found.length} of {voices.length} voices
           </p>
           {shown.length === 0 ? (
             <p>
@@ -224,6 +228,11 @@ export function VoicePart({
               </li>
             ))}
           </ul>
+          {short ? (
+            <Button variant="secondary" className="custom-all" onClick={() => setAll(true)}>
+              Show all {found.length} voices
+            </Button>
+          ) : null}
         </>
       ) : null}
       {sampler.problem ? <StatusLine tone="bad">{sampler.problem}</StatusLine> : null}

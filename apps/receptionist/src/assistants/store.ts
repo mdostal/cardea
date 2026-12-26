@@ -413,7 +413,11 @@ export async function writePairing(
     const mix =
       next.mix === undefined
         ? null
-        : JSON.stringify({ weights: next.mix.weights, keep_per_contact: next.mix.keepPerContact });
+        : JSON.stringify({
+            weights: next.mix.weights,
+            keep_per_contact: next.mix.keepPerContact,
+            ...(next.mix.turn === undefined ? {} : { turn: next.mix.turn }),
+          });
     await store.run(
       `insert into role_assistants
          (receptionist_id, audience, default_assistant, allowed_json, pick, mix_json, updated_at)

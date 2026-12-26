@@ -11,6 +11,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
+import { useAsk } from '../meetings/useAsk';
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof OperationError ? error.message : fallback);
 
@@ -26,6 +27,7 @@ function outside(untrusted: Record<string, UntrustedValue>, path: string, value:
 /** The linked account's characters with their stills; picking one imports it into the library. */
 export function AddFromFlayr() {
   const { client } = useServices();
+  const { ask, sheet } = useAsk();
   const [open, setOpen] = useState(false);
   const [characters, setCharacters] = useState<{ id: string; name: UntrustedValue }[]>();
   const [busy, setBusy] = useState<string>();
@@ -58,10 +60,21 @@ export function AddFromFlayr() {
     setProblem(undefined);
     setImported(undefined);
     try {
-      const result = await client.call('character.import', { flayr: id });
+      const result = await client.call(
+        'character.import',
+        { flayr: id },
+        {
+          confirm: ask({
+            title: 'Import this character?',
+            detail: 'It joins the characters on this install. No assistant wears it yet.',
+            action: 'Import it',
+          }),
+        },
+      );
       if (result.kind === 'done') setImported(outside(result.untrusted, 'name', result.data.name));
     } catch (error) {
-      setProblem(messageOf(error, 'Could not import the character. Try again.'));
+      if (!(error instanceof OperationError && error.code === 'confirm_declined'))
+        setProblem(messageOf(error, 'Could not import the character. Try again.'));
     } finally {
       setBusy(undefined);
     }
@@ -89,6 +102,7 @@ export function AddFromFlayr() {
           </li>
         ))}
       </ul>
+      {sheet}
       {problem && <p role="alert">{problem}</p>}
       {imported && (
         <p role="status">
