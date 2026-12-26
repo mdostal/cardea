@@ -1405,7 +1405,7 @@ export interface Operations {
   };
   'knowledge.publish': {
     input: {
-      review: { targets: string[]; facts: { title: string; body: string; topic: string }[]; answering: boolean };
+      review: { targets: string[]; facts: { title: string; text: string; topic: string }[]; answering: boolean };
     };
     output: { added: number };
   };

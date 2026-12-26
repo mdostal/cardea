@@ -59,7 +59,7 @@ const publish = z.strictObject({
   review: z.strictObject({
     targets: z.array(slugField).min(1).max(40),
     facts: z
-      .array(z.strictObject({ title: words(120), body: words(600), topic: z.enum(DRAFT_TOPICS) }))
+      .array(z.strictObject({ title: words(120), text: words(600), topic: z.enum(DRAFT_TOPICS) }))
       .min(1)
       .max(800),
     answering: z.boolean(),
@@ -67,7 +67,7 @@ const publish = z.strictObject({
 });
 const result = z.strictObject({ added: z.number() });
 const details = ({ review }: z.infer<typeof publish>) =>
-  review.facts.map(({ title, body }, i) => `${i + 1}. ${JSON.stringify(title)} — ${JSON.stringify(body)}`);
+  review.facts.map(({ title, text: body }, i) => `${i + 1}. ${JSON.stringify(title)} — ${JSON.stringify(body)}`);
 export const publishOperation: Operation<typeof publish, typeof result> = {
   name: 'knowledge.publish',
   description:
@@ -104,7 +104,7 @@ export const publishOperation: Operation<typeof publish, typeof result> = {
     for (const slug of targets) {
       await withKnowledge(ctx, slug, async (knowledge) => {
         const taken = new Set((await knowledge.listEntries()).map((entry) => entry.id));
-        for (const { title, body, topic } of review.facts) {
+        for (const { title, text: body, topic } of review.facts) {
           const id =
             'site-' +
             createHash('sha256')

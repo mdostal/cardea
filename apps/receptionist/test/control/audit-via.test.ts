@@ -1437,7 +1437,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'knowledge.publish': {
     input: {
-      review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', body: 'Weekdays.' }], answering: false },
+      review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
     },
     output: { added: 1 },
   },

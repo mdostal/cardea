@@ -143,7 +143,7 @@ function Review({ slug }: { slug: string }) {
     setBusy(true);
     try {
       const res = await client.call('knowledge.publish', {
-        review: { targets, answering, facts: kept.map(({ title, body, topic }) => ({ title, body, topic })) },
+        review: { targets, answering, facts: kept.map(({ title, body, topic }) => ({ title, text: body, topic })) },
       });
       if (res.kind === 'pending_approval') setPending(res.approval.id);
     } catch (error) {

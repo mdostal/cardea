@@ -74,7 +74,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
   'knowledge.publish': {
-    review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', body: 'Weekdays.' }], answering: false },
+    review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
   },
   'knowledge.approve': { slug: 'studio', draft: '0123456789abcdef', except: [], answering: false },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },

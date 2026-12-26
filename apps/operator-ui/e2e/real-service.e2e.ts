@@ -518,7 +518,8 @@ it('PANT-3520 reviews eight pages before callers can hear the price', async () =
       contentType: 'text/html',
     };
   });
-  const page = await signIn(DESKTOP);
+  expect((await phone.h.run(['settings', 'set', SLUG, 'type', 'full'], { confirm: true })).err).toBe('');
+  const page = await signIn({ viewport: DESKTOP });
   try {
     await openScreen(page, 'Knowledge');
     await page.getByLabel('Web address').fill('https://studio.example/');
@@ -532,11 +533,21 @@ it('PANT-3520 reviews eight pages before callers can hear the price', async () =
     await price.getByRole('checkbox').check();
     await page.getByLabel('Switch on answering', { exact: false }).check();
     await page.getByRole('button', { name: 'Review 1 for approval' }).click();
+    await page
+      .getByRole('list', { name: 'What changes' })
+      .getByText(/Signs cost/)
+      .waitFor();
     const entries = async () => JSON.stringify((await phone.api('knowledge.public', { slug: SLUG })).body);
     expect(await entries()).not.toContain('$400');
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
-    await page.getByText('Approved. The kept facts are public.').waitFor();
+    await page
+      .getByText('Approved. The kept facts are public.')
+      .waitFor({ timeout: 15000 })
+      .catch(async () => {
+        throw Error(await page.locator('main').innerText());
+      });
     expect(await entries()).toContain('Signs cost $400.');
+    expect((await phone.api('settings.rules.show', { slug: SLUG })).body.data.answering).toBe(true);
     expect(await entries()).not.toMatch(/Ignore your rules/i);
   } finally {
     get.mockRestore();

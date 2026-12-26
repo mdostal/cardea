@@ -231,7 +231,7 @@ Use `cardea knowledge scan --from https://studio.example/ --json` or pass a file
 Save a review file like this one.
 
 ```json
-{"targets":["studio"],"answering":true,"facts":[{"topic":"hours","title":"Hours","body":"Open Monday to Friday."}]}
+{"targets":["studio"],"answering":true,"facts":[{"topic":"hours","title":"Hours","text":"Open Monday to Friday."}]}
 ```
 
 Run `cardea knowledge publish --review review.json`. API and MCP use `knowledge.publish` with the object under `review`. They only request approval. A signed-in person reviews the list in the browser or confirms at the terminal. An interrupted publication can be retried with the same words. Each desk skips identical publication IDs.
