@@ -9,10 +9,10 @@ PANT-3394. A new install has no receptionist yet. Its first page, `/ui/start`, o
 ## Try it
 
 ```bash
-cardea setup browser          # prepares the home, starts Cardea, prints the address and a code
+cardea setup browser          # prepares the home, starts Cardea, prints the address to open
 ```
 
-Open the address, sign in and choose **Type it instead**. The first step on the page is a model and its key (`cardea setup model` does the same at a terminal). The chat asks about the assistants first (name and manner), then what they do, then who may do which. Everything in the plan can be typed over by hand, also while the chat answers. **Just set it up** fills every open place with a default and marks it as a guess; it needs no model.
+Open the address and choose **Type it instead**. The first step on the page is a model and its key (`cardea setup model` does the same at a terminal). The chat asks about the assistants first (name and manner), then what they do, then who may do which. Everything in the plan can be typed over by hand, also while the chat answers. **Just set it up** fills every open place with a default and marks it as a guess; it needs no model.
 
 **Create** makes what is in the plan and shows each part as made, waiting or not made. A short test talk with the new assistant is on the same page.
 

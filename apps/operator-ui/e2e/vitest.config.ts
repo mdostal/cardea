@@ -21,6 +21,7 @@ export default defineConfig({
     root: here('..'),
     include: [
       'e2e/real-service.e2e.ts',
+      'e2e/open-here.e2e.ts',
       'e2e/pwa-install.e2e.ts',
       'e2e/phone-path.e2e.ts',
       'e2e/adapter-key.e2e.ts',

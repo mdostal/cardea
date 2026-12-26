@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryLocation } from 'wouter/memory-location';
@@ -47,6 +47,36 @@ function renderSignedOut(storage: BrowserStorage, fetch: typeof globalThis.fetch
   render(<App services={services} location={location.hook} fetch={fetch} />);
   return { session, location };
 }
+
+describe('on the computer Cardea runs on (PANT-3561)', () => {
+  function open(fetch: typeof globalThis.fetch) {
+    const { local, storage } = storages();
+    const session = createBrowserSession(storage);
+    const location = memoryLocation({ path: '/live', record: true });
+    render(<App services={fakeServices({ session })} location={location.hook} fetch={fetch} thisComputer />);
+    return { local, session };
+  }
+
+  it('opens without a code, and after signing out waits for the button', async () => {
+    const fetch = fakeFetch();
+    const { local, session } = open(fetch);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live'));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ this_computer: true });
+    expect(local.items.has(STORAGE_KEY)).toBe(true);
+
+    act(() => session.clear());
+    const button = await screen.findByRole('button', { name: 'Open Cardea' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await userEvent.setup().click(button);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live'));
+  });
+
+  it('shows the code screen when the server asks for a code', async () => {
+    open(vi.fn(async () => Response.json({ code_needed: true })));
+    expect(await screen.findByLabelText('Pairing code')).toBeTruthy();
+  });
+});
 
 describe('UI.34 sign in', () => {
   it('code in body, token in the chosen storage, nothing in the address', async () => {

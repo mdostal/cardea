@@ -144,10 +144,7 @@ export function TalkSetup() {
       {talk.needs_model ? (
         <section className="card" aria-labelledby="talk-model-title">
           <h2 id="talk-model-title">{MODEL_TITLE}</h2>
-          <p>
-            Pick a model and paste its key. You make the key on that company's own site. With a Google key you can talk
-            by voice right away.
-          </p>
+          <p>Pick a model and paste its key. With a Google key you can talk by voice right away.</p>
           <ModelKeyForm onReady={() => void start()} />
         </section>
       ) : reading ? (

@@ -22,6 +22,7 @@ import { recommendedAdapter } from '../adapters/stack.js';
 import type { HomePath } from '../home/resolve.js';
 import { openSystemStore } from '../store/system-store.js';
 import { ADAPTER_FIELD_DEFAULTS } from '../wizard/adapter-defaults.js';
+import { keyFieldsOf } from '../wizard/secret-fields.js';
 import { hasRegistry } from './store.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -145,7 +146,8 @@ export interface ModelChoice {
   title: string;
   recommended: boolean;
   fields: { name: string; label: string; usual?: string }[];
-  keys: { name: string; label: string; required: boolean }[];
+  /** `link`: the provider's page where the key is made. */
+  keys: { name: string; label: string; required: boolean; link?: string }[];
 }
 
 /** The providers in the order they are offered, the recommended one first (`cardea setup model`, the browser). */
@@ -163,9 +165,12 @@ export function modelChoices(registry: Registry): ModelChoice[] {
           const usual = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
           return { name: field.name, label: field.label, ...(usual === undefined ? {} : { usual: String(usual) }) };
         }),
-      keys: fields
-        .filter((field) => field.kind === 'secret')
-        .map((field) => ({ name: field.name, label: field.label, required: field.required === true })),
+      keys: keyFieldsOf(adapter).map(({ name, label, required, link }) => ({
+        name,
+        label,
+        required,
+        ...(link === undefined ? {} : { link }),
+      })),
     };
   });
 }

@@ -185,7 +185,8 @@ export interface ModelProvider {
   title: string;
   recommended: boolean;
   fields: { name: string; label: string; usual?: string }[];
-  keys: { name: string; label: string; required: boolean }[];
+  /** `link`: the provider's page where the key is made. */
+  keys: { name: string; label: string; required: boolean; link?: string }[];
 }
 
 export interface ModelGiven {

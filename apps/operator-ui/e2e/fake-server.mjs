@@ -229,7 +229,9 @@ export async function startFakeServer(options = {}) {
       for await (const chunk of request) body += chunk;
       let code = '';
       try {
-        code = JSON.parse(body).code;
+        const sent = JSON.parse(body);
+        if (sent.this_computer === true) return json(response, 200, { code_needed: true });
+        code = sent.code;
       } catch {}
       if (code !== FAKE_CODE)
         return json(response, 401, { error: { code: 'unauthorized', message: 'That code did not work.' } });

@@ -105,7 +105,7 @@ interface ErrorBody {
 }
 
 const MESSAGES: Record<string, string> = {
-  unauthorized: 'Signed out. Sign in again with a pairing code from the terminal.',
+  unauthorized: 'Signed out. Sign in again.',
   forbidden: 'This session is not allowed to do that.',
   confirm_declined: 'Not confirmed; nothing changed.',
   network: 'The operator listener did not answer.',

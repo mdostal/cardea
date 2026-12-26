@@ -14,7 +14,7 @@ import type { FastifyInstance } from 'fastify';
 export const UI_PREFIX = '/ui/';
 
 /** The routes of the shell; each needs no bearer token. */
-export const UI_SHELL_ROUTES = ['/ui', '/ui/', '/ui/*'] as const;
+export const UI_SHELL_ROUTES = ['/', '/ui', '/ui/', '/ui/*'] as const;
 
 export const UI_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; " +
@@ -89,6 +89,8 @@ export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = 
       return payload;
     });
     if (built) await scope.register(fastifyStatic, { root, serve: false, dotfiles: 'deny', index: false });
+    // The bare address is what a person types.
+    scope.get('/', async (_request, reply) => reply.redirect(UI_PREFIX));
     scope.get('/ui', async (_request, reply) => reply.redirect(UI_PREFIX));
     for (const url of ['/ui/', '/ui/*']) {
       scope.get(url, async (request, reply) => {

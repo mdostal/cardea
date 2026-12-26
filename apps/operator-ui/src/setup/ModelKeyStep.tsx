@@ -17,7 +17,7 @@ export function ModelKeyStep({ model, busy, onCheck }: ModelKeyStepProps) {
     <section className="card" aria-labelledby="model-step-title">
       <h2 id="model-step-title">{MODEL_TITLE}</h2>
       {model.problem ? <StatusLine tone="bad">{model.problem}</StatusLine> : null}
-      <p>Pick a model and paste its key. You make the key on that company's own site.</p>
+      <p>Pick a model and paste its key.</p>
       <ModelKeyForm onReady={onCheck} />
       <details>
         <summary className="small">Do it at a terminal instead</summary>
