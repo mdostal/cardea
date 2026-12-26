@@ -31,9 +31,8 @@ cardea character voices studio --provider google        # character.voices
 cardea character sample studio Puck --provider google --style "Slow and warm"
 cardea assistants starters                              # assistants.starters
 cardea assistants set ada --name Ada --voice-provider google --voice Puck
-cardea talk-session start studio --try name=Ada --try voice=Puck --try voice_provider=google
 cardea roles assign studio --audience outside --default ada --allow bo \
   --pick mix --weight ada=1 --weight bo=1 --keep no --turn week
 ```
 
-The API and MCP have the same operations.
+The API and MCP have the same operations. `talk.start` takes the assistant to try in `trying`; a talk lives in the running service, so the command line form needs `cardea mcp` or the API.

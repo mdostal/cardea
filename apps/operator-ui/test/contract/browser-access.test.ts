@@ -46,12 +46,12 @@ describe('what a signed-in browser may call', () => {
     // source. A folder on Cardea's machine is allowed from the Customize page and always asks (PANT-3532).
     expect(BROWSER_OPERATIONS['character.import']).toBe('run');
     expect(browserRefusal({ name: 'character.import' } as never, { flayr: 'two' })).toBeUndefined();
-    for (const input of [{ default: true }, { folder: '/srv/characters/desk' }])
+    for (const input of [{ default: true }, { folder: 'characters/desk' }])
       expect(browserRefusal({ name: 'character.import' } as never, input)).toBeUndefined();
     for (const input of [
       { path: 'characters/desk' },
       { flayr: 'two', slug: SLUG },
-      { folder: '/srv/characters/desk', slug: SLUG },
+      { folder: 'characters/desk', slug: SLUG },
       { default: true, flayr: 'two' },
     ])
       expect(browserRefusal({ name: 'character.import' } as never, input)).toBeDefined();

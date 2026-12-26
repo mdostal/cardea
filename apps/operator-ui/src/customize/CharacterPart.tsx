@@ -292,7 +292,7 @@ export function CharacterPart({
                 autoComplete="off"
                 spellCheck={false}
                 maxLength={1024}
-                placeholder="/home/you/characters/robin"
+                placeholder="The full path of the folder"
                 value={folder}
                 onChange={(event) => setFolder(event.target.value)}
               />

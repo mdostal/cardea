@@ -119,10 +119,10 @@ describe('turns by the week', () => {
 describe('what the browser may ask', () => {
   it('imports into the library from one source, and never onto a receptionist', () => {
     const refused = (input: object) => browserRefusal({ name: 'character.import' } as never, input);
-    expect(refused({ folder: '/srv/robin' })).toBeUndefined();
+    expect(refused({ folder: 'characters/robin' })).toBeUndefined();
     expect(refused({ default: true })).toBeUndefined();
-    expect(refused({ folder: '/srv/robin', slug: SLUG })).toMatch(/library only/);
-    expect(refused({ folder: '/srv/robin', flayr: 'one' })).toMatch(/library only/);
+    expect(refused({ folder: 'characters/robin', slug: SLUG })).toMatch(/library only/);
+    expect(refused({ folder: 'characters/robin', flayr: 'one' })).toMatch(/library only/);
   });
 
   it('lists every speech adapter of this build, and tries an unsaved assistant without storing it', async () => {

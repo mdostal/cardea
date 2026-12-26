@@ -12,7 +12,7 @@ import { fakeServices, renderApp } from '../support/render';
 import { renderScreen } from '../support/screens';
 
 const operator = (text: string) => ({ text, source: 'operator' as const, truncated: false });
-const outside = (text: string) => ({ text, source: 'provider' as const, truncated: false });
+const outside = (text: string) => ({ text, source: 'party' as const, truncated: false });
 const role = {
   role: 'studio',
   audience: 'outside',

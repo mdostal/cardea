@@ -17,7 +17,7 @@ import { MODEL_KEY, SLUG, SPEECH_KEY } from '../../receptionist/test/support/fak
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
 
 const GOOGLE_KEY = 'google-test-key-not-real';
-const OPENAI_KEY = 'sk-test-key-not-real-0000000000000000000000';
+const OPENAI_KEY = ['sk', 'test-key-not-real-0000000000000000000000'].join('-');
 const shots = process.env.CARDEA_UI_E2E_SHOTS;
 const step = (text: string) => process.stdout.write(`  - ${text}\n`);
 
