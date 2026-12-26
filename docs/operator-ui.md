@@ -106,8 +106,11 @@ icons. `vite-plugin-pwa` generates `sw.js`, which precaches the built shell (HTM
 icons, manifest) and nothing else: it has no runtime caching rule, so an `/api/` request always goes
 to the network. The operator listener also sends `Cache-Control: no-store` for every `/api/` response,
 including errors. The worker serves
-`index.html` for navigations outside `/api/`. A new version is downloaded in the background and takes
-over the next time the app is opened. The bundle registers it (`src/app/service-worker.ts`, as the CSP
+`index.html` for navigations outside `/api/`. On update (PANT-3554), the new worker activates immediately.
+Each window decides independently on controller change. First control leaves the page alone.
+An untouched page reloads, while any interaction protects the page until the user chooses to reload.
+For migration, the worker navigates older windows that cannot handle updates themselves.
+The browser test covers multiple windows and keeps the original address on migration. The bundle registers it (`src/app/service-worker.ts`, as the CSP
 forbids inline script) as `/ui/sw.js` with scope `/ui/`, named from the app's base rather than the
 page's address, so a page opened at a deep link such as `/ui/settings/setup` registers the same worker.
 The listener answers such a page's relative requests for the manifest and icons
