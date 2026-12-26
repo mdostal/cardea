@@ -17,6 +17,8 @@ describe('heard', () => {
     expect(laterLine(two)).toBe(
       'Outreach is not something this install does yet, so I listed them under "For later" beside the plan, in your words.',
     );
-    expect(laterLine([two[0]!, { what: 'funnels', text: 'drip funnels for leads' }])).toMatch(/^Outreach and funnels are /);
+    expect(laterLine([two[0]!, { what: 'funnels', text: 'drip funnels for leads' }])).toMatch(
+      /^Outreach and funnels are /,
+    );
   });
 });
