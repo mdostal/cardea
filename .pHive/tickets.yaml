@@ -419,3 +419,6 @@ tickets:
   PANT-3515:
     kind: fix
     why: "The setup plan's ticks, menus, Add and Take out show at once, are sent one at a time in order from what is on screen, and go back with a message when a save fails; leaving a text box by clicking a button saves the text and lands the click; proved by apps/operator-ui/test/setup/setup-chat.test.tsx."
+  PANT-3539:
+    kind: plan
+    why: "Planned the library of calls and meetings (notes, one-pagers, recordings) with files destinations per kind of file, a copy ledger, and deleting that reaches every copy, in cardea-s25-library, and proposed D130."
