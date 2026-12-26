@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFlayrKey } from '../../../src/character/flayr-account.js';
 import type { HomePath } from '../../../src/home/resolve.js';
+import { fakeFlayr, KEY } from '../../adapters/flayr-fake.js';
 import { fakeFlayrLink, filesHolding, granted, LINK_KEY, pending, USER_CODE } from '../../character/flayr-link-fake.js';
 import { captureLogger } from '../../http/support.js';
 import { exchange, initialised, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
@@ -111,4 +112,89 @@ it('Flayr refusing to start a link is said in our words', async () => {
   const res = await post(token, {});
   expect(res.statusCode).toBe(400);
   expect(res.body).not.toContain('elsewhere.invalid');
+});
+
+it('PANT-3536: a 404 from the link address tells the person to paste a read key', async () => {
+  const home = await initialised();
+  const { post, token } = await started(home);
+  fakeFlayrLink([pending], {}, 204, 404);
+
+  const res = await post(token, {});
+  expect(res.statusCode).toBe(400);
+  expect(res.json().error.message).toBe('Flayr cannot start links yet. Paste a read key instead.');
+});
+
+const keyPoster =
+  (app: FastifyInstance) =>
+  (bearer: string, payload: unknown) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/ui/key',
+      headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
+      payload: payload as object,
+    });
+
+const whoami = '/api/v2/whoami';
+
+it('PANT-3536: a pasted read key is tried with one read, stored as the install key, and held by no answer or log', async () => {
+  const home = await initialised();
+  const { app, token, lines } = await started(home);
+  const flayr = fakeFlayr();
+  flayr.routes[whoami] = { keyId: 'k1', scopes: ['read'], effectiveScopes: ['read'] };
+  const give = keyPoster(app);
+
+  const res = await give(token, { adapter: 'character.flayr', keys: { API_KEY: KEY } });
+  expect(res.statusCode, res.body).toBe(200);
+  expect(res.headers['cache-control']).toBe('no-store');
+  expect(res.json()).toEqual({ stored: true, characters: 2 });
+  expect(await readFlayrKey(home)).toBe(KEY);
+  expect(flayr.requests.map((r) => r.path)).toEqual(['/api/v2/characters?status=all', whoami]);
+  expect(res.body).not.toContain(KEY);
+  expect(lines.join('')).not.toContain(KEY);
+  expect(filesHolding(home, KEY)).toEqual(['secrets.env']);
+});
+
+it('PANT-3536: a refused key is not stored and the answer says why in our words', async () => {
+  const home = await initialised();
+  const { app, token } = await started(home);
+  const flayr = fakeFlayr();
+  flayr.statuses['/api/v2/characters?status=all'] = 401;
+
+  const res = await keyPoster(app)(token, { adapter: 'character.flayr', keys: { API_KEY: KEY } });
+  expect(res.statusCode).toBe(400);
+  expect(res.json().error.message).toMatch(/^Flayr refused this key, so nothing was stored\./);
+  expect(res.json().error.message).toContain('https://flayr.social/developers');
+  expect(res.body).not.toContain(KEY);
+  expect(await readFlayrKey(home)).toBeUndefined();
+});
+
+it('PANT-3536: a key that can do more than read is stored only once the person goes on', async () => {
+  const home = await initialised();
+  const { app, token } = await started(home);
+  const flayr = fakeFlayr();
+  flayr.routes[whoami] = { scopes: ['admin'], effectiveScopes: ['read', 'write', 'publish'] };
+  const give = keyPoster(app);
+
+  const first = await give(token, { adapter: 'character.flayr', keys: { API_KEY: KEY } });
+  expect(first.json()).toEqual({ stored: false, wide: true, scopes: ['read', 'write', 'publish'] });
+  expect(await readFlayrKey(home)).toBeUndefined();
+
+  const goOn = await give(token, { adapter: 'character.flayr', keys: { API_KEY: KEY }, wide: true });
+  expect(goOn.json()).toEqual({ stored: true, characters: 2 });
+  expect(await readFlayrKey(home)).toBe(KEY);
+});
+
+it('PANT-3536: only a session that reaches the whole install pastes the Flayr key; the operator token cannot', async () => {
+  const home = await initialised();
+  const { app } = await started(home);
+  const flayr = fakeFlayr();
+  const { code } = await pair(home, '--receptionist', 'annex');
+  const partial = (await exchange(app, { code })).json().token as string;
+  const give = keyPoster(app);
+  const body = { adapter: 'character.flayr', keys: { API_KEY: KEY } };
+
+  expect((await give(operatorTokenOf(home), body)).statusCode).toBe(403);
+  expect((await give(partial, body)).statusCode).toBe(403);
+  expect(flayr.requests).toEqual([]);
+  expect(await readFlayrKey(home)).toBeUndefined();
 });

@@ -131,6 +131,19 @@ describe('s20-flayr-link', () => {
     expect(await flayrLinked(other)).toBe(false);
   });
 
+  it('PANT-3536: a Flayr with no device link (404) says so plainly, with no "try again"', async () => {
+    const home = emptyHome();
+    fakeFlayrLink([granted], {}, 204, 404);
+    const show = vi.fn();
+    const failure = linkFlayr(home, show, { clock: fakeClock() });
+    await expect(failure).rejects.toThrow('Flayr cannot start links yet. Paste a read key instead.');
+    expect(show).not.toHaveBeenCalled();
+
+    fakeFlayrLink([granted], {}, 204, 500);
+    await expect(linkFlayr(home, show, { clock: fakeClock() })).rejects.toThrow(/did not start a link. Try again/);
+    expect(await flayrLinked(home)).toBe(false);
+  });
+
   it('refuses a link page that is not on Flayr, before anything is shown', async () => {
     const home = emptyHome();
     fakeFlayrLink([granted], { verification_uri: 'https://elsewhere.example/link' });
