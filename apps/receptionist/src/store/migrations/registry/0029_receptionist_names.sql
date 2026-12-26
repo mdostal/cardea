@@ -1,14 +1,8 @@
--- What the operator UI calls each receptionist (PANT-3519): one install often runs several receptionists for the same
--- business, and the business name alone cannot tell them apart.
---   label  the operator's own name for it, shown to the operator only. Callers never hear it and it never goes to a
---          model. Null shows the name made from who answers and its job.
---   job    the ready-made role it was set up as (assistants/model.ts ROLE_TEMPLATES), written by setup. Null for one
---          made before this file: its job is read from the end of its short name, when that names one.
+-- What the operator calls each receptionist, and what it does (PANT-3519). operator_name is the operator's own
+-- label for the app, the terminal and API clients; callers never hear it and no prompt reads it. Null: the usual
+-- name, made from who answers and what it does. job is the role template setup made it with (assistants/model.ts);
+-- null for one made before this, and then it is worked out when shown (assistants/names.ts).
 -- Forward-only: never edit this file after it ships; add the next number instead.
 
-create table receptionist_names (
-  receptionist_id text primary key references receptionists (id) on delete cascade,
-  label text,
-  job text,
-  updated_at integer not null
-) strict;
+alter table receptionists add column operator_name text;
+alter table receptionists add column job text;

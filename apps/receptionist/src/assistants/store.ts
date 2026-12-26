@@ -26,6 +26,7 @@ import {
   type RoleMix,
   type RolePairing,
 } from './model.js';
+import { type NameRow, type ShownName, shownNames } from './names.js';
 
 /** Why a change to the assistants or pairings was refused. */
 export class AssistantsError extends Error {
@@ -201,6 +202,36 @@ export function readAssistants(home: HomePath): Promise<AssistantsState> {
 /** The same, or nothing stored when the install has no registry yet: a first setup creates none to read it. */
 export function readAssistantsIfAny(home: HomePath): Promise<AssistantsState> {
   return existsSync(join(home, INSTANCE_DB)) ? readAssistants(home) : Promise.resolve({ assistants: [], pairings: [] });
+}
+
+/** The name shown to the operator for each of `slugs` (PANT-3519); empty when the install has no registry yet. */
+export function readShownNames(home: HomePath, slugs: readonly string[]): Promise<Map<string, ShownName>> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve(new Map());
+  return withRegistry(home, async (store) => {
+    const rows = await store.all<{ slug: string; operator_name: string | null; job: string | null }>(
+      'select slug, operator_name, job from receptionists order by created_at, slug',
+    );
+    const named = rows
+      .filter((row) => slugs.includes(row.slug))
+      .map((row): NameRow => ({ slug: row.slug, operatorName: row.operator_name, job: row.job }));
+    return shownNames(named, await state(home, store));
+  });
+}
+
+/** Stores the operator's own name for a receptionist, or null for the usual one. False when there is no such one. */
+export function writeOperatorName(home: HomePath, slug: string, name: string | null): Promise<boolean> {
+  return withRegistry(
+    home,
+    async (store) =>
+      (await store.run('update receptionists set operator_name = ? where slug = ?', [name, slug])).changes > 0,
+  );
+}
+
+/** Stores the role template a receptionist was set up with, for its usual name. */
+export function writeJob(home: HomePath, slug: string, job: string): Promise<void> {
+  return withRegistry(home, async (store) => {
+    await store.run('update receptionists set job = ? where slug = ?', [job, slug]);
+  });
 }
 
 /** Forgets one role's stored pairing: it keeps its own assistant again. Used by setup's rollback (PANT-3336). */
@@ -599,59 +630,4 @@ export function writeLineAssistant(
       [row.id, assistant, now],
     );
   });
-}
-
-/** What the operator set for one receptionist's name in the UI (PANT-3519). */
-export interface ReceptionistNameRow {
-  slug: string;
-  /** The operator's own name for it, or null for the default. */
-  label: string | null;
-  /** The role template it was set up for, or null when not known. */
-  job: string | null;
-}
-
-/** Every receptionist's stored name and job; empty before the install has a registry. */
-export function readReceptionistNames(home: HomePath): Promise<ReceptionistNameRow[]> {
-  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve([]);
-  return withRegistry(home, (store) =>
-    store.all<ReceptionistNameRow>(
-      `select r.slug, n.label, n.job from receptionists r join receptionist_names n on n.receptionist_id = r.id
-        order by r.slug`,
-    ),
-  );
-}
-
-async function writeName(
-  home: HomePath,
-  role: string,
-  column: 'label' | 'job',
-  value: string | null,
-  now: number,
-): Promise<void> {
-  await withRegistry(home, async (store) => {
-    const row = await store.get<{ id: string }>("select id from receptionists where slug = ? and state != 'removing'", [
-      role,
-    ]);
-    if (row === undefined) throw new AssistantsError('unknown_role', `${role} is not a receptionist of this install.`);
-    await store.run(
-      `insert into receptionist_names (receptionist_id, ${column}, updated_at) values (?, ?, ?)
-       on conflict (receptionist_id) do update set ${column} = excluded.${column}, updated_at = excluded.updated_at`,
-      [row.id, value, now],
-    );
-  });
-}
-
-/** Sets the operator's own name for a receptionist, or the default again when null. Operator display text only. */
-export function writeReceptionistLabel(
-  home: HomePath,
-  role: string,
-  label: string | null,
-  now = Date.now(),
-): Promise<void> {
-  return writeName(home, role, 'label', label, now);
-}
-
-/** Records the role template a receptionist was set up for, so its default name can say what it does. */
-export function writeReceptionistJob(home: HomePath, role: string, job: string, now = Date.now()): Promise<void> {
-  return writeName(home, role, 'job', job, now);
 }

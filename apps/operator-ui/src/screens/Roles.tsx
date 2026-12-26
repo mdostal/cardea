@@ -7,7 +7,7 @@
 // sides of the wall shows the warning first. The screen can only see the roles this session may reach, so
 // the approval itself, which sees every role, has the final word on the warning.
 // Assistant names and manner are operator text and are rendered as plain text, never as HTML.
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PendingApproval } from '../api/client';
 import {
   type AssistantRow,
@@ -17,7 +17,7 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
-import { Directory, useDeskName } from '../app/Directory';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -101,9 +101,8 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
 
 export function Roles() {
   const { client } = useServices();
-  const { refresh } = useContext(Directory);
-  const deskName = useDeskName();
   const { slug } = useSelection();
+  const nameOf = useNameOf();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -168,7 +167,6 @@ export function Roles() {
       const res = await client.call('roles.assign', check.input);
       if (res.kind === 'pending_approval') setPending(res.approval);
       else {
-        refresh();
         setStored({ warning: res.data.warning });
         void load();
       }
@@ -218,7 +216,7 @@ export function Roles() {
       {role && draft ? (
         <form
           className="card stack"
-          aria-label={`Assistants for ${deskName(role.role)}`}
+          aria-label={`Assistants for ${nameOf(role.role)}`}
           onSubmit={(event) => {
             event.preventDefault();
             void send();
@@ -297,7 +295,7 @@ export function Roles() {
 
           {check && 'problem' in check ? <StatusLine tone="info">{check.problem}</StatusLine> : null}
           {crossings.length > 0 ? (
-            <StatusLine tone="warn">Warning: {wallWarning(deskName(role.role), crossings)}</StatusLine>
+            <StatusLine tone="warn">Warning: {wallWarning(nameOf(role.role), crossings)}</StatusLine>
           ) : null}
 
           <div className="row">

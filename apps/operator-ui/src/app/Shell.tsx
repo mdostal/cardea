@@ -2,11 +2,10 @@
 // Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
 // More for the rest (PANT-2739). From 900 px: two panes, the menu on the left and the screen on the right.
-// The top bar holds the mark, the receptionist switcher, the install and devices links, "Pop out"
+// The top bar holds the mark, the business and its receptionists (`Switcher`), the install and devices links, "Pop out"
 // and "Sign out"; the call alert banner sits above every screen.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
-import { untrustedAt } from '../api/operations';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
@@ -14,15 +13,14 @@ import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
-import { SETUP_HELPER } from '../setup/setup-helper';
-import { type Desk, Directory, Switcher } from './Directory';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
 import { PendingNotice } from './PendingNotice';
 import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
 import { SHOW_SHORTCUTS, Shortcuts } from './Shortcuts';
-import { useSelection, useServices } from './services';
+import { Switcher } from './Switcher';
+import { useServices } from './services';
 import { chooseTheme, savedTheme, type Theme } from './theme';
 import { useUnread } from './unread';
 import { useDocumentTitle } from './useDocumentTitle';
@@ -101,66 +99,6 @@ function SectionTabs({ section }: { section: Section | undefined }) {
   );
 }
 
-function useDirectory() {
-  const { client, setupPath = START_PATH } = useServices();
-  const { slug, select } = useSelection();
-  const [revision, bump] = useState(0);
-  const refresh = useCallback(() => bump((n) => n + 1), []);
-  const [list, setList] = useState<Desk[] | null>(null);
-  /** Where the operator was when the list was read: a list read before the first receptionist was made is old. */
-  const [readAt, setReadAt] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [location, navigate] = useLocation();
-  const here = useRef(location);
-  here.current = location;
-  // A new install has no receptionist yet (PANT-3320): Home sends the operator to the start page once
-  // (PANT-3394), and the list is read again on every move until the first one was created.
-  const none = list?.length === 0;
-  const reread = none ? location : null;
-  const sentToSetup = useRef(false);
-
-  useEffect(() => {
-    if (!none || location !== HOME || readAt !== HOME || sentToSetup.current) return;
-    sentToSetup.current = true;
-    navigate(setupPath, { replace: true });
-  }, [none, location, readAt, navigate, setupPath]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reread` changes only to read the list again.
-  useEffect(() => {
-    let live = true;
-    const from = here.current;
-    client.call('receptionist.list', {}).then(
-      (result) => {
-        if (!live || result.kind !== 'done') return;
-        // The setup helper only holds the setup talk (PANT-3461): it is not a receptionist to choose.
-        const all = result.data.receptionists.map((one, index) => ({
-          slug: one.slug,
-          brand: untrustedAt(result.untrusted, `receptionists[${index}].brand`)?.text ?? '',
-          label: untrustedAt(result.untrusted, `receptionists[${index}].label`)?.text ?? '',
-          name: untrustedAt(result.untrusted, `receptionists[${index}].name`)?.text || one.slug,
-        }));
-        setFailed(false);
-        setList(all.filter((one) => one.slug !== SETUP_HELPER));
-        setReadAt(from);
-      },
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [client, reread, revision]);
-
-  useEffect(() => {
-    const first = list?.[0];
-    if (!first || list.some((r) => r.slug === slug)) return;
-    // A booking notice opens #<receptionist>/<request>. Only select a receptionist this session can see.
-    const linked = /^#([^/]+)\/bk_[^/]+$/.exec(window.location.hash)?.[1];
-    select(list.find((r) => r.slug === linked)?.slug ?? first.slug);
-  }, [list, slug, select]);
-
-  return { list, refresh, failed };
-}
-
 function SignOutButton() {
   const { client, session } = useServices();
   const [busy, setBusy] = useState(false);
@@ -229,7 +167,6 @@ function popOut(base: string) {
 }
 
 export function Shell() {
-  const directory = useDirectory();
   const { base } = useRouter();
   const wide = useMediaQuery(WIDE);
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
@@ -282,25 +219,23 @@ export function Shell() {
   );
 
   return (
-    <Directory.Provider value={directory}>
-      <div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
-        <header className="shell-top">
-          <span className="brand">
-            <Mark />
-            Cardea
-          </span>
-          <Switcher />
-          <AccountMenu
-            onPopOut={poppedOut ? null : () => popOut(base)}
-            onShortcuts={wide ? () => window.dispatchEvent(new Event(SHOW_SHORTCUTS)) : null}
-          />
-        </header>
-        {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
-        {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
-        {main}
-        {wide ? null : nav}
-        <Shortcuts />
-      </div>
-    </Directory.Provider>
+    <div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
+      <header className="shell-top">
+        <span className="brand">
+          <Mark />
+          Cardea
+        </span>
+        <Switcher />
+        <AccountMenu
+          onPopOut={poppedOut ? null : () => popOut(base)}
+          onShortcuts={wide ? () => window.dispatchEvent(new Event(SHOW_SHORTCUTS)) : null}
+        />
+      </header>
+      {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
+      {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
+      {main}
+      {wide ? null : nav}
+      <Shortcuts />
+    </div>
   );
 }

@@ -236,8 +236,8 @@ describe('invoking an operation through the registry', () => {
     const ctx = createOperationContext({ home, via: 'mcp', services: stubServices() });
     expect(await operations.invoke(ctx, 'receptionist.list', {})).toEqual({
       receptionists: [
-        { slug: 'studio', brand: 'Example Studio', name: 'studio', label: null, job: null, state: 'ready' },
-        { slug: 'personal', brand: 'Example Studio', name: 'personal', label: null, job: null, state: 'blocked' },
+        { slug: 'studio', brand: 'Example Studio', name: 'studio', named: false, state: 'ready' },
+        { slug: 'personal', brand: 'Example Studio', name: 'personal', named: false, state: 'blocked' },
       ],
     });
   });

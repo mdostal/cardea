@@ -248,7 +248,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     await page.getByRole('heading', { level: 1, name }).waitFor();
   }
   for (const [screen, name, request] of [
-    ['Settings', 'Set up another receptionist', 'wizard.next'],
+    ['Settings', 'Add another receptionist', 'wizard.next'],
     ['Settings', 'Devices', 'ui.sessions.list'],
   ] as const) {
     await openScreen(page, screen);
@@ -327,7 +327,7 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       };
       if (size === 'phone') await press('button', 'More');
       else await press('link', 'Settings');
-      await press('link', 'Set up another receptionist');
+      await press('link', 'Add another receptionist');
       await page.getByLabel("Assistant's name", { exact: true }).fill('Nora');
       // On the way to review the only thing missing is the name they answer for, so it stops there.
       await press('button', path === 'phone' ? 'Next' : 'Skip to review');

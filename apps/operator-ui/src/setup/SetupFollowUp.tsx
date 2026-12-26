@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { FollowUpOffer } from '../api/person';
-import { useDeskName } from '../app/Directory';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 
 export function SetupFollowUp({ slug }: { slug: string }) {
-  const deskName = useDeskName();
   const { person } = useServices();
+  const nameOf = useNameOf();
   const [offer, setOffer] = useState<FollowUpOffer>();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,7 @@ export function SetupFollowUp({ slug }: { slug: string }) {
   if (!offer?.available) return null;
   return (
     <section className="card stack">
-      <h2>Talk again on Google Meet about {deskName(slug)}</h2>
+      <h2>Talk again on Google Meet about {nameOf(slug)}</h2>
       {offer.host && !problem && (!offer.booked || offer.link) ? (
         <p>
           Keep Cardea running. If {offer.host} cannot join by link yet, set it up at the terminal before the call with{' '}

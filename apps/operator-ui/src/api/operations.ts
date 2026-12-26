@@ -43,7 +43,11 @@ export interface ReceptionistSummary {
   slug: string;
   /** The business or person it answers for, as the operator typed it. */
   brand?: string;
-  level: string;
+  /** What the operator calls it (PANT-3519), in `untrusted`: their own name for it, or who answers and what it does. */
+  name?: string;
+  /** True when the operator gave the name. */
+  named?: boolean;
+  level?: string;
 }
 
 /** One setup interview as `intake.list` returns it (S16). */
@@ -1315,8 +1319,9 @@ export interface Operations {
       next: string;
     };
   };
-  'receptionist.rename': { input: { slug: string; name: string }; output: { slug: string } };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
+  /** An empty name goes back to the usual one. The name now shown is in `untrusted`. */
+  'receptionist.rename': { input: { slug: string; name: string }; output: { slug: string; named: boolean } };
   // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
   // are absent from `data` unless null.
   'character.refresh': {

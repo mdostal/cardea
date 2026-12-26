@@ -10,10 +10,10 @@
 // `wizard.next`, and goes only with `receptionist.add`, which holds it for approval. Applying runs the
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
-import { Directory, useDeskName } from '../app/Directory';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
 import { Finished, leftForLater, type MissingKey } from './Finished';
@@ -40,11 +40,26 @@ function missingKeys(values: WizardNext['protected_values'], slug: string, made:
 }
 
 export interface WizardProps {
-  brand?: string;
   /** The receptionist being reconfigured; left out to set up a new one. */
   slug?: string;
   /** Reconfigure only this capability (needs `slug`). */
   capability?: string;
+  /** The business a new receptionist answers for, already known: it is not asked again (PANT-3519). */
+  company?: string;
+}
+
+/** The answer that names the business. */
+const BRAND = 'brand';
+
+/** The step that asks for the business, once that is known: only the short name is left to look at. */
+function withoutCompany(step: WizardStepView): WizardStepView {
+  if (!step.fields.some((field) => field.name === BRAND)) return step;
+  return {
+    ...step,
+    title: 'A short name for this one',
+    help: 'Cardea filled it in. Most people keep it.',
+    fields: step.fields.filter((field) => field.name !== BRAND),
+  };
 }
 
 /** The answer a step starts from: an earlier answer, else the suggestion, else the default. */
@@ -93,10 +108,9 @@ const MAX_SKIPPED_STEPS = 60;
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
-export function Wizard({ slug, capability, brand }: WizardProps) {
-  const { refresh: refreshDirectory } = useContext(Directory);
-  const deskName = useDeskName();
+export function Wizard({ slug, capability, company }: WizardProps) {
   const { client } = useServices();
+  const nameOf = useNameOf();
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
@@ -143,10 +157,10 @@ export function Wizard({ slug, capability, brand }: WizardProps) {
 
   useEffect(() => {
     let live = true;
-    const initial: WizardAnswers = brand ? { brand } : {};
-    ask(initial).then(
+    const start: WizardAnswers = company ? { [BRAND]: company } : {};
+    ask(start).then(
       (data) => {
-        if (live) show(data, initial);
+        if (live) show(data, start);
       },
       (error: unknown) => {
         if (live) setFailed(error instanceof Error ? error.message : 'The wizard is unavailable.');
@@ -155,7 +169,7 @@ export function Wizard({ slug, capability, brand }: WizardProps) {
     return () => {
       live = false;
     };
-  }, [ask, show, brand]);
+  }, [ask, show, company]);
 
   useEffect(() => () => clearTimeout(suggestTimer.current), []);
 
@@ -354,7 +368,6 @@ export function Wizard({ slug, capability, brand }: WizardProps) {
     // The calendar's pending approval is part of what comes next: on the finished page of a new
     // receptionist, in its own lines.
     if (result.kind !== 'done') return result;
-    refreshDirectory();
     return { ...result, data: { ...result.data, next: taken(result.data) } };
   };
   // One card per section, as the server reads the answers; the values held for approval get their own.
@@ -392,13 +405,17 @@ export function Wizard({ slug, capability, brand }: WizardProps) {
             : 'A few settings'
           : (steps[at]?.title ?? 'Final settings');
   const total = plan?.progress.total ?? 0;
-  const title = capability ? `Reconfigure ${capability}` : 'Set up your assistants';
+  const title = capability
+    ? `Reconfigure ${capability}`
+    : company
+      ? 'Add another receptionist'
+      : 'Set up your assistants';
 
   return (
     <section aria-labelledby="screen-title" className="wizard">
       <h1 id="screen-title">{title}</h1>
-      {brand && <p>Adding a receptionist for {brand}</p>}
-      {slug ? <p className="small muted">Receptionist {deskName(slug)}</p> : null}
+      {slug ? <p className="small muted">{nameOf(slug)}</p> : null}
+      {company ? <p className="small muted">For {company}, the business you already set up.</p> : null}
       {plan ? (
         <>
           <p className="small muted wizard-progress">
@@ -429,7 +446,7 @@ export function Wizard({ slug, capability, brand }: WizardProps) {
       {failed ? <StatusLine tone="bad">{failed}</StatusLine> : null}
       {plan && shown ? (
         <StepForm
-          step={brand ? { ...shown, fields: shown.fields.filter((f) => f.name !== 'brand') } : shown}
+          step={company ? withoutCompany(shown) : shown}
           answers={answers}
           onChange={change}
           problems={problems}

@@ -78,7 +78,7 @@ counts; Conversations carries the unread messages.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
 item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
-Assistants and Settings. A shortcut to "Set up another receptionist" lets the operator
+Assistants and Settings. A shortcut to "Add another receptionist" lets the operator
 reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
 every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
 sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the

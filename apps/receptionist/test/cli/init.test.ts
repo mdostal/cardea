@@ -197,8 +197,7 @@ describe('cardea init', () => {
           slug: 'studio',
           brand: 'Example Studio',
           name: 'Front desk',
-          label: null,
-          job: 'external-receptionist',
+          named: false,
           state: 'ready',
         },
       ],
@@ -289,9 +288,9 @@ describe('cardea receptionist add and list', () => {
     expect(list.err).toBe('');
     expect(list.out).toBe(
       [
-        'slug      brand           name                   label  job                    state',
-        'studio    Example Studio  Front desk (studio)    -      external-receptionist  ready',
-        'personal  Example Studio  Front desk (personal)  -      external-receptionist  ready',
+        'slug      brand           name                   named  state',
+        'studio    Example Studio  Front desk (studio)    false  ready',
+        'personal  Example Studio  Front desk (personal)  false  ready',
         '',
       ].join('\n'),
     );

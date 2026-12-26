@@ -7,6 +7,7 @@ import { ApprovalsProvider } from './approvals';
 import { aroundNav } from './around-nav';
 import { OfflineGate } from './Offline';
 import type { Reachability } from './reachability';
+import { ReceptionistsProvider } from './receptionists';
 import { Shell } from './Shell';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
 import { UnreadProvider } from './unread';
@@ -61,7 +62,9 @@ export function App({ services, location, base, fetch, reachability, host }: App
                     <CallScreenRoute />
                   </Route>
                   <Route>
-                    <Shell />
+                    <ReceptionistsProvider>
+                      <Shell />
+                    </ReceptionistsProvider>
                   </Route>
                 </Switch>
               </Router>

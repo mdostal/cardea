@@ -16,7 +16,7 @@ import {
   type ValuePair,
   type ValueSuggestionRow,
 } from '../api/operations';
-import { useDeskName } from '../app/Directory';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
@@ -32,8 +32,8 @@ export const OUTCOME_TEXT: Record<ValueOutcome, string> = {
   decline_hold: 'Held for a decline',
 };
 
-export function pairText(pair: ValuePair | null, deskName = (slug: string) => slug): string {
-  return pair === null ? '' : ` · ${deskName(pair.role)}, assistant ${pair.assistant}`;
+export function pairText(pair: ValuePair | null, nameOf: (slug: string) => string = (slug) => slug): string {
+  return pair === null ? '' : ` · ${nameOf(pair.role)}, assistant ${pair.assistant}`;
 }
 
 interface Loaded {
@@ -42,10 +42,10 @@ interface Loaded {
 }
 
 export function ValueSuggestions({ slug }: { slug: string }) {
-  const deskName = useDeskName();
   const { client } = useServices();
   const { id: linked } = useParams<{ id?: string }>();
   const { ask, sheet } = useAsk();
+  const nameOf = useNameOf();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [roles, setRoles] = useState<RolePairing[]>([]);
   const [busy, setBusy] = useState(false);
@@ -150,7 +150,7 @@ export function ValueSuggestions({ slug }: { slug: string }) {
             >
               <p className="meeting-h">
                 {OUTCOME_TEXT[s.proposed]}
-                <span className="small muted">{pairText(s.proposed_to, deskName)}</span>
+                <span className="small muted">{pairText(s.proposed_to, nameOf)}</span>
               </p>
               <p className="small">
                 {s.item === 'booking' ? 'Booking' : 'Thread'}{' '}
@@ -200,8 +200,8 @@ function ChangeForm({
   busy: boolean;
   onAssign: (outcome: ValueBand, pair: { role?: string; assistant?: string }) => void;
 }) {
-  const deskName = useDeskName();
   const field = useId();
+  const nameOf = useNameOf();
   const initial: ValueBand = suggestion.proposed === 'operator' ? 'assistant' : 'operator';
   const [outcome, setOutcome] = useState<ValueBand>(initial);
   const [role, setRole] = useState(suggestion.proposed_to?.role ?? '');
@@ -243,7 +243,7 @@ function ChangeForm({
             <option value="">This receptionist</option>
             {roles.map((r) => (
               <option key={r.role} value={r.role}>
-                {deskName(r.role)}
+                {nameOf(r.role)}
               </option>
             ))}
           </select>
