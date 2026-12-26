@@ -46,7 +46,13 @@ import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
 import type { Assistant } from '../assistants/model.js';
 import { ROLE_WAYS } from '../assistants/role-ways.js';
-import { removeAssistant, removePairing, writeAssistant, writePairing } from '../assistants/store.js';
+import {
+  removeAssistant,
+  removePairing,
+  writeAssistant,
+  writePairing,
+  writeReceptionistJob,
+} from '../assistants/store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
 import { receptionistCharacterId } from '../character/library.js';
@@ -998,6 +1004,13 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       await faults?.hit('at-pairing', role.slug);
       await writePairing(home, pairingOf(role));
       paired.push(role.slug);
+    }
+    // What each one does, so the operator's lists can tell them apart (PANT-3519). Only a label: a failure here
+    // leaves it named by its short name and does not undo the setup.
+    for (const [index, role] of roles.entries()) {
+      await writeReceptionistJob(home, parts[index]?.planned.receptionist.slug ?? role.slug, role.template).catch(
+        () => undefined,
+      );
     }
 
     stage = 'storing the install storage choice';

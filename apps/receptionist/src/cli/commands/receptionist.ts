@@ -9,7 +9,11 @@ import {
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from '../../operations/ops/lifecycle.js';
-import { receptionistAddOperation, receptionistListOperation } from '../../operations/ops/receptionist.js';
+import {
+  receptionistAddOperation,
+  receptionistListOperation,
+  receptionistRenameOperation,
+} from '../../operations/ops/receptionist.js';
 import { SETUP_OPTIONS } from '../../operations/ops/setup.js';
 
 export function registerCommands(program: Command): void {
@@ -32,6 +36,17 @@ export function registerCommands(program: Command): void {
     after: tryAfterSetup,
   });
   registerOperationCommand(receptionist, receptionistListOperation, { name: 'list' });
+  registerOperationCommand(receptionist, receptionistRenameOperation, {
+    name: 'rename',
+    arguments: [
+      { name: 'slug', field: 'slug', description: 'the slug of the receptionist to rename' },
+      {
+        name: 'name',
+        field: 'name',
+        description: 'the name you see for it in your lists ("" for the default); callers never hear it',
+      },
+    ],
+  });
   registerOperationCommand(receptionist, receptionistBackupOperation, {
     name: 'backup',
     arguments: [{ name: 'slug', field: 'slug', description: 'the slug of the receptionist to back up' }],

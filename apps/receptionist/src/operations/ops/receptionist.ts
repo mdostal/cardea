@@ -1,6 +1,14 @@
 import type { Answers } from '@cardea/conversation';
 import { z } from 'zod';
-import { readAssistantsIfAny } from '../../assistants/store.js';
+import { RECEPTIONIST_NAME_MAX_LENGTH, receptionistNames } from '../../assistants/names.js';
+import {
+  AssistantsError,
+  type AssistantsState,
+  readAssistantsIfAny,
+  readReceptionistNames,
+  type ReceptionistNameRow,
+  writeReceptionistLabel,
+} from '../../assistants/store.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
@@ -157,22 +165,100 @@ const listOutput = z.strictObject({
     z.strictObject({
       slug: z.string(),
       brand: untrusted(z.string(), { source: 'operator' }),
+      /** What every list shows for it, unique within the install (PANT-3519). */
+      name: untrusted(z.string(), { source: 'operator' }),
+      /** The operator's own name for it, or null while it goes by the default. */
+      label: untrusted(z.string().nullable(), { source: 'operator' }),
+      /** The role template it was set up for, or null when not known. */
+      job: z.string().nullable(),
       state: receptionistStateField,
     }),
   ),
 });
 
+/**
+ * Every receptionist's name, worked out over the whole install so no two read the same. A registry that
+ * cannot be read leaves every one on its short name rather than taking the list away.
+ */
+async function namesOf(home: HomePath, rows: readonly { slug: string; brand: string }[]) {
+  const empty: [ReceptionistNameRow[], AssistantsState] = [[], { assistants: [], pairings: [] }];
+  const [stored, assistants] = await Promise.all([readReceptionistNames(home), readAssistantsIfAny(home)]).catch(
+    () => empty,
+  );
+  const named = new Map(stored.map((row) => [row.slug, row]));
+  const who = new Map(assistants.assistants.map((a) => [a.slug, a.name]));
+  const usual = new Map(assistants.pairings.map((p) => [p.role, who.get(p.defaultAssistant)]));
+  const names = receptionistNames(
+    rows.map((row) => ({
+      slug: row.slug,
+      brand: row.brand,
+      label: named.get(row.slug)?.label,
+      job: named.get(row.slug)?.job,
+      assistant: usual.get(row.slug),
+    })),
+  );
+  return (slug: string) => ({
+    name: names.get(slug)?.name ?? slug,
+    label: named.get(slug)?.label ?? null,
+    job: names.get(slug)?.job ?? null,
+  });
+}
+
 /** Lists the receptionists in the registry that the caller may reach. */
 export const receptionistListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'receptionist.list',
-  description: 'List the receptionists of the instance with their slug, brand and state.',
+  description: 'List the receptionists of the instance with their slug, brand, name and state.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   mutates: false,
   async handler(ctx) {
-    const rows = (await ctx.services.listReceptionists(ctx.home)).filter((row) => mayReach(ctx, row.slug));
-    return { receptionists: rows.map(({ slug, brand, state }) => ({ slug, brand, state })) };
+    const all = await ctx.services.listReceptionists(ctx.home);
+    const name = await namesOf(ctx.home, all);
+    const rows = all.filter((row) => mayReach(ctx, row.slug));
+    return { receptionists: rows.map(({ slug, brand, state }) => ({ slug, brand, ...name(slug), state })) };
+  },
+};
+
+const renameInput = z.strictObject({
+  slug: slugField,
+  /** The new name; empty goes back to the default. */
+  name: z
+    .string()
+    .trim()
+    .max(RECEPTIONIST_NAME_MAX_LENGTH, `A name has at most ${RECEPTIONIST_NAME_MAX_LENGTH} characters.`)
+    .refine((value) => !/[\p{C}\p{Zl}\p{Zp}]/u.test(value), 'A name is one line of plain text.'),
+});
+
+const renameOutput = z.strictObject({
+  slug: z.string(),
+  name: untrusted(z.string(), { source: 'operator' }),
+});
+
+/**
+ * Renames a receptionist in the operator's lists (PANT-3519). The name is operator text for the operator only:
+ * callers never hear it, no model is given it, and the receptionist answers as before, so no approval is asked.
+ */
+export const receptionistRenameOperation: Operation<typeof renameInput, typeof renameOutput> = {
+  name: 'receptionist.rename',
+  description:
+    'Set the name the operator sees for a receptionist; an empty name goes back to the default. Callers never hear it.',
+  input: renameInput,
+  output: renameOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['write'],
+  mutates: true,
+  slugArg: 'slug',
+  async handler(ctx, { slug, name }) {
+    const all = await ctx.services.listReceptionists(ctx.home);
+    if (!all.some((row) => row.slug === slug)) throw new OperationError(`${slug} is not a receptionist of this install.`);
+    try {
+      await writeReceptionistLabel(ctx.home, slug, name === '' ? null : name);
+    } catch (error) {
+      if (error instanceof AssistantsError) throw new OperationError(error.message);
+      throw error;
+    }
+    return { slug, name: (await namesOf(ctx.home, all))(slug).name };
   },
 };
