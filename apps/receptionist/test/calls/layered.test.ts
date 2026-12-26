@@ -125,7 +125,7 @@ describe('PANT-3537 the deep thinker on every path', () => {
     const on = await settingsHome();
     const m = models();
     await talkOnce(on, m.talking, path, on.mechanism.registry);
-    expect(m.deep.map((one) => one.model)).toContain('llm.google/gemini-4-carbon');
+    expect(m.deep.map((one) => one.model)).toContain('llm.google/gemini-4-helium');
 
     const off = await settingsHome();
     expect((await off.run(['settings', 'set', 'studio', 'brain.mode', 'quick'], person)).err).toBe('');
@@ -182,11 +182,11 @@ describe('PANT-3537 settings.thinking', () => {
       mode: 'default',
       now: 'layered',
       front: { company: 'Google', model: 'gemini-3.6-flash' },
-      deep: { company: 'Google', model: 'gemini-4-carbon' },
+      deep: { company: 'Google', model: 'gemini-4-helium' },
       problem: null,
     });
     expect(thinking.layered_cost).toBeGreaterThan(thinking.quick_cost as number);
-    expect(thinking.choices[0]).toMatchObject({ model: 'gemini-4-carbon', usual: true, ready: true });
+    expect(thinking.choices[0]).toMatchObject({ model: 'gemini-4-helium', usual: true, ready: true });
     expect(thinking.choices.find((one) => one.adapter === 'llm.anthropic')).toMatchObject({ ready: false });
 
     await h.run(['settings', 'set', 'studio', 'brain.model', 'llm.anthropic/claude-opus-5-5'], person);

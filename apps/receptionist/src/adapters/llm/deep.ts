@@ -5,16 +5,15 @@ import { modelsOf, type StudyProvider } from './model-study/ranking.js';
 import { STUDY_SNAPSHOT } from './model-study/snapshot.js';
 import type { LlmProviderId } from './models.js';
 
-/** Each company's strong models, the default deep thinker first. A front model among them has nobody stronger behind it. */
+/**
+ * Each company's strong models, the default deep thinker first. A front model among them gets none by itself.
+ * Google's default is helium: in the talks of PANT-3537 it scored as carbon did, came back in 2 seconds instead
+ * of 5 and cost half, while up to a third of carbon's calls did not come back in time.
+ */
 const STRONG: Readonly<Partial<Record<LlmProviderId, readonly string[]>>> = Object.freeze({
-  google: ['gemini-4-carbon', 'gemini-4-argon'],
+  google: ['gemini-4-helium', 'gemini-4-carbon', 'gemini-4-argon'],
   anthropic: ['claude-opus-5-5', 'claude-fable-5-2'],
   openai: ['gpt-6.1-terra'],
-});
-
-/** Offered beside them, never the default: in the comparison of PANT-3537 it scored as well for about half the price. */
-const ALSO: Readonly<Partial<Record<LlmProviderId, readonly string[]>>> = Object.freeze({
-  google: ['gemini-4-helium'],
 });
 
 export interface NamedModel {
@@ -55,10 +54,7 @@ export function deepModelOf(
 }
 
 /** The deep models offered for a company, the default first. */
-export const deepModelsOf = (adapter: string): readonly string[] => [
-  ...(STRONG[providerOf(adapter)] ?? []),
-  ...(ALSO[providerOf(adapter)] ?? []),
-];
+export const deepModelsOf = (adapter: string): readonly string[] => STRONG[providerOf(adapter)] ?? [];
 
 /** The companies whose models can think behind the front. */
 export const DEEP_ADAPTERS: readonly string[] = Object.keys(STRONG).map((provider) => `llm.${provider}`);

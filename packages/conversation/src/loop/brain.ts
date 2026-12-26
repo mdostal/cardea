@@ -246,6 +246,8 @@ interface Thought {
   turn: Turn;
   seen: readonly ContentPart[];
   history: readonly HistoryMessage[];
+  /** Notes on the same words: until they are given, set aside or failed, the front is not offered this one beside them. */
+  waitsFor?: Thought;
   /** The running call, aborted when a newer one replaces it or the thought closes. */
   call?: AbortController;
   deadline?: ReturnType<typeof setTimeout>;
@@ -333,6 +335,8 @@ export function createThoughtDesk(
 
   const questions = (): Thought[] => thoughts.filter((thought) => thought.kind === 'answer');
   const open = (): Thought[] => questions().filter((thought) => thought.closed === undefined);
+  const waits = ({ waitsFor }: Thought): boolean =>
+    waitsFor !== undefined && waitsFor.closed === undefined && waitsFor.status !== 'failed';
   const canAsk = (): boolean => !spent() && questions().length < maxThoughts && open().length < maxOpen;
 
   const stop = (thought: Thought): void => {
@@ -468,7 +472,7 @@ export function createThoughtDesk(
   };
 
   const forTurn = (): BrainTurn => {
-    const pending = open();
+    const pending = open().filter((thought) => !waits(thought));
     const parts: ContentPart[] = [];
     const head = pending[0];
     let offered: string | undefined;
@@ -537,7 +541,10 @@ export function createThoughtDesk(
     setAside = false;
     if (cfg.prepare === true) {
       const subject = decision?.about?.trim().slice(0, THOUGHT_CAPS.about);
-      if (subject && notes !== undefined && subject.toLowerCase() !== notes.subject?.toLowerCase()) {
+      if (subject && notes?.turn === ctx.turn && notes.closed === undefined && notes.answer === undefined) {
+        // The front only named what this very turn started the notes for: nothing old to set aside.
+        notes.subject = subject;
+      } else if (subject && notes !== undefined && subject.toLowerCase() !== notes.subject?.toLowerCase()) {
         if (notes.closed === undefined) {
           setAside = notes.answer !== undefined;
           close(notes, 'set_aside');
@@ -551,7 +558,9 @@ export function createThoughtDesk(
         ((ready(notes) && (ids(decision?.told).has(notes.id) || decision?.move === 'return')) ||
           gaveReply(ctx.reply, notes.reply))
       ) {
-        close(notes, 'told');
+        const given = notes;
+        close(given, 'told');
+        for (const thought of open()) if (thought.waitsFor === given) close(thought, 'told');
       }
     }
     // Moot first, then new details: a thought the other party changed is never told or given up as it was.
@@ -588,6 +597,9 @@ export function createThoughtDesk(
     const question = decision?.ask?.trim().slice(0, THOUGHT_CAPS.question);
     if (question && canAsk()) {
       const thought = newThought('answer', question, ctx);
+      // The notes started on this very turn work on the same words and give the fuller reply: it waits for them.
+      if (notes?.turn === ctx.turn && notes.closed === undefined && notes.answer === undefined)
+        thought.waitsFor = notes;
       emit('asked', thought);
       run(thought);
     }
@@ -619,10 +631,14 @@ export function createThoughtDesk(
   const mentions = (thought: ThoughtDecision | null | undefined, id: string): boolean =>
     ids(thought?.told).has(id) || ids(thought?.drop).has(id);
 
+  /** The front gives the considered reply on this turn. */
+  const gives = (thought: ThoughtDecision | null | undefined): boolean =>
+    notes !== undefined && ready(notes) && (mentions(thought, notes.id) || thought?.move === 'return');
+
   const unfinished = (thought: ThoughtDecision | null | undefined): boolean => {
-    if (open().some((item) => item.status !== 'failed' && !mentions(thought, item.id))) return true;
+    if (open().some((item) => item.status !== 'failed' && !waits(item) && !mentions(thought, item.id))) return true;
     if (notes === undefined || notes.closed !== undefined || notes.status === 'failed') return false;
-    return !(ready(notes) && (mentions(thought, notes.id) || thought?.move === 'return'));
+    return !gives(thought);
   };
 
   return Object.freeze({
@@ -633,7 +649,10 @@ export function createThoughtDesk(
     unfinished,
     owes: (thought: ThoughtDecision | null | undefined) =>
       questions().some(
-        (item) => (item.closed === undefined || item.closed === 'given_up') && !mentions(thought, item.id),
+        (item) =>
+          (item.closed === undefined || item.closed === 'given_up') &&
+          !mentions(thought, item.id) &&
+          !(waits(item) && gives(thought)),
       ),
     over: () => {
       if (notes !== undefined) close(notes, 'given_up');

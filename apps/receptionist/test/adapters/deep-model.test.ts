@@ -6,7 +6,7 @@ const front = { adapter: 'llm.google', model: 'gemini-3.6-flash' };
 
 describe('PANT-3537 the deep thinker', () => {
   it('is the stronger model of the same company when nothing was chosen', () => {
-    expect(deepModelOf({}, front)).toEqual({ adapter: 'llm.google', model: 'gemini-4-carbon' });
+    expect(deepModelOf({}, front)).toEqual({ adapter: 'llm.google', model: 'gemini-4-helium' });
     expect(defaultDeepModel({ adapter: 'llm.anthropic', model: 'claude-haiku-5-5' })).toBe('claude-opus-5-5');
   });
 
@@ -17,7 +17,7 @@ describe('PANT-3537 the deep thinker', () => {
   });
 
   it('may be another model, or one of another company', () => {
-    expect(deepModelOf({ model: 'gemini-4-helium' }, front)?.model).toBe('gemini-4-helium');
+    expect(deepModelOf({ model: 'gemini-4-argon' }, front)?.model).toBe('gemini-4-argon');
     expect(deepModelOf({ model: 'llm.anthropic/claude-opus-5-5' }, front)).toEqual({
       adapter: 'llm.anthropic',
       model: 'claude-opus-5-5',

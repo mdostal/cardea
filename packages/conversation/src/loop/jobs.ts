@@ -168,15 +168,23 @@ async function call<T>(
   schema: z.ZodType<T>,
   context: ContentPart[],
 ): Promise<T | undefined> {
-  const response = await deps.llm.generate({
-    input: buildModelInput(deps.rules(), context),
-    history: input.history,
-    schema,
-    maxOutputTokens: deps.maxOutputTokens,
-    timeoutMs: Math.max(1, run.timeLeft()),
-    signal: run.signal,
-    noTools: NO_TOOLS,
-    ...(deps.thinking === undefined ? {} : { thinking: deps.thinking }),
+  const ask = (timeoutMs: number) =>
+    deps.llm.generate({
+      input: buildModelInput(deps.rules(), context),
+      history: input.history,
+      schema,
+      maxOutputTokens: deps.maxOutputTokens,
+      timeoutMs: Math.max(1, timeoutMs),
+      signal: run.signal,
+      noTools: NO_TOOLS,
+      ...(deps.thinking === undefined ? {} : { thinking: deps.thinking }),
+    });
+  // One call in ten never came back in the talks measured (PANT-3537), while the others took a third of the
+  // deadline: a call that failed or is late by half of it is made once more in the time that is left.
+  const half = Math.ceil(run.timeLeft() / 2);
+  const response = await ask(half).catch((error: unknown) => {
+    if (run.signal.aborted || run.timeLeft() < half / 2) throw error;
+    return ask(run.timeLeft());
   });
   deps.charge(response.usage);
   // Parsed again here: an adapter's word that the value passed the schema is not enough.

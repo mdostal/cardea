@@ -7,6 +7,7 @@ import {
   createConversation,
   isFollowUp,
   type LlmAdapter,
+  LlmError,
   type LlmRequest,
   type LlmResponse,
   type PreparedNotes,
@@ -161,6 +162,28 @@ describe('PANT-3537 notes prepared before anybody asks', () => {
     expect(texts(llm.requests[3], 'brain')).toEqual([]);
   });
 
+  it('makes a call that never came back once more, within the same deadline', async () => {
+    const brain = deep([READY]);
+    const waits: number[] = [];
+    const stalls: LlmAdapter = {
+      id: 'llm.stalls',
+      generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>> {
+        waits.push(req.timeoutMs);
+        if (waits.length > 1) return brain.llm.generate(req);
+        return new Promise((_, reject) => setTimeout(() => reject(new LlmError('timeout', true)), req.timeoutMs));
+      },
+    };
+    const { say, conversation } = await start([front('Tell me more?', { move: 'hold' })], {
+      llm: stalls,
+      timeoutMs: 20_001,
+    });
+    await say(OFFER);
+    await vi.advanceTimersByTimeAsync(12_000);
+    // Whole milliseconds: a timer takes nothing else.
+    expect(waits).toEqual([10_001, 10_000]);
+    expect(conversation.thoughts()[0]).toMatchObject({ kind: 'prepare', status: 'answered' });
+  });
+
   it('never makes a front turn wait, however slow the deep model is', async () => {
     const brain = deep(['never']);
     const { say, conversation } = await start([front('What is it about?'), front('Who is it for?')], {
@@ -173,6 +196,37 @@ describe('PANT-3537 notes prepared before anybody asks', () => {
     expect(Date.now()).toBe(before);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(conversation.thoughts()[0]).toMatchObject({ status: 'failed', failure: 'timeout' });
+  });
+
+  it('does not start over when the front only names what the notes were just started for', async () => {
+    const brain = deep([READY], 3_000);
+    const { say, conversation } = await start([front('Tell me more?', { move: 'hold', about: 'Tern Print offer' })], {
+      llm: brain.llm,
+    });
+    await say(OFFER);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(brain.requests).toHaveLength(1);
+    expect(conversation.thoughts()).toMatchObject([{ kind: 'prepare', status: 'answered' }]);
+  });
+
+  it('offers the notes, not the thinner answer beside them, to a question handed over on the same turn', async () => {
+    const brain = deep([READY]);
+    const { say, llm, conversation } = await start(
+      [
+        front('May I ask a few things?', { move: 'hold', ask: 'Should we take ten percent?' }),
+        front('Ten percent of paid invoices sounds fair; the team decides.', { move: 'return', told: ['t1'] }),
+      ],
+      { llm: brain.llm },
+    );
+    await say(OFFER);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await say('Yes, go ahead.');
+    expect(texts(llm.requests[1], 'brain').some((text) => text.startsWith('Thought t2'))).toBe(false);
+    expect(texts(llm.requests[1], 'brain').some((text) => text.startsWith('Notes t1'))).toBe(true);
+    expect(conversation.thoughts().map(({ kind, closed }) => [kind, closed])).toEqual([
+      ['prepare', 'told'],
+      ['answer', 'told'],
+    ]);
   });
 
   it('sets the notes aside when it is about another company, starts again, and has the front say so once', async () => {

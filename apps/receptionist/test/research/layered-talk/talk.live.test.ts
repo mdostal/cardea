@@ -2,7 +2,7 @@
 // `cardea try`, on a throwaway home. It costs money and needs a key, so it runs only by hand:
 //
 //   CARDEA_LAYERED_KEY_FILE=<file with a Google key> CARDEA_LAYERED_OUT=<dir> CARDEA_LAYERED_LABEL=after \
-//     [CARDEA_LAYERED_FRONT=gemini-3.6-flash] [CARDEA_LAYERED_DEEP=gemini-4-carbon] [CARDEA_LAYERED_ONLY=partner] \
+//     [CARDEA_LAYERED_FRONT=gemini-3.6-flash] [CARDEA_LAYERED_DEEP=gemini-4-helium] [CARDEA_LAYERED_ONLY=partner] \
 //     npx vitest run --project application test/research/layered-talk/talk.live.test.ts
 //
 // Then judge.live.test.ts scores two labels side by side. The file runs unchanged on an older checkout, which is
@@ -29,7 +29,7 @@ const KEY_FILE = process.env.CARDEA_LAYERED_KEY_FILE;
 const OUT = process.env.CARDEA_LAYERED_OUT ?? '';
 const LABEL = process.env.CARDEA_LAYERED_LABEL ?? 'after';
 const FRONT = process.env.CARDEA_LAYERED_FRONT ?? 'gemini-3.6-flash';
-const DEEP = process.env.CARDEA_LAYERED_DEEP ?? 'gemini-4-carbon';
+const DEEP = process.env.CARDEA_LAYERED_DEEP ?? 'gemini-4-helium';
 const ONLY = process.env.CARDEA_LAYERED_ONLY?.split(',');
 const RUNS = Number(process.env.CARDEA_LAYERED_RUNS ?? '1');
 const CALLER_MODEL = 'gemini-3.6-flash';
