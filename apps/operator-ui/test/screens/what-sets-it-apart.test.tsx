@@ -50,7 +50,9 @@ function client(options: { calendar: boolean; facts: number; people: number; ai?
     }),
     'contacts.list': () => ({ contacts: [], total: options.people }),
     'status.get': () =>
-      options.ai ? { receptionists: [], ai: { last_used_at: options.ai.at, scope: options.ai.scope } } : { receptionists: [] },
+      options.ai
+        ? { receptionists: [], ai: { last_used_at: options.ai.at, scope: options.ai.scope } }
+        : { receptionists: [] },
   } as never);
 }
 
@@ -59,7 +61,11 @@ describe('what sets it apart', () => {
     render(<ApartList />);
     const list = screen.getByRole('region', { name: 'What it does for you' });
     expect(APART.map((one) => one.title)).toEqual(SIX);
-    expect(within(list).getAllByRole('listitem').map((item) => item.querySelector('strong')?.textContent)).toEqual(SIX);
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('strong')?.textContent),
+    ).toEqual(SIX);
   });
 
   it('Home shows each with how it stands and one next step', async () => {
@@ -86,7 +92,11 @@ describe('what sets it apart', () => {
     const card = await screen.findByRole('region', { name: 'What it does for you' });
     expect(within(card).getByText('Knows 1 fact you gave it')).toBeTruthy();
     expect(await within(card).findByText('Remembers 1 person')).toBeTruthy();
-    expect(within(card).getByRole('link', { name: /Meetings/ }).getAttribute('href')).toBe('/meetings');
+    expect(
+      within(card)
+        .getByRole('link', { name: /Meetings/ })
+        .getAttribute('href'),
+    ).toBe('/meetings');
   });
 });
 

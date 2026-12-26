@@ -55,9 +55,7 @@ export function useAiLastUse(): AiLastUse | null | undefined {
 
 /** "Today, 11:22 AM, read only", or that none has yet. */
 export function lastUseWords(use: AiLastUse | null): string {
-  return use === null
-    ? 'No assistant has used it yet'
-    : `Last used ${whenInList(use.at)}, ${SCOPE_WORDS[use.scope]}`;
+  return use === null ? 'No assistant has used it yet' : `Last used ${whenInList(use.at)}, ${SCOPE_WORDS[use.scope]}`;
 }
 
 async function copyText(text: string): Promise<boolean> {

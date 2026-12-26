@@ -58,7 +58,11 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 function rulesWords(connections: Connections): string {
   const mode = connections.setting('booking.mode');
   const booking =
-    mode === 'book' ? 'books on its own within your limits' : mode === 'off' ? 'books nothing' : 'asks you before it books';
+    mode === 'book'
+      ? 'books on its own within your limits'
+      : mode === 'off'
+        ? 'books nothing'
+        : 'asks you before it books';
   const offer = connections.setting('sellers.standing_offer');
   return offer !== undefined && offer !== 'none'
     ? `Your rules: ${booking}, sellers hear your standing offer`

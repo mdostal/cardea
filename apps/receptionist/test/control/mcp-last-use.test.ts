@@ -4,12 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import {
-  MCP_LAST_USE_FILE,
-  noteMcpUse,
-  readMcpLastUse,
-  resetMcpUseThrottle,
-} from '../../src/control/mcp/last-use.js';
+import { MCP_LAST_USE_FILE, noteMcpUse, readMcpLastUse, resetMcpUseThrottle } from '../../src/control/mcp/last-use.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { statusGetOperation } from '../../src/operations/ops/status.js';
 
