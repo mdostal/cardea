@@ -12,6 +12,7 @@ import {
   type RoomLineVia,
 } from '../../src/meetings/companion/speak-up.js';
 import { COMPANION_ROOM, roomOutputOf } from '../../src/meetings/companion/store.js';
+import { PointsAnswerSchema } from '../../src/screen/points.js';
 import { meetingClock, settle } from '../meetings/rig.js';
 import { LINK, meetingsHome, OTHER_SLUG, person } from '../operations/meetings-home.js';
 import { SLUG } from '../support/fake-providers.js';
@@ -210,8 +211,10 @@ it('refuses and audits an ask that copies a private note in the running meeting 
     const model = fakeModel(() => ({ notes: [{ kind: 'forgot', text: privateText, sources: ['t1'] }] }));
     home.script(model);
     media.hear('That settles the workshop dates.', 'Guest One');
-    await expect.poll(() => model.calls.length, { timeout: 8000 }).toBe(1);
-    expect(model.calls.map(contextText)[0]).toContain('[t1] That settles the workshop dates.');
+    // The call screen's points step (s24-points) reads the same lines with its own schema; only the notes count here.
+    const notes = () => model.calls.filter((call) => call.schema === NoticeAnswerSchema);
+    await expect.poll(() => notes().length, { timeout: 8000 }).toBe(1);
+    expect(notes().map(contextText)[0]).toContain('[t1] That settles the workshop dates.');
 
     const refused = async () => (await home.audit()).filter((row) => row.reason === 'companion_wall_refused');
     expect(await refused()).toEqual([]);
@@ -220,7 +223,7 @@ it('refuses and audits an ask that copies a private note in the running meeting 
     media.hear('We can move to the next item.', 'Guest One');
     await expect.poll(refused, { timeout: 8000 }).toMatchObject([{ subject_id: meeting.id, actor: 'system' }]);
     // The inside step may recall its note. The wall must stop the outside request before generation.
-    for (const call of model.calls) expect(call.schema).toBe(NoticeAnswerSchema);
+    for (const call of model.calls) expect([NoticeAnswerSchema, PointsAnswerSchema]).toContain(call.schema);
     expect(media.spoken.slice(spoken)).toEqual([]);
   } finally {
     await home.close();
