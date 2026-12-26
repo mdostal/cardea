@@ -9,6 +9,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 ### Set up
 
 - Install with one pasted line on a Mac, on Linux, or in Ubuntu on Windows. The rest happens in your browser.
+- Start from your web address: Cardea reads your site while you listen, suggests one receptionist, shows how it would answer, and lets you talk to it on the same page. A demo company works with one press, and so does starting with no website (not proven live).
 - Make an assistant in the browser: its name, its opening line, its voice and face, what it may talk about and what it may do.
 - Talk to it on the Talk page, by typing or by voice, before anybody else does. You need no calendar or phone line for it.
 - Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.

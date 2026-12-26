@@ -109,7 +109,7 @@ The operator app has the same review on its Interviews page: one card per recept
 
 ## Setting up by talking
 
-PANT-3461. On a new install the first choice of the start page is **Talk it through** (`/ui/start/talk`). It asks for a model and its key when there is none, then holds this interview by voice (with a Google key, or another configured voice) or by typing, in about fifteen minutes. The notes fill in beside the talk. At the end the same page shows the draft to change, create and approve, and then leads to a talk with the new receptionist and to the calendar and phone steps on Home.
+PANT-3461. On a new install the start page offers **Talk it all through** (`/ui/start/interview`) among its other ways, beside the four places of [the first five minutes](first-five.md). It asks for a model and its key when there is none, then holds this interview by voice (with a Google key, or another configured voice) or by typing, in about fifteen minutes. The notes fill in beside the talk. At the end the same page shows the draft to change, create and approve, and then leads to a talk with the new receptionist and to the calendar and phone steps on Home.
 
 The interview is held by a receptionist called `setup-helper`, which `setup.talk.start` makes once: no number, no calendar, answering off, recording off. It uses the model the install was given, and so do the receptionists created from the talk. Leave the page and come back, and the talk goes on where it stopped; "Start a new talk" begins another and keeps the old one. The helper stays on the install so you can talk through the next change; it is not offered in the receptionist list.
 
