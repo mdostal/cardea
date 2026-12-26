@@ -206,11 +206,15 @@ const pointInput = z.strictObject({
 const pointOutput = z.strictObject({ point: z.string(), hidden: z.boolean(), pinned: z.boolean() });
 
 /** Hides or pins one of Cardea's points in a meeting the running service holds; never changes its text. */
-const pointOperation = (
-  name: 'screen.point.hide' | 'screen.point.pin',
-  field: 'hidden' | 'pinned',
-  description: string,
-): Operation<typeof pointInput, typeof pointOutput> => ({
+const pointOperation = ({
+  name,
+  field,
+  description,
+}: {
+  name: 'screen.point.hide' | 'screen.point.pin';
+  field: 'hidden' | 'pinned';
+  description: string;
+}): Operation<typeof pointInput, typeof pointOutput> => ({
   name,
   description,
   input: pointInput,
@@ -234,15 +238,16 @@ const pointOperation = (
   },
 });
 
-export const screenPointHideOperation = pointOperation(
-  'screen.point.hide',
-  'hidden',
-  "Hide one of Cardea's quick points on the call screen, or show it again with undo. Its text never changes.",
-);
-export const screenPointPinOperation = pointOperation(
-  'screen.point.pin',
-  'pinned',
-  "Pin one of Cardea's quick points on the call screen, or unpin it with undo. Its text never changes.",
-);
+export const screenPointHideOperation = pointOperation({
+  name: 'screen.point.hide',
+  field: 'hidden',
+  description:
+    "Hide one of Cardea's quick points on the call screen, or show it again with undo. Its text never changes.",
+});
+export const screenPointPinOperation = pointOperation({
+  name: 'screen.point.pin',
+  field: 'pinned',
+  description: "Pin one of Cardea's quick points on the call screen, or unpin it with undo. Its text never changes.",
+});
 
 export const SCREEN_OPERATIONS = [screenShowOperation, screenPointHideOperation, screenPointPinOperation] as const;
