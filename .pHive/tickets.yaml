@@ -413,3 +413,6 @@ tickets:
   PANT-3503:
     kind: chore
     why: "Retry of PANT-3404: merged dev into PR #588, renumbered its migration to 0025 and added confirm-test samples; the story is s21-suggest-confirm (PANT-3404)."
+  PANT-3514:
+    kind: chore
+    why: "A browser sign-in code lasts thirty minutes instead of five, the refusal names the possible reasons, and the name box says what it is for; the operator met all three on the first real sign-in."
