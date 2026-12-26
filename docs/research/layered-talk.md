@@ -69,6 +69,8 @@ The slowest reply after the change was one slow call to the quick model; no turn
 
 **One change came after this table.** The front tended to drop the view and keep only "our team settles terms in writing", so its instruction now asks for the view first. Three callers were run again, three talks each: ten percent 74 (54, 82, 87), partner 69 (78, 72, 56), changes the subject 72 (65, 80, 72). "Gives a considered view" was 15.8 over these nine. The other three callers were not run again.
 
+The ten percent call was run three more times with the operator's own rules of PANT-3530 merged in. It asked its questions, came back with a view and got the email address in all three; these were read, not judged.
+
 ## The ten percent call, side by side
 
 Before (45 points):
@@ -112,6 +114,7 @@ Helium is the usual one. Carbon can be chosen in the settings; it was slightly m
 - A Gemini model judged Gemini models.
 - Now and then the judge lost its marks in its own notes; such an answer was asked for again, for every version alike.
 - Known weak spots after the change: two questions in one sentence, saying the considered reply twice when the caller asks for it again, asking whether questions are all right and then moving on, and hanging up right after goodbye. In one of the last nine talks the quick model also claimed "we do not accept commission offers" before the notes were there.
+- Since PANT-3530 a price in digits must come from the knowledge. A reply that repeats a caller's own "10%" in digits is refused by that check; "ten percent" in words passes, which is how the quick model wrote it in every talk here.
 - One find for operators: a fit criterion made of everyday words can stop an ordinary reply. "We can look at" in a criterion made the leak check refuse a reply with the same four words. The check was left as it is; the example was reworded.
 
 ## Gemini Live as the front voice
