@@ -48,7 +48,7 @@ export function importCharacterFromFolder(
   home: HomePath,
   slug: string,
   sourceFolder: string,
-  meta: { adapter: string; source: string; now?: Date },
+  meta: Parameters<typeof importIntoLibrary>[2],
 ): ImportCharacterResult {
   characterDirOf(home, slug);
   const result = importIntoLibrary(home, sourceFolder, meta);

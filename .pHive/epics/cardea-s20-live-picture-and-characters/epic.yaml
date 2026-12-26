@@ -30,7 +30,7 @@ tracks:
     stories: [s20-camera-mirror, s20-voice-listen, s20-room-picture, s20-guest-allow, s20-live-layout]
   C:
     name: Characters in the UI
-    stories: [s20-character-library, s20-characters-screen, s20-give-to-assistant]
+    stories: [s20-character-library, s20-characters-screen, s20-give-to-assistant, s20-starter-gallery]
   F:
     name: Flayr
     stories: [s20-flayr-link, s20-flayr-pick-import, s20-flayr-new-character]

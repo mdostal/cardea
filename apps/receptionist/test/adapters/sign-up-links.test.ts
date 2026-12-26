@@ -124,12 +124,15 @@ describe('PANT-3528 sign-up links', () => {
       )
       .map((file) => relative(appSrc, file))
       .sort();
-    // Only the guides that show a sign-up step, the install settings and the loader that hands the choice in.
+    // Only the guides that show a sign-up step, the install settings, the loader that hands the choice in, and the
+    // starter gallery (PANT-3535), which keeps its catalogue in the index's own order.
     expect(importers).toEqual([
+      join('adapters', 'character', 'catalogue.ts'),
       join('adapters', 'host', 'ovh-us.ts'),
       join('adapters', 'numbers', 'plivo', 'descriptor.ts'),
       join('adapters', 'provider-guides.ts'),
       join('core', 'sign-up-choice.ts'),
+      join('operations', 'ops', 'character-starters.ts'),
       join('settings', 'install.ts'),
       join('settings', 'service.ts'),
     ]);
