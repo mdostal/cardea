@@ -36,6 +36,11 @@ export interface NoteDeliveryDeps {
 export interface NoteDelivery {
   /** Delivers one kept note and says where it went on the operator's stream. */
   deliver(slug: string, meetingId: string, note: KeptNote, mode: PrivateNoteMode): Promise<CompanionDeliveryState>;
+  /**
+   * One short message to the verified DM and nowhere else: a fixed confirmation of a reply, or a room line waiting
+   * for the operator's yes (s18-speak-up). False when there is no verified DM or Slack failed; never sent elsewhere.
+   */
+  tell(slug: string, text: string): Promise<boolean>;
 }
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed.
@@ -54,8 +59,35 @@ export function noteMessage(slug: string, note: KeptNote, mode: PrivateNoteMode,
   return `Note from ${slug}'s internal assistant (${note.kind}):\n${plainNote(note.text)}`;
 }
 
+type Posted = 'delivered' | 'no_destination' | 'no_slack' | 'not_dm' | 'slack_failed';
+
 export function createNoteDelivery(deps: NoteDeliveryDeps): NoteDelivery {
+  /** Posts `text` to the verified DM while Slack still says it is a direct message with that one user. */
+  const post = async (slug: string, text: () => string): Promise<Posted> => {
+    const dm = await verifiedNoteDm(deps.secrets, slug).catch(() => undefined);
+    if (dm === undefined) return 'no_destination';
+    const slack = await deps.slack(slug).catch(() => undefined);
+    if (slack === undefined) return 'no_slack';
+    try {
+      if (slack.conversationInfo !== undefined) {
+        const info = await slack.conversationInfo(dm.channel);
+        if (!info.isIm || info.isMpim || info.isChannel || info.user !== dm.user) return 'not_dm';
+      }
+      await slack.postMessage(dm.channel, text());
+    } catch {
+      return 'slack_failed';
+    }
+    return 'delivered';
+  };
+
   return {
+    async tell(slug, text) {
+      const posted = await post(slug, () => plainNote(text));
+      if (posted !== 'delivered' && posted !== 'no_destination') {
+        deps.warn({ slug, reason: posted }, 'a message to the verified DM was not sent');
+      }
+      return posted === 'delivered';
+    },
     async deliver(slug, meetingId, note, mode) {
       const said = (state: CompanionDeliveryState, reason?: CompanionDeliveryReason) => {
         try {
@@ -75,29 +107,20 @@ export function createNoteDelivery(deps: NoteDeliveryDeps): NoteDelivery {
       // The push holds no note: the kind and the meeting id, and the live view reads the rest.
       void deps.push?.(slug, meetingId).catch(() => {});
 
-      const dm = await verifiedNoteDm(deps.secrets, slug).catch(() => undefined);
-      if (dm === undefined) return said('waiting', 'no_destination');
-      const slack = await deps.slack(slug).catch(() => undefined);
-      if (slack === undefined) {
-        deps.warn({ slug, meetingId, noteId: note.id }, 'private note not delivered: no Slack connection');
-        return said('not_delivered', 'slack_failed');
-      }
-      try {
-        // Still a direct message with the verified person, or nothing is sent.
-        if (slack.conversationInfo !== undefined) {
-          const info = await slack.conversationInfo(dm.channel);
-          if (!info.isIm || info.isMpim || info.isChannel || info.user !== dm.user) {
-            deps.warn(
-              { slug, meetingId, noteId: note.id },
-              'private note not delivered: destination is no longer the DM',
-            );
-            return said('not_delivered', 'not_dm');
-          }
-        }
-        await slack.postMessage(dm.channel, noteMessage(slug, note, mode, deps.link?.(slug, meetingId)));
-      } catch {
-        deps.warn({ slug, meetingId, noteId: note.id }, 'private note not delivered: Slack failed');
-        return said('not_delivered', 'slack_failed');
+      const posted = await post(slug, () => noteMessage(slug, note, mode, deps.link?.(slug, meetingId)));
+      const fields = { slug, meetingId, noteId: note.id };
+      switch (posted) {
+        case 'no_destination':
+          return said('waiting', 'no_destination');
+        case 'no_slack':
+          deps.warn(fields, 'private note not delivered: no Slack connection');
+          return said('not_delivered', 'slack_failed');
+        case 'not_dm':
+          deps.warn(fields, 'private note not delivered: destination is no longer the DM');
+          return said('not_delivered', 'not_dm');
+        case 'slack_failed':
+          deps.warn(fields, 'private note not delivered: Slack failed');
+          return said('not_delivered', 'slack_failed');
       }
       return said('delivered');
     },

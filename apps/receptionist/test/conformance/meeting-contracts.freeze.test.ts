@@ -61,7 +61,8 @@ describe('the contracts of the meetings epic (J3.122)', () => {
 
     // Off MCP are declining, posting an intro (PANT-2766; refusing one posts nothing, PANT-3396), leaving and opening (D52), and starting a
     // local capture, whose notice an AI client cannot claim (PANT-2762, D97). Asking the sitting-in assistant to ask
-    // the room, or to say a line, puts the operator's words in a meeting (s18-operator-replies, PANT-3350).
+    // the room, or to say a line, puts the operator's words in a meeting (s18-operator-replies, PANT-3350); so does
+    // the yes to a room line (s18-speak-up, PANT-3352).
     const kept = EXCLUSIONS.filter(({ name }) => name.startsWith('meetings.'));
     expect(kept.map(({ name, cli, api, mcp }) => ({ name, cli, api, mcp }))).toEqual(
       [
@@ -70,6 +71,7 @@ describe('the contracts of the meetings epic (J3.122)', () => {
         'meetings.intro.approve',
         'meetings.companion.reply.ask',
         'meetings.companion.reply.say',
+        'meetings.companion.room_line.approve',
         'meetings.capture.start',
         'meetings.leave',
         'meetings.open',

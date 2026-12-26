@@ -4,10 +4,12 @@
 // - `meetings.companion` sets the switch (off unless set; `meetings.companion.sit_in` may make every
 //   attended meeting on). With it on, the seat stays when the operator joins or says they are in it, as the
 //   install's internal role, announced and listening only. Switching it on asks for a confirmation; a
-//   script or an AI client confirms by calling it, like `meetings.mode`. Every change is audited.
+//   script or an AI client confirms by calling it, like `meetings.mode`. Every change is audited. `private`,
+//   `voice` and `chat` switch one meeting on and choose where a room line may go (s18-speak-up, proposed
+//   D127): only ever narrower than the role's `meetings.companion.room_voice`, which stays protected.
 // - `meetings.companion.status` reads one meeting's switch and where it comes from.
 import { z } from 'zod';
-import { COMPANION_SWITCH } from '../../meetings/companion/store.js';
+import { COMPANION_CHOICE, COMPANION_ROOM, COMPANION_SWITCH } from '../../meetings/companion/store.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
@@ -20,18 +22,23 @@ const SOURCES = ['meeting', 'series', 'setting', 'default'] as const;
 const companionInput = z.strictObject({
   slug: slugField,
   id: recordIdField,
-  companion: z.enum(COMPANION_SWITCH),
+  companion: z.enum(COMPANION_CHOICE),
   /** True sets the rule for every meeting of this meeting's series instead of this meeting alone. */
   series: z.boolean().optional(),
 });
-const view = { id: z.string(), companion: z.enum(COMPANION_SWITCH), source: z.enum(SOURCES) };
+const view = {
+  id: z.string(),
+  companion: z.enum(COMPANION_SWITCH),
+  source: z.enum(SOURCES),
+  room: z.enum(COMPANION_ROOM),
+};
 const companionOutput = z.strictObject({ ...view, changed: z.boolean() });
 
 /** Switches the internal assistant on or off for one meeting, or for its series. */
 export const meetingsCompanionOperation: Operation<typeof companionInput, typeof companionOutput> = {
   name: 'meetings.companion',
   description:
-    'Switch the internal assistant on or off for one coming or running meeting you attend; with series, for every meeting of its series. With it on, the meeting seat stays when you join or say you are in it, announces itself with the assistant name, listens and says nothing else. Anyone saying "stop recording" or "leave" stops it listening for the rest of the meeting.',
+    'Switch the internal assistant on or off for one coming or running meeting you attend; with series, for every meeting of its series. With it on, the meeting seat stays when you join or say you are in it, announces itself with the assistant name, listens and says nothing else. Anyone saying "stop recording" or "leave" stops it listening for the rest of the meeting. private, voice or chat switch one meeting on and choose where a room line may go: nowhere, aloud or the meeting chat, never more than the role\'s meetings.companion.room_voice allows.',
   input: companionInput,
   output: companionOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -39,9 +46,11 @@ export const meetingsCompanionOperation: Operation<typeof companionInput, typeof
   scopes: ['write'],
   mutates: true,
   confirm: {
-    required: ({ companion }) => companion === 'on',
-    describe: ({ slug, id, series }) =>
-      `Have ${slug}'s internal assistant stay in ${series === true ? 'every meeting of the series of' : 'meeting'} ${id} with you: announced, listening, saying nothing else.`,
+    required: ({ companion }) => companion !== 'off',
+    describe: ({ slug, id, series, companion }) =>
+      companion === 'voice' || companion === 'chat'
+        ? `Have ${slug}'s internal assistant stay in meeting ${id} with you, and let a room line go ${companion === 'voice' ? 'aloud' : 'to the meeting chat'} as far as the role's room voice allows.`
+        : `Have ${slug}'s internal assistant stay in ${series === true ? 'every meeting of the series of' : 'meeting'} ${id} with you: announced, listening, saying nothing else.`,
     scriptable: true,
   },
   async handler(ctx, { slug, id, companion, series }) {
@@ -52,7 +61,13 @@ export const meetingsCompanionOperation: Operation<typeof companionInput, typeof
       changedBy(ctx),
     );
     if (!result.ok) throw new RefusedOperationError(result.reason);
-    return { id: result.id, companion: result.companion, source: result.source, changed: result.changed };
+    return {
+      id: result.id,
+      companion: result.companion,
+      source: result.source,
+      room: result.room,
+      changed: result.changed,
+    };
   },
 };
 
@@ -73,7 +88,7 @@ export const meetingsCompanionStatusOperation: Operation<typeof statusInput, typ
   async handler(ctx, { slug, id }) {
     const result = await meetingsOf(ctx).companionStatus(ctx.home, slug, { id });
     if (!result.ok) throw new RefusedOperationError(result.reason);
-    return { id: result.id, companion: result.companion, source: result.source };
+    return { id: result.id, companion: result.companion, source: result.source, room: result.room };
   },
 };
 

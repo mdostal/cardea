@@ -246,6 +246,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings companion reply': 'meetings.companion.reply',
       'meetings companion ask': 'meetings.companion.reply.ask',
       'meetings companion say': 'meetings.companion.reply.say',
+      'meetings companion approve': 'meetings.companion.room_line.approve',
       'meetings intro approve': 'meetings.intro.approve',
       'meetings intro decline': 'meetings.intro.decline',
       'meetings joiners status': 'meetings.joiners.status',

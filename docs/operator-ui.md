@@ -516,12 +516,18 @@ screen, on the operator listener only; the guest listener answers 404.
   on through `UntrustedText`, recorders apart, and marks the assistant "AI, listening" while it sits in. Cardea
   shows the private notes of this meeting, earlier ones from `screen.show` included, or says Cardea is not in
   this call. Notes and Research wait for their stories. The transcript stays on the live panel, linked below.
+- **The gate** (s24-listening-gate): the screen's steps run only while Cardea is announced and listening in the
+  meeting ([meetings](meetings.md#notes-only-you-see)). From `screen.show`'s `listening` and then the stream's
+  `screen.state`, Notes says why when they do not: "Cardea is not in this call, so no notes from it", that Cardea
+  is no longer in the call, or who stopped it in s18's words ("Your assistant stopped listening: somebody asked it
+  to stop recording. It hears nothing more in this meeting."); the Cardea panel shows the same stop line.
 - **Layout**: three columns from 1280 px; from 768 px Notes and Cardea side by side with Overview and Research
   in tabs under the band; under 768 px the band and four tabs with counts of what is new since each was open.
 
-Not proven live: `live-screen-meet` and `live-screen-phone` in [live-checks.yaml](live-checks.yaml). Names come
+Not proven live: `live-screen-meet`, `live-screen-phone` and `live-screen-stop` in [live-checks.yaml](live-checks.yaml). Names come
 from the joiner's participant list; the operator's own name is among them, unmarked. The hosted joiner reports no
-recorders. Tests: S24.01 to S24.05 in `test/screen/`.
+recorders. Tests: S24.01 to S24.05 and the gate's S24.10 and S24.11 in `test/screen/`; S24.10 to S24.13 in
+`apps/receptionist/test/screen/gate.test.ts`.
 
 ## Setup wizard and settings
 

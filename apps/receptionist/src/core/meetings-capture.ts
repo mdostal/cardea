@@ -25,6 +25,7 @@ import {
   type CaptureNotice,
   type CaptureSource,
   type CaptureSourceId,
+  type CaptureStopReason,
   type CaptureTrack,
   type CaptureTrackSet,
   captureConfirmation,
@@ -115,6 +116,11 @@ export interface CaptureLive {
     slug: Slug,
     meetingId: string,
   ): Promise<{ step: Pick<InsideStep, 'hear' | 'stop'>; own: boolean } | undefined>;
+  /**
+   * A capture with its notice started or ended, and why (s24-listening-gate): the call screen's steps may run on it
+   * while it runs, and an objection or a removal stops them for the rest of the meeting.
+   */
+  listening?(slug: Slug, meetingId: string, running: boolean, reason?: CaptureStopReason): void;
 }
 
 /** The confirmation of a start: what is opened, in which meeting, and that the operator told everyone. */
@@ -289,6 +295,7 @@ export function createMeetingCaptureServices(
           },
           stopped: (reason) => {
             stopInside();
+            live.listening?.(slug, request.id, false, reason);
             if (sessions.get(key)?.capture === capture.id) sessions.delete(key);
             void write((captures) => captures.end(capture.id, reason));
           },
@@ -302,6 +309,7 @@ export function createMeetingCaptureServices(
         return { ok: false, reason: 'The audio source ended as it was opened; nothing was captured.' };
       }
       sessions.set(key, { capture: capture.id, session });
+      live.listening?.(slug, request.id, true);
       return {
         ok: true,
         id: request.id,

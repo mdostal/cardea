@@ -410,6 +410,8 @@ export interface PersonRow {
 
 /** Whether the internal assistant sits in on a meeting (s18-sit-in). */
 export type CompanionSwitch = 'on' | 'off';
+/** Where a room line may go in one meeting (s18-speak-up): nowhere, aloud or the meeting chat. */
+export type CompanionRoom = 'private' | 'voice' | 'chat';
 /** Where a meeting's companion switch comes from. */
 export type CompanionSource = 'meeting' | 'series' | 'setting' | 'default';
 /** A ready word to the internal assistant sitting in (s18-operator-replies). */
@@ -471,7 +473,19 @@ export interface ScreenShow {
   /** False when the server runs no meetings: `people` is then null and `notes` empty. */
   live: boolean;
   people: { names?: string[]; count: number; recorders: number; complete: boolean; at: string } | null;
+  /**
+   * Whether the screen's steps may run (s24-listening-gate): only while Cardea is announced and listening; else why
+   * not, and who stopped it. Null when the server runs no meetings; absent from a server of an older version.
+   */
+  listening?: ScreenListening | null;
   notes: { id: string; kind: string; note?: string | null; at: string }[];
+}
+
+export interface ScreenListening {
+  state: 'listening' | 'stopped';
+  via: 'sitting_in' | 'hosting' | 'capture' | null;
+  reason: 'not_in_call' | 'listening_stopped' | 'ended' | null;
+  cause: 'stop_recording' | 'asked_to_leave' | 'objection' | 'removed' | null;
 }
 
 /** `meetings.show`: one meeting with its history; its way in is masked. */
@@ -1539,12 +1553,12 @@ export interface Operations {
   };
   'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
   'meetings.companion': {
-    input: MeetingRef & { companion: CompanionSwitch; series?: boolean };
-    output: { id: string; companion: CompanionSwitch; source: CompanionSource; changed: boolean };
+    input: MeetingRef & { companion: CompanionSwitch | CompanionRoom; series?: boolean };
+    output: { id: string; companion: CompanionSwitch; source: CompanionSource; room: CompanionRoom; changed: boolean };
   };
   'meetings.companion.status': {
     input: MeetingRef;
-    output: { id: string; companion: CompanionSwitch; source: CompanionSource };
+    output: { id: string; companion: CompanionSwitch; source: CompanionSource; room: CompanionRoom };
   };
   // The call screen's one read (s24-screen-shell); the purpose, the names and the notes are under `untrusted`.
   'screen.show': { input: MeetingRef; output: ScreenShow };

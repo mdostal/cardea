@@ -10,6 +10,7 @@ import { characterPublisher } from '../character/states.js';
 import {
   type CompanionEvent,
   CompanionNoteEventSchema,
+  CompanionRoomLineEventSchema,
   CompanionStateEventSchema,
   type ConversationEvent,
   ConversationEventSchema,
@@ -25,6 +26,8 @@ import {
   MeetingStateEventSchema,
   type NewConversationEvent,
   type NewMeetingStateEvent,
+  type ScreenStateEvent,
+  ScreenStateEventSchema,
   type SessionRef,
   type ValueRatedEvent,
   ValueRatedEventSchema,
@@ -84,6 +87,12 @@ export interface ConversationEventBus {
    */
   publishPeople(event: Omit<MeetingPeopleEvent, 'seq' | 'at'>): void;
   subscribePeople(filter: { scopeId: string }, fn: (event: MeetingPeopleEvent) => unknown): () => void;
+  /**
+   * Where the call screen's steps stand (s24-listening-gate): to the operator's stream only, never to `subscribe`
+   * or `subscribeAll`. Throws only on an invalid event.
+   */
+  publishScreen(event: Omit<ScreenStateEvent, 'seq' | 'at'>): ScreenStateEvent;
+  subscribeScreen(filter: { scopeId: string }, fn: (event: ScreenStateEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
 
@@ -246,7 +255,9 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       const parsed =
         input.type === 'companion.note'
           ? CompanionNoteEventSchema.safeParse(candidate)
-          : CompanionStateEventSchema.safeParse(candidate);
+          : input.type === 'companion.room_line'
+            ? CompanionRoomLineEventSchema.safeParse(candidate)
+            : CompanionStateEventSchema.safeParse(candidate);
       if (!parsed.success) {
         counters.rejected++;
         throw new Error(`invalid ${input.type} event`);
@@ -282,6 +293,25 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       emitter.on(`people:${scopeId}`, listener);
       return () => {
         emitter.off(`people:${scopeId}`, listener);
+      };
+    },
+    publishScreen(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = ScreenStateEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected++;
+        throw new Error('invalid screen.state event');
+      }
+      seqs.set(input.scopeId, seq);
+      counters.published++;
+      emitter.emit(`screen:${input.scopeId}`, parsed.data);
+      return parsed.data;
+    },
+    subscribeScreen({ scopeId }, fn) {
+      const listener = guard(fn);
+      emitter.on(`screen:${scopeId}`, listener);
+      return () => {
+        emitter.off(`screen:${scopeId}`, listener);
       };
     },
     publishMeeting(input) {

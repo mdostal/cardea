@@ -15,6 +15,7 @@ import type { LiveMedia } from '../live-media/index.js';
 import type { OperationServices, RecordingAccess } from '../operations/types.js';
 import type { HandoverPush } from '../push/service.js';
 import { RecordingStartError } from '../recording/index.js';
+import type { ScreenGate } from '../screen/gate.js';
 import { createScreenRoom } from '../screen/room.js';
 import type { Slug } from '../store/slug.js';
 import type { TakeoverService } from '../takeover/service.js';
@@ -60,6 +61,8 @@ export function createLiveSide(
   deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'media'>,
 ): LiveSide & {
   readonly services: LiveServices;
+  /** The gate every step of the call screen asks before it runs (s24-listening-gate). */
+  readonly screenGate: ScreenGate;
   /** The channels that hold calls of this receptionist, and of no other (D10). */
   channels(slug: Slug): readonly LiveChannel[];
   /** Pending waits resolve and the live list stops following the bus. */
@@ -75,6 +78,7 @@ export function createLiveSide(
 
   return {
     ...deps,
+    screenGate: screen.gate,
     join(slug, receptionist) {
       screen.watch(slug);
       const held = joined.get(slug) ?? new Set();

@@ -8,9 +8,11 @@
 //   its booking yet, so the booking brief's private part is not read here (s24-research brings the brief).
 // - Who is on and the notes live in the memory of the process that runs the meetings. A process that runs none
 //   (the CLI, stdio MCP) answers with the record only and `live: false`.
+// - `listening` says whether the screen's steps may run (s24-listening-gate): only while Cardea is announced and
+//   listening there; else why not, and who stopped it. Null in a process that runs no meetings.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { COMPANION_NOTE_KINDS } from '../../events/types.js';
+import { COMPANION_NOTE_KINDS, SCREEN_HEARING, SCREEN_STOP_CAUSES } from '../../events/types.js';
 import { MEETING_STORE_STATES } from '../../meetings/store.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
@@ -43,6 +45,17 @@ const showOutput = z.strictObject({
       at: z.string(),
     })
     .nullable(),
+  /** Whether the screen's steps may run in this meeting, and why not (s24-listening-gate). */
+  listening: z
+    .strictObject({
+      state: z.enum(['listening', 'stopped']),
+      /** How Cardea hears the meeting while listening. */
+      via: z.enum(SCREEN_HEARING).nullable(),
+      reason: z.enum(['not_in_call', 'listening_stopped', 'ended']).nullable(),
+      /** Who stopped listening, in the meeting state's words. */
+      cause: z.enum(SCREEN_STOP_CAUSES).nullable(),
+    })
+    .nullable(),
   notes: z.array(
     z.strictObject({
       id: z.string(),
@@ -57,7 +70,7 @@ const showOutput = z.strictObject({
 export const screenShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'screen.show',
   description:
-    "What the operator's call screen shows for one meeting: its state and times, its purpose, who is on (recorders counted apart) and the internal assistant's private notes. Names, the purpose and the notes come back under untrusted.",
+    "What the operator's call screen shows for one meeting: its state and times, its purpose, who is on (recorders counted apart) and the internal assistant's private notes, and whether the screen's steps may run (only while Cardea is announced and listening). Names, the purpose and the notes come back under untrusted.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -72,6 +85,7 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
     const { meeting } = found;
     const screen = await ctx.services.screen?.(ctx.home, slug);
     const seen = screen?.meeting(meeting.id);
+    const listening = screen?.listening(meeting.id);
     const title = meeting.title?.trim() ? meeting.title : null;
     return {
       meeting: {
@@ -93,6 +107,17 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
               complete: seen.people.complete,
               at: seen.people.at,
             },
+      listening:
+        listening === undefined
+          ? null
+          : listening.state === 'listening'
+            ? { state: 'listening' as const, via: listening.via, reason: null, cause: null }
+            : {
+                state: 'stopped' as const,
+                via: null,
+                reason: listening.reason,
+                cause: listening.reason === 'listening_stopped' ? listening.cause : null,
+              },
       notes: (seen?.notes ?? []).map((note) => ({
         id: note.id,
         kind: note.kind,

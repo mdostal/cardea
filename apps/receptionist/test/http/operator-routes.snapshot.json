@@ -161,6 +161,7 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.companion.reply" },
   { "method": "POST", "url": "/api/v1/operations/meetings.companion.reply.ask" },
   { "method": "POST", "url": "/api/v1/operations/meetings.companion.reply.say" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.companion.room_line.approve" },
   { "method": "POST", "url": "/api/v1/operations/meetings.companion.slack.clear" },
   { "method": "POST", "url": "/api/v1/operations/meetings.companion.slack.set" },
   { "method": "POST", "url": "/api/v1/operations/meetings.companion.slack.status" },

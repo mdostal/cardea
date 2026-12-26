@@ -4,6 +4,7 @@
 // next roster change brings it back. One receptionist never reads another's (D10): the bus scope is the slug.
 import type { ConversationEventBus } from '../events/bus.js';
 import type { CompanionNoteEvent, MeetingPeopleEvent, UntrustedText } from '../events/types.js';
+import { createScreenGate, type ScreenGate, type ScreenListening } from './gate.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
 export const SCREEN_MEETINGS_KEPT = 8;
@@ -33,12 +34,16 @@ export interface ScreenMeeting {
 /** One receptionist's view: undefined for a meeting this process has seen nothing of. */
 export interface ScreenAccess {
   meeting(meetingId: string): ScreenMeeting | undefined;
+  /** Whether the screen's steps may run in the meeting, and why not (s24-listening-gate). */
+  listening(meetingId: string): ScreenListening;
 }
 
 export interface ScreenRoom {
   /** Keeps `slug`'s rosters and notes from now on; called when its receptionist starts in this process. */
   watch(slug: string): void;
   access(slug: string): ScreenAccess;
+  /** The gate every screen step asks before it runs (s24-listening-gate). */
+  readonly gate: ScreenGate;
   close(): void;
 }
 
@@ -51,7 +56,8 @@ function namesOf(event: MeetingPeopleEvent): UntrustedText[] {
 
 /** Follows the operator-only channels of every receptionist `watch` names; a later `access` watches too. */
 export function createScreenRoom(
-  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion'>,
+  bus: Pick<ConversationEventBus, 'subscribePeople' | 'subscribeCompanion' | 'subscribeMeetings' | 'publishScreen'>,
+  gate: ScreenGate = createScreenGate(bus),
 ): ScreenRoom {
   const kept = new Map<string, Map<string, ScreenMeeting>>();
   const stops = new Map<string, () => void>();
@@ -69,6 +75,7 @@ export function createScreenRoom(
   };
 
   const watch = (slug: string) => {
+    gate.watch(slug);
     if (stops.has(slug)) return;
     const people = bus.subscribePeople({ scopeId: slug }, (event) => {
       meetingOf(slug, event.meetingId).people = {
@@ -102,9 +109,14 @@ export function createScreenRoom(
     watch,
     access(slug) {
       watch(slug);
-      return { meeting: (meetingId) => kept.get(slug)?.get(meetingId) };
+      return {
+        meeting: (meetingId) => kept.get(slug)?.get(meetingId),
+        listening: (meetingId) => gate.listening(slug, meetingId),
+      };
     },
+    gate,
     close() {
+      gate.close();
       for (const stop of stops.values()) stop();
       stops.clear();
       kept.clear();

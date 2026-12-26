@@ -885,7 +885,43 @@ export const CompanionStateEventSchema = z.strictObject({
   ]),
 });
 export type CompanionStateEvent = z.infer<typeof CompanionStateEventSchema>;
-export type CompanionEvent = CompanionNoteEvent | CompanionStateEvent;
+
+/** The steps of one room line (s18-speak-up, proposed D127). */
+export const COMPANION_ROOM_LINE_STATES = ['pending', 'approved', 'said', 'posted', 'dropped'] as const;
+export const COMPANION_ROOM_LINE_DROPS = [
+  'limit',
+  'gap',
+  'repeat',
+  'expired',
+  'stale',
+  'quiet',
+  'not_delivered',
+] as const;
+
+/**
+ * One step of a room line the outside step wrote (s18-speak-up): `pending` waits for the operator's yes until
+ * `until`, `said` or `posted` it reached the room, `dropped` it never will (with why). Operator only. The line is
+ * untrusted text of the origin `assistant`, on `pending`, `said` and `posted` only.
+ */
+export const CompanionRoomLineEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('companion.room_line'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    lineId: eventId(),
+    state: z.enum(COMPANION_ROOM_LINE_STATES),
+    via: z.enum(['voice', 'chat']),
+    by: z.enum(['room', 'operator']).optional(),
+    reason: z.enum(COMPANION_ROOM_LINE_DROPS).optional(),
+    until: z.iso.datetime().optional(),
+  }),
+  untrusted: untrusted({ line: untrustedSchema('assistant') }),
+});
+export type CompanionRoomLineEvent = z.infer<typeof CompanionRoomLineEventSchema>;
+export type CompanionEvent = CompanionNoteEvent | CompanionStateEvent | CompanionRoomLineEvent;
 
 // --- Who is on (s24-screen-shell) ----------------------------------------------------------------
 
@@ -918,3 +954,49 @@ export const MeetingPeopleEventSchema = z.strictObject({
     .refine((names) => Object.keys(names).length <= MEETING_PEOPLE_MAX),
 });
 export type MeetingPeopleEvent = z.infer<typeof MeetingPeopleEventSchema>;
+
+// --- Where the call screen's steps stand (s24-listening-gate) --------------------------------------
+
+/** The call screen's steps (proposed D125): quick points, answers to the operator, lookups. */
+export const SCREEN_STEPS = ['points', 'ask', 'lookup'] as const;
+export type ScreenStep = (typeof SCREEN_STEPS)[number];
+/**
+ * Why a screen step is stopped: Cardea is `not_in_call` (it is not announced and listening there), listening was
+ * stopped (`listening_stopped`, for the rest of the meeting), the meeting `ended`, or, from later stories, the
+ * screen's `spend_limit` or the step `switched_off`.
+ */
+export const SCREEN_STEP_STOPS = ['not_in_call', 'listening_stopped', 'ended', 'spend_limit', 'switched_off'] as const;
+export type ScreenStepStop = (typeof SCREEN_STEP_STOPS)[number];
+/**
+ * Who stopped listening, in the words of the meeting state: somebody in the meeting asked it to stop recording or
+ * to leave (s18-sit-in), or the operator stopped local capture for an objection or a removal (D97).
+ */
+export const SCREEN_STOP_CAUSES = ['stop_recording', 'asked_to_leave', 'objection', 'removed'] as const;
+export type ScreenStopCause = (typeof SCREEN_STOP_CAUSES)[number];
+/** How Cardea hears the meeting while the gate is open. */
+export const SCREEN_HEARING = ['sitting_in', 'hosting', 'capture'] as const;
+export type ScreenHearing = (typeof SCREEN_HEARING)[number];
+
+/**
+ * Whether one step of the call screen may run in a meeting, and why not (s24-listening-gate). To the operator's
+ * stream only, like `companion.state`. `beforeSeq` is the `seq` of the stop: the ask step may still read lines
+ * numbered before it, and nothing after. No text rides on it.
+ */
+export const ScreenStateEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.state'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    step: z.enum(SCREEN_STEPS),
+    state: z.enum(['running', 'stopped']),
+    reason: z.enum(SCREEN_STEP_STOPS).optional(),
+    via: z.enum(SCREEN_HEARING).optional(),
+    cause: z.enum(SCREEN_STOP_CAUSES).optional(),
+    beforeSeq: z.number().int().positive().optional(),
+    spentCents: count().max(100_000).optional(),
+  }),
+});
+export type ScreenStateEvent = z.infer<typeof ScreenStateEventSchema>;
