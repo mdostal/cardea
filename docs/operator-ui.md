@@ -78,15 +78,17 @@ counts; Conversations carries the unread messages.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
 item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
-Assistants and Settings. A shortcut to "Set up another receptionist" lets the operator
+Assistants and Settings. A shortcut to "Add another receptionist" lets the operator
 reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
 every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
 sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the
 sheet's entries. Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way
 every time. Every control of the bar, the sheet and the tabs is at least 44 px (`--touch`).
 `npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints the bar's measures. `test/app/phone-nav.test.tsx`
-walks from every screen to every entry and its tabs at 390 px. The switcher lists receptionists with
-`receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
+walks from every screen to every entry and its tabs at 390 px. The menu at the top (`src/app/Switcher.tsx`)
+shows the business once and under it the receptionist on screen by its own name; opened, it lists them all with
+`receptionist.list`, renames one and adds another for the same business ([receptionist-names.md](receptionist-names.md)).
+Every screen that lists receptionists takes the name from `src/app/receptionists.tsx`. The first one starts selected. "Pop out" opens the live panel in a 400 x 720 window. On a
 phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
 the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
 

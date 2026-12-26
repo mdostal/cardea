@@ -1692,6 +1692,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'receptionist.rename': {
+    input: { slug: 'studio', name: 'Desk' },
+    output: { slug: 'studio', name: 'Desk', named: true },
+  },
   'assistants.face': {
     input: { assistant: 'front', face: 'picture' },
     output: {

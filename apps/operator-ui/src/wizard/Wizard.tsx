@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
 import { Finished, leftForLater, type MissingKey } from './Finished';
@@ -43,6 +44,23 @@ export interface WizardProps {
   slug?: string;
   /** Reconfigure only this capability (needs `slug`). */
   capability?: string;
+  /** The business a new receptionist answers for, already known: it is not asked again (PANT-3519). */
+  company?: string;
+}
+
+/** The answer that names the business. */
+const BRAND = 'brand';
+const asksBrand = (step: WizardStepView | null) => step?.fields.some((field) => field.name === BRAND) === true;
+
+/** The step that asks for the business, once that is known: only the short name is left to look at. */
+function withoutCompany(step: WizardStepView): WizardStepView {
+  if (!asksBrand(step)) return step;
+  return {
+    ...step,
+    title: 'A short name for this one',
+    help: undefined,
+    fields: step.fields.filter((field) => field.name !== BRAND),
+  };
 }
 
 /** The answer a step starts from: an earlier answer, else the suggestion, else the default. */
@@ -91,8 +109,9 @@ const MAX_SKIPPED_STEPS = 60;
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
-export function Wizard({ slug, capability }: WizardProps) {
+export function Wizard({ slug, capability, company }: WizardProps) {
   const { client } = useServices();
+  const nameOf = useNameOf();
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
@@ -119,16 +138,26 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   const ask = useCallback(
     async (given: WizardAnswers) => {
-      const input = {
-        answers: given,
-        ...(slug ? { slug } : {}),
-        ...(capability ? { capability } : {}),
+      const send = async (answers: WizardAnswers) => {
+        const input = {
+          answers,
+          ...(slug ? { slug } : {}),
+          ...(capability ? { capability } : {}),
+        };
+        const result = await client.call('wizard.next', input);
+        if (result.kind !== 'done') throw new Error('wizard.next does not wait for approval');
+        return result.data;
       };
-      const result = await client.call('wizard.next', input);
-      if (result.kind !== 'done') throw new Error('wizard.next does not wait for approval');
-      return result.data;
+      const data = await send(given);
+      // The known business is answered where the plan asks for it, not before: given up front, the plan takes the
+      // run for a script and stops asking for the assistant's name.
+      if (!company || given[BRAND] !== undefined || !asksBrand(data.next)) return data;
+      const known = await send({ ...given, [BRAND]: company });
+      if (!known.next) return known;
+      const fields = known.next.fields.map((f) => (f.name === BRAND ? { ...f, suggested: company } : f));
+      return { ...known, next: { ...known.next, fields } };
     },
-    [client, slug, capability],
+    [client, slug, capability, company],
   );
 
   const show = useCallback((data: WizardNext, given: WizardAnswers) => {
@@ -386,12 +415,17 @@ export function Wizard({ slug, capability }: WizardProps) {
             : 'A few settings'
           : (steps[at]?.title ?? 'Final settings');
   const total = plan?.progress.total ?? 0;
-  const title = capability ? `Reconfigure ${capability}` : 'Set up your assistants';
+  const title = capability
+    ? `Reconfigure ${capability}`
+    : company
+      ? 'Add another receptionist'
+      : 'Set up your assistants';
 
   return (
     <section aria-labelledby="screen-title" className="wizard">
       <h1 id="screen-title">{title}</h1>
-      {slug ? <p className="small muted">Receptionist {slug}</p> : null}
+      {slug ? <p className="small muted">{nameOf(slug)}</p> : null}
+      {company ? <p className="small muted">For {company}, the business you already set up.</p> : null}
       {plan ? (
         <>
           <p className="small muted wizard-progress">
@@ -422,7 +456,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       {failed ? <StatusLine tone="bad">{failed}</StatusLine> : null}
       {plan && shown ? (
         <StepForm
-          step={shown}
+          step={company ? withoutCompany(shown) : shown}
           answers={answers}
           onChange={change}
           problems={problems}

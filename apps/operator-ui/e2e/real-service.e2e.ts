@@ -61,7 +61,8 @@ async function signIn(options: BrowserContextOptions): Promise<Page> {
   await page.goto(`${origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('combobox').first().selectOption(SLUG);
+  await page.locator('.who > summary').click();
+  await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
   return page;
 }
 
@@ -249,7 +250,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     await page.getByRole('heading', { level: 1, name }).waitFor();
   }
   for (const [screen, name, request] of [
-    ['Settings', 'Set up another receptionist', 'wizard.next'],
+    ['Settings', 'Add another receptionist', 'wizard.next'],
     ['Settings', 'Devices', 'ui.sessions.list'],
   ] as const) {
     await openScreen(page, screen);
@@ -297,7 +298,8 @@ it('a channel that cannot speak a typed line explains the controls that are off'
     await page.goto(`${server.url}/`);
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.getByRole('combobox').first().selectOption('studio');
+    await page.locator('.who > summary').click();
+    await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
     await openScreen(page, 'Live');
     await controls(page).getByText('Take over: not available on this channel.').waitFor();
     expect(await press(page, 'Take over').isDisabled()).toBe(true);
@@ -328,18 +330,16 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       };
       if (size === 'phone') await press('button', 'More');
       else await press('link', 'Settings');
-      await press('link', 'Set up another receptionist');
+      await press('link', 'Add another receptionist');
       await page.getByLabel("Assistant's name", { exact: true }).fill('Nora');
-      // On the way to review the only thing missing is the name they answer for, so it stops there.
+      // The business is known from the receptionist already here (PANT-3519), so nothing stops the way to review.
       await press('button', path === 'phone' ? 'Next' : 'Skip to review');
       if (path === 'phone') {
         await page.getByRole('heading', { name: 'What should they do?', exact: true }).waitFor();
         await press('button', 'Next');
-      }
-      await page.getByRole('heading', { name: 'Who do they answer for?', exact: true }).waitFor();
-      await page.getByLabel('Business or personal name', { exact: true }).fill('Front Desk');
-      await page.getByLabel('Short name', { exact: true }).fill('front-desk');
-      if (path === 'phone') {
+        await page.getByRole('heading', { name: 'A short name for this one', exact: true }).waitFor();
+        expect(await page.getByLabel('Business or personal name').count()).toBe(0);
+        await page.getByLabel('Short name', { exact: true }).fill('front-desk');
         await press('button', 'Next');
         await page.getByRole('heading', { name: 'What may each one know?', exact: true }).waitFor();
         await press('button', 'Next');
@@ -360,8 +360,8 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(keyBox).not.toMatch(/terminal|cardea settings/);
         // The Plivo walkthrough is on this step, with links that open (PANT-3360).
         expect(await page.locator('.step-help a[href="https://cx.plivo.com/signup"]').count()).toBe(1);
+        await press('button', 'Skip to review');
       }
-      await press('button', 'Skip to review');
       // Skip to review stops at the call recording choice, which has no default (PANT-2808).
       await page.getByRole('heading', { name: 'Call recording' }).waitFor();
       const reminder = await page.locator('.step-help').innerText();

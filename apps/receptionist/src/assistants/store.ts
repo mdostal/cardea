@@ -26,6 +26,7 @@ import {
   type RoleMix,
   type RolePairing,
 } from './model.js';
+import { type NameRow, type ShownName, shownNames } from './names.js';
 
 /** Why a change to the assistants or pairings was refused. */
 export class AssistantsError extends Error {
@@ -201,6 +202,36 @@ export function readAssistants(home: HomePath): Promise<AssistantsState> {
 /** The same, or nothing stored when the install has no registry yet: a first setup creates none to read it. */
 export function readAssistantsIfAny(home: HomePath): Promise<AssistantsState> {
   return existsSync(join(home, INSTANCE_DB)) ? readAssistants(home) : Promise.resolve({ assistants: [], pairings: [] });
+}
+
+/** The name shown to the operator for each of `slugs` (PANT-3519); empty when the install has no registry yet. */
+export function readShownNames(home: HomePath, slugs: readonly string[]): Promise<Map<string, ShownName>> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve(new Map());
+  return withRegistry(home, async (store) => {
+    const rows = await store.all<{ slug: string; operator_name: string | null; job: string | null }>(
+      'select slug, operator_name, job from receptionists order by created_at, slug',
+    );
+    const named = rows
+      .filter((row) => slugs.includes(row.slug))
+      .map((row): NameRow => ({ slug: row.slug, operatorName: row.operator_name, job: row.job }));
+    return shownNames(named, await state(home, store));
+  });
+}
+
+/** Stores the operator's own name for a receptionist, or null for the usual one. False when there is no such one. */
+export function writeOperatorName(home: HomePath, slug: string, name: string | null): Promise<boolean> {
+  return withRegistry(
+    home,
+    async (store) =>
+      (await store.run('update receptionists set operator_name = ? where slug = ?', [name, slug])).changes > 0,
+  );
+}
+
+/** Stores the role template a receptionist was set up with, for its usual name. */
+export function writeJob(home: HomePath, slug: string, job: string): Promise<void> {
+  return withRegistry(home, async (store) => {
+    await store.run('update receptionists set job = ? where slug = ?', [job, slug]);
+  });
 }
 
 /** Forgets one role's stored pairing: it keeps its own assistant again. Used by setup's rollback (PANT-3336). */

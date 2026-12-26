@@ -28,6 +28,7 @@ import {
   wallCrossings,
   wallWarning,
 } from '../../assistants/model.js';
+import { JOB_SUFFIX } from '../../assistants/names.js';
 import { defaults as DEFAULT_LEVELS, isOutsideLevel } from '../../knowledge/catalogue.js';
 import { parseSlug, SLUG_MAX_LENGTH } from '../../store/slug.js';
 import { pickedOf } from '../options.js';
@@ -59,22 +60,22 @@ const ROLE_WORDS: Readonly<Record<RoleTemplateId, { title: string; about: string
   'external-receptionist': {
     title: 'Front desk',
     about: 'Answers anyone who gets in touch. Says who you are and what you do, and takes messages.',
-    suffix: 'front-desk',
+    suffix: JOB_SUFFIX['external-receptionist'],
   },
   'general-screener': {
     title: 'Call screener',
     about: 'Asks who is calling and why, so you only talk to the people you want to.',
-    suffix: 'screener',
+    suffix: JOB_SUFFIX['general-screener'],
   },
   sales: {
     title: 'Sales',
     about: 'Talks with people who may want to buy. Explains what you offer and asks what they need.',
-    suffix: 'sales',
+    suffix: JOB_SUFFIX.sales,
   },
   'internal-assistant': {
     title: 'Team assistant',
     about: 'Helps you and your team only. It may read notes that must not go outside.',
-    suffix: 'team',
+    suffix: JOB_SUFFIX['internal-assistant'],
   },
 });
 

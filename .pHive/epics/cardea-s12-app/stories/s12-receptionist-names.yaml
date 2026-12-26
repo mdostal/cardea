@@ -1,0 +1,28 @@
+id: s12-receptionist-names
+epic: cardea-s12-app
+title: "Each receptionist by its own name, the company once, and another one added without asking for it again"
+status: done
+ticket: PANT-3519
+proof:
+- apps/receptionist/test/assistants/names.test.ts
+- apps/receptionist/test/wizard/assistants-roles.test.ts
+- apps/operator-ui/test/app/receptionist-names.test.tsx
+- apps/operator-ui/test/app/shell.test.tsx
+description: |
+  An install that ran several receptionists for one company showed the company's name for each of them, so the
+  picker at the top listed the same text several times.
+
+  The top of the app now shows the company once and under it the receptionist on screen by its own name: who
+  answers and what it does ("Ada, screener"), or the name the operator gave it. The same menu lists them all,
+  renames any of them and adds another for the same company. Setup stores the job of each role it makes
+  (registry migration 0029). `receptionist.list` returns the name as marked operator text and
+  `receptionist.rename` changes it, on the CLI, the API and MCP. See docs/receptionist-names.md.
+
+  The name is for the operator only: no caller hears it and no prompt is built from it.
+acceptance_criteria:
+- "The top shows the company once and each receptionist by its own name; the usual name is who answers and what it does; two never read the same: a clash gets the job, then the short name (names.test.ts, receptionist-names.test.tsx)."
+- "A receptionist is renamed in the menu and in Settings, and goes back to the usual name; only the list and rename operations read the name, so no caller and no model gets it (names.test.ts, receptionist-names.test.tsx)."
+- "Add another receptionist is in the same menu and opens setup with the company answered and not asked (receptionist-names.test.tsx)."
+- "Several companies in one install are grouped by name, and the menu says what is shared and when to use a separate install (receptionist-names.test.tsx)."
+- "Alerts, approvals, devices, bookings, assistants, characters and the desk backlog use the same name (receptionist-names.test.tsx)."
+- "The menu works at 390 px, by keyboard and with 44 px targets (e2e/smoke.spec.ts)."

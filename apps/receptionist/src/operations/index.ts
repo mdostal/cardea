@@ -115,7 +115,11 @@ import {
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
-import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import {
+  receptionistAddOperation,
+  receptionistListOperation,
+  receptionistRenameOperation,
+} from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
@@ -156,6 +160,7 @@ export const ALL_OPERATIONS = [
   ...SETUP_CHAT_OPERATIONS,
   setupTalkStartOperation,
   receptionistListOperation,
+  receptionistRenameOperation,
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,

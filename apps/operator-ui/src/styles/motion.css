@@ -59,6 +59,8 @@
   .nav-more,
   .section-tabs a,
   .account-menu > *,
+  .who-pick,
+  .who-add,
   .opt {
     transition:
       background-color var(--motion-quick) ease-out,
@@ -79,7 +81,8 @@
     animation: motion-sheet var(--motion-calm) var(--motion-out);
   }
 
-  .account[open] > .account-menu {
+  .account[open] > .account-menu,
+  .who[open] > .who-menu {
     transform-origin: top right;
     animation: motion-menu var(--motion-quick) var(--motion-out);
   }
@@ -97,7 +100,8 @@
     overflow: visible;
   }
 
-  .account::details-content {
+  .account::details-content,
+  .who::details-content {
     height: auto;
     overflow: visible;
     transition: none;

@@ -26,7 +26,7 @@ const OWN_SETTINGS = [
   'meetings.opening_line',
   'improve.style_notes',
 ];
-const OWN_COLUMNS = new Set(['brand', 'blurb', 'memory_note']);
+const OWN_COLUMNS = new Set(['brand', 'blurb', 'memory_note', 'operator_name']);
 const CHARACTER_FILES = new Set(['.yaml', '.yml', '.json', '.md', '.txt']);
 
 /** Whether a value is a person's or a business's own text rather than a stored value of any kind. */
@@ -73,6 +73,8 @@ async function addDatabase(store: Store, builder: PrivateIndexBuilder): Promise<
     for (const row of rows) {
       for (const [column, value] of Object.entries(row)) {
         if (typeof value !== 'string' || value === '') continue;
+        // A role template's id (PANT-3519): one of Cardea's own four words, nobody's text.
+        if (column === 'job' && 'operator_name' in row) continue;
         eachLeaf(value, (leaf, path) => {
           if (isOwnText(name, column, row, path)) builder.addOwnText(leaf);
           else builder.addValue(leaf);

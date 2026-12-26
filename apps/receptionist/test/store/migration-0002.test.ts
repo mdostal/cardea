@@ -334,6 +334,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0026_value_autonomy.sql',
       '0027_share.sql',
       '0028_share_export.sql',
+      '0029_receptionist_names.sql',
       '0031_phone_lines.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
@@ -387,7 +388,10 @@ describe('R0.4 forward migrations on an existing home', () => {
       'value_policy_revisions',
       'value_suggestions',
     ]);
-    expect(upgraded.receptionists).toEqual(before.receptionists);
+    // Registry 0029 adds the operator's own name and the job, both empty for a receptionist made before it.
+    expect(upgraded.receptionists).toEqual(
+      (before.receptionists as unknown[]).map((row) => ({ ...(row as object), operator_name: null, job: null })),
+    );
     // An install that had receptionists keeps 3D faces: the first assistants read seeds them (PANT-3429).
     expect(upgraded.meta).toEqual(
       expect.arrayContaining([...(before.meta as unknown[]), { key: 'assistant_faces_seed', value: 'pending' }]),

@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { OperationError } from '../api/client';
 import type { DeskBacklogFilter, DeskBacklogRow, DeskCategory, OperationOutput } from '../api/operations';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
 
@@ -31,13 +32,15 @@ function yesterday(): string {
 }
 
 function Row({ row }: { row: DeskBacklogRow }) {
+  const nameOf = useNameOf();
   return (
     <li data-desk-item={row.id}>
       <details>
         <summary>
           <code>{row.id}</code> · {row.category === null ? 'Not routed yet' : DESK_CATEGORY_TEXT[row.category]} ·{' '}
           {row.status}
-          {row.hold_reason ? ` (${row.hold_reason})` : ''} · {row.receptionist ?? 'no receptionist'}
+          {row.hold_reason ? ` (${row.hold_reason})` : ''} ·{' '}
+          {row.receptionist ? nameOf(row.receptionist) : 'no receptionist'}
           {row.waiting ? ' · waiting on you' : ''}
           {row.failed ? ' · delivery failed, retrying' : ''}
         </summary>

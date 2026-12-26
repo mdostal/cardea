@@ -87,7 +87,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 
 | Screen | Operations |
 | --- | --- |
-| Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
+| Shell, approvals, devices | `receptionist.list`, `receptionist.rename` ([receptionist-names.md](receptionist-names.md)), `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
 | Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`; `character.place` and `character.flayr.unlink` as requests only |

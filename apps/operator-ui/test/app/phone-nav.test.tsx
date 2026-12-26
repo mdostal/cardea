@@ -114,7 +114,7 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
       within(sheet)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([...MORE, 'Set up another receptionist']);
+    ).toEqual([...MORE, 'Add another receptionist']);
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(more.getAttribute('aria-expanded')).toBe('false');

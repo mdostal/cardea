@@ -485,7 +485,7 @@ async function measureStarts(
 /**
  * Finishing the wizard, walked by script, since Ariadne reaches only the wizard's first step (its replay repeats
  * the press that found a step but not what was typed before it, and the first step needs a name). From the
- * live panel: Settings, Set up another receptionist, fill in the identity, then on each step the
+ * live panel: Settings, Add another receptionist, fill in the identity, then on each step the
  * quickest way on (Skip to review where there is one, else the step's own skip button, else its main button) until
  * the review's Create, which is counted and not pressed. Counted as Ariadne counts a flow: steps
  * are the presses plus the final one, typing the fields filled, screens the distinct addresses.
@@ -519,10 +519,7 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       const settings = await navPress(page, 'Settings');
       await press(settings.target, settings.press);
       if (settings.inSheet) await press(settings.inSheet, 'link "Settings"');
-      await press(
-        page.getByRole('link', { name: 'Set up another receptionist' }),
-        'link "Set up another receptionist"',
-      );
+      await press(page.getByRole('link', { name: 'Add another receptionist' }), 'link "Add another receptionist"');
       for (const label of await fillIdentity(page)) {
         path.push(`type in textbox "${label}"`);
         typed += 1;

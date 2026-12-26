@@ -17,6 +17,7 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -101,6 +102,7 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
 export function Roles() {
   const { client } = useServices();
   const { slug } = useSelection();
+  const nameOf = useNameOf();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -214,7 +216,7 @@ export function Roles() {
       {role && draft ? (
         <form
           className="card stack"
-          aria-label={`Assistants for ${role.role}`}
+          aria-label={`Assistants for ${nameOf(role.role)}`}
           onSubmit={(event) => {
             event.preventDefault();
             void send();
@@ -293,7 +295,7 @@ export function Roles() {
 
           {check && 'problem' in check ? <StatusLine tone="info">{check.problem}</StatusLine> : null}
           {crossings.length > 0 ? (
-            <StatusLine tone="warn">Warning: {wallWarning(role.role, crossings)}</StatusLine>
+            <StatusLine tone="warn">Warning: {wallWarning(nameOf(role.role), crossings)}</StatusLine>
           ) : null}
 
           <div className="row">

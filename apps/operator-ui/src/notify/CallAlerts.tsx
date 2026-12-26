@@ -6,8 +6,9 @@
 // The same stream says when a meeting waits for the operator, was missed, or the receptionist asks them
 // to come (`meeting-state.ts`): one notification each, and a banner that links to the Meetings screen
 // until that screen is opened.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { createCallWatch, playTone, showCallNotification, showMeetingNotification } from './call-start';
@@ -25,6 +26,10 @@ const OPEN_MEETINGS = 'cardea:open-meetings';
 export function CallAlerts() {
   const { openStream } = useServices();
   const { slug } = useSelection();
+  const nameOf = useNameOf();
+  // Read when a notification is made, so a new name does not open the stream again.
+  const naming = useRef(nameOf);
+  naming.current = nameOf;
   const [location, navigate] = useLocation();
   const [active, setActive] = useState<string[]>([]);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
@@ -41,14 +46,14 @@ export function CallAlerts() {
         const news = meetings.observe(event);
         if (news) {
           setMeeting(news.cause);
-          showMeetingNotification({ slug, ...news, onOpen: () => navigate(MEETINGS) });
+          showMeetingNotification({ receptionist: naming.current(slug), ...news, onOpen: () => navigate(MEETINGS) });
           return;
         }
         const change = watch.observe(event);
         if (!change) return;
         setActive(watch.active());
         if (change.kind !== 'started' || !change.fresh) return;
-        showCallNotification({ slug, sessionId: change.sessionId, onOpen: openLive });
+        showCallNotification({ receptionist: naming.current(slug), sessionId: change.sessionId, onOpen: openLive });
         if (toneEnabled()) playTone();
       },
     });
@@ -92,12 +97,16 @@ export function CallAlerts() {
   return (
     <>
       {shown.length > 0 ? (
-        <CallBanner slug={slug} shown={shown} onDismiss={() => setDismissed(new Set([...dismissed, ...shown]))} />
+        <CallBanner
+          receptionist={nameOf(slug)}
+          shown={shown}
+          onDismiss={() => setDismissed(new Set([...dismissed, ...shown]))}
+        />
       ) : null}
       {meeting !== null && location !== MEETINGS ? (
         <div className="call-alert meeting-alert" role="alert" data-cause={meeting}>
           <p>
-            <strong>{MEETING_TEXTS[meeting].banner}</strong> on {slug}.
+            <strong>{MEETING_TEXTS[meeting].banner}</strong> on {nameOf(slug)}.
           </p>
           <Link href={MEETINGS} className="open-live">
             Open the meetings
@@ -111,11 +120,20 @@ export function CallAlerts() {
   );
 }
 
-function CallBanner({ slug, shown, onDismiss }: { slug: string; shown: readonly string[]; onDismiss(): void }) {
+function CallBanner({
+  receptionist,
+  shown,
+  onDismiss,
+}: {
+  receptionist: string;
+  shown: readonly string[];
+  onDismiss(): void;
+}) {
   return (
     <div className="call-alert" role="alert">
       <p>
-        <strong>{shown.length === 1 ? 'A call has started' : `${shown.length} calls in progress`}</strong> on {slug}.
+        <strong>{shown.length === 1 ? 'A call has started' : `${shown.length} calls in progress`}</strong> on{' '}
+        {receptionist}.
       </p>
       <Link href={LIVE_PATH} className="open-live">
         Open the live panel

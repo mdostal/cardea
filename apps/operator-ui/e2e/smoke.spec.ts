@@ -108,6 +108,64 @@ async function checkThePhoneBar(page: Page, problems: string[], measured: string
   await page.setViewportSize({ width: 400, height: 720 });
 }
 
+/**
+ * PANT-3519: at phone width, with the keyboard alone, the menu at the top names the business once, groups two
+ * businesses, renames a receptionist and gives its usual name back, and stays inside the screen.
+ */
+async function nameTheReceptionists(page: Page, problems: string[], measured: string[]) {
+  const size = { width: 390, height: 844 };
+  await page.setViewportSize(size);
+  const summary = page.locator('.who > summary');
+  const menu = page.getByRole('region', { name: 'Receptionists' });
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await menu.waitFor();
+  const names = await menu.locator('.who-pick').allTextContents();
+  if (names.length !== 5 || new Set(names).size !== 5) problems.push(`the menu lists ${names.join(' | ')}`);
+  for (const business of ['Example Studio', 'Example Garden'])
+    await menu.getByRole('heading', { name: business }).waitFor();
+  // Opening it moves in: wait for it to rest before measuring.
+  await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((one) => one.finished)));
+  const box = await menu.boundingBox();
+  if (!box || box.x < 0 || box.x + box.width > size.width || box.y + box.height > size.height)
+    problems.push(`the receptionist menu leaves the screen: ${JSON.stringify(box)}`);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+    problems.push('the page scrolls sideways with the receptionist menu open');
+  const targets = [summary, ...(await menu.getByRole('button').all()), ...(await menu.getByRole('link').all())];
+  for (const target of targets) {
+    const at = await target.boundingBox();
+    const label = ((await target.textContent()) ?? '').trim();
+    measured.push(`menu ${label}: ${Math.round(at?.width ?? 0)} x ${Math.round(at?.height ?? 0)}`);
+    if (!at || at.width < 44 || at.height < 44) problems.push(`menu "${label}" is smaller than 44 px`);
+  }
+  const rename = async (from: string, keys: () => Promise<void>, to: string) => {
+    const button = menu.getByRole('button', { name: `Rename ${from}`, exact: true });
+    for (let i = 0; i < 20 && !(await button.evaluate((el) => el === document.activeElement)); i += 1)
+      await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await menu.getByRole('textbox', { name: `New name for ${from}` }).waitFor();
+    await keys();
+    await menu.getByRole('button', { name: `Rename ${to}`, exact: true }).waitFor();
+  };
+  // The name is selected, so typing replaces it.
+  const typeName = async () => {
+    await page.keyboard.type('Reception downstairs');
+    await page.keyboard.press('Enter');
+  };
+  await rename('Ada, front desk', typeName, 'Reception downstairs');
+  if (!(await summary.textContent())?.includes('Reception downstairs')) problems.push('the top kept the old name');
+  const usual = async () => {
+    await menu.getByRole('button', { name: 'Use the usual name' }).focus();
+    await page.keyboard.press('Enter');
+  };
+  await rename('Reception downstairs', usual, 'Ada, front desk');
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
+  if (!(await summary.evaluate((el) => el === document.activeElement)))
+    problems.push('Escape did not give the focus back to the receptionist menu');
+  await page.setViewportSize({ width: 400, height: 720 });
+}
+
 /** Lets the held meeting in on the Meetings screen, which fits a narrow phone with its navigation. */
 async function decideAboutAMeeting(page: Page, problems: string[]) {
   // Meetings is a tab under Conversations (PANT-3419).
@@ -196,8 +254,9 @@ async function main() {
     await page.getByRole('navigation', { name: 'Conversations screens' }).getByRole('link', { name: 'Live' }).click();
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
 
-    // Signed in, the switcher lists the receptionists with the session's token.
-    await page.getByRole('combobox').waitFor();
+    // Signed in, the menu at the top lists the receptionists with the session's token.
+    await page.locator('.who > summary').waitFor();
+    await nameTheReceptionists(page, problems, measured);
 
     await steerTheCall(page, server.live, problems);
 

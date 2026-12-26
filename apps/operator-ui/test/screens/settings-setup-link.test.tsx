@@ -1,5 +1,5 @@
 // The way into the setup wizard sits above the settings list (PANT-2703). Ariadne's map of the
-// operator UI found "Set up another receptionist" as the 91st of 92 controls on Settings, about ten
+// operator UI found "Add another receptionist" as the 91st of 92 controls on Settings, about ten
 // thousand pixels down a test install's page: finishing the wizard began with scrolling past every
 // setting, and a crawler that reads a screen's first fifty controls never reached it.
 import { screen, waitFor } from '@testing-library/react';
@@ -34,7 +34,7 @@ describe('Settings: the way into the setup wizard', () => {
     await openEverySetting(container);
     await waitFor(() => expect(container.querySelector('[data-setting="sample.setting_39"]')).toBeTruthy());
 
-    const setup = screen.getByRole('link', { name: 'Set up another receptionist' });
+    const setup = screen.getByRole('link', { name: 'Add another receptionist' });
     expect(setup.getAttribute('href')).toBe(SETUP_PATH);
     expect(screen.getByRole('link', { name: 'Devices' }).getAttribute('href')).toBe(DEVICES_PATH);
 

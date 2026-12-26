@@ -50,6 +50,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'character.import': 'run',
   'character.refresh': 'request',
   'receptionist.list': 'run',
+  // The operator's own name for a receptionist (PANT-3519): shown in the app, never heard by a caller.
+  'receptionist.rename': 'run',
   'approvals.list': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
   // create; what needs a person at the terminal is only asked for.

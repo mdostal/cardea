@@ -1,4 +1,4 @@
-// `cardea receptionist add` and `cardea receptionist list`: thin wrappers over their operations; no
+// `cardea receptionist add`, `list` and `rename`: thin wrappers over their operations; no
 // logic here. The flags of `add` map to answers of the setup wizard; without --yes the terminal asks
 // for the rest.
 import type { Command } from 'commander';
@@ -9,13 +9,17 @@ import {
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from '../../operations/ops/lifecycle.js';
-import { receptionistAddOperation, receptionistListOperation } from '../../operations/ops/receptionist.js';
+import {
+  receptionistAddOperation,
+  receptionistListOperation,
+  receptionistRenameOperation,
+} from '../../operations/ops/receptionist.js';
 import { SETUP_OPTIONS } from '../../operations/ops/setup.js';
 
 export function registerCommands(program: Command): void {
   const receptionist = program
     .command('receptionist')
-    .description('Add, list, back up, restore and remove the receptionists of the instance.');
+    .description('Add, list, rename, back up, restore and remove the receptionists of the instance.');
   registerOperationCommand(receptionist, receptionistAddOperation, {
     name: 'add',
     // Optional (PANT-2741): left out, the wizard suggests it from the name callers hear.
@@ -32,6 +36,18 @@ export function registerCommands(program: Command): void {
     after: tryAfterSetup,
   });
   registerOperationCommand(receptionist, receptionistListOperation, { name: 'list' });
+  registerOperationCommand(receptionist, receptionistRenameOperation, {
+    name: 'rename',
+    arguments: [
+      { name: 'slug', field: 'slug', description: 'the slug of the receptionist to rename' },
+      {
+        name: 'name',
+        field: 'name',
+        optional: true,
+        description: 'the name you see for it; callers never hear it. Left out, it goes back to the usual name',
+      },
+    ],
+  });
   registerOperationCommand(receptionist, receptionistBackupOperation, {
     name: 'backup',
     arguments: [{ name: 'slug', field: 'slug', description: 'the slug of the receptionist to back up' }],
