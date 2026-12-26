@@ -2161,6 +2161,19 @@ textarea.field {
   margin: var(--space-2) 0;
 }
 
+/* What is approved, in a box of its own: a long list scrolls inside it, the buttons stay below it (PANT-3553). */
+.approval-text {
+  max-height: min(40vh, 22rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.approval-text > :first-child {
+  margin-top: 0;
+}
+
 .approve-buttons {
   display: flex;
   flex-wrap: wrap;

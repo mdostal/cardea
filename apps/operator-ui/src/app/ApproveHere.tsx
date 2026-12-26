@@ -108,13 +108,20 @@ export function ApproveHere({
   const named = label === undefined ? {} : { yes: `Approve: ${label}`, no: `Turn it down: ${label}` };
   return (
     <div className="approve-here" data-approval={id}>
-      {change && !brief ? <p>{change.summary}</p> : null}
-      {change && change.details.length > 0 ? (
-        <ul className="small" aria-label="What changes">
-          {change.details.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+      {change && ((!brief && change.summary) || change.details.length > 0) ? (
+        // A long approval (a whole list of facts) scrolls in its own box, so the buttons and the talk below it stay
+        // in reach (PANT-3553). It takes the keyboard focus, so it scrolls without a mouse too.
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard.
+        <section className="approval-text" aria-label="What you approve" tabIndex={0}>
+          {!brief ? <p>{change.summary}</p> : null}
+          {change.details.length > 0 ? (
+            <ul className="small" aria-label="What changes">
+              {change.details.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
       ) : null}
       {change?.changed ? (
         <div className="approval-changed" data-testid="approval-changed">
