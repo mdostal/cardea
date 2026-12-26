@@ -27,6 +27,7 @@ import {
   VOICE_UNCHECKED,
   voiceFixLabel,
 } from '../../src/screens/Talk';
+import { knowsNothingLine } from '../../src/talk/knows';
 import type { VoiceOptions } from '../../src/talk/voice';
 import { createFakeClient } from '../support/fake-client';
 import { asSession, FIT_FORWARD } from '../support/recorded';
@@ -267,7 +268,9 @@ describe('talk page', () => {
     one.unmount();
 
     const missing = createFakeClient({ 'talk.voice': () => ({ configured: false, missing: 'voice_runtime' }) });
-    renderScreen(<TalkWith slug="desk" name="Emily" embedded />, { services: fakeServices({ client: missing.client }) });
+    renderScreen(<TalkWith slug="desk" name="Emily" embedded />, {
+      services: fakeServices({ client: missing.client }),
+    });
     expect((await screen.findByRole('link', { name: 'Set up voice to call Emily' })).getAttribute('href')).toMatch(
       /\/settings\/reconfigure\/voice_runtime$/,
     );
@@ -313,5 +316,42 @@ describe('talk page', () => {
       const parsed = byName.get(name)?.output.safeParse(answer);
       expect(parsed?.success, `${name} output: ${JSON.stringify(parsed?.error?.issues)}`).toBe(true);
     }
+  });
+});
+
+describe('talk page with a named assistant (PANT-3518)', () => {
+  it('calls the assistant by name and says when it knows nothing about the company', async () => {
+    const { client } = createFakeClient({
+      'talk.voice': () => ({ configured: true }),
+      'knowledge.list': () => ({ entries: [] }),
+      'assistants.list': () => ({
+        kind: 'done',
+        data: {
+          assistants: [
+            {
+              slug: 'other',
+              character: null,
+              voice: null,
+              derived: false,
+              roles: [{ role: 'elsewhere', audience: 'outside', default: true }],
+            },
+            {
+              slug: 'emily',
+              character: null,
+              voice: null,
+              derived: false,
+              roles: [{ role: SLUG, audience: 'outside', default: true }],
+            },
+          ],
+        },
+        untrusted: {
+          'assistants[0].name': { text: 'Otto', source: 'operator', truncated: false },
+          'assistants[1].name': { text: 'Emily', source: 'operator', truncated: false },
+        },
+      }),
+    });
+    renderScreen(<Talk />, { services: fakeServices({ client }) });
+    expect(await screen.findByRole('button', { name: 'Call Emily' })).toBeTruthy();
+    expect(await screen.findByText(knowsNothingLine('Emily'))).toBeTruthy();
   });
 });

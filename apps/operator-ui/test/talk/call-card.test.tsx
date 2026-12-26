@@ -2,7 +2,8 @@
 // knows nothing about the company yet.
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { CallCard, knowsNothingLine } from '../../src/talk/CallCard';
+import { CallCard } from '../../src/talk/CallCard';
+import { knowsNothingLine } from '../../src/talk/knows';
 import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';

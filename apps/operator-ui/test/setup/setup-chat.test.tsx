@@ -9,7 +9,7 @@ import type { PersonClient } from '../../src/api/person';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { JUST_DO_IT, LOOK_AGAIN_MS } from '../../src/setup/SetupChat';
 import { Start } from '../../src/setup/Start';
-import { knowsNothingLine } from '../../src/talk/CallCard';
+import { knowsNothingLine } from '../../src/talk/knows';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 import { clientOver, type Reply } from '../support/wizard';

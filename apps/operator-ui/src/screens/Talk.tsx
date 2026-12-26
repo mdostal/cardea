@@ -31,6 +31,8 @@ import { LiveTranscript } from '../live/LiveTranscript';
 import { reduceEvents, selectSession } from '../live/reduce';
 import { targetLabel, words } from '../live/text';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
+import { useAssistantName } from '../talk/assistant-name';
+import { KnowsNothing } from '../talk/knows';
 import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice } from '../talk/voice';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
@@ -266,8 +268,9 @@ function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceM
 
 export function Talk() {
   const { slug } = useSelection();
+  const name = useAssistantName(slug);
   // A new receptionist starts a new test.
-  return <TalkWith key={slug ?? ''} slug={slug} />;
+  return <TalkWith key={slug ?? ''} slug={slug} {...(name ? { name } : {})} />;
 }
 
 export interface TalkWithProps {
@@ -408,7 +411,9 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
 
   return (
     <section
-      {...(page ? { 'aria-labelledby': 'screen-title' } : { 'aria-label': name ? `Talk with ${name}` : 'Conversation' })}
+      {...(page
+        ? { 'aria-labelledby': 'screen-title' }
+        : { 'aria-label': name ? `Talk with ${name}` : 'Conversation' })}
       className="talk-screen"
     >
       {page ? (
@@ -452,7 +457,10 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
               {phase.kind === 'voice' ? (
                 <div aria-live="polite">
                   <p className="talk-speaker">
-                    {speakerLine(view?.characterState, name ?? (interview === undefined ? 'The receptionist' : 'Cardea'))}
+                    {speakerLine(
+                      view?.characterState,
+                      name ?? (interview === undefined ? 'The receptionist' : 'Cardea'),
+                    )}
                   </p>
                   <p className="small">{VOICE_LISTENING}</p>
                 </div>
@@ -485,6 +493,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
             </form>
           ) : (
             <>
+              {page ? <KnowsNothing slug={slug} name={name ?? 'This receptionist'} /> : null}
               <div className="talk-start">
                 <VoiceButton
                   voice={voice}
