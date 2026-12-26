@@ -63,13 +63,14 @@ export function DictationButton({ slug, onWords, disabled = false }: DictationBu
   words.current = onWords;
 
   // Leaving the page, or another receptionist, lets go of the microphone.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (!slug) return;
+    return () => {
       handle.current?.close();
       handle.current = null;
-    },
-    [slug],
-  );
+      setListening('off');
+    };
+  }, [slug]);
 
   if (!slug) return <span className="small muted dictation-note">{DICTATION_NO_RECEPTIONIST}</span>;
   if (voice.kind === 'unknown') return null;
