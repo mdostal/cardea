@@ -238,6 +238,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The call card after Create and on the talk page (PANT-3518) says plainly when the assistant knows nothing
   // about the company yet. Reading only, behind the session's read_sensitive, for its own receptionists.
   'knowledge.list': 'run',
+  // Asked there, by voice, what the company does (PANT-3524): the answer is a public entry with answering
+  // switched on, so the browser only asks; the signed-in person approves it in place (D41, D110).
+  'knowledge.add': 'request',
   // "Try it now" after the setup wizard (PANT-3007): a typed try with no memory. Tuning it changes
   // nothing stored; keeping a change is `settings.set`, which for these keys is a pending approval.
   'try.start': 'run',

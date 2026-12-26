@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createLogger } from '../../src/log/logger.js';
-import { redact } from '../../src/log/redact.js';
+import { redact, redactSecrets } from '../../src/log/redact.js';
 
 const FAKE_SECRET = 'fake-secret-0000-not-real';
 const FAKE_BEARER = 'Bearer fake-token-0000';
@@ -107,6 +107,18 @@ describe('redact', () => {
     expect(out.message).toBe('boom');
     expect(out.name).toBe('Error');
     expect(out.body).toBe('[redacted]');
+  });
+});
+
+describe('redactSecrets', () => {
+  it('keeps the text a pending approval applies, and only that (PANT-3524)', () => {
+    const input = { body: FAKE_BODY, payload: 'kept', authorization: FAKE_BEARER, key: Secret.of(FAKE_SECRET) };
+    expect(redactSecrets(input)).toEqual({
+      body: FAKE_BODY,
+      payload: 'kept',
+      authorization: '[redacted]',
+      key: '[redacted]',
+    });
   });
 });
 
