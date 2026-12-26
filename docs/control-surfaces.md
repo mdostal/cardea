@@ -166,7 +166,7 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 | --- | --- | --- | --- |
 | `knowledge.add` | `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id] [--tags] [--public]` | `write`; approval-required with `--public` | The entry written, stamped provenance `operator`. Refused when the id is taken |
 | `knowledge.update` | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | `write`; approval-required with `--public` (which needs `--kind`, `--title` and `--body`), confirmed with `--private` | The entry as changed |
-| `knowledge.list` | `cardea knowledge list <slug> [--kind] [--tag] [--public]` | `read_sensitive` | The entries, with id, kind, tags, `public`, provenance, import file and dates |
+| `knowledge.list` | `cardea knowledge list <slug> [--kind] [--tag] [--public]` | `read_sensitive` | The entries, with id, kind, tags, `public`, provenance, import file and dates. A paired browser may supply only the receptionist slug and receives only the entry count in `data.count`. |
 | `knowledge.show` | `cardea knowledge show <slug> <id>` | `read_sensitive` | One entry |
 | `knowledge.search` | `cardea knowledge search <slug> <words> [--limit n]` | `read_sensitive` | Entries whose title or text holds the words, matched as plain words (default 10, at most 20) |
 | `knowledge.remove` | `cardea knowledge remove <slug> <id>` | `write`, with a confirmation | `removed`; a public entry stops being heard |

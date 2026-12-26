@@ -14,6 +14,9 @@ import { SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
 import { TALK_BY_VOICE, VOICE_LISTENING } from '../src/screens/Talk';
 
+/** The large call button: "Call <name>" once the assistant's name is known (PANT-3518), else "Talk by voice". */
+const CALL = new RegExp(`^(Call .+|${TALK_BY_VOICE})$`);
+
 let say: ((pcm: Int16Array) => void) | undefined;
 const leg = (): TalkLeg => ({
   session: Promise.resolve('local-face-e2e'),
@@ -113,7 +116,7 @@ it('draws the character’s own model, changes with the state, and speaks with t
   await page.locator('.talk-rest .character-panel canvas[data-drawn="true"]').waitFor();
   expect(await page.locator('.talk-rest .character-panel').getAttribute('data-face')).toBe('3d');
 
-  await page.getByRole('button', { name: TALK_BY_VOICE }).click();
+  await page.getByRole('button', { name: CALL }).click();
   await page.getByText(VOICE_LISTENING).waitFor();
   const face = page.locator('.character-panel canvas[data-drawn="true"]');
   await face.waitFor();

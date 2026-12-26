@@ -1,12 +1,12 @@
 // PANT-3319, PANT-3397, PANT-3412: the finished page puts a missing key first; every key is given right there, and
 // the terminal command is the second way.
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import { SAVE_ADAPTER_KEY, WHERE_TO_GET_IT } from '../../src/setup/AdapterKeyForm';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
-import { FINISHED_TITLE, Finished, KEYS_TITLE, MODEL_TITLE, TALK_LABEL } from '../../src/wizard/Finished';
+import { FINISHED_TITLE, Finished, KEYS_TITLE, MODEL_TITLE, TALK_NEEDS_KEY } from '../../src/wizard/Finished';
 import { fakeServices, renderWithServices } from '../support/render';
 
 const COMMAND = 'cardea settings wizard studio llm';
@@ -68,7 +68,7 @@ it('takes every key here, the terminal second; a wrong one is corrected in place
   expect(screen.queryByRole('list', { name: 'Keys still needed' })).toBeNull();
 });
 
-it('names every role that was made and offers a talk with each (PANT-3395)', () => {
+it('names every role that was made and offers a call with each (PANT-3395)', () => {
   const made = [
     { slug: 'studio', role: 'Front desk', assistants: ['Nora'], key_commands: [] },
     { slug: 'studio-sales', role: 'Sales', assistants: ['Ada', 'Nora'], key_commands: [] },
@@ -77,9 +77,10 @@ it('names every role that was made and offers a talk with each (PANT-3395)', () 
   const list = screen.getByRole('list', { name: 'What was made' });
   expect(list.textContent).toContain('Front desk: Nora');
   expect(list.textContent).toContain('Sales: Ada, Nora');
-  const who = screen.getByRole('group', { name: 'Who do you want to talk to?' });
-  expect(who.textContent).toContain('Ada, Sales');
-  expect((screen.getByRole('radio', { name: 'Nora, Front desk' }) as HTMLInputElement).checked).toBe(true);
+  // Each role is a card to call, by its first assistant's name (PANT-3518).
+  const cards = screen.getByRole('region', { name: 'Call your assistants' });
+  expect(within(cards).getByRole('article', { name: 'Nora' }).textContent).toContain('Front desk');
+  expect(within(cards).getByRole('article', { name: 'Ada' }).textContent).toContain('Sales');
   view.unmount();
 
   // Without a model there is nobody to talk to yet: the page says what to do instead of offering a talk.
@@ -99,6 +100,7 @@ it('names every role that was made and offers a talk with each (PANT-3395)', () 
   );
   expect(screen.getByRole('list', { name: 'Left for later' }).textContent).toContain('Phone');
   expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
-  expect(screen.queryByRole('button', { name: TALK_LABEL })).toBeNull();
+  expect(screen.queryByRole('button', { name: TALK_NEEDS_KEY })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Call your assistants' })).toBeNull();
   expect(screen.queryByRole('group', { name: 'Who do you want to talk to?' })).toBeNull();
 });

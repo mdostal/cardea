@@ -437,6 +437,9 @@ describe('create', () => {
     expect(show.ok && show.adapters.find((row) => row.capability === 'llm')?.adapter).toBe('llm.openai');
     expect((await call('finish', { chat_id: out.chat_id })).made).toEqual(out.made);
     expect(await h.services.listReceptionists(h.home)).toHaveLength(1);
+    // Its own voice is offered for a person to approve, as a manner is (PANT-3518, D41).
+    const port = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
+    expect((await port.list()).map((one) => one.summary)).toEqual([expect.stringContaining('voice: alloy (openai)')]);
     // The next chat starts empty.
     expect((await call('start')).draft.assistants).toEqual([]);
   });
@@ -451,7 +454,8 @@ describe('create', () => {
     expect(out.state).toBe('open');
     expect(out.made.map((one: Out) => [one.id, one.state])).toEqual([
       ['a1', 'waiting'],
-      ['a2', 'not_made'],
+      // Its own voice waits for a person too (PANT-3518).
+      ['a2', 'waiting'],
       ['r3', 'waiting'],
       ['r4', 'made'],
     ]);
@@ -469,6 +473,10 @@ describe('create', () => {
     const summaries = (await port.list()).map((one) => one.summary).join('\n');
     expect(summaries).toContain('for the team only; reads: ');
     expect(summaries).toContain('manner: cheerful');
+    // Each assistant is offered a voice of its own, and no two the same.
+    const voices = [...summaries.matchAll(/voice: (\w+) \(openai\)/g)].map((found) => found[1]);
+    expect(voices).toHaveLength(2);
+    expect(new Set(voices).size).toBe(2);
     await approve();
     // Nova would now answer on both sides of the wall, which is a decision of its own.
     const partly = await call('show');
