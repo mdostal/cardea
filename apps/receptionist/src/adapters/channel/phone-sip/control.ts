@@ -27,6 +27,7 @@ export interface SipProvisioned {
 /** The caller as the SIP bridge reports them: the participant's identity and the number it says. */
 export interface SipCaller {
   identity: string;
+  called?: string;
   /** The caller's number as the INVITE gave it; absent for a withheld number. Untrusted. */
   number?: string;
 }

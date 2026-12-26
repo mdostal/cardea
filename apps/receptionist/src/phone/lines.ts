@@ -121,6 +121,14 @@ export async function importLines(home: HomePath) {
       const read = await receptionistSettings(home, row.slug);
       if (!read.ok) continue;
       const { numbers, channel } = read.settings.document.adapters;
+      if (channel?.id === 'channel.phone-sip') {
+        if ((await roleAudienceOf(home, row.slug)) === 'inside') continue;
+        const trunk = channel.settings as { numbers: string[] };
+        for (const number of trunk.numbers) {
+          await addLine(home, row.slug, 'numbers.sip-trunk', channel.id, number, number, newRouteId());
+        }
+        continue;
+      }
       const settings = numbers?.settings as { e164?: string; numberId?: string } | undefined;
       if (!settings?.e164 || !settings.numberId || !numbers || !channel?.id.startsWith('channel.phone-')) continue;
       const { routeId } = await bindings.bindRoute({ receptionistId: row.id }, channel.id);

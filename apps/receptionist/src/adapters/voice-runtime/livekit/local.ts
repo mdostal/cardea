@@ -11,7 +11,7 @@ import type { ContactRef } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, ForwardTargetResolver } from '../../../contracts/index.js';
 import { deriveContactId } from '../../../contracts/index.js';
 import { serverRedisConfig, sipBridgeConfigBody, startSipBridge } from '../../channel/phone-sip/bridge.js';
-import type { SipLine } from '../../channel/phone-sip/calls.js';
+import type { SipCallWiring, SipLine } from '../../channel/phone-sip/calls.js';
 import type { SipControl } from '../../channel/phone-sip/control.js';
 import type { SipBridgeSettings } from '../../channel/phone-sip/descriptor.js';
 import type { LiveKitSettings } from './descriptor.js';
@@ -34,6 +34,7 @@ export const LOCAL_OPERATOR = 'local-operator';
 
 /** A receptionist's SIP trunk line: its calls come to this pair through livekit-sip (PANT-3025). */
 export interface LocalSip {
+  destination?: SipCallWiring['destination'];
   line: SipLine;
   bridge: SipBridgeSettings;
   /** The host the trunk's callers talk to: the receptionist opened for its phone path. */
@@ -245,6 +246,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
       }
       await sip.line.serve(sip.control ?? livekitSipControl(`http://127.0.0.1:${port}`, keys.apiKey, keys.apiSecret), {
         host: sip.host,
+        destination: sip.destination,
         salt: sip.salt,
         targets: sip.targets,
         ...(sip.labelOf ? { labelOf: sip.labelOf } : {}),
