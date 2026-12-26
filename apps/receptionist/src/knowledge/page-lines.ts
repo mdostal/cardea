@@ -49,7 +49,7 @@ const NAMED: Readonly<Record<string, string>> = {
   trade: '™',
 };
 
-const decodeEntities = (text: string): string =>
+export const decodeEntities = (text: string): string =>
   text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,8}));/gi, (whole, decimal, hex, name) => {
     if (name !== undefined) return NAMED[name.toLowerCase()] ?? whole;
     const code = decimal !== undefined ? Number(decimal) : Number.parseInt(hex, 16);
@@ -60,12 +60,14 @@ const decodeEntities = (text: string): string =>
 const RAW = new Set(['script', 'style', 'noscript', 'template', 'svg', 'textarea', 'iframe', 'title', 'select']);
 /** Parts of a page that are not about the company: menus, forms, the small print at the end. */
 const ASIDE = new Set(['nav', 'footer', 'form', 'button', 'dialog']);
+/** The same, for a reader who wants the opening hours and the address a footer often holds. */
+const ASIDE_BUT_FOOTER = new Set(['nav', 'form', 'button', 'dialog']);
 const INLINE = new Set(
   'a abbr b bdi bdo cite code em i kbd mark q s small span strong sub sup time u wbr font label'.split(' '),
 );
 
 /** The end of a tag that opens at `from`: a `>` inside a quoted attribute does not end it. */
-function tagEnd(html: string, from: number): number {
+export function tagEnd(html: string, from: number): number {
   let quote = '';
   for (let at = from + 1; at < html.length; at += 1) {
     const char = html[at] as string;
@@ -77,12 +79,13 @@ function tagEnd(html: string, from: number): number {
   return html.length;
 }
 
-const attribute = (tag: string, name: string): string | undefined => {
+export const attribute = (tag: string, name: string): string | undefined => {
   const found = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag);
   return found?.[1] ?? found?.[2];
 };
 
-function htmlLines(html: string): PageLine[] {
+function htmlLines(html: string, footer: boolean): PageLine[] {
+  const beside = footer ? ASIDE_BUT_FOOTER : ASIDE;
   const out: PageLine[] = [];
   // ASCII only: lowering any other letter could change where the text stands.
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
@@ -98,9 +101,13 @@ function htmlLines(html: string): PageLine[] {
   let level = 0;
   let words: string[] = [];
   let began = 0;
+  let cells = 0;
   const flush = (): void => {
-    const text = plainLine(decodeEntities(words.join('')));
+    const joined = plainLine(decodeEntities(words.join('')));
+    // An empty cell leaves its mark behind.
+    const text = cells === 0 ? joined : joined.replace(/\s+([:,])/g, '$1').replace(/[:,]\s*(?=[:,]|$)/g, '');
     words = [];
+    cells = 0;
     if (text !== '' && out.length < LINES_MAX) out.push({ kind, level, text: text.slice(0, LINE_MAX), line: began });
   };
   const add = (text: string, offset: number): void => {
@@ -141,10 +148,18 @@ function htmlLines(html: string): PageLine[] {
       continue;
     }
     if (INLINE.has(name)) continue;
+    // The cells of one table row belong together: "Monday: 9 to 5", "Haircut: 30 minutes, $40".
+    if (name === 'td' || name === 'th') {
+      if (!closing && aside === 0 && words.some((word) => word.trim() !== '')) {
+        words.push(cells === 0 ? ': ' : ', ');
+        cells += 1;
+      }
+      continue;
+    }
     flush();
     kind = 'text';
     level = 0;
-    if (ASIDE.has(name)) aside = Math.max(0, aside + (closing ? -1 : 1));
+    if (beside.has(name)) aside = Math.max(0, aside + (closing ? -1 : 1));
     if (closing) continue;
     if (name === 'li' || name === 'dd') kind = 'item';
     else if (/^h[1-6]$/.test(name) || name === 'summary' || name === 'dt') {
@@ -212,8 +227,8 @@ function textLines(text: string): PageLine[] {
   return out;
 }
 
-/** The lines of a page in reading order. */
-export function pageLines(text: string, format: PageFormat): PageLine[] {
+/** The lines of a page in reading order; `footer` keeps the small print at its end. */
+export function pageLines(text: string, format: PageFormat, opts: { footer?: boolean } = {}): PageLine[] {
   const read = text.slice(0, PAGE_MAX_CHARS);
-  return format === 'html' ? htmlLines(read) : textLines(read);
+  return format === 'html' ? htmlLines(read, opts.footer === true) : textLines(read);
 }
