@@ -200,6 +200,7 @@ import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
+import { lookupOf } from './lookup.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
 import { createReadiness, readinessDoctorFindings } from './meeting-readiness.js';
@@ -875,6 +876,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     linkedin: liveLinkedin,
     desk: deskService(mechanism, liveLinkedin),
     ...live.services,
+    // The call screen's lookups (s24-research) through the receptionist's chosen adapter, on the shared home.
+    lookup: (_home, slug) => lookupOf(openedHome().resolver, slug),
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
     meetingFallback: fallback,

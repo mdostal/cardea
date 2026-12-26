@@ -4,7 +4,6 @@
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';
 import { type CompanyLookup, publicCompany } from '../../booking/brief.js';
-import { plainLine } from '../../knowledge/page-lines.js';
 import {
   LOOKUP_CAPABILITY,
   LOOKUP_DESCRIPTION_CHARS,
@@ -13,6 +12,7 @@ import {
   type Lookup,
   type LookupResult,
 } from '../../contracts/lookup.js';
+import { plainLine } from '../../knowledge/page-lines.js';
 
 /** A lookup through `company` (the brief's homepage reader by default; tests hand a fake fetcher to it). */
 export function homepageLookup(company: CompanyLookup = publicCompany, timeoutMs = LOOKUP_TIMEOUT_MS): Lookup {

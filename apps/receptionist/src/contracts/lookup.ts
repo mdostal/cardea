@@ -27,10 +27,7 @@ export const LOOKUP_DESCRIPTION_CHARS = 500;
  * and `off` when the receptionist looks nothing up.
  */
 export type LookupResult =
-  | { kind: 'found'; description: string; source: string }
-  | { kind: 'nothing' }
-  | { kind: 'failed' }
-  | { kind: 'off' };
+  { kind: 'found'; description: string; source: string } | { kind: 'nothing' } | { kind: 'failed' } | { kind: 'off' };
 
 export interface Lookup {
   /** Looks up `host`, a registrable public domain the caller has already checked. Never throws. */
