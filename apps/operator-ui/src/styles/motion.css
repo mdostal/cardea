@@ -178,3 +178,18 @@
     box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
 }
+
+/* the first five minutes (PANT-3527): a line somebody said and a fact that was found arrive softly */
+@media (prefers-reduced-motion: no-preference) {
+  .first-said li:last-child,
+  .first-facts li:last-child {
+    animation: first-arrive var(--motion-calm) var(--motion-out);
+  }
+
+  @keyframes first-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

@@ -27,6 +27,8 @@ const TEXT_ONLY = [
   /^\/\/i\.test/,
   // The command the call card shows for reading a company's website (PANT-3518).
   /^https:\/\/www\.example\.com\/$/,
+  // Where a person makes a Flayr read key: a link they press on the Characters screen (PANT-3536).
+  /^https:\/\/flayr\.social\/developers$/,
 ];
 
 function files(dir: string): string[] {

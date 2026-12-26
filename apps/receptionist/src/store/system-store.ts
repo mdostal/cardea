@@ -131,7 +131,10 @@ export interface SystemStore {
    * Returns false, writing nothing, when the stored value is already `value`.
    */
   setInstallSetting(key: string, value: string, by: { surface?: AuditSurface; osUser?: string }): Promise<boolean>;
-  /** The phone number that rings exactly this route id, with who holds and who answers it (PANT-3521). */
+  /**
+   * The phone number that rings exactly this route id, with who holds and who answers it (PANT-3521). One whose
+   * receptionist is being removed is still found, so its channel can answer busy while the last calls end.
+   */
   phoneRoute(
     route: string,
   ): Promise<{ account: Slug; target: Slug | null; channel: string; number: string } | undefined>;
@@ -412,7 +415,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     phoneRoute: async (route) =>
       store.get(
         `select a.slug account,t.slug target,l.channel,l.number from phone_lines l
- join receptionists a on a.id=l.account_id left join receptionists t on t.id=l.target_id and t.state='ready' and a.state='ready'
+ join receptionists a on a.id=l.account_id left join receptionists t on t.id=l.target_id and t.state in ('ready','removing') and a.state in ('ready','removing')
  where l.route=?`,
         [route],
       ),

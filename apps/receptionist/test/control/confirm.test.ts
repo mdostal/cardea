@@ -330,6 +330,7 @@ function makeRecordingRegistry(op: AnyOperation) {
           name: 'Two',
           adapter: 'character.flayr',
           source: 'two',
+          credit: null,
           fallbacks: [],
           next: 'cardea character list',
         };

@@ -3660,20 +3660,6 @@ h1 + .btn,
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .first-said li:last-child,
-  .first-facts li:last-child {
-    animation: first-arrive var(--motion-calm) var(--motion-out);
-  }
-
-  @keyframes first-arrive {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
-}
-
 /* Speak into a text box (PANT-3517): the note beside the microphone button takes its own line. */
 .dictation-note {
   display: block;

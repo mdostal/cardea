@@ -44,6 +44,8 @@ const ALLOWED_APPROVE_OPS = [
   'booking.approve',
   'replies.approve',
   'share.approve',
+  // Asks only (PANT-3529): the update waits for `cardea approve <id>` at a terminal, never for the page.
+  'update.apply',
 ] as const;
 
 function scan(dir: string): string[] {

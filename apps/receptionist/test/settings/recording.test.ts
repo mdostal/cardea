@@ -279,7 +279,10 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Previews the proposed seed before creation. No stored recording policy is read.
       join('operations', 'ops', 'setup-apply.ts'),
       join('operations', 'types.ts'),
+      // Who holds and who answers each phone number (PANT-3521); it reads `adapters` and never `recording`.
+      join('phone', 'lines.ts'),
       join('phone', 'meeting-dial.ts'),
+      join('phone', 'setup.ts'),
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
       // The push service reads the `push` switches only, to skip a kind that is off (s12-push).
