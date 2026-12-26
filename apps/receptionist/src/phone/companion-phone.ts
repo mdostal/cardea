@@ -3,7 +3,6 @@
 // caller hears that an assistant is listening before the operator is connected, the same way as the recording
 // notice. Nothing is offered on a carrier until a proof shows Cardea keeps a listening stream on a call it put
 // through; a carrier with no passing proof gets no companion at all.
-import type { InsideStep } from '../meetings/companion/notice.js';
 import { spokenFact } from './connect-whisper.js';
 
 /** How a carrier would keep listening on a forwarded call, and where its proof stands. */
@@ -70,6 +69,13 @@ export interface CompanionCall {
   sessionId?: string | undefined;
 }
 
+/** Keep the carrier adapter independent of the meeting step and its protected settings. */
+interface PhoneListeningStep {
+  hear(line: { text: string }): void;
+  stop(): void;
+  settle(): Promise<void>;
+}
+
 export interface PhoneCompanionDeps {
   /** The carrier these calls come in on, e.g. `channel.phone-twilio`. */
   carrier: string;
@@ -83,7 +89,7 @@ export interface PhoneCompanionDeps {
    * The inside step for one call, its notes going to the operator only. Undefined when it cannot run (no model, no
    * notes allowed); the call goes on all the same.
    */
-  step(call: CompanionCall): Promise<InsideStep | undefined>;
+  step(call: CompanionCall): Promise<PhoneListeningStep | undefined>;
 }
 
 export interface PhoneCompanion {
@@ -100,7 +106,7 @@ export interface PhoneCompanion {
 }
 
 interface Session {
-  step: Promise<InsideStep | undefined>;
+  step: Promise<PhoneListeningStep | undefined>;
   bridged: boolean;
   ended: boolean;
 }
