@@ -95,6 +95,15 @@ function push(services: ReturnType<typeof setup>['services'], events: readonly S
 }
 
 describe('talk page', () => {
+  it('the typed line has the same Speak button beside it (PANT-3517)', async () => {
+    setup(true);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole('button', { name: 'Talk by typing' }));
+    const line = await screen.findByLabelText('What you say');
+    const speak = await screen.findByRole('button', { name: 'Speak' });
+    expect(speak.closest('form')).toBe(line.closest('form'));
+  });
+
   it('UI.72 a typed conversation from start to outcome', async () => {
     const { calls, services } = setup(false);
     // Every key event still fires; only the timer yield between keys is skipped.

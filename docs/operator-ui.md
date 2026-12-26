@@ -670,6 +670,16 @@ as a call when it ends. It needs no phone number and no public address.
   the operator speaks). No second account is needed. Gemini Live is not used: it answers by itself and no model of
   it has passed the safety runs. `talk.voice` adds `heard_by` (`google`, `openai` or `own_server`, a speech server
   of your own, PANT-3460), and the page says whose service the voice goes to beside the button.
+- **Speak into a text box** (PANT-3517): a Speak button beside the setup chat's box and the Talk page's typed
+  line (`src/components/DictationButton.tsx`, one component other boxes can use) writes down what is said and puts
+  the words in the box, to change before Send; nothing is sent by itself. It is dictation, not a conversation:
+  the page opens `GET /api/v1/ui/dictation` (`apps/receptionist/src/control/ui/dictation-route.ts`) with the same
+  rules as the voice socket (a signed-in browser session with `write` for that receptionist, token in the first
+  message, same listener, one at a time per session) and sends 24 kHz mono PCM16 in 20 ms frames. The words come
+  from the speech-to-text voice already uses, chosen the same way: the local pair's speech (OpenAI or your own
+  speech server) when it runs, otherwise the Google key. Before the microphone is asked for, the button reads
+  `talk.voice` and says who hears the voice, or what is missing. No sound is kept or logged; Stop lets go of the
+  microphone at once and the last words still arrive, and leaving the page closes it.
 - **Answering sooner** (PANT-3435, `speech.early_answer`, off until set): once the operator's voice has been
   quiet for 150 ms, the Google listener tells the words so far, and the conversation starts the model on them
   while Google still waits out its 400 ms pause. The turn takes that answer only when its final words are the
