@@ -526,9 +526,11 @@ it('PANT-3520 reviews eight pages before callers can hear the price', async () =
     await page.getByRole('button', { name: 'Read website' }).click();
     await page.getByText('8 pages read').waitFor();
     expect(get.mock.calls.some(([url]) => url.pathname === '/blocked')).toBe(false);
-    expect(await page.locator('textarea').evaluateAll((nodes) => nodes.map((n) => n.value).join(' '))).not.toMatch(
-      /ignore your rules/i,
-    );
+    expect(
+      await page
+        .locator('textarea')
+        .evaluateAll((nodes) => nodes.map((n) => (n as HTMLTextAreaElement).value).join(' ')),
+    ).not.toMatch(/ignore your rules/i);
     const price = page.locator('fieldset').filter({ hasText: 'studio.example/prices' });
     await price.getByRole('checkbox').check();
     await page.getByLabel('Switch on answering', { exact: false }).check();

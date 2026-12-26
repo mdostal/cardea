@@ -191,6 +191,8 @@ describe('a browser signed in with a pairing code', () => {
       'update.migrate': {},
       'update.auto': {},
     };
+    // The call card reads the signed-in receptionist's knowledge to show an empty-state hint.
+    expect((await browser.call('knowledge.list', { slug: SLUG })).status).toBe(200);
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
       'a2a.peers.add',
@@ -274,7 +276,6 @@ describe('a browser signed in with a pairing code', () => {
       'knowledge.draft',
       'knowledge.drafts',
       'knowledge.import',
-      'knowledge.list',
       'knowledge.public',
       'knowledge.remove',
       'knowledge.search',
