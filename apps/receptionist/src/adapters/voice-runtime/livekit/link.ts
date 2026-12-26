@@ -51,13 +51,22 @@ export function speechChange(
 }
 
 /** What Cardea sends: reply text for a turn, the turn's end, a line to say unprompted, or hang up. */
+const RoomVoiceSchema = z.strictObject({
+  t: z.literal('voice'),
+  voice: z.string().min(1).max(100),
+  model: z.string().min(1).max(100).optional(),
+});
+export type RoomVoice = Omit<z.infer<typeof RoomVoiceSchema>, 't'>;
+
 export type CardeaMessage =
+  | z.infer<typeof RoomVoiceSchema>
   | { t: 'chunk'; id: number; text: string }
   | { t: 'turn_done'; id: number }
   | { t: 'say'; text: string }
   | { t: 'hangup' };
 
 const CardeaMessageSchema = z.discriminatedUnion('t', [
+  RoomVoiceSchema,
   z.strictObject({ t: z.literal('chunk'), id: z.number().int().nonnegative(), text: z.string() }),
   z.strictObject({ t: z.literal('turn_done'), id: z.number().int().nonnegative() }),
   z.strictObject({ t: z.literal('say'), text: z.string() }),
