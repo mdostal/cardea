@@ -6,8 +6,8 @@
 --   knowledge_pages  the pages of a reading, in order, with what became of each.
 --   knowledge_facts  one fact. `found_*` is what the source said, which a later reading compares with; `title` and
 --                    `body` are what the person sees and may have changed (`edited`). `replaces` is the fact a
---                    changed one would take the place of. `use` is `say` for what callers may hear and `guide`
---                    for what only tells the receptionists how to act. Ids are never used twice, so keeping a fact
+--                    changed one would take the place of. `use` is `say` for what callers may hear; `never_say` and
+--                    `put_through` only tell the receptionists how to act and never come from a page. Ids are never used twice, so keeping a fact
 --                    by its id keeps the text that was shown.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table knowledge_reads (
@@ -35,7 +35,7 @@ create table knowledge_facts (
   id integer primary key autoincrement,
   grp text not null check (grp in ('company', 'services', 'prices', 'questions', 'contact', 'people', 'policies')),
   kind text not null check (kind in ('faq', 'offer', 'info')),
-  use text not null default 'say' check (use in ('say', 'guide')),
+  use text not null default 'say' check (use in ('say', 'never_say', 'put_through')),
   title text not null,
   body text not null,
   origin text not null check (origin in ('site', 'file', 'text', 'hand', 'talk')),
@@ -50,7 +50,6 @@ create table knowledge_facts (
   change text not null default 'new' check (change in ('new', 'changed')),
   gone integer not null default 0 check (gone in (0, 1)),
   replaces integer,
-  read_id integer,
   entry_id text,
   shared_title text,
   shared_body text,

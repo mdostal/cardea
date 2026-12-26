@@ -43,7 +43,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toEqual({
       ...IDENTITY,
-      type: 'incoming-calls',
+      type: 'full',
+      'answers.enabled': false,
       // No assistant named, so the front desk answers under its own name, with public information (PANT-3395).
       ...ROLE_DEFAULTS,
       ...MODEL_DEFAULTS,
@@ -329,6 +330,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'persona.sound',
       'persona.offers',
       'context_asks.now',
+      'answers.enabled',
       'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);

@@ -66,6 +66,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'persona.sound',
       'persona.offers',
       'context_asks.now',
+      'answers.enabled',
       'recording.audio_default',
     ]);
     expect(prompter.problems).toEqual([]);
@@ -132,7 +133,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
     ]);
     expect(init.err).toBe('');
     expect(await h.settings('studio')).toMatchObject({
-      type: 'incoming-calls',
+      type: 'full',
       recording: { audio_default: true, announce: true },
       adapters: { memory: { id: 'memory.builtin', settings: {} }, llm: null, numbers: null },
     });
