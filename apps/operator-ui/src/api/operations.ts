@@ -2268,6 +2268,8 @@ export interface Operations {
   };
   'update.check': { input: { host?: string }; output: UpdateCheck };
   'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
+  // PANT-3605: a newer version installed beside the running service, waiting for a live call to end.
+  'update.pending': { input: Record<string, never>; output: UpdatePending };
   'host.quote': { input: { provider?: string; region?: string }; output: HostOffer | { offers: HostOffer[] } };
   'receptionist.backup': { input: { slug: string; to: string }; output: { slug: string; backupDir: string } };
   // PANT-3529: Settings, "Voices and models": one timed call to a model that runs on this machine.
@@ -2316,6 +2318,15 @@ export interface WhereShown {
   service: ServiceState | null;
   next?: string;
 }
+export interface UpdatePending {
+  pending: boolean;
+  running?: string;
+  installed?: string;
+  /** Why it has not restarted yet; absent while it restarts. */
+  reason?: string;
+  since?: string;
+}
+
 export interface UpdateCheck {
   where: string;
   running: string;

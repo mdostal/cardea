@@ -299,6 +299,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'where.move': 'request',
   'update.check': 'run',
   'update.apply': 'request',
+  // The notice at the top of every page while a newer version waits for a live call to end (PANT-3605).
+  'update.pending': 'run',
   'host.quote': 'run',
   'receptionist.backup': 'request',
   // Settings, "Voices and models" (PANT-3529): times the model when it runs on this machine.

@@ -4478,3 +4478,10 @@ h1 + .btn,
 .shell:not(.wide) .shell-top label {
   min-width: 0;
 }
+
+/* The notice while a newer version waits for a live call to end (PANT-3605). */
+.restart-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
