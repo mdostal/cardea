@@ -339,6 +339,8 @@ describe('create', () => {
     ]);
     const show = await h.services.showSettings(h.home, 'sample-bikes' as never);
     const settings = show.ok ? Object.fromEntries(show.settings.map((row) => [row.setting, row.value])) : {};
+    // It can answer once a person switches that on, and answers nobody yet (PANT-3520).
+    expect(settings.type).toBe('full');
     expect(settings['response_rules.may_respond']).toBe(false);
     expect(settings['recording.audio_default']).toBe(false);
     expect(show.ok && show.adapters.find((row) => row.capability === 'llm')?.adapter).toBe('llm.openai');
