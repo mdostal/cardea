@@ -2593,6 +2593,95 @@ textarea.field {
   gap: var(--space-2);
 }
 
+/* what callers may hear (PANT-3520): one question, then a list of facts with their own buttons */
+.knowledge label:not(.knowledge-tick) {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.knowledge-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.knowledge-ask > .knowledge-wide {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.knowledge summary {
+  min-height: var(--touch);
+  align-content: center;
+  cursor: pointer;
+}
+
+.knowledge-facts,
+.knowledge-gaps,
+.knowledge-pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.knowledge-fact {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.knowledge-fact + .knowledge-fact {
+  border-top: 1px solid var(--color-border);
+}
+
+.knowledge-fact p {
+  margin: 0;
+}
+
+.knowledge-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.knowledge-source {
+  overflow-wrap: anywhere;
+}
+
+.knowledge-readers {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.knowledge-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+}
+
+.knowledge-logo {
+  max-width: 10rem;
+  max-height: 5rem;
+  justify-self: start;
+}
+
+.knowledge-swatch {
+  width: var(--space-6);
+  height: var(--space-6);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-small);
+}
+
+.knowledge .actions {
+  justify-content: flex-start;
+  margin-top: 0;
+}
+
 /* who takes a booking (PANT-3506): number boxes stay short, days wrap on a phone */
 .booking-policy .field.number {
   width: 6em;
@@ -3223,93 +3312,4 @@ h1 + .btn,
   background: var(--color-raised);
   padding: var(--space-2);
   margin: var(--space-2) 0;
-}
-
-/* what callers may hear (PANT-3520): one question, then a list of facts with their own buttons */
-.knowledge label:not(.knowledge-tick) {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.knowledge-ask {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-
-.knowledge-ask > .knowledge-wide {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
-.knowledge summary {
-  min-height: var(--touch);
-  align-content: center;
-  cursor: pointer;
-}
-
-.knowledge-facts,
-.knowledge-gaps,
-.knowledge-pages {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.knowledge-fact {
-  display: grid;
-  gap: var(--space-2);
-  padding-block: var(--space-3);
-}
-
-.knowledge-fact + .knowledge-fact {
-  border-top: 1px solid var(--color-border);
-}
-
-.knowledge-fact p {
-  margin: 0;
-}
-
-.knowledge-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: var(--weight-semibold);
-}
-
-.knowledge-source {
-  overflow-wrap: anywhere;
-}
-
-.knowledge-readers {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.knowledge-tick {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch);
-}
-
-.knowledge-logo {
-  max-width: 10rem;
-  max-height: 5rem;
-  justify-self: start;
-}
-
-.knowledge-swatch {
-  width: var(--space-6);
-  height: var(--space-6);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-small);
-}
-
-.knowledge .actions {
-  justify-content: flex-start;
-  margin-top: 0;
 }
