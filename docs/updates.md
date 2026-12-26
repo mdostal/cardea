@@ -9,6 +9,7 @@ cardea update mode notify            # off (the default), notify or auto
 cardea update window 90              # minutes before a scheduled meeting when auto never restarts (default 60)
 cardea update source github:<owner>/<repo>   # or folder:<absolute path>
 cardea update quiet                  # whether a restart now would interrupt a call or a meeting
+cardea update pending                # whether a newer install waits for the running Cardea to restart, and why
 ```
 
 Add `--host <ssh host>` to `check` and `apply` to update a server set up by `cardea where move`, from your own machine.
@@ -31,6 +32,12 @@ What an update needs to finish or undo is kept in the install folder, not in the
 - A kill between the two folder moves of the swap leaves `app.old` and no `app`. The `cardea` launcher and the update timer move `app.old` back first, so the next run can end the update.
 
 The database copy and the databases set aside hold callers' data. They are deleted 7 days after the update ended (at the next update or hourly timer run), and at once when a caller is erased with `cardea contacts forget`, except a copy an update that did not end still needs; `forget` says so.
+
+## Installing again over a running Cardea
+
+Pasting the `scripts/install` line again replaces the program under a Cardea that is already running. The running Cardea notices the new program within a few seconds and restarts on it once no call is live and no meeting is being joined or held. Until then it keeps the old version: the installer says what it waits for, the operator page shows "Cardea version X is installed … right now 1 call is live", and `cardea update pending` answers the same. A Cardea started from a git checkout you develop in is never restarted by itself.
+
+How it restarts depends on what runs it: systemd restarts `cardea.service`; the macOS launchd agent (see [where-it-runs.md](where-it-runs.md#macos-keeps-running-after-the-window-closes)) starts the new program; a `cardea start` in a terminal window on macOS hands over to that agent, so it keeps running once the window closes; anywhere else the same command starts again in its window. A Cardea started by an older version, which does not watch for a new program, is restarted by the installer itself when `cardea update quiet` says nothing is live, and left alone otherwise.
 
 ## Automatic updates
 

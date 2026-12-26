@@ -22,6 +22,16 @@ Both are user services: nothing needs root. A user service starts at boot only w
 
 Over the API or MCP, setup does not install a service: it returns the command for a person to run at the terminal.
 
+### macOS: keeps running after the window closes
+
+On macOS `scripts/install` writes a launchd agent, `~/Library/LaunchAgents/local.cardea.plist`, that runs `cardea start` in the background: it starts when you log in, restarts after a crash or a new install, and keeps running after the terminal window is closed. The installer starts it once a receptionist is set up; its output goes to `~/Library/Logs/Cardea/cardea.log`. Install with `--no-service` to write no agent.
+
+```sh
+launchctl print gui/$(id -u)/local.cardea     # whether it runs
+launchctl bootout gui/$(id -u)/local.cardea   # stop it until the next login or install
+rm ~/Library/LaunchAgents/local.cardea.plist  # and remove it for good
+```
+
 ## Your own server
 
 Answer `own-server` and give the SSH host you already use (`server.example.org` or `user@server.example.org`). Setup creates the receptionist here and leaves a **pending approval** to move it; nothing reaches the server until you approve it at the terminal:
