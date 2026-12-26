@@ -146,6 +146,30 @@ it("shows the adapters' voices, a provider's words as text, and saves every stor
   expect(screen.queryByRole('button', { name: 'Approve: Ada' })).toBeNull();
 });
 
+it('shows how the receptionist thinks beside the voice and the persona (PANT-3537)', async () => {
+  const model = { adapter: 'llm.google', company: 'Google' };
+  const { client } = createFakeClient({
+    ...handlers(),
+    'settings.thinking': () =>
+      ({
+        receptionist: 'studio',
+        mode: 'default',
+        now: 'layered',
+        front: { ...model, model: 'quick-1' },
+        deep: { ...model, model: 'deep-1' },
+        problem: null,
+        quick_cost: 1.2,
+        layered_cost: 7.4,
+        choices: [{ ...model, model: 'deep-1', usual: true, ready: true, cost: 7.4 }],
+        prices_as_of: '2026-12-25',
+        next: '',
+      }) as unknown as OperationOutput<'settings.thinking'>,
+  });
+  renderApp({ path: '/roles/ada/customize', services: fakeServices({ client }) });
+  const part = await screen.findByRole('region', { name: 'How it thinks' });
+  expect(part.textContent).toContain('quick-1 talks, deep-1 thinks behind it.');
+});
+
 it('"Customize it" opens on the spot to its three parts and is marked optional', () => {
   renderScreen(<CustomizeIt slug="studio" />);
   expect(screen.queryByRole('link')).toBeNull();
