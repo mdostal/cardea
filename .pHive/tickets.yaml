@@ -428,3 +428,6 @@ tickets:
   PANT-3525:
     kind: test
     why: "apps/operator-ui/e2e/spoken-setup.e2e.ts proves the PANT-3518 journey from spoken setup through approval to a call without typing."
+  PANT-3556:
+    kind: plan
+    why: "docs/launch-videos.md is the shot list for the videos in which a person interviews a receptionist; the recordings wait for an installed release."
