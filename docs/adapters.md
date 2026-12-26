@@ -228,7 +228,7 @@ for (const greeter of [plainGreeter, politeGreeter]) {
 - Do not run the tests of a suite concurrently: instances are tracked against the running test.
 - Write the suite against the capability's contract, not against one provider. Run it against a fake as well as the real adapter, so the suite is proven before a second provider exists.
 
-The suites today: `contacts_sink`, `storage`, `numbers` and `voice_runtime` in `apps/receptionist/test/conformance/`, `llm` in `apps/receptionist/test/support/mock-model.ts`, and `memory` (`memoryConformance`) in the engine's testing entry. They run from `apps/receptionist/test/adapters/*/conformance.test.ts`. `testScope` and `spySecrets` in the testing entry give a suite a scope without a home.
+The suites today: `contacts_sink`, `storage`, `numbers` and `voice_runtime` in `apps/receptionist/test/conformance/`, `tts` (`ttsConformance`, run on every `tts` adapter: `tts.openai`, `tts.google`, `tts.elevenlabs`, `tts.deepgram`, `tts.cartesia` and `tts.openai-compatible`), `llm` in `apps/receptionist/test/support/mock-model.ts`, and `memory` (`memoryConformance`) in the engine's testing entry. They run from `apps/receptionist/test/adapters/*/conformance.test.ts`. `testScope` and `spySecrets` in the testing entry give a suite a scope without a home.
 
 ## Conversation safety
 
@@ -574,13 +574,87 @@ Four `llm` adapters ship in the application, all through the Vercel AI SDK behin
 
 ## Speech out: `tts.openai`
 
-The `tts` capability turns one text into finished audio (`packages/conversation/src/tts.ts`). It is for a channel whose service only plays a file. Phone calls (`voice_runtime.carrier_speech`) and the browser voice page (`voice_runtime.livekit`) keep their own speech and do not use it, so a receptionist needs no `tts` adapter until such a channel is added. No channel in this version uses it yet.
+The `tts` capability turns one text into finished audio (`packages/conversation/src/tts.ts`), and an adapter that streams gives raw samples as they are made. It speaks on phone lines whose carrier streams the call audio (Plivo, Telnyx, SignalWire, Bandwidth, Sinch), in meetings, on the browser talk page and in voice samples. Twilio calls (`voice_runtime.carrier_speech`) use Twilio's speech, a LiveKit voice runtime uses its own speech settings, and Gemini Live speaks with its own voice and uses the `tts` adapter only for its fixed lines; each voice's wizard page says so before it is saved (`WHERE_THIS_VOICE_SPEAKS` in `apps/receptionist/src/adapters/tts/byo-voice.ts`).
 
 - **The contract.** `speak({ text, format, timeoutMs, signal })` gives the whole audio in the format asked for, `mp3` or `wav`. The adapter names its `formats` and its longest text (`maxChars`). It throws `TtsError` only, with a fixed `kind` and a message that quotes no key, no text and nothing the provider wrote. Every adapter passes `ttsConformance` from `@cardea/conversation/testing`.
 - **The adapter.** `tts.openai` uses OpenAI's speech models through the Vercel AI SDK and gives MP3 and WAV, up to 2,000 characters for each text. What is spoken is sent to OpenAI, which charges for it.
 - **Failures.** A text that is empty or too long is refused before any request. A server error, a rate limit or a lost connection is tried again twice within the time limit; a rejected key or a refused request is not. Ending the signal ends the request. An answer that is not audio in the format asked for is an error.
 - **Setting it up.** `cardea settings wizard <slug> tts` asks for the model, the voice and whether to copy the key of the receptionist's OpenAI model; without one it asks for a key. First setup does not ask about it. Over the API and MCP the choice waits for an approval.
-- **Other providers.** Google's models (`@ai-sdk/google` 4.0.139) give WAV or raw samples and no MP3; Anthropic's package and the OpenAI-compatible one have no speech. An adapter for a provider without MP3 names the formats it has, and a channel that needs MP3 then refuses it.
+- **Other providers.** Google's models (`@ai-sdk/google` 4.0.139) give WAV or raw samples and no MP3; Anthropic's package and the OpenAI-compatible one have no speech. An adapter for a provider without MP3 names the formats it has, and a channel that needs MP3 then refuses it. ElevenLabs, Deepgram, Cartesia and any speech server are in "Bring your own voice" below.
+
+## Bring your own voice (PANT-3533)
+
+Four more `tts` adapters speak with a voice the operator brings: their own account, their cloned voices, or a speech server of their own. They make plain HTTP calls through one helper (`createHttpSpeech` in `apps/receptionist/src/adapters/tts/http-speech.ts`), which checks the text, tries a lost or rate-limited call again, maps a refusal to a fixed `TtsError` kind and gives MP3, WAV and a stream of raw samples (mono, 16-bit, 24 kHz) so a meeting hears the first words before the last are made.
+
+| Adapter | Key (secret) | Voices | Notes |
+| --- | --- | --- | --- |
+| `tts.elevenlabs` | `ELEVENLABS_API_KEY` | the account's, cloned ones included (`GET /v2/voices`) | model `eleven_flash_v2_5` by default; the limit of one text follows the model |
+| `tts.deepgram` | `DEEPGRAM_API_KEY`, the one Deepgram listening uses | Deepgram's documented Aura-2 voices; Deepgram has no voice list call and no cloned voices | 2,000 characters a text |
+| `tts.cartesia` | `CARTESIA_API_KEY` | the account's own first, then Cartesia's library (`GET /voices`) | model `sonic-3.6` by default; an optional two-letter language |
+| `tts.openai-compatible` | `SPEECH_SERVER_KEY`, optional | the server's (`GET {address}/audio/voices`), where it has the call | an address, a model and a voice; the address follows the rules of `llm.openai-compatible`: https anywhere, plain http only on this computer |
+
+- **Voice lists.** `cardea character voices <slug> --provider elevenlabs` (and the API, MCP and the Voices page) asks the provider for the account's voices with the receptionist's own key, at most 100, within 8 seconds. Each voice has an id and, where the provider gives one, a name, a description, a language, tags and a preview address. Those words came from outside: they are returned only as marked data in the `untrusted` field (source `provider`), the Voices page shows them as text, and nothing passes them to a model. When the account cannot be read the list falls back to the documented one with fixed words (`account`), never the provider's error text. A voice id that is in no list can always be typed.
+- **Channels.** The four speak wherever the `tts` capability speaks (above). The wizard page of every voice says where it does not, and what speaks there instead. If a reply cannot be spoken on a Plivo call, the line's own Deepgram voice says it and the log says so.
+- **Where the audio goes.** The review of the setup names the company that receives what the receptionist says (`ElevenLabs receives what the receptionist says, to speak it.`); a speech server of your own on this computer or your own network keeps it at home, and one at a public address is named by its host.
+- **Prices.** `apps/receptionist/src/adapters/prices.ts` holds each provider's price with the page and the day it was read; nothing is estimated.
+- **Tests.** `apps/receptionist/test/adapters/tts/byo-voice.test.ts` runs `ttsConformance` on all four over a fake provider, checks the request each provider documents, the account voice lists and the time to the first sound of a stream. The live checks are pending (`tts-elevenlabs`, `tts-deepgram`, `tts-cartesia`, `tts-speech-server` in [live-checks.yaml](live-checks.yaml)): not proven live.
+
+### The smallest working voice
+
+A provider that takes a text and answers with audio needs one descriptor. This one speaks through a made-up `https://voice.example.test/speak` that answers MP3, WAV or raw 24 kHz samples:
+
+```ts
+import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
+import { z } from 'zod';
+import { createHttpSpeech } from './http-speech.js';
+
+const Settings = z.strictObject({ voice: z.string().min(1).max(64) });
+
+export const exampleSpeech: AdapterDescriptor<'tts'> = {
+  descriptorVersion: 1,
+  id: 'tts.example',
+  capability: 'tts',
+  title: 'Example voice',
+  summary: 'Speaks replies with an Example voice.',
+  firstParty: false,
+  settingsVersion: 1,
+  settingsSchema: Settings,
+  secrets: [{ name: 'EXAMPLE_API_KEY', purpose: 'Example key used to speak replies', required: true }],
+  wizardSteps: [
+    {
+      id: 'voice',
+      title: 'The Example voice',
+      help: 'What the receptionist says is sent to Example.',
+      fields: [
+        { name: 'voice', label: 'Voice id', kind: 'text', required: true },
+        { name: 'EXAMPLE_API_KEY', label: 'API key', kind: 'secret', required: true },
+      ],
+    },
+  ],
+  doctor: async (ctx) => [
+    (await ctx.hasSecret('EXAMPLE_API_KEY'))
+      ? { level: 'ok', message: 'tts.example: a key is set' }
+      : { level: 'fail', message: 'tts.example: no key is set' },
+  ],
+  async create(scope: Scope, settings: unknown): Promise<TtsAdapter> {
+    const { voice } = Settings.parse(settings ?? {});
+    return createHttpSpeech({
+      id: 'tts.example',
+      maxChars: 2000,
+      apiKey: await scope.secrets.get('EXAMPLE_API_KEY'),
+      wav: 'provider',
+      stream: 'pcm',
+      call: (want, text, key) => ({
+        url: `https://voice.example.test/speak?format=${want}`,
+        headers: { authorization: `Bearer ${key ?? ''}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ voice, text }),
+      }),
+    });
+  },
+};
+```
+
+Add it to `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`, give it a plain label in `adapters/labels.ts`, and run `ttsConformance` on it over a fake `fetch`. To list voices, add `voices()` for a documented list and `accountVoices(scope, settings, signal)` for the account's (`TtsVoiceList` in `adapters/tts/voices.ts`); build each voice with `voicesFrom`, which drops what is not a usable id and trims the rest.
 
 ## Numbers: `numbers.twilio`
 

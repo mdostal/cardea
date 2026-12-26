@@ -1,0 +1,29 @@
+id: s9-bring-your-own-voice
+epic: cardea-s9-character
+title: "Bring your own voice: ElevenLabs, Deepgram, Cartesia and any speech server"
+status: done
+ticket: PANT-3533
+proof:
+- apps/receptionist/test/adapters/tts/byo-voice.test.ts
+- apps/receptionist/test/adapters/tts/conformance.test.ts
+- apps/receptionist/test/character/voice-sample.test.ts
+- apps/receptionist/test/adapters/livekit/local-speech.test.ts
+- apps/receptionist/test/wizard/plain-labels.test.ts
+complexity: large
+methodology: bdd
+depends_on: [s9-voice-sampler]
+description: |
+  WHAT. Four more `tts` adapters: `tts.elevenlabs`, `tts.deepgram`, `tts.cartesia` and `tts.openai-compatible` (an address, a model, a voice and an optional key, with the address rules of `llm.openai-compatible`).
+  1. Voice lists: the account's voices, cloned ones included, where the provider has a list; name, description, language, tags and preview are outside text, returned only as marked data (source `provider`). A voice id in no list can be typed.
+  2. Channels: phone lines whose carrier streams the audio, meetings, the browser talk page and voice samples speak through the chosen adapter; each voice page says before saving where it does not and what speaks there instead.
+  3. Streaming and the time to the first sound are measured with fakes; one live check per provider is in `docs/live-checks.yaml`.
+  4. Provider guides and the usual secret pages; "Where the audio goes" names the new providers. Prices come from each provider's page with the day they were read.
+  5. `docs/adapters.md` has "Bring your own voice" with the smallest working adapter; `ttsConformance` runs on every `tts` adapter. Listening (`stt`) shows which provider and what it is good at.
+  WHY. Operators wanted their own or cloned voices and cheaper, quicker providers.
+  PROCESS (D43, D44). Branch `pant-3533-bring-your-own-voice`, one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'V.1: Given each new adapter over a fake provider, Then it passes ttsConformance and sends the request its provider documents. Test: `byo-voice.test.ts`'
+- 'V.2: Given a streaming reply, Then the first sound arrives before the whole reply is made. Test: `byo-voice.test.ts`'
+- 'V.3: Given an account voice list with an instruction in a description, Then it is only in the untrusted field; an unreadable account falls back with fixed words. Test: `voice-sample.test.ts`'
+- 'V.4: Given a company voice or a speech server at a public address, Then the review names who receives the words; one at home keeps them home. Test: `local-speech.test.ts`'
+- 'V.5: Given every tts adapter, Then ttsConformance runs on it. Test: `conformance.test.ts`, `byo-voice.test.ts`'
