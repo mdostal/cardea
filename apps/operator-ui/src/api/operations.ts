@@ -173,6 +173,17 @@ export interface CallSummary {
  * true when the token lacks `read_sensitive`, and then both are null.
  */
 export interface CallRecord extends CallSummary {
+  companion?: {
+    seq: number;
+    at: string;
+    state: string;
+    note_id?: string;
+    line_id?: string;
+    kind?: string;
+    via?: string;
+    reason?: string;
+    reply?: string;
+  }[];
   rules_hash: string;
   counters: Record<string, number>;
   transcript_stopped_at_turn: number | null;
@@ -415,7 +426,7 @@ export type CompanionRoom = 'private' | 'voice' | 'chat';
 /** Where a meeting's companion switch comes from. */
 export type CompanionSource = 'meeting' | 'series' | 'setting' | 'default';
 /** A ready word to the internal assistant sitting in (s18-operator-replies). */
-export type CompanionReadyReply = 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful';
+export type CompanionReadyReply = 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' | 'read' | 'decline';
 /** What the running service answers for a reply. */
 export interface CompanionReplyAnswer {
   id: string;

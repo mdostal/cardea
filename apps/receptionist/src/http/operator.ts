@@ -189,7 +189,7 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     if (opts.events !== undefined) {
       registerEventsStreamRoute(server, {
         streams: opts.events.streams,
-        authorize: opts.events.authorize ?? bearerAuthorizer(tokens),
+        authorize: opts.events.authorize ?? bearerAuthorizer(tokens, opts.api.listReceptionists),
         ...(opts.events.recheckMs === undefined ? {} : { recheckMs: opts.events.recheckMs }),
       });
     }

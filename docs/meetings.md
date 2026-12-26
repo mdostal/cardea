@@ -334,6 +334,14 @@ When the room voice comes (s18-speak-up), what the assistant may say to everybod
 - **Which models may write room lines.** Only a model whose latest companion wall run (`npm run safety:live-companion`, in the model ledger) failed no case on the current outside rules. A model that never ran it, or failed a case, is not offered.
 - **Not proven live yet.** Tested with stand-ins only; the live checks are `companion-room-writer` and `companion-wall-attacks` in [live-checks.yaml](live-checks.yaml).
 
+### Private assistant history
+
+After leaving a meeting, open the call under Calls. Private assistant history lists notes, delivery results, replies and room lines in the order they happened. Note numbers such as `n1` and room line numbers such as `r1` are separate. Only the operator can bridge them. A spoken question is the outside assistant's own wording.
+
+Use **Mark latest note read** to acknowledge the newest note, or **Decline pending line** to dismiss the current proposal. The corresponding replies are `read` and `decline` in the verified direct message and in `meetings.companion.reply`. Delivery alone leaves a note unacknowledged. A proposal that times out shows as expired. A refusal shows as declined. Stay quiet stops both steps.
+
+The live view gets events as they happen. Cardea saves them when the seat leaves, so a crash before then loses them. See [data handling](data-handling.md) for retention. Tested with stand-ins only. The real meeting check is `companion-call-record` in [live-checks.yaml](live-checks.yaml).
+
 ### Speaking up in the room
 
 The assistant sitting in can say a line the outside step wrote aloud, or post it to the meeting chat, only when both the role and the meeting allow it (s18-speak-up, proposed [D127](deep-dive/02-decisions-and-open-questions.md)). Nothing else of the receptionist's speaks; a room line is a turn code starts for this seat only.

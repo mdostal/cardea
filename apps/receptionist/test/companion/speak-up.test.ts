@@ -222,7 +222,28 @@ it('refuses and audits an ask that copies a private note in the running meeting 
     // The inside step may recall its note. The wall must stop the outside request before generation.
     for (const call of model.calls) expect(call.schema).toBe(NoticeAnswerSchema);
     expect(media.spoken.slice(spoken)).toEqual([]);
+    expect((await service.call('calls.list', { slug: SLUG })).body.data.calls).toHaveLength(0);
+    await service.confirmed('meetings.companion.reply', { ...meeting, reply: 'read' });
+    await service.call('meetings.leave', meeting);
+    const calls = (await service.call('calls.list', { slug: SLUG })).body.data.calls;
+    expect(calls).toHaveLength(1);
+    const shown = await service.call('calls.show', { slug: SLUG, id: calls[0].id });
+    expect(shown.body.data.call.companion).toContainEqual(expect.objectContaining({ reply: 'read', note_id: 'n1' }));
+    expect(JSON.stringify(shown.body.untrusted)).toContain(privateText);
+    expect(JSON.stringify(shown.body.data)).not.toContain(privateText);
   } finally {
     await home.close();
   }
 }, 30000);
+
+it('a declined proposal is dropped once and cannot be approved later', async () => {
+  const h = rig({ runs: [said(LINE)] });
+  h.speakUp.heard({ text: 'Can we return to pricing?' });
+  await h.elapse(2000);
+  expect(h.speakUp.decline()).toBe(true);
+  expect(h.speakUp.approve('line-1')).toBe(false);
+  await h.elapse(ROOM_LINE_ASK_MS);
+  expect(h.events.map((e) => e.state)).toEqual(['pending', 'dropped']);
+  expect(h.events[1]).toMatchObject({ reason: 'declined' });
+  expect(h.delivered).toEqual([]);
+});

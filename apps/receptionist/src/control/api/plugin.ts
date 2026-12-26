@@ -73,8 +73,17 @@ async function withInstallReach(
   deps: ApiDeps,
 ): Promise<TokenBinding> {
   if (caller.kind !== 'ui' || binding.receptionists === 'all') return binding;
-  if (op.installWide !== true && !namesNoReceptionist(op, body)) return binding;
+  if (op.name !== 'calls.show' && op.installWide !== true && !namesNoReceptionist(op, body)) return binding;
   const reach = binding.receptionists;
+  if (
+    op.name === 'calls.show' &&
+    (!body ||
+      typeof body !== 'object' ||
+      !('slug' in body) ||
+      typeof body.slug !== 'string' ||
+      !reach.includes(body.slug))
+  )
+    return binding;
   const slugs = (await deps.services.listReceptionists(deps.home)).map((row) => row.slug);
   return slugs.every((slug) => reach.includes(slug)) ? { ...binding, receptionists: 'all' } : binding;
 }

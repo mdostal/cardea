@@ -13,11 +13,14 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
 | Calls | `cardea.db` | times, channel, outcome, the model's summary |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
+| Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
 | Recordings | the carrier, under your account; a local copy in `recordings/` when there is one | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
+
+Private assistant events stay in memory until call end. A crash loses the unsaved history. The operator can read the history in Calls. Over the API and MCP, `calls.show` requires install-wide reach and `read_sensitive` for this part. The words are under `untrusted`. Ordinary event replay omits private events. Transcript expiry and forgetting the contact remove the stored history. Erasure here cannot recall a message already delivered to Slack.
 
 A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install, D58).
 

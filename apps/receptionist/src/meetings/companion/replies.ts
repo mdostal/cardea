@@ -27,7 +27,7 @@ export const REPLY_ASKS_HELD = 5;
 
 /** What one reply's text asks for, read by code. */
 export type ParsedReply =
-  | { reply: 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' }
+  | { reply: 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' | 'read' | 'decline' }
   | { reply: 'ask_about'; ask: OperatorAsk }
   | { reply: 'say'; line: string }
   | { refused: 'protected' | 'not_understood'; reply?: CompanionReply };
@@ -41,8 +41,10 @@ const plainReply = (text: string): string =>
     .replace(/ (?:please|pls|thanks|thank you)$/, '')
     .trim();
 
-const WORDS: ReadonlyArray<[RegExp, 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful']> = [
+const WORDS: ReadonlyArray<[RegExp, 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' | 'read' | 'decline']> = [
   [/^(?:stay|be|keep) quiet(?: now| for the rest of (?:the|this) (?:call|meeting))?$|^quiet$|^hush$/, 'stay_quiet'],
+  [/^read$/, 'read'],
+  [/^decline$/, 'decline'],
   [/^more(?: notes)?$/, 'more'],
   [/^(?:less|fewer)(?: notes)?$/, 'less'],
   [/^(?:that was |that's |that is )?(?:not useful|unhelpful|not helpful|useless)$/, 'not_useful'],
@@ -77,11 +79,13 @@ export function parseReply(text: string): ParsedReply {
 
 /** One reply as an operation sends it: a ready word, a topic to ask about, or a line to say. */
 export type CompanionReplyInput =
-  | { reply: 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' }
+  | { reply: 'stay_quiet' | 'more' | 'less' | 'useful' | 'not_useful' | 'read' | 'decline' }
   | { reply: 'ask_about'; topic: string }
   | { reply: 'say'; line: string };
 
 const READY_WORDS = {
+  read: 'read',
+  decline: 'decline',
   stay_quiet: 'stay quiet',
   more: 'more',
   less: 'less',
@@ -129,6 +133,8 @@ export interface CompanionRepliesConfig {
   /** The values the receptionist holds; a spoken line with one in it is refused. */
   secrets?: () => readonly string[];
   /** Says one operator line in the room, word for word; false when nothing can be said there now. */
+  decline?(): boolean;
+  latestNote?(): string | undefined;
   say?(line: string): Promise<boolean>;
   /** Every reply, applied, refused or ignored: to the operator's stream only. */
   publish(event: ReplyEvent): void;
@@ -150,6 +156,8 @@ export interface CompanionReplies {
 }
 
 const MESSAGES = {
+  read: 'Latest note marked as read.',
+  decline: 'Room line declined.',
   stay_quiet: 'It stays quiet for the rest of the call: no more notes and nothing said in the room.',
   more: 'More notes: the limits moved up within their range.',
   less: 'Fewer notes: the limits moved down within their range.',
@@ -245,6 +253,13 @@ export function createCompanionReplies(cfg: CompanionRepliesConfig): CompanionRe
       if ('refused' in parsed) return refuse('refused', parsed.refused, parsed.reply);
       const { reply } = parsed;
       switch (parsed.reply) {
+        case 'read':
+          if (!cfg.latestNote?.())
+            return refuse('refused', 'not_listening', reply, 'There is no note to mark as read.');
+          return applied(reply, {}, MESSAGES.read);
+        case 'decline':
+          if (!cfg.decline?.()) return refuse('refused', 'not_listening', reply, 'No room line is waiting.');
+          return applied(reply, {}, MESSAGES.decline);
         case 'stay_quiet':
           quiet = true;
           asks.length = 0;
