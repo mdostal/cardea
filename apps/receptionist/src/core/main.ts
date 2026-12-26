@@ -225,6 +225,7 @@ import {
   openStoredVoice,
   storedVoiceHeardBy,
   storedVoiceHook,
+  storedVoiceSettings,
   type VoiceOptions,
   voiceMissing,
 } from './stored-voice.js';
@@ -271,6 +272,8 @@ export interface StartServiceOptions {
 export interface TalkVoiceSeam {
   ready: readonly string[];
   leg(slug: string): TalkLeg | undefined;
+  /** The pair's speech-to-text alone, for speaking into a text box (PANT-3517). */
+  listening?(slug: string): Promise<StreamingStt | undefined>;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -1144,6 +1147,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             interview !== undefined || !voiceReady.has(slug)
               ? talkGoogle?.leg(slug as Slug, interview)
               : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
+          // Speaking into a text box (PANT-3517): the speech-to-text Talk by voice would use, in the same order, so the
+          // page's "who hears it" line from talk.voice holds for it too.
+          dictation: async (slug) =>
+            voiceReady.has(slug)
+              ? ((await opts.talkVoice?.listening?.(slug)) ??
+                mechanism.voiceSpeech(home, openedHome(), slug as Slug).catch(() => undefined))
+              : talkGoogle?.listening(slug as Slug).catch(() => undefined),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,
@@ -1493,6 +1503,11 @@ export interface AdapterMechanism {
   doctor(home: HomePath, probeModel?: boolean): Promise<AdapterFinding[]>;
   /** A receptionist's streaming speech adapter, for local capture; undefined when it has none. */
   captureSpeech(runtime: HomeRuntime, slug: Slug): Promise<StreamingStt | undefined>;
+  /**
+   * The speech-to-text of a receptionist's browser voice pair (OpenAI with its key, or a speech server of your own),
+   * alone, for speaking into a text box (PANT-3517); undefined when it has none.
+   */
+  voiceSpeech(home: HomePath, runtime: HomeRuntime, slug: Slug): Promise<StreamingStt | undefined>;
 }
 
 /**
@@ -1888,6 +1903,18 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (!key && speechKey.required) return;
       const { meetingSpeech } = await opts.loadMeetingSpeech();
       return meetingSpeech(key, choice.settings);
+    },
+    // The same settings and key as Talk by voice's local pair, whichever block holds them.
+    async voiceSpeech(home, runtime, slug) {
+      if (!opts.loadMeetingSpeech || stored === undefined || process.env.CARDEA_TEST === '1') return;
+      const raw = await storedVoiceSettings({ home, slug, runtime, registry, settings: stored });
+      if (raw === undefined) return;
+      const descriptor = livekitRuntimeDescriptor();
+      const speechKey = speechKeyOf(raw.settings);
+      const key = await runtime.access.secretsFor(slug, descriptor).get(speechKey.name);
+      if (!key && speechKey.required) return;
+      const { meetingSpeech } = await opts.loadMeetingSpeech();
+      return meetingSpeech(key, raw.settings);
     },
   };
 }
