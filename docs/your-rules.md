@@ -29,6 +29,10 @@ Code decides who the call was with: a seller if a pitch reply was kept, a partne
 
 With no mail connection the email is not held and the contact still is. The address and name are what the caller said: they are used only as an address and a greeting. The page that comes back is filed with the contact through `cardea contacts sink propose … --one_pager`. It is read as data: its networking lines are kept in its own words, and lines that talk to an assistant are left out (`contacts-outbox/one-pager.ts`).
 
+## Try a rule on the spot
+
+`rules.try` (`cardea try-session scenario <slug> <scenario>` against the running service) plays one kind of caller to the receptionist under its rules as stored. It returns each caller line, what the receptionist said back, and how the call ended (`forwarded`, `message_taken`, `ended`, or nothing when it was still going). The callers are `pushy_seller`, `real_client`, `urgent_client`, `recruiter` and `wrong_number`. Their lines are fixed text in code (`tryit/scenarios.ts`). It is a try-it conversation: no memory is read or written and nothing is stored. The replies are model text, returned as marked untrusted data. The scripted caller has no number, so the always and never lists do not apply to it. The urgent hours do.
+
 ## Settings
 
 | Key | Default | Protected (D41) |
