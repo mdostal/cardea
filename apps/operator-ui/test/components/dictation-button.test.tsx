@@ -248,3 +248,13 @@ it('adds heard words after what is already in the box', () => {
   expect(withWords('book ', 'a call')).toBe('book a call');
   expect(withWords('book', '  ')).toBe('book');
 });
+
+it('does not offer Speak when voice readiness could not be checked', async () => {
+  const check = vi.fn().mockRejectedValue(new Error('offline'));
+  await act(async () => {
+    renderBox({ 'talk.voice': check });
+  });
+  expect(check).toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: SPEAK })).toBeNull();
+  expect(asked).toBe(0);
+});
