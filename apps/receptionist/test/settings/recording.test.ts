@@ -291,8 +291,6 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('rules-learn', 'suggest.ts'),
       // The call screen's spend reads only the limits of `screen.spend_cents` (s24-points, PANT-3510).
       join('screen', 'spend.ts'),
-      // Who always or never gets through, and what is urgent when, from `house_rules` (PANT-3530).
-      join('screening', 'through.ts'),
       // Improve for others reads the `improve` keys and the loop's versions only, to find candidates (PANT-3497).
       join('share', 'candidate-source.ts'),
       // And its budget and the screening questions, to restate them as lessons (PANT-3498).
