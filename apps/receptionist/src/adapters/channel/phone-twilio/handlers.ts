@@ -7,6 +7,8 @@
 //   whisper      run on the operator's leg before the bridge: "press 1 to accept"
 //   dial-result  posted when the operator's leg ends or never starts: done, or back to the relay
 //                in message-only mode
+//   companion    the transcription events of a forwarded call the inside assistant listens to
+//                (s18-phone-sit-in): final lines go to its private notes while the operator is on the call
 //
 // Trust rules.
 // - Every request is authenticated first: the carrier's signature over the URL Cardea gave the
@@ -42,6 +44,7 @@ import {
   type RouteHandlers,
   type RuntimeEvent,
 } from '../../../contracts/index.js';
+import type { PhoneCompanion } from '../../../phone/companion-phone.js';
 import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
@@ -70,13 +73,14 @@ import {
   whisperPrompt,
 } from './twiml.js';
 
-/** The path suffixes of the five routes; the descriptor's templates are built from the same list. */
+/** The path suffixes of the routes; the descriptor's templates are built from the same list. */
 export const PHONE_ROUTES = Object.freeze({
   voice: 'voice',
   action: 'action',
   whisper: 'whisper',
   dialResult: 'dial-result',
   relay: 'relay',
+  companion: 'companion',
 } as const);
 
 /** The key the operator presses to take a forwarded call. */
@@ -115,6 +119,11 @@ const MAX_BUFFERED_FRAMES = 32;
 const CALL_SID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const REFUSED: PublicResponse = Object.freeze({ status: 403 });
+/** The answer to a status event: received, nothing to do. */
+const EMPTY: PublicResponse = Object.freeze({ status: 204 });
+
+/** The longest transcript line handed to the inside assistant. */
+const COMPANION_LINE_MAX = 2_000;
 
 const xml = (body: string): PublicResponse => ({
   status: 200,
@@ -223,6 +232,11 @@ export interface PhoneCallDeps {
   meetings?: MeetingDialConfig;
   /** The calls of this receptionist's other channel instances, shared by all of them. */
   owners?: CallOwners;
+  /**
+   * The inside assistant on forwarded calls (s18-phone-sit-in): it decides per call whether the caller hears the
+   * notice and the call is transcribed. Absent, no forwarded call has one.
+   */
+  companion?: PhoneCompanion;
 }
 
 type Phase = 'answered' | 'talking' | 'handoff' | 'dialing' | 'bridged' | 'fallback_wait' | 'fallback' | 'ending';
@@ -350,6 +364,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       done,
       release() {
         if (calls.get(callSid) === call) calls.delete(callSid);
+        deps.companion?.ended(callSid);
         owners.release(callSid, self);
         call.deadline = undefined;
         resolveDone();
@@ -781,6 +796,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   /** Sends the caller back to the relay to leave a message. */
   const startFallback = async (call: Call, base: string, routeId: string, suffix: string): Promise<PublicResponse> => {
     call.forward?.settle('no');
+    deps.companion?.ended(call.callSid);
     call.phase = 'fallback_wait';
     call.deadline = clock.now() + STEP_WINDOW_MS;
     const body = await relayTwiml(base, routeId, 'message_only', call.contact);
@@ -827,7 +843,19 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (target === undefined) return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.action);
 
     void beginForward(call, target);
+    // The companion needs the operator's key 1 to know when the operator is on the call; without the whisper
+    // there is no such moment, so there is no companion.
+    const companion = settings.whisperAccept
+      ? await deps.companion?.plan({ callSid: call.callSid, sessionId: call.sessionId })
+      : undefined;
     const body = dialOperator({
+      // The caller hears that an assistant is listening before the operator's phone rings.
+      ...(companion === undefined
+        ? {}
+        : {
+            before: companion.notice,
+            transcription: { url: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.companion)}?call=${call.callSid}` },
+          }),
       number: target.e164,
       // No callerId: the operator's phone shows the caller's own number (s11-one-phone, D74).
       ...(settings.whisperAccept
@@ -870,6 +898,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     call.phase = 'bridged';
     call.deadline = clock.now() + BRIDGED_WINDOW_MS;
     call.forward.settle('yes');
+    deps.companion?.bridged(call.callSid);
     void finish(call, {
       by: 'forward_result',
       result: forwardResultOf(call, call.forward.target.id, 'yes'),
@@ -917,6 +946,37 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.dialResult);
   };
 
+  // --- companion ---------------------------------------------------------------
+
+  /**
+   * A transcription event of a forwarded call (https://www.twilio.com/docs/voice/twiml/transcription, checked
+   * 2026-12-26). Only final `transcription-content` lines are read; the text is outside text, handed to the inside
+   * step as a line said, never followed. Anything else is acknowledged and dropped.
+   */
+  const companionHook = async (req: PublicRequest): Promise<PublicResponse> => {
+    const auth = await authenticate(req);
+    if (auth === undefined) return REFUSED;
+    const callSid = new URLSearchParams(req.query).get('call') ?? '';
+    const call = calls.get(callSid);
+    if (call?.phase !== 'bridged' || deps.companion === undefined) return EMPTY;
+    if (formValue(auth.params, 'TranscriptionEvent') !== 'transcription-content') return EMPTY;
+    if (formValue(auth.params, 'Final') !== 'true') return EMPTY;
+    let data: unknown;
+    try {
+      data = JSON.parse(formValue(auth.params, 'TranscriptionData') ?? '');
+    } catch {
+      return EMPTY;
+    }
+    const transcript = (data as { transcript?: unknown } | null)?.transcript;
+    if (typeof transcript !== 'string') return EMPTY;
+    // The stream runs on the caller's call: its inbound track is the caller, its outbound track the operator.
+    deps.companion.heard(callSid, {
+      text: transcript.slice(0, COMPANION_LINE_MAX),
+      caller: formValue(auth.params, 'Track') === 'inbound_track',
+    });
+    return EMPTY;
+  };
+
   // --- meetings ----------------------------------------------------------------
 
   const meetings = createMeetingLegs({
@@ -950,6 +1010,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     [PHONE_ROUTES.action]: action,
     [PHONE_ROUTES.whisper]: whisper,
     [PHONE_ROUTES.dialResult]: dialResult,
+    [PHONE_ROUTES.companion]: companionHook,
     ...meetings.http,
   });
   const self: CallOwner = {

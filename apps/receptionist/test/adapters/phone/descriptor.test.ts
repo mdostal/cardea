@@ -113,7 +113,7 @@ describe('channel.phone-twilio descriptor (S1.102)', () => {
         .sort();
     expect(Object.keys(instance.routeHandlers.http ?? {}).sort()).toEqual(declared('http'));
     expect(Object.keys(instance.routeHandlers.ws ?? {}).sort()).toEqual(declared('ws'));
-    expect(declared('http')).toEqual(['action', 'dial-result', 'meeting-status', 'meeting-voice', 'voice', 'whisper']);
+    expect(declared('http')).toEqual(['action', 'companion', 'dial-result', 'meeting-status', 'meeting-voice', 'voice', 'whisper']);
     expect(declared('ws')).toEqual(['relay']);
     // Every webhook is a signed form post, so each is read as raw bytes.
     for (const route of PHONE_TWILIO_ROUTES) {
