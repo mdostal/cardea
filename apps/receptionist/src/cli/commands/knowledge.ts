@@ -30,6 +30,7 @@ import {
   knowledgeSiteReadOperation,
   knowledgeSiteStopOperation,
 } from '../../operations/ops/knowledge-facts.js';
+import { knowledgePublishOperation, knowledgeScanOperation } from '../../operations/ops/knowledge-scan.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const idArg = { name: 'id', field: 'id', description: 'the entry id, from cardea knowledge list' } as const;
@@ -130,6 +131,29 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerSiteAndFacts(knowledge);
+  registerOperationCommand(knowledge, knowledgeScanOperation, {
+    name: 'scan',
+    options: [
+      {
+        flags: '--from <address or file>',
+        field: 'from',
+        read: 'url-or-file',
+        description: 'the https address of one page, or a text, Markdown or HTML file',
+      },
+      { flags: '--linked', field: 'linked', description: 'a page an earlier answer named: skip the sitemap' },
+    ],
+  });
+  registerOperationCommand(knowledge, knowledgePublishOperation, {
+    name: 'publish',
+    options: [
+      {
+        flags: '--review <file>',
+        field: 'review',
+        read: 'json-file',
+        description: 'a JSON file with targets, facts (title, text, topic) and answering',
+      },
+    ],
+  });
 }
 
 /** The checked list behind the Knowledge screen (PANT-3520): a site read into facts, and one approval for the kept ones. */

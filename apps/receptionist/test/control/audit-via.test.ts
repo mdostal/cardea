@@ -1435,6 +1435,12 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea knowledge approve studio 0123456789abcdef',
     },
   },
+  'knowledge.publish': {
+    input: {
+      review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
+    },
+    output: { added: 1 },
+  },
   'knowledge.site.read': {
     input: { slug: 'studio', address: 'https://www.example.com' },
     output: {

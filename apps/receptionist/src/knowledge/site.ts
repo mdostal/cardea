@@ -43,6 +43,8 @@ export interface SiteReadDeps {
   page(page: SitePage): Promise<void>;
   /** Told once what the home page shows of the company's look; its logo is fetched under the same rules. */
   look?(looks: FoundLook[]): Promise<void>;
+  /** Reads the first page only, and tells which pages of the site are worth reading next, best first. */
+  onePage?: { sitemap: boolean; next(links: URL[]): void };
 }
 
 /** The address a person typed: `example.com` and `http://example.com` mean the https site. */
@@ -235,7 +237,7 @@ export async function readSite(typed: string, deps: SiteReadDeps): Promise<SiteR
 
   const sitemaps = [...(await rulesOf(first.hostname)).sitemaps, '/sitemap.xml'];
   const sitemapsSeen = new Set<string>();
-  while (sitemaps.length > 0 && sitemapsSeen.size < SITEMAPS_MAX && now() < until) {
+  while (deps.onePage?.sitemap !== false && sitemaps.length > 0 && sitemapsSeen.size < SITEMAPS_MAX && now() < until) {
     let at: string;
     try {
       at = new URL(sitemaps.shift() as string, first).href;
@@ -256,6 +258,14 @@ export async function readSite(typed: string, deps: SiteReadDeps): Promise<SiteR
       if (nested) sitemaps.push(decodeEntities(address));
       else offer(decodeEntities(address), first);
     }
+  }
+
+  if (deps.onePage !== undefined) {
+    const best = [...waiting.values()].sort((a, b) => b.score - a.score);
+    const allowed: URL[] = [];
+    for (const { url } of best) if ((await rulesOf(url.hostname)).allows(url)) allowed.push(url);
+    deps.onePage.next(allowed);
+    return { end: 'done' };
   }
 
   while (pages < SITE_MAX_PAGES && waiting.size > 0) {

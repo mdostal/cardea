@@ -128,6 +128,14 @@ export function factsOfPage(text: string, format: PageFormat, url = ''): { facts
       }
     }
   }
+  // A short note in a person's own words has no headings to go by.
+  if (url === '' && found.length === 0) {
+    for (const line of lines.filter(({ kind, text: said }) => kind === 'text' && /\p{L}{2}.*\s\p{L}{2}/u.test(said))) {
+      if (/[$£€]\s?\d/.test(line.text)) add('prices', 'Prices', line.text, line);
+      else if (/\b(open|hours|weekdays)\b/i.test(line.text)) add('contact', 'Opening hours', line.text, line);
+      else add('company', 'What the company does', line.text, line);
+    }
+  }
   const ordered = FACT_GROUPS.flatMap((group) => found.filter((one) => one.group === group));
   return { facts: ordered, leftOut: all.filter((line) => !about(line)).length };
 }

@@ -640,26 +640,24 @@ interface SharePlan {
   now: ReadonlyMap<string, { title: string; body: string }>;
 }
 
-/** Everything an approval would do, checked before anything is changed. */
-async function planOf(
+type Guides = Parameters<typeof playbookWith>[1];
+
+/** The receptionists an approval is about, `owner` first, each checked before anything is changed. */
+export async function chosenReaders(
   ctx: ApprovalCheck,
-  { slug, list, others: chosenToo, answering }: Share,
-): Promise<SharePlan | 'changed'> {
-  const now = await entriesOf(ctx, slug);
-  const kept = keptList(await onList(ctx, slug, listFacts));
-  if (kept.id !== list || kept.facts.length === 0) return 'changed';
-  const guides = kept.facts.flatMap(({ use, body, sharedBody }) =>
-    use === 'say' ? [] : [{ use, body, before: sharedBody }],
-  );
-  const chosen = new Set<Slug>([slug, ...chosenToo]);
-  const all = await readersOf(ctx, slug);
-  const readers: SharePlan['readers'] = [];
-  for (const one of chosen) {
+  owner: Slug,
+  chosen: readonly Slug[],
+  answering: boolean,
+  guides: Guides = [],
+): Promise<{ reader: FactReader; playbook: string }[]> {
+  const all = await readersOf(ctx, owner);
+  const readers: { reader: FactReader; playbook: string }[] = [];
+  for (const one of new Set([owner, ...chosen])) {
     const reader = all.find((found) => found.slug === one);
     if (reader === undefined) {
       throw new RefusedOperationError(`${one} is not a receptionist that is ready here. Nothing was changed.`);
     }
-    const why = blocked(reader, slug);
+    const why = blocked(reader, owner);
     if (why !== undefined) {
       throw new RefusedOperationError(`${one} cannot use these facts. ${why} Nothing was changed.`);
     }
@@ -677,7 +675,26 @@ async function planOf(
     const can = await ctx.services.previewAnswerRules(ctx.home, { slug: reader.slug, change: {} });
     if (!can.ok) throw new RefusedOperationError(`${can.reason} Nothing was changed.`);
   }
-  return { facts: kept.facts, readers, now };
+  return readers;
+}
+
+/** What an approval changes about those receptionists, one line each. */
+export const readerLines = (readers: readonly { reader: FactReader }[], answering: boolean): string[] =>
+  readers.flatMap(({ reader }) => changesOf(reader, answering));
+
+/** Everything an approval would do, checked before anything is changed. */
+async function planOf(
+  ctx: ApprovalCheck,
+  { slug, list, others: chosenToo, answering }: Share,
+): Promise<SharePlan | 'changed'> {
+  const now = await entriesOf(ctx, slug);
+  const kept = keptList(await onList(ctx, slug, listFacts));
+  if (kept.id !== list || kept.facts.length === 0) return 'changed';
+  const guides = kept.facts.flatMap(({ use, body, sharedBody }) =>
+    use === 'say' ? [] : [{ use, body, before: sharedBody }],
+  );
+  const chosen = [slug, ...chosenToo];
+  return { facts: kept.facts, readers: await chosenReaders(ctx, slug, chosen, answering, guides), now };
 }
 
 const names = ({ slug, others }: Share): string => [...new Set<string>([slug, ...others])].join(', ');
@@ -698,7 +715,7 @@ async function shareLines(ctx: ApprovalCheck, input: Share): Promise<string[]> {
     }),
     ...(guides.length > 0 ? [`Rules for ${names(input)}, never read out:`] : []),
     ...guides.map((fact) => `${GUIDE_TITLES[fact.use as keyof typeof GUIDE_TITLES]}: "${fact.body}"`),
-    ...plan.readers.flatMap(({ reader }) => changesOf(reader, input.answering)),
+    ...readerLines(plan.readers, input.answering),
   ];
 }
 

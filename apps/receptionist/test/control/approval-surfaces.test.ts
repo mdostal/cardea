@@ -166,6 +166,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "public or level assigned, except dry runs",
         },
         {
+          "operation": "knowledge.publish",
+          "when": "always: callers may hear the facts",
+        },
+        {
           "operation": "knowledge.update",
           "when": "public=true",
         },
