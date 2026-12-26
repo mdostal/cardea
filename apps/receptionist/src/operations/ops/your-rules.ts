@@ -149,4 +149,7 @@ export const rulesLearnOperation: Operation<typeof learnInput, typeof learnOutpu
   },
 };
 
+/** The scripted callers `rules.try` plays, for the CLI's help text. */
+export { RULE_SCENARIOS };
+
 export const YOUR_RULES_OPERATIONS = [rulesTryOperation, rulesLearnOperation] as const;

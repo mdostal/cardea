@@ -9,8 +9,7 @@ import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runTryCommand } from '../../operations/interactive/try-it.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from '../../operations/ops/try.js';
-import { rulesTryOperation } from '../../operations/ops/your-rules.js';
-import { RULE_SCENARIOS } from '../../tryit/scenarios.js';
+import { RULE_SCENARIOS, rulesTryOperation } from '../../operations/ops/your-rules.js';
 import { formatError } from '../output.js';
 
 export function registerCommands(program: Command): void {

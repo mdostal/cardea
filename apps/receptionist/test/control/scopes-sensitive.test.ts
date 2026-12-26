@@ -17,6 +17,8 @@ import {
 } from '../../src/home/token.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { createOperationRegistry } from '../../src/operations/registry.js';
+import { settingsRulesShowOperation } from '../../src/operations/ops/rules.js';
+import { rulesLearnOperation } from '../../src/operations/ops/your-rules.js';
 import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
 import { bearer, captureLogger, RECEPTIONISTS, track } from '../http/support.js';
 
@@ -137,5 +139,58 @@ describe('R0.18 read_sensitive scope (B6b.25)', () => {
 
     const fullServer = createMcpServer(registry, { home, services }, { scope: 'full' });
     expect(fullServer.operations.map((o) => o.name)).toEqual(['example.status', 'example.transcript_read']);
+  });
+
+  // PANT-3530: the Your rules screen opens settings.rules.show and rules.learn to a paired browser. Every paired
+  // session holds read_sensitive (UI_SCOPES), but the never-say list and the learned rules stay behind the scope:
+  // a token without it is refused before the handler runs.
+  it('a token without read_sensitive cannot read the never-say list or learn rules', async () => {
+    const home = tempHome();
+    createOperatorToken(home);
+    const { token } = createTokenRecord(home, { name: 'rw', scopes: ['read', 'write'], receptionists: 'all' });
+    const registry = createOperationRegistry([
+      settingsRulesShowOperation as AnyOperation,
+      rulesLearnOperation as AnyOperation,
+    ]);
+    expect(operationsForScopes(registry, ['read', 'write'], 'api')).toEqual([]);
+
+    const listReceptionists = async () => RECEPTIONISTS;
+    const services = { receptionistStatus: listReceptionists } as unknown as OperationServices;
+    const control = Object.assign(
+      async (app: FastifyInstance) => {
+        registerGuards(app, { bindHost: '127.0.0.1', env: {} });
+        await app.register(createApiPlugin(registry, { home, services }));
+      },
+      { [Symbol.for('skip-override')]: true },
+    );
+    const app = track(
+      createOperatorServer({
+        version: 'test',
+        host: '127.0.0.1',
+        port: 0,
+        logger: captureLogger().log,
+        api: {
+          readToken: async () => readOperatorToken(home).reveal(),
+          resolveBearer: createTokenResolver(home),
+          listReceptionists,
+        },
+        control,
+      }),
+    );
+    await app.ready();
+    const slug = RECEPTIONISTS[0]?.slug;
+    for (const [name, payload] of [
+      ['settings.rules.show', { slug }],
+      ['rules.learn', { slug, text: 'Never say we are cheap.' }],
+    ] as const) {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/operations/${name}`,
+        headers: { ...bearer(token.reveal()), 'content-type': 'application/json' },
+        payload: JSON.stringify(payload),
+      });
+      expect(res.statusCode, name).toBe(403);
+      expect(res.json()).toEqual({ error: { code: 'forbidden', message: 'forbidden' } });
+    }
   });
 });
