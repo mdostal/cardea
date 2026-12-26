@@ -130,6 +130,20 @@ export interface PendingApprovalEntry {
   expires_at: string | number;
   operation?: string;
   receptionist_slug?: string | null;
+  /** Which helper asked (`token:<id>`, `mcp:<id>`, `ui`); null when it is not known (PANT-3542). */
+  asked_by?: string | null;
+}
+
+/** One entry of `approvals.ran_out` (PANT-3542): a request that ran out, kept 30 days to ask again. */
+export interface RanOutApprovalEntry {
+  id: string;
+  operation: string;
+  summary: string;
+  surface: string;
+  asked_by: string | null;
+  /** ISO 8601 times. */
+  ran_out_at: string;
+  kept_until: string;
 }
 
 /** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
@@ -1398,6 +1412,7 @@ export interface Operations {
     output: { slug: string; status: 'stored' | 'removed' };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'approvals.ran_out': { input: Record<string, never>; output: { approvals: RanOutApprovalEntry[] } };
   'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
