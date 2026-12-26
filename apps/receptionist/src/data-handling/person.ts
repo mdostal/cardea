@@ -365,6 +365,12 @@ export async function deletePerson(
     contacts,
     callIds,
   ]);
+  // The operator's own notes on the screen of a call with them (s24-own-notes); their meetings take the rest.
+  await tx.run(
+    `delete from screen_notes where meeting_id in (select meeting_id from calls where id in ${IN()})
+       or meeting_id in ${IN()}`,
+    [callIds, list(meetings)],
+  );
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
   await deleteMeetings(tx, meetings);
   // The person's contact review rows in meetings that stay, and the lines a later extraction would read.

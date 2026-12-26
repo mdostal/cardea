@@ -142,6 +142,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.companion.slack.status': 'run',
   // The call screen (s24-screen-shell): one read of a meeting's overview and private notes.
   'screen.show': 'run',
+  // The operator's own notes under Quick notes (s24-own-notes): add with Enter, edit, delete and pin.
+  'screen.note.add': 'run',
+  'screen.note.edit': 'run',
+  'screen.note.delete': 'run',
+  'screen.note.pin': 'run',
   'meetings.companion.slack.clear': 'run',
   // The operator's private replies in the live view (s18-operator-replies): its own words, so they run.
   'meetings.companion.reply': 'run',

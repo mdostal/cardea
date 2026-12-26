@@ -46,6 +46,20 @@ checks:
     date: null
     evidence: null
     claims: [call screen on a phone]
+  - id: live-screen-own-notes
+    title: Own notes on the call screen during a real meeting
+    criterion: >-
+      During a real meeting with two call screens open, a note typed on one shows on the other within a second of
+      Enter, pin, edit and delete follow, the call record shows the notes after the call, and an outside input
+      (knowledge, ask-about, transcript) carrying a note's words that nobody said is refused by the wall in the
+      running outside step. Not proven live: a note added from the CLI is kept, but open screens and a running
+      outside step learn of it only at the next screen.show and the next sit-in.
+    where: docs/operator-ui.md (Call screen)
+    tickets: [PANT-3509]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [own notes on the call screen]
   - id: live-screen-stop
     title: The call screen stops at once when a guest asks to stop recording in a real meeting
     criterion: >-

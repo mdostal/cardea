@@ -3,7 +3,13 @@
 // channels (`meeting.people`, `companion.note`). Nothing here is written to disk: a restart forgets it, and the
 // next roster change brings it back. One receptionist never reads another's (D10): the bus scope is the slug.
 import type { ConversationEventBus } from '../events/bus.js';
-import type { CompanionNoteEvent, MeetingPeopleEvent, UntrustedText } from '../events/types.js';
+import {
+  type CompanionNoteEvent,
+  type MeetingPeopleEvent,
+  type ScreenNoteChange,
+  type UntrustedText,
+  untrustedText,
+} from '../events/types.js';
 import { createScreenGate, type ScreenGate, type ScreenListening } from './gate.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
@@ -31,11 +37,25 @@ export interface ScreenMeeting {
   notes: ScreenNote[];
 }
 
+/** One change to an operator's own note, as every open screen is told of it (s24-own-notes). */
+export interface OwnNoteChange {
+  noteId: string;
+  change: ScreenNoteChange;
+  pinned: boolean;
+  /** The note's text after the change; empty for a deleted note. */
+  text: string;
+}
+
 /** One receptionist's view: undefined for a meeting this process has seen nothing of. */
 export interface ScreenAccess {
   meeting(meetingId: string): ScreenMeeting | undefined;
   /** Whether the screen's steps may run in the meeting, and why not (s24-listening-gate). */
   listening(meetingId: string): ScreenListening;
+  /**
+   * Tells every open screen of `meetingId` about an own note. A meeting's outside step hears of it on the same
+   * channel and registers the text with the wall it checks against (`notes-wall.ts`, S24.21).
+   */
+  ownNote(meetingId: string, change: OwnNoteChange): void;
 }
 
 export interface ScreenRoom {
@@ -112,6 +132,16 @@ export function createScreenRoom(
       return {
         meeting: (meetingId) => kept.get(slug)?.get(meetingId),
         listening: (meetingId) => gate.listening(slug, meetingId),
+        ownNote(meetingId, change) {
+          bus.publishScreen({
+            scopeId: slug,
+            meetingId,
+            type: 'screen.note',
+            audience: 'operator_only',
+            data: { noteId: change.noteId, change: change.change, pinned: change.pinned },
+            untrusted: { text: untrustedText(change.text, 'operator') },
+          });
+        },
       };
     },
     gate,

@@ -188,6 +188,15 @@ export async function sweep(
       await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from conversation_vectors where call_id in (select value from json_each(?))', [ids]);
       await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
+      if (periods.transcripts_days !== null) {
+        // The operator's own notes on the call screen (s24-own-notes) follow the transcript: those of a swept
+        // call's meeting, and any older than the period, also of a meeting no call was saved for.
+        await tx.run(
+          `delete from screen_notes where created_at < ?
+             or meeting_id in (select meeting_id from calls where id in (select value from json_each(?)))`,
+          [before(now, periods.transcripts_days), ids],
+        );
+      }
       if (transcripts.length > 0) {
         await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [
           ids,

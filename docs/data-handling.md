@@ -31,7 +31,7 @@ cardea contacts forget <slug> --contact <id>     # the id that calls show and me
 
 The command shows how much it found, then asks. It cannot be undone and `--yes` does not apply. Over the operator API and MCP it only creates a pending approval, which a person applies with `cardea approve <id>` after seeing the same counts.
 
-It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
+It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events and the operator's own call-screen notes of those calls, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
 - **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
 - **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.
@@ -68,7 +68,7 @@ A period is 1 to 3650 days. Setting one asks for confirmation, because it delete
 
 | Setting | What is deleted | What stays |
 | --- | --- | --- |
-| `transcripts_days` | transcript, events, summary and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
+| `transcripts_days` | transcript, events, summary and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations, and the operator's own call-screen notes of those calls' meetings (and any older than the period) | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
 | `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
 | `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does | every contact you gave another relation, and every contact with no relation stored |
 
