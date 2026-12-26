@@ -95,6 +95,10 @@ Making an entry public widens what callers hear, so it is approval-required (D41
 
 Narrowing is confirmed, not approval-required: `knowledge update --private`, `knowledge remove` and `knowledge import --prune` ask for a confirmation (`--yes` on the CLI, `confirm` over the API). A removed or private entry stops being heard at once.
 
+### Switching on answering with the entry
+
+`--answering` on `knowledge add` switches on answering for the receptionist in the same approval, as `knowledge approve --answering` does (PANT-3524): answer rules (the ones already set, or by default public `faq`, `offer` and `info` entries), the level `responding`, and `may_respond`. It needs `--public` and no `--level`. A receptionist whose type cannot answer (`incoming-calls`) is refused in plain words when the change is approved, and nothing is stored; change the type first (`cardea settings set <slug> type full`). The Talk page will use it to ask what the company does before the first call.
+
 ## Drafting entries from your own page
 
 A receptionist with no public entries answers every question about the company with "I do not know". `knowledge draft` reads a page or a file you name and proposes the entries, so that you check a list instead of writing one:
@@ -117,7 +121,7 @@ Only a public `https` page is read: no address with a password or port, no IP ad
 
 | CLI | What it does |
 | --- | --- |
-| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public] [--level <id>] [--contact-id <id>]` | Adds one entry |
+| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public [--answering]] [--level <id>] [--contact-id <id>]` | Adds one entry; `--answering` also switches on answering from public entries |
 | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | Changes one entry |
 | `cardea knowledge list <slug> [--kind <kind>] [--tag <tag>] [--public]` | Lists entries |
 | `cardea knowledge show <slug> <id>` | Shows one entry |

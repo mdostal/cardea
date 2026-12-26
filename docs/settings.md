@@ -18,6 +18,10 @@ Install-wide, not per receptionist: `approvals.wait_minutes`, set with `cardea s
 
 Install-wide, not per receptionist: `share.improve_for_others`, set with `cardea share set on|off` ([improve-for-others.md](improve-for-others.md)). Off on a new install. Switching it on is protected (a person at a terminal, or one click in a signed-in browser); switching it off is not, and deletes every share not approved.
 
+## Sign-up links
+
+Install-wide, not per receptionist: `sign_up.referrals` (`on` or `off`) and `sign_up.links` (the install's own sign-up page per provider), set with `cardea settings install set` ([sign-up-links.md](sign-up-links.md)).
+
 ## Cover for me
 
 What a meeting does when you are late to it: take notes until you come, or cover for you (s19, [meetings.md](meetings.md#cover-for-me)). One meeting can follow these, take notes only, or set its own N with `meetings.cover`; it can never ask for cover its role does not allow.
