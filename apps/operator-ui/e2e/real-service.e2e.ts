@@ -556,13 +556,11 @@ it('PANT-3520 reviews eight pages before callers can hear the price', async () =
     await page.getByLabel('Company text').fill('Open weekdays.');
     await page.getByRole('button', { name: 'Read text' }).click();
     await page.getByRole('heading', { name: 'Hours and contact' }).waitFor();
-    await page
-      .getByLabel('Text file')
-      .setInputFiles({
-        name: 'contact.md',
-        mimeType: 'text/markdown',
-        buffer: Buffer.from('# Contact\n\nVisit the studio.'),
-      });
+    await page.getByLabel('Text file').setInputFiles({
+      name: 'contact.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('# Contact\n\nVisit the studio.'),
+    });
     await page.getByText('contact.md').last().waitFor();
     await page.getByRole('button', { name: 'Add an entry' }).click();
     expect(await page.locator('fieldset').count()).toBe(3);
