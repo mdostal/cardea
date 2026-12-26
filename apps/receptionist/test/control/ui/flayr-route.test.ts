@@ -124,15 +124,13 @@ it('PANT-3536: a 404 from the link address tells the person to paste a read key'
   expect(res.json().error.message).toBe('Flayr cannot start links yet. Paste a read key instead.');
 });
 
-const keyPoster =
-  (app: FastifyInstance) =>
-  (bearer: string, payload: unknown) =>
-    app.inject({
-      method: 'POST',
-      url: '/api/v1/ui/key',
-      headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
-      payload: payload as object,
-    });
+const keyPoster = (app: FastifyInstance) => (bearer: string, payload: unknown) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/v1/ui/key',
+    headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
+    payload: payload as object,
+  });
 
 const whoami = '/api/v2/whoami';
 

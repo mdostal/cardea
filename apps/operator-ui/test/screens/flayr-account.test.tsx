@@ -74,7 +74,7 @@ it('unlinking from the browser waits for approval', async () => {
 function keyed(person: Partial<PersonClient>, characters = [{ id: 'one', name: 'Example One' }]) {
   const { client, calls } = createFakeClient({
     ...handlers(false),
-    'character.flayr.list': () => ({ characters }),
+    'character.flayr.list': () => ({ characters, next: '' }),
   });
   renderApp({ path: '/characters', services: fakeServices({ client, person }) });
   return calls;

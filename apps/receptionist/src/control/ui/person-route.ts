@@ -40,10 +40,10 @@ import {
   GmailSettings,
 } from '../../adapters/channel/gmail/settings.js';
 import { FLAYR, FLAYR_KEY } from '../../adapters/character/flayr.js';
-import { connectFlayrKey, FlayrKeyError } from '../../character/flayr-key.js';
 import { SPEECH_SERVER_KEY_SECRET, speechKeyOf } from '../../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../../adapters/voice-runtime/livekit/runtime.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
+import { connectFlayrKey, FlayrKeyError } from '../../character/flayr-key.js';
 import {
   type FlayrLinkClock,
   type FlayrLinkEnd,

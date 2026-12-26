@@ -231,8 +231,7 @@ export function FlayrAccount() {
               {wide ? (
                 <div className="stack" role="alert">
                   <p>
-                    Flayr says this key can do more than read ({wide.join(', ')}). Cardea only reads characters with
-                    it.
+                    Flayr says this key can do more than read ({wide.join(', ')}). Cardea only reads characters with it.
                   </p>
                   <Button disabled={busy} onClick={() => void giveKey(true)}>
                     Use this key anyway
