@@ -545,6 +545,10 @@ function hostingText(
   ].join('\n');
 }
 
+/** The rules' line that asks the model to find out a partner's direction first (PANT-3530, screening/partner-turn.ts). */
+export const PARTNER_DIRECTION_LINE =
+  'Partner direction: before you say any referral terms, ask whether the other party wants to bring work to us or wants work from us. Then say only the terms of that one direction, never both.';
+
 const percentText = (range: PercentRange): string =>
   range.min === range.max ? `${range.min} percent` : `${range.min} to ${range.max} percent`;
 
@@ -643,6 +647,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
       ? ['Private notes (facts you may use, in your own words):', ...list(desk.knowledgeDrafts)]
       : []),
     ...(desk?.referral === undefined ? [] : referralTermsText(desk.referral)),
+    ...(desk?.referral !== undefined && config.houseRules?.partnerDirection === true ? [PARTNER_DIRECTION_LINE] : []),
     ...(desk?.audience === undefined ? [] : [audienceText(desk.audience)]),
     ...(desk?.playbook === undefined
       ? []

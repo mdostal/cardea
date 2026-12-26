@@ -42,6 +42,14 @@ export {
   sanitiseFacts,
 } from './gate.js';
 export {
+  PARTNER_DIRECTION_QUESTION,
+  PARTNER_DIRECTIONS,
+  type PartnerDirection,
+  type PartnerTurnState,
+  partnerReply,
+  partnerTurn,
+} from './partner-turn.js';
+export {
   createPitchController,
   extraNumbersInPitchReply,
   formatChanceSummary,
@@ -77,6 +85,7 @@ export {
   mannerText,
   ONE_PAGER_LINE,
   OPERATOR_BLOCK_START,
+  PARTNER_DIRECTION_LINE,
   RULES_VERSION,
   referralTermsText,
   SELLERS_RULES_SUFFIX,

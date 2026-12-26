@@ -8,8 +8,8 @@ These rules are on from the start, with nothing stored:
 
 - **Nothing is accepted on a call.** This is a hard rule in code, not a setting. A reply that agrees to an offer, a price, a trial or terms is replaced by a decline, and the call goes on (catalogue case 116).
 - **Prices come only from the knowledge** (`house_rules.prices_from_knowledge`, default on). A figure said as a price, a fee, a rate or a percentage must appear in the receptionist's rules, the operator text it may repeat (such as `sellers.standing_offer`) or the public knowledge of that turn. Any other price is refused in code (catalogue case 117). What still gets through: a price spelled out in words, and a bare figure with no currency.
-- **A seller is asked for a one-page summary** (`house_rules.ask_one_pager`, default on).
-- **A partner is asked which way the work goes** (`house_rules.partner_direction`, default on).
+- **A seller is asked for a one-page summary** (`house_rules.ask_one_pager`, default on). The first decline asks for the seller's name and email address instead of a plain message (`PITCH_ONE_PAGER_LINE`), and the rules tell the model to put the address in the taken message's note as `Email: <address>`.
+- **A partner is asked which way the work goes** (`house_rules.partner_direction`, default on): do they bring work to us, or want work from us. Code around the turn model enforces this (`screening/partner-turn.ts`) on every channel the channel host runs. The model names the direction in the same turn, and the first direction it names holds for the rest of the conversation. While nobody knows the direction, a reply that names a referral percentage is replaced with the question. Once the direction is known, a figure from the other direction is replaced with this direction's terms. The two are never mixed.
 - **The one-pager email waits for a yes** (`house_rules.one_pager_auto_send`, default off).
 
 ## Settings

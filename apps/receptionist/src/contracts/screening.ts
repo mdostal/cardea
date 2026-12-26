@@ -163,7 +163,11 @@ export interface ScreeningConfig {
   greeting: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
   sellers?: SellersConfig;
-  /** The operator's own rules for calls (PANT-3530); absent means every default. */
+  /**
+   * The operator's own rules for calls (PANT-3530). The runtime always fills it in from settings, where every rule
+   * is on by default. Absent (a config built without settings): prices only from the knowledge stays on, and the
+   * rules that change what is said in a turn are off, so such a config behaves as before.
+   */
   houseRules?: HouseRules;
   /** The receptionist's own `chattiness` setting; absent uses the character's, else `normal`. */
   chattiness?: Chattiness;

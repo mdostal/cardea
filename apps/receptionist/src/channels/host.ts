@@ -61,6 +61,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -448,8 +449,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const earlyAnswer = deps.realtime === undefined && (await deps.earlyAnswer?.().catch(() => false)) === true;
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
-      const llm =
+      const withSellers =
         config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
+      // A partner is asked which way the work goes, and the two directions' terms are never mixed (PANT-3530).
+      const referral = config.desk?.referral;
+      const llm =
+        referral === undefined || config.houseRules?.partnerDirection !== true
+          ? withSellers
+          : partnerTurn(withSellers, referral, {});
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
