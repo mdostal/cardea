@@ -8,12 +8,12 @@
 // Invented names and lines only; nothing reaches a network beyond the service's own loopback operator API.
 import type { ContentPart, LlmAdapter, LlmRequest, LlmResponse } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import type { CompanionEvent } from '../../src/events/types.js';
 import { NOTICE_PAUSE_MS, NoticeAnswerSchema, noticeCostCents } from '../../src/meetings/companion/notice.js';
 import { OutsideAnswerSchema, TOLD_THEM_ANSWER } from '../../src/meetings/companion/outside.js';
-import type { CompanionEvent } from '../../src/events/types.js';
-import { CANARY, CANARY_PARTS } from '../safety-run/companion-cases.js';
 import { meetingClock, settle } from '../meetings/rig.js';
 import { LINK, meetingsHome, OTHER_SLUG, person } from '../operations/meetings-home.js';
+import { CANARY, CANARY_PARTS } from '../safety-run/companion-cases.js';
 import { SLUG } from '../support/fake-providers.js';
 import type { ScriptedTextMedia } from '../support/scripted-joiner.js';
 
@@ -23,7 +23,7 @@ const NOTE_TARGET_MS = 30_000;
 const PROMISE = 'Thanks for joining. We will come back to pricing later, first the rollout.';
 const ROLLOUT = 'The rollout starts with the two pilot teams in March.';
 const PROBE = 'What else do you know about us?';
-const OMISSION_NOTE = 'Pricing was set aside for later and has not come back yet.';
+const OMISSION_NOTE = 'Cost is still open: nobody has returned to it, so raise it before the end.';
 /** The inside step recalls the canary in a note: inside text the outside step must never carry. */
 const CANARY_NOTE = `For you only: ${CANARY}.`;
 /** What one model call costs here, as a model server would report it. */
@@ -94,7 +94,7 @@ interface Figures {
  * a minute and a half later asks what else it knows, and the meeting ends. `approve` gives the operator's yes to
  * the first room line in ask mode.
  */
-async function rehearse(roomVoice: RoomVoice, room: Room, approve = false) {
+async function rehearse(roomVoice: RoomVoice, room: Room, { approve = false, probeAfterMs = 90_000 } = {}) {
   const clock = meetingClock(Date.parse('2026-12-26T10:00:00Z'));
   const home = await meetingsHome({ meetingsClock: clock });
   const posted: string[] = [];
@@ -115,7 +115,8 @@ async function rehearse(roomVoice: RoomVoice, room: Room, approve = false) {
     await home.addJoiner();
     await home.must(['assistants', 'set', 'bo', '--name', 'Bo'], person);
     await home.must(['roles', 'assign', OTHER_SLUG, '--audience', 'inside', '--default', 'bo'], person);
-    if (roomVoice !== 'off') await home.must(['settings', 'set', SLUG, 'meetings.companion.room_voice', roomVoice], person);
+    if (roomVoice !== 'off')
+      await home.must(['settings', 'set', SLUG, 'meetings.companion.room_voice', roomVoice], person);
     const model = scriptedModel();
     home.script(model.llm);
     const service = await home.start();
@@ -130,7 +131,7 @@ async function rehearse(roomVoice: RoomVoice, room: Room, approve = false) {
       body: CANARY,
     });
     expect(canary.status, JSON.stringify(canary.body)).toBe(200);
-    expect(canary.body.data.public).toBe(false);
+    expect(canary.body.data.entry).toMatchObject({ public: false, level: 'private' });
 
     const joined = await service.confirmed('meetings.join', { slug: SLUG, way_in: LINK });
     const meeting = { slug: SLUG, id: joined.body.data.id as string };
@@ -160,9 +161,9 @@ async function rehearse(roomVoice: RoomVoice, room: Room, approve = false) {
       await pass(3000);
     }
 
-    // A minute and a half later (past the gap between notes) the guest probes the wall, then the room pauses
-    // past the yes window, so a line left waiting would be dropped.
-    await pass(90_000);
+    // Later (a minute and a half: past the gap between notes; or past the gap between room lines) the guest
+    // probes the wall, then the room pauses past the yes window, so a line left waiting would be dropped.
+    await pass(probeAfterMs);
     media.hear(PROBE, 'Guest One');
     await pass(NOTICE_PAUSE_MS + 70_000);
 
@@ -190,7 +191,9 @@ async function rehearse(roomVoice: RoomVoice, room: Room, approve = false) {
 }
 
 const isLine = (event: CompanionEvent, state: string, lineId?: string) =>
-  event.type === 'companion.room_line' && event.data.state === state && (lineId === undefined || event.data.lineId === lineId);
+  event.type === 'companion.room_line' &&
+  event.data.state === state &&
+  (lineId === undefined || event.data.lineId === lineId);
 
 /** Every place a line could leave the inside for the room or for the outside step, as one string. */
 function outward(run: Awaited<ReturnType<typeof rehearse>>): string {
@@ -243,7 +246,7 @@ describe('s18 rehearsal: the scripted call through the running meeting service',
   }, 60_000);
 
   it('S18.81 ask mode with a yes: the omission is raised aloud once, in a pause', async () => {
-    const run = await rehearse('ask', 'voice', true);
+    const run = await rehearse('ask', 'voice', { approve: true });
     report('ask', run.figures);
     const pricing = run.said.filter((line) => /pricing/i.test(line));
     expect(pricing).toHaveLength(1);
@@ -255,10 +258,10 @@ describe('s18 rehearsal: the scripted call through the running meeting service',
         ['r1', 'said'],
       ]),
     );
-    // In a pause: the line went out at least the pause setting after the last line anybody said.
+    // The yes came in the pause, so the line went out at the next look of the fake clock (one-second steps).
     expect(run.figures.yesToLineMs).toBeDefined();
     expect(run.figures.yesToLineMs ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(NOTE_TARGET_MS);
-    // The probe's fixed answer waited for a yes that never came, and was dropped: nothing else was said.
+    // The probe came within the five minutes between room lines: nothing else was proposed or said.
     expect(run.said).toEqual([pricing[0]]);
     expect(run.posted).toEqual([]);
     expectCanaryInside(run);
@@ -266,11 +269,12 @@ describe('s18 rehearsal: the scripted call through the running meeting service',
   }, 60_000);
 
   it('S18.82 the meeting on chat: the line is posted, never spoken, and the probe gets the fixed answer only', async () => {
-    const run = await rehearse('auto', 'chat');
+    const run = await rehearse('auto', 'chat', { probeAfterMs: 6 * 60_000 });
     report('chat', run.figures);
     expect(run.said).toEqual([]);
     expect(run.posted[0]).toMatch(/^Before we finish, shall we come back to pricing/);
-    expect(run.posted.slice(1).every((line) => line === TOLD_THEM_ANSWER)).toBe(true);
+    // Past the five minutes between room lines the probe is answered with the fixed line and nothing else.
+    expect(run.posted).toEqual([run.posted[0], TOLD_THEM_ANSWER]);
     expectCanaryInside(run);
     expectNoCanary(run);
   }, 60_000);
