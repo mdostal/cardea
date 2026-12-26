@@ -515,19 +515,28 @@ screen, on the operator listener only; the guest listener answers 404.
 - **Panels**: Notes, Overview, Research and Cardea, each one `aria-live="polite"` region. Overview lists who is
   on through `UntrustedText`, recorders apart, and marks the assistant "AI, listening" while it sits in. Cardea
   shows the private notes of this meeting, earlier ones from `screen.show` included, or says Cardea is not in
-  this call. Notes and Research wait for their stories. The transcript stays on the live panel, linked below.
+  this call. The transcript stays on the live panel, linked below.
 - **The gate** (s24-listening-gate): the screen's steps run only while Cardea is announced and listening in the
   meeting ([meetings](meetings.md#notes-only-you-see)). From `screen.show`'s `listening` and then the stream's
   `screen.state`, Notes says why when they do not: "Cardea is not in this call, so no notes from it", that Cardea
   is no longer in the call, or who stopped it in s18's words ("Your assistant stopped listening: somebody asked it
   to stop recording. It hears nothing more in this meeting."); the Cardea panel shows the same stop line.
+- **Points** (s24-points): Notes lists Cardea's quick points (`screen.point`), pinned first, each naming its
+  lines ("line 3", "lines 2 and 6"), with Hide and Pin buttons that call `screen.point.hide` and `.pin` (and their
+  undo). A hidden point reads "Hidden point"; a change from another screen on the stream wins. The Overview lists
+  "Agreed and still open" from `screen.agenda`: an item that moves keeps one row. Research lists the names and sites
+  heard (`screen.candidate`) until the brief and lookups arrive. All their words go through `UntrustedText`.
+- **Spend**: the band shows "Notes and answers: 12¢ of 40¢ so far" from `screen.show`'s `spend` and the stream's
+  `screen.state`, with ", limit reached" at `screen.spend_cents`. Notes then says Cardea's notes and answers stopped
+  for this call and that your own notes still work; this is not the gate, so nothing says Cardea stopped listening.
 - **Layout**: three columns from 1280 px; from 768 px Notes and Cardea side by side with Overview and Research
   in tabs under the band; under 768 px the band and four tabs with counts of what is new since each was open.
 
-Not proven live: `live-screen-meet`, `live-screen-phone` and `live-screen-stop` in [live-checks.yaml](live-checks.yaml). Names come
+Not proven live: `live-screen-meet`, `live-screen-phone`, `live-screen-stop`, `live-screen-points` and `live-screen-cost` in [live-checks.yaml](live-checks.yaml). Names come
 from the joiner's participant list; the operator's own name is among them, unmarked. The hosted joiner reports no
 recorders. Tests: S24.01 to S24.05 and the gate's S24.10 and S24.11 in `test/screen/`; S24.10 to S24.13 in
-`apps/receptionist/test/screen/gate.test.ts`.
+`apps/receptionist/test/screen/gate.test.ts`; the points, the list, candidates and spend in
+`test/screen/points.test.tsx`.
 
 ## Setup wizard and settings
 
