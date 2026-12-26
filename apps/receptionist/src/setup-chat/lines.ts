@@ -11,6 +11,9 @@ export const GUESSED_LINE =
   'I filled in the open parts with my own guesses, marked as guesses. Look them over, change anything you like, and choose Create when it is right.';
 export const NO_ANSWER_LINE = 'I do not know that one, sorry. The guide in the docs may say more.';
 export const NOTED = 'Noted.';
+/** A message that changed nothing in the plan says so, and where its words can go (PANT-3516). */
+export const NOTHING_CHANGED_LINE =
+  'Nothing in the plan changed from that. To keep it, write it in "In your words" under a role in Your plan, beside the chat.';
 
 /** First words of a new chat; `question` is the first open one. */
 export const greeting = (question: string): string =>
