@@ -75,6 +75,7 @@ const EXPECTED_EXCLUSIONS = [
   'screen.note.edit',
   'screen.note.delete',
   'screen.note.pin',
+  'screen.lookup',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);

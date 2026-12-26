@@ -1912,6 +1912,20 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', note: 'note_1' },
     output: { id: 'note_1', deleted: true, live: false },
   },
+  'screen.lookup': {
+    input: { slug: 'studio', id: 'meeting-1', host: 'acme.example' },
+    output: {
+      lookup: {
+        id: 'l1-1',
+        state: 'refused',
+        reason: 'not_in_call',
+        candidate: null,
+        host: 'acme.example',
+        description: null,
+        at: '2026-12-24T10:00:00.000Z',
+      },
+    },
+  },
   'update.migrate': { input: {}, output: { migrated: [], failed: [] } },
   'update.auto': { input: {}, output: { mode: 'off', lines: [] } },
 };
