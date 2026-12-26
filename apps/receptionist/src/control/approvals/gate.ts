@@ -4,7 +4,7 @@
 import type { Secret } from '@cardea/conversation';
 import { RefusedOperationError } from '../../operations/registry.js';
 import type { AnyOperation, ApprovalCheck, OperationVia } from '../../operations/types.js';
-import type { ApprovalsPort, ApprovalTarget } from './port.js';
+import type { ApprovalsPort, ApprovalTarget, PendingApproval } from './port.js';
 
 export interface PendingApprovalPayload {
   data: {
@@ -67,6 +67,43 @@ export async function readApprovalTarget(
   } catch {
     return undefined;
   }
+}
+
+/** A value a request would change that was changed since it was asked (PANT-3542): both values, as text. */
+export interface TargetChange {
+  name: string;
+  /** What it held when the request was made; null when it was not set. */
+  then: string | null;
+  /** What it holds now; null when it is not set. */
+  now: string | null;
+}
+
+/**
+ * The value `approval` would change, when it was changed since the request was made. A person sees both values
+ * before approving, and nothing is applied without that (PANT-3542). Undefined when it was not changed, or when
+ * the operation cannot say.
+ */
+export async function targetChangedSince(
+  op: AnyOperation | undefined,
+  approval: PendingApproval,
+  check: ApprovalCheck,
+): Promise<TargetChange | undefined> {
+  if (op === undefined || approval.target == null) return undefined;
+  let input: unknown;
+  try {
+    input = JSON.parse(approval.inputJson);
+  } catch {
+    return undefined;
+  }
+  const current = await readApprovalTarget(op, input, check);
+  if (current === undefined || current.value === approval.target.value) return undefined;
+  return { name: approval.target.name, then: approval.target.value, now: current.value };
+}
+
+/** Both values of a changed target in plain words, for the terminal and the browser. */
+export function describeTargetChange(change: TargetChange): string {
+  const shown = (value: string | null) => (value === null ? 'not set' : JSON.stringify(value));
+  return `${change.name} was changed since this was asked: it was ${shown(change.then)} then and is ${shown(change.now)} now.`;
 }
 
 function receptionistSlugOf(input: unknown, field = 'slug'): string | null {

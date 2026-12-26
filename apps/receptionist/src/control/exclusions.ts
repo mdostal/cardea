@@ -103,6 +103,17 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person (D41, D110).',
   },
+  // PANT-3542: asking again for a change whose request ran out is a person's decision, like approving it.
+  {
+    name: 'ask-again',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      'A person asks again for a change that ran out, at an interactive TTY or in a signed-in browser session (the approval route, D110); a client with an API token never does (D41).',
+    why_not_mcp:
+      'A helper can never ask again for its own change or make its request last longer; only a person can (D41).',
+  },
   // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
   // input takes it, so nothing over the network can raise a caller from a claim to vouched.
   {
