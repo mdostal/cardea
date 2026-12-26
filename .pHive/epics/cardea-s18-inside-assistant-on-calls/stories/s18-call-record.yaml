@@ -1,7 +1,7 @@
 id: s18-call-record
 epic: cardea-s18-inside-assistant-on-calls
 title: 'Notes and what became of them are on the call record'
-status: pending
+status: done  # PANT-3354, proposed D128, stand-ins only. Live check companion-call-record remains open.
 complexity: medium
 methodology: bdd
 depends_on:
