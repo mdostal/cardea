@@ -266,7 +266,16 @@ The operator listener serves the built app under `/ui/` (any path below it falls
 nosniff` and `Referrer-Policy: no-referrer`. When `apps/operator-ui/dist` is missing, `/ui/` is a plain
 page naming `npm run build --workspace @cardea/operator-ui`. The public listener never serves it.
 
-- **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
+- **On this computer (PANT-3561, D133).** A page opened at `127.0.0.1` or `localhost` asks to be let in and
+  is, with no code. The server decides (`apps/receptionist/src/control/ui/this-computer.ts`): the page is
+  its own, the connection and the Host are loopback, no proxy or tunnel header is there and, on Linux, the
+  browser runs as the same account as Cardea. Otherwise the code screen shows. After "Sign out" the page
+  waits for a press on "Open Cardea". `CARDEA_UI_SIGN_IN=code` in the service's environment asks for a code
+  here too; set it when several people use the computer, and on macOS and Windows also when a proxy of your
+  own runs under your account and rewrites the Host header, because the account check does not help there.
+  A program running as you on the same computer can open the page as well, as it already could run
+  `cardea ui pair`.
+- **Signing in from another device.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
   `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
   limits the receptionists; `--name <label>` names the device); it prints the address and an
   eight-character code once. When an operator address is set (see "A phone on the network" below),

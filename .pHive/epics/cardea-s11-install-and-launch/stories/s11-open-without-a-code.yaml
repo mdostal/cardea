@@ -1,0 +1,16 @@
+id: s11-open-without-a-code
+epic: cardea-s11-install-and-launch
+title: "Opening Cardea on the computer it runs on needs no code"
+status: done
+ticket: PANT-3561
+proof:
+- apps/receptionist/test/control/ui/this-computer.test.ts
+- apps/operator-ui/test/screens/sign-in.test.tsx
+- apps/operator-ui/e2e/open-here.e2e.ts
+description: |
+  A person who installed Cardea and opened its page met a screen asking for a code from a terminal. On the computer
+  Cardea runs on the page now opens signed in. Another device still signs in with the one-time code (D133).
+acceptance_criteria:
+- "A browser on the same computer and account opens the page signed in (open-here.e2e.ts)."
+- "Another address, another account, a proxied request, another site's page and CARDEA_UI_SIGN_IN=code get no session without a code (this-computer.test.ts)."
+- "After signing out the page stays signed out until a press (sign-in.test.tsx)."

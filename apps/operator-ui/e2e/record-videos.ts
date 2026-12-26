@@ -164,7 +164,7 @@ async function recordBrowser(browser: Browser, cli: string[], out: string): Prom
   const home = mkdtempSync(join(tmpdir(), 'cardea-home-'));
   const child = inTerminal([...cli, 'setup', 'browser', '--home', home], home, await freePort());
   try {
-    const { url, code } = await new Promise<{ url: string; code: string }>((done, failed) => {
+    const { url } = await new Promise<{ url: string; code: string }>((done, failed) => {
       let text = '';
       // Its input stays open when the command stops, so its end is read from what it printed, or from the clock.
       const late = setTimeout(() => failed(new Error(`cardea setup browser gave no code: ${text}`)), 120_000);
@@ -186,9 +186,6 @@ async function recordBrowser(browser: Browser, cli: string[], out: string): Prom
     return await recordPage(browser, out, 'setup-browser', async (page) => {
       await page.goto(url);
       await page.waitForTimeout(800);
-      await page.getByLabel('Pairing code').pressSequentially(code, { delay: 60 });
-      await page.waitForTimeout(400);
-      await page.getByRole('button', { name: 'Sign in' }).click();
       await page.getByRole('link', { name: 'Step by step' }).click();
       await walkSetup(page, { pauseMs: 700, onStep: (title) => console.log(`videos: ${title}`) });
       const keyFile = process.env.CARDEA_VIDEO_KEY_FILE?.trim();

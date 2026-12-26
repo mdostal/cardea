@@ -85,7 +85,7 @@ async function printPairing(home: HomePath, operatorUrl: string, io: SetupBrowse
   const { url, everyAddress } = wizardAddress(operatorUrl);
   const code = createPairing(home, { receptionists, name: null });
   io.write(
-    `\nOpen ${url} and sign in with this code:\n\n    ${formatCode(code)}\n\n` +
+    `\nOpen ${url}\n\nOn this computer the page opens signed in. If it asks for a code, or from another device, use this one:\n\n    ${formatCode(code)}\n\n` +
       `It works once, within ${PAIRING_TTL_MS / 60_000} minutes. If it runs out, run \`cardea ui pair\` in another terminal window for a new one.\n` +
       (everyAddress
         ? "The operator listener answers on every address: from another device, use this machine's network address instead of 127.0.0.1.\n"

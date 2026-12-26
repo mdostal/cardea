@@ -17,6 +17,7 @@ import { registerPhoneRoute } from './phone-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
+import { isThisComputer } from './this-computer.js';
 import { registerVoiceRoute, VOICE_ROUTE, type VoiceRouteDeps } from './voice-route.js';
 
 /** The UI's routes that take no bearer token, each with the reason. */
@@ -28,7 +29,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
   {
     url: SESSION_ROUTE,
     reason:
-      'the pairing exchange: a one-time code from `cardea ui pair` is the credential; same origin, JSON and rate limited',
+      'the pairing exchange: a one-time code from `cardea ui pair` is the credential, or a loopback connection from the account Cardea runs as (PANT-3561); same origin, JSON and rate limited',
   },
   {
     url: VOICE_ROUTE,
@@ -119,6 +120,9 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         home: opts.home,
         policy,
         audit: opts.audit,
+        thisComputer: (request) => isThisComputer(request, opts.env),
+        receptionists: async () =>
+          (await opts.person.services.listReceptionists(opts.home)).map((one) => String(one.slug)),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
       });
     },

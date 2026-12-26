@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { type BaseLocationHook, Route, Router, Switch } from 'wouter';
 import type { BrowserSession, SignedIn } from '../api/session';
 import { CallScreenRoute, SCREEN_ROUTE } from '../screen/route';
@@ -20,6 +20,8 @@ export interface AppProps {
   base?: string;
   /** The fetch the sign-in screen posts the pairing code with; tests pass a fake. */
   fetch?: typeof fetch;
+  /** The page is open on the computer itself, so it asks to be let in without a code (PANT-3561). */
+  thisComputer?: boolean;
   /** Whether the install answers; with it, the offline screen covers the app while it does not. */
   reachability?: Reachability;
   /** The install's address for the offline screen; defaults to the page's own host. */
@@ -27,11 +29,15 @@ export interface AppProps {
 }
 
 /** Signed out (no token, or a 401 cleared it): the sign-in screen. Signed in: the shell. */
-export function App({ services, location, base, fetch, reachability, host }: AppProps) {
+export function App({ services, location, base, fetch, thisComputer, reachability, host }: AppProps) {
   const [slug, setSlug] = useState<string | null>(null);
   const selection = useMemo<Selection>(() => ({ slug, select: setSlug }), [slug]);
   const { session } = services;
   const token = useSyncExternalStore(session.subscribe, session.token, session.token);
+
+  // Once in, a later sign-out stays signed out until the person presses the button.
+  const wasIn = useRef(false);
+  if (token !== null) wasIn.current = true;
 
   const offline = reachability ? <OfflineGate reachability={reachability} host={host ?? window.location.host} /> : null;
 
@@ -43,7 +49,11 @@ export function App({ services, location, base, fetch, reachability, host }: App
     };
     return (
       <>
-        <SignIn onSignedIn={keep} fetch={fetch} />
+        <SignIn
+          onSignedIn={keep}
+          fetch={fetch}
+          here={thisComputer === true ? (wasIn.current ? 'ask' : 'now') : undefined}
+        />
         {offline}
       </>
     );

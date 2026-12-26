@@ -28,5 +28,5 @@ The page uses the same operations as the CLI, the API and MCP; none was added fo
 - The three answers, and every **Not like that**, are added to the receptionist's playbook (`persona.playbook`) with `settings.set`: again an approval decided on the page. The playbook guides how it handles a call and is never read out.
 
 ```sh
-cardea setup browser          # prepares the home, starts Cardea, prints the address and a code
+cardea setup browser          # prepares the home, starts Cardea, prints the address to open
 ```

@@ -60,7 +60,8 @@ export interface LivePhoneOptions extends FakeInstallOptions {
 }
 
 export async function livePhone(opts: LivePhoneOptions = {}): Promise<LivePhone> {
-  const h = fakeInstall(opts);
+  // The browser runs sign in with a code, as another device does; on this computer none is asked for (PANT-3561).
+  const h = fakeInstall({ ...opts, env: { CARDEA_UI_SIGN_IN: 'code', ...opts.env } });
   const transports: { close(): void }[] = [];
   const close = async () => {
     for (const transport of transports.splice(0)) transport.close();
