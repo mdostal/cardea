@@ -1,6 +1,6 @@
 import type { Answers } from '@cardea/conversation';
 import { z } from 'zod';
-import { operatorNameField } from '../../assistants/names.js';
+import { operatorNameField, type ShownName } from '../../assistants/names.js';
 import { readAssistantsIfAny, readShownNames, writeOperatorName } from '../../assistants/store.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -179,10 +179,11 @@ export const receptionistListOperation: Operation<typeof listInput, typeof listO
   mutates: false,
   async handler(ctx) {
     const rows = (await ctx.services.listReceptionists(ctx.home)).filter((row) => mayReach(ctx, row.slug));
+    // Names that cannot be read leave each on its short name rather than taking the list away.
     const names = await readShownNames(
       ctx.home,
       rows.map((row) => row.slug),
-    );
+    ).catch(() => new Map<string, ShownName>());
     return {
       receptionists: rows.map(({ slug, brand, state }) => {
         const { name, named } = names.get(slug) ?? { name: slug, named: false };

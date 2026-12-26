@@ -999,12 +999,10 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       await writePairing(home, pairingOf(role));
       paired.push(role.slug);
     }
-    // What each one does, for the name the operator sees (PANT-3519). Answers that name no role leave it out.
+    // What each one does, for the name the operator sees (PANT-3519). Answers that name no role leave it out. It is
+    // only a label: a failure leaves the usual name to the short name's ending and does not undo the setup.
     if (input.answers[ROLES_KEY] !== undefined) {
-      for (const role of roles) {
-        stage = `storing what ${role.slug} does`;
-        await writeJob(home, role.slug, role.template);
-      }
+      for (const role of roles) await writeJob(home, role.slug, role.template).catch(() => undefined);
     }
 
     stage = 'storing the install storage choice';

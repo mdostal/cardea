@@ -128,7 +128,7 @@ describe('receptionist.rename', () => {
       via: 'mcp',
       scopes: ['read', 'write'],
     });
-    const bound = bindOperations(operations, { id: 'tok_test', scopes: ['read', 'write'] });
+    const bound = bindOperations(operations, { id: 'tok_test', scopes: ['read', 'write'], receptionists: 'all' });
     expect(await bound.invoke(ctx, 'receptionist.rename', { slug: 'studio', name: 'desk' })).toEqual({
       slug: 'studio',
       name: 'desk, front desk',

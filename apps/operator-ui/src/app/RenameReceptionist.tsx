@@ -19,7 +19,10 @@ export function RenameReceptionist({ one, onDone }: { one: Receptionist; onDone(
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
 
-  useEffect(() => input.current?.select(), []);
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
 
   const save = async (next: string) => {
     setBusy(true);

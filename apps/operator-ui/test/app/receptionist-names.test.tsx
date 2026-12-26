@@ -196,7 +196,7 @@ describe('PANT-3519 the same name elsewhere', () => {
           },
         ],
       }),
-    } as Handlers);
+    } as unknown as Handlers);
     const app = renderApp({ path: '/settings', services });
     const card = await screen.findByRole('region', { name: 'Name' });
     expect(within(card).getByText('Ada, front desk')).toBeTruthy();
