@@ -16,6 +16,7 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -25,6 +26,8 @@ import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { TalkWith } from './Talk';
 
 export const KNOWLEDGE_PATH = '/knowledge';
+/** Asks for the facts that are shared already, in place of a kept list. */
+export const SHARED_BEFORE = 'shared';
 const POLL_MS = 1500;
 const FILE_MAX_BYTES = 2_000_000;
 
@@ -161,6 +164,9 @@ function List({ slug }: { slug: string }) {
   const facts = factsOf(loaded);
   const empty = facts.length === 0 && data.others.length === 0;
   const checked = facts.some(({ state }) => state === 'kept' || state === 'shared');
+  // Shared, and yet no caller hears it: this receptionist does not answer from them.
+  const shared = data.others.length + facts.filter(({ state }) => state === 'shared').length;
+  const silent = shared > 0 && data.receptionists.some((one) => one.slug === slug && !one.answering);
   return (
     <>
       <p className="muted">What callers may hear about your company. They hear nothing until you approve it.</p>
@@ -175,6 +181,15 @@ function List({ slug }: { slug: string }) {
           {reading ? null : <Gaps slug={slug} gaps={data.gaps} change={change} />}
           {data.list !== null && !reading ? (
             <Share key={data.list} slug={slug} loaded={loaded} list={data.list} reload={reload} />
+          ) : silent && !reading ? (
+            <Share
+              key={SHARED_BEFORE}
+              slug={slug}
+              loaded={loaded}
+              list={SHARED_BEFORE}
+              shared={shared}
+              reload={reload}
+            />
           ) : checked && data.open === 0 && !reading ? (
             <StatusLine tone="ok" still>
               Everything you kept is shared.
@@ -186,7 +201,7 @@ function List({ slug }: { slug: string }) {
           </details>
           {data.others.length > 0 ? (
             <details className="card">
-              <summary>Already heard, added elsewhere ({data.others.length})</summary>
+              <summary>Already shared, added elsewhere ({data.others.length})</summary>
               <ul className="stack">
                 {data.others.map(({ id }, i) => {
                   const title = untrustedAt(untrusted, `others[${i}].title`)?.text ?? id;
@@ -746,20 +761,23 @@ interface ShareProps {
   loaded: Loaded;
   /** Names the kept facts word for word: with other words this is another request. */
   list: string;
+  /** How many facts are shared already, when this asks about those (`SHARED_BEFORE`) and no new one. */
+  shared?: number;
   reload(): Promise<void>;
 }
 
-function Share({ slug, loaded, list, reload }: ShareProps) {
+function Share({ slug, loaded, list, shared, reload }: ShareProps) {
   const { client } = useServices();
+  const nameOf = useNameOf();
   const { kept, open } = loaded.data;
-  const receptionists = loaded.data.receptionists.map((one, i) => ({
+  const receptionists = loaded.data.receptionists.map((one) => ({
     ...one,
-    name: untrustedAt(loaded.untrusted, `receptionists[${i}].name`)?.text || one.slug,
+    name: nameOf(one.slug),
   }));
   const [chosen, setChosen] = useState<readonly string[]>(() =>
     receptionists.filter((one) => one.slug !== slug && one.uses && one.why_not === null).map((one) => one.slug),
   );
-  const [answering, setAnswering] = useState(false);
+  const [answering, setAnswering] = useState(shared !== undefined);
   const [waiting, setWaiting] = useState<PendingApproval | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -791,12 +809,19 @@ function Share({ slug, loaded, list, reload }: ShareProps) {
         <StatusLine tone="warn">{own.why_not}</StatusLine>
       ) : (
         <>
-          <p>
-            You kept {kept} {kept === 1 ? 'fact' : 'facts'}.
-            {open > 0
-              ? ` ${open} more ${open === 1 ? 'waits' : 'wait'} for you to look at; you can share those later.`
-              : ''}
-          </p>
+          {shared === undefined ? (
+            <p>
+              You kept {kept} {kept === 1 ? 'fact' : 'facts'}.
+              {open > 0
+                ? ` ${open} more ${open === 1 ? 'waits' : 'wait'} for you to look at; you can share those later.`
+                : ''}
+            </p>
+          ) : (
+            <p>
+              {shared === 1 ? '1 fact is' : `${shared} facts are`} ready, but callers hear none of{' '}
+              {shared === 1 ? 'it' : 'them'} until this receptionist may answer.
+            </p>
+          )}
           {receptionists.length > 1 ? (
             <fieldset className="knowledge-readers">
               <legend>Who else may use them?</legend>
@@ -817,7 +842,7 @@ function Share({ slug, loaded, list, reload }: ShareProps) {
                           )
                         }
                       />
-                      {one.name === one.slug ? one.slug : `${one.name} (${one.slug})`}
+                      {one.name}
                     </label>
                     {one.why_not ? (
                       <p className="small muted">{one.why_not}</p>
@@ -828,7 +853,7 @@ function Share({ slug, loaded, list, reload }: ShareProps) {
                 ))}
             </fieldset>
           ) : null}
-          {silent ? (
+          {silent && shared === undefined ? (
             <div>
               <label className="knowledge-tick">
                 <input
@@ -851,7 +876,7 @@ function Share({ slug, loaded, list, reload }: ShareProps) {
           {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
           <div className="actions">
             <Button disabled={busy} onClick={() => void ask()}>
-              Read it once more and approve
+              {shared === undefined ? 'Read it once more and approve' : 'Let it answer from them'}
             </Button>
           </div>
         </>

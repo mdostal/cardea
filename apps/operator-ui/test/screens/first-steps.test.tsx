@@ -21,12 +21,12 @@ const row = (capability: string, adapter: string | null, main: boolean, label: s
   main,
 });
 
-function client(options: { booking: string | null; answering: boolean; calls: number }) {
+function client(options: { booking: string | null; answering: boolean; calls: number; facts?: number }) {
   return createFakeClient({
     'settings.show': () => ({
       receptionist: SLUG,
       revision: 1,
-      knowledge_entries: [],
+      knowledge_entries: Array.from({ length: options.facts ?? 0 }, (_, i) => ({ id: `f${i}`, level: 'public' })),
       settings: [{ setting: ANSWERING, value: options.answering }],
       adapters: [
         row('channel', null, true, 'Phone line'),
@@ -38,6 +38,11 @@ function client(options: { booking: string | null; answering: boolean; calls: nu
     'settings.set': () => ({
       kind: 'pending_approval' as const,
       approval: { id: 'ap_answering', summary: 'Switch answering on', expires_at: '2026-12-25T00:00:00Z' },
+      untrusted: {},
+    }),
+    'knowledge.facts.share': () => ({
+      kind: 'pending_approval' as const,
+      approval: { id: 'ap_facts', summary: 'Let it answer', expires_at: '2026-12-25T00:00:00Z' },
       untrusted: {},
     }),
     'calls.list': () => ({ calls: Array.from({ length: options.calls }, (_, i) => ({ id: `c${i}` })) }),
@@ -102,6 +107,27 @@ describe('the front of Settings', () => {
       }),
     );
     expect(await within(answering).findByRole('button', { name: /Approve/ })).toBeTruthy();
+  });
+
+  it('with facts to answer from, one approval turns on all that answering needs (PANT-3553)', async () => {
+    const user = userEvent.setup();
+    const { client: fake, calls } = client({ booking: null, answering: false, calls: 0, facts: 2 });
+    renderScreen(
+      <Route path="/settings/:page?/:capability?">
+        <Settings />
+      </Route>,
+      { services: fakeServices({ client: fake }), path: '/settings' },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Switch answering on' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.name === 'knowledge.facts.share')?.input).toEqual({
+        slug: SLUG,
+        list: 'shared',
+        others: [],
+        answering: true,
+      }),
+    );
+    expect(calls.some((call) => call.name === 'settings.set')).toBe(false);
   });
 
   it('lists the connections in plain words, the less used ones and every raw setting closed', async () => {

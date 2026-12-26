@@ -612,9 +612,13 @@ const slugsField = z
   )
   .default([]);
 
+/** In place of a list: no new fact, only the receptionists that are to use the facts shared before. */
+const SHARED_BEFORE = 'shared';
+
 const shareInput = z.strictObject({
   slug: slugField,
-  list: z.string().regex(/^[a-f0-9]{16}$/, 'pass the list that knowledge facts list shows'),
+  /** The kept list, or `shared` for the facts that are public already. */
+  list: z.string().regex(/^(?:shared|[a-f0-9]{16})$/, 'pass the list that knowledge facts list shows, or shared'),
   /** The other receptionists that may use the facts too. The owner of the list always does. */
   others: slugsField,
   answering: z.boolean().default(false),
@@ -633,11 +637,13 @@ type Share = z.infer<typeof shareInput>;
 const CHANGED =
   'The list changed after this was asked for, so it cannot be approved any more. Ask again from the list.';
 
+const NONE_SHARED = 'No fact of this receptionist is shared yet.';
+
 interface SharePlan {
   facts: Fact[];
   readers: { reader: FactReader; playbook: string }[];
   /** The words callers hear now from the entry of a fact, by its id. */
-  now: ReadonlyMap<string, { title: string; body: string }>;
+  now: Awaited<ReturnType<typeof entriesOf>>;
 }
 
 type Guides = Parameters<typeof playbookWith>[1];
@@ -682,12 +688,19 @@ export async function chosenReaders(
 export const readerLines = (readers: readonly { reader: FactReader }[], answering: boolean): string[] =>
   readers.flatMap(({ reader }) => changesOf(reader, answering));
 
+const publicIn = (entries: Awaited<ReturnType<typeof entriesOf>>): number =>
+  [...entries.values()].filter((entry) => entry.public).length;
+
 /** Everything an approval would do, checked before anything is changed. */
 async function planOf(
   ctx: ApprovalCheck,
   { slug, list, others: chosenToo, answering }: Share,
 ): Promise<SharePlan | 'changed'> {
   const now = await entriesOf(ctx, slug);
+  if (list === SHARED_BEFORE) {
+    if (publicIn(now) === 0) throw new RefusedOperationError(`${NONE_SHARED} Nothing was changed.`);
+    return { facts: [], readers: await chosenReaders(ctx, slug, [slug, ...chosenToo], answering), now };
+  }
   const kept = keptList(await onList(ctx, slug, listFacts));
   if (kept.id !== list || kept.facts.length === 0) return 'changed';
   const guides = kept.facts.flatMap(({ use, body, sharedBody }) =>
@@ -707,6 +720,7 @@ async function shareLines(ctx: ApprovalCheck, input: Share): Promise<string[]> {
   const guides = plan.facts.filter(({ use }) => use !== 'say');
   const quoted = ({ title, body }: { title: string; body: string }) => `"${title}": "${body}"`;
   return [
+    ...(input.list === SHARED_BEFORE ? [`No new fact is shared; approved before: ${publicIn(plan.now)}.`] : []),
     ...(said.length > 0 ? [`Callers may hear, word for word, from ${names(input)}:`] : []),
     ...said.map((fact) => {
       const before = fact.entryId === null ? undefined : plan.now.get(fact.entryId);
@@ -731,13 +745,16 @@ export const knowledgeFactsShareOperation: Operation<typeof shareInput, typeof s
   approvalRequiredWhen: () => true,
   approvalRequiredWhenLabel: 'always: callers may hear the facts',
   approvalSummary: (input) =>
-    `Let ${names(input)} use the kept facts of ${input.slug}${input.answering ? ', and switch on answering' : ''}`,
+    `Let ${names(input)} use the ${input.list === SHARED_BEFORE ? 'shared' : 'kept'} facts of ${input.slug}${input.answering ? ', and switch on answering' : ''}`,
   precheck: async (check, input) => {
     const plan = await planOf(check, input);
     return plan === 'changed' ? 'The list is not that one any more; read it again. Nothing was changed.' : undefined;
   },
   approvalDetails: (input, check) => shareLines(check, input),
   outdated: async (check, { slug, list }) => {
+    if (list === SHARED_BEFORE) {
+      return publicIn(await entriesOf(check, slug)) > 0 ? undefined : `Outdated: ${NONE_SHARED}`;
+    }
     const kept = keptList(await onList(check, slug, listFacts));
     return kept.id === list && kept.facts.length > 0 ? undefined : `Outdated: ${CHANGED}`;
   },
@@ -746,7 +763,11 @@ export const knowledgeFactsShareOperation: Operation<typeof shareInput, typeof s
   confirm: {
     required: () => true,
     describe: (input) =>
-      `Make the kept facts (list ${input.list}) public for ${names(input)}; callers may hear them.${
+      `${
+        input.list === SHARED_BEFORE
+          ? `Let ${names(input)} use the facts shared before.`
+          : `Make the kept facts (list ${input.list}) public for ${names(input)}; callers may hear them.`
+      }${
         input.answering
           ? ' Switch on answering for each: one that only takes messages today becomes one that can answer.'
           : ''

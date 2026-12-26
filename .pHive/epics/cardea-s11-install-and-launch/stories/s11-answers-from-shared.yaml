@@ -1,0 +1,21 @@
+id: s11-answers-from-shared
+epic: cardea-s11-install-and-launch
+title: "An older receptionist answers from the facts it already has"
+status: done
+ticket: PANT-3553
+proof:
+- apps/receptionist/test/knowledge/facts.test.ts
+- apps/receptionist/test/answers/off.test.ts
+- apps/operator-ui/test/screens/knowledge.test.tsx
+- apps/operator-ui/test/screens/first-steps.test.tsx
+- apps/operator-ui/test/pwa/call-start.test.ts
+description: |
+  A receptionist made by an older version held approved public facts and never used them: it had no answer rules and
+  its level was basic, and "Switch answering on" turned on one switch of three. One approval now turns on whatever
+  answering needs, for the facts shared before too. The operator's own test talk answers from them before that.
+acceptance_criteria:
+- "One approval of the facts shared before turns answering on and names each change; with none shared it is refused (facts.test.ts)."
+- "Knowledge says that callers hear none of them yet and asks for that approval (knowledge.test.tsx)."
+- "Switch answering on in Settings asks for the same approval when there are public facts (first-steps.test.tsx)."
+- "A practice talk answers from the public facts without answer rules, and a caller still hears none (off.test.ts)."
+- "The operator's own test talk raises no \"A call has started\" banner (call-start.test.ts)."

@@ -839,6 +839,7 @@ textarea.field {
   font: var(--weight-bold) var(--scale-xl) / var(--lh-tight) var(--font-heading);
   letter-spacing: 0.02em;
   margin-right: auto;
+  white-space: nowrap;
 }
 
 /* on a phone: the mark and the receptionist, and under them one quiet row of what is used less */
@@ -2540,6 +2541,7 @@ textarea.field {
 
 /* the first-run list on Home and the connections in Settings: text, then one action */
 .next-steps ol,
+.what-it-does ul,
 .connections {
   list-style: none;
   margin: 0;
@@ -2547,6 +2549,7 @@ textarea.field {
 }
 
 .next-steps li,
+.what-it-does li,
 .connections li {
   display: flex;
   align-items: center;
@@ -2555,7 +2558,8 @@ textarea.field {
   border-top: 1px solid var(--color-border);
 }
 
-.connections li:first-child {
+.connections li:first-child,
+.what-it-does li:first-child {
   border-top: 0;
 }
 
@@ -2602,6 +2606,7 @@ textarea.field {
 }
 
 .next-steps li .btn,
+.what-it-does li .btn,
 .connections li .btn {
   flex: none;
   padding-inline: var(--space-4);
@@ -4446,4 +4451,30 @@ h1 + .btn,
       transform: scaleY(0.35);
     }
   }
+}
+
+/* a newer version is ready and this page is in use (PANT-3554) */
+.new-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* an approval with many lines (PANT-3553) */
+.long-changes {
+  max-height: 16rem;
+  overflow-y: auto;
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--color-border);
+}
+
+/* a narrow phone shortens the receptionist's name, never the brand or the menu */
+.account > summary {
+  white-space: nowrap;
+}
+
+.shell:not(.wide) .shell-top label {
+  min-width: 0;
 }

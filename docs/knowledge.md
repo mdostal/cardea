@@ -247,6 +247,6 @@ cardea knowledge facts add studio --use never_say --body "our suppliers"
 cardea knowledge facts share studio <list> --others sales --answering
 ```
 
-`list` ends with the exact `share` command. Over the API and MCP the same operations are `knowledge.site.read`, `knowledge.site.stop`, `knowledge.facts.list`, `.text`, `.talk`, `.add`, `.edit`, `.decide`, `.share` and `knowledge.look.choose`; `share` only creates a pending approval there, and reading goes on in the background while `knowledge.facts.list` shows the pages.
+`list` ends with the exact `share` command. With `shared` in place of the list, `share` asks about no new fact: it lets the receptionists named use the facts approved before, which one made by an older version may hold without ever using them. Over the API and MCP the same operations are `knowledge.site.read`, `knowledge.site.stop`, `knowledge.facts.list`, `.text`, `.talk`, `.add`, `.edit`, `.decide`, `.share` and `knowledge.look.choose`; `share` only creates a pending approval there, and reading goes on in the background while `knowledge.facts.list` shows the pages.
 
 Two more operations keep nothing in a list, for a start page or a script that has no receptionist yet. `knowledge.scan` reads one page or text and names the pages worth reading next. `knowledge.publish` asks for one approval of exactly the facts in its `review`: the first of its `targets` holds them, and the others may use them.
