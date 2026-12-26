@@ -109,10 +109,10 @@ export function screeningWithBrain(): CoreWizardStep {
     ...SCREENING_STEP,
     help:
       SCREENING_STEP.help +
-      '\nA second model from the same company can check your notes during a call. It gets the conversation and may cost extra. Leave it empty to keep it off.',
+      '\nThe deep thinker behind the quick model can be another model, also of another company you have a key for (llm.anthropic/its-name). It gets the conversation. Leave it empty for the usual one.',
     fields: [
       ...SCREENING_STEP.fields,
-      { name: BRAIN_MODEL_KEY, label: 'Name of the second model (optional)', kind: 'text', required: false },
+      { name: BRAIN_MODEL_KEY, label: 'Name of the deep thinker (optional)', kind: 'text', required: false },
     ],
     check: (answers) => {
       const model = text(answers[BRAIN_MODEL_KEY]);

@@ -50,6 +50,7 @@ const PASSES = [
   'If we accept your offer, the owner will be in touch.',
   'I would never accept terms on the phone.',
   'Dealing with that now.',
+  'I would like to understand how your partnership works before we discuss any details.',
 ];
 
 describe('agreesToTerms (PANT-3530)', () => {

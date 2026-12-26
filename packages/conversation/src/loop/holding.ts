@@ -51,3 +51,13 @@ export function createHoldingLines(): HoldingLines {
     },
   };
 }
+
+const PARTING =
+  /\b(?:pass|passed|passing|message|goodbye|bye|thank(?:s| you) for|have a (?:great|good|nice|lovely)|follow up|get back to you|take care)\b/iu;
+
+/** The sentences of a reply before the first one that parts: the answer in "Yes, we do. I will pass it on. Goodbye." */
+export function beforeParting(text: string): string {
+  const sentences = text.match(/[^.!?]+[.!?]+/gu) ?? [];
+  const at = sentences.findIndex((sentence) => PARTING.test(sentence));
+  return (at === -1 ? sentences : sentences.slice(0, at)).join('').trim();
+}

@@ -5,7 +5,14 @@
 // the class too, because choosing a type sets the level.
 export const PROTECTED_NOTE = 'takes effect only after you approve it';
 
-const PROTECTED_SETTINGS = new Set(['knowledge.levels', 'type', 'level', 'response_rules.may_respond']);
+const PROTECTED_SETTINGS = new Set([
+  'brain.mode',
+  'brain.model',
+  'knowledge.levels',
+  'type',
+  'level',
+  'response_rules.may_respond',
+]);
 const PROTECTED_GROUPS = new Set(['recording', 'rules', 'safety', 'adapters']);
 
 /** The group a setting is shown in: the part of its name before the first dot. */

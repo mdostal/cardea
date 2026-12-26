@@ -2629,6 +2629,33 @@ textarea.field {
   min-height: var(--touch);
 }
 
+/* how it thinks (PANT-3537): the two models, one under the other on a phone */
+.thinking-models {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.thinking-models dt {
+  font-weight: var(--weight-medium);
+}
+
+.thinking-models dd {
+  margin: 0;
+}
+
+.thinking-models select.field {
+  max-width: 26em;
+}
+
+@media (min-width: 700px) {
+  .thinking-models > div {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
 .desk-filters,
 .new-meeting-form,
 .booking-email-form {

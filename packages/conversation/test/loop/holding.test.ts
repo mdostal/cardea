@@ -1,6 +1,6 @@
 // PANT-3537: holding lines are held in code, whatever the model writes.
 import { describe, expect, it } from 'vitest';
-import { createHoldingLines, isHolding } from '../../src/loop/holding.js';
+import { beforeParting, createHoldingLines, isHolding } from '../../src/loop/holding.js';
 
 describe('PANT-3537 holding lines', () => {
   it('lets the first one through and takes out one straight after it', () => {
@@ -39,5 +39,15 @@ describe('PANT-3537 holding lines', () => {
     'Tell me about the work.',
   ])('does not take "%s" for one', (line) => {
     expect(isHolding(line)).toBe(false);
+  });
+});
+
+describe('PANT-3537 the answer in a reply that parts', () => {
+  it.each([
+    ['Yes, two a year. I will pass your message on. Goodbye!', 'Yes, two a year.'],
+    ['We do. We choose them in January.', 'We do. We choose them in January.'],
+    ['Thank you for calling. We open at nine.', ''],
+  ])('"%s" keeps "%s"', (reply, kept) => {
+    expect(beforeParting(reply)).toBe(kept);
   });
 });

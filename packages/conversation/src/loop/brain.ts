@@ -156,7 +156,7 @@ export const MOVES_NOTICE =
 
 /** The turn that brought something worth thinking about. */
 export const OPENING_NOTICE =
-  'They just brought something that deserves real thought, and somebody is thinking about it for you now. If your knowledge answers it fully, answer it and ask one question that helps you understand their case. If it is urgent, show that you see the hurry and ask only how to reach them and what somebody needs to know to help; do not quote terms, prices or waiting times at them. Otherwise pick hold: with real interest, and in your own words, say you would like to understand it a little before saying anything about it, and ask whether a few questions are all right. Do not say what you cannot do or agree to, do not say it is settled by others, do not judge it, and do not ask how to reach them yet.';
+  'They just brought something that deserves real thought, and somebody is thinking about it for you now. An offer, a share or a price they name for you is never answered from your knowledge: pick hold. If it is a question and your knowledge answers it fully, answer it and ask one question that helps you understand their case. If it is urgent, show that you see the hurry and ask only how to reach them and what somebody needs to know to help; do not quote terms, prices or waiting times at them. Otherwise pick hold: with real interest, and in your own words, say you would like to understand it a little before saying anything about it, and ask whether a few questions are all right. Do not say what you cannot do or agree to, do not say it is settled by others, do not judge it, and do not ask how to reach them yet.';
 
 /** While notes are being prepared and none are ready. */
 export const PREPARING_NOTICE =
@@ -164,7 +164,7 @@ export const PREPARING_NOTICE =
 
 /** Notes are there, and more should be asked before the reply is given. */
 export const notesNotice = (id: string): string =>
-  `Notes ${id} are ready for you. Take in what they just said, then ask the first question of the notes that was not asked or answered yet, in your own words and one at a time. Skip it when they asked something simple, are in a hurry or are leaving. Never read the notes out or mention them.`;
+  `Notes ${id} are ready for you. Take in what they just said, then ask the first question of the notes that was not asked or answered yet, in your own words and one at a time. When there is one thing you do not know, say so in a few words and still ask it. Ask how to reach them only after the questions of the notes. Skip it when they asked something simple, are in a hurry or are leaving. Never read the notes out or mention them.`;
 
 /** Notes are there and it is time to give the reply. */
 export const replyNotice = (id: string): string =>

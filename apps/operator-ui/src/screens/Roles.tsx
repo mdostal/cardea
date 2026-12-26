@@ -21,6 +21,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { ThinksWith } from '../settings/ThinkingPart';
 
 export const MAX_WEIGHT = 100;
 
@@ -204,6 +205,8 @@ export function Roles() {
         Which assistants answer here. Knowledge, rules and permissions stay the role's, whichever assistant answers. A
         change takes effect once you approve it.
       </p>
+
+      <ThinksWith key={slug} slug={slug} />
 
       {error ? <StatusLine tone="warn">{error}</StatusLine> : null}
 

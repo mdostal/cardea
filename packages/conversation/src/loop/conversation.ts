@@ -45,7 +45,7 @@ import {
   TurnDecisionSchema,
 } from './actions.js';
 import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, type ThoughtRecord } from './brain.js';
-import { createHoldingLines } from './holding.js';
+import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
 import type {
@@ -947,7 +947,9 @@ export async function createConversation(
       }
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
-        text = ask;
+        // An answer in the same reply stays; only the parting makes way for the question (PANT-3537).
+        const answer = brain !== undefined && ownWords ? beforeParting(text) : '';
+        text = answer === '' ? ask : withinLength(`${answer} ${ask}`, limits.maxOutputCharsPerTurn);
         action = null;
       }
     }

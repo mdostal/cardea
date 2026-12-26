@@ -1828,6 +1828,30 @@ export interface Operations {
     output: { receptionist: string; next: string };
   };
   'settings.show': { input: { slug: string }; output: SettingsView };
+  /** How it thinks (PANT-3537): the quick model, the deep thinker behind it, and what 100 calls cost. */
+  'settings.thinking': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      mode: 'layered' | 'quick' | 'default';
+      now: 'layered' | 'quick';
+      front: { adapter: string; company: string; model: string } | null;
+      deep: { adapter: string; company: string; model: string } | null;
+      problem: string | null;
+      quick_cost: number | null;
+      layered_cost: number | null;
+      choices: {
+        adapter: string;
+        company: string;
+        model: string;
+        usual: boolean;
+        key_stored: boolean;
+        cost: number | null;
+      }[];
+      prices_as_of: string;
+      next: string;
+    };
+  };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
   'settings.install.show': {

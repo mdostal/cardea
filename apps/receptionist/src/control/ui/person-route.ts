@@ -40,6 +40,7 @@ import {
   GmailSettings,
 } from '../../adapters/channel/gmail/settings.js';
 import { FLAYR } from '../../adapters/character/flayr.js';
+import { DEEP_ADAPTERS } from '../../adapters/llm/deep.js';
 import { SPEECH_SERVER_KEY_SECRET, speechKeyOf } from '../../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../../adapters/voice-runtime/livekit/runtime.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
@@ -775,10 +776,16 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   /** The adapter `slug` uses for `adapterId`, when it takes keys here: chosen, connected without an account, or a joiner. */
   async function adapterInUse(registry: Registry, slug: Slug, adapterId: string) {
     const adapter = registry.get(adapterId);
-    if (adapter === undefined || adapter.id === FLAYR || NOT_HERE.has(adapter.capability)) return undefined;
+    // The company of a deep thinker (PANT-3537): its key only; the talking model's key keeps its own route.
+    const deep = DEEP_ADAPTERS.includes(adapterId);
+    if (adapter === undefined || adapter.id === FLAYR || (NOT_HERE.has(adapter.capability) && !deep)) return undefined;
     const read = await receptionistSettings(home, slug);
     if (!read.ok) return undefined;
     const { document } = read.settings;
+    if (deep) {
+      const front = document.adapters[adapter.capability];
+      return front == null || front.id === adapter.id ? undefined : { adapter, settings: {} };
+    }
     const chosen = document.adapters[adapter.capability];
     if (chosen?.id === adapter.id) return { adapter, settings: chosen.settings };
     const channel = document.channels?.find((one) => one.id === adapter.id && one.account === undefined);

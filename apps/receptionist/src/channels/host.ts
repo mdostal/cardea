@@ -642,7 +642,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               identity !== undefined ||
               !(
                 askedHowToReach(state.history) ||
-                (contact.assurance === 'claimed' &&
+                (brain !== undefined &&
+                  contact.assurance === 'claimed' &&
                   deps.threadHistory === undefined &&
                   neverAskedHowToReach(state.history))
               ) ||

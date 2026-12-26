@@ -106,6 +106,41 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
   },
 };
 
+const modelShape = { adapter: z.string(), company: z.string(), model: z.string() };
+const dollarsFor100 = z.number().nullable();
+
+const thinkingOutput = z.strictObject({
+  receptionist: z.string(),
+  mode: z.enum(['layered', 'quick', 'default']).describe('brain.mode as stored; default follows the recommendation'),
+  now: z.enum(['layered', 'quick']).describe('what the next conversation does'),
+  front: z.strictObject(modelShape).nullable().describe('the model that talks'),
+  deep: z.strictObject(modelShape).nullable().describe('the model that thinks behind it'),
+  problem: z.string().nullable(),
+  quick_cost: dollarsFor100.describe('US dollars for 100 typical calls with the front model alone'),
+  layered_cost: dollarsFor100.describe('the same with the deep thinker'),
+  choices: z.array(z.strictObject({ ...modelShape, usual: z.boolean(), key_stored: z.boolean(), cost: dollarsFor100 })),
+  prices_as_of: z.string(),
+  next: z.string(),
+});
+
+/** The quick model, the deep thinker behind it, and what each choice costs (PANT-3537). */
+export const settingsThinkingOperation: Operation<typeof showInput, typeof thinkingOutput> = {
+  name: 'settings.thinking',
+  description:
+    'Show how a receptionist thinks: the quick model that talks, the deep thinker behind it, the models that could take its place (of the same company or of another one with its own key), and what 100 calls cost. Change it with settings.set: brain.mode (layered or quick) or brain.model.',
+  input: showInput,
+  output: thinkingOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug }) {
+    if (ctx.services.thinking === undefined) throw new RefusedOperationError('Not available in this process.');
+    const thinking = await ctx.services.thinking(ctx.home, slug);
+    return { receptionist: slug, ...thinking, next: `cardea settings set ${slug} brain.mode <layered or quick>` };
+  },
+};
+
 const changeOutput = z.strictObject({
   receptionist: z.string(),
   setting: z.string(),
@@ -156,7 +191,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   context_asks:
     'Change the lines a context-first reply is drafted from: when a sender has not said what the work is, what it pays, or who they are, Cardea drafts a reply made only of these lines. Senders read this text.',
   brain:
-    'Change which second model thinks in the background during conversations (or turn it off). The conversation then also goes to that model, at its own cost; it never changes the fixed rules or what the receptionist may do.',
+    'Change whether a deep thinker works behind the quick model during conversations, or which model it is. The conversation, and the knowledge this receptionist may read, then also go to that model, at its own cost; it never changes the fixed rules or what the receptionist may do.',
   judge:
     'Change which model scores finished calls (or turn it off). The transcript and notes of a call you have scored then go to that model, at its own cost; it never speaks to a caller.',
   research:
@@ -219,7 +254,7 @@ async function autonomyRaised(slug: Slug, key: string, value: string, check?: Ap
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion: true or false), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before a message is taken), memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the background brain (brain.model: off or a model name of the llm provider, terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion: true or false), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before a message is taken), memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the deep thinker behind the quick model (brain.mode: layered, quick or default; brain.model: default, off, a model name of the llm provider, or llm.<adapter>/<model> of another company; terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.mode, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },

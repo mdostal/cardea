@@ -30,6 +30,7 @@ import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
+import { ThinkingPart } from '../settings/ThinkingPart';
 import { ImproveForOthers } from '../share/ImproveForOthers';
 import { WhoTakesABooking } from '../value/BookingPolicy';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
@@ -225,6 +226,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
   return (
     <>
       <Answering settings={settings.settings} set={setOne} changed={reload} />
+      <ThinkingPart key={`thinking-${slug}`} slug={slug} />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
       <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
       <ImproveForOthers key={`share-${slug}`} slug={slug} />

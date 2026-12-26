@@ -57,7 +57,7 @@ describe('PANT-2904 settings: brain', () => {
       },
     });
     expect(set.code, set.err).toBe(0);
-    expect(asked[0]).toMatch(/second model thinks in the background/);
+    expect(asked[0]).toMatch(/a deep thinker works behind the quick model/);
     expect(brainOf((await h.stored('studio')).document as object).model).toBe('strong-model-1');
 
     for (const [key, value] of [
