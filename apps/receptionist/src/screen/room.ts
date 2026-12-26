@@ -7,15 +7,17 @@
 // whether the operator hid or pinned each, the agreed and open list, the candidates and the spend so far. The room
 // also holds each meeting's call wall and its one spend per call, which every screen step of the meeting shares.
 import type { ConversationEventBus } from '../events/bus.js';
-import type {
-  CompanionNoteEvent,
-  MeetingPeopleEvent,
-  ScreenAgendaKind,
-  ScreenEvent,
-  UntrustedText,
+import {
+  type CompanionNoteEvent,
+  type MeetingPeopleEvent,
+  type ScreenAgendaKind,
+  type ScreenEvent,
+  type ScreenNoteChange,
+  type UntrustedText,
+  untrustedText,
 } from '../events/types.js';
 import { type CallWall, createCallWall } from '../meetings/companion/wall.js';
-import { createScreenGate, type ScreenGate, type ScreenListening } from './gate.js';
+import { createScreenGate, type ScreenGate, type ScreenListening, SEAT_GONE } from './gate.js';
 import { createScreenSpend, type ScreenSpend } from './spend.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
@@ -84,6 +86,14 @@ export interface ScreenMeeting {
 
 /** What the operator changes on one of Cardea's points: hide or pin it, or undo either. Never its text. */
 export type ScreenPointChange = { hidden: boolean } | { pinned: boolean };
+/** One change to an operator's own note, as every open screen is told of it (s24-own-notes). */
+export interface OwnNoteChange {
+  noteId: string;
+  change: ScreenNoteChange;
+  pinned: boolean;
+  /** The note's text after the change; empty for a deleted note. */
+  text: string;
+}
 
 /** One receptionist's view: undefined for a meeting this process has seen nothing of. */
 export interface ScreenAccess {
@@ -95,6 +105,11 @@ export interface ScreenAccess {
    * Undefined when the room holds no such point.
    */
   point(meetingId: string, pointId: string, change: ScreenPointChange): ScreenPoint | undefined;
+  /**
+   * Tells every open screen of `meetingId` about an own note. A meeting's outside step hears of it on the same
+   * channel and registers the text with the wall it checks against (`notes-wall.ts`, S24.21).
+   */
+  ownNote(meetingId: string, change: OwnNoteChange): void;
 }
 
 export interface ScreenRoom {
@@ -103,7 +118,10 @@ export interface ScreenRoom {
   access(slug: string): ScreenAccess;
   /** The gate every screen step asks before it runs (s24-listening-gate). */
   readonly gate: ScreenGate;
-  /** The meeting's call wall: every string a screen step writes is registered with it before it is published. */
+  /**
+   * The meeting's one call wall: every string a screen step writes and every own note is registered with it before it
+   * is published. Dropped, with the spend, when the seat leaves the meeting for good.
+   */
   wall(slug: string, meetingId: string): CallWall;
   /** The meeting's one spend for every screen step; the limit is read when it is first asked for. */
   spend(slug: string, meetingId: string, limitCents: number): ScreenSpend;
@@ -177,14 +195,24 @@ export function createScreenRoom(
       ].slice(-SCREEN_NOTES_KEPT);
     });
     const screen = bus.subscribeScreen({ scopeId: slug }, (event) => onScreen(slug, event));
+    // The wall holds what was said in the call, and the spend is per call: both go when the seat leaves for good.
+    const meetings = bus.subscribeMeetings({ scopeId: slug }, (event) => {
+      if (!SEAT_GONE.has(event.data.state)) return;
+      const key = JSON.stringify([slug, event.meetingId]);
+      walls.delete(key);
+      spends.delete(key);
+    });
     stops.set(slug, () => {
       people();
       notes();
       screen();
+      meetings();
     });
   };
 
   const onScreen = (slug: string, event: ScreenEvent) => {
+    // The operator's own notes are read from the receptionist's file (screen.show), never kept here.
+    if (event.type === 'screen.note') return;
     if (event.type === 'screen.state') {
       if (event.data.spentCents === undefined || event.data.limitCents === undefined) return;
       const meeting = meetingOf(slug, event.meetingId);
@@ -274,12 +302,29 @@ export function createScreenRoom(
             ?.get(meetingId)
             ?.points.find((p) => p.id === pointId);
         },
+        ownNote(meetingId, change) {
+          bus.publishScreen({
+            scopeId: slug,
+            meetingId,
+            type: 'screen.note',
+            audience: 'operator_only',
+            data: { noteId: change.noteId, change: change.change, pinned: change.pinned },
+            untrusted: { text: untrustedText(change.text, 'operator') },
+          });
+        },
       };
     },
     gate,
-    wall: (slug, meetingId) => perMeeting(walls, slug, meetingId, createCallWall),
-    spend: (slug, meetingId, limitCents) =>
-      perMeeting(spends, slug, meetingId, () => createScreenSpend(bus, { scopeId: slug, meetingId }, limitCents)),
+    wall(slug, meetingId) {
+      watch(slug);
+      return perMeeting(walls, slug, meetingId, createCallWall);
+    },
+    spend(slug, meetingId, limitCents) {
+      watch(slug);
+      return perMeeting(spends, slug, meetingId, () =>
+        createScreenSpend(bus, { scopeId: slug, meetingId }, limitCents),
+      );
+    },
     close() {
       gate.close();
       walls.clear();

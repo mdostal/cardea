@@ -6,8 +6,8 @@
 // - The band: "Private: do not share", the time left (a `timer`, never a live region), how many are on and the
 //   purpose. Escape, or a tap on the band, blanks every panel until pressed again; Cardea cannot know what the
 //   operator shares, so this is the guard.
-// - Four panels, each one `aria-live="polite"` region: Notes and Research wait for their producers (later
-//   stories), Overview lists who is on, Cardea shows the inside step's private notes.
+// - Four panels, each one `aria-live="polite"` region: Notes holds the operator's own notes (s24-own-notes),
+//   Research waits for its producer, Overview lists who is on, Cardea shows the inside step's private notes.
 // - 1280 px and wider: three columns. From 768 px: Notes and Cardea side by side, Overview and Research in tabs
 //   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
 //
@@ -31,6 +31,7 @@ import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
 import { type Clock, useNow } from '../live/LiveHeader';
 import { meetingFromEvents } from '../live/meeting';
 import { screenListening, stoppedText } from './listening';
+import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
 import {
   candidatesOf,
@@ -339,18 +340,15 @@ function PointRow({ point, act }: { point: ScreenPoint; act(point: ScreenPoint, 
   );
 }
 
-function Notes({
+/** Cardea's quick points under the operator's own notes, with Hide and Pin. */
+function Points({
   slug,
-  shown,
   points,
-  spend,
   events,
   id,
 }: {
   slug: string;
-  shown: Shown | null;
   points: readonly ScreenPoint[];
-  spend: ScreenSpendShown | null;
   events: readonly StreamEvent[];
   id: string;
 }) {
@@ -384,33 +382,8 @@ function Notes({
       : point;
   });
   const shownPoints = [...current.filter((point) => point.pinned), ...current.filter((point) => !point.pinned)];
-  const stop = stoppedText(screenListening(events, id, shown));
-  const limit = spend?.stopped ? SPEND_STOPPED : null;
-  if (shownPoints.length === 0) {
-    return (
-      <EmptyState title="No quick notes yet">
-        {stop ? (
-          <span data-stopped>{stop}</span>
-        ) : limit ? (
-          <span data-spend-stopped>{limit}</span>
-        ) : (
-          'Points from Cardea and your own notes will show here.'
-        )}
-      </EmptyState>
-    );
-  }
   return (
     <>
-      {stop ? (
-        <p className="small" data-stopped>
-          {stop}
-        </p>
-      ) : null}
-      {limit ? (
-        <p className="small" data-spend-stopped>
-          {limit}
-        </p>
-      ) : null}
       {failed ? (
         <p className="small" role="alert">
           {failed}
@@ -463,14 +436,20 @@ function Panel({ name, blank, children }: { name: ScreenPanel; blank: boolean; c
 }
 
 /** How many items each panel holds, for the counts of what is new on a phone. */
-function itemCounts(roster: Roster | null, events: readonly StreamEvent[], id: string, shown: Shown | null) {
+function itemCounts(
+  roster: Roster | null,
+  events: readonly StreamEvent[],
+  id: string,
+  shown: Shown | null,
+  ownNotes: number,
+) {
   const notes = new Set([
     ...companionNotes(events.filter((event) => event.meetingId === id)).map((note) => note.id),
     ...(shown?.data.notes ?? []).map((note) => note.id),
   ]);
   const rosters = events.filter((event) => event.type === 'meeting.people' && event.meetingId === id).length;
   return {
-    notes: pointsOf(events, id, shown).filter((point) => !point.hidden).length,
+    notes: ownNotes + pointsOf(events, id, shown).filter((point) => !point.hidden).length,
     cardea: notes.size,
     overview: rosters + (roster && rosters === 0 ? 1 : 0) + itemsOf(events, id, shown).length,
     research: candidatesOf(events, id, shown).length,
@@ -538,11 +517,12 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
   const items = useMemo(() => itemsOf(events, id, shown), [events, id, shown]);
   const spend = useMemo(() => spendOf(events, id, shown), [events, id, shown]);
   const [blank, toggle] = useBlank();
+  const [ownNotes, applyOwnNote] = useOwnNotes(shown, events, id);
   const three = useMediaQuery(SCREEN_THREE);
   const two = useMediaQuery(SCREEN_TWO);
   const layout = three ? 'three-columns' : two ? 'two-columns' : 'tabs';
 
-  const counts = itemCounts(roster, events, id, shown);
+  const counts = itemCounts(roster, events, id, shown, ownNotes.length);
   const [open, setOpen] = useState<ScreenPanel>('overview');
   const [seen, setSeen] = useState<Record<ScreenPanel, number>>({ notes: 0, cardea: 0, overview: 0, research: 0 });
   const countsRef = useRef(counts);
@@ -571,7 +551,16 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
         <Cardea shown={shown} events={events} id={id} />
       ) : name === 'notes' ? (
         slug ? (
-          <Notes slug={slug} shown={shown} points={points} spend={spend} events={events} id={id} />
+          <OwnNotes
+            slug={slug}
+            meetingId={id}
+            notes={ownNotes}
+            apply={applyOwnNote}
+            stopped={stoppedText(screenListening(events, id, shown))}
+            limit={spend?.stopped ? SPEND_STOPPED : null}
+          >
+            {points.length > 0 ? <Points slug={slug} points={points} events={events} id={id} /> : null}
+          </OwnNotes>
         ) : null
       ) : (
         <Research shown={shown} events={events} id={id} />

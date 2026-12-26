@@ -78,6 +78,7 @@ import type {
   MeetingIntroResult,
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import { ownNotesToWall } from '../screen/notes-wall.js';
 import { type PointsStep, roomPointsStep } from '../screen/points.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
@@ -1215,8 +1216,23 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       );
       return undefined;
     });
+    // The operator's own notes are inside text too (s24-own-notes): the kept ones and every new one go to this one wall
+    // of the meeting, whether speaking up is on or not. When they cannot be read, nothing speaks up.
+    const notesOnWall =
+      wall === undefined
+        ? false
+        : await ownNotesToWall({ bus: live.bus, store: held.store }, held.slug, id, wall).then(
+            (stop) => {
+              void held.finished.then(stop);
+              return true;
+            },
+            (error: unknown) => {
+              deps.warn(held.slug, error, 'your own notes could not be read; nothing is said in the room');
+              return false;
+            },
+          );
     const speakUp =
-      output === undefined || wall === undefined
+      output === undefined || wall === undefined || !notesOnWall
         ? undefined
         : await speakUpFor(held, id, settings, output, wall, inside.name).catch((error: unknown) => {
             deps.warn(held.slug, error, 'speaking up could not start; nothing is said in the room');

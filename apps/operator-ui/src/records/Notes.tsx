@@ -1,6 +1,7 @@
 // A call's notes like a meeting note taker (PANT-3308, s7-call-notes): what was discussed under short
 // topics, and the action items with who owns each. Every line is model-written from caller words, so it
-// arrives under `untrusted` and is shown as text only.
+// arrives under `untrusted` and is shown as text only. The operator's own notes from the call screen
+// (s24-own-notes) sit next to them, marked "You", even when there are no notes by topic.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import {
@@ -48,7 +49,8 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
       clearTimeout(timer);
     };
   }, [client, slug, id]);
-  if (!result || result.data.state === 'unavailable') return null;
+  const own = result?.data.own_notes ?? [];
+  if (!result || (result.data.state === 'unavailable' && own.length === 0)) return null;
   const { data, untrusted } = result;
   const text = (path: string, label: string) => {
     const value = untrustedAt(untrusted, path);
@@ -130,6 +132,18 @@ export function NotesPanel({ slug, id, title = 'Notes' }: { slug: string; id: st
             </p>
           ) : null}
         </UntrustedCard>
+      ) : null}
+      {own.length > 0 ? (
+        <>
+          <h3>Your notes</h3>
+          <ul aria-label="Your notes" className="own-notes-list">
+            {own.map((note, n) => (
+              <li key={note.id} data-own-note={note.id} data-pinned={note.pinned ? 'true' : 'false'}>
+                {note.pinned ? <span className="small">Pinned:</span> : null} {text(`own_notes[${n}].text`, 'You')}
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
     </section>
   );

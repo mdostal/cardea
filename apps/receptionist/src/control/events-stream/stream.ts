@@ -243,7 +243,8 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
               else if (!closed) held.push(event);
             })
           : () => {};
-      // Where the call screen's steps stand (s24-listening-gate): receptionist-wide only, like who is on.
+      // The call screen's channel (s24-listening-gate `screen.state`, s24-own-notes `screen.note`): receptionist-wide
+      // only, like who is on.
       const unsubscribeScreen =
         req.sessionId === undefined
           ? deps.bus.subscribeScreen({ scopeId: req.scopeId }, (event) => {

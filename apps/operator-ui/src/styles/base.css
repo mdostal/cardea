@@ -3193,6 +3193,24 @@ h1 + .btn,
   padding-left: var(--space-4);
 }
 
+/* The operator's own notes (s24-own-notes): the list, then the box that adds one. */
+.own-notes-list {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-4);
+}
+
+.own-notes-list li[data-pinned="true"] {
+  font-weight: 600;
+}
+
+.own-notes-actions {
+  white-space: nowrap;
+}
+
+.own-notes-input {
+  width: 100%;
+}
+
 .screen-foot {
   margin-top: auto;
 }
