@@ -999,9 +999,13 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', point: 'p1', undo: true },
     output: { point: 'p1', hidden: false, pinned: false },
   },
+  'meetings.companion.room_line.approve': {
+    input: { slug: 'studio', id: 'meeting-1', line_id: 'r1' },
+    output: { id: 'meeting-1', line_id: 'r1' },
+  },
   'meetings.companion': {
     input: { slug: 'studio', id: 'meeting-1', companion: 'on' },
-    output: { id: 'meeting-1', companion: 'on', source: 'meeting', changed: true },
+    output: { id: 'meeting-1', companion: 'on', source: 'meeting', room: 'voice', changed: true },
   },
   'meetings.intro.approve': {
     input: { slug: 'studio', id: 'meeting-1' },

@@ -15,7 +15,12 @@ import { COMPANION_REPLIES } from '../../events/types.js';
 import type { CompanionReplyInput } from '../../meetings/companion/replies.js';
 import type { Slug } from '../../store/slug.js';
 import { RefusedOperationError } from '../registry.js';
-import type { MeetingCompanionReplyResult, Operation, OperationContext } from '../types.js';
+import type {
+  MeetingCompanionReplyResult,
+  MeetingCompanionRoomLineResult,
+  Operation,
+  OperationContext,
+} from '../types.js';
 import { slugField } from './fields.js';
 import { meetingsOf } from './meetings.js';
 import { changedBy } from './meetings-chat.js';
@@ -111,8 +116,50 @@ export const meetingsCompanionReplySayOperation: Operation<typeof sayInput, type
   handler: (ctx, { slug, id, line }) => replying(ctx, slug, id, { reply: 'say', line }),
 };
 
+/** What the running service answers for a yes to a room line, read back by a process that forwarded it. */
+export const CompanionRoomLineAnswerSchema = z.strictObject({ id: z.string(), line_id: z.string() });
+
+const approveInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  line_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/),
+});
+
+/**
+ * The operator's yes to a room line waiting in a meeting (s18-speak-up, proposed D127): with the role's room voice on
+ * ask, a line the outside step wrote goes to the operator's private destinations first and is said in the next pause
+ * only after this, within a minute. Not an MCP tool (src/control/exclusions.ts), like `meetings.intro.approve`.
+ */
+export const meetingsCompanionRoomLineApproveOperation: Operation<
+  typeof approveInput,
+  typeof CompanionRoomLineAnswerSchema
+> = {
+  name: 'meetings.companion.room_line.approve',
+  description:
+    'Say yes to a line the internal assistant wants to say or post in a meeting you are in: it is said in the next pause, once, within the role limits. Without a yes within a minute the line is dropped. It needs the running service.',
+  input: approveInput,
+  output: CompanionRoomLineAnswerSchema,
+  surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, line_id: lineId }) {
+    // The yes is the operator's own word at the moment; no confirmation is carried with it.
+    const { typedConfirmation: _none, ...by } = changedBy(ctx);
+    const result: MeetingCompanionRoomLineResult = await meetingsOf(ctx).companionRoomLineApprove(
+      ctx.home,
+      slug,
+      { id, lineId },
+      by,
+    );
+    if (!result.ok) throw new RefusedOperationError(result.reason);
+    return { id: result.id, line_id: result.lineId };
+  },
+};
+
 export const MEETINGS_COMPANION_REPLY_OPERATIONS = [
   meetingsCompanionReplyOperation,
   meetingsCompanionReplyAskOperation,
   meetingsCompanionReplySayOperation,
+  meetingsCompanionRoomLineApproveOperation,
 ] as const;

@@ -462,8 +462,15 @@ export const COVER_SPOKEN_NAME_MAX = 40;
  * default first.
  */
 export const COMPANION_LINE_MAX = 300;
-/** With the room voice on (s18-speak-up): ask the operator before each line, or speak within the limits. */
-export const COMPANION_ROOM_VOICE = ['ask_first', 'within_limits'] as const;
+/**
+ * Whether the assistant sitting in may speak or post to the room (s18-speak-up, proposed D127): `off` (the default),
+ * `ask` (the operator says yes to each line first) or `auto` (within the limits, its own step up). Every move is
+ * approved at the terminal (D41).
+ */
+export const COMPANION_ROOM_VOICE = ['off', 'ask', 'auto'] as const;
+export type CompanionRoomVoice = (typeof COMPANION_ROOM_VOICE)[number];
+/** The values stored before the room voice existed: both read as `off`. */
+const COMPANION_ROOM_VOICE_STORED = [...COMPANION_ROOM_VOICE, 'ask_first', 'within_limits'] as const;
 /** What "ask about ..." does: the outside step writes its own line, or the words are said as they are. */
 export const COMPANION_ASK_ABOUT = ['own_line', 'word_for_word'] as const;
 /** Which meetings it sits in on: only those switched on, or every meeting the operator attends. */
@@ -477,6 +484,13 @@ export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
 export const COMPANION_NOTES_PER_CALL = { default: 5, min: 0, max: 12 } as const;
 export const COMPANION_NOTE_GAP_SECONDS = { default: 90, min: 30, max: 600 } as const;
 export const COMPANION_SPEND_CENTS = { default: 25, min: 5, max: 200 } as const;
+/**
+ * The room voice's limits (s18-speak-up, plan section 5): lines said or posted per call (0 is none), minutes between
+ * two of them, and seconds of silence before one. The length of a line is fixed (`ROOM_LINE_MAX_CHARS`).
+ */
+export const COMPANION_ROOM_LINES_PER_CALL = { default: 2, min: 0, max: 4 } as const;
+export const COMPANION_ROOM_LINE_GAP_MINUTES = { default: 5, min: 2, max: 30 } as const;
+export const COMPANION_ROOM_PAUSE_SECONDS = { default: 2, min: 1, max: 5 } as const;
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -673,13 +687,16 @@ const meetings = z.strictObject({
     .strictObject({
       announcement: companionLine('announcement'),
       not_person_line: companionLine('not_person_line'),
-      room_voice: meetingChoice('companion.room_voice', COMPANION_ROOM_VOICE),
+      room_voice: meetingChoice('companion.room_voice', COMPANION_ROOM_VOICE_STORED),
       ask_about: meetingChoice('companion.ask_about', COMPANION_ASK_ABOUT),
       sit_in: meetingChoice('companion.sit_in', COMPANION_SIT_IN),
       private_note: meetingChoice('companion.private_note', COMPANION_PRIVATE_NOTE),
       notes_per_call: companionNumber('notes_per_call', COMPANION_NOTES_PER_CALL),
       note_gap_seconds: companionNumber('note_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
       spend_cents: companionNumber('spend_cents', COMPANION_SPEND_CENTS),
+      room_lines_per_call: companionNumber('room_lines_per_call', COMPANION_ROOM_LINES_PER_CALL),
+      room_line_gap_minutes: companionNumber('room_line_gap_minutes', COMPANION_ROOM_LINE_GAP_MINUTES),
+      room_pause_seconds: companionNumber('room_pause_seconds', COMPANION_ROOM_PAUSE_SECONDS),
       capture_feed: flag('meetings.companion.capture_feed').optional(),
       role_max_notes: companionNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
       role_gap_seconds: companionNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
@@ -1055,6 +1072,10 @@ export interface MeetingSettings {
     notes_per_call: number;
     note_gap_seconds: number;
     spend_cents: number;
+    /** The room voice's limits (s18-speak-up). */
+    room_lines_per_call: number;
+    room_line_gap_minutes: number;
+    room_pause_seconds: number;
     /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice, D97). */
     capture_feed: boolean;
     /**
@@ -1137,13 +1158,16 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     companion: {
       ...(stored.companion?.announcement === undefined ? {} : { announcement: stored.companion.announcement }),
       ...(stored.companion?.not_person_line === undefined ? {} : { not_person_line: stored.companion.not_person_line }),
-      room_voice: stored.companion?.room_voice ?? 'ask_first',
+      room_voice: roomVoiceOf(stored.companion?.room_voice),
       ask_about: stored.companion?.ask_about ?? 'own_line',
       sit_in: stored.companion?.sit_in ?? 'switched_on',
       private_note: stored.companion?.private_note ?? 'full_note',
       notes_per_call: stored.companion?.notes_per_call ?? COMPANION_NOTES_PER_CALL.default,
       note_gap_seconds: stored.companion?.note_gap_seconds ?? COMPANION_NOTE_GAP_SECONDS.default,
       spend_cents: stored.companion?.spend_cents ?? COMPANION_SPEND_CENTS.default,
+      room_lines_per_call: stored.companion?.room_lines_per_call ?? COMPANION_ROOM_LINES_PER_CALL.default,
+      room_line_gap_minutes: stored.companion?.room_line_gap_minutes ?? COMPANION_ROOM_LINE_GAP_MINUTES.default,
+      room_pause_seconds: stored.companion?.room_pause_seconds ?? COMPANION_ROOM_PAUSE_SECONDS.default,
       capture_feed: stored.companion?.capture_feed ?? false,
       ...(stored.companion?.role_max_notes === undefined ? {} : { role_max_notes: stored.companion.role_max_notes }),
       ...(stored.companion?.role_gap_seconds === undefined
@@ -1155,6 +1179,10 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     },
   };
 }
+
+/** The room voice as stored: a value from before it existed is `off`, as is none. */
+const roomVoiceOf = (stored: (typeof COMPANION_ROOM_VOICE_STORED)[number] | undefined) =>
+  stored === 'ask' || stored === 'auto' ? stored : 'off';
 
 /** The name it says aloud for the operator: the one set, else the first operator name, else none. */
 export const coverSpokenName = (cover: MeetingSettings['cover']): string | undefined =>

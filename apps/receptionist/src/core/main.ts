@@ -791,8 +791,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorReply: (slug, message) =>
             slackOperatorReplies({
               secrets: secretsBackend,
-              reply: (to, text) =>
-                meetings.companionReply(to as Slug, { text }, { actor: 'operator', via: 'api', client: 'slack' }),
+              async reply(to, text) {
+                const by = { actor: 'operator', via: 'api', client: 'slack' } as const;
+                const result = await meetings.companionReply(to as Slug, { text }, by);
+                return result.ok ? result.message : result.reason;
+              },
+              // A short fixed confirmation in the verified DM (s18-speak-up), never the reply's words.
+              confirm: (to, text) => noteDelivery?.tell(to, text) ?? Promise.resolve(false),
               ignored: (to, reason) => meetings.companionIgnored(to as Slug, reason),
             })(slug, message),
           warn: warnFor,
@@ -822,6 +827,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     privateNote: (slug, id, note, mode) => {
       void noteDelivery?.deliver(slug, id, note, mode).catch((error: unknown) => {
         warnFor(slug, error, 'a private note could not be delivered');
+      });
+    },
+    // A room line waiting for the operator's yes (s18-speak-up): to the verified Slack DM with how to approve it.
+    roomLine: (slug, id, { lineId, text }) => {
+      const approve = `cardea meetings companion approve ${slug} ${id} ${lineId}`;
+      const body = `It would like to say in the room, if you say yes within a minute:\n> ${text}\nTo say yes, run: ${approve}`;
+      void noteDelivery?.tell(slug, body).catch((error: unknown) => {
+        warnFor(slug, error, 'a room line could not be sent for approval');
       });
     },
     readiness: readinessWith(mechanism),
