@@ -1,0 +1,16 @@
+id: s11-voice-key
+epic: cardea-s11-install-and-launch
+title: "A phone call speaks on the key the receptionist already has"
+status: done
+ticket: PANT-3560
+proof:
+- apps/receptionist/src/core/model-key.ts
+- apps/receptionist/test/core/model-key.test.ts
+description: |
+  Talking in the browser used the key of the receptionist's model when its voice had none of its own; a phone call and
+  a meeting did not, so the first word could fail, and cardea doctor reported a fault. The rule now lives where every
+  adapter gets its secrets: the key of the model of the same provider stands in, on every path.
+acceptance_criteria:
+- "The voice of a call is made with the key of the model of the same provider when it has none (model-key.test.ts)."
+- "A key given for speech wins, and the key of another provider or another receptionist is never used (model-key.test.ts)."
+- "cardea doctor reports the voice as ready and says whose key it uses, without the key (model-key.test.ts)."

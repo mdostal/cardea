@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { speechCostOf, voicesOf } from '../../adapters/tts/voices.js';
 import { readStarters } from '../../assistants/starters.js';
 import { untrusted } from '../../control/untrusted.js';
-import { modelKeyAdapterOf } from '../../core/voice-sample.js';
+import { modelKeyAdapterOf } from '../../core/model-key.js';
 import type { Slug } from '../../store/slug.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
