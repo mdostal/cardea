@@ -26,7 +26,9 @@ function setup(options: { askAfterStop?: boolean } = {}) {
   const gate = createScreenGate(bus, options);
   gate.watch(SLUG);
   const screens: ScreenStateEvent[] = [];
-  bus.subscribeScreen({ scopeId: SLUG }, (event) => screens.push(event));
+  bus.subscribeScreen({ scopeId: SLUG }, (event) => {
+    if (event.type === 'screen.state') screens.push(event);
+  });
   const lines: MeetingChatEvent[] = [];
   bus.subscribeChat({ scopeId: SLUG }, (event) => lines.push(event));
   const state = (data: MeetingStateData, meetingId = MEETING) =>
@@ -115,7 +117,9 @@ describe('the screen runs only where Cardea is announced and listening (S24.10)'
   it('another receptionist never sees the state, and the same state twice publishes once', () => {
     const h = open();
     const other: ScreenStateEvent[] = [];
-    h.bus.subscribeScreen({ scopeId: 'other-desk' }, (event) => other.push(event));
+    h.bus.subscribeScreen({ scopeId: 'other-desk' }, (event) => {
+      if (event.type === 'screen.state') other.push(event);
+    });
     h.state({ state: 'sitting_in' });
     h.state({ state: 'sitting_in' });
     expect(h.screens).toHaveLength(SCREEN_STEPS.length);
