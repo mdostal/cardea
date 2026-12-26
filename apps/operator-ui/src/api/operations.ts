@@ -1856,7 +1856,7 @@ export interface Operations {
   };
   // Whether an assistant knows anything before its first call (PANT-3518). The call card only counts the entries;
   // what they say is the operator's own text in `untrusted` and is not drawn there.
-  'knowledge.list': { input: { slug: string }; output: { entries: { id: string; public: boolean }[] } };
+  'knowledge.list': { input: { slug: string }; output: { count: number } };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };

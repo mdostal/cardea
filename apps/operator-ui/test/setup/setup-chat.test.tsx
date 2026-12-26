@@ -225,7 +225,7 @@ describe('the setup chat', () => {
       'setup.chat.finish': () => envelope(finished.shift() ?? done),
       'setup.chat.show': () => envelope(done),
       'talk.voice': () => ({ status: 200, body: { data: { configured: true } } }),
-      'knowledge.list': () => ({ status: 200, body: { data: { entries: [] } } }),
+      'knowledge.list': () => ({ status: 200, body: { data: { count: 0 } } }),
     });
     await user.click(await screen.findByRole('button', { name: 'Create' }));
     const list = await screen.findByRole('list', { name: 'What was made' });

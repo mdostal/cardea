@@ -8,10 +8,10 @@ import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 
-function card(entries: { id: string; public: boolean }[], missing?: 'speech_key') {
+function card(count: number, missing?: 'speech_key') {
   const { client, calls } = createFakeClient({
     'talk.voice': () => (missing ? { configured: false, missing } : { configured: true }),
-    'knowledge.list': () => ({ entries }),
+    'knowledge.list': () => ({ count }),
   });
   renderScreen(<CallCard slug="desk" name="Emily" does="Takes messages" company="Example Studio" />, {
     services: fakeServices({ client }),
@@ -21,7 +21,7 @@ function card(entries: { id: string; public: boolean }[], missing?: 'speech_key'
 
 describe('the call card', () => {
   it('shows the name, what it does and a large Call button; typing is small', async () => {
-    const { card: one } = card([{ id: 'k1', public: true }]);
+    const { card: one } = card(1);
     expect(within(one).getByText('Takes messages')).toBeTruthy();
     const call = await within(one).findByRole('button', { name: 'Call Emily' });
     expect(call.className).toContain('btn-call');
@@ -29,7 +29,7 @@ describe('the call card', () => {
   });
 
   it('says plainly when the assistant knows nothing about the company yet', async () => {
-    const { card: one, calls } = card([]);
+    const { card: one, calls } = card(0);
     expect(await within(one).findByText(knowsNothingLine('Emily', 'Example Studio'))).toBeTruthy();
     expect(knowsNothingLine('Emily', 'Example Studio')).toBe(
       'Emily cannot answer about Example Studio yet: nobody has told it what you do.',
@@ -38,14 +38,14 @@ describe('the call card', () => {
   });
 
   it('says nothing about knowledge when something is stored', async () => {
-    const { card: one, calls } = card([{ id: 'k1', public: false }]);
+    const { card: one, calls } = card(1);
     await waitFor(() => expect(calls.map((c) => c.name)).toContain('knowledge.list'));
     await within(one).findByRole('button', { name: 'Call Emily' });
     expect(within(one).queryByText(/cannot answer about/)).toBeNull();
   });
 
   it('when voice cannot run, the large button says what is missing', async () => {
-    const { card: one } = card([{ id: 'k1', public: true }], 'speech_key');
+    const { card: one } = card(1, 'speech_key');
     expect(await within(one).findByRole('button', { name: 'Paste the speech key to call Emily' })).toBeTruthy();
   });
 });

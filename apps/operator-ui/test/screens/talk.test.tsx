@@ -323,7 +323,7 @@ describe('talk page with a named assistant (PANT-3518)', () => {
   it('calls the assistant by name and says when it knows nothing about the company', async () => {
     const { client } = createFakeClient({
       'talk.voice': () => ({ configured: true }),
-      'knowledge.list': () => ({ entries: [] }),
+      'knowledge.list': () => ({ count: 0 }),
       'assistants.list': () => ({
         kind: 'done',
         data: {
