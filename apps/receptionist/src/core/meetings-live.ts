@@ -73,10 +73,13 @@ import type {
   MeetingIntroResult,
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import { createPointsStep, type PointsStep, pointsEvents } from '../screen/points.js';
+import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
 import { researchFor, researchOf } from '../settings/research.js';
 import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
+import { screenOf } from '../settings/screen.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -128,6 +131,11 @@ export interface LiveMeetingsDeps {
    * Slack DM and a push of kind `companion`, nowhere else. `mode` is `meetings.companion.private_note`.
    */
   privateNote?(slug: Slug, meetingId: string, note: KeptNote, mode: PrivateNoteMode): void;
+  /**
+   * The call screen's room (s24-points): its gate, the meeting's wall and the one spend per call the points step
+   * runs under. Without it the points step does not run; sitting in goes on all the same.
+   */
+  screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend'>;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -1116,13 +1124,40 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /**
+   * The call screen's points step for a meeting the assistant sits in (s24-points): it runs only while the listening
+   * gate allows it and under the screen's one spend per call (`screen.spend_cents`), and registers every string with
+   * the meeting's wall before it is published. Without a model or the screen room it does not run.
+   */
+  const pointsStepFor = async (
+    held: Live,
+    id: string,
+    document: Parameters<typeof screenOf>[0],
+  ): Promise<PointsStep | undefined> => {
+    const room = deps.screen;
+    if (room === undefined) return undefined;
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
+    if (!model.ok) return undefined;
+    const spend = room.spend(held.slug, id, screenOf(document).spend_cents);
+    return createPointsStep({
+      llm: model.instance as LlmAdapter,
+      timers: clock,
+      agenda: () => deps.coverAgenda?.(held.slug, id) ?? [],
+      may: () => room.gate.may(held.slug, id, 'points') && spend.may('points'),
+      charge: (usage) => spend.charge('points', usage),
+      wall: room.wall(held.slug, id),
+      ...pointsEvents(live.bus, held.slug, id),
+    });
+  };
+
+  /**
    * Whether the meeting's companion switch is on and the internal assistant now sits in it. Off, it leaves as it
    * always has; on without an inside role, or on a way in that cannot sit in, it leaves and the stream says why.
    */
   const sitsIn = async (held: Live, id: string): Promise<boolean> => {
     const stored = await createMeetingStore(held.store).get(id);
     if (stored === undefined) return false;
-    const settings = meetingsOf((await readSettings(held.store)).document);
+    const { document } = await readSettings(held.store);
+    const settings = meetingsOf(document);
     const { companion } = await companionOf(
       createMeetingCompanionStore(held.store, () => clock.now()),
       {
@@ -1142,6 +1177,26 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
       return undefined;
     });
+    const points = await pointsStepFor(held, id, document).catch((error: unknown) => {
+      deps.warn(held.slug, error, 'the points step could not start; the assistant sits in without it');
+      return undefined;
+    });
+    const wall = deps.screen?.wall(held.slug, id);
+    const hearing =
+      step === undefined && points === undefined
+        ? undefined
+        : {
+            hear(line: { text: string }) {
+              // Every line said is what the wall compares the screen's strings with (s24-points).
+              wall?.heard(line.text);
+              step?.hear(line);
+              points?.hear(line);
+            },
+            stop() {
+              step?.stop();
+              points?.stop();
+            },
+          };
     const replies = repliesFor(held, id);
     const sat = await held.run.sitIn({
       name: inside.name,
@@ -1150,13 +1205,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         replies.ignored('meeting_chat');
         void recordIgnored(held, id);
       },
-      ...(step === undefined ? {} : { inside: { hear: (line) => step.hear(line), stop: () => step.stop() } }),
+      ...(hearing === undefined ? {} : { inside: hearing }),
       ...(settings.companion.announcement === undefined ? {} : { announcement: settings.companion.announcement }),
       ...(settings.companion.not_person_line === undefined
         ? {}
         : { notPersonLine: settings.companion.not_person_line }),
     });
     if (!sat) {
+      points?.stop();
       listeningStopped(held.slug, id, 'way_in_cannot_sit_in');
       return false;
     }
@@ -1167,6 +1223,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       replies.attachInside(step);
       void held.finished.then(() => step.stop());
     }
+    if (points !== undefined) void held.finished.then(() => points.stop());
     held.replies = replies;
     return true;
   };
