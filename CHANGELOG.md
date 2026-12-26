@@ -50,7 +50,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 
 - Every setting and operation is available on the command line, through the operator API and through an MCP server. The API and the MCP server are never on the public address.
 - Phone carriers, models, voices, calendars, memory and characters are adapters you can swap.
-- Upgrading an install made from `dev` before PANT-3540: one with no `sellers.handling` stored now hears sellers and would-be partners out instead of declining them, and its fixed rules version gains `+hear-out/1` (calls, and meetings it screens or hosts). To keep declining, choose `decline` in setup or set `sellers.handling` to `decline` and approve it at the terminal.
+- Upgrading an install made from `dev` before PANT-3540: one with no `sellers.handling` stored now hears sellers and would-be partners out instead of declining them, and its fixed rules version gains `+hear-out/1` (calls, and meetings it screens or hosts; in meetings: not proven live). To keep declining, choose `decline` in setup or set `sellers.handling` to `decline` and approve it at the terminal.
 
 ### Known limits
 
