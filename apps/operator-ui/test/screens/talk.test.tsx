@@ -84,7 +84,7 @@ function setup(configured: boolean, missing?: VoiceMissing) {
     }),
     'talk.end': ({ session_id }) => ({ session_id, outcome: FORWARD }),
   });
-  const services = fakeServices({ client });
+  const services = fakeServices({ client, person: { restart: async () => false } });
   return { calls, ...renderScreen(<Talk />, { services }) };
 }
 
@@ -250,6 +250,7 @@ describe('talk page', () => {
   });
 
   it('when voice is not set up it says what is missing and leads to the setting or the key box', async () => {
+    const user = userEvent.setup();
     const runtime = setup(false, 'voice_runtime');
     expect(await screen.findByText(VOICE_MISSING_LINE.voice_runtime)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Set up voice' }).getAttribute('href')).toMatch(
@@ -270,7 +271,9 @@ describe('talk page', () => {
 
     setup(false, 'not_running');
     expect(await screen.findByText(VOICE_MISSING_LINE.not_running)).toBeTruthy();
-    expect(screen.getByText('cardea start')).toBeTruthy();
+    // One press restarts Cardea; where it cannot restart itself the page says what to do by hand.
+    await user.click(screen.getByRole('button', { name: /^Restart Cardea/ }));
+    expect(await screen.findByText(/start it again, then load this page again/)).toBeTruthy();
   });
 
   it('says voice is off when the server does not say what is missing, never only typing (PANT-3518)', async () => {

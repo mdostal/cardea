@@ -63,8 +63,8 @@ export const FLOWS = [
   },
   {
     name: 'book a meeting',
-    description: 'From the live panel to the new meeting form on the Meetings screen, then creating the meeting.',
-    steps: ['link "meetings', 'button "new meeting'],
+    description: 'From the live panel to the new meeting form on the Calendar screen, then creating the meeting.',
+    steps: ['link "calendar', 'button "new meeting'],
     finalAction: 'create meeting',
   },
 ];
@@ -80,7 +80,7 @@ export const STARTS = [
   { flow: 'approve a pending change', screen: 'Approvals' },
   { flow: 'take over a live call', control: 'Take over' },
   { flow: 'read a message', screen: 'Messages' },
-  { flow: 'book a meeting', screen: 'Meetings' },
+  { flow: 'book a meeting', screen: 'Calendar' },
 ];
 
 /**
@@ -100,6 +100,11 @@ export const EXTRA_SCREENS = [
   '/ui/settings/where',
   '/ui/settings/voices',
   '/ui/settings/rules',
+  '/ui/settings/bookings',
+  '/ui/settings/thinking',
+  '/ui/settings/connections',
+  '/ui/settings/share',
+  '/ui/settings/all',
   '/ui/settings/reconfigure/booking',
   '/ui/settings/reconfigure/llm',
   '/ui/devices',
@@ -129,7 +134,7 @@ export const PRIORITIES = [
   '/ui/live=30',
   '/ui/approvals=30',
   '/ui/messages=30',
-  '/ui/meetings=30',
+  '/ui/calendar=30',
   '/ui/settings=10',
 ];
 

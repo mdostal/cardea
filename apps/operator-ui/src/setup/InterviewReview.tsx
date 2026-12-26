@@ -3,7 +3,7 @@
 // at the end of the setup talk (PANT-3461). The drafted words came from a conversation: they are shown as text only,
 // through `UntrustedText` or in the box they are edited in. "Create" sends `intake.apply`, which over the API only
 // makes a pending approval: the batch is created after the signed-in person approves it on this page (D110).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type FocusEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import { type IntakeCard, type IntakeEdit, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
@@ -69,23 +69,23 @@ function Drafted({
   const drafted = untrustedAt(untrusted, path);
   const [first] = useState(drafted?.truncated ? '' : (drafted?.text ?? ''));
   const kept = useRef(first);
+  const box = {
+    id,
+    'aria-label': label,
+    className: 'field',
+    defaultValue: first,
+    placeholder: drafted?.truncated ? 'Keep as drafted' : undefined,
+    onBlur: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const value = event.currentTarget.value.trim();
+      if (value === kept.current.trim()) return;
+      kept.current = value;
+      change(value);
+    },
+  };
   return (
     <>
       {drafted?.truncated ? <UntrustedText text={drafted.text} source="party" truncated label={SAID} /> : null}
-      <textarea
-        id={id}
-        aria-label={label}
-        className="field"
-        rows={rows}
-        defaultValue={first}
-        placeholder={drafted?.truncated ? 'Keep as drafted' : undefined}
-        onBlur={(event) => {
-          const value = event.currentTarget.value.trim();
-          if (value === kept.current.trim()) return;
-          kept.current = value;
-          change(value);
-        }}
-      />
+      {rows === 1 ? <input {...box} /> : <textarea {...box} rows={rows} />}
     </>
   );
 }
@@ -139,6 +139,28 @@ function FactBoxes({
   );
 }
 
+/** One question of the card: its label and its box, side by side with another where there is room. */
+function Ask({
+  id,
+  label,
+  wide = false,
+  children,
+}: {
+  id: string;
+  label: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={wide ? 'ask wide' : 'ask'}>
+      <label className="lbl" htmlFor={id}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 function CardForm({
   card,
   index,
@@ -157,84 +179,68 @@ function CardForm({
       <h3>
         <Said untrusted={untrusted} path={`${at}.label`} />
       </h3>
-      {card.confirmed ? null : <StatusLine tone="warn">Not all of the read-back was agreed to</StatusLine>}
+      {card.confirmed ? null : (
+        <StatusLine tone="warn">You did not say yes to all of this one yet. Read it once more.</StatusLine>
+      )}
 
-      <label className="lbl" htmlFor={field('assistant')}>
-        Its name
-      </label>
-      <Drafted
-        id={field('assistant')}
-        untrusted={untrusted}
-        path={`${at}.assistant`}
-        rows={1}
-        change={(assistant) => change({ assistant: assistant || undefined })}
-      />
-
-      <label className="lbl" htmlFor={field('brand')}>
-        Company
-      </label>
-      <Drafted
-        id={field('brand')}
-        untrusted={untrusted}
-        path={`${at}.brand`}
-        rows={1}
-        change={(brand) => change({ brand: brand || undefined })}
-      />
-
-      <label className="lbl" htmlFor={field('blurb')}>
-        What it is there for
-      </label>
-      <Drafted
-        id={field('blurb')}
-        untrusted={untrusted}
-        path={`${at}.blurb`}
-        rows={2}
-        change={(blurb) => change({ blurb: blurb || undefined })}
-      />
-
-      <label className="lbl" htmlFor={field('booking')}>
-        Meetings
-      </label>
-      <select
-        id={field('booking')}
-        className="field"
-        value={card.booking}
-        onChange={(event) => change({ booking: event.currentTarget.value as IntakeCard['booking'] })}
-      >
-        <option value="off">Off</option>
-        <option value="hold">Hold each one for a person</option>
-        <option value="book">Book straight into the calendar</option>
-      </select>
-
-      <label className="lbl" htmlFor={field('audience')}>
-        Serves
-      </label>
-      <select
-        id={field('audience')}
-        className="field"
-        value={card.audience ?? ''}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          change({ audience: value === '' ? undefined : (value as 'outside' | 'inside') });
-        }}
-      >
-        <option value="">Both</option>
-        <option value="outside">People outside</option>
-        <option value="inside">Your own people</option>
-      </select>
+      <div className="asks">
+        <Ask id={field('assistant')} label="Its name">
+          <Drafted
+            id={field('assistant')}
+            untrusted={untrusted}
+            path={`${at}.assistant`}
+            rows={1}
+            change={(assistant) => change({ assistant: assistant || undefined })}
+          />
+        </Ask>
+        <Ask id={field('brand')} label="Company">
+          <Drafted
+            id={field('brand')}
+            untrusted={untrusted}
+            path={`${at}.brand`}
+            rows={1}
+            change={(brand) => change({ brand: brand || undefined })}
+          />
+        </Ask>
+        <Ask id={field('audience')} label="Who it is for">
+          <select
+            id={field('audience')}
+            className="field"
+            value={card.audience ?? ''}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              change({ audience: value === '' ? undefined : (value as 'outside' | 'inside') });
+            }}
+          >
+            <option value="">Everybody</option>
+            <option value="outside">People outside</option>
+            <option value="inside">Your own people</option>
+          </select>
+        </Ask>
+        <Ask id={field('booking')} label="Meetings">
+          <select
+            id={field('booking')}
+            className="field"
+            value={card.booking}
+            onChange={(event) => change({ booking: event.currentTarget.value as IntakeCard['booking'] })}
+          >
+            <option value="off">It does not book</option>
+            <option value="hold">It asks you first</option>
+            <option value="book">It books at once</option>
+          </select>
+        </Ask>
+        <Ask id={field('blurb')} label="What it is there for" wide>
+          <Drafted
+            id={field('blurb')}
+            untrusted={untrusted}
+            path={`${at}.blurb`}
+            rows={2}
+            change={(blurb) => change({ blurb: blurb || undefined })}
+          />
+        </Ask>
+      </div>
 
       <FactBoxes card={card} at={at} untrusted={untrusted} change={change} />
-
-      <label className="lbl" htmlFor={field('playbook')}>
-        How it handles a conversation (only it reads this)
-      </label>
-      <Drafted
-        id={field('playbook')}
-        untrusted={untrusted}
-        path={`${at}.playbook`}
-        rows={5}
-        change={(playbook) => change({ playbook })}
-      />
 
       <label className="opt">
         <input
@@ -259,6 +265,16 @@ function CardForm({
 
       <details>
         <summary className="small">More details</summary>
+        <label className="lbl" htmlFor={field('playbook')}>
+          How it handles a conversation (only it reads this)
+        </label>
+        <Drafted
+          id={field('playbook')}
+          untrusted={untrusted}
+          path={`${at}.playbook`}
+          rows={5}
+          change={(playbook) => change({ playbook })}
+        />
         <label className="lbl" htmlFor={field('slug')}>
           Short name
         </label>
@@ -386,6 +402,15 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
     }
   };
 
+  // Made: the drafts are done with, and what comes next takes the page.
+  if (outcome?.kind === 'created') {
+    return (
+      <StatusLine tone="ok">
+        Created{outcome.slugs.length > 0 ? ` ${outcome.slugs.join(', ')}` : ''}. Talk to each one next, then connect
+        what it needs.
+      </StatusLine>
+    );
+  }
   if (review === null) return error ? <StatusLine tone="warn">{error}</StatusLine> : null;
   const data = review.data;
   return (
@@ -394,7 +419,7 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
       <h2>
         Receptionists <span className="muted">({data.receptionists.length})</span>
       </h2>
-      <ul className="stack">
+      <ul className="stack drafts">
         {data.receptionists.map((card, index) => (
           <CardForm
             key={`${name}-${card.id}`}
@@ -419,7 +444,7 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
       {data.connections.length > 0 ? (
         <>
           <h2>Then connect, in this order</h2>
-          <ol aria-label="Connections">
+          <ol aria-label="Connections" className="then-connect">
             {data.connections.map((one) => (
               <li key={one.connection} data-connection={one.connection}>
                 <strong>{one.title}</strong>: {one.connected ? 'already connected, kept' : one.why}
@@ -434,11 +459,6 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
           <p>Nothing is created yet. Read it once more, then approve.</p>
           <ApproveHere id={outcome.id} onApproved={created} onRefused={() => setOutcome(null)} />
         </div>
-      ) : outcome?.kind === 'created' ? (
-        <StatusLine tone="ok">
-          Created{outcome.slugs.length > 0 ? ` ${outcome.slugs.join(', ')}` : ''}. Talk to each one next, then connect
-          what it needs under Settings.
-        </StatusLine>
       ) : (
         <Button disabled={busy || data.receptionists.length === 0} onClick={() => void apply()}>
           Create {data.receptionists.length} receptionist{data.receptionists.length === 1 ? '' : 's'}

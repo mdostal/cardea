@@ -85,6 +85,19 @@ function Command({ children }: { children: ReactNode }) {
   );
 }
 
+/** One step of the way to a server, closed until it is wanted: the page is a list to pick from, not a manual. */
+function Step({ id, title, about, children }: { id: string; title: string; about: string; children: ReactNode }) {
+  return (
+    <details className="card where-step" id={id}>
+      <summary>
+        <h2 id={`${id}-title`}>{title}</h2>
+        <span className="small muted">{about}</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 /** A change asked for from the browser: it waits for the terminal. */
 function Waiting({ approval }: { approval: PendingApproval }) {
   return (
@@ -169,8 +182,7 @@ function Standing({ shown }: { shown: WhereShown }) {
 
 function MoveAll() {
   return (
-    <section className="card" aria-labelledby="where-all">
-      <h2 id="where-all">Move everything at once</h2>
+    <Step id="where-all" title="Move everything at once" about="All receptionists, there or back again.">
       <p>
         All receptionists with their names, knowledge, contacts, numbers and settings, there or back again. Keys stay
         behind: the other side lists which to paste. This install stops answering when it is packed. On this machine:
@@ -182,9 +194,14 @@ function MoveAll() {
         A server set up with <code>docs/install-server.md</code> takes it with <code>cardea-server unpack</code>. The
         folder holds callers' data, so delete it on both sides afterwards.
       </p>
-    </section>
+    </Step>
   );
 }
+
+const SERVICE_KINDS: readonly { id: ServiceKind; title: string; about: string }[] = [
+  { id: 'systemd', title: 'systemd', about: 'The usual way on Linux.' },
+  { id: 'podman', title: 'podman', about: 'In a container, apart from the rest of the computer.' },
+];
 
 function ThisComputer() {
   const { client } = useServices();
@@ -219,7 +236,7 @@ function ThisComputer() {
   const line = shown ? bootLine(shown) : undefined;
   return (
     <section className="card" aria-labelledby="where-here">
-      <h2 id="where-here">1. This computer</h2>
+      <h2 id="where-here">This computer</h2>
       {failed ? (
         <Failed
           retry={() => {
@@ -233,36 +250,40 @@ function ThisComputer() {
       {!shown && !failed ? <Loading what="where Cardea runs" lines={1} /> : null}
       {line ? <StatusLine tone={line.tone}>{line.text}</StatusLine> : null}
       {shown ? <Standing shown={shown} /> : null}
-      <p>
-        To answer calls while you are away, Cardea runs as a service of your user that starts with the computer. Use
-        systemd for Node, or Podman for a container. On a Mac, keep it running in a terminal instead.
-      </p>
-      <fieldset disabled={busy} className="actions">
-        <legend className="sr-only">How the service runs</legend>
-        {(['systemd', 'podman'] as const).map((one) => (
-          <label key={one} className="opt">
-            <input type="radio" name="service-kind" checked={kind === one} onChange={() => setKind(one)} />
-            <span>{one}</span>
-          </label>
-        ))}
+      <p>Let Cardea start with the computer, and it answers calls while you are away.</p>
+      <div className="actions">
         <Button onClick={() => void install()} disabled={busy}>
           {busy ? 'Installing…' : START_AT_BOOT}
         </Button>
-      </fieldset>
+      </div>
       {problem ? <p role="alert">{problem}</p> : null}
       <Lines lines={lines} />
-      <p className="small muted">
-        If it says your user does not linger, the service runs only while you are logged in; run the one command it
-        names. To stop it: <code>cardea where service remove</code>.
-      </p>
+      <details>
+        <summary className="small">How it runs in the background</summary>
+        <fieldset disabled={busy} className="stack">
+          <legend className="sr-only">How the service runs</legend>
+          {SERVICE_KINDS.map(({ id, title, about }) => (
+            <label key={id} className="choice">
+              <input type="radio" name="service-kind" checked={kind === id} onChange={() => setKind(id)} />
+              <span>
+                <strong>{title}</strong>
+                <span className="small muted"> {about}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="small muted">
+          On a Mac, keep it running in a terminal instead. If it says your user does not linger, the service runs only
+          while you are logged in; run the one command it names. To stop it: <code>cardea where service remove</code>.
+        </p>
+      </details>
     </section>
   );
 }
 
 function Choose() {
   return (
-    <section className="card" aria-labelledby="where-choose">
-      <h2 id="where-choose">2. Choose where it runs</h2>
+    <Step id="where-choose" title="Compare the places it can run" about="Sizes and rough monthly costs.">
       <div className="table-scroll">
         <table>
           <thead>
@@ -291,7 +312,7 @@ function Choose() {
         needs about 1.3 GB more. The model, the voice and the phone number are billed to your own keys wherever Cardea
         runs: see <Link href={VOICES_PATH}>Voices and models</Link>.
       </p>
-    </section>
+    </Step>
   );
 }
 
@@ -308,8 +329,7 @@ function Prices() {
       setOffers([...list].sort((a, b) => Number(a.monthlyUsd) - Number(b.monthlyUsd)).slice(0, 8));
     });
   return (
-    <section className="card" aria-labelledby="where-rent">
-      <h2 id="where-rent">3. A rented server</h2>
+    <Step id="where-rent" title="Rent a server" about="See the prices now; nothing is ordered.">
       <p>Cardea can rent one for you. See the prices now; nothing is ordered.</p>
       <div className="actions">
         <select
@@ -352,7 +372,7 @@ function Prices() {
           'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price>\ncardea approve <id>'
         }
       </Command>
-      <p>For Hetzner, Vultr, DigitalOcean or IONOS, rent it, then move the receptionist to it (step 4):</p>
+      <p>For Hetzner, Vultr, DigitalOcean or IONOS, rent it, then move the receptionist to it:</p>
       <Command>
         {
           'cardea host quote --provider host.vultr --json\ncardea host rent <slug> --provider host.vultr --region ewr --plan <plan> --monthly-usd <price>\ncardea approve <id>'
@@ -361,7 +381,7 @@ function Prices() {
       <p className="small muted">
         Hetzner, DigitalOcean and IONOS need a key even for the quote; Hetzner also needs <code>--ssh-id</code>.
       </p>
-    </section>
+    </Step>
   );
 }
 
@@ -380,8 +400,7 @@ function Move({ slug }: { slug: string }) {
     });
   };
   return (
-    <section className="card" aria-labelledby="where-move">
-      <h2 id="where-move">4. Move it to a server</h2>
+    <Step id="where-move" title="Move this receptionist to a server" about="To a Linux server you can reach.">
       <p>
         A Linux server with Node 24 or Podman, a normal user you reach with <code>ssh you@server</code> without a
         password, and systemd. Cardea installs itself there, copies {slug}'s settings without its keys and starts it as
@@ -408,14 +427,13 @@ function Move({ slug }: { slug: string }) {
         remove the copy here with <code>cardea receptionist remove {slug}</code>, so the two never answer the same
         number.
       </p>
-    </section>
+    </Step>
   );
 }
 
 function Address() {
   return (
-    <section className="card" aria-labelledby="where-address">
-      <h2 id="where-address">5. The address and its certificate</h2>
+    <Step id="where-address" title="Its address" about="Where calls arrive, and where you open this page.">
       <p>
         Two addresses, never the same one. The phone company sends calls to the public address. This page lives on the
         operator address, which only you reach.
@@ -424,7 +442,7 @@ function Address() {
       <PublicAddressHere />
       <h3>For this page</h3>
       <PrivateAddressHere />
-    </section>
+    </Step>
   );
 }
 
@@ -447,8 +465,7 @@ function Updates({ slug }: { slug: string }) {
       if (result.kind === 'pending_approval') setApproval(result.approval);
     });
   return (
-    <section className="card" aria-labelledby="where-updates">
-      <h2 id="where-updates">6. Updates</h2>
+    <Step id="where-updates" title="Updates" about="See whether a newer Cardea is out.">
       <p>
         Only a release signed by a trusted key is installed. The databases are backed up first, and any failed step puts
         the old version back. It never restarts during a call or a meeting.
@@ -486,7 +503,7 @@ function Updates({ slug }: { slug: string }) {
         <code>cardea update mode notify</code> or <code>cardea update mode auto</code>. {slug} is updated with the rest
         of the install.
       </p>
-    </section>
+    </Step>
   );
 }
 
@@ -505,8 +522,7 @@ function Backup({ slug }: { slug: string }) {
     });
   };
   return (
-    <section className="card" aria-labelledby="where-backup">
-      <h2 id="where-backup">7. Backup and restore</h2>
+    <Step id="where-backup" title="Backup and restore" about="A copy you keep.">
       <p>
         A backup holds {slug}'s settings, transcripts and contacts, without its keys and unencrypted: keep it private.
         The folder is on the machine that runs Cardea.
@@ -530,16 +546,15 @@ function Backup({ slug }: { slug: string }) {
       <Command>
         {'cardea storage connect <repository>\ncardea storage backups\ncardea receptionist restore --from <dir>'}
       </Command>
-    </section>
+    </Step>
   );
 }
 
 function StopPaying({ slug }: { slug: string }) {
   return (
-    <section className="card" aria-labelledby="where-stop">
-      <h2 id="where-stop">8. How to stop paying</h2>
+    <Step id="where-stop" title="How to stop paying" about="Give back the server, the number and the keys.">
       <ol>
-        <li>Keep a copy if you may want it back (step 7), and copy the folder home.</li>
+        <li>Keep a copy if you may want it back, and copy the folder home.</li>
         <li>
           Stop the receptionist; it finishes live calls first:{' '}
           <code>cardea receptionist remove {slug} --backup-to &lt;dir&gt;</code>
@@ -552,36 +567,31 @@ function StopPaying({ slug }: { slug: string }) {
         <li>Release the phone number in your phone company's console; Cardea does not release numbers.</li>
         <li>Cancel the off-site backup bucket, and delete the model, voice and phone keys at their providers.</li>
       </ol>
-    </section>
+    </Step>
   );
 }
 
 export function WhereItRuns({ slug }: { slug: string }) {
   return (
     <section aria-labelledby="screen-title" className="settings-screen">
-      <h1 id="screen-title">{WHERE_TITLE}</h1>
-      <p>
-        From this computer to a server, in the order to do it. The same steps are in <code>docs/deploy.md</code>, and
-        setting up an empty server is in <code>docs/install-server.md</code>. Anything that spends money, moves data or
-        enters a key is approved at the terminal.
+      <p className="back">
+        <Link href={SETTINGS_PATH}>Back to Settings</Link>
       </p>
+      <h1 id="screen-title">{WHERE_TITLE}</h1>
+      <p>It runs on this computer now. Open a step when you want it on a server that is always on.</p>
       <ThisComputer />
       <Choose />
       <Prices />
       <Move slug={slug} />
       <MoveAll />
       <Address />
-      <section className="card" aria-labelledby="where-check">
-        <h2 id="where-check">Check it answers</h2>
+      <Step id="where-check" title="Check that it answers" about="Three commands and one test call.">
         <Command>{`cardea doctor\ncardea status\ncardea try ${slug}`}</Command>
-        <p>Then call the number from another phone. The call should show here, under Calls.</p>
-      </section>
+        <p>Then call the number from another phone. The call shows under Conversations.</p>
+      </Step>
       <Updates slug={slug} />
       <Backup slug={slug} />
       <StopPaying slug={slug} />
-      <p>
-        <Link href={SETTINGS_PATH}>Back to Settings</Link>
-      </p>
     </section>
   );
 }

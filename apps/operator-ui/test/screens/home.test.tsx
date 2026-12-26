@@ -116,7 +116,8 @@ describe('PANT-3419 Home', () => {
     // Home's menu entry carries the counts.
     const home = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Home/ });
     await waitFor(() => expect(within(home).getByTestId('approvals-badge')).toBeTruthy());
-    expect(within(home).getByTestId('meetings-badge').textContent).toContain('1 booking waits for your yes');
+    const badge = within(home).getByTestId('approvals-badge');
+    await waitFor(() => expect(badge.textContent).toContain('1 waiting for approval, 1 booking waits for your yes'));
   });
 
   it('says so when nothing waits', async () => {

@@ -13,7 +13,6 @@ import type {
   AutonomyLevel,
   Operations,
   PolicyPair,
-  RequestKind,
   RolePairing,
   ValuePolicy,
   Weekday,
@@ -431,16 +430,16 @@ function PolicyPart() {
           </ul>
         </div>
       ) : null}
-      <div className="actions">
-        <Button disabled={busy || waiting !== null || changes.length === 0} onClick={() => void save()}>
-          Ask for approval
-        </Button>
-        {changes.length > 0 ? (
+      {changes.length > 0 ? (
+        <div className="actions">
+          <Button disabled={busy || waiting !== null} onClick={() => void save()}>
+            Ask for approval
+          </Button>
           <Button variant="secondary" disabled={busy} onClick={() => edit(draftOf(view))}>
             Undo my changes
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {notice ? <StatusLine tone="ok">{notice}</StatusLine> : null}
       {problem ? (
         <div className="actions">
@@ -744,7 +743,7 @@ function AutonomyPart({ slug }: { slug: string }) {
       </p>
       {unreadable ? <StatusLine tone="bad">Could not read how far Cardea assigns on its own.</StatusLine> : null}
       {view === null ? null : (
-        <ul className="settings">
+        <ul className="settings autonomy-kinds">
           {view.kinds.map((k) => {
             const level = chosen[k.kind] ?? k.level;
             const select = `${id}-${k.kind}`;
@@ -754,16 +753,13 @@ function AutonomyPart({ slug }: { slug: string }) {
                   <label className="setting-name" htmlFor={select}>
                     {KIND_TEXT[k.kind]}
                   </label>
-                  <span className="setting-value" data-value>
-                    {LEVEL_TEXT[k.level]}
-                  </span>
                 </div>
                 <div className="setting-edit">
                   <select
                     id={select}
                     className="field"
                     value={level}
-                    aria-describedby={`${select}-w`}
+                    aria-describedby={level === k.level ? undefined : `${select}-w`}
                     onChange={(e) => setChosen({ ...chosen, [k.kind]: e.target.value as AutonomyLevel })}
                   >
                     {LEVEL_ORDER.map((l) => (
@@ -773,16 +769,21 @@ function AutonomyPart({ slug }: { slug: string }) {
                       </option>
                     ))}
                   </select>
-                  <ConfirmButton
-                    label={`Set ${KIND_TEXT[k.kind].toLowerCase()}`}
-                    variant="secondary"
-                    disabled={level === k.level || waiting !== null}
-                    run={(confirm) => set(k.kind, level, confirm)}
-                  />
+                  {level === k.level ? null : (
+                    <ConfirmButton
+                      short="Change it"
+                      label={`Set ${KIND_TEXT[k.kind].toLowerCase()}`}
+                      variant="secondary"
+                      disabled={waiting !== null}
+                      run={(confirm) => set(k.kind, level, confirm)}
+                    />
+                  )}
                 </div>
-                <p id={`${select}-w`} className="small muted">
-                  {what(level)}
-                </p>
+                {level === k.level ? null : (
+                  <p id={`${select}-w`} className="small muted">
+                    Now: <span data-value>{LEVEL_TEXT[k.level]}</span>. {what(level)}
+                  </p>
+                )}
               </li>
             );
           })}

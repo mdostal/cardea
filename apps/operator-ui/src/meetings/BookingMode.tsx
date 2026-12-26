@@ -91,7 +91,7 @@ export function BookingMode({
           </label>
         ))}
       </fieldset>
-      <ConfirmButton label="Ask for approval" run={run} disabled={choice === current} />
+      {choice === current ? null : <ConfirmButton label="Ask for approval" run={run} />}
       {saved.kind === 'saved' ? <StatusLine tone="ok">Saved</StatusLine> : null}
       {saved.kind === 'pending' ? (
         <div className="pending-approval" data-approval={saved.approval.id}>

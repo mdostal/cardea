@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { routes, sections } from '../../src/app/routes';
@@ -121,16 +121,19 @@ describe('UI.24 shell layout', () => {
   });
 
   it('a new install with no receptionist opens the start page, and its name appears once one exists', async () => {
-    const user = userEvent.setup();
+    const _user = userEvent.setup();
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     const { location } = renderApp({ path: '/home', services: fakeServices({ client }) });
     await waitFor(() => expect(location.history.at(-1)).toMatch(/^\/start\/(company|receptionist|talk|connect)$/));
     expect(chosen()).toBeNull();
 
+    // Setting up has no menu to wander off into.
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+
     // Setup created the first receptionist; the next move reads the list again and Home stays.
     receptionists = [{ slug: 'studio', level: 'screening' }];
-    await user.click(screen.getByRole('link', { name: 'Home' }));
+    act(() => location.navigate('/home'));
     expect(await screen.findByText('studio')).toBeTruthy();
     expect(location.history.at(-1)).toBe('/home');
   });

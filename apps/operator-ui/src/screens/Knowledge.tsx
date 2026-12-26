@@ -488,7 +488,7 @@ function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: C
             {together.length > 1 && together.length < open.length ? (
               <p className="small muted">Prices and opening times are kept one by one.</p>
             ) : null}
-            <UntrustedCard mark="Shown as text, from the page or person named">
+            <UntrustedCard mark="From the page or person named">
               <ul className="knowledge-facts">{here.map(row)}</ul>
             </UntrustedCard>
           </section>
@@ -498,7 +498,7 @@ function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: C
         <section className="card stack" aria-label="Rules for your receptionists">
           <h2>Rules for your receptionists</h2>
           <p className="small muted">Callers never hear these.</p>
-          <UntrustedCard mark="Shown as text, from the person who wrote it">
+          <UntrustedCard mark="From the person who wrote it">
             <ul className="knowledge-facts">{rules.map(row)}</ul>
           </UntrustedCard>
         </section>
@@ -506,7 +506,7 @@ function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: C
       {dropped.length > 0 ? (
         <details className="card">
           <summary>Dropped ({dropped.length})</summary>
-          <UntrustedCard mark="Shown as text">
+          <UntrustedCard mark="From outside">
             <ul className="knowledge-facts">
               {dropped.map((fact) => (
                 <li key={fact.id} className="knowledge-fact">
@@ -646,7 +646,7 @@ function Look({ slug, loaded, change }: { slug: string; loaded: Loaded; change: 
     <section className="card stack" aria-label="Name and look">
       <h2>Name and look</h2>
       <p className="small muted">Keep what is yours. Cardea remembers it for your screens and changes nothing now.</p>
-      <UntrustedCard mark="Shown as text, from your website">
+      <UntrustedCard mark="From your website">
         <ul className="knowledge-facts">
           {looks.map(({ id, field, value, image, state }) => (
             <li key={id} className="knowledge-fact">

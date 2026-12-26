@@ -8,17 +8,20 @@ import { useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
+import { MenuIcon, SearchIcon } from '../components/icons';
 import { Mark } from '../components/Mark';
 import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
+import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
 import { NewVersion } from './NewVersion';
 import { PendingNotice } from './PendingNotice';
 import { RestartNotice } from './RestartNotice';
+import { useReceptionists } from './receptionists';
 import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
 import { SHOW_SHORTCUTS, Shortcuts } from './Shortcuts';
 import { Switcher } from './Switcher';
@@ -45,13 +48,14 @@ function useActiveSection(): Section | undefined {
 }
 
 function NavItem({ section, active }: { section: Section; active: boolean }) {
-  const { path, label, badge: Badge } = section;
+  const { path, label, icon, badge: Badge } = section;
   const { count } = useUnread();
   const badge = section.screens.some((screen) => screen.path === BADGED) && count ? count : null;
   return (
     <li>
       <Link href={path} aria-current={active ? 'page' : undefined}>
-        {label}
+        <MenuIcon name={icon} />
+        <span>{label}</span>
         {Badge ? <Badge /> : null}
         {badge ? (
           <span className="badge nav-badge" data-unread={badge}>
@@ -81,6 +85,8 @@ function SectionTabs({ section }: { section: Section | undefined }) {
   const [location] = useLocation();
   const { count } = useUnread();
   if (!section || section.screens.length < 2) return null;
+  // A page inside Settings has its own way back; the tabs would only stand between it and its title.
+  if (section.path === '/settings' && /^\/settings\/./.test(location)) return null;
   return (
     <nav aria-label={`${section.label} screens`} className="section-tabs">
       <ul>
@@ -174,6 +180,10 @@ export function Shell() {
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
   const open = useActiveSection();
   useDocumentTitle(useScreenLabel(open));
+  // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).
+  const [location] = useLocation();
+  const settingUp = location === START_PATH || location.startsWith(`${START_PATH}/`);
+  const someone = (useReceptionists().list?.length ?? 0) > 0;
 
   const nav = (
     <nav aria-label="Main">
@@ -223,23 +233,45 @@ export function Shell() {
   );
 
   return (
-    <div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
+    <div
+      className={['shell', wide ? 'wide' : null, settingUp ? 'setting-up' : null].filter(Boolean).join(' ')}
+      data-layout={wide ? 'two-pane' : 'one-column'}
+    >
       <header className="shell-top">
         <span className="brand">
           <Mark />
           Cardea
         </span>
         <Switcher />
+        {settingUp || !wide ? null : (
+          <button
+            type="button"
+            className="go-to-open"
+            aria-label="Find a page"
+            aria-haspopup="dialog"
+            onClick={() => window.dispatchEvent(new Event(SHOW_GO_TO))}
+          >
+            <SearchIcon />
+            <span>Find a page</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        )}
+        {settingUp && someone ? (
+          <Link href={HOME} className="btn btn-quiet">
+            Leave setup
+          </Link>
+        ) : null}
         <AccountMenu
           onPopOut={poppedOut ? null : () => popOut(base)}
           onShortcuts={wide ? () => window.dispatchEvent(new Event(SHOW_SHORTCUTS)) : null}
         />
       </header>
       {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
-      {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
+      {wide && !settingUp ? <aside aria-label="Navigation pane">{nav}</aside> : null}
       {main}
-      {wide ? null : nav}
+      {wide || settingUp ? null : nav}
       <Shortcuts />
+      <GoTo />
     </div>
   );
 }

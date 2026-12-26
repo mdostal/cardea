@@ -130,22 +130,26 @@ export function WhatItDoes({ slug }: { slug: string }) {
   const ai = use === undefined ? 'Checking…' : lastUseWords(use);
   return (
     <section className="card what-it-does" aria-labelledby="what-it-does-title">
-      <h2 id="what-it-does-title">What it does for you</h2>
-      <ul>
-        {rowsOf(connections, people, ai).map((row) => (
-          <li key={row.title}>
-            <span className="step-text">
-              <strong>{row.title}</strong>
-              <span className="small muted">{row.state}</span>
-            </span>
+      <details>
+        <summary>
+          <h2 id="what-it-does-title">What it does for you</h2>
+        </summary>
+        <ul>
+          {rowsOf(connections, people, ai).map((row) => (
+            <li key={row.title}>
+              <span className="step-text">
+                <strong>{row.title}</strong>
+                <span className="small muted">{row.state}</span>
+              </span>
 
-            <Link href={row.next.href} className="btn btn-secondary">
-              {row.next.action}
-              <span className="sr-only">: {row.title}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+              <Link href={row.next.href} className="btn btn-secondary">
+                {row.next.action}
+                <span className="sr-only">: {row.title}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }

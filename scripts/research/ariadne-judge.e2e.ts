@@ -42,24 +42,25 @@ const say = (text: string) => process.stdout.write(`ariadne-judge: ${text}\n`);
 const reads = operations.operations.filter((op) => !op.mutates).map((op) => op.name);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The wizard's identity step. Since PANT-2741 the operator types the name callers hear and the short name fills
-// itself from it; builds before that asked for Slug and Brand. Returns the labels typed into.
-async function fillIdentity(page: Page): Promise<string[]> {
-  await page
-    .getByLabel(/^(Business or personal name|Slug)$/)
-    .first()
-    .waitFor({ timeout: 10_000 });
-  const name = page.getByLabel('Business or personal name', { exact: true });
-  if (await name.count()) {
-    await name.fill('Front Desk');
-    // Wait for the suggested short name: Next pressed before it arrives is refused for an empty short name.
-    const short = page.getByLabel('Short name', { exact: true });
-    await expect.poll(() => short.inputValue(), { timeout: 5000 }).toBe('front-desk');
-    return ['Business or personal name'];
+// What a wizard step asks to be typed: the assistant's name and the business. The short name fills itself from them,
+// and Next pressed before it arrives is refused for an empty one. Returns the labels typed into.
+const TYPED: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^Assistant's name/, 'Robin'],
+  [/^Business or personal name/, 'Front Desk'],
+];
+async function fillStep(page: Page): Promise<string[]> {
+  const form = page.locator('form.step-form');
+  await form.locator('#step-title').waitFor({ timeout: 10_000 });
+  const labels: string[] = [];
+  for (const [label, value] of TYPED) {
+    const box = form.getByLabel(label);
+    if ((await box.count()) !== 1 || (await box.inputValue()) !== '') continue;
+    await box.fill(value);
+    labels.push(label.source.slice(1));
   }
-  await page.getByLabel('Slug', { exact: true }).fill('front-desk');
-  await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
-  return ['Slug', 'Brand'];
+  const short = form.getByLabel(/^Short name/);
+  if ((await short.count()) === 1) await expect.poll(() => short.inputValue(), { timeout: 5000 }).not.toBe('');
+  return labels;
 }
 let phone: LivePhone | undefined;
 const closers: Array<() => Promise<void> | void> = [];
@@ -264,7 +265,7 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
   {
     name: 'new meeting form',
     phase: 'main',
-    path: '/ui/meetings',
+    path: '/ui/calendar',
     async open(page) {
       await page.getByRole('button', { name: 'New meeting' }).click({ timeout: 10_000 });
       await page.getByRole('form', { name: 'New meeting' }).waitFor();
@@ -275,9 +276,9 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     phase: 'main',
     path: '/ui/settings/setup',
     async open(page) {
-      await fillIdentity(page);
       for (let i = 0; i < 40; i += 1) {
         if (await page.getByRole('button', { name: /^Create/ }).count()) return;
+        await fillStep(page);
         const title = ((await page.locator('form.step-form #step-title').textContent()) ?? '').trim();
         await (await onward(page)).click({ timeout: 10_000 });
         await waitForStepChange(page, title);
@@ -545,10 +546,6 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
       await press(settings.target, settings.press);
       if (settings.inSheet) await press(settings.inSheet, 'link "Settings"');
       await press(page.getByRole('link', { name: 'Add another receptionist' }), 'link "Add another receptionist"');
-      for (const label of await fillIdentity(page)) {
-        path.push(`type in textbox "${label}"`);
-        typed += 1;
-      }
       for (let i = 0; i < 40 && reason === null; i += 1) {
         const create = page.getByRole('button', { name: /^Create/ });
         if (await create.count()) {
@@ -558,6 +555,10 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         const form = page.locator('form.step-form');
         const title = ((await form.locator('#step-title').textContent()) ?? '').trim();
         wizardSteps.push(title);
+        for (const label of await fillStep(page)) {
+          path.push(`type in textbox "${label}"`);
+          typed += 1;
+        }
         const chosen = await onward(page);
         if (await chosen.isDisabled()) reason = `step "${title}" waits for something only the terminal gives`;
         else {

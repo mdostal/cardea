@@ -83,7 +83,7 @@ export interface UntrustedCardProps {
 }
 
 /** Shows one quiet mark for the outside text inside it; the fields keep their labels and their screen-reader words. */
-export function UntrustedCard({ children, mark = 'Shown as text, from the caller' }: UntrustedCardProps) {
+export function UntrustedCard({ children, mark = 'From the caller' }: UntrustedCardProps) {
   return (
     <CardMark.Provider value={true}>
       <span className="untrusted-mark" aria-hidden="true">

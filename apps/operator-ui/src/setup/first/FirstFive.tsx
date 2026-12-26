@@ -11,7 +11,7 @@ import { ReceptionistPlace } from './ReceptionistPlace';
 import { First, type FirstState, loadFirst, PLACES, saveFirst } from './state';
 import { TalkPlace } from './TalkPlace';
 
-export const FIRST_TITLE = 'Your receptionist in five minutes';
+export const FIRST_TITLE = 'Set up your receptionist';
 const LAST_KEY = 'cardea-first-five-place';
 
 export function FirstFive() {

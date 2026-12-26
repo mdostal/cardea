@@ -281,7 +281,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                 </p>
               ) : null}
               <div className="booking-fields">
-                <UntrustedCard mark="Shown as text, from the guest">
+                <UntrustedCard mark="From the guest">
                   {CALLER_FIELDS.map(([field, label]) => {
                     const value = untrustedAt(list.untrusted, `${at}.${field}`);
                     return value ? (

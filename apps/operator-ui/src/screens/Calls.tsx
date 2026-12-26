@@ -130,7 +130,7 @@ export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
   );
 }
 
-export const CALLS_MARK = 'Names and summaries are shown as text, from the caller';
+export const CALLS_MARK = 'In the caller’s own words';
 
 export function Calls({ now = systemNow }: CallsProps) {
   const { client } = useServices();

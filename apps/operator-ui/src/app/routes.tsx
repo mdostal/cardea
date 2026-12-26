@@ -2,7 +2,8 @@
 // placeholder by changing its own line only. Every screen keeps its own address, so old links still work; the menu
 // shows the eight entries, and an entry with several screens shows them as tabs above the screen.
 import type { ComponentType, ReactNode } from 'react';
-import { MeetingsBadge } from '../meetings/held';
+import type { MenuIconName } from '../components/icons';
+import { useHeldRequests } from '../meetings/held';
 import { Approvals } from '../screens/Approvals';
 import { AssistantsCompare } from '../screens/AssistantsCompare';
 import { Calendar } from '../screens/Calendar';
@@ -25,7 +26,8 @@ import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
 import { WaitingReplies } from '../screens/WaitingReplies';
 import { AI_PATH, WithYourAi } from '../screens/WithYourAi';
-import { ApprovalsBadge } from './approvals';
+import { useApprovals } from './approvals';
+import { useSelection } from './services';
 
 export interface ScreenRoute {
   path: string;
@@ -40,6 +42,7 @@ export interface Section {
   /** Where the menu entry goes: its first screen. */
   path: string;
   label: string;
+  icon: MenuIconName;
   /** The screens under this entry, shown as tabs when there are more than one. */
   screens: readonly ScreenRoute[];
   /** Shown inside the menu entry, e.g. a count. */
@@ -51,13 +54,27 @@ export interface Section {
   bar?: true;
 }
 
-/** Home's count: approvals and booking requests that wait for a yes. */
+/** Home's count, one number: approvals and booking requests that wait for a yes. A screen reader hears both. */
 function WaitingBadge() {
+  const { items } = useApprovals();
+  const { slug } = useSelection();
+  const { held } = useHeldRequests(slug);
+  const count = items.length + held.length;
+  if (count === 0) return null;
+  const parts = [
+    items.length > 0 ? `${items.length} waiting for approval` : null,
+    held.length > 0
+      ? held.length === 1
+        ? '1 booking waits for your yes'
+        : `${held.length} bookings wait for your yes`
+      : null,
+  ];
+  const label = parts.filter(Boolean).join(', ');
   return (
-    <>
-      <ApprovalsBadge />
-      <MeetingsBadge />
-    </>
+    <span className="badge nav-badge" data-testid="approvals-badge" title={label}>
+      <span aria-hidden="true">{count}</span>
+      <span className="visually-hidden">{label}</span>
+    </span>
   );
 }
 
@@ -65,6 +82,7 @@ export const sections: readonly Section[] = [
   {
     path: '/home',
     label: 'Home',
+    icon: 'home',
     badge: WaitingBadge,
     bar: true,
     screens: [
@@ -72,10 +90,17 @@ export const sections: readonly Section[] = [
       { path: '/approvals', pattern: '/approvals/:id?', label: 'Approvals', screen: <Approvals /> },
     ],
   },
-  { path: '/talk', label: 'Talk', bar: true, screens: [{ path: '/talk', label: 'Talk', screen: <Talk /> }] },
+  {
+    path: '/talk',
+    label: 'Talk',
+    icon: 'talk',
+    bar: true,
+    screens: [{ path: '/talk', label: 'Talk', screen: <Talk /> }],
+  },
   {
     path: '/calls',
     label: 'Conversations',
+    icon: 'calls',
     bar: true,
     screens: [
       { path: '/calls', pattern: '/calls/:id?', label: 'Conversations', screen: <CallsScreen /> },
@@ -90,12 +115,14 @@ export const sections: readonly Section[] = [
   {
     path: '/calendar',
     label: 'Calendar',
+    icon: 'calendar',
     bar: true,
     screens: [{ path: '/calendar', label: 'Calendar', screen: <Calendar /> }],
   },
   {
     path: '/contacts',
     label: 'Contacts',
+    icon: 'contacts',
     screens: [
       { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
       { path: '/outbox', label: 'Contacts outbox', screen: <ContactsOutbox /> },
@@ -105,11 +132,13 @@ export const sections: readonly Section[] = [
   {
     path: '/knowledge',
     label: 'Knowledge',
+    icon: 'knowledge',
     screens: [{ path: '/knowledge', label: 'Knowledge', screen: <Knowledge /> }],
   },
   {
     path: '/roles',
     label: 'Assistants',
+    icon: 'roles',
     screens: [
       { path: '/roles', pattern: '/roles/:assistant?/:part?', label: 'Assistants', screen: <Roles /> },
       { path: '/characters', pattern: '/characters/:id?', label: 'Characters', screen: <Characters /> },
@@ -120,11 +149,13 @@ export const sections: readonly Section[] = [
   {
     path: '/numbers',
     label: 'Phone numbers',
+    icon: 'numbers',
     screens: [{ path: '/numbers', label: 'Phone numbers', screen: <PhoneNumbersScreen /> }],
   },
   {
     path: '/settings',
     label: 'Settings',
+    icon: 'settings',
     screens: [
       { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
       { path: AI_PATH, label: 'Works with your AI', screen: <WithYourAi /> },
@@ -132,8 +163,19 @@ export const sections: readonly Section[] = [
   },
 ];
 
+/**
+ * Pages that keep their address under Settings and belong to another entry: connecting the calendar people book on is
+ * part of Calendar, and getting a phone line part of Phone numbers (PANT-3612).
+ */
+export const ELSEWHERE: readonly { pattern: string; section: string }[] = [
+  { pattern: '/settings/reconfigure/booking', section: '/calendar' },
+  { pattern: '/settings/phone', section: '/numbers' },
+];
+
 /** True when the address is one of the section's screens; `matches` tests one route pattern. */
 export function sectionMatches(section: Section, matches: (pattern: string) => boolean): boolean {
+  const moved = ELSEWHERE.find((one) => matches(one.pattern));
+  if (moved) return moved.section === section.path;
   return section.screens.some((screen) => matches(screen.pattern ?? screen.path));
 }
 

@@ -100,6 +100,14 @@
     overflow: visible;
   }
 
+  .shell-main summary::before {
+    transition: transform var(--motion-calm) var(--motion-out);
+  }
+
+  dialog.go-to[open] {
+    animation: motion-menu var(--motion-quick) var(--motion-out);
+  }
+
   .account::details-content,
   .who::details-content {
     height: auto;

@@ -81,9 +81,9 @@ describe('Voices and models', () => {
     });
     const { container } = renderScreen(<VoicesAndModels slug={SLUG} />, { services: fakeServices({ client }) });
     await screen.findByText(new RegExp(IN_USE));
-    expect(screen.getByRole('heading', { name: /A model on your own computer/ }).textContent).toContain(IN_USE);
+    expect(screen.getByRole('rowheader', { name: /A model on your own computer/ }).textContent).toContain(IN_USE);
     // Every choice says what it costs and who hears it.
-    expect(container.querySelectorAll('dt').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('td[data-label]').length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: TIME_MODEL }));
     await screen.findByText('It answered in 400 ms.');

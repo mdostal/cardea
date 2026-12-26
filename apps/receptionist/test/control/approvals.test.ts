@@ -83,7 +83,7 @@ describe('R0.5, R0.15, R0.18 terminal-only approvals', () => {
     const apiBody = apiRes.json();
     expect(apiBody.untrusted).toEqual({});
     expect(apiBody.data.pending_approval.id).toBeTypeOf('string');
-    expect(apiBody.data.pending_approval.summary).toContain('settings.install.set');
+    expect(apiBody.data.pending_approval.summary).toContain('Set the public web address of this Cardea');
     expect(apiBody.data.pending_approval.expires_at).toBeTypeOf('string');
     expect(setInstallSetting).not.toHaveBeenCalled();
 

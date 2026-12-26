@@ -17,7 +17,7 @@
 // "Call Emily"; when voice cannot run it says what is missing and leads to it, and typing is a small link
 // beside it. Text never stands in for voice without a word. While a voice conversation runs, one line says
 // who is speaking.
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { createEventStore, useEvents } from '../api/events';
@@ -157,6 +157,7 @@ function voiceFixPath(missing: VoiceMissing): string | null {
 
 /** The large voice button: "Call Emily" when voice can run, else what is missing and the way to it. */
 function VoiceButton({
+  slug,
   voice,
   name,
   busy,
@@ -165,6 +166,7 @@ function VoiceButton({
   onKey,
   onCheck,
 }: {
+  slug: string;
   voice: VoiceState;
   name?: string | undefined;
   busy: boolean;
@@ -192,6 +194,7 @@ function VoiceButton({
         </Link>
       );
     }
+    if (voice.missing === 'not_running') return <RestartForVoice slug={slug} label={label} onBack={onCheck} />;
     return (
       <Button className="btn-call" disabled={voice.missing !== 'speech_key'} onClick={onKey}>
         {label}
@@ -212,6 +215,51 @@ function VoiceButton({
   );
 }
 
+/** How often, and how long, the page asks whether voice is back after the restart. */
+const BACK_EVERY_MS = 2_000;
+const BACK_WITHIN_MS = 60_000;
+
+/** Voice is set up but not running: Cardea restarts itself where it can, else the page says how to do it by hand. */
+function RestartForVoice({ slug, label, onBack }: { slug: string; label: string; onBack(): void }) {
+  const { client, person } = useServices();
+  const [state, setState] = useState<'open' | 'busy' | 'by_hand'>('open');
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const restart = async () => {
+    setState('busy');
+    if (!(await person.restart(slug).catch(() => false))) {
+      setState('by_hand');
+      return;
+    }
+    const until = Date.now() + BACK_WITHIN_MS;
+    while (live.current && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, BACK_EVERY_MS));
+      // Not back yet is expected here; the next try asks again.
+      const now = await client.call('talk.voice', { slug }).catch(() => undefined);
+      if (now?.kind === 'done' && now.data.configured && !now.data.missing) return onBack();
+    }
+    if (live.current) setState('by_hand');
+  };
+  if (state === 'by_hand') {
+    return (
+      <p className="small">
+        Cardea could not bring voice back by itself. Close Cardea on the computer it runs on and start it again, then
+        load this page again.
+      </p>
+    );
+  }
+  return (
+    <Button className="btn-call" disabled={state === 'busy'} onClick={() => void restart()}>
+      {state === 'busy' ? 'Restarting...' : label}
+    </Button>
+  );
+}
+
 /** What is missing for voice, in words, and the key box or the restart command when that is the fix. */
 function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceMissing; onStored(): void }) {
   return (
@@ -227,11 +275,7 @@ function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceM
           command={`cardea settings wizard ${slug} voice_runtime`}
           onStored={onStored}
         />
-      ) : (
-        <p className="small muted">
-          At a terminal on that machine: <code>cardea start</code>
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -502,9 +546,9 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
             </form>
           ) : (
             <>
-              {page ? <KnowsNothing slug={slug} name={name ?? 'This receptionist'} /> : null}
               <div className="talk-start">
                 <VoiceButton
+                  slug={slug}
                   voice={voice}
                   name={name}
                   busy={busy}
@@ -532,6 +576,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
                 <p className="small muted talk-voice">{VOICE_OFF_LINE}</p>
               ) : null}
               {voice.kind === 'unchecked' ? <p className="small muted talk-voice">{VOICE_UNCHECKED_LINE}</p> : null}
+              {page ? <KnowsNothing slug={slug} name={name ?? 'This receptionist'} /> : null}
               {sessionId || !page ? null : (
                 <section className="talk-try" aria-labelledby="talk-try">
                   <h2 id="talk-try">Things to try</h2>

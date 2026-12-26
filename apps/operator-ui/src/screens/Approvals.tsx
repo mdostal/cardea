@@ -23,6 +23,7 @@ import { useHeldRequests } from '../meetings/held';
 import { ValueSuggestions } from '../value/ValueSuggestions';
 
 export const TERMINAL_HINT = 'Or at a terminal on the machine that runs Cardea:';
+export const APPROVAL_DETAILS = 'Details';
 
 /** The exact command shown and copied for an approval. */
 export function approveCommand(id: string): string {
@@ -39,13 +40,12 @@ export function surfaceLabel(surface: string): string {
   return SURFACES[surface] ?? surface;
 }
 
-/** `m:ss` (or `h:mm:ss`) left until `expiresAt`; never negative. */
+/** Time left until `expiresAt`: whole hours while there are any, then `m:ss`; never negative. */
 export function countdown(expiresAt: number, now: number): string {
   const total = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = String(total % 60).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  if (hours > 0) return hours === 1 ? '1 hour' : `${hours} hours`;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -102,22 +102,28 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
       )}
       <p className="small muted">
         {item.receptionist_slug ? <>For {nameOf(item.receptionist_slug)} · </> : null}
-        Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span> · expires in{' '}
+        expires in{' '}
         <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
           {left}
         </time>
       </p>
       <ApproveHere key={item.outdated ?? ''} id={item.id} brief label={item.operation ?? item.id} />
-      {item.outdated ? null : (
-        <details>
-          <summary className="small">{TERMINAL_HINT}</summary>
-          <p className="small muted">
-            <code className="approval-id">{item.id}</code>
-            {item.operation ? ` ${item.operation}` : null}
-          </p>
-          <CopyCommand command={approveCommand(item.id)} />
-        </details>
-      )}
+      <details>
+        <summary className="small">{APPROVAL_DETAILS}</summary>
+        <p className="small muted">
+          Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span>
+        </p>
+        <p className="small muted">
+          <code className="approval-id">{item.id}</code>
+          {item.operation ? ` ${item.operation}` : null}
+        </p>
+        {item.outdated ? null : (
+          <>
+            <p className="small">{TERMINAL_HINT}</p>
+            <CopyCommand command={approveCommand(item.id)} />
+          </>
+        )}
+      </details>
     </li>
   );
 }

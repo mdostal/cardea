@@ -10,6 +10,8 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { customizeRolePath } from '../customize/paths';
+import { connectHref } from '../screens/connect-next';
 import { TalkWith } from '../screens/Talk';
 import { NamedCallCard } from '../talk/CallCard';
 import { type CreatedRole, InterviewReview } from './InterviewReview';
@@ -252,7 +254,15 @@ export function TalkSetup() {
   }
   return (
     <section aria-labelledby="talk-setup-title">
-      <h1 id="talk-setup-title">{reading ? 'Here is what I understood' : 'Talk it through'}</h1>
+      <h1 id="talk-setup-title">
+        {made !== null
+          ? made.length === 1
+            ? 'Your receptionist is ready'
+            : 'Your receptionists are ready'
+          : reading
+            ? 'Here is what I understood'
+            : 'Talk it through'}
+      </h1>
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
       {talk.needs_model ? (
         <section className="card" aria-labelledby="talk-model-title">
@@ -262,9 +272,11 @@ export function TalkSetup() {
         </section>
       ) : reading ? (
         <>
-          <p>
-            Read it through, change what you like, then create it. It answers nobody outside until you switch that on.
-          </p>
+          {made === null ? (
+            <p>
+              Read it through, change what you like, then create it. It answers nobody outside until you switch that on.
+            </p>
+          ) : null}
           <InterviewReview
             key={talk.interview}
             slug={talk.slug}
@@ -293,9 +305,26 @@ export function TalkSetup() {
                   <NamedCallCard key={one.slug} slug={one.slug} does={one.label} />
                 ))}
               </section>
-              <p className="created-next">
-                <Link href="/home">Connect your calendar and a phone number</Link>
-              </p>
+              <section className="card" aria-labelledby="made-next">
+                <h2 id="made-next">Next</h2>
+                <div className="row">
+                  <Link href={connectHref('integrations')} className="btn btn-primary">
+                    Connect your calendar
+                  </Link>
+                  <Link href={connectHref('phone')} className="btn btn-secondary">
+                    Get a phone number
+                  </Link>
+                  {made[0] ? (
+                    <Link href={customizeRolePath(made[0].slug, 'words')} className="btn btn-quiet">
+                      Voice and first words
+                    </Link>
+                  ) : null}
+                </div>
+                <p className="small muted">
+                  Cal.com, Calendly or Google for the calendar. <Link href="/home">Home</Link> keeps the list of what is
+                  left.
+                </p>
+              </section>
               {made[0] ? (
                 <HelperChoice created={made[0].slug} slugs={made.map((one) => one.slug)} interview={talk.interview} />
               ) : null}

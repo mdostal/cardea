@@ -103,7 +103,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                 <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
                 <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
               </p>
-              <UntrustedCard mark="Shown as text, from the guest">
+              <UntrustedCard mark="From the guest">
                 {name ? (
                   <UntrustedText inline text={name.text} source="party" truncated={name.truncated} label="Who asked" />
                 ) : null}

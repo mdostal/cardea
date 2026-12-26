@@ -114,7 +114,6 @@ code {
 
 .btn:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .btn-primary {
@@ -140,6 +139,14 @@ code {
   color: var(--color-muted);
   padding-inline: var(--space-2);
   font-weight: var(--weight-medium);
+}
+
+/* a button that cannot be pressed now: plainly off, and still readable */
+.btn:is(.btn-primary, .btn-secondary, .btn-danger):disabled {
+  background: var(--color-raised);
+  color: var(--color-muted);
+  border-color: var(--color-border-strong);
+  border-style: dashed;
 }
 
 /* badges and status colours */
@@ -2896,10 +2903,6 @@ textarea.field {
   vertical-align: middle;
 }
 
-.every-setting > summary {
-  border-top: 1px solid var(--color-border);
-}
-
 .pending-approval {
   padding: var(--space-3) var(--space-4);
   background: var(--color-raised);
@@ -4631,4 +4634,413 @@ h1 + .btn,
 .first-words-row > .choice {
   flex: 1;
   min-width: 0;
+}
+
+/* PANT-3612: the pass over the whole app. */
+
+/* A list drawn as cards has no bullets and starts where the page does. */
+.stack:is(ul, ol),
+.drafts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* menu icons: beside the word in the menu, above it in the bar on a phone */
+.menu-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.shell.wide .nav a {
+  gap: var(--space-3);
+}
+
+.shell:not(.wide) .nav a,
+.shell:not(.wide) .nav-more {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+}
+
+.shell:not(.wide) .nav a .nav-badge {
+  position: absolute;
+  top: var(--space-1);
+  left: calc(50% + var(--space-2));
+  margin: 0;
+  padding: 0 var(--space-1);
+  background: var(--color-surface);
+}
+
+/* one readable amber for a count: the accent alone is too light on the menu */
+.nav-badge {
+  color: var(--color-warn);
+}
+
+/* Setting up: no menu, one column in the middle of the page. */
+.shell.wide.setting-up {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shell.wide.setting-up .shell-main > * {
+  margin-inline: auto;
+}
+
+/* the way back, above the title of a page inside another */
+.back {
+  margin: 0 0 var(--space-2);
+  font-size: var(--scale-sm);
+}
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+/* the drafted receptionist: two short questions beside each other where there is room */
+.asks {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ask .lbl {
+  margin-bottom: var(--space-1);
+}
+
+@media (min-width: 700px) {
+  .asks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ask.wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Settings: every other area is one row, and the whole row opens it. */
+.setting-areas ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.setting-areas li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-8) var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.setting-areas li:first-child {
+  border-top: 0;
+}
+
+.setting-areas li:last-child {
+  padding-bottom: 0;
+}
+
+.setting-areas a {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.setting-areas a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.setting-areas li::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  width: 8px;
+  height: 8px;
+  border: solid var(--color-muted);
+  border-width: 2px 2px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  .setting-areas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+}
+
+@media (hover: hover) {
+  .setting-areas li:hover a {
+    color: var(--color-primary);
+    text-decoration: underline;
+  }
+}
+
+/* the choices of one piece, side by side; on a phone each choice is a block of labelled lines */
+.choices {
+  margin-bottom: var(--space-4);
+}
+
+.choices table {
+  font-size: var(--scale-sm);
+}
+
+.choices thead th {
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
+}
+
+.choices tbody th {
+  font-weight: var(--weight-semibold);
+}
+
+.choices tbody th > * {
+  display: block;
+  width: max-content;
+  margin-top: var(--space-1);
+}
+
+.choices tr[data-current] {
+  background: var(--color-raised);
+}
+
+@media (max-width: 699px) {
+  .choices :is(table, tbody, tr, th, td) {
+    display: block;
+    min-width: 0;
+  }
+
+  .choices thead {
+    display: none;
+  }
+
+  .choices tr {
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .choices :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .choices td {
+    margin-top: var(--space-1);
+  }
+
+  .choices td::before {
+    content: attr(data-label) ": ";
+    color: var(--color-muted);
+  }
+}
+
+/* a card that opens: its title and one line of what is in it */
+details.card > summary,
+.card > details > summary {
+  padding: 0;
+  min-height: var(--touch);
+  align-content: center;
+}
+
+details.card > summary > h2,
+.card > details > summary > h2 {
+  display: inline;
+  margin: 0;
+}
+
+.where-step > summary > .small {
+  display: block;
+  padding-left: var(--space-4);
+}
+
+details.card[open] > summary,
+.card > details[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+details.card:not([open]) {
+  padding-block: var(--space-2);
+}
+
+/* what a rule says and its button on one line */
+.rule-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* a command to copy: its own block that scrolls instead of pushing the page */
+pre.command {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--radius-medium);
+  background: var(--color-raised);
+}
+
+pre.command code {
+  padding: 0;
+  background: none;
+}
+
+/* "Find a page" (Ctrl K): the button in the top bar and the box it opens */
+.go-to-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  margin-left: auto;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font: var(--weight-regular) var(--scale-sm) / var(--lh-snug) var(--font-body);
+  cursor: pointer;
+}
+
+.go-to-open svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+dialog.go-to {
+  width: min(36rem, calc(100vw - 2 * var(--space-4)));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.go-to-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.go-to-box p {
+  margin: 0;
+}
+
+.go-to [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-medium);
+  cursor: pointer;
+}
+
+.go-to [role="option"]:hover,
+.go-to [role="option"][aria-selected="true"] {
+  background: var(--color-raised);
+}
+
+.go-to [role="option"][aria-selected="true"] > :first-child {
+  color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+}
+
+/* on a phone a long name takes a second line instead of being cut */
+.shell:not(.wide) .who-now .shell-who {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+/* how far it assigns on its own: the question and its answer on one line */
+@media (min-width: 700px) {
+  .autonomy-kinds .setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: var(--space-1) var(--space-4);
+    align-items: center;
+  }
+
+  .autonomy-kinds .setting > p {
+    grid-column: 2;
+    margin: 0;
+  }
+}
+
+/* Home on a wide screen: what to do on the left, what happened on the right */
+@media (min-width: 1200px) {
+  .shell.wide .home-screen {
+    max-width: 78rem;
+  }
+
+  .home-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+}
+
+/* what comes next, after the draft */
+.then-connect strong::first-letter {
+  text-transform: uppercase;
+}
+
+/* the open door over an empty place */
+.empty svg {
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-bottom: var(--space-2);
+  opacity: 0.55;
+}
+
+/* one arrow for everything that opens, in place of the browser's own */
+.shell-main details:not([class]) > summary,
+details.card > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  list-style: none;
+  cursor: pointer;
+}
+
+.shell-main details:not([class]) > summary::-webkit-details-marker,
+details.card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.shell-main details:not([class]) > summary::before,
+details.card > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.shell-main details:not([class])[open] > summary::before,
+details.card[open] > summary::before {
+  transform: rotate(135deg);
+}
+
+.where-step > summary > .small {
+  flex-basis: 100%;
+}
+
+/* the badge on the marked row keeps its own light ground, so its green stays readable */
+.choices tr[data-current] .badge {
+  background: var(--color-surface);
 }

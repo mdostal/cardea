@@ -185,16 +185,22 @@ function HomeOf({ slug }: { slug: string }) {
   return (
     <>
       <StateStrip slug={slug} today={calls.recent?.today ?? null} />
-      <Waiting slug={slug} />
-      <PhoneCard />
-      <NextSteps slug={slug} />
-      <SetupFollowUp slug={slug} />
-      <WhatItDoes slug={slug} />
-      <section className="card" aria-labelledby="home-today">
-        <h2 id="home-today">Today's meetings</h2>
-        <TodayMeetings slug={slug} />
-      </section>
-      <LastConversations {...calls} />
+      <div className="home-columns">
+        <div>
+          <Waiting slug={slug} />
+          <PhoneCard />
+          <NextSteps slug={slug} />
+          <SetupFollowUp slug={slug} />
+        </div>
+        <div>
+          <section className="card" aria-labelledby="home-today">
+            <h2 id="home-today">Today's meetings</h2>
+            <TodayMeetings slug={slug} />
+          </section>
+          <LastConversations {...calls} />
+          <WhatItDoes slug={slug} />
+        </div>
+      </div>
     </>
   );
 }

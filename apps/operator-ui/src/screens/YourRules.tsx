@@ -82,10 +82,13 @@ function Change({
   label,
   run,
   changed,
+  short,
   variant = 'secondary',
   disabled = false,
 }: {
   label: string;
+  /** The word on the button where the row already says what it is about; `label` stays its full name. */
+  short?: string;
   run(confirm: Confirm): Promise<CallResult<unknown>>;
   changed(): void;
   variant?: 'primary' | 'secondary';
@@ -121,7 +124,7 @@ function Change({
   }
   return (
     <span className="rule-change">
-      <ConfirmButton label={label} run={go} variant={variant} disabled={disabled} />
+      <ConfirmButton label={label} short={short} run={go} variant={variant} disabled={disabled} />
       {result.kind === 'saved' ? <StatusLine tone="ok">Saved</StatusLine> : null}
       {result.kind === 'failed' ? <StatusLine tone="bad">{result.message}</StatusLine> : null}
     </span>
@@ -189,7 +192,12 @@ function ListRule({
           {entries.map((entry, index) => (
             <li key={entry} data-entry={entry}>
               {render(entry, index)}{' '}
-              <Change label={`Remove ${entry}`} run={(confirm) => remove(entry, confirm)} changed={changed} />
+              <Change
+                label={`Remove ${entry}`}
+                short="Remove"
+                run={(confirm) => remove(entry, confirm)}
+                changed={changed}
+              />
             </li>
           ))}
         </ul>

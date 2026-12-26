@@ -120,7 +120,7 @@ export function ContactList({ slug }: { slug: string }) {
       ) : null}
       {listed && listed.people.length > 0 ? (
         <>
-          <UntrustedCard mark="Shown as text, as the person gave it">
+          <UntrustedCard mark="As the person gave it">
             <ul className="calls" aria-label="People">
               {listed.people.map((person, i) => (
                 <Person key={person.contact_id} person={person} at={`people[${i}]`} untrusted={listed.untrusted} />

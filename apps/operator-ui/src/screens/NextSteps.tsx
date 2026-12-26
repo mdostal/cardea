@@ -134,10 +134,10 @@ export function NextSteps({ slug }: { slug: string }) {
               <span className="step-text">
                 <strong>{step.title}</strong>
                 <span className="sr-only">{step.done ? ', done' : ', to do'}</span>
-                {step.done ? null : <span className="small muted">{step.about}</span>}
+                {index === next ? <span className="small muted">{step.about}</span> : null}
               </span>
               {step.done ? null : (
-                <Link href={step.go.href} className={index === next ? 'btn btn-primary' : 'btn btn-secondary'}>
+                <Link href={step.go.href} className={index === next ? 'btn btn-primary' : 'btn btn-quiet'}>
                   {step.go.action}
                   <span className="sr-only">: {step.title}</span>
                 </Link>

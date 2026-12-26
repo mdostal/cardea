@@ -426,6 +426,14 @@ const installSetInput = z.strictObject({ key: z.string().min(1).max(64), value: 
 
 const installSetOutput = z.strictObject({ setting: z.string(), changed: z.boolean(), next: z.string() });
 
+/** An install setting in the words the approval shows; its technical name stands where there is no better one. */
+const INSTALL_WORDS: Readonly<Record<string, string>> = {
+  public_base_url: 'the public web address of this Cardea',
+  'flayr.base_url': 'the Flayr address',
+  'sign_up.referrals': 'the referral links on sign-up pages',
+  'sign_up.links': 'the sign-up pages',
+};
+
 /** Sets one install-level setting. */
 export const settingsInstallSetOperation: Operation<typeof installSetInput, typeof installSetOutput> = {
   name: 'settings.install.set',
@@ -443,12 +451,12 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     describe: ({ key, value }) => {
       // Say what is set: an address such as flayr.base_url decides where a key is sent.
       if (key !== 'knowledge_levels')
-        return `Run settings.install.set: ${key} to ${JSON.stringify(value.length > 200 ? `${value.slice(0, 200)}...` : value)}.`;
+        return `Set ${INSTALL_WORDS[key] ?? key} to ${JSON.stringify(value.length > 200 ? `${value.slice(0, 200)}...` : value)}.`;
       try {
         const labels = catalogue(value).map(
           (l) => l.id + ' (' + l.name + ', ' + l.kind + (l.per_contact ? ', per contact' : '') + ')',
         );
-        return 'Run settings.install.set with these knowledge levels — ' + labels.join(', ');
+        return 'Set these knowledge levels: ' + labels.join(', ');
       } catch {
         return 'Invalid knowledge level definitions.';
       }

@@ -7,12 +7,14 @@ import { Button, type ButtonVariant } from './Button';
 
 export interface ConfirmButtonProps {
   label: string;
+  /** The word on the button where the row already says what it is about; `label` stays its full name. */
+  short?: string | undefined;
   run(confirm: Confirm): Promise<unknown>;
   variant?: ButtonVariant;
   disabled?: boolean;
 }
 
-export function ConfirmButton({ label, run, variant = 'primary', disabled = false }: ConfirmButtonProps) {
+export function ConfirmButton({ label, short, run, variant = 'primary', disabled = false }: ConfirmButtonProps) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
   const answer = useRef<((accepted: boolean) => void) | null>(null);
@@ -40,12 +42,12 @@ export function ConfirmButton({ label, run, variant = 'primary', disabled = fals
 
   return (
     <>
-      <Button variant={variant} disabled={disabled || busy} onClick={onClick}>
-        {label}
+      <Button variant={variant} disabled={disabled || busy} onClick={onClick} aria-label={short ? label : undefined}>
+        {short ?? label}
       </Button>
       {asking !== null ? (
         <div role="alertdialog" aria-modal="false" aria-label="Confirm" className="card">
-          <p>To go ahead, confirm this exactly:</p>
+          <p>Are you sure?</p>
           <p className="dialog-text">{asking}</p>
           <div className="actions">
             <Button variant="secondary" onClick={() => reply(false)}>

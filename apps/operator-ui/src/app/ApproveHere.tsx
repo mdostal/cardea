@@ -65,6 +65,13 @@ export function ApproveHere({
     };
   }, [person, id]);
 
+  // The change is decided here, so the notice above the page that points to the approvals would only say it twice.
+  const dismiss = approvals?.dismiss;
+  const noticed = approvals?.notices.some((one) => one.id === id) ?? false;
+  useEffect(() => {
+    if (noticed) dismiss?.(id);
+  }, [noticed, dismiss, id]);
+
   const keys = change?.keys ?? [];
   const google = change?.google_consent;
   const long = (change?.details.length ?? 0) > LONG_LIST;

@@ -31,7 +31,7 @@ function barItems(): HTMLElement[] {
 }
 
 /** The visible label of a bar item, without its count. */
-const label = (item: HTMLElement) => item.childNodes[0]?.textContent ?? '';
+const label = (item: HTMLElement) => item.querySelector(':scope > span:not(.badge)')?.textContent ?? '';
 
 /**
  * Goes to a screen the way a person on the phone would, and returns the taps it took: the link in the bar, or More
