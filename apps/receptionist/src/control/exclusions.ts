@@ -344,5 +344,15 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
       'Not excluded there: the operator pins their own note from the call screen, the operator API and the CLI.',
     why_not_mcp:
       "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  }, // s24-ask-cardea (proposed D125 (3)): the operator's typed question to Cardea on the call screen.
+  {
+    name: 'screen.ask',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator asks Cardea from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      'The s22 boundary (D114): an AI client may read what the inside step wrote but never drive it. A question runs a model over the call, the inside levels and the private notes; a misled client could ask it to dig out what it should not see.',
   },
 ];

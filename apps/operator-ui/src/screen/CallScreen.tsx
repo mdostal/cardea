@@ -17,6 +17,10 @@
 //   (`screen.point.hide`, `.pin`); the Overview lists what is agreed and still open, each naming its line;
 //   Research lists the names and sites heard. The band says the screen's spend, "Notes and answers: 12¢ of 40¢ so
 //   far"; at the limit Notes says the model steps stopped and own notes still work.
+// - Asking Cardea (s24-ask-cardea): the Cardea panel has a question box above its notes; "Thinking…" shows at once
+//   and the answer names the lines and entries it came from. Each note shows its delivery state (s18). The panel
+//   has no "say this" button; s18's replies stay on the live panel's meeting bar, as they target the meeting, not
+//   one note.
 //
 // Names, the purpose and the notes are outside text and go through `UntrustedText` only.
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,6 +34,7 @@ import { UntrustedText } from '../components/UntrustedText';
 import { CompanionNotes, companionNotes } from '../live/CompanionNotes';
 import { type Clock, useNow } from '../live/LiveHeader';
 import { meetingFromEvents } from '../live/meeting';
+import { AskCardea } from './AskCardea';
 import { screenListening, stoppedText } from './listening';
 import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
@@ -272,7 +277,17 @@ function Overview({
   );
 }
 
-function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
+function Cardea({
+  slug,
+  shown,
+  events,
+  id,
+}: {
+  slug: string | null;
+  shown: Shown | null;
+  events: readonly StreamEvent[];
+  id: string;
+}) {
   const mine = useMemo(() => events.filter((event) => event.meetingId === id), [events, id]);
   const streamed = new Set(companionNotes(mine).map((note) => note.id));
   // Notes written before this window opened come from `screen.show`; the stream has only the ones since.
@@ -283,18 +298,26 @@ function Cardea({ shown, events, id }: { shown: Shown | null; events: readonly S
   const sittingIn = live?.id === id && live.state === 'sitting_in' && !live.over;
   const stopped = screenListening(events, id, shown);
   const stop = stopped?.reason === 'listening_stopped' ? stoppedText(stopped) : null;
+  const ask = slug ? <AskCardea slug={slug} id={id} events={events} shown={shown} /> : null;
   if (streamed.size === 0 && earlier.length === 0) {
-    if (stop) return <EmptyState title={stop} />;
-    return sittingIn ? (
-      <EmptyState title="No private notes yet">
-        Cardea is listening and writes here when something is missing.
-      </EmptyState>
-    ) : (
-      <EmptyState title="Cardea is not in this call, so no notes from it" />
+    return (
+      <>
+        {ask}
+        {stop ? (
+          <EmptyState title={stop} />
+        ) : sittingIn ? (
+          <EmptyState title="No private notes yet">
+            Cardea is listening and writes here when something is missing.
+          </EmptyState>
+        ) : (
+          <EmptyState title="Cardea is not in this call, so no notes from it" />
+        )}
+      </>
     );
   }
   return (
     <>
+      {ask}
       {stop ? (
         <p className="small" data-stopped>
           {stop}
@@ -548,7 +571,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
       {name === 'overview' ? (
         <Overview shown={shown} roster={roster} items={items} events={events} id={id} />
       ) : name === 'cardea' ? (
-        <Cardea shown={shown} events={events} id={id} />
+        <Cardea slug={slug} shown={shown} events={events} id={id} />
       ) : name === 'notes' ? (
         slug ? (
           <OwnNotes

@@ -58,6 +58,7 @@ The internal assistant that stays in a meeting with you (s18, [meetings.md](meet
 | `meetings.companion.role_gap_seconds` | `default` | 30 to 600, or `default` | yes | The internal role's own gap between notes, overriding `meetings.companion.note_gap_seconds`. Read only on the internal role. |
 | `meetings.companion.role_spend_cents` | `default` | 5 to 200 (cents), or `default` | yes | The internal role's own spend per call, overriding `meetings.companion.spend_cents`. Read only on the internal role. |
 | `screen.spend_cents` | `40` | 5 to 300 (cents) | yes | What the [call screen](operator-ui.md#call-screen)'s model steps (points, ask, lookup) may spend together in one call ($0.40; $0.05 to $3.00), counted with the same internal estimate as the inside step and separate from `meetings.companion.spend_cents`. At the limit every model step stops for the rest of the call; your own notes keep working. Proposed default (proposed D125, s24-points). |
+| `screen.ask_after_stop` | `true` | `true`, `false` | no | Whether the [call screen](operator-ui.md#call-screen)'s ask step still answers from the lines heard before "stop recording" or "leave" (it hears nothing new either way). `false`: a stop ends the ask step too. Proposed default (proposed D125 (1), s24-ask-cardea). |
 | `meetings.companion.capture_feed` | `false` | `true`, `false` | yes | Local capture (Linux) also feeds the inside step. Capture keeps its own confirmation and notice (D97). Off by default; proposed (D121). |
 
 The audit records each change with its value before and after.
