@@ -130,7 +130,12 @@ describe('scripts/install', () => {
   describe('with Cardea running', () => {
     it('stamps every program it builds, so a running Cardea sees the new one', () => {
       const t = setup();
-      const env = { HOME: t.home, CARDEA_INSTALL_DIR: t.dir, CARDEA_INSTALL_BIN: t.bin, CARDEA_INSTALL_UNAME_S: 'Linux' };
+      const env = {
+        HOME: t.home,
+        CARDEA_INSTALL_DIR: t.dir,
+        CARDEA_INSTALL_BIN: t.bin,
+        CARDEA_INSTALL_UNAME_S: 'Linux',
+      };
       install({ ...env, CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0') }, '--no-setup', '--no-path');
       const first = readFileSync(join(t.dir, 'app', '.cardea-install'), 'utf8');
       install({ ...env, CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.1.0') }, '--no-setup', '--no-path');
@@ -144,7 +149,13 @@ describe('scripts/install', () => {
       // This test's own process stands in for the running service: its pid is alive.
       const run = { pid: process.pid, operator_url: 'http://127.0.0.1:1', restarts_on_install: true };
       writeFileSync(join(home, 'service.json'), JSON.stringify(run));
-      const pending = { pid: process.pid, running: '1.0.0', installed: '1.1.0', since: 'now', reason: '1 call is live' };
+      const pending = {
+        pid: process.pid,
+        running: '1.0.0',
+        installed: '1.1.0',
+        since: 'now',
+        reason: '1 call is live',
+      };
       writeFileSync(join(home, 'restart-pending.json'), JSON.stringify(pending));
       const result = install(
         {
@@ -167,7 +178,10 @@ describe('scripts/install', () => {
       const t = setup();
       const home = instanceHome(t.home);
       mkdirSync(home, { recursive: true });
-      writeFileSync(join(home, 'service.json'), JSON.stringify({ pid: process.pid, operator_url: 'http://127.0.0.1:1' }));
+      writeFileSync(
+        join(home, 'service.json'),
+        JSON.stringify({ pid: process.pid, operator_url: 'http://127.0.0.1:1' }),
+      );
       const result = install(
         {
           HOME: t.home,
