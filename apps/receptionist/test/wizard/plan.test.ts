@@ -172,7 +172,12 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(stack)).toBe('storage_destination');
     const storage = { ...stack, 'storage.adapter': 'storage.local' };
     expect(walk(storage)).toBe('screening');
-    const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
+    const screened = {
+      ...storage,
+      'screening.fit_criteria': '',
+      'screening.greeting': '',
+      'sellers.handling': 'hear_out',
+    };
     expect(walk(screened)).toBe('forward_target');
     const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
     expect(walk(forwarded)).toBe('sound');

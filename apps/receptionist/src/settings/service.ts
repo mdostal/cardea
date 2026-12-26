@@ -548,7 +548,7 @@ export function withChoices(
   const heardBefore = sellersOf(preset).handling;
   if (handling !== undefined && handling !== heardBefore) {
     document = { ...document, sellers: { ...document.sellers, handling } };
-    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'sellers.handling', from: heardBefore, to: handling });
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'sellers.handling' });
   }
   const defaults = roomSoundOf(preset);
   for (const field of ['choice', 'kinds', 'level_dbfs'] as const) {

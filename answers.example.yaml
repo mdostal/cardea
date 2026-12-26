@@ -60,6 +60,9 @@ stack: recommended
 # --- Screening: who is put through (separate several with ";"), and the greeting ---
 screening.fit_criteria: "A client with an active project; someone asking for a quote"
 screening.greeting: ""
+# Sellers and would-be partners: hear_out (hear them out once, ask for one page, put it on file, tell me
+# later), decline (decline politely) or send_through (send them to me). Another way than hear_out is protected.
+sellers.handling: hear_out
 
 # --- Where a fit caller is put through. Leave the number empty to take messages only. ---
 forward.number: "+12025550123"

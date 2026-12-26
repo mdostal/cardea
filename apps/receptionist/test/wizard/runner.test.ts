@@ -61,6 +61,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       // No fit criteria and no forward target: every caller leaves a message. Terminal only.
       'screening.fit_criteria': '',
       'screening.greeting': '',
+      // Sellers and would-be partners are heard out (PANT-3540).
+      'sellers.handling': 'hear_out',
       'forward.number': '',
       'forward.label': 'the owner',
       // How it sounds (PANT-3007): casual and human, with the offers built from what is on.
@@ -324,6 +326,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'stack.recommended',
       'screening.fit_criteria',
       'screening.greeting',
+      'sellers.handling',
       'forward.number',
       'forward.label',
       'persona.sound',
