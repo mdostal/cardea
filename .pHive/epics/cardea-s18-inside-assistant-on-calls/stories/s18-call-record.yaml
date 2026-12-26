@@ -44,3 +44,7 @@ references:
 - .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/plan.md
 - .pHive/epics/cardea-s18-inside-assistant-on-calls/docs/grill-record.md
 - docs/deep-dive/02-decisions-and-open-questions.md (D38, D41, D42, D58, D104, D108, D110)
+proof:
+- apps/receptionist/test/companion/record.test.ts
+- apps/receptionist/test/companion/speak-up.test.ts
+- apps/operator-ui/test/screens/call-detail.test.tsx

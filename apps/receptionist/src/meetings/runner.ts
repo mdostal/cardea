@@ -581,8 +581,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         // waits for the listening seat to leave, so the private events belong to this call.
         let handover:
           | {
-              drained: ReturnType<typeof Promise.withResolvers<void>>;
-              leave: ReturnType<typeof Promise.withResolvers<void>>;
+              drained: ReturnType<typeof handoverSignal>;
+              leave: ReturnType<typeof handoverSignal>;
               done: Promise<CallOutcome>;
               stop: () => void;
             }
@@ -1011,8 +1011,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           const ended = session;
           session = undefined;
           handover = {
-            drained: Promise.withResolvers<void>(),
-            leave: Promise.withResolvers<void>(),
+            drained: handoverSignal(),
+            leave: handoverSignal(),
             done: ended.done,
             stop: () => {
               sit.inside?.stop();
@@ -1374,4 +1374,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       };
     },
   };
+}
+
+function handoverSignal() {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
