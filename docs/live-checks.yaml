@@ -769,3 +769,19 @@ checks:
     evidence: null
     claims:
       - a real homepage looked up from a name heard in a real meeting, with its source
+  - id: share-proof-real-install
+    tickets: [PANT-3501]
+    where: apps/receptionist/test/share/share-proof.test.ts (invented data and a fake judge model only)
+    title: The walk of improve for others on a real install, with a real judge model and a real filing
+    criterion: >-
+      On a real install that holds real private data, a person switches improve for others on at the terminal and
+      runs cardea share prepare for one receptionist with its real judge model; every lesson that would carry a
+      name, number, address, transcript run or other stored text is refused by code, and what passes is shown as
+      its exact bytes. The person approves one share, sets the repository address, exports it and files it through
+      the prefilled link in their own signed-in browser. A person reading the filed issue finds nothing of the
+      install in it, scripts/lesson-check.mjs passes the file, and Cardea made no network call to share.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - nothing private leaves an install that switches improve for others on
