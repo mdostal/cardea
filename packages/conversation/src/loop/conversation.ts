@@ -977,7 +977,12 @@ export async function createConversation(
     }
     // Keep the one-ask bound, including actions that have already taken effect.
     if (action && ASKS.test(text)) {
-      text = 'Thank you for calling. Goodbye.';
+      // Preserve complete statements before the first ask, including a transfer announcement.
+      const ask = text.search(ASKS);
+      const cut = [...text.slice(0, ask).matchAll(/[.!](?=\s)/gu)].at(-1)?.index;
+      const closing = cut === undefined ? '' : text.slice(0, cut + 1);
+      const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
+      text = goodbye.length <= limits.maxOutputCharsPerTurn ? goodbye : 'Goodbye.';
       ownWords = false;
     }
     // A question of theirs is never left open at the end without a word about it.

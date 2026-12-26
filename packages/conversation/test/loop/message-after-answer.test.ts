@@ -65,3 +65,13 @@ it('waits for the answer before ending a no-fit call', async () => {
   expect(conversation.outcome()).toBeUndefined();
   expect((await turn(conversation, 'Blue. Write to the kite club.')).at(-1)).toMatchObject({ type: 'end' });
 });
+
+it('keeps a complete statement before replacing the repeated question', async () => {
+  const conversation = await start({
+    llm: scriptedLlm([say('Who is calling?', MESSAGE), say('I have the note. What else should I add?', MESSAGE)]),
+  });
+  await turn(conversation, 'Please take a note.');
+  const events = await turn(conversation, 'The kite club called.');
+  expect(events[0]).toMatchObject({ reply: { parts: [{ text: 'I have the note. Goodbye.' }] } });
+  expect(events.at(-1)?.type).toBe('end');
+});
