@@ -232,14 +232,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'settings.wizard': 'request',
   'wizard.next': 'run',
   'receptionist.add': 'run',
+  // Setup and Talk call cards receive only the count for a permitted receptionist (PANT-3518).
+  'knowledge.list': 'run',
   // The talk page.
   'talk.start': 'run',
   'talk.say': 'run',
   'talk.end': 'run',
   'talk.voice': 'run',
-  // The call card after Create and on the talk page (PANT-3518) says plainly when the assistant knows nothing
-  // about the company yet. Reading only, behind the session's read_sensitive, for its own receptionists.
-  'knowledge.list': 'run',
   // "Try it now" after the setup wizard (PANT-3007): a typed try with no memory. Tuning it changes
   // nothing stored; keeping a change is `settings.set`, which for these keys is a pending approval.
   'try.start': 'run',
