@@ -9,8 +9,8 @@
 // comes back.
 //
 // No turn-detector model: its licence (LiveKit Model License) allows use only
-// with LiveKit Agents and it is not vendored into this MIT repository; plain
-// voice-activity endpointing is used instead.
+// with LiveKit Agents and it is not vendored into this MIT repository; a trailing
+// conjunction extends the voice activity detector’s pause up to its configured maximum.
 //
 // Read at build time (2026-12-12) from @livekit/agents 1.12.0: the pipeline
 // calls `Agent.llmNode` only when the session has an `llm.LLM` instance, so
@@ -195,6 +195,8 @@ export default defineAgent({
       vad: ctx.proc.userData.vad as VAD,
       ...sessionSpeech(env),
       llm: new EngineOnlyLlm(),
+      // llmNode commits a real engine turn. Never invoke it on tentative speech.
+      preemptiveGeneration: false,
       turnDetection: {
         model: 'unfinished-clause',
         provider: 'cardea',

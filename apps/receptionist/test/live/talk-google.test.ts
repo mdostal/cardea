@@ -64,7 +64,11 @@ it('talks by voice on the Google key: greeting, a turn, an answer, and a stored 
     configured: true,
     heard_by: 'google',
   });
-  p.h.script([{ say: 'Thank you, Riley.', action: null }]);
+  const end = { type: 'end', reason: 'no_fit' } as const;
+  p.h.script([
+    { say: 'Which color should I mention?', action: end },
+    { say: 'Thank you, Riley.', action: end },
+  ]);
 
   const origin = new URL(p.operatorUrl).origin;
   const socket = new WebSocket(`${origin.replace('http', 'ws')}/api/v1/ui/voice`, {
@@ -85,15 +89,33 @@ it('talks by voice on the Google key: greeting, a turn, an answer, and a stored 
   expect(fake.heard.names.length).toBeGreaterThan(0);
   expect(fake.spoken.length).toBeGreaterThan(0);
 
-  socket.send(Buffer.alloc(640));
+  socket.send(Buffer.alloc(640, 5));
   await until(async () => fake.heard.samples > 0);
+  const greeting = audio;
   fake.heard.say('Hello, this is Riley Sample.');
+  await until(async () => fake.spoken.includes('Which color should I mention?') && audio > greeting);
+  expect(notices).toHaveLength(1);
+  const samples = fake.heard.samples;
+  socket.send(Buffer.alloc(640, 5));
+  await until(async () => fake.heard.samples > samples);
+  const closed = new Promise((resolve) => socket.once('close', resolve));
+  fake.heard.say('Blue for the kite, please.');
   await until(async () => fake.spoken.includes('Thank you, Riley.'));
 
-  socket.send(JSON.stringify({ t: 'end' }));
-  await new Promise((resolve) => socket.once('close', resolve));
+  await closed;
   await until(async () => (await browser.call('calls.list', { slug: SLUG })).body.data.calls[0]?.ended_at != null);
   const shown = await browser.call('calls.show', { slug: SLUG, id });
+  const events = await browser.call('calls.events', { slug: SLUG, call_id: id });
+  expect(events.body.data.events).toEqual(
+    expect.arrayContaining(
+      [1, 2].map((turn) =>
+        expect.objectContaining({
+          type: 'runtime.signal',
+          data: { signal: 'reply_delay', turn, ms: expect.any(Number) },
+        }),
+      ),
+    ),
+  );
   expect(shown.body.data.call).toMatchObject({ channel_id: 'channel.local', path: 'browser_voice' });
   expect(JSON.stringify(shown.body.untrusted)).toContain('Hello, this is Riley Sample.');
   expect(JSON.stringify([shown.body, notices]) + p.h.printed()).not.toContain(KEY);
