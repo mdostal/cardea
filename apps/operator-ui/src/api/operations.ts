@@ -134,6 +134,66 @@ export interface PendingApprovalEntry {
   expires_at: string | number;
   operation?: string;
   receptionist_slug?: string | null;
+  /** Why it can no longer be approved (PANT-3520), in fixed words: what it was asked for changed since. */
+  outdated?: string | null;
+}
+
+export type FactGroup = 'company' | 'services' | 'prices' | 'questions' | 'contact' | 'people' | 'policies';
+export type FactUse = 'say' | 'never_say' | 'put_through';
+
+/** One fact of the Knowledge screen (PANT-3520); its title, words and page are in the envelope's `untrusted` part. */
+export interface KnowledgeFact {
+  id: number;
+  group: FactGroup;
+  use: FactUse;
+  from: 'site' | 'file' | 'text' | 'hand' | 'talk';
+  state: 'open' | 'kept' | 'dropped' | 'shared';
+  edited: boolean;
+  change: 'new' | 'changed';
+  gone: boolean;
+  /** Holds a price or an opening time: kept on its own, never with others. */
+  look: boolean;
+  /** The entry callers hear now. */
+  entry: string | null;
+}
+
+export interface KnowledgeReader {
+  slug: string;
+  uses: boolean;
+  answering: boolean;
+  why_not: string | null;
+  changes: string[];
+  changes_answering: string[];
+}
+
+/** The checked list of company facts (PANT-3520). */
+export interface KnowledgeList {
+  receptionist: string;
+  reading: {
+    state: 'reading' | 'done' | 'stopped' | 'too_slow' | 'failed';
+    reason: string | null;
+    pages: { state: 'read' | 'empty' | 'not_allowed' | 'not_read'; facts: number }[];
+    left_out: number;
+    started_at: string;
+    ended_at: string | null;
+  } | null;
+  facts: KnowledgeFact[];
+  /** Names exactly the kept facts, word for word; null when none waits to be shared. */
+  list: string | null;
+  kept: number;
+  open: number;
+  others: { id: string }[];
+  looks: { id: number; field: 'name' | 'logo' | 'colour' | 'link'; state: 'open' | 'kept' | 'dropped' }[];
+  gaps: { id: 'services' | 'reach' | 'prices' | 'hours' | 'never_say'; code: string; question: string }[];
+  receptionists: KnowledgeReader[];
+}
+
+/** How the checked list stands after a change. */
+export interface KnowledgeChanged {
+  added: number;
+  left_out: number;
+  open: number;
+  kept: number;
 }
 
 /** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
@@ -1440,6 +1500,7 @@ export interface Operations {
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'intake.test_calls': { input: { slug?: string }; output: { page: string } };
+  /** One page or text read into facts, and nothing stored: the start page reads with it (PANT-3527). */
   'knowledge.scan': {
     input: { from: string | { name: string; text: string }; linked: boolean };
     output: { facts: { topic: string }[]; brand: unknown[]; links: unknown[] };
@@ -1450,6 +1511,35 @@ export interface Operations {
     };
     output: { added: number };
   };
+  'knowledge.site.read': {
+    input: { slug: string; address: string };
+    output: { state: string; reason: string | null; pages: number; open: number };
+  };
+  'knowledge.site.stop': { input: { slug: string }; output: { stopping: boolean } };
+  'knowledge.facts.list': { input: { slug: string }; output: KnowledgeList };
+  'knowledge.facts.text': {
+    input: { slug: string; from: { name?: string; text: string } };
+    output: KnowledgeChanged;
+  };
+  'knowledge.facts.talk': { input: { slug: string; interview: string }; output: KnowledgeChanged };
+  'knowledge.facts.add': {
+    input: { slug: string; group?: FactGroup; use?: FactUse; title?: string; body: string };
+    output: KnowledgeChanged;
+  };
+  'knowledge.facts.edit': {
+    input: { slug: string; id: number; title?: string; body?: string; group?: FactGroup };
+    output: KnowledgeChanged;
+  };
+  'knowledge.facts.choose': {
+    input: { slug: string; keep?: number[]; drop?: number[]; undo?: number[] };
+    output: KnowledgeChanged;
+  };
+  'knowledge.look.choose': { input: { slug: string; keep?: number[]; drop?: number[] }; output: { kept: number } };
+  'knowledge.facts.share': {
+    input: { slug: string; list: string; others: string[]; answering: boolean };
+    output: { shared: number; rules: number };
+  };
+  'knowledge.remove': { input: { slug: string; id: string }; output: { id: string; removed: boolean } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
   /** Makes the setup helper once and names the interview to hold with it (PANT-3461). */

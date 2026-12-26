@@ -57,7 +57,12 @@ import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
 import { slugField } from '../../operations/ops/fields.js';
-import { assertReceptionistAllowed, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
+import {
+  assertReceptionistAllowed,
+  ForbiddenOperationError,
+  OperationError,
+  outdatedReason,
+} from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
 import { connectionKey, meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
@@ -476,9 +481,15 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           : calendar === undefined
             ? undefined
             : googleReturn(request, id, calendar.kind, calendarWizard(calendar));
+      const check = { home, services };
+      const outdated = await outdatedReason(op, check, input);
       return {
         summary: pending.summary,
-        details: only ? [] : (op.approvalDetails?.(op.input.parse(input) as never) ?? []),
+        details:
+          only || outdated !== undefined
+            ? []
+            : ((await op.approvalDetails?.(op.input.parse(input) as never, check)) ?? []),
+        ...(outdated === undefined ? {} : { outdated }),
         terminal_only: only,
         // Boxes only, never a value: a key typed here goes with Approve and is not kept with the request.
         keys: only ? [] : await approvalKeys(op, input),

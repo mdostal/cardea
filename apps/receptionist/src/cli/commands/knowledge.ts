@@ -18,7 +18,19 @@ import {
   knowledgeDraftOperation,
   knowledgeDraftsOperation,
 } from '../../operations/ops/knowledge-draft.js';
-import { publishOperation, scanOperation } from '../../operations/ops/knowledge-site.js';
+import {
+  knowledgeFactsAddOperation,
+  knowledgeFactsDecideOperation,
+  knowledgeFactsEditOperation,
+  knowledgeFactsListOperation,
+  knowledgeFactsShareOperation,
+  knowledgeFactsTalkOperation,
+  knowledgeFactsTextOperation,
+  knowledgeLookDecideOperation,
+  knowledgeSiteReadOperation,
+  knowledgeSiteStopOperation,
+} from '../../operations/ops/knowledge-facts.js';
+import { knowledgePublishOperation, knowledgeScanOperation } from '../../operations/ops/knowledge-scan.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const idArg = { name: 'id', field: 'id', description: 'the entry id, from cardea knowledge list' } as const;
@@ -33,29 +45,6 @@ export function registerCommands(program: Command): void {
   const knowledge = program
     .command('knowledge')
     .description("Manage a receptionist's offers, FAQs, info, policies and experience and network statements.");
-  registerOperationCommand(knowledge, scanOperation, {
-    name: 'scan',
-    options: [
-      {
-        flags: '--from <address-or-file>',
-        field: 'from',
-        read: 'url-or-file',
-        description: 'HTTPS address or text file',
-      },
-      { flags: '--linked', field: 'linked', description: 'skip sitemap on subsequent pages' },
-    ],
-  });
-  registerOperationCommand(knowledge, publishOperation, {
-    name: 'publish',
-    options: [
-      {
-        flags: '--review <file>',
-        field: 'review',
-        read: 'json-file',
-        description: 'JSON with targets, facts and answering',
-      },
-    ],
-  });
   registerOperationCommand(knowledge, knowledgeAddOperation, {
     name: 'add',
     arguments: [slugArg],
@@ -140,6 +129,119 @@ export function registerCommands(program: Command): void {
         field: 'prune',
         description: 'remove entries an earlier import of the same file name held that the file no longer has',
       },
+    ],
+  });
+  registerSiteAndFacts(knowledge);
+  registerOperationCommand(knowledge, knowledgeScanOperation, {
+    name: 'scan',
+    options: [
+      {
+        flags: '--from <address or file>',
+        field: 'from',
+        read: 'url-or-file',
+        description: 'the https address of one page, or a text, Markdown or HTML file',
+      },
+      { flags: '--linked', field: 'linked', description: 'a page an earlier answer named: skip the sitemap' },
+    ],
+  });
+  registerOperationCommand(knowledge, knowledgePublishOperation, {
+    name: 'publish',
+    options: [
+      {
+        flags: '--review <file>',
+        field: 'review',
+        read: 'json-file',
+        description: 'a JSON file with targets, facts (title, text, topic) and answering',
+      },
+    ],
+  });
+}
+
+/** The checked list behind the Knowledge screen (PANT-3520): a site read into facts, and one approval for the kept ones. */
+function registerSiteAndFacts(knowledge: Command): void {
+  const site = knowledge.command('site').description("Read a company's website into the checked list of facts.");
+  registerOperationCommand(site, knowledgeSiteReadOperation, {
+    name: 'read',
+    arguments: [slugArg, { name: 'address', field: 'address', description: 'the web address, such as example.com' }],
+  });
+  registerOperationCommand(site, knowledgeSiteStopOperation, { name: 'stop', arguments: [slugArg] });
+
+  const facts = knowledge.command('facts').description('Check the facts that were found, and share the kept ones.');
+  const factArg = { name: 'id', field: 'id', description: 'the number, from cardea knowledge facts list' } as const;
+  const title = {
+    flags: '--title <title>',
+    field: 'title',
+    description: 'the title (at most 120 characters)',
+  } as const;
+  const body = { flags: '--body <body>', field: 'body', description: 'the text (at most 600 characters)' } as const;
+  const group = {
+    flags: '--group <group>',
+    field: 'group',
+    description: 'company, services, prices, questions, contact, people or policies',
+  } as const;
+  registerOperationCommand(facts, knowledgeFactsListOperation, {
+    name: 'list',
+    arguments: [slugArg],
+    envelopeJson: true,
+  });
+  registerOperationCommand(facts, knowledgeFactsTextOperation, {
+    name: 'text',
+    arguments: [slugArg],
+    options: [
+      {
+        flags: '--from <file>',
+        field: 'from',
+        read: 'url-or-file',
+        description: 'a text, Markdown or HTML file about the company',
+      },
+    ],
+  });
+  registerOperationCommand(facts, knowledgeFactsTalkOperation, {
+    name: 'talk',
+    arguments: [slugArg, { name: 'interview', field: 'interview', description: 'its name, such as gaps-ph-1' }],
+  });
+  registerOperationCommand(facts, knowledgeFactsAddOperation, {
+    name: 'add',
+    arguments: [slugArg],
+    options: [
+      title,
+      body,
+      group,
+      {
+        flags: '--use <use>',
+        field: 'use',
+        description: 'say (callers may hear it), never_say or put_through (rules for the receptionists)',
+      },
+    ],
+  });
+  registerOperationCommand(facts, knowledgeFactsEditOperation, {
+    name: 'edit',
+    arguments: [slugArg, factArg],
+    options: [title, body, group],
+  });
+  registerOperationCommand(facts, knowledgeFactsDecideOperation, {
+    name: 'choose',
+    arguments: [slugArg],
+    options: [
+      { flags: '--keep <ids>', field: 'keep', description: 'keep these facts, by number: 2,5' },
+      { flags: '--drop <ids>', field: 'drop', description: 'drop these facts' },
+      { flags: '--undo <ids>', field: 'undo', description: 'make these open again' },
+    ],
+  });
+  registerOperationCommand(facts, knowledgeLookDecideOperation, {
+    name: 'look',
+    arguments: [slugArg],
+    options: [
+      { flags: '--keep <ids>', field: 'keep', description: 'keep this name, logo, colour or link, by number: 1,2' },
+      { flags: '--drop <ids>', field: 'drop', description: 'drop these' },
+    ],
+  });
+  registerOperationCommand(facts, knowledgeFactsShareOperation, {
+    name: 'share',
+    arguments: [slugArg, { name: 'list', field: 'list', description: 'the list, from cardea knowledge facts list' }],
+    options: [
+      { flags: '--others <slugs>', field: 'others', description: 'other receptionists that may use them: desk,sales' },
+      { flags: '--answering', field: 'answering', description: 'also switch on answering for each of them' },
     ],
   });
 }

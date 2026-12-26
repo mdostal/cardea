@@ -1441,6 +1441,92 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
     output: { added: 1 },
   },
+  'knowledge.site.read': {
+    input: { slug: 'studio', address: 'https://www.example.com' },
+    output: {
+      receptionist: 'studio',
+      state: 'reading',
+      reason: null,
+      pages: 0,
+      open: 0,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.site.stop': { input: { slug: 'studio' }, output: { receptionist: 'studio', stopping: true } },
+  'knowledge.facts.text': {
+    input: { slug: 'studio', from: { text: 'Prices' } },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.talk': {
+    input: { slug: 'studio', interview: 'gaps-ph-1' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.add': {
+    input: { slug: 'studio', title: 'Parking', body: 'Behind the shop.' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.edit': {
+    input: { slug: 'studio', id: 1, body: 'Behind the shop.' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.choose': {
+    input: { slug: 'studio', keep: [1] },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.look.choose': {
+    input: { slug: 'studio', keep: [1] },
+    output: { receptionist: 'studio', kept: 1, next: 'cardea knowledge facts list studio' },
+  },
+  'knowledge.facts.share': {
+    input: { slug: 'studio', list: '0123456789abcdef', answering: true },
+    output: {
+      receptionist: 'studio',
+      shared: 1,
+      rules: 0,
+      receptionists: [{ slug: 'studio', answering: true }],
+      next: 'cardea knowledge public studio',
+    },
+  },
   'knowledge.approve': {
     input: { slug: 'studio', draft: '0123456789abcdef' },
     output: {

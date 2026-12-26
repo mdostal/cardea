@@ -15,7 +15,7 @@ import { CAPABILITY_IDS } from '../../capabilities.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { isCarrierKey } from '../../phone/carrier-keys.js';
-import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
+import { TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
 import { monthlyCostLine } from '../costs.js';
 import { optionWords, pickedOf } from '../options.js';
@@ -239,8 +239,11 @@ export const TYPE_PRESETS: readonly TypePreset[] = Object.freeze(
   }),
 );
 
-/** The type Enter gives. */
-export const DEFAULT_TYPE: string = SETTINGS_DEFAULT_TYPE;
+/**
+ * The type Enter gives, and what setup makes when nobody is asked: one that can answer questions once that is switched
+ * on (PANT-3520). An `incoming-calls` one never can. It still answers nobody until a person says so.
+ */
+export const DEFAULT_TYPE: string = 'full' satisfies (typeof TYPE_IDS)[number];
 
 /** The preset the answers name, or the default type's while the type is not answered yet. */
 export function presetOf(answers: Answers): TypePreset {

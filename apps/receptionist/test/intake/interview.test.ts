@@ -428,9 +428,9 @@ describe('what code decides', () => {
 
   it('asks only missing knowledge questions and keeps private answers separate', async () => {
     const { turn, opening, made } = session([], undefined, 'gaps-rhn-1');
-    expect(opening).toBe('Who may reach you?');
-    expect((await turn('Only staff.')).say).toBe('What are your hours?');
-    expect((await turn('Open weekdays.')).say).toBe('What must a receptionist never say?');
+    expect(opening).toBe('Who may be put through to you?');
+    expect((await turn('Only staff.')).say).toBe('When are you open?');
+    expect((await turn('Open weekdays.')).say).toBe('What must it never say?');
     expect((await turn('Personal details.')).action).toMatchObject({ type: 'end' });
     expect(made.checklist().company).toMatchObject({
       hand_over: { value: 'Only staff.' },

@@ -79,13 +79,27 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.recording.start': 'run',
   // The Interviews screen (S16-10). Creating receptionists from the cards waits for the terminal.
   'intake.list': 'run',
-  'knowledge.scan': 'run',
-  'knowledge.publish': 'request',
   // What was noted so far, beside the setup talk (PANT-3461).
   'intake.show': 'run',
   'intake.review': 'run',
   'intake.apply': 'request',
   'intake.test_calls': 'run',
+  // The Knowledge screen (PANT-3520): reading a site, a file or an interview into a private list, and a person's choice
+  // for each fact, run. Sharing only asks: a signed-in person approves the words and what each receptionist changes.
+  'knowledge.site.read': 'run',
+  'knowledge.site.stop': 'run',
+  'knowledge.facts.list': 'run',
+  'knowledge.facts.text': 'run',
+  'knowledge.facts.talk': 'run',
+  'knowledge.facts.add': 'run',
+  'knowledge.facts.edit': 'run',
+  'knowledge.facts.choose': 'run',
+  'knowledge.scan': 'run',
+  'knowledge.publish': 'request',
+  'knowledge.look.choose': 'run',
+  'knowledge.facts.share': 'request',
+  // "Stop sharing" on the same screen: confirmed, and it only narrows what callers hear.
+  'knowledge.remove': 'run',
   // Calls and messages. `calls.events` is also the event stream, which checks the same session.
   'calls.list': 'run',
   'calls.show': 'run',

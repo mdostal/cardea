@@ -8,11 +8,19 @@ import { DRAFT_TOPICS, draftOf, proposeEntries } from '../../knowledge/draft.js'
 import { fetchPage, type PageFormat, pageName } from '../../knowledge/page.js';
 import { PAGE_MAX_CHARS, plainLine } from '../../knowledge/page-lines.js';
 import { hearableText, type WaitingDraft } from '../../knowledge/service.js';
-import { RefusedOperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import type { Slug } from '../../store/slug.js';
+import { OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
+import type { ApprovalCheck, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 import { requireTerminalApproval, withKnowledge } from './knowledge.js';
-import { answeringText, checkAnswering, isAnswering, switchOnAnswering } from './knowledge-answering.js';
+import {
+  answeringText,
+  factReader,
+  grantPublicFacts,
+  isOn,
+  readerChanges,
+  switchOnAnswering,
+} from './knowledge-answering.js';
 
 const outside = () => untrusted(z.string(), { source: 'party' });
 
@@ -82,7 +90,7 @@ const draftInput = z.strictObject({
   ),
 });
 
-const formatOf = (name: string, text: string): PageFormat =>
+export const formatOf = (name: string, text: string): PageFormat =>
   /\.x?html?$/i.test(name) || /^\s*<(!doctype html|html)\b/i.test(text.slice(0, 500)) ? 'html' : 'text';
 
 /** Reads a page or a file and proposes public entries; nothing becomes public. */
@@ -171,6 +179,25 @@ const approveOutput = z.strictObject({
   next: z.string(),
 });
 
+const REPLACED = 'That list is not waiting any more: it was approved, or a newer draft took its place.';
+
+/** What approving the list does, word for word. */
+async function approvalLines(ctx: ApprovalCheck, { slug, draft: id, except, answering }: z.infer<typeof approveInput>) {
+  const reader = await factReader(ctx, slug);
+  const lines = await withKnowledge(ctx, slug, async (knowledge) => {
+    const draft = await knowledge.readDraft();
+    if (draft?.id !== id) {
+      throw new RefusedOperationError(`${REPLACED} Run cardea knowledge drafts ${slug}. Nothing was changed.`);
+    }
+    const entries = draft.entries.filter((entry) => !except.includes(entry.number) && !entry.known);
+    return [
+      `From ${draft.source}. A caller could hear, word for word:`,
+      ...entries.map((entry) => `--- ${entry.number} (line ${entry.line}: "${entry.quote}")\n${hearableText(entry)}`),
+    ];
+  });
+  return [...lines, ...(reader === undefined ? [] : readerChanges(reader, answering))];
+}
+
 /** Makes the drafted list public, once, after a person read it. */
 export const knowledgeApproveOperation: Operation<typeof approveInput, typeof approveOutput> = {
   name: 'knowledge.approve',
@@ -182,6 +209,11 @@ export const knowledgeApproveOperation: Operation<typeof approveInput, typeof ap
   slugArg: 'slug',
   approvalRequiredWhen: () => true,
   approvalRequiredWhenLabel: 'always: it makes entries public',
+  approvalDetails: (input, check) => approvalLines(check, input),
+  outdated: (check, { slug, draft }) =>
+    withKnowledge(check, slug, async (knowledge) =>
+      (await knowledge.readDraft())?.id === draft ? undefined : `Outdated: ${REPLACED}`,
+    ),
   scopes: ['write'],
   mutates: true,
   confirm: {
@@ -191,33 +223,22 @@ export const knowledgeApproveOperation: Operation<typeof approveInput, typeof ap
         `Make the drafted list ${draft} public on ${slug}${except.length > 0 ? `, without ${except.join(', ')}` : ''}.`,
         ...(answering ? [answeringText(slug)] : []),
       ].join(' '),
-    preview: (ctx, { slug, draft: id, except }) =>
-      withKnowledge(ctx, slug, async (knowledge) => {
-        const draft = await knowledge.readDraft();
-        if (draft?.id !== id) {
-          throw new RefusedOperationError(
-            `That list is not waiting any more; run cardea knowledge drafts ${slug}. Nothing was changed.`,
-          );
-        }
-        const entries = draft.entries.filter((entry) => !except.includes(entry.number) && !entry.known);
-        return [
-          `From ${draft.source}. A caller could hear, word for word:`,
-          ...entries.map(
-            (entry) => `--- ${entry.number} (line ${entry.line}: "${entry.quote}")\n${hearableText(entry)}`,
-          ),
-          '---',
-        ].join('\n');
-      }),
+    preview: async (ctx, input) => (await approvalLines(ctx, input)).join('\n'),
     scriptable: false,
   },
   async handler(ctx, { slug, draft, except, answering }) {
     requireTerminalApproval(ctx, 'Making an entry public');
-    if (answering) {
-      // A receptionist that cannot answer is refused before anything is public.
-      await checkAnswering(ctx, slug);
+    const reader = await factReader(ctx, slug);
+    // One that must not answer is refused before anything is public.
+    if (answering && reader?.canAnswer === false && reader.whyNot !== undefined)
+      throw new RefusedOperationError(reader.whyNot);
+    if (ctx.approvalId !== undefined) {
+      const waiting = await withKnowledge(ctx, slug, (knowledge) => knowledge.readDraft());
+      if (waiting?.id !== draft) throw new RejectedApprovalError('stale', `${REPLACED} Nothing was changed.`);
     }
     const { added, skipped } = await withKnowledge(ctx, slug, (knowledge) => knowledge.approveDraft(draft, except));
-    const on = answering ? await switchOnAnswering(ctx, slug) : await isAnswering(ctx, slug);
+    if (reader !== undefined && reader.whyNot === undefined) await grantPublicFacts(ctx, reader);
+    const on = answering ? await switchOnAnswering(ctx, slug) : await isOn(ctx, slug);
     return {
       receptionist: slug,
       published: added.map((entry) => entry.id),

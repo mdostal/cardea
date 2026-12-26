@@ -66,6 +66,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'persona.sound',
       'persona.offers',
       'context_asks.now',
+      'answers.enabled',
       'recording.audio_default',
     ]);
     expect(prompter.problems).toEqual([]);
@@ -75,8 +76,8 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
     // because the suggested answer was taken, callers are told, and it does not respond on its own.
     const settings = await h.settings('studio');
     expect(settings).toMatchObject({
-      type: 'incoming-calls',
-      level: 'basic',
+      type: 'full',
+      level: 'responding',
       response_rules: { may_respond: false },
       recording: { audio_default: true, per_call_override: true, announce: true },
     });
@@ -138,7 +139,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
     ]);
     expect(init.err).toBe('');
     expect(await h.settings('studio')).toMatchObject({
-      type: 'incoming-calls',
+      type: 'full',
       recording: { audio_default: true, announce: true },
       adapters: { memory: { id: 'memory.builtin', settings: {} }, llm: null, numbers: null },
     });

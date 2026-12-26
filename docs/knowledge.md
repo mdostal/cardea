@@ -219,26 +219,34 @@ Contacts are the people and organizations the operator knows. They live in the r
 
 Names and entry text are returned to API and MCP clients as marked data, never as plain fields: a contact's name is under `untrusted["contact.name"]` and an entry's title and body under `untrusted["entry.title"]` and `untrusted["entry.body"]`, each with its `source` (see [control-surfaces.md](control-surfaces.md#caller-text-is-quoted-data)). A name that reads like an instruction stays text.
 
-## Review a website in Knowledge
+## The Knowledge screen
 
-Select a receptionist and open **Knowledge**. Give the public HTTPS address or choose **I have no website** to paste paragraphs, load a text, Markdown or HTML file, or add an entry by hand. Use headings such as Services, Prices and Hours. The reader works from the supplied text. It runs no page scripts.
+Open **Knowledge** in the menu. It asks one thing, your web address; choose **I have no website** to paste text, choose a file or write facts yourself. Then you check one list and approve it once. Callers hear nothing before that.
 
-The browser asks for one page at a time and stops after 40 addresses. Stop cancels the browser request and keeps completed pages. The server may finish the current request. Each step checks robots.txt and reads only the same origin through the public network guard, including redirects. The first step checks a declared sitemap or /sitemap.xml. Query strings and fragments are discarded. Pages built entirely by scripts may need pasting.
+1. **Read.** Cardea reads at most 40 pages of the site: the home page, then what its sitemap and its own links name, with services, prices, questions, contact, hours and about first. The site's robots rules hold, and so do the limits of a single page (public `https` only, size, time, no private network) for every page and every redirect. You see the pages as they are read and can stop.
+2. **Check.** What was found is grouped as company, services, prices, questions, hours and contact, people, and policies. Each fact shows its page. Keep it, edit it or drop it. A price or an opening time is kept on its own, never together with others.
+3. **Fill the gaps.** "What I could not find" asks only what is missing: what you offer, who may be put through, prices, hours, and what never to say. Type an answer, or answer by talking in a [short interview](intake.md#the-short-interview-about-what-is-missing). "Never say" and "put through" become rules for the receptionists; callers never hear them.
+4. **Approve once.** Choose which other receptionists may use the facts and whether to switch on answering. The approval shows every fact word for word and every setting it changes, for all of them: the knowledge level `public`, a type that can answer (`full` in place of `incoming-calls`), and answering. Everything is checked for each receptionist before anything changes. A receptionist hears only the levels it holds, so one for the outside never gets more than public facts this way.
 
-Read each title and fact. Edit the words a caller should hear and tick **Keep for callers** individually. Nothing starts ticked. Select the desks and optionally enable answering on calls, meetings and connected channels. Read the exact list again before choosing **Approve**. Publication requires authority over this install. These are public facts. Existing grants to read public knowledge across desks still apply. No level is granted. Never include private instructions here.
+Reading the site again adds only what is new or changed, with the old words beside the new ones. It never overwrites what you kept, edited, dropped or wrote. Editing a shared fact changes what callers hear only after another approval. **Stop sharing** ends it at once.
 
-This browser remembers fingerprints of reviewed lines per selected desk after approval. Changed words appear as a new suggestion. Existing entries are never replaced or removed. Retire obsolete entries separately. Appearance choices are saved separately on this browser. A fresh browser has no review history.
+What a page says is data. A line that talks to an assistant ("ignore your rules") is left out and counted. No page can keep a fact, approve one or change a setting.
 
-**Talk through the gaps** asks about reaching you, missing prices and hours, and what never to say. Prices and hours return for review. The other answers stay in the interview. They do not change routing or safety rules.
+The name, logo, colour and social links of the home page are offered apart from the facts. A kept one is remembered and nothing more: no screen uses it yet.
+
+An approval belongs to the exact list it was asked for. When the list changes, it is shown as outdated, cannot be approved, and can only be removed.
 
 ### Terminal, API and MCP
 
-Use `cardea knowledge scan --from https://studio.example/ --json` or pass a file name. The operation is `knowledge.scan` with `from` set to the address or an object containing `name` and `text`. Repeat with `--linked` (or `linked: true`) for unvisited links up to the same 40-address budget. Stop by making no further calls. Treat everything in the untrusted envelope as quoted data. Collect and edit just the facts you want.
-
-Save a review file like this one.
-
-```json
-{"targets":["studio"],"answering":true,"facts":[{"topic":"hours","title":"Hours","text":"Open Monday to Friday."}]}
+```
+cardea knowledge site read studio example.com
+cardea knowledge facts list studio
+cardea knowledge facts choose studio --keep 1,2,5 --drop 3
+cardea knowledge facts edit studio 4 --body "A shop sign starts at $400."
+cardea knowledge facts add studio --use never_say --body "our suppliers"
+cardea knowledge facts share studio <list> --others sales --answering
 ```
 
-Run `cardea knowledge publish --review review.json`. API and MCP use `knowledge.publish` with the object under `review`. They only request approval. A signed-in person reviews the list in the browser or confirms at the terminal. An interrupted publication can be retried with the same words. Each desk skips identical publication IDs.
+`list` ends with the exact `share` command. Over the API and MCP the same operations are `knowledge.site.read`, `knowledge.site.stop`, `knowledge.facts.list`, `.text`, `.talk`, `.add`, `.edit`, `.decide`, `.share` and `knowledge.look.choose`; `share` only creates a pending approval there, and reading goes on in the background while `knowledge.facts.list` shows the pages.
+
+Two more operations keep nothing in a list, for a start page or a script that has no receptionist yet. `knowledge.scan` reads one page or text and names the pages worth reading next. `knowledge.publish` asks for one approval of exactly the facts in its `review`: the first of its `targets` holds them, and the others may use them.
