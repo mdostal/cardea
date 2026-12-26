@@ -1871,6 +1871,11 @@ export interface Operations {
     };
   };
   'try.end': { input: { session_id: string }; output: { session_id: string; to_keep: TryChange[] } };
+  // Works with your AI (PANT-3534): when an assistant last used this install over MCP. The rest is not read here.
+  'status.get': {
+    input: Record<string, never>;
+    output: { ai?: { last_used_at: string; scope: 'read' | 'write' | 'full' } | null };
+  };
   'contacts.list': {
     input: { slug: string; search?: string; limit?: number; offset?: number };
     output: { people: PersonRow[]; total: number };
