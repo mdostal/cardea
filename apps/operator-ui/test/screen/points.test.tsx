@@ -2,7 +2,7 @@
 // and open list naming each line, the names and sites heard, and the band's spend line, "Notes and answers: 12¢ of
 // 40¢ so far". At the spend limit Notes says the model steps stopped; the gate still reads as listening. Outside
 // text is shown as text, never as markup. Invented meetings only.
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { StreamEvent } from '../../src/api/events';
 import { spendText } from '../../src/screen/points';
@@ -131,7 +131,16 @@ describe('the points on the call screen (s24-points)', () => {
 
   it('shows the spend on the band, and at the limit says the steps stopped while the gate still listens', async () => {
     mockViewport(1920);
-    const { services } = renderScreen({ answer: shown({ listening: LISTENING }) });
+    const { services, fake } = renderScreen({
+      answer: shown({ listening: LISTENING }),
+      handlers: {
+        'screen.note.add': (input) => ({
+          kind: 'done',
+          data: { note: { id: 'note_1', pinned: false, created_at: AT, edited_at: null }, live: true },
+          untrusted: { 'note.text': { text: input.text, source: 'operator', truncated: false } },
+        }),
+      },
+    });
     await waitFor(() => expect(document.querySelector('[data-spend]')?.textContent).toBe(spendText(null)));
     push(services, [
       screenEvent(1, 'screen.state', { step: 'points', state: 'running', spentCents: 24, limitCents: 40 }),
@@ -159,6 +168,20 @@ describe('the points on the call screen (s24-points)', () => {
     push(services, [
       screenEvent(5, 'screen.state', { step: 'points', state: 'running', dropped: 'point', dropReason: 'stale' }),
     ]);
+    expect(panel('Notes').querySelector('[data-spend-stopped]')).not.toBeNull();
+
+    // The operator's own notes (screen.note.add) still work at the limit, beside Cardea's points.
+    push(services, [screenEvent(6, 'screen.point', { pointId: 'p1', lines: [1] }, 'They want the pilot in March')]);
+    const box = within(panel('Notes')).getByRole('textbox', { name: 'Add a note' });
+    fireEvent.change(box, { target: { value: 'Ask about the onboarding timeline' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(panel('Notes').textContent).toContain('Ask about the onboarding timeline'));
+    expect(fake.calls.find((call) => call.name === 'screen.note.add')?.input).toEqual({
+      slug: 'front-desk',
+      id: MEETING,
+      text: 'Ask about the onboarding timeline',
+    });
+    expect(panel('Notes').querySelector('[data-point="p1"]')).not.toBeNull();
     expect(panel('Notes').querySelector('[data-spend-stopped]')).not.toBeNull();
   });
 });
