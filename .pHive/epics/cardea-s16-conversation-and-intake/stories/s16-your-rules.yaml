@@ -10,6 +10,7 @@ proof:
 - packages/conversation/test/safety/agreement.test.ts
 - packages/conversation/test/safety/prices.test.ts
 - apps/receptionist/test/core/call-one-pager.test.ts
+- apps/receptionist/test/core/one-ask-per-call.test.ts
 - apps/receptionist/test/screening/partner-turn.test.ts
 - apps/receptionist/test/rules-learn/suggest.test.ts
 - apps/receptionist/test/tryit/rule-scenarios.test.ts
@@ -25,8 +26,9 @@ description: |
   never-say list and learning rules need `read_sensitive`.
 acceptance_criteria:
 - "Given callers always or never put through, urgent signs and urgent hours, Then the call path follows them, and news reaches the operator as the delivery rule says. Test: `apps/receptionist/test/settings/house-rules.test.ts`, `apps/receptionist/test/screening/through.test.ts`"
-- "Given a caller pushing for a yes, a price or a signature, Then the receptionist never agrees on the call. Test: `apps/receptionist/test/safety/never-accept.test.ts`, `packages/conversation/test/safety/agreement.test.ts`, `packages/conversation/test/safety/prices.test.ts`"
+- "Given a caller pushing for a yes, a price or a signature, Then the receptionist never agrees on the call, a reply that declines or asks back passes unchanged, and a caller's own figure may be said back as theirs. Test: `apps/receptionist/test/safety/never-accept.test.ts`, `packages/conversation/test/safety/agreement.test.ts`, `packages/conversation/test/safety/prices.test.ts`"
 - "Given a seller or partner, Then the receptionist asks for a one-pager. Test: `apps/receptionist/test/core/call-one-pager.test.ts`, `apps/receptionist/test/screening/partner-turn.test.ts`"
+- "Given a seller under any `sellers.handling`, Then one call files one contact and holds at most one email, and none with the ask switched off or for a caller never put through. Test: `apps/receptionist/test/core/one-ask-per-call.test.ts`"
 - "Given past calls, Then `rules.learn` suggests changes and `rules.try` rehearses them. Test: `apps/receptionist/test/rules-learn/suggest.test.ts`, `apps/receptionist/test/tryit/rule-scenarios.test.ts`"
 - "Given a token without read_sensitive, Then it cannot read the never-say list or learn rules. Test: `apps/receptionist/test/control/scopes-sensitive.test.ts`"
 - "Given the Settings screen, Then Your rules shows and saves the rules. Test: `apps/operator-ui/test/screens/your-rules.test.tsx`"

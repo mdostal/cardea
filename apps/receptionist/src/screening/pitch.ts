@@ -71,8 +71,13 @@ export const PITCH_KEEP_OPEN_LINE =
 export const PITCH_COUNTER_OFFER_LINE =
   'I cannot agree to different terms or name new figures, but I have noted your request and will pass it on to the operator.';
 
-/** The figures in a text, a spoken percentage included. */
-const figuresIn = (text: string): string[] => numbersInText(spelledToDigits(text));
+/** The figures in a text; "ten percent", "10 percent" and "10%" are one figure, and both ends of a range are percentages. */
+const figuresIn = (text: string): string[] =>
+  numbersInText(
+    spelledToDigits(text.normalize('NFKC'))
+      .replace(/(\d)\s?(?:percent|per cent)\b/gi, '$1%')
+      .replace(/\b(\d+(?:\.\d+)?)(?=\s?(?:to|and|or|-|–)\s?\d+(?:\.\d+)?%)/gi, '$1%'),
+  );
 
 /**
  * The reply without the sentences that only name a figure the caller named themselves ("About your ten percent…").

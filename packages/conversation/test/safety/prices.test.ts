@@ -67,6 +67,26 @@ describe('the guard with pricesFrom (PANT-3530)', () => {
     expect(matcher.find('The audit is $2,000.')).toBeUndefined();
   });
 
+  it("lets the caller's own figure be said back as theirs, in any form, and nothing more", () => {
+    const said = ['We would give you ten percent on every client, for $900 a month.'];
+    const matcher = createOutputMatcher({ ...OPTIONS, pricesFrom: [], partySaid: () => said });
+    for (const back of ['Is your 10% per client?', 'You mentioned $900 a month. What does it cover?']) {
+      expect(matcher.find(back)).toBeUndefined();
+    }
+    const refused = { check: 'price', reason: 'policy_violation' };
+    for (const ours of [
+      'We charge $900 a month.',
+      'It is $900 a month.',
+      'For you it would be 10%.',
+      'Your 10% works, we can do 10%.',
+      'Is your 12% per client?',
+      'You said $900 a month. Our price is $900 a month.',
+    ]) {
+      expect(matcher.find(ours)).toEqual(refused);
+    }
+    expect(createOutputMatcher({ ...OPTIONS, pricesFrom: [] }).find('Is your 10% per client?')).toEqual(refused);
+  });
+
   it('is off unless set', () => {
     const { pricesFrom: _off, ...off } = OPTIONS;
     expect(createOutputMatcher(off).find('It is $90 an hour.')).toBeUndefined();

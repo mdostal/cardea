@@ -68,6 +68,7 @@ describe('contact assurance (B4.35)', () => {
       'beforeParting',
       'buildModelInput',
       'claimsHuman', // Classifies outgoing text without altering contact assurance.
+      'commitsToFigure',
       'composeRules',
       'costUnits',
       'createConversation',
@@ -82,7 +83,6 @@ describe('contact assurance (B4.35)', () => {
       'createRegistry',
       'createResolver',
       'createRulesProvider',
-      'commitsToFigure',
       'createScope',
       'createScopedSecrets',
       'decodeSecretKey',
