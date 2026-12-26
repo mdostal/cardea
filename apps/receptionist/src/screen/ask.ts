@@ -110,7 +110,7 @@ export interface KeptAnswer {
 
 /** What taking a question did: asked, refused while another is answered, refused when no answer may be given. */
 export type AskResult =
-  | { state: 'asked'; askId: string }
+  | { state: 'asked'; askId: string; answer: Promise<KeptAnswer> }
   | { state: 'busy'; message: string }
   | { state: 'stopped' }
   | { state: 'empty' };
@@ -204,7 +204,10 @@ export function createAskStep(cfg: AskConfig): AskStep {
     ];
   };
 
+  let settleAnswer: ((answer: KeptAnswer) => void) | undefined;
   const hand = (answer: KeptAnswer) => {
+    settleAnswer?.(answer);
+    settleAnswer = undefined;
     if (stopped) return;
     // Only Cardea's own words go to the wall; the fixed texts are code's, never the call's.
     if (answer.state === 'answered') cfg.wall.register(answer.text);
@@ -273,13 +276,19 @@ export function createAskStep(cfg: AskConfig): AskStep {
       if (stopped || !cfg.may()) return { state: 'stopped' };
       asks += 1;
       const askId = `a${asks}`;
+      const answered = new Promise<KeptAnswer>((resolve) => {
+        settleAnswer = resolve;
+      });
       hook(() => cfg.onAsk({ askId, question }));
       running = answer(askId, question)
         .catch(() => hand({ askId, state: 'failed', text: FAILED_TEXT, lines: [], entries: [] }))
         .finally(() => {
+          // A step stopped mid-answer still settles the question's promise.
+          settleAnswer?.({ askId, state: 'failed', text: FAILED_TEXT, lines: [], entries: [] });
+          settleAnswer = undefined;
           running = undefined;
         });
-      return { state: 'asked', askId };
+      return { state: 'asked', askId, answer: answered };
     },
     stopHearing() {
       hearingStopped = true;

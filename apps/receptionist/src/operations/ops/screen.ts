@@ -20,10 +20,22 @@
 //   that step can never carry its words into the room (S24.21). A note works whatever the listening gate says. From
 //   a process that runs no meetings (the CLI) the note is kept and open screens show it on their next read, not
 //   within the second.
+// - `screen.ask` hands the operator's question to Cardea in a meeting the running service holds (s24-ask-cardea):
+//   one question at a time per call, one short answer that names the call lines and entries it came from, for the
+//   operator only. It is on the CLI and the API, never an MCP tool (src/control/exclusions.ts): an AI client
+//   driving the inside step would be the boundary of s22 (D114) crossed. `screen.show` returns the questions and
+//   answers so far under `asks`; an answer is outside text.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { COMPANION_NOTE_KINDS, SCREEN_AGENDA_KINDS, SCREEN_HEARING, SCREEN_STOP_CAUSES } from '../../events/types.js';
+import {
+  COMPANION_NOTE_KINDS,
+  SCREEN_AGENDA_KINDS,
+  SCREEN_ANSWER_STATES,
+  SCREEN_HEARING,
+  SCREEN_STOP_CAUSES,
+} from '../../events/types.js';
 import { MEETING_STORE_STATES } from '../../meetings/store.js';
+import { ASK_TIMEOUT_MS, type KeptAnswer, QUESTION_MAX_CHARS } from '../../screen/ask.js';
 import {
   createScreenNoteStore,
   SCREEN_NOTE_MAX_CHARS,
@@ -142,6 +154,18 @@ const showOutput = z.strictObject({
     .nullable(),
   /** The operator's own notes on the meeting, the oldest first; kept on the record after the call. */
   own_notes: z.array(ownNoteOutput),
+  /** The operator's questions to Cardea with its answers, the oldest first; `thinking` until the answer comes. */
+  asks: z.array(
+    z.strictObject({
+      id: z.string(),
+      question: untrusted(z.string(), { source: 'operator' }).nullable(),
+      state: z.enum(['thinking', ...SCREEN_ANSWER_STATES]),
+      answer: untrusted(z.string(), { source: 'companion_note' }).nullable(),
+      lines: z.array(z.number().int()),
+      entries: z.array(z.string()),
+      at: z.string(),
+    }),
+  ),
 });
 
 /** Opens the receptionist's file for one call to its notes. */
@@ -242,6 +266,15 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
           ? null
           : { spent_cents: seen.spend.spentCents, limit_cents: seen.spend.limitCents, stopped: seen.spend.stopped },
       own_notes: own.map(ownNoteOf),
+      asks: (seen?.asks ?? []).map((ask) => ({
+        id: ask.id,
+        question: ask.question?.text ?? null,
+        state: ask.state,
+        answer: ask.answer?.text ?? null,
+        lines: ask.lines,
+        entries: ask.entries,
+        at: ask.at,
+      })),
     };
   },
 };
@@ -405,6 +438,71 @@ export const screenNoteDeleteOperation: Operation<typeof deleteInput, typeof del
   },
 };
 
+const askInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  question: z
+    .string()
+    .min(1)
+    .max(QUESTION_MAX_CHARS * 4)
+    .describe('your question to Cardea, about the call so far'),
+  wait: z.boolean().default(true).describe('wait for the answer (about 8 seconds at most); false returns at once'),
+});
+const askOutput = z.strictObject({
+  ask_id: z.string(),
+  /** `thinking` when the answer was not waited for, or did not come in time: it follows on the stream. */
+  state: z.enum(['thinking', ...SCREEN_ANSWER_STATES]),
+  answer: untrusted(z.string(), { source: 'companion_note' }).nullable(),
+  /** The numbers of the call lines the answer came from. */
+  lines: z.array(z.number().int()),
+  /** The entries it came from: `b<n>` a brief line, `n:<id>` a private note, `o:<id>` your note, `k:<id>` knowledge. */
+  entries: z.array(z.string()),
+});
+
+/** Asks Cardea one question in a meeting the running service holds. */
+export const screenAskOperation: Operation<typeof askInput, typeof askOutput> = {
+  name: 'screen.ask',
+  description:
+    "Ask Cardea a question about a meeting it is in, for you alone: one question at a time per call, one answer of at most 600 characters naming the call lines and entries it came from, or \"I could not find that in the call\". Nothing is said in the meeting. The answer comes back under untrusted and counts in the screen's spend.",
+  input: askInput,
+  output: askOutput,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, question, wait }) {
+    const screen = await ctx.services.screen?.(ctx.home, slug);
+    if (screen === undefined)
+      throw new RefusedOperationError('Cardea answers in the running service; ask through its operator API.');
+    const taken = screen.ask(id, question);
+    if (taken.state === 'no_step')
+      throw new RefusedOperationError(
+        'Cardea is not sitting in that meeting with a model and the call screen, so nothing can answer.',
+      );
+    if (taken.state === 'busy') throw new RefusedOperationError(`${taken.message}; ask again when it has answered.`);
+    if (taken.state === 'stopped')
+      throw new RefusedOperationError(
+        "Cardea cannot answer now: it never listened in that meeting, answering after a stop is off, or the screen's spend for the call is used up.",
+      );
+    if (taken.state === 'empty') throw new RefusedOperationError('Type a question.');
+    const thinking = { ask_id: taken.askId, state: 'thinking' as const, answer: null, lines: [], entries: [] };
+    if (!wait) return thinking;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), ASK_TIMEOUT_MS + 2_000);
+    });
+    const answer: KeptAnswer | undefined = await Promise.race([taken.answer, late]).finally(() => clearTimeout(timer));
+    if (answer === undefined) return thinking;
+    return {
+      ask_id: answer.askId,
+      state: answer.state,
+      answer: answer.text,
+      lines: answer.lines,
+      entries: answer.entries,
+    };
+  },
+};
+
 export const SCREEN_OPERATIONS = [
   screenShowOperation,
   screenNoteAddOperation,
@@ -413,4 +511,5 @@ export const SCREEN_OPERATIONS = [
   screenNoteDeleteOperation,
   screenPointHideOperation,
   screenPointPinOperation,
+  screenAskOperation,
 ] as const;
