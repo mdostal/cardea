@@ -345,7 +345,7 @@ async function signIn() {
 const tunnel = () =>
   sh(
     HOME,
-    `pkill -f 18752:127 || true; nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=5 -N -L 18752:127.0.0.1:8752 root@${SERVER.ip} >/tmp/tunnel.log 2>&1 &
+    `pkill -x ssh || true; setsid nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=5 -N -L 18752:127.0.0.1:8752 root@${SERVER.ip} </dev/null >/tmp/tunnel.log 2>&1 &
 for i in $(seq 30); do curl -fsS -o /dev/null http://127.0.0.1:18752/health && exit 0; sleep 1; done; cat /tmp/tunnel.log; exit 1`,
   );
 
@@ -426,6 +426,10 @@ async function rehearse() {
   trustLab();
 
   say('setting up on the page, through the tunnel');
+  sh(
+    HOME,
+    'apt-get update -qq; apt-get install -y -qq --no-install-recommends curl ca-certificates tar libpam-systemd dbus-user-session >/dev/null 2>&1',
+  );
   sh(HOME, 'ssh-keygen -q -t ed25519 -N "" -f /root/.ssh/id_ed25519 || true');
   sh(SERVER, 'mkdir -p -m 700 /root/.ssh; cat >> /root/.ssh/authorized_keys', {
     input: sh(HOME, 'cat /root/.ssh/id_ed25519.pub'),
@@ -503,7 +507,7 @@ async function rehearse() {
   say('installing Cardea on the computer at home, and moving everything there');
   sh(
     HOME,
-    'apt-get update -qq; apt-get install -y -qq --no-install-recommends curl ca-certificates tar libpam-systemd dbus-user-session >/dev/null; useradd -m -s /bin/bash owner; loginctl enable-linger owner; sleep 2; mkdir -p /srv/feed; cp /lab/cardea-* /srv/feed; mkdir /tmp/src; tar -C /tmp/src -xzf /lab/cardea-' +
+    'useradd -m -s /bin/bash owner; loginctl enable-linger owner; sleep 2; mkdir -p /srv/feed; cp /lab/cardea-* /srv/feed; mkdir /tmp/src; tar -C /tmp/src -xzf /lab/cardea-' +
       first +
       '.tar.gz; chown -R owner /tmp/src',
   );
