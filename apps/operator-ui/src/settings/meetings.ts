@@ -49,6 +49,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.companion.room_line_gap_minutes': '2-30',
   'meetings.companion.room_pause_seconds': '1-5',
   'meetings.companion.capture_feed': 'true|false',
+  'meetings.companion.phone_calls': 'true|false',
   'meetings.companion.role_max_notes': '0-12|default',
   'meetings.companion.role_gap_seconds': '30-600|default',
   'meetings.companion.role_spend_cents': '5-200|default',

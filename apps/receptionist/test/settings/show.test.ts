@@ -136,6 +136,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.companion.room_line_gap_minutes  5',
         'meetings.companion.room_pause_seconds     2',
         'meetings.companion.capture_feed           false',
+        'meetings.companion.phone_calls            false',
         'meetings.companion.role_max_notes         default',
         'meetings.companion.role_gap_seconds       default',
         'meetings.companion.role_spend_cents       default',
