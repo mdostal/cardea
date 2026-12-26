@@ -2,6 +2,10 @@
 // (points, ask, lookup), separate from the inside notes' `meetings.companion.spend_cents`, so neither eats the
 // other's budget. Counted with `noticeCostCents`, an internal estimate, never a price (D8). Raising it is a
 // protected change (D41): an API or MCP client only asks.
+//
+// `screen.lookup.auto` (s24-research, proposed D125 (5)): off by default, so a lookup runs only when the operator
+// presses Look up. On, every company host the points step hears is looked up within the lookup cap (10 per call).
+// Turning it on sends hosts out of the install without a press, so it is protected too.
 import { z } from 'zod';
 
 /** The screen's spend per call in cents: default and limits. */
@@ -17,16 +21,19 @@ export const screenBlock = z.strictObject({
         `screen.spend_cents must be a whole number from ${SCREEN_SPEND_CENTS.min} to ${SCREEN_SPEND_CENTS.max}`,
     })
     .optional(),
+  lookup: z.strictObject({ auto: z.boolean().optional() }).optional(),
 });
 
 export type ScreenBlock = z.infer<typeof screenBlock>;
 
 export interface ScreenSettings {
   spend_cents: number;
+  /** `screen.lookup.auto`: every candidate host is looked up without a press. */
+  lookup_auto: boolean;
 }
 
 /** The screen settings a document holds, each one or its default. */
 export function screenOf(document: object): ScreenSettings {
   const stored = (document as { screen?: ScreenBlock }).screen;
-  return { spend_cents: stored?.spend_cents ?? SCREEN_SPEND_CENTS.default };
+  return { spend_cents: stored?.spend_cents ?? SCREEN_SPEND_CENTS.default, lookup_auto: stored?.lookup?.auto ?? false };
 }
