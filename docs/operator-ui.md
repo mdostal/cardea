@@ -218,9 +218,16 @@ then decides it in the browser, or at a terminal with `cardea approve <id>`. Wha
   operation behind `cardea approvals list`: the id, the described change, which surface asked and a
   countdown to its expiry. It fetches on load, every ten seconds while the page is visible, when the
   page becomes visible again and on window focus; an entry leaves the list when its expiry passes.
+- When one helper asked for several changes, the screen lists them again with a tick box each and one
+  **Approve** button (`ApproveTogether`, `POST /api/v1/ui/approval` with `approve_all`); each is applied and
+  recorded on its own (PANT-3542).
+- Requests that ran out in the last 30 days (`approvals.ran_out`) sit under **Ran out**, each with one button,
+  **Ask again** (`ask_again` on the same route), which makes a new request that still needs approving.
+- When what a change would touch was changed since it was asked, `ApproveHere` shows both values and asks the
+  person to confirm they saw them before Approve applies it.
 - Wherever a change waits (Approvals, the setup chat, the wizard's review, Settings, a character's images, the
   contacts outbox, an inbox card, the try) `src/app/ApproveHere.tsx` shows what it changes with **Approve** and
-  **Turn it down**, through `src/api/person.ts`. Each change takes its own click. A change for the terminal
+  **Turn it down**, through `src/api/person.ts`. Each change takes its own click, apart from approving together below. A change for the terminal
   shows the exact command `cardea approve <id>` instead; the Approvals screen keeps it for every entry, with a
   Copy button.
 - The navigation item carries a badge with the count (`ApprovalsBadge` in `src/app/approvals.tsx`).

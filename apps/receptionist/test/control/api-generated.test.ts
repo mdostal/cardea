@@ -123,6 +123,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'token show',
     'secret entry',
     'approve',
+    'ask-again',
     'talk --vouched',
     'calls.live.say',
     'calls.live.take',

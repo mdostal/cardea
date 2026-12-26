@@ -2,11 +2,17 @@
 // at a terminal only shows its command (`ApproveHere`).
 //
 // `/approvals/:id` marks that approval and scrolls to it: an approval push lands here (s12-push).
-import { useEffect, useRef, useState } from 'react';
+//
+// PANT-3542: several changes the same helper asked for can be ticked and approved with one button (each is still
+// applied and recorded on its own), and a request that ran out stays under "Ran out" for 30 days with one button,
+// Ask again, which makes a new request that still needs approving.
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
+import { OperationError } from '../api/client';
+import type { RanOutApprovalEntry } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { type ApprovalItem, useApprovals } from '../app/approvals';
-import { useSelection } from '../app/services';
+import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
@@ -111,8 +117,146 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
   );
 }
 
+/** Who asked, in words: a helper's token, an MCP client, or this app. */
+export function helperLabel(askedBy: string): string {
+  if (askedBy === 'ui') return 'this app';
+  if (askedBy.startsWith('token:')) return `the helper with API token ${askedBy.slice('token:'.length)}`;
+  if (askedBy.startsWith('mcp:')) return `the MCP helper ${askedBy.slice('mcp:'.length)}`;
+  return askedBy;
+}
+
+/** Several waiting changes from one helper, a tick box each and one Approve button. */
+export function ApproveTogether({ helper, items }: { helper: string; items: readonly ApprovalItem[] }) {
+  const { person } = useServices();
+  const { refresh } = useApprovals();
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const chosen = items.filter((item) => ticked.has(item.id)).map((item) => item.id);
+  const toggle = (id: string, on: boolean) =>
+    setTicked((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy || chosen.length === 0) return;
+    setBusy(true);
+    setProblem(null);
+    setDone(null);
+    try {
+      const answer = await person.approveAll(chosen);
+      const failed = answer.results.filter((one) => !one.ok);
+      setDone(
+        failed.length === 0
+          ? `Approved ${answer.approved}. Each is in place now.`
+          : `Approved ${answer.approved}; ${failed.length} did not go through: ${failed.map((one) => one.message ?? one.id).join(' ')}`,
+      );
+      setTicked(new Set());
+      refresh();
+    } catch (error) {
+      setProblem(error instanceof OperationError ? error.message : 'That did not work. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="card approve-together" data-helper={helper} onSubmit={submit} autoComplete="off">
+      <p>
+        Asked by {helperLabel(helper)} <span className="muted">({items.length})</span>
+      </p>
+      <ul className="small">
+        {items.map((item) => (
+          <li key={item.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={ticked.has(item.id)}
+                disabled={busy}
+                onChange={(event) => toggle(item.id, event.currentTarget.checked)}
+              />{' '}
+              {item.summary}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+      {done ? <StatusLine tone="ok">{done}</StatusLine> : null}
+      <Button type="submit" disabled={busy || chosen.length === 0}>
+        {busy ? 'Working...' : `Approve ${chosen.length} ticked`}
+      </Button>
+    </form>
+  );
+}
+
+/** Requests that ran out in the last 30 days; the server lists them with `approvals.ran_out`. */
+function useRanOut() {
+  const { client } = useServices();
+  const [ranOut, setRanOut] = useState<readonly RanOutApprovalEntry[]>([]);
+  const load = useCallback(() => {
+    client.call('approvals.ran_out', {}).then(
+      (result) => {
+        if (result.kind === 'done' && Array.isArray(result.data?.approvals)) setRanOut(result.data.approvals);
+      },
+      () => {},
+    );
+  }, [client]);
+  useEffect(load, [load]);
+  return { ranOut, load };
+}
+
+export function RanOutRow({ item, onAsked }: { item: RanOutApprovalEntry; onAsked(): void }) {
+  const { person } = useServices();
+  const [state, setState] = useState<'open' | 'busy' | 'asked'>('open');
+  const [problem, setProblem] = useState<string | null>(null);
+  const ask = async () => {
+    setState('busy');
+    setProblem(null);
+    try {
+      await person.askAgain(item.id);
+      setState('asked');
+      onAsked();
+    } catch (error) {
+      setState('open');
+      setProblem(error instanceof OperationError ? error.message : 'That did not work. Try again.');
+    }
+  };
+  return (
+    <li className="card approval ran-out" data-ran-out-id={item.id}>
+      <p className="approval-summary">{item.summary}</p>
+      <p className="small muted">
+        Asked from: {surfaceLabel(item.surface)} · ran out{' '}
+        <time dateTime={item.ran_out_at}>{new Date(item.ran_out_at).toLocaleString()}</time>
+      </p>
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+      {state === 'asked' ? (
+        <StatusLine tone="ok">Asked again. The new request waits for approval above.</StatusLine>
+      ) : (
+        <Button
+          variant="secondary"
+          disabled={state === 'busy'}
+          aria-label={`Ask again: ${item.operation}`}
+          onClick={() => void ask()}
+        >
+          {state === 'busy' ? 'Working...' : 'Ask again'}
+        </Button>
+      )}
+    </li>
+  );
+}
+
 export function Approvals() {
-  const { items, now, loaded, failed } = useApprovals();
+  const { items, now, loaded, failed, refresh } = useApprovals();
+  const { ranOut, load } = useRanOut();
+  const byHelper = new Map<string, ApprovalItem[]>();
+  for (const item of items) {
+    if (!item.asked_by) continue;
+    byHelper.set(item.asked_by, [...(byHelper.get(item.asked_by) ?? []), item]);
+  }
+  const together = [...byHelper].filter(([, group]) => group.length > 1);
   const { id } = useParams<{ id?: string }>();
   const { slug } = useSelection();
   const held = useHeldRequests(slug);
@@ -142,6 +286,32 @@ export function Approvals() {
           ))}
         </ul>
       )}
+      {together.map(([helper, group]) => (
+        <ApproveTogether key={helper} helper={helper} items={group} />
+      ))}
+      {ranOut.length > 0 ? (
+        <>
+          <h2>
+            Ran out <span className="muted">({ranOut.length})</span>
+          </h2>
+          <p className="small muted">
+            These were not approved in time. Ask again makes a new request with the same change, checked against today's
+            settings; it still needs approving.
+          </p>
+          <ul className="approvals">
+            {ranOut.map((item) => (
+              <RanOutRow
+                key={item.id}
+                item={item}
+                onAsked={() => {
+                  refresh();
+                  load();
+                }}
+              />
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }
