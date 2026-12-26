@@ -7,10 +7,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { openBookingStore } from '../../src/booking/store.js';
 import { libraryRoot } from '../../src/character/library.js';
 import { buildInstallIndex } from '../../src/share/install-index.js';
-import { LESSON_FORMAT } from '../../src/share/lesson.js';
+import { LESSON_FORMAT, lessonFileText } from '../../src/share/lesson.js';
 import { checkShareFile, checkShareLesson, type Refusal } from '../../src/share/lesson-check.js';
 import type { PrivateIndexResult } from '../../src/share/private-index.js';
 import { loadScanRules } from '../../src/share/rule-table.js';
+import { addShare, withShareStore } from '../../src/share/store.js';
 import type { HomePath, Slug } from '../../src/store/slug.js';
 import type { Store } from '../../src/store/sqlite.js';
 import { callWithMessage, type Fixture, facts, homeWith, message, seed } from '../calls-store/fixtures.js';
@@ -221,6 +222,49 @@ describe('a seeded home (S23.13)', () => {
   it('passes a general lesson', () => {
     expect(refused(STYLE_NOTE)).toEqual([]);
     expect(refused({ ...QUESTION_PATTERN, text: 'What is the call about, {caller}?' })).toEqual([]);
+  });
+});
+
+describe('stored shares (S23.35)', () => {
+  const OWN = { ...STYLE_NOTE, text: 'Let a short word of thanks close each call before you hang up.' };
+
+  async function withStoredShare() {
+    const f = await homeWith(['front-desk']);
+    const id = '0123456789abcdef';
+    await withShareStore(f.home, (store) =>
+      addShare(
+        store,
+        {
+          id,
+          receptionist: 'front-desk',
+          body: lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons: [OWN] }),
+          kinds: ['style_note'],
+          sources: ['v1'],
+        },
+        { at: 1, via: 'cli' },
+      ),
+    );
+    return f;
+  }
+
+  it("leaves the share tables out, so a share's own text does not refuse it when checked again", async () => {
+    const f = await withStoredShare();
+    const index = await buildInstallIndex(f.home);
+    expect(index.ok).toBe(true);
+    expect(checkShareLesson(OWN, { scanRules, privateIndex: index }).ok).toBe(true);
+    const file = { format: LESSON_FORMAT, share_id: '0123456789abcdef', lessons: [OWN] };
+    expect(checkShareFile(file, { scanRules, privateIndex: index }).ok).toBe(true);
+  });
+
+  it('still indexes every other table: the same words kept anywhere else refuse it', async () => {
+    const f = await withStoredShare();
+    const store = await f.stores.get(f.slugs['front-desk'] as Slug);
+    await insertRow(store, 'kg_nodes', { id: 'n-1', kind: 'note', title: OWN.text });
+    const index = await buildInstallIndex(f.home);
+    const result = checkShareLesson(OWN, { scanRules, privateIndex: index });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.refused).toContainEqual({ layer: 'private', field: 'text', rule: 'run' });
   });
 });
 

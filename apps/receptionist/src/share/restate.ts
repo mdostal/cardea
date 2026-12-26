@@ -70,8 +70,10 @@ export interface RestateResult {
 
 const NO_INDEX: Refusal = { layer: 'private', field: 'lesson', rule: 'no_index' };
 
-const fromOf = (candidate: Candidate): string =>
+/** The version or call a candidate came from: what a share records, so it is not prepared again. */
+export const candidateFrom = (candidate: Candidate): string =>
   candidate.kind === 'scoring_correction' ? candidate.call : candidate.version;
+const fromOf = candidateFrom;
 
 /** Restates each candidate, checks every lesson and lists what was refused or skipped. */
 export async function restateCandidates(

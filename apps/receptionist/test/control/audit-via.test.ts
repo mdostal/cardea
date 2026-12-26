@@ -98,6 +98,9 @@ const SETUP_CHAT = {
 const SUGGESTION_ID = 'vs_000000000000000000000001';
 
 /** A placeholder answer of value.suggestion.confirm/change/drop. */
+const SHARE_ID = '0123456789abcdef';
+const SHARE_HASH = 'a'.repeat(64);
+
 function suggestionAnswer(state: string, assigned: 'assistant' | null) {
   const to = assigned === null ? null : { role: 'studio', assistant: 'ada' };
   return {
@@ -1784,6 +1787,27 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea value autonomy studio',
     },
   },
+  'share.set': { input: { on: false }, output: { on: false, changed: false, deleted: 0, next: 'cardea share list' } },
+  'share.prepare': {
+    input: { slug: 'studio' },
+    output: { prepared: [], refused: 0, skipped: 0, spent_cents: 0, next: 'Nothing new to share yet.' },
+  },
+  'share.approve': {
+    input: { id: SHARE_ID, hash: SHARE_HASH },
+    output: { id: SHARE_ID, state: 'approved', hash: SHARE_HASH, next: `cardea share export ${SHARE_ID}` },
+  },
+  'share.edit': {
+    input: { id: SHARE_ID, lesson: 1, text: 'Ask what the call is about first.' },
+    output: {
+      id: SHARE_ID,
+      state: 'waiting',
+      kinds: ['style_note'],
+      hash: SHARE_HASH,
+      file: 'format: cardea-lesson/1\n',
+      next: `cardea share approve ${SHARE_ID}`,
+    },
+  },
+  'share.drop': { input: { id: SHARE_ID }, output: { id: SHARE_ID, state: 'dropped', next: 'cardea share list' } },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
     output: { status: 'applied', revision: 1, pending_approval: null },

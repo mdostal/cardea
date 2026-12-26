@@ -15,6 +15,7 @@ import { containedReceptionistDir, type HomePath, parseSlug } from '../store/slu
 import { openStoreForReading, type Store } from '../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID } from '../store/system-store.js';
 import { PrivateIndexBuilder, type PrivateIndexResult } from './private-index.js';
+import { SHARE_TABLES } from './store.js';
 
 /** The settings paths that hold the operator's own wording: every word of them is indexed, however long. */
 const OWN_SETTINGS = [
@@ -57,13 +58,17 @@ function eachLeaf(text: string, visit: (leaf: string, path: string) => void): vo
   walk(parsed, '');
 }
 
-/** Adds every text value of every regular table of `store`. Virtual tables are read through their shadow tables. */
+/**
+ * Adds every text value of every regular table of `store`. Virtual tables are read through their shadow tables. The
+ * share tables are left out: they hold only checked lesson text, and a share's own text must not refuse it when it is
+ * checked again after an edit (s23-setting-and-approval).
+ */
 async function addDatabase(store: Store, builder: PrivateIndexBuilder): Promise<void> {
   const tables = await store.all<{ name: string; sql: string | null }>(
     "select name, sql from sqlite_schema where type = 'table'",
   );
   for (const { name, sql } of tables) {
-    if (/^\s*create\s+virtual\b/i.test(sql ?? '')) continue;
+    if (/^\s*create\s+virtual\b/i.test(sql ?? '') || SHARE_TABLES.includes(name)) continue;
     const rows = await store.all<Record<string, unknown>>(`select * from "${name.replaceAll('"', '""')}"`);
     for (const row of rows) {
       for (const [column, value] of Object.entries(row)) {

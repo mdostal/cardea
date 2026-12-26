@@ -34,9 +34,17 @@ function files(dir: string): string[] {
 
 /**
  * Operations with such a name that the Meetings, Waiting replies and Interviews screens call (none is a D41
- * approval: `intake.apply` asks for the batch, and from the browser it only creates a pending approval).
+ * approval: `intake.apply` asks for the batch, and from the browser it only creates a pending approval). Settings,
+ * Improve for others calls `share.approve`, which from a browser only creates the pending approval for one share
+ * (PANT-3499), decided in `ApproveHere`.
  */
-const ALLOWED_APPROVE_OPS = ['intake.apply', 'meetings.approve', 'booking.approve', 'replies.approve'] as const;
+const ALLOWED_APPROVE_OPS = [
+  'intake.apply',
+  'meetings.approve',
+  'booking.approve',
+  'replies.approve',
+  'share.approve',
+] as const;
 
 function scan(dir: string): string[] {
   const found: string[] = [];

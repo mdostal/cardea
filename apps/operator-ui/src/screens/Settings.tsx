@@ -30,6 +30,7 @@ import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
+import { ImproveForOthers } from '../share/ImproveForOthers';
 import { WhoTakesABooking } from '../value/BookingPolicy';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
 import { Wizard } from '../wizard/Wizard';
@@ -226,6 +227,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
       <Answering settings={settings.settings} set={setOne} changed={reload} />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
       <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
+      <ImproveForOthers key={`share-${slug}`} slug={slug} />
       <ConnectionList adapters={settings.adapters} />
       {/* Dozens of controls by technical name: drawn only once someone opens it (PANT-3425). */}
       <details className="every-setting" onToggle={(event) => setEvery(event.currentTarget.open)}>

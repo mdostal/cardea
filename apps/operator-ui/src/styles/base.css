@@ -3214,3 +3214,13 @@ h1 + .btn,
 .screen-foot {
   margin-top: auto;
 }
+
+/* Improve for others (PANT-3499): each share byte for byte, as it will be written. */
+.share-file {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-raised);
+  padding: var(--space-2);
+  margin: var(--space-2) 0;
+}
