@@ -91,6 +91,7 @@ import {
 import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
+import { approvalWaitMinutes } from './approval-wait.js';
 import { channelProblem } from './channels.js';
 import {
   CONTEXT_ASK_KEYS,
@@ -2648,10 +2649,12 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const system = await openInstalledRegistry(home);
         try {
           const document = await readInstallDocument(system);
+          const stored = await system.installSettings();
           return {
             ok: true as const,
             public_base_url: document.public_base_url ?? null,
-            knowledge_levels: [...catalogue((await system.installSettings()).knowledge_levels)],
+            knowledge_levels: [...catalogue(stored.knowledge_levels)],
+            approvals_wait_minutes: approvalWaitMinutes(stored['approvals.wait_minutes']),
           };
         } finally {
           await system.close();

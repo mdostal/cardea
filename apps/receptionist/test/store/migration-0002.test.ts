@@ -334,6 +334,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0026_value_autonomy.sql',
       '0027_share.sql',
       '0028_share_export.sql',
+      '0029_approvals_wait.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -411,6 +412,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       ok: true,
       public_base_url: 'https://cardea.example.com',
       knowledge_levels: expect.arrayContaining([expect.objectContaining({ id: 'public', kind: 'sayable' })]),
+      approvals_wait_minutes: 1440,
     });
   });
 });

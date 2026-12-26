@@ -218,9 +218,16 @@ then decides it in the browser, or at a terminal with `cardea approve <id>`. Wha
   operation behind `cardea approvals list`: the id, the described change, which surface asked and a
   countdown to its expiry. It fetches on load, every ten seconds while the page is visible, when the
   page becomes visible again and on window focus; an entry leaves the list when its expiry passes.
+- When one helper asked for several changes, the screen lists them again with a tick box each and one
+  **Approve** button (`ApproveTogether`, `POST /api/v1/ui/approval` with `approve_all`); each is applied and
+  recorded on its own (PANT-3542).
+- Requests that ran out in the last 30 days (`approvals.ran_out`) sit under **Ran out**, each with one button,
+  **Ask again** (`ask_again` on the same route), which makes a new request that still needs approving.
+- When what a change would touch was changed since it was asked, `ApproveHere` shows both values and asks the
+  person to confirm they saw them before Approve applies it.
 - Wherever a change waits (Approvals, the setup chat, the wizard's review, Settings, a character's images, the
   contacts outbox, an inbox card, the try) `src/app/ApproveHere.tsx` shows what it changes with **Approve** and
-  **Turn it down**, through `src/api/person.ts`. Each change takes its own click. A change for the terminal
+  **Turn it down**, through `src/api/person.ts`. Each change takes its own click, apart from approving together below. A change for the terminal
   shows the exact command `cardea approve <id>` instead; the Approvals screen keeps it for every entry, with a
   Copy button.
 - The navigation item carries a badge with the count (`ApprovalsBadge` in `src/app/approvals.tsx`).
@@ -670,6 +677,16 @@ as a call when it ends. It needs no phone number and no public address.
   the operator speaks). No second account is needed. Gemini Live is not used: it answers by itself and no model of
   it has passed the safety runs. `talk.voice` adds `heard_by` (`google`, `openai` or `own_server`, a speech server
   of your own, PANT-3460), and the page says whose service the voice goes to beside the button.
+- **Speak into a text box** (PANT-3517): a Speak button beside the setup chat's box and the Talk page's typed
+  line (`src/components/DictationButton.tsx`, one component other boxes can use) writes down what is said and puts
+  the words in the box, to change before Send; nothing is sent by itself. It is dictation, not a conversation:
+  the page opens `GET /api/v1/ui/dictation` (`apps/receptionist/src/control/ui/dictation-route.ts`) with the same
+  rules as the voice socket (a signed-in browser session with `write` for that receptionist, token in the first
+  message, same listener, one at a time per session) and sends 24 kHz mono PCM16 in 20 ms frames. The words come
+  from the speech-to-text voice already uses, chosen the same way: the local pair's speech (OpenAI or your own
+  speech server) when it runs, otherwise the Google key. Before the microphone is asked for, the button reads
+  `talk.voice` and says who hears the voice, or what is missing. No sound is kept or logged; Stop lets go of the
+  microphone at once and the last words still arrive, and leaving the page closes it.
 - **Answering sooner** (PANT-3435, `speech.early_answer`, off until set): once the operator's voice has been
   quiet for 150 ms, the Google listener tells the words so far, and the conversation starts the model on them
   while Google still waits out its 400 ms pause. The turn takes that answer only when its final words are the

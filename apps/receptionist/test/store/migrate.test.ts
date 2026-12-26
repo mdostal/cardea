@@ -73,6 +73,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0026_value_autonomy.sql',
       '0027_share.sql',
       '0028_share_export.sql',
+      '0029_approvals_wait.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');

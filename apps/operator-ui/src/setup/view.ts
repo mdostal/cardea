@@ -26,6 +26,8 @@ export interface ChatView extends Pick<SetupChat, 'state' | 'waiting' | 'missing
   company: PlanValue | null;
   assistants: PlanAssistant[];
   roles: PlanRole[];
+  /** What was asked for that the install does not do yet, in the person's words. */
+  later: string[];
 }
 
 export function viewOf(data: SetupChat, untrusted: Untrusted): ChatView {
@@ -61,5 +63,9 @@ export function viewOf(data: SetupChat, untrusted: Untrusted): ChatView {
       job: value(role.job, `draft.roles[${index}].job`),
       assistants: role.assistants,
     })),
+    later: (data.draft.later ?? []).flatMap((_, index) => {
+      const found = untrustedAt(untrusted, `draft.later[${index}]`);
+      return found === undefined ? [] : [found.text];
+    }),
   };
 }

@@ -391,6 +391,8 @@ export type InstallShowResult =
       ok: true;
       public_base_url: string | null;
       knowledge_levels?: import('../knowledge/catalogue.js').KnowledgeLevel[];
+      /** How long a change a helper asks for waits for a person, in minutes (PANT-3542). */
+      approvals_wait_minutes?: number;
     }
   | Refused;
 
@@ -1378,6 +1380,15 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * terminal only: an API or MCP answer never carries such words. Never a protected value.
    */
   approvalDetails?: (input: z.infer<I>) => readonly string[];
+  /**
+   * The one value this call changes and what it holds now (PANT-3542), read without changing anything. Taken when
+   * an API or MCP call becomes a pending approval and again when a person looks at it, so a change made in between
+   * is shown with both values before it is approved. Never a protected value; undefined when it cannot say.
+   */
+  approvalTarget?: (
+    check: ApprovalCheck,
+    input: z.infer<I>,
+  ) => Promise<import('../control/approvals/port.js').ApprovalTarget | undefined>;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

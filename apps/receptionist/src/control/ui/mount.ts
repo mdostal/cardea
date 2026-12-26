@@ -3,11 +3,13 @@
 // (core/main.ts) and handed to createOperatorServer, so `http/` imports nothing from here.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { SignInView } from '../../adapters/index.js';
+import type { StreamingStt } from '../../contracts/meeting.js';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
 import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
+import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
 import { registerFollowUp } from './follow-up-route.js';
 import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
@@ -32,6 +34,11 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
     url: VOICE_ROUTE,
     reason:
       'the Talk page voice socket: a browser cannot put a header on a WebSocket, so the signed-in session token is its first message; same origin, ui sessions with write only',
+  },
+  {
+    url: DICTATION_ROUTE,
+    reason:
+      'speaking into a text box (PANT-3517): a browser cannot put a header on a WebSocket, so the signed-in session token is its first message; same origin, ui sessions with write only; words come back, sound is never kept',
   },
   {
     url: GOOGLE_RETURN_ROUTE,
@@ -59,6 +66,8 @@ export interface OperatorUiOptions {
   audit(kind: UiAuditKind): Promise<void>;
   /** A receptionist's voice leg for the Talk page (PANT-3415), while its local voice runs. */
   voice?: VoiceRouteDeps['leg'];
+  /** A receptionist's speech-to-text for speaking into a text box (PANT-3517), as Talk by voice uses it. */
+  dictation?: (slug: string) => Promise<StreamingStt | undefined>;
   /** Test seams. */
   dist?: string;
   clock?: () => number;
@@ -94,6 +103,14 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
           return session && { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
         },
         leg: (slug, interview) => opts.voice?.(slug, interview),
+      });
+      registerDictationRoute(app, {
+        policy,
+        readSession: async (presented) => {
+          const session = await readSession(presented);
+          return session && { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
+        },
+        listen: async (slug) => opts.dictation?.(slug),
       });
       if (opts.openSignIn) registerSignInRoute(app, opts.home, policy, opts.openSignIn);
       registerSessionRoute(app, {
