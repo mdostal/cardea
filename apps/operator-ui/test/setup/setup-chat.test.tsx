@@ -86,6 +86,14 @@ describe('the start page', () => {
       '/settings/setup',
     ]);
   });
+
+  it('makes speaking the one main way and the others small links (PANT-3518)', () => {
+    renderScreen(<Start />, { path: '/start' });
+    expect(screen.getByRole('link', { name: 'Talk it through' }).classList.contains('btn-call')).toBe(true);
+    const others = within(screen.getByRole('list', { name: 'Other ways' }));
+    expect(others.getAllByRole('link').map((link) => link.textContent)).toEqual(['Type it instead', 'Step by step']);
+    expect(others.getByRole('link', { name: 'Type it instead' }).classList.contains('btn')).toBe(false);
+  });
 });
 
 describe('the setup chat', () => {
