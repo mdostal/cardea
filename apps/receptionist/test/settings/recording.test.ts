@@ -199,6 +199,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'call-contacts.ts'),
       join('core', 'call-improve.ts'),
       join('core', 'call-judge.ts'),
+      // The one-pager ask reads `house_rules.ask_one_pager` and `one_pager_auto_send` (PANT-3530).
+      join('core', 'call-one-pager.ts'),
       join('core', 'caller-cards.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
@@ -281,10 +283,14 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
       // The push service reads the `push` switches only, to skip a kind that is off (s12-push).
+      // Pushes wait for the daily list or a score by `house_rules.delivery` (PANT-3530).
+      join('push', 'delivery.ts'),
       join('push', 'service.ts'),
       READER,
       // The call screen's spend reads only the limits of `screen.spend_cents` (s24-points, PANT-3510).
       join('screen', 'spend.ts'),
+      // Who always or never gets through, and what is urgent when, from `house_rules` (PANT-3530).
+      join('screening', 'through.ts'),
       // Improve for others reads the `improve` keys and the loop's versions only, to find candidates (PANT-3497).
       join('share', 'candidate-source.ts'),
       // And its budget and the screening questions, to restate them as lessons (PANT-3498).
