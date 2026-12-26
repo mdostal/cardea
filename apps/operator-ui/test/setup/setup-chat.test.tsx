@@ -4,8 +4,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { createOperationsClient } from '../../src/api/client';
 import type { SetupChat as Answer } from '../../src/api/operations';
 import type { PersonClient } from '../../src/api/person';
+import { createMemorySession } from '../../src/api/session';
 import { SPEAK } from '../../src/components/DictationButton';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { JUST_DO_IT, LOOK_AGAIN_MS } from '../../src/setup/SetupChat';
@@ -267,5 +269,155 @@ describe('the setup chat', () => {
     // Create went on by itself after the approval, and the card stays.
     await waitFor(() => expect(seen.filter((call) => call.name === 'setup.chat.finish')).toHaveLength(2));
     expect(screen.getByRole('button', { name: 'Call Nova' })).toBeTruthy();
+  });
+});
+
+/**
+ * A slow server for the plan (PANT-3515): every call takes `ms`, and `setup.chat.edit` changes its own draft the way
+ * the real one does for the parts the plan sends. `refuse` makes the next edit fail. `hold`, when set, keeps every
+ * edit's reply back until that promise settles, so a test can look at the page before the answer arrives whatever
+ * the machine's load.
+ */
+function slowServer(start: Answer, ms = 800) {
+  const draft = structuredClone(start);
+  let counter = 10;
+  const seen: { name: string; body: Record<string, unknown> }[] = [];
+  const state: { refuse: boolean; hold?: Promise<void> } = { refuse: false };
+  const edit = (body: Record<string, unknown>) => {
+    const { what, id, name, assistants, remove } = body as {
+      what: string;
+      id?: string;
+      name?: string;
+      assistants?: string[];
+      remove?: boolean;
+    };
+    if (what === 'assistant') {
+      let one = draft.draft.assistants.find((held) => held.id === id);
+      if (one === undefined) {
+        counter += 1;
+        one = { id: `a${counter}`, name: null, manner: null, character: null };
+        draft.draft.assistants.push(one);
+      }
+      if (remove) draft.draft.assistants = draft.draft.assistants.filter((held) => held !== one);
+      if (name !== undefined) one.name = { value: name, source: 'edited' };
+    } else if (what === 'role') {
+      let role = draft.draft.roles.find((held) => held.id === id);
+      if (role === undefined) {
+        counter += 1;
+        role = { id: `r${counter}`, kind: null, kind_source: null, job: null, assistants: [] };
+        draft.draft.roles.push(role);
+      }
+      if (assistants !== undefined) role.assistants = assistants;
+    }
+  };
+  const fetch = (async (url: RequestInfo | URL, init: RequestInit = {}) => {
+    const name = decodeURIComponent(String(url).split('/').at(-1) ?? '');
+    const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    if (!name.startsWith('setup.chat.')) {
+      const none = { error: { code: 'invalid_input', message: `no fake for ${name}` } };
+      return new Response(JSON.stringify(none), { status: 400, headers: { 'content-type': 'application/json' } });
+    }
+    seen.push({ name, body });
+    await new Promise((done) => setTimeout(done, ms));
+    if (name === 'setup.chat.edit' && state.hold !== undefined) await state.hold;
+    let reply = envelope(draft);
+    if (name === 'setup.chat.edit') {
+      if (state.refuse) {
+        state.refuse = false;
+        reply = { status: 400, body: { error: { code: 'refused', message: 'That assistant is not in the draft.' } } };
+      } else {
+        edit(body);
+        reply = envelope(draft);
+      }
+    }
+    return new Response(JSON.stringify(reply.body), {
+      status: reply.status,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as typeof globalThis.fetch;
+  const client = createOperationsClient({ session: createMemorySession('test-token'), fetch });
+  renderScreen(<Start />, { services: fakeServices({ client }), path: '/start/chat' });
+  return { draft, seen, state };
+}
+
+const four: Answer = {
+  ...drafted,
+  draft: {
+    company: null,
+    assistants: ['Nova', 'Otto', 'Pia', 'Quin'].map((name, i) => ({
+      id: `a${i + 1}`,
+      name: { value: name, source: 'said' as const },
+      manner: null,
+      character: null,
+    })),
+    roles: [{ id: 'r5', kind: 'sales', kind_source: 'said', job: null, assistants: [] }],
+  },
+};
+
+describe('the plan on a slow server (PANT-3515)', () => {
+  it('four quick ticks show at once and all four are saved, one call at a time', async () => {
+    const user = userEvent.setup();
+    const { draft, seen } = slowServer(four);
+    const names = ['Nova', 'Otto', 'Pia', 'Quin'];
+    await screen.findByRole('checkbox', { name: 'Nova' }, { timeout: 3000 });
+    for (const name of names) await user.click(screen.getByRole('checkbox', { name }));
+    for (const name of names) expect((screen.getByRole('checkbox', { name }) as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect(draft.draft.roles[0]?.assistants).toEqual(['a1', 'a2', 'a3', 'a4']), {
+      timeout: 8000,
+    });
+    // One at a time, each list worked out from what was on the screen: no tick undoes another.
+    const edits = seen.filter((call) => call.name === 'setup.chat.edit').map((call) => call.body.assistants);
+    expect(edits).toEqual([['a1'], ['a1', 'a2'], ['a1', 'a2', 'a3'], ['a1', 'a2', 'a3', 'a4']]);
+    await waitFor(() => expect(seen.at(-1)?.name).toBe('setup.chat.edit'));
+    for (const name of names) expect((screen.getByRole('checkbox', { name }) as HTMLInputElement).checked).toBe(true);
+  }, 15000);
+
+  it('leaving a name by clicking "Add an assistant" saves the name and adds one', async () => {
+    const user = userEvent.setup();
+    const nameless: Answer = {
+      ...base,
+      draft: { company: null, assistants: [{ id: 'a1', name: null, manner: null, character: null }], roles: [] },
+    };
+    const { draft, seen } = slowServer(nameless);
+    const name = await screen.findByLabelText('Name', {}, { timeout: 3000 });
+    const add = screen.getByRole('button', { name: 'Add an assistant' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    await user.type(name, 'Nova');
+    expect(add.disabled).toBe(false);
+    await user.click(add);
+    // Both show at once: the name is kept and a second assistant is there before any answer.
+    expect((name as HTMLInputElement).value).toBe('Nova');
+    expect(screen.getAllByLabelText('Name')).toHaveLength(2);
+    // A name typed into the new one before the server named it follows it to its real id.
+    await user.type(screen.getAllByLabelText('Name')[1] as HTMLElement, 'Otto{Enter}');
+    await waitFor(() => expect(draft.draft.assistants.map((one) => one.name?.value)).toEqual(['Nova', 'Otto']), {
+      timeout: 8000,
+    });
+    expect(seen.filter((call) => call.name === 'setup.chat.edit').map((call) => call.body)).toEqual([
+      { chat_id: base.chat_id, what: 'assistant', id: 'a1', name: 'Nova' },
+      { chat_id: base.chat_id, what: 'assistant' },
+      { chat_id: base.chat_id, what: 'assistant', id: 'a11', name: 'Otto' },
+    ]);
+    // The new card was never drawn again from scratch: the box typed into is still on the page.
+    expect((screen.getAllByLabelText('Name')[1] as HTMLInputElement).value).toBe('Otto');
+  }, 15000);
+
+  it('a change that could not be saved goes back, with a message', async () => {
+    const user = userEvent.setup();
+    const { state, seen } = slowServer(four, 50);
+    const nova = await screen.findByRole('checkbox', { name: 'Nova' }, { timeout: 3000 });
+    // The refusal waits until the tick has been seen on the page, so the check cannot lose a race with the answer.
+    let release = () => {};
+    state.hold = new Promise<void>((done) => {
+      release = done;
+    });
+    state.refuse = true;
+    await user.click(nova);
+    expect((nova as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect(seen.some((call) => call.name === 'setup.chat.edit')).toBe(true));
+    expect((screen.getByRole('checkbox', { name: 'Nova' }) as HTMLInputElement).checked).toBe(true);
+    release();
+    expect(await screen.findByText('Not saved: That assistant is not in the draft.')).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: 'Nova' }) as HTMLInputElement).checked).toBe(false);
   });
 });

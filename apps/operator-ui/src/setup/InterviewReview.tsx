@@ -25,6 +25,21 @@ type Outcome = { kind: 'pending'; id: string } | { kind: 'created'; slugs: strin
 const messageOf = (error: unknown, fallback: string) =>
   error instanceof OperationError || error instanceof Error ? error.message : fallback;
 
+/**
+ * The card as the page draws it: a menu or tick box shows the person's choice at once, not when the review comes back
+ * with it (PANT-3515).
+ */
+function chosen(card: IntakeCard, edit: IntakeEdit | undefined): IntakeCard {
+  if (edit === undefined) return card;
+  return {
+    ...card,
+    ...(edit.booking === undefined ? {} : { booking: edit.booking }),
+    ...(edit.audience === undefined ? {} : { audience: edit.audience }),
+    ...(edit.recording === undefined ? {} : { recording: edit.recording }),
+    ...(edit.answering === undefined ? {} : { answering: edit.answering }),
+  };
+}
+
 /** Drops the fields a person set back to the draft, and an edit with nothing left. */
 function tidy(edits: Record<string, IntakeEdit>): IntakeEdit[] {
   return Object.values(edits).filter((edit) => Object.keys(edit).length > 1);
@@ -313,15 +328,20 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each look is numbered; an answer is drawn only if it is the newest, so quick changes cannot put older ones back.
+  const asked = useRef(0);
 
   const load = useCallback(async () => {
     setError(null);
+    asked.current += 1;
+    const number = asked.current;
     try {
       const list = tidy(edits);
       const res = await client.call('intake.review', { slug, name, ...(list.length > 0 ? { edits: list } : {}) });
+      if (number !== asked.current) return;
       if (res.kind === 'done') setReview({ data: res.data, untrusted: res.untrusted });
     } catch (err) {
-      setError(messageOf(err, 'Could not read the drafts.'));
+      if (number === asked.current) setError(messageOf(err, 'Could not read the drafts.'));
     }
   }, [client, slug, name, edits]);
 
@@ -378,7 +398,7 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
         {data.receptionists.map((card, index) => (
           <CardForm
             key={`${name}-${card.id}`}
-            card={card}
+            card={chosen(card, edits[card.id])}
             index={index}
             untrusted={review.untrusted}
             change={change(card.id)}

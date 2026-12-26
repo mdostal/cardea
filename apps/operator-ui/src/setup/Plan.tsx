@@ -1,9 +1,10 @@
-// The plan beside the setup chat (PANT-3394): the draft as it stands, every part of it editable. It draws what the
-// server holds; a change is sent as soon as a field is left, and comes back as the new draft.
+// The plan beside the setup chat (PANT-3394): the draft as it stands, every part of it editable. A change shows at
+// once and is sent in order behind the others (PANT-3515, plan-edits.ts); a field is sent when it is left.
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import type { SetupChatEdit, SetupRoleKind } from '../api/operations';
 import { Button } from '../components/Button';
-import type { ChatView, PlanAssistant, PlanRole, PlanValue } from './view';
+import type { DrawnChat, Keyed, PlanChange } from './plan-edits';
+import type { PlanAssistant, PlanRole, PlanValue } from './view';
 
 /** What a role is called on the page. */
 export const KIND_LABELS: Readonly<Record<SetupRoleKind, string>> = {
@@ -13,10 +14,28 @@ export const KIND_LABELS: Readonly<Record<SetupRoleKind, string>> = {
   'internal-assistant': 'Helps your own team',
 };
 
+type Change = (change: PlanChange) => void;
 type Save = (edit: SetupChatEdit) => void;
 
+/**
+ * Says a value is a guess. Once a guess is changed the words go but keep their place, so leaving a field never moves
+ * the button the pointer is on (PANT-3515).
+ */
 function Guess({ value }: { value: { source: string } | null }) {
-  return value?.source === 'assumed' ? <span className="small muted"> (my guess, change it if you like)</span> : null;
+  const guess = value?.source === 'assumed';
+  const was = useRef(guess);
+  if (guess) was.current = true;
+  if (!guess && !was.current) return null;
+  return (
+    <span
+      className="small muted"
+      aria-hidden={guess ? undefined : true}
+      style={guess ? undefined : { visibility: 'hidden' }}
+    >
+      {' '}
+      (my guess, change it if you like)
+    </span>
+  );
 }
 
 /** One line of the draft. What is being typed is never replaced by a draft that arrives meanwhile. */
@@ -28,6 +47,7 @@ function Field({
   disabled,
   required = false,
   onSave,
+  onText,
 }: {
   label: string;
   value: PlanValue | null;
@@ -37,6 +57,8 @@ function Field({
   /** It can be changed but not emptied: left empty, the old text comes back. */
   required?: boolean;
   onSave(text: string): void;
+  /** What the box holds now, typed or not. */
+  onText?(text: string): void;
 }) {
   const id = useId();
   const kept = value?.text ?? '';
@@ -45,6 +67,8 @@ function Field({
   useEffect(() => {
     if (!typing.current) setText(kept);
   }, [kept]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told only when the text changes
+  useEffect(() => onText?.(text), [text]);
   const leave = () => {
     typing.current = false;
     if (text.trim() === kept || (required && text.trim() === '')) setText(kept);
@@ -79,12 +103,22 @@ function Field({
 
 const nameOf = (one: PlanAssistant): string => one.name?.text ?? 'No name yet';
 
-function Assistant({ one, frozen, save }: { one: PlanAssistant; frozen: boolean; save: Save }) {
+function Assistant({
+  one,
+  frozen,
+  save,
+  onName,
+}: {
+  one: PlanAssistant;
+  frozen: boolean;
+  save: Save;
+  onName(text: string): void;
+}) {
   const edit = (part: 'name' | 'manner' | 'character') => (text: string) =>
     save({ what: 'assistant', id: one.id, [part]: text });
   return (
     <li className="card" data-part={one.id}>
-      <Field label="Name" value={one.name} max={60} required disabled={frozen} onSave={edit('name')} />
+      <Field label="Name" value={one.name} max={60} required disabled={frozen} onSave={edit('name')} onText={onName} />
       <Field
         label="How it comes across"
         value={one.manner}
@@ -118,15 +152,16 @@ function Role({
   assistants,
   frozen,
   save,
+  change,
 }: {
   role: PlanRole;
-  assistants: readonly PlanAssistant[];
+  assistants: readonly Keyed<PlanAssistant>[];
   frozen: boolean;
   save: Save;
+  change: Change;
 }) {
   const id = useId();
   const may = role.assistants;
-  const people = (next: string[]) => save({ what: 'role', id: role.id, assistants: next });
   const nameIn = (one: string) => {
     const found = assistants.find((assistant) => assistant.id === one);
     return found ? nameOf(found) : one;
@@ -164,13 +199,11 @@ function Role({
         <legend className="small">Who may do this</legend>
         {assistants.length === 0 ? <p className="small muted">Add an assistant first.</p> : null}
         {assistants.map((one) => (
-          <label key={one.id} className="plan-check">
+          <label key={one.key} className="plan-check">
             <input
               type="checkbox"
               checked={may.includes(one.id)}
-              onChange={(event) =>
-                people(event.target.checked ? [...may, one.id] : may.filter((other) => other !== one.id))
-              }
+              onChange={(event) => change({ kind: 'tick', role: role.id, assistant: one.id, on: event.target.checked })}
             />
             {nameOf(one)}
           </label>
@@ -184,7 +217,7 @@ function Role({
               id={`${id}-first`}
               className="field"
               value={may[0]}
-              onChange={(event) => people([event.target.value, ...may.filter((other) => other !== event.target.value)])}
+              onChange={(event) => change({ kind: 'first', role: role.id, assistant: event.target.value })}
             >
               {may.map((one) => (
                 <option key={one} value={one}>
@@ -208,10 +241,15 @@ function Role({
   );
 }
 
-export function Plan({ chat, save }: { chat: ChatView; save: Save }) {
+export function Plan({ chat, change }: { chat: DrawnChat; change: Change }) {
+  const save: Save = (edit) => change({ kind: 'edit', edit });
   // Once Create made or asked for a part, it is changed under Settings, not here.
   const frozen = new Set(chat.made.filter((one) => one.state !== 'not_made').map((one) => one.id));
-  const nameless = chat.assistants.some((one) => one.name === null);
+  // A name being typed counts: the button stays usable, so clicking it both saves the name and adds (PANT-3515).
+  const [typed, setTyped] = useState<Readonly<Record<string, boolean>>>({});
+  const nameless = chat.assistants.some((one) => one.name === null && typed[one.key] !== true);
+  const onName = (key: string) => (text: string) =>
+    setTyped((before) => (before[key] === (text.trim() !== '') ? before : { ...before, [key]: text.trim() !== '' }));
   return (
     <section className="plan" aria-labelledby="plan-title">
       <h2 id="plan-title">Your plan</h2>
@@ -232,7 +270,7 @@ export function Plan({ chat, save }: { chat: ChatView; save: Save }) {
       {chat.assistants.length === 0 ? <p className="small muted">None yet.</p> : null}
       <ul className="plan-parts" aria-label="Assistants">
         {chat.assistants.map((one) => (
-          <Assistant key={one.id} one={one} frozen={frozen.has(one.id)} save={save} />
+          <Assistant key={one.key} one={one} frozen={frozen.has(one.id)} save={save} onName={onName(one.key)} />
         ))}
       </ul>
       <Button variant="secondary" disabled={nameless} onClick={() => save({ what: 'assistant' })}>
@@ -242,7 +280,14 @@ export function Plan({ chat, save }: { chat: ChatView; save: Save }) {
       {chat.roles.length === 0 ? <p className="small muted">Nothing yet.</p> : null}
       <ul className="plan-parts" aria-label="What they do">
         {chat.roles.map((role) => (
-          <Role key={role.id} role={role} assistants={chat.assistants} frozen={frozen.has(role.id)} save={save} />
+          <Role
+            key={role.key}
+            role={role}
+            assistants={chat.assistants}
+            frozen={frozen.has(role.id)}
+            save={save}
+            change={change}
+          />
         ))}
       </ul>
       <Button variant="secondary" onClick={() => save({ what: 'role' })}>
