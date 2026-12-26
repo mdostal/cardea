@@ -161,8 +161,9 @@ function releases() {
   const now = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')).version.replace(/-.*/, '');
   const versions = [`${now}-rehearsal.1`, `${now}-rehearsal.2`];
   for (const version of versions) {
-    const file = join(source, 'package.json');
-    writeFileSync(file, readFileSync(file, 'utf8').replace(/"version": "[^"]+"/, `"version": "${version}"`));
+    for (const file of [join(source, 'package.json'), join(source, 'apps', 'receptionist', 'package.json')]) {
+      writeFileSync(file, readFileSync(file, 'utf8').replace(/"version": "[^"]+"/, `"version": "${version}"`));
+    }
     git('add', '-A');
     git('commit', '-qm', `rehearsal ${version}`);
     git('tag', `v${version}`);
@@ -228,7 +229,8 @@ function certificates() {
 function boxes() {
   const image = `cardea-rehearsal-debian:${debian}`;
   const recipe = `FROM docker.io/library/debian:${debian}\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd systemd-sysv openssh-server iproute2 procps sudo >/dev/null && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*\nRUN systemctl mask systemd-firstboot.service systemd-networkd-wait-online.service\nCMD ["/sbin/init"]\n`;
-  podman(['build', '-q', '-t', image, '-f', '-', work], { input: recipe });
+  writeFileSync(join(work, 'Containerfile'), recipe);
+  podman(['build', '-q', '-t', image, '-f', join(work, 'Containerfile'), work]);
   if (!podman(['network', 'ls', '--format', '{{.Name}}']).split('\n').includes(NETWORK)) {
     podman(['network', 'create', '--disable-dns', '--subnet', `${NET}.0/24`, NETWORK]);
   }
