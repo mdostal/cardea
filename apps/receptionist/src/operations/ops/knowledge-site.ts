@@ -8,7 +8,7 @@ import { RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { requireTerminalApproval, withKnowledge } from './knowledge.js';
-import { switchOnAnswering } from './knowledge-draft.js';
+import { switchOnAnswering } from './knowledge-answering.js';
 
 const outside = () => untrusted(z.string(), { source: 'party' });
 const scan = z.strictObject({

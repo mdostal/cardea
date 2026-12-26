@@ -8,7 +8,7 @@ Each step is one command at the terminal. Every command is also an operation on 
 
 - Cardea is installed and `cardea doctor` passes on your computer. If not, start with the README ("Install in five minutes") and [first-receptionist.md](first-receptionist.md).
 - You know the short name (slug) of the receptionist you want to move: `cardea receptionist list`.
-- For a server: an SSH key in your SSH directory (`id_ed25519` and `id_ed25519.pub`). Make one with `ssh-keygen -t ed25519` if `ls ~/.ssh/id_ed25519.pub` finds none.
+- For a server: an SSH key in your SSH directory (`id_ed25519` and `id_ed25519.pub`). Make one with `ssh-keygen -t ed25519` if you do not have those files yet.
 
 ## 1. Choose where it runs
 

@@ -451,7 +451,7 @@ function Backup({ slug }: { slug: string }) {
         <input
           className="field"
           aria-label="Backup folder"
-          placeholder="/home/you/cardea-backup"
+          placeholder="A folder on this computer"
           value={to}
           disabled={busy}
           onChange={(event) => setTo(event.target.value)}
