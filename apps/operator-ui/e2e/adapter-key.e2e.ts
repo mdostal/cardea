@@ -82,8 +82,9 @@ it('a carrier key typed on the finished screen is checked, refused when wrong, a
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('heading', { name: 'What should they do?', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('heading', { name: 'Who do they answer for?', exact: true }).waitFor();
-  await page.getByLabel('Business or personal name', { exact: true }).fill('Front Desk');
+  // The business is known from the receptionist already here, so only the short name is asked (PANT-3519).
+  await page.getByRole('heading', { name: 'A short name for this one', exact: true }).waitFor();
+  expect(await page.getByLabel('Business or personal name').count()).toBe(0);
   await page.getByLabel('Short name', { exact: true }).fill(SLUG);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('heading', { name: 'What may each one know?', exact: true }).waitFor();

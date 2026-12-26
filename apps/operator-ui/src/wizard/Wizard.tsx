@@ -50,10 +50,11 @@ export interface WizardProps {
 
 /** The answer that names the business. */
 const BRAND = 'brand';
+const asksBrand = (step: WizardStepView | null) => step?.fields.some((field) => field.name === BRAND) === true;
 
 /** The step that asks for the business, once that is known: only the short name is left to look at. */
 function withoutCompany(step: WizardStepView): WizardStepView {
-  if (!step.fields.some((field) => field.name === BRAND)) return step;
+  if (!asksBrand(step)) return step;
   return {
     ...step,
     title: 'A short name for this one',
@@ -137,16 +138,26 @@ export function Wizard({ slug, capability, company }: WizardProps) {
 
   const ask = useCallback(
     async (given: WizardAnswers) => {
-      const input = {
-        answers: given,
-        ...(slug ? { slug } : {}),
-        ...(capability ? { capability } : {}),
+      const send = async (answers: WizardAnswers) => {
+        const input = {
+          answers,
+          ...(slug ? { slug } : {}),
+          ...(capability ? { capability } : {}),
+        };
+        const result = await client.call('wizard.next', input);
+        if (result.kind !== 'done') throw new Error('wizard.next does not wait for approval');
+        return result.data;
       };
-      const result = await client.call('wizard.next', input);
-      if (result.kind !== 'done') throw new Error('wizard.next does not wait for approval');
-      return result.data;
+      const data = await send(given);
+      // The known business is answered where the plan asks for it, not before: given up front, the plan takes the
+      // run for a script and stops asking for the assistant's name.
+      if (!company || given[BRAND] !== undefined || !asksBrand(data.next)) return data;
+      const known = await send({ ...given, [BRAND]: company });
+      if (!known.next) return known;
+      const fields = known.next.fields.map((f) => (f.name === BRAND ? { ...f, suggested: company } : f));
+      return { ...known, next: { ...known.next, fields } };
     },
-    [client, slug, capability],
+    [client, slug, capability, company],
   );
 
   const show = useCallback((data: WizardNext, given: WizardAnswers) => {
@@ -157,10 +168,9 @@ export function Wizard({ slug, capability, company }: WizardProps) {
 
   useEffect(() => {
     let live = true;
-    const start: WizardAnswers = company ? { [BRAND]: company } : {};
-    ask(start).then(
+    ask({}).then(
       (data) => {
-        if (live) show(data, start);
+        if (live) show(data, {});
       },
       (error: unknown) => {
         if (live) setFailed(error instanceof Error ? error.message : 'The wizard is unavailable.');
@@ -169,7 +179,7 @@ export function Wizard({ slug, capability, company }: WizardProps) {
     return () => {
       live = false;
     };
-  }, [ask, show, company]);
+  }, [ask, show]);
 
   useEffect(() => () => clearTimeout(suggestTimer.current), []);
 

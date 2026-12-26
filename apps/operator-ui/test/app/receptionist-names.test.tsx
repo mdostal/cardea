@@ -257,6 +257,12 @@ describe('PANT-3519 another receptionist for the same business', () => {
     expect(await screen.findByLabelText(/Short name/)).toBeTruthy();
     expect(screen.queryByLabelText(/Business or personal name/)).toBeNull();
     expect(screen.getByText('For Example Dental, the business you already set up.')).toBeTruthy();
-    expect(calls.find((call) => call.name === 'wizard.next')?.input).toEqual({ answers: { brand: 'Example Dental' } });
+    // Answered where the plan asks for it, so the steps before it are asked as in any setup.
+    const asked = () => calls.filter((call) => call.name === 'wizard.next').map((call) => call.input);
+    expect(asked()).toEqual([{ answers: {} }, { answers: { brand: 'Example Dental' } }]);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() =>
+      expect(asked().at(-1)).toEqual({ answers: { brand: 'Example Dental', slug: 'example-dental-2' } }),
+    );
   });
 });
