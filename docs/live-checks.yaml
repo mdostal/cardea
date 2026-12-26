@@ -717,3 +717,16 @@ checks:
     evidence: null
     claims:
       - each share approved by a person after reading its exact bytes
+  - id: live-screen-lookup
+    tickets: [PANT-3512]
+    where: .pHive/epics/cardea-s24-live-call-screen/stories/s24-research.yaml; apps/receptionist/test/screen/lookup.test.ts and lookup-injection.test.ts (fake fetcher only)
+    title: A real homepage looked up from a name heard in a real meeting
+    criterion: >-
+      In a real meeting where Cardea sits in, a company site somebody says shows under Research on the call screen,
+      the operator presses Look up, and the company's real homepage description is quoted with its host and the
+      time it was read, as its source, within 15 seconds, with nothing but the host sent out and no model given it.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - a real homepage looked up from a name heard in a real meeting, with its source
