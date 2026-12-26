@@ -80,10 +80,13 @@ import type {
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { ownNotesToWall } from '../screen/notes-wall.js';
+import { type PointsStep, roomPointsStep } from '../screen/points.js';
+import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
 import { researchFor, researchOf } from '../settings/research.js';
 import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
+import { screenOf } from '../settings/screen.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -140,6 +143,11 @@ export interface LiveMeetingsDeps {
    * Slack DM, with how to approve it, nowhere else. The line is the outside step's words.
    */
   roomLine?(slug: Slug, meetingId: string, line: { lineId: string; text: string }): void;
+  /**
+   * The call screen's room (s24-points): its gate, the meeting's wall and the one spend per call the points step
+   * runs under. Without it the points step does not run; sitting in goes on all the same.
+   */
+  screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend'>;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -1152,13 +1160,38 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /**
+   * The call screen's points step for a meeting the assistant sits in (s24-points): it runs only while the listening
+   * gate allows it and under the screen's one spend per call (`screen.spend_cents`), and registers every string with
+   * the meeting's wall before it is published. Without a model or the screen room it does not run.
+   */
+  const pointsStepFor = async (
+    held: Live,
+    id: string,
+    document: Parameters<typeof screenOf>[0],
+  ): Promise<PointsStep | undefined> => {
+    const room = deps.screen;
+    if (room === undefined) return undefined;
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
+    if (!model.ok) return undefined;
+    return roomPointsStep(room, live.bus, {
+      slug: held.slug,
+      meetingId: id,
+      llm: model.instance as LlmAdapter,
+      timers: clock,
+      limitCents: screenOf(document).spend_cents,
+      agenda: () => deps.coverAgenda?.(held.slug, id) ?? [],
+    });
+  };
+
+  /**
    * Whether the meeting's companion switch is on and the internal assistant now sits in it. Off, it leaves as it
    * always has; on without an inside role, or on a way in that cannot sit in, it leaves and the stream says why.
    */
   const sitsIn = async (held: Live, id: string): Promise<boolean> => {
     const stored = await createMeetingStore(held.store).get(id);
     if (stored === undefined) return false;
-    const settings = meetingsOf((await readSettings(held.store)).document);
+    const { document } = await readSettings(held.store);
+    const settings = meetingsOf(document);
     const { companion, room } = await companionOf(
       createMeetingCompanionStore(held.store, () => clock.now()),
       {
@@ -1175,8 +1208,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       return false;
     }
     // The call's wall (s18-room-writer): only when a line may reach the room is there an outside step to keep apart.
+    // With the call screen it is the screen room's wall of the meeting, which its points are registered with too.
     const output = roomOutputOf(settings.companion.room_voice, room);
-    const wall = output === undefined ? undefined : createCallWall();
+    const wall = deps.screen?.wall(held.slug, id) ?? (output === undefined ? undefined : createCallWall());
     const step = await insideStepFor({ ...held, brief: held.brief() }, id, settings, inside, wall).catch(
       (error: unknown) => {
         deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
@@ -1192,13 +1226,48 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       );
       return undefined;
     });
+    // The operator's own notes are inside text too (s24-own-notes): the kept ones and every new one go to this one wall
+    // of the meeting, whether speaking up is on or not. When they cannot be read, nothing speaks up.
+    const notesOnWall =
+      wall === undefined
+        ? false
+        : await ownNotesToWall({ bus: live.bus, store: held.store }, held.slug, id, wall).then(
+            (stop) => {
+              void held.finished.then(stop);
+              return true;
+            },
+            (error: unknown) => {
+              deps.warn(held.slug, error, 'your own notes could not be read; nothing is said in the room');
+              return false;
+            },
+          );
     const speakUp =
-      output === undefined || wall === undefined
+      output === undefined || wall === undefined || !notesOnWall
         ? undefined
         : await speakUpFor(held, id, settings, output, wall, inside.name).catch((error: unknown) => {
             deps.warn(held.slug, error, 'speaking up could not start; nothing is said in the room');
             return undefined;
           });
+    const points = await pointsStepFor(held, id, document).catch((error: unknown) => {
+      deps.warn(held.slug, error, 'the points step could not start; the assistant sits in without it');
+      return undefined;
+    });
+    const hearing =
+      step === undefined && points === undefined
+        ? undefined
+        : {
+            hear(line: { text: string }) {
+              // Every line said is what the wall compares the screen's strings with (s24-points); with speaking
+              // up on, the room's hearing tells the wall instead.
+              if (speakUp === undefined) wall?.heard(line.text);
+              step?.hear(line);
+              points?.hear(line);
+            },
+            stop() {
+              step?.stop();
+              points?.stop();
+            },
+          };
     const replies = repliesFor(held, id, held_?.secrets, speakUp?.speakUp);
     const sat = await held.run.sitIn({
       name: inside.name,
@@ -1207,7 +1276,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         replies.ignored('meeting_chat');
         void recordIgnored(held, id);
       },
-      ...(step === undefined ? {} : { inside: { hear: (line) => step.hear(line), stop: () => step.stop() } }),
+      ...(hearing === undefined ? {} : { inside: hearing }),
       ...(speakUp === undefined ? {} : { room: speakUp.room }),
       ...(settings.companion.announcement === undefined ? {} : { announcement: settings.companion.announcement }),
       ...(settings.companion.not_person_line === undefined
@@ -1215,6 +1284,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         : { notPersonLine: settings.companion.not_person_line }),
     });
     if (!sat) {
+      points?.stop();
       listeningStopped(held.slug, id, 'way_in_cannot_sit_in');
       return false;
     }
@@ -1225,6 +1295,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       replies.attachInside(step);
       void held.finished.then(() => step.stop());
     }
+    if (points !== undefined) void held.finished.then(() => points.stop());
     if (speakUp !== undefined) {
       held.speakUp = speakUp.speakUp;
       // Held asks reach the outside step; "stay quiet" stops it and drops what waits.
@@ -1251,8 +1322,6 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
     const { store } = held;
-    // The operator's own notes are inside text too (s24-own-notes): when they cannot be read, nothing speaks up.
-    void held.finished.then(await ownNotesToWall({ bus: live.bus, store }, held.slug, id, wall));
     const outside = createOutsideStep({
       llm: model.instance as LlmAdapter,
       reader: outsideReader(store),

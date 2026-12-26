@@ -26,9 +26,12 @@ import {
   MeetingStateEventSchema,
   type NewConversationEvent,
   type NewMeetingStateEvent,
+  type ScreenAgendaEvent,
+  type ScreenCandidateEvent,
   type ScreenEvent,
   ScreenEventSchema,
   type ScreenNoteEvent,
+  type ScreenPointEvent,
   type ScreenStateEvent,
   type SessionRef,
   type ValueRatedEvent,
@@ -90,12 +93,17 @@ export interface ConversationEventBus {
   publishPeople(event: Omit<MeetingPeopleEvent, 'seq' | 'at'>): void;
   subscribePeople(filter: { scopeId: string }, fn: (event: MeetingPeopleEvent) => unknown): () => void;
   /**
-   * The call screen's operator-only channel: where its steps stand (`screen.state`, s24-listening-gate) and the
-   * operator's own notes (`screen.note`, s24-own-notes). To the operator's stream only, never to `subscribe` or
+   * The call screen's operator-only channel: where its steps stand (`screen.state`, s24-listening-gate), the
+   * operator's own notes (`screen.note`, s24-own-notes) and what its points step wrote (`screen.point`,
+   * `screen.agenda`, `screen.candidate`, s24-points). To the operator's stream only, never to `subscribe` or
    * `subscribeAll`. Returns the published event. Throws only on an invalid event.
    */
   publishScreen(event: Omit<ScreenStateEvent, 'seq' | 'at'>): ScreenStateEvent;
   publishScreen(event: Omit<ScreenNoteEvent, 'seq' | 'at'>): ScreenNoteEvent;
+  publishScreen(event: Omit<ScreenPointEvent, 'seq' | 'at'>): ScreenPointEvent;
+  publishScreen(event: Omit<ScreenAgendaEvent, 'seq' | 'at'>): ScreenAgendaEvent;
+  publishScreen(event: Omit<ScreenCandidateEvent, 'seq' | 'at'>): ScreenCandidateEvent;
+  publishScreen(event: DistributiveOmit<ScreenEvent, 'seq' | 'at'>): ScreenEvent;
   subscribeScreen(filter: { scopeId: string }, fn: (event: ScreenEvent) => unknown): () => void;
   stats(): EventBusStats;
 }
@@ -299,13 +307,13 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
         emitter.off(`people:${scopeId}`, listener);
       };
     },
-    // One body for both overloads: the schema picks the event by `type`, and returns the same kind it was given.
+    // One body for every overload: the schema picks the event by `type`, and returns the same kind it was given.
     publishScreen(input: DistributiveOmit<ScreenEvent, 'seq' | 'at'>): never {
       const seq = (seqs.get(input.scopeId) ?? 0) + 1;
       const parsed = ScreenEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
       if (!parsed.success) {
         counters.rejected++;
-        throw new Error(`invalid ${input.type === 'screen.note' ? 'screen.note' : 'screen.state'} event`);
+        throw new Error(`invalid ${input.type} event`);
       }
       seqs.set(input.scopeId, seq);
       counters.published++;

@@ -7,7 +7,7 @@ import type { ScreenShow, Untrusted } from '../../src/api/operations';
 import { type Selection, SelectionProvider, ServicesProvider } from '../../src/app/services';
 import type { Clock } from '../../src/live/LiveHeader';
 import { CallScreen } from '../../src/screen/CallScreen';
-import { createFakeClient, defaultHandlers } from './fake-client';
+import { createFakeClient, defaultHandlers, type Handlers } from './fake-client';
 import { fakeServices } from './render';
 
 export const SCREEN_SLUG = 'front-desk';
@@ -32,9 +32,11 @@ export function shown(overrides: Partial<ScreenShow> = {}, untrusted: Untrusted 
   };
 }
 
-export function renderScreen(options: { answer?: CallResult<ScreenShow>; now?: Clock; slug?: string | null } = {}) {
+export function renderScreen(
+  options: { answer?: CallResult<ScreenShow>; now?: Clock; slug?: string | null; handlers?: Handlers } = {},
+) {
   const answer = options.answer ?? shown();
-  const fake = createFakeClient({ ...defaultHandlers(), 'screen.show': () => answer });
+  const fake = createFakeClient({ ...defaultHandlers(), 'screen.show': () => answer, ...options.handlers });
   const services = fakeServices({ client: fake.client });
   const selection: Selection = { slug: SCREEN_SLUG, select: () => {} };
   const result = render(

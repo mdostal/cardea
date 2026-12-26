@@ -1,7 +1,17 @@
 id: s24-points
 epic: cardea-s24-live-call-screen
 title: 'The points step: quick points, the agreed and open list, lookup candidates, the screen spend limit'
-status: pending
+status: done
+ticket: PANT-3510
+proof:
+- apps/receptionist/test/screen/points.test.ts
+- apps/receptionist/test/screen/points-drops.test.ts
+- apps/receptionist/test/screen/points-agenda.test.ts
+- apps/receptionist/test/screen/points-injection.test.ts
+- apps/receptionist/test/screen/spend.test.ts
+- apps/receptionist/test/operations/screen-surfaces.test.ts
+- apps/receptionist/test/screen/points-wall.test.ts
+- apps/operator-ui/test/screen/points.test.tsx
 complexity: large
 methodology: bdd
 depends_on:

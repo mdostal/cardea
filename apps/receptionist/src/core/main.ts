@@ -811,6 +811,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     registry: mechanism.registry,
     runtime: openedHome,
     live,
+    // The call screen's points step (s24-points) runs under the room's gate, wall and spend.
+    screen: live.screenRoom,
     kinds: mechanism.joinerKinds,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
