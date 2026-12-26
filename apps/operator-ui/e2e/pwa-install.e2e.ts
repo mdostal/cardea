@@ -92,6 +92,18 @@ it('PANT-3554: updates untouched and legacy windows but waits for consent in a u
     await legacy.getByLabel('Pairing code').waitFor({ timeout: 15000 });
     expect(legacy.url()).toBe(url);
     expect(await input.inputValue()).toBe('123');
+    // Once migrated, even a page unable to acknowledge the probe must stay put.
+    await active.evaluate(() => {
+      navigator.serviceWorker.addEventListener('message', (event) => event.stopImmediatePropagation(), true);
+    });
+    writeFileSync(sw, `${current}\n// next version`);
+    const next = idle.waitForEvent('load', { timeout: 15000 });
+    await active.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update();
+    });
+    await next;
+    expect(await input.inputValue()).toBe('123');
+    expect(await active.getByText('Cardea was updated.').count()).toBe(1);
     await Promise.all([active.waitForEvent('load'), active.getByRole('button', { name: 'Load new version' }).click()]);
     expect(await input.inputValue()).toBe('');
   } finally {

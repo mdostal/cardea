@@ -14,11 +14,24 @@ function handlesUpdates(client) {
   });
 }
 
+// Only migrate from a shell that predates this file. Check before Workbox fills the
+// precache (its keys include a revision query). On subsequent updates a slow or frozen
+// window must never be mistaken for a legacy one.
+let migrate = false;
+self.addEventListener('install', (event) => {
+  if (!self.registration.active) return;
+  const script = new URL('update-sw.js', self.registration.scope);
+  event.waitUntil(
+    self.caches.match(script, { ignoreSearch: true }).then((previous) => {
+      migrate = !previous;
+    }),
+  );
+});
+
 async function takeOver() {
-  // Only clients of the replaced worker need migration. Claim first-time visitors too, so
-  // the next update reaches them even if they have never reloaded.
-  const previous = await self.clients.matchAll({ type: 'window' });
   await self.clients.claim();
+  if (!migrate) return;
+  const previous = await self.clients.matchAll({ type: 'window' });
   await Promise.allSettled(
     previous.map(async (client) => {
       // Navigation needs the activated worker to serve index.html. Waiting for that
