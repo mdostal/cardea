@@ -25,9 +25,7 @@ export function Start() {
         <Link href={TALK_SETUP_PATH} className="btn btn-primary btn-call">
           {START_TALK}
         </Link>
-        <p>
-          Speak with it for about fifteen minutes. It asks, you answer, and it drafts everything for you to check.
-        </p>
+        <p>Speak with it for about fifteen minutes. It asks, you answer, and it drafts everything for you to check.</p>
       </div>
       <ul className="start-other" aria-label="Other ways">
         <li>

@@ -441,6 +441,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
                   key={sessionId}
                   lines={view?.lines ?? []}
                   partyLabel={interview === undefined && !name ? undefined : 'You'}
+                  receptionistLabel={name}
                 />
               </div>
             </div>

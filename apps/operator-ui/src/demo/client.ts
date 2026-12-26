@@ -6,6 +6,7 @@
 // The rest is example data and scripted replies. Nothing leaves the page: no key, no network.
 import type { CallOptions, CallResult, OperationsClient } from '../api/client';
 import { OperationError } from '../api/client';
+import type { StreamEvent } from '../api/events';
 import type {
   CallSummary,
   MessageRecord,
@@ -228,6 +229,8 @@ export interface DemoClient extends OperationsClient {
   /** Whether the visitor chose something the scripted path does not take (the banner says so). */
   offScript(): boolean;
   subscribe(listener: () => void): () => void;
+  /** The scripted talk's events (PANT-3518): what was said so far, then each new line, as the live stream sends them. */
+  stream(options: { session?: string; onEvent(event: StreamEvent): void }): { close(): void };
 }
 
 export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
@@ -241,6 +244,23 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
   let off = false;
   let tries = 0;
   const tryBrand = new Map<string, string>();
+  // The scripted talk on a call card: each session's events so far and who is listening to them.
+  const talks = new Map<string, { events: StreamEvent[]; listeners: Set<(event: StreamEvent) => void> }>();
+  let seq = 0;
+  const emit = (sessionId: string, type: string, data: Record<string, unknown>, text?: UntrustedText) => {
+    const talk = talks.get(sessionId);
+    if (!talk) return;
+    const event: StreamEvent = {
+      seq: ++seq,
+      type,
+      sessionId,
+      at: new Date(now()).toISOString(),
+      data,
+      untrusted: text ? { text } : {},
+    };
+    talk.events.push(event);
+    for (const listener of talk.listeners) listener(event);
+  };
 
   /** Each choice and yes/no answer of the scripted path: the visitor choosing otherwise is off the script. */
   const decisions = new Map<string, string | boolean>();
@@ -319,6 +339,34 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       }
       case 'try.end':
         return { data: { session_id: input.session_id, to_keep: [] } };
+      // The call card (PANT-3518): voice needs Cardea installed, so the demo talks by typing only.
+      case 'talk.voice':
+        return { data: { configured: false } };
+      case 'knowledge.list':
+        return { data: { entries: [{ id: 'demo-knowledge', public: true }] } };
+      case 'talk.start': {
+        tries += 1;
+        const sessionId = `demo-talk-${tries}`;
+        const brand = brands.get(input.slug) ?? 'Example Studio';
+        tryBrand.set(sessionId, brand);
+        talks.set(sessionId, { events: [], listeners: new Set() });
+        emit(sessionId, 'session.started', { controls: [] });
+        emit(sessionId, 'reply.spoken', {}, untrusted(`Hello, ${brand}, how can I help?`));
+        return { data: { session_id: sessionId } };
+      }
+      case 'talk.say': {
+        const sessionId = String(input.session_id);
+        const text = String(input.text ?? '');
+        emit(sessionId, 'turn.heard', {}, untrusted(text, 'party'));
+        const replies = tryReplies(tryBrand.get(sessionId) ?? 'Example Studio', text);
+        for (const reply of replies) emit(sessionId, 'reply.spoken', {}, untrusted(reply));
+        const ended = replies.at(-1)?.endsWith('Goodbye!') ?? false;
+        if (ended) emit(sessionId, 'session.ended', { outcome: 'ended' });
+        return { data: { session_id: sessionId, outcome: ended ? { kind: 'ended', why: 'goodbye' } : null } };
+      }
+      case 'talk.end':
+        emit(String(input.session_id), 'session.ended', { outcome: 'ended' });
+        return { data: { session_id: input.session_id, outcome: { kind: 'ended', why: 'ended_by_operator' } } };
       default:
         throw new OperationError('unsupported_surface', 'Not in the demo: this needs Cardea installed.', 400);
     }
@@ -329,6 +377,17 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    stream({ session, onEvent }) {
+      const talk = session === undefined ? undefined : talks.get(session);
+      if (!talk) return { close() {} };
+      for (const event of talk.events) onEvent(event);
+      talk.listeners.add(onEvent);
+      return {
+        close() {
+          talk.listeners.delete(onEvent);
+        },
+      };
     },
     async characterImage() {
       throw new OperationError('unsupported_surface', 'Not in the demo.', 400);
