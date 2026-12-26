@@ -4,6 +4,7 @@
 // facts approved. Switching on is approval-required (D41): one approval turns on whatever is still off and
 // names each of those changes. Switching off sets `may_respond` false only, which narrows, and is confirmed.
 import { z } from 'zod';
+import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import type { ApprovalCheck, ChangeBy, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -35,7 +36,7 @@ const by = (ctx: OperationContext): ChangeBy => ({
   typedConfirmation: true,
 });
 
-async function summary(check: ApprovalCheck | undefined, slug: string): Promise<string> {
+async function summary(check: ApprovalCheck | undefined, slug: Slug): Promise<string> {
   return changesLine(slug, check === undefined ? undefined : await answeringChanges(check, slug));
 }
 
