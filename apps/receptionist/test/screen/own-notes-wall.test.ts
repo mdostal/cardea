@@ -1,19 +1,29 @@
 // s24-own-notes, S24.21 (D58, proposed D120): an own note is inside text. Every note is registered with the call's
-// wall before it is published, so an outside input that carries a run of its words, which nobody in the call said,
-// is refused. The note goes through the real operation, screen room and event bus. Invented meetings and notes only.
+// wall the outside step checks against, so an outside input that carries a run of its words, which nobody in the
+// call said, is refused: with the real operation, screen room and event bus, and in the running meeting service.
+// Invented meetings and notes only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { createEventBus } from '../../src/events/bus.js';
 import type { ScreenNoteEvent } from '../../src/events/types.js';
+import { createCallWall } from '../../src/meetings/companion/wall.js';
+import { ownNotesToWall } from '../../src/screen/notes-wall.js';
 import { createScreenRoom } from '../../src/screen/room.js';
-import { type MeetingsHome, meetingsHome } from '../operations/meetings-home.js';
+import { openReceptionistFile } from '../../src/store/receptionist-store.js';
+import { fakeModel } from '../companion/rig.js';
+import { LINK, type MeetingsHome, meetingsHome, OTHER_SLUG, person } from '../operations/meetings-home.js';
+import { slug as toSlug } from '../store/fixtures.js';
 import { SLUG } from '../support/fake-providers.js';
+import type { ScriptedTextMedia } from '../support/scripted-joiner.js';
 
 const NOTE = 'the budget is twelve thousand for the pilot';
 const CARRIED = 'budget is twelve thousand for';
 const clean = { transcript: [], knowledge: [], ask_about: [], own_lines: [] };
 
 let h: MeetingsHome | undefined;
+let release: (() => Promise<void>) | undefined;
 afterEach(async () => {
+  await release?.();
+  release = undefined;
   await h?.close();
   h = undefined;
 });
@@ -25,7 +35,13 @@ async function rig() {
   const room = createScreenRoom(bus);
   h.services.screen = async (_home, slug) => room.access(slug);
   room.watch(SLUG);
-  const wall = room.access(SLUG).wall(id);
+  const wall = createCallWall();
+  const file = await openReceptionistFile(h.home, toSlug(SLUG));
+  const stop = await ownNotesToWall({ bus, store: file.store }, SLUG, id, wall);
+  release = async () => {
+    stop();
+    await file.close();
+  };
   return { h, id, bus, room, wall };
 }
 
@@ -87,3 +103,36 @@ describe('own notes and the call wall (S24.21)', () => {
     expect(shown.body.untrusted['own_notes[0].text']).toMatchObject({ text: NOTE, source: 'operator' });
   });
 });
+
+it('the running outside step refuses a note kept before it sat in and one typed during the call', async () => {
+  h = await meetingsHome();
+  await h.addJoiner();
+  await h.must(['assistants', 'set', 'bo', '--name', 'Bo'], person);
+  await h.must(['roles', 'assign', OTHER_SLUG, '--audience', 'inside', '--default', 'bo'], person);
+  await h.must(['settings', 'set', SLUG, 'meetings.companion.room_voice', 'auto'], person);
+  const home = h;
+  const service = await home.start();
+  const joined = await service.confirmed('meetings.join', { slug: SLUG, way_in: LINK });
+  const meeting = { slug: SLUG, id: joined.body.data.id as string };
+  await expect.poll(() => home.states()).toEqual([['in_meeting', null]]);
+  const media = home.link.media[0] as ScriptedTextMedia;
+  const kept = await service.call('screen.note.add', { ...meeting, text: NOTE });
+  expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+  await service.confirmed('meetings.companion', { ...meeting, companion: 'on' });
+  await service.call('meetings.leave', { ...meeting, handed_over: true });
+  const spoken = media.spoken.length;
+  const model = fakeModel(() => ({ notes: [] }));
+  home.script(model);
+
+  const refused = async () => (await home.audit()).filter((row) => row.reason === 'companion_wall_refused').length;
+  await service.confirmed('meetings.companion.reply.ask', { ...meeting, topic: CARRIED });
+  media.hear('We can move to the next item.', 'Guest One');
+  await expect.poll(refused, { timeout: 8000 }).toBe(1);
+
+  const typed = 'their backup supplier wants a copper deposit first';
+  await service.call('screen.note.add', { ...meeting, text: typed });
+  await service.confirmed('meetings.companion.reply.ask', { ...meeting, topic: typed });
+  media.hear('And the one after that.', 'Guest One');
+  await expect.poll(refused, { timeout: 8000 }).toBeGreaterThan(1);
+  expect(media.spoken.slice(spoken)).toEqual([]);
+}, 40000);

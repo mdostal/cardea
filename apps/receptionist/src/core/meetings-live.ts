@@ -78,6 +78,7 @@ import type {
   MeetingIntroResult,
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import { ownNotesToWall } from '../screen/notes-wall.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
 import { researchFor, researchOf } from '../settings/research.js';
@@ -1240,6 +1241,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
     const { store } = held;
+    // The operator's own notes are inside text too (s24-own-notes): when they cannot be read, nothing speaks up.
+    void held.finished.then(await ownNotesToWall({ bus: live.bus, store }, held.slug, id, wall));
     const outside = createOutsideStep({
       llm: model.instance as LlmAdapter,
       reader: outsideReader(store),
