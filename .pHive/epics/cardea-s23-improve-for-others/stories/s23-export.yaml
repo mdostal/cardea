@@ -1,0 +1,72 @@
+id: s23-export
+epic: cardea-s23-improve-for-others
+title: 'A file and a prefilled issue link; Cardea sends nothing and holds no credential'
+status: in_progress
+ticket: PANT-3500
+complexity: medium
+methodology: bdd
+depends_on: [s23-setting-and-approval]
+track: M
+description: |
+  WHAT. `cardea share export <id>` writes an approved share's file, byte for byte the bytes a person approved, and
+  prints a prefilled link to the public repository's `lesson` issue form. The person opens the link in their own
+  browser, signed in to their own GitHub account, and submits it themselves; or they attach the file, or open a pull
+  request with their own `gh`. The repository address is the install-wide setting `share.repository` with no default
+  until the Cardea repository is public. In the browser, an approved share has Export, which opens the same link in a
+  new tab and offers the file as a download. Section 5.1 of docs/plan.md.
+  WHY. The operator asked for it on 25 December 2026: an install that switches on "improve for others" shares what
+  its scored calls taught, as a reviewed change, so the product improves for everybody. The last step is a person's
+  own browser, so an AI client that reaches the API cannot send anything, even with a share approved.
+
+  IN SCOPE.
+  - Migration `0028_share_export.sql` in `instance.db`: `share_config.repository` (null by default) and two new audit
+    actions, `exported` and `repository`.
+  - `apps/receptionist/src/share/export.ts` (pure, no network): the repository address check (`owner/name` only), the
+    prefilled issue link (`https://github.com/<owner>/<name>/issues/new?template=lesson.yml&labels=lesson&title=...&lesson=<file>`),
+    its fallback when it is too long, and writing `lesson-<shareid>.yaml`.
+  - `apps/receptionist/src/operations/ops/share-export.ts`, install-wide, on the CLI, the API and MCP:
+    - `share.export` (`cardea share export <id> [--to <folder>]`): only while the setting is on and only for an
+      approved share whose stored bytes still have their hash; the file is checked again against a freshly built
+      private index, and a refusal names the layer, field and rule only. The file goes into the folder the person
+      names at the CLI, by default the install's `exports/` folder; over the API, MCP and the browser only into
+      `exports/`. It never overwrites a file. With no repository address the file is still written and no link is
+      made.
+    - `share.repository` (`cardea share repository <owner/name>`, `--clear`): setting it is protected (D41), as it
+      decides where a person's browser is sent: the API and MCP only create a pending approval, a person at a
+      terminal or a signed-in browser (D110) approves it. Clearing takes effect at once.
+  - `share.list` shows the repository address.
+  - The import-graph test: the export path reaches no HTTP client and calls no `fetch`.
+  - Settings, Improve for others: the repository address and an Export per approved share.
+  - `docs/improve-for-others.md`, `docs/control-surfaces.md`, `docs/browser-approvals.md`, `docs/live-checks.yaml`.
+
+  OUT OF SCOPE. The issue form itself, `lessons/` and `scripts/lesson-check.mjs` (s23-repo-intake, waits for the
+  public repository). A `share.github` adapter that files with a token (plan section 5.2, later). D122 stays proposed.
+
+  ANSWERS TAKEN FROM THE PLAN (section 9 recommended answers, per the ticket). Issue form first, with the file for a
+  person who prefers a pull request; one browser click per share; a person merges a lesson change. The issue form's
+  body field id is `lesson`, which s23-repo-intake uses for `.github/ISSUE_TEMPLATE/lesson.yml`. Not verified yet: the
+  longest prefilled link GitHub accepts. The link is capped at 8000 characters (an assumption, in
+  docs/live-checks.yaml); a longer one falls back to links of at most 2 lessons each, then 1, each its own lesson
+  file with the same share id and no text that was not approved.
+acceptance_criteria:
+- 'S23.39: Given an approved share and the setting on, Then `share.export` writes `lesson-<id>.yaml` whose bytes are exactly the approved bytes (their sha256 is the approved hash) into `exports/` by default or the folder named at the CLI; over the API and MCP a folder other than `exports/` is refused; an existing file is never overwritten; a waiting, dropped or unknown share, the setting off, or stored bytes that no longer have their hash are refused and nothing is written; a file the check now refuses (the install learned a word in it) is refused with the layer, field and rule and never the text. Test: `apps/receptionist/test/share/share-export.test.ts`'
+- 'S23.40: Given a repository address, Then the link is the `lesson` issue form of that repository with the `lesson` label and the file as the `lesson` field, and decoding it gives the exact bytes; a link over 8000 characters falls back to links of at most 2 lessons, then 1, each a lesson file with the same share id whose lessons are the approved ones; with no address the file is written, no link is made and the next step says to set the address. Test: `apps/receptionist/test/share/share-link.test.ts`'
+- 'S23.41: Given a new install, Then `share.repository` is unset; only `owner/name` is taken (a URL, a host, a path, spaces or a third part are refused); setting it over the API or MCP only makes a pending approval and at the CLI a script is refused while a person at a terminal sets it; `cardea approve <id>` applies a pending one; clearing takes effect at once; `share.list` shows it. Test: `apps/receptionist/test/share/share-export.test.ts`'
+- 'S23.42: Given the export path (`share/export.ts`, `operations/ops/share-export.ts` and what they import), Then it reaches no HTTP, socket or fetch client module and calls no `fetch`, and the share module holds no credential. Test: `apps/receptionist/test/boundary/share-export-imports.test.ts`'
+- 'S23.43: Given an export and a change of the address, Then `share_audit` holds `exported` with the share id, kinds, hash and surface and `repository` with the surface, and never the lesson text, the folder or the address. Test: `apps/receptionist/test/share/share-export.test.ts`'
+- 'S23.44: Given the Settings screen, Then the repository address can be set (it waits for Approve here) and each approved share has its own Export, which calls `share.export` with that id, then shows the link opening in a new tab with no opener and a download of the exact bytes. Test: `apps/operator-ui/test/screens/improve-for-others.test.tsx`'
+- 'S23.45: Given `docs/improve-for-others.md`, Then it says how to export, what the link holds, that Cardea makes no network call and holds no GitHub credential, and that the repository address has no default; `docs/live-checks.yaml` holds `share-export-real-github` as not proven live. Test: `apps/receptionist/test/share/share-docs.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/store/migrations/registry/0028_share_export.sql
+  - apps/receptionist/src/share/export.ts
+  - apps/receptionist/src/operations/ops/share-export.ts
+  - apps/receptionist/src/cli/commands/share.ts
+  - apps/operator-ui/src/share/ImproveForOthers.tsx
+  - docs/improve-for-others.md
+risks:
+- 'The longest prefilled link GitHub accepts is not verified (docs/live-checks.yaml, share-export-real-github).'
+- 'The issue form does not exist until s23-repo-intake; until then the link opens a blank issue on GitHub with the title and label.'
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md (sections 5.1, 9, 10)
+- apps/receptionist/src/data-handling/export.ts
