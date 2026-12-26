@@ -20,6 +20,7 @@ import type { CompanionEvent } from '../events/types.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
 import { readCompanion, writeCompanion } from '../meetings/companion/record.js';
 import { findingUses } from '../meetings/findings.js';
+import { createScreenNoteStore } from '../screen/notes.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
@@ -499,6 +500,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     },
     notes(id) {
       return store.get<CallNotesRow>('select state, result from call_notes where call_id = ?', [id]);
+    },
+    ownNotes(meetingId) {
+      return createScreenNoteStore(store).list(meetingId);
     },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);

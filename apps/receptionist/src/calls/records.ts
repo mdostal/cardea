@@ -8,6 +8,7 @@ import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
 import type { FindingUse } from '../meetings/findings.js';
+import type { StoredScreenNote } from '../screen/notes.js';
 import type { CallScore } from './judge.js';
 import type { JudgeArea } from './judge-facts.js';
 import type { CallUsage } from './usage.js';
@@ -168,6 +169,8 @@ export interface CallRecordsAccess {
   comparison?(id: string): Promise<ComparisonRow | undefined>;
   /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;
+  /** The operator's own call-screen notes of a meeting (s24-own-notes), the oldest first. */
+  ownNotes?(meetingId: string): Promise<StoredScreenNote[]>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The public findings a meeting call had and where the assistant mentioned each (PANT-3342). */
   research?(id: string): Promise<FindingUse[]>;

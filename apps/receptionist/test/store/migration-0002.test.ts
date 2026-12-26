@@ -144,6 +144,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0065',
       '0066',
       '0067',
+      '0068',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -228,6 +229,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'quarantine',
       'reply_trust',
       'schema_migrations',
+      'screen_notes',
       'settings',
       'thread_owners',
       'value_kind_tries',
@@ -330,6 +332,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0024_value_feedback.sql',
       '0025_value_suggestions.sql',
       '0026_value_autonomy.sql',
+      '0027_share.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -371,6 +374,9 @@ describe('R0.4 forward migrations on an existing home', () => {
       'route_bindings',
       'schema_migrations',
       'setup_chats',
+      'share_audit',
+      'share_config',
+      'shares',
       'system_audit',
       'value_autonomy',
       'value_feedback',

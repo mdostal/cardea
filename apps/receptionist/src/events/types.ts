@@ -967,6 +967,34 @@ export const MeetingPeopleEventSchema = z.strictObject({
 });
 export type MeetingPeopleEvent = z.infer<typeof MeetingPeopleEventSchema>;
 
+// --- The operator's own notes (s24-own-notes) ----------------------------------------------------
+
+export const SCREEN_NOTE_CHANGES = ['added', 'edited', 'deleted', 'pinned'] as const;
+export type ScreenNoteChange = (typeof SCREEN_NOTE_CHANGES)[number];
+
+/**
+ * One change to one of the operator's own notes on the call screen (s24-own-notes, proposed D125). To the
+ * operator's stream only, like `companion.note`, never to `subscribe` or `subscribeAll`, so no guest channel,
+ * journal or model reads it. `data` holds the id, the change and whether it is pinned (`pinned` also covers an
+ * unpin). The note is the operator's own words, yet it travels under `untrusted` with the origin `operator` like
+ * every piece of free text on the stream (the frame rule: `data` carries no text); a delete carries none.
+ */
+export const ScreenNoteEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.note'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    noteId: eventId(),
+    change: z.enum(SCREEN_NOTE_CHANGES),
+    pinned: z.boolean(),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('operator') }),
+});
+export type ScreenNoteEvent = z.infer<typeof ScreenNoteEventSchema>;
+
 // --- Where the call screen's steps stand (s24-listening-gate) --------------------------------------
 
 /** The call screen's steps (proposed D125): quick points, answers to the operator, lookups. */
@@ -1012,3 +1040,7 @@ export const ScreenStateEventSchema = z.strictObject({
   }),
 });
 export type ScreenStateEvent = z.infer<typeof ScreenStateEventSchema>;
+
+/** Everything on the call screen's operator-only channel: the steps' state and the operator's own notes. */
+export const ScreenEventSchema = z.discriminatedUnion('type', [ScreenStateEventSchema, ScreenNoteEventSchema]);
+export type ScreenEvent = z.infer<typeof ScreenEventSchema>;

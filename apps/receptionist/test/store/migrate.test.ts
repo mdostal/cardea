@@ -71,6 +71,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0024_value_feedback.sql',
       '0025_value_suggestions.sql',
       '0026_value_autonomy.sql',
+      '0027_share.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
@@ -181,6 +182,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0065',
       '0066',
       '0067',
+      '0068',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));

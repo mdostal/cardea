@@ -37,6 +37,7 @@ import { registerCommands as registerReplies } from './commands/replies.js';
 import { registerCommands as registerRoomSound } from './commands/room-sound.js';
 import { registerCommands as registerScreen } from './commands/screen.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
+import { registerCommands as registerShare } from './commands/share.js';
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
 import { registerCommands as registerStorage } from './commands/storage.js';
@@ -79,6 +80,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerReplies(program);
   registerQuarantine(program);
   registerValue(program);
+  registerShare(program);
   registerDispatch(program);
   registerStart(program);
   registerMcp(program);

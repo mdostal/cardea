@@ -515,18 +515,28 @@ screen, on the operator listener only; the guest listener answers 404.
 - **Panels**: Notes, Overview, Research and Cardea, each one `aria-live="polite"` region. Overview lists who is
   on through `UntrustedText`, recorders apart, and marks the assistant "AI, listening" while it sits in. Cardea
   shows the private notes of this meeting, earlier ones from `screen.show` included, or says Cardea is not in
-  this call. Notes and Research wait for their stories. The transcript stays on the live panel, linked below.
+  this call. Research waits for its story. The transcript stays on the live panel, linked below.
+- **Your notes** (s24-own-notes, `OwnNotes.tsx`): the Notes panel lists the operator's own notes, each marked
+  "You" and shown through `UntrustedText`, pinned ones first, with a box under the list where Enter adds one.
+  Pin/Unpin, Edit (Enter saves, Escape leaves the edit without blanking the screen) and Delete act on one note
+  through `screen.note.add`, `.edit`, `.pin` and `.delete`. Every change is an operator-only `screen.note` event,
+  so a note added on one open screen shows on every other one at once; a screen opened later starts from the
+  notes `screen.show` gives. Notes work whatever the listening gate says, and stay on the call record after the
+  call (the record's Notes tab lists them as "Your notes").
 - **The gate** (s24-listening-gate): the screen's steps run only while Cardea is announced and listening in the
   meeting ([meetings](meetings.md#notes-only-you-see)). From `screen.show`'s `listening` and then the stream's
   `screen.state`, Notes says why when they do not: "Cardea is not in this call, so no notes from it", that Cardea
   is no longer in the call, or who stopped it in s18's words ("Your assistant stopped listening: somebody asked it
-  to stop recording. It hears nothing more in this meeting."); the Cardea panel shows the same stop line.
+  to stop recording. It hears nothing more in this meeting."); the Cardea panel shows the same stop line. The stop
+  line sits above the operator's own notes, which still work. `screen.state` and `screen.note` share one
+  operator-only channel on the bus and the stream.
 - **Layout**: three columns from 1280 px; from 768 px Notes and Cardea side by side with Overview and Research
   in tabs under the band; under 768 px the band and four tabs with counts of what is new since each was open.
 
-Not proven live: `live-screen-meet`, `live-screen-phone` and `live-screen-stop` in [live-checks.yaml](live-checks.yaml). Names come
+Not proven live: `live-screen-meet`, `live-screen-phone`, `live-screen-stop` and `live-screen-own-notes` in
+[live-checks.yaml](live-checks.yaml). Names come
 from the joiner's participant list; the operator's own name is among them, unmarked. The hosted joiner reports no
-recorders. Tests: S24.01 to S24.05 and the gate's S24.10 and S24.11 in `test/screen/`; S24.10 to S24.13 in
+recorders. Tests: S24.01 to S24.05, the gate's S24.10 and S24.11, and S24.20 in `test/screen/`; S24.10 to S24.13 in
 `apps/receptionist/test/screen/gate.test.ts`.
 
 ## Setup wizard and settings

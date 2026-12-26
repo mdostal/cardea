@@ -474,8 +474,8 @@ export interface MeetingRow {
 }
 
 /**
- * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]` and
- * `notes[<i>].note`.
+ * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]`,
+ * `notes[<i>].note` and `own_notes[<i>].text`.
  */
 export interface ScreenShow {
   meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
@@ -490,6 +490,17 @@ export interface ScreenShow {
    */
   listening?: ScreenListening | null;
   notes: { id: string; kind: string; note?: string | null; at: string }[];
+  /** The operator's own notes (s24-own-notes), the oldest first; absent from a server of an older version. */
+  own_notes?: OwnNoteRow[];
+}
+
+/** One of the operator's own notes; its text is under `untrusted` (`text`, or the path to it). */
+export interface OwnNoteRow {
+  id: string;
+  text?: null;
+  pinned: boolean;
+  created_at: string;
+  edited_at: string | null;
 }
 
 export interface ScreenListening {
@@ -1437,6 +1448,8 @@ export interface Operations {
         said_by?: null;
         from?: 'cardea' | 'circleback';
       }[];
+      /** The operator's own notes from the call screen (s24-own-notes); text under `own_notes[i].text`. */
+      own_notes?: OwnNoteRow[];
     };
   };
   'calls.review': {
@@ -1573,6 +1586,20 @@ export interface Operations {
   };
   // The call screen's one read (s24-screen-shell); the purpose, the names and the notes are under `untrusted`.
   'screen.show': { input: MeetingRef; output: ScreenShow };
+  // The operator's own notes (s24-own-notes); the note's text is under `untrusted` (`note.text`).
+  'screen.note.add': { input: MeetingRef & { text: string }; output: { note: OwnNoteRow; live: boolean } };
+  'screen.note.edit': {
+    input: MeetingRef & { note: string; text: string };
+    output: { note: OwnNoteRow; live: boolean };
+  };
+  'screen.note.pin': {
+    input: MeetingRef & { note: string; pinned?: boolean };
+    output: { note: OwnNoteRow; live: boolean };
+  };
+  'screen.note.delete': {
+    input: MeetingRef & { note: string };
+    output: { id: string; deleted: true; live: boolean };
+  };
   // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
   'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
   'meetings.companion.slack.set': {
@@ -1905,6 +1932,52 @@ export interface Operations {
     input: { role?: string; since?: string; from_mix_only?: boolean };
     output: { min_calls: number; roles: RoleComparison[] };
   };
+  // Improve for others (PANT-3499): install-wide. Switching on and approving a share only ask from a browser.
+  'share.list': {
+    input: Record<string, never>;
+    output: { on: boolean; notice: string; help: string[]; shares: ShareRow[]; next: string };
+  };
+  'share.set': {
+    input: { on: boolean };
+    output: { on: boolean; changed: boolean; deleted: number; next: string };
+  };
+  'share.prepare': {
+    input: { slug: string };
+    output: {
+      prepared: { id: string; kinds: LessonKind[]; hash: string }[];
+      refused: number;
+      skipped: number;
+      spent_cents: number;
+      next: string;
+    };
+  };
+  'share.approve': {
+    input: { id: string; hash: string };
+    output: { id: string; state: ShareState; hash: string; next: string };
+  };
+  'share.edit': {
+    input: { id: string; lesson: number; text: string };
+    output: { id: string; state: ShareState; kinds: LessonKind[]; hash: string; file: string; next: string };
+  };
+  'share.drop': { input: { id: string }; output: { id: string; state: ShareState; next: string } };
+}
+
+/** The four kinds of general lesson a share may hold (PANT-3499). */
+export type LessonKind = 'rule_wording' | 'question_pattern' | 'style_note' | 'scoring_correction';
+export type ShareState = 'waiting' | 'approved' | 'dropped';
+
+/** One share as `share.list` prints it: the file byte for byte and the hash an approval names. */
+export interface ShareRow {
+  id: string;
+  receptionist: string;
+  state: ShareState;
+  kinds: LessonKind[];
+  /** Null once dropped. */
+  hash: string | null;
+  created_at: string;
+  decided_at: string | null;
+  /** The file exactly as it will be written; null once dropped. */
+  file: string | null;
 }
 
 /**
