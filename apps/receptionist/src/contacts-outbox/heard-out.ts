@@ -248,7 +248,11 @@ async function heardOutRowFor(db: Store, receptionistId: string, email: string) 
 }
 
 /** Whether `email` belongs to a seller or would-be partner on file, and which. */
-export async function heardOutKindFor(db: Store, receptionistId: string, email: string): Promise<HeardKind | undefined> {
+export async function heardOutKindFor(
+  db: Store,
+  receptionistId: string,
+  email: string,
+): Promise<HeardKind | undefined> {
   return (await heardOutRowFor(db, receptionistId, email))?.kind;
 }
 

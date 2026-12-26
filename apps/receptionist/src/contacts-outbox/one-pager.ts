@@ -86,12 +86,17 @@ export interface OnePagerSummary {
  * held contact, never to the person who sent the page or to the receptionist.
  */
 export function onePagerSummary(text: string, format: PageFormat): OnePagerSummary {
+  // Sentence by sentence: a paragraph runs its lines together, and one line to an assistant leaves out only itself.
   const lines = pageLines(text, format)
-    .filter((line) => line.kind !== 'heading' && !TO_AN_ASSISTANT.test(line.text))
-    .map((line) => line.text.trim())
-    .filter((line) => line !== '');
+    .filter((line) => line.kind !== 'heading')
+    .flatMap((line) => line.text.split(/(?<=[.!?])\s+/))
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !TO_AN_ASSISTANT.test(line));
   const { networking } = networkingFromOnePager(text, format);
-  const what = networking.whatTheyDo ?? lines.find((line) => !COST.test(line));
+  const what =
+    networking.whatTheyDo !== undefined && !COST.test(networking.whatTheyDo)
+      ? networking.whatTheyDo
+      : lines.find((line) => !COST.test(line));
   const cost = lines.filter((line) => COST.test(line)).slice(0, 2);
   const all = lines.join('\n');
   return {
