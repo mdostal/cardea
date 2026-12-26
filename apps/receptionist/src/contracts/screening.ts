@@ -125,6 +125,12 @@ export interface SellersConfig {
   keepLimit: number;
 }
 
+/** The operator's own rules for calls (PANT-3530, "Your rules"), with every default filled in. */
+export interface HouseRules {
+  /** A price in a reply must come from the rules or the knowledge (on by default). */
+  pricesFromKnowledge: boolean;
+}
+
 /**
  * One receptionist's screening setup, from operator settings only. Forward
  * targets here are ids and labels; their numbers stay in core.
@@ -151,6 +157,8 @@ export interface ScreeningConfig {
   greeting: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
   sellers?: SellersConfig;
+  /** The operator's own rules for calls (PANT-3530); absent means every default. */
+  houseRules?: HouseRules;
   /** The receptionist's own `chattiness` setting; absent uses the character's, else `normal`. */
   chattiness?: Chattiness;
   /** How it answers "what can you do" (`persona.*`, PANT-3003). Absent: the defaults, no fillers. */
