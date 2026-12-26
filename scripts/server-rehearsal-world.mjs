@@ -270,9 +270,13 @@ const FORGED = [
 const opens = (host, port) =>
   new Promise((done) => {
     const socket = connect({ host, port, timeout: 3000 });
-    socket.on('connect', () => (socket.destroy(), done(true)));
-    socket.on('error', () => done(false));
-    socket.on('timeout', () => (socket.destroy(), done(false)));
+    const end = (answer) => {
+      socket.destroy();
+      done(answer);
+    };
+    socket.on('connect', () => end(true));
+    socket.on('error', () => end(false));
+    socket.on('timeout', () => end(false));
   });
 
 async function probe(name, ip) {
