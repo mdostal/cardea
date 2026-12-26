@@ -17,12 +17,28 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from '../../operations/ops/numbers.js';
+import { assignLine, listLines, releaseLine } from '../../operations/ops/phone-lines.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const country = { flags: '--country <code>', field: 'country', description: 'two-letter country code (default US)' };
 
 export function registerCommands(program: Command): void {
   const numbers = program.command(NUMBERS_COMMAND).description("Search, buy and bind a receptionist's phone number.");
+  const line = { name: 'number', field: 'number', description: 'international number' };
+  registerOperationCommand(numbers, listLines, { name: 'list' });
+  registerOperationCommand(numbers, releaseLine, { name: 'release', arguments: [line] });
+  registerOperationCommand(numbers, assignLine, {
+    name: 'assign',
+    arguments: [
+      line,
+      { name: 'target', field: 'target', description: 'receptionist' },
+      { name: 'assistant', field: 'assistant', description: 'default assistant' },
+    ],
+    options: [
+      { flags: '--label <text>', field: 'label', description: 'line label' },
+      { flags: '--allowed <assistants...>', field: 'allowed', description: 'other allowed assistants' },
+    ],
+  });
   registerOperationCommand(numbers, numbersSearchOperation, {
     name: 'search',
     arguments: [slugArg],

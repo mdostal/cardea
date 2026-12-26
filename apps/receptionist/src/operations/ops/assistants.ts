@@ -64,6 +64,7 @@ import {
 import { CharacterVoiceSchema } from '../../character/format.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
+import { lines } from '../../phone/lines.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { parseSlug } from '../../store/slug.js';
 import { ForbiddenOperationError, OperationError, RejectedApprovalError } from '../registry.js';
@@ -423,7 +424,13 @@ async function crossingsOf(home: HomePath, input: PairInput): Promise<string[]> 
 /** Why the role cannot be made inside now: it can still be reached from outside (PANT-3339). Null otherwise. */
 async function insideRefusal(ctx: OperationContext, input: PairInput): Promise<string | null> {
   if (input.audience !== 'inside') return null;
-  const line = await ctx.services.existingNumbers?.line(ctx.home, input.role);
+  const registered = await lines(ctx.home);
+  const stored = await ctx.services.existingNumbers?.line(ctx.home, input.role);
+  const line = {
+    e164:
+      registered.find((l) => l.target === input.role)?.number ??
+      (registered.some((l) => l.account === input.role) ? undefined : stored?.e164),
+  };
   const channels = await ctx.services.channels?.list(ctx.home, input.role);
   const guestChannels =
     channels?.ok === true ? channels.channels.filter((c) => c.audience === 'guests').map((c) => c.adapter) : [];
