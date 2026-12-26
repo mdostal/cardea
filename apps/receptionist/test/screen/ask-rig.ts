@@ -48,7 +48,7 @@ export function askModel(reply: (req: LlmRequest<unknown>, call: number) => AskA
   };
 }
 
-export function askRig(opts: { model: LlmAdapter; sources?: AskSources; limitCents?: number }) {
+export function askRig(opts: { model: LlmAdapter; sources?: AskSources; limitCents?: number; afterStop?: boolean }) {
   const timers = fakeTimers();
   const bus = createEventBus({ clock: timers });
   const room = createScreenRoom(bus);
@@ -67,6 +67,7 @@ export function askRig(opts: { model: LlmAdapter; sources?: AskSources; limitCen
     llm: opts.model,
     limitCents: opts.limitCents ?? 40,
     ...(opts.sources === undefined ? {} : { sources: opts.sources }),
+    ...(opts.afterStop === undefined ? {} : { afterStop: opts.afterStop }),
   });
   const wall = room.wall(ASK_SLUG, ASK_MEETING);
   /** A line said in the meeting, through the hearing path: to the wall and the step alike. */

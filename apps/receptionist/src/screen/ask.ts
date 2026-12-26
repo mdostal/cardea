@@ -355,7 +355,15 @@ export function askEvents(
 export function roomAskStep(
   room: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'attachAsk'>,
   bus: Pick<ConversationEventBus, 'publishScreen'>,
-  call: { slug: string; meetingId: string; llm: LlmAdapter; limitCents: number; sources?: AskSources },
+  call: {
+    slug: string;
+    meetingId: string;
+    llm: LlmAdapter;
+    limitCents: number;
+    sources?: AskSources;
+    /** `screen.ask_after_stop`: false ends the step's answers at a stop too. Absent: true. */
+    afterStop?: boolean;
+  },
 ): AskStep {
   const { slug, meetingId } = call;
   const spend = room.spend(slug, meetingId, call.limitCents);
@@ -363,7 +371,9 @@ export function roomAskStep(
     llm: call.llm,
     ...(call.sources === undefined ? {} : { sources: call.sources }),
     hearing: () => room.gate.may(slug, meetingId, 'ask'),
-    may: () => room.gate.mayAnswer(slug, meetingId) && spend.may('ask'),
+    may: () =>
+      (call.afterStop === false ? room.gate.may(slug, meetingId, 'ask') : room.gate.mayAnswer(slug, meetingId)) &&
+      spend.may('ask'),
     charge: (usage) => spend.charge('ask', usage),
     wall: room.wall(slug, meetingId),
     ...askEvents(bus, slug, meetingId),

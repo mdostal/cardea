@@ -1207,6 +1207,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       meetingId: id,
       llm: model.instance as LlmAdapter,
       limitCents: screenOf(document).spend_cents,
+      afterStop: screenOf(document).ask_after_stop,
       sources: {
         brief: () => held.brief(),
         notes: () =>

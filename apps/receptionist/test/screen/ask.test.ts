@@ -199,4 +199,20 @@ describe('one question at a time (S24.42)', () => {
     expect(parts).toContainEqual({ origin: 'party', text: `[2] ${CALL[1]}` });
     expect(JSON.stringify(parts)).not.toContain('after the stop');
   });
+
+  it('answers nothing after a stop with screen.ask_after_stop off', async () => {
+    const model = askModel(() => ({ text: 'March.', lines: [2], entries: [] }));
+    const r = askRig({ model, afterStop: false });
+    for (const line of CALL) r.hear(line);
+    expect(r.ask('before the stop?').state).toBe('asked');
+    await r.step.settle();
+    r.bus.publishMeeting({
+      scopeId: 'studio',
+      meetingId: ASK_MEETING,
+      type: 'meeting.state',
+      data: { state: 'listening_stopped', reason: 'stop_recording' },
+    });
+    expect(r.ask('timeline?')).toEqual({ state: 'stopped' });
+    expect(model.calls).toHaveLength(1);
+  });
 });

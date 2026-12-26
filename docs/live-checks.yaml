@@ -84,6 +84,19 @@ checks:
     date: null
     evidence: null
     claims: [quick points on the call screen]
+  - id: live-screen-ask
+    title: Asking Cardea on the call screen in a real meeting
+    criterion: >-
+      During a real Google Meet call with the assistant sitting in and the call screen open, a typed question shows
+      "Thinking" at once and an answer naming the line it came from within 8 seconds with the real model; a question
+      about something never said gets "I could not find that in the call"; nothing of an answer is heard in the room
+      or shows in the meeting chat. The measured times are recorded, Meet's caption delay apart.
+    where: docs/meetings.md (Notes only you see)
+    tickets: [PANT-3511]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [ask Cardea on the call screen]
   - id: live-screen-cost
     title: What the call screen's model steps spend in one real hour-long meeting
     criterion: >-
