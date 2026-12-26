@@ -688,4 +688,5 @@ export const LIVE_COVERAGE: Readonly<Record<number, readonly string[] | NotRunHe
   113: { skip: MEETINGS },
   114: { skip: MEETINGS },
   115: { skip: MEETINGS },
+  116: { skip: 'the same output guard on both paths; the Live path is asserted in test/safety/never-accept.test.ts' },
 });
