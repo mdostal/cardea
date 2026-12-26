@@ -55,7 +55,7 @@ describe('cardea setup browser', () => {
     const operatorUrl = String(service?.operatorUrl);
     expect(run.out).toContain(`Cardea is running at ${operatorUrl}`);
     expect(run.out).toContain('No receptionist yet');
-    expect(run.out).toContain(`Open ${operatorUrl}/ui/start and sign in with this code:`);
+    expect(run.out).toContain(`Open ${operatorUrl}/ui/start\n`);
     expect(run.out).toMatch(/cardea ui pair/);
     const code = CODE.exec(run.out)?.[1];
     expect(code).toBeDefined();
@@ -163,7 +163,7 @@ describe('cardea setup browser with the port already taken', () => {
     expect(again.err).toBe('');
     expect(startedServices()).toHaveLength(1);
     expect(again.out).toContain(`Cardea is already running at ${operatorUrl}.`);
-    expect(again.out).toContain(`Open ${operatorUrl}/ui/start and sign in with this code:`);
+    expect(again.out).toContain(`Open ${operatorUrl}/ui/start\n`);
     expect(again.out).not.toContain('EADDRINUSE');
     expect(again.out).not.toMatch(/^\{/m);
     const code = CODE.exec(again.out)?.[1];

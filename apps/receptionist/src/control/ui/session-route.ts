@@ -5,7 +5,10 @@
 // a wrong, used and expired code get the same answer; five wrong codes in a minute lock pairing (and
 // leave an audit row), and so does a burst of requests of any kind; the token is in the response body
 // only, never in a header, a cookie or a log line.
-import type { FastifyInstance, FastifyReply } from 'fastify';
+//
+// On the computer Cardea runs on no code is needed (PANT-3561, D133): the page asks with `this_computer` and
+// this-computer.ts decides from the connection, never from what the page says.
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSession, UI_DEVICE_LABEL } from '../../home/token.js';
@@ -20,6 +23,11 @@ export const MAX_REQUESTS_PER_WINDOW = 30;
 
 const BODY_LIMIT = 1024;
 const DEFAULT_DEVICE = 'Browser';
+
+const DEFAULT_THIS_COMPUTER = 'This computer';
+
+/** Without a code: the page runs on the computer Cardea runs on (PANT-3561). */
+const hereBody = z.strictObject({ this_computer: z.literal(true), installed: z.boolean().optional() });
 
 const sessionBody = z.strictObject({
   code: z.string().min(1).max(32),
@@ -53,6 +61,10 @@ function isJson(type: string | undefined): boolean {
 export interface SessionRouteDeps {
   home: HomePath;
   policy: OriginPolicy;
+  /** Whether this request comes from the computer Cardea runs on; without it every browser needs a code. */
+  thisComputer?(request: FastifyRequest): Promise<boolean>;
+  /** Every receptionist's name, for a session made without a code. */
+  receptionists?(): Promise<string[]>;
   /** Writes a `system_audit` row. */
   audit(kind: UiAuditKind): Promise<void>;
   /** Test seams. */
@@ -64,6 +76,18 @@ export function registerSessionRoute(app: FastifyInstance, deps: SessionRouteDep
   const clock = deps.clock ?? Date.now;
   const limiter = deps.limiter ?? createAttemptLimiter({ onLock: () => deps.audit('ui_pairing_locked'), clock });
   let recent: number[] = [];
+
+  async function start(reply: FastifyReply, input: Parameters<typeof createUiSession>[1]): Promise<FastifyReply> {
+    const { token, session } = createUiSession(deps.home, input, new Date(clock()));
+    await deps.audit('ui_session_created');
+    return reply.header('cache-control', 'no-store').send({
+      token,
+      id: session.id,
+      expires_at: session.expiresAt,
+      scopes: session.scopes,
+      receptionists: session.receptionists,
+    });
+  }
 
   app.post(
     SESSION_ROUTE,
@@ -78,6 +102,19 @@ export function registerSessionRoute(app: FastifyInstance, deps: SessionRouteDep
       },
     },
     async (request, reply) => {
+      const here = hereBody.safeParse(request.body);
+      if (here.success) {
+        if ((await deps.thisComputer?.(request)) !== true) {
+          // Not an error: the page then shows its code screen.
+          return reply.header('cache-control', 'no-store').send({ code_needed: true });
+        }
+        return await start(reply, {
+          receptionists: (await deps.receptionists?.()) ?? [],
+          device: DEFAULT_THIS_COMPUTER,
+          remember: true,
+          installed: here.data.installed === true,
+        });
+      }
       const parsed = sessionBody.safeParse(request.body);
       if (!parsed.success) return answer(reply, 'bad_request');
       const now = new Date(clock());
@@ -86,23 +123,11 @@ export function registerSessionRoute(app: FastifyInstance, deps: SessionRouteDep
         await limiter.failed();
         return answer(reply, limiter.locked() ? 'rate_limited' : 'unauthorized');
       }
-      const { token, session } = createUiSession(
-        deps.home,
-        {
-          receptionists: pending.receptionists,
-          device: parsed.data.device ?? pending.name ?? DEFAULT_DEVICE,
-          remember: parsed.data.remember === true,
-          installed: parsed.data.installed === true,
-        },
-        now,
-      );
-      await deps.audit('ui_session_created');
-      return reply.header('cache-control', 'no-store').send({
-        token,
-        id: session.id,
-        expires_at: session.expiresAt,
-        scopes: session.scopes,
-        receptionists: session.receptionists,
+      return await start(reply, {
+        receptionists: pending.receptionists,
+        device: parsed.data.device ?? pending.name ?? DEFAULT_DEVICE,
+        remember: parsed.data.remember === true,
+        installed: parsed.data.installed === true,
       });
     },
   );
