@@ -12,24 +12,25 @@ import type { Registry, Secret, TtsAdapter } from '@cardea/conversation';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { googleLlm } from '../adapters/llm/google.js';
 import { googleListening, googleStt, THINKING_PAUSE_MS } from '../adapters/stt/google.js';
-import { assistantPresence } from '../assistants/presence.js';
-import { meetingBotVoiceFrom } from '../character/voice.js';
-import { openaiSpeech } from '../adapters/tts/openai.js';
 import { createGoogleSpeech } from '../adapters/tts/ai-sdk-speech.js';
 import {
   GOOGLE_SPEECH_MAX_CHARS,
   GOOGLE_SPEECH_MODELS,
   GOOGLE_SPEECH_VOICES,
-  TTS_GOOGLE_ID, googleSpeech,
+  googleSpeech,
+  TTS_GOOGLE_ID,
 } from '../adapters/tts/google.js';
+import { openaiSpeech } from '../adapters/tts/openai.js';
 import {
   CARRIER_SPEECH_RUNTIME_ID,
   createCarrierSpeechRuntime,
 } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import { localVoiceContact } from '../adapters/voice-runtime/livekit/local.js';
 import type { TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
+import { assistantPresence } from '../assistants/presence.js';
 import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import { browserVoice } from '../channels/local/browser-voice.js';
+import { meetingBotVoiceFrom } from '../character/voice.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import type { HomePath } from '../home/resolve.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
@@ -88,11 +89,14 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
       const tts = own.instance as TtsAdapter;
       if (!tts.formats.includes('wav')) continue;
       const provider = [googleSpeech, openaiSpeech].find((adapter) => adapter.id === tts.id);
-      if (!provider || await runtime.access.secretsFor(slug, provider).get(LLM_KEY_SECRET)) return tts;
+      if (!provider || (await runtime.access.secretsFor(slug, provider).get(LLM_KEY_SECRET))) return tts;
       if (tts.id === TTS_GOOGLE_ID) break;
     }
     // Google Talk can speak on its listening key even without a separate TTS key.
-    const voice = assistant === undefined ? undefined : meetingBotVoiceFrom((await assistantPresence(deps.home, slug, assistant))?.voice);
+    const voice =
+      assistant === undefined
+        ? undefined
+        : meetingBotVoiceFrom((await assistantPresence(deps.home, slug, assistant))?.voice);
     return createGoogleSpeech({
       id: TTS_GOOGLE_ID,
       model: voice?.modelName ?? GOOGLE_SPEECH_MODELS[0],
@@ -149,7 +153,7 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
     if (key === undefined) throw new Error('no Google key for a voice conversation');
     // Usage accounting and playback share the same resolution for this call.
     let selected: Promise<TtsAdapter> | undefined;
-    const speechFor = (assistant?: string) => selected ??= voiceOf(slug, key, assistant);
+    const speechFor = (assistant?: string) => (selected ??= voiceOf(slug, key, assistant));
     const row = await deps.runtime().access.receptionist(slug);
     if (page.gone.aborted) return;
     const runtime = createCarrierSpeechRuntime({
