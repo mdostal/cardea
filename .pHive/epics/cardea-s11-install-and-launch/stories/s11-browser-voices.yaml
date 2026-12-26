@@ -8,7 +8,7 @@ proof:
 - apps/receptionist/test/live/talk-google.test.ts
 complexity: medium
 methodology: classic
-depends_on: [s11-voice-first-setup]
+depends_on: [s21-voice-first-setup]
 description: |
   WHAT. A talk in the browser is spoken in the stored voice of the assistant that answers, not a fixed one.
   PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.

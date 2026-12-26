@@ -8,7 +8,7 @@ proof:
 - apps/operator-ui/test/components/dictation-button.test.tsx
 complexity: medium
 methodology: classic
-depends_on: [s11-voice-first-setup]
+depends_on: [s21-voice-first-setup]
 description: |
   WHAT. An assistant with nothing stored asks what the company does; the answer is stored after a person approves it, and the next call uses it.
   PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.

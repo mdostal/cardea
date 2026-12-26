@@ -9,7 +9,7 @@ proof:
 - packages/conversation/test/loop/message-after-answer.test.ts
 complexity: medium
 methodology: classic
-depends_on: [s11-voice-first-setup]
+depends_on: [s21-voice-first-setup]
 description: |
   WHAT. An unfinished sentence waits for more speech, a closing question waits for its answer, and the page says who ended the call and why.
   PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.

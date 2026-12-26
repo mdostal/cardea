@@ -9,7 +9,7 @@ proof:
 - packages/conversation/test/loop/app-hooks.test.ts
 complexity: medium
 methodology: classic
-depends_on: [s11-voice-first-setup]
+depends_on: [s21-voice-first-setup]
 description: |
   WHAT. Listening is not steered toward our own business name, and a doubtful name is confirmed once.
   PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.

@@ -8,7 +8,7 @@ proof:
 - apps/receptionist/test/control/ui/person-route.test.ts
 complexity: medium
 methodology: classic
-depends_on: [s11-voice-first-setup]
+depends_on: [s21-voice-first-setup]
 description: |
   WHAT. The guide and the screen "Where it runs" go through the same steps. The rehearsal on an empty server is not done yet and is tracked on the ticket.
   PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
