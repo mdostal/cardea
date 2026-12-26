@@ -25,6 +25,8 @@ const TEXT_ONLY = [
   /^https:\/\/vrm\.dev\/licenses\/1\.0\/$/,
   /^http:\/\/hacksoflife\.blogspot\.ch\/2009\/11\/per-pixel-tangent-space-normal-mapping\.html$/,
   /^\/\/i\.test/,
+  // The command the call card shows for reading a company's website (PANT-3518).
+  /^https:\/\/www\.example\.com\/$/,
 ];
 
 function files(dir: string): string[] {

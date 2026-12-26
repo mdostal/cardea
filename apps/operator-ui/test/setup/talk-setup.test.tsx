@@ -142,7 +142,20 @@ it('offers a follow-up on the finished setup page for the receptionist just made
         next: 'calendar',
       }),
       'assistants.list': () => ({
-        assistants: [{ slug: 'emily', name: 'Emily', roles: [{ role: 'studio', default: true }] }],
+        assistants: [
+          {
+            slug: 'emily',
+            name: 'Emily',
+            character: null,
+            voice: null,
+            meeting_name: null,
+            derived: false,
+            face: 'picture',
+            face_drawn: 'picture',
+            faces: [{ face: 'picture', available: true, reason: null }],
+            roles: [{ role: 'studio', audience: 'outside', default: true }],
+          },
+        ],
       }),
       'knowledge.list': () => ({ entries: [{ id: 'k1', public: true }] }),
     },

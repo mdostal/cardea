@@ -8,6 +8,7 @@ import { createDemoClient, createDemoPerson } from '../../src/demo/client';
 import { TALK_BY_TYPING, VOICE_OFF } from '../../src/screens/Talk';
 import { CallCard } from '../../src/talk/CallCard';
 import { knowsNothingLine } from '../../src/talk/knows';
+import { createFakeOpenStream } from '../support/fake-stream';
 import { renderScreen } from '../support/screens';
 
 it('talks by typing on a call card in the demo, the replies under the name', async () => {
@@ -20,6 +21,7 @@ it('talks by typing on a call card in the demo, the replies under the name', asy
       client,
       person: createDemoPerson(),
       openStream: (options) => client.stream(options),
+      stream: createFakeOpenStream(),
     },
   });
   const card = screen.getByRole('article', { name: 'Nora' });
