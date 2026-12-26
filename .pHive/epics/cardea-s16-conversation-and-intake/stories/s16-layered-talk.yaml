@@ -1,7 +1,13 @@
 id: s16-layered-talk
 epic: cardea-s16-conversation-and-intake
 title: 'Layered conversation: a quick front and a deep thinker behind it, on by default'
-status: in_progress
+status: done
+proof:
+- apps/receptionist/test/calls/layered.test.ts
+- packages/conversation/test/loop/prepare.test.ts
+- packages/conversation/test/loop/holding.test.ts
+- apps/receptionist/test/screening/seller-last-ask.test.ts
+- apps/operator-ui/e2e/thinking.e2e.ts
 ticket: PANT-3537
 complexity: high
 methodology: bdd

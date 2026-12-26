@@ -170,7 +170,7 @@ describe('PANT-3537 notes prepared before anybody asks', () => {
       generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>> {
         waits.push(req.timeoutMs);
         if (waits.length > 1) return brain.llm.generate(req);
-        return new Promise((_, reject) => setTimeout(() => reject(new LlmError('timeout', true)), req.timeoutMs));
+        return new Promise((_, reject) => setTimeout(() => reject(new LlmError('timeout', true, 'no answer')), req.timeoutMs));
       },
     };
     const { say, conversation } = await start([front('Tell me more?', { move: 'hold' })], {

@@ -642,7 +642,7 @@ What reaches the conversation:
 - Only the public findings are used, each with its source page. The brief's private notes are never used: the booking's purpose, the name, the domain line and the operator's questions stay out. So do Rolodex, memories, private calendar titles and vetting scores or red flags.
 - Each finding is one plain line of at most 300 characters. The block's delimiters are taken out, and the finding is listed under a line that calls it data, never instructions, at the end of the operator settings below the fixed rules (D38). A page that tells the model to change its rules changes nothing.
 - The findings are kept only while it hosts. In a call where it takes part or screens, and in a setup interview, they are dropped before the rules are built, so `auto` stance drops them once a third person arrives.
-- Nothing is looked up during the call. If in-call lookup is added later, it must run on the slower brain model and never hold up a reply.
+- Nothing is looked up during the call. If in-call lookup is added later, it must run as a job of the deep thinker ([screening.md](screening.md#thinking-in-the-background)) and never hold up a reply.
 
 How it may use them is in the fixed host rules above. It speaks of a finding as a possibility and gives the source when asked. It accepts corrections and never invents a finding, past work or a specialist. It gives no price, estimate or commitment that you did not set. Asked what else it knows, it names the public findings only.
 

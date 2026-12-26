@@ -168,7 +168,7 @@ export const notesNotice = (id: string): string =>
 
 /** Notes are there and it is time to give the reply. */
 export const replyNotice = (id: string): string =>
-  `Notes ${id} hold a considered reply and enough is known. Come back to it now by yourself (thought.move return): say what you think and why, in your own words, following the notes, then what happens next. List ${id} in thought.told. Ask how to reach them only if you do not know yet. Agree to nothing. Keep it to three short sentences, under fifty words, and end with the next step.`;
+  `Notes ${id} hold a considered reply and enough is known. Come back to it now by yourself (thought.move return). First the view, in your own words and naming their point: one thing from the notes that speaks for it and one that gives pause. That view is what they are waiting for: never leave it out, and never say only that it is passed on or that you cannot agree. Then, in a few words and once, that somebody here decides. List ${id} in thought.told. Ask how to reach them only if you do not know yet. Agree to nothing. Three short sentences, under sixty words.`;
 
 /** The reply of the notes was given. */
 export const GIVEN_NOTICE =
