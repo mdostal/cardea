@@ -44,6 +44,32 @@ describe('the screen channel', () => {
     expect(session.frames().some((frame) => frame.event?.startsWith('screen.'))).toBe(false);
   });
 
+  it('forwards a meeting state even when a listener publishes on the screen channel while it is fanned out', async () => {
+    const f = fixture();
+    // As the screen room does: it hears `sitting_in` before the stream does, and starts its steps at once.
+    f.bus.subscribeMeetings({ scopeId: SLUG }, (event) => {
+      if (event.data.state !== 'sitting_in') return;
+      f.bus.publishScreen({
+        scopeId: SLUG,
+        meetingId: event.meetingId,
+        type: 'screen.state',
+        audience: 'operator_only',
+        data: { step: 'points', state: 'running', via: 'sitting_in' },
+      });
+    });
+    const { port } = await streamServer(f);
+    const reader = await openStream(port, streamPath(), bearer(FULL_TOKEN));
+
+    f.bus.publishMeeting({ scopeId: SLUG, meetingId: MEETING, type: 'meeting.state', data: { state: 'sitting_in' } });
+
+    const frames = await reader.waitForFrames(2);
+    // The screen state is heard first, with the higher seq; the meeting state under it is not dropped.
+    expect(frames.map((frame) => [frame.event, Number(frame.id)])).toEqual([
+      ['screen.state', 2],
+      ['meeting.state', 1],
+    ]);
+  });
+
   it('refuses an event that fits neither kind', () => {
     const f = fixture();
     expect(() =>
