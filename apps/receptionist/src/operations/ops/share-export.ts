@@ -135,7 +135,7 @@ export const shareExportOperation: Operation<typeof exportInput, typeof exportOu
       links,
       next:
         repository === null
-          ? 'No link was made: set the repository address first with cardea share repository <owner/name>, then export again into another folder.'
+          ? 'Set the repository address first with cardea share repository <owner/name> for a link; the file was written and no link was made.'
           : `Open ${links.length === 1 ? 'the link' : `each of the ${links.length} links`} in your own browser, signed in to GitHub, and submit the form. Cardea sends nothing itself.`,
     };
   },

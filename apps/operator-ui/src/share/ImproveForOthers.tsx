@@ -3,6 +3,9 @@
 // effect once confirmed. Each waiting share is shown byte for byte in a monospaced block under the line of section 4.2,
 // with its own Approve (which asks `share.approve` with that share's id and the hash this page showed, then waits for
 // Approve here), a reword of one lesson and Drop. There is no approve-all: each share is its own ask and its own click.
+// PANT-3500 (s23-export): the repository address waits for Approve here and clears at once; each approved share has its
+// own Export, which writes the file into the exports folder and shows the prefilled issue link, opened in a new tab
+// with no opener, and a download of the exact bytes. The person files it on GitHub themselves; Cardea sends nothing.
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { Operations, ShareRow } from '../api/operations';
@@ -116,6 +119,138 @@ function WaitingShare({ share, notice, changed }: { share: ShareRow; notice: str
       </details>
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
     </li>
+  );
+}
+
+/** One approved share: its id and hash, and Export with the link(s) and the download it gives. */
+function ApprovedShare({ share }: { share: ShareRow }) {
+  const { client } = useServices();
+  const [exported, setExported] = useState<Operations['share.export']['output'] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const run = async () => {
+    setProblem(null);
+    setBusy(true);
+    try {
+      const result = await client.call('share.export', { id: share.id });
+      if (result.kind === 'done') setExported(result.data);
+    } catch (error) {
+      setProblem(failed(error, 'Not exported; try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const name = `lesson-${share.id}.yaml`;
+  return (
+    <li data-share={share.id}>
+      {share.id} · hash <code>{share.hash}</code>{' '}
+      <Button variant="secondary" disabled={busy} aria-label={`Export share ${share.id}`} onClick={() => void run()}>
+        Export
+      </Button>
+      {exported ? (
+        <div className="actions">
+          {exported.links.map((link, i) => (
+            <a
+              key={link}
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open the issue form for share ${share.id}${exported.links.length === 1 ? '' : ` (part ${i + 1})`}`}
+            >
+              {exported.links.length === 1 ? 'Open the issue form' : `Open the issue form, part ${i + 1}`}
+            </a>
+          ))}
+          <a
+            href={`data:text/yaml;charset=utf-8,${encodeURIComponent(exported.file)}`}
+            download={name}
+            aria-label={`Download ${name}`}
+          >
+            Download {name}
+          </a>
+          {exported.links.length === 0 ? <StatusLine tone="warn">{exported.next}</StatusLine> : null}
+        </div>
+      ) : null}
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+    </li>
+  );
+}
+
+/** The public repository a link is made for: setting it waits for Approve here, clearing it takes effect at once. */
+function RepositoryAddress({ repository, changed }: { repository: string | null; changed(): Promise<void> }) {
+  const { client } = useServices();
+  const [waiting, setWaiting] = useState<PendingApproval | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+
+  const set = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setProblem(null);
+    try {
+      const result = await client.call('share.repository', { repository: String(form.get('repository') ?? '').trim() });
+      if (result.kind === 'pending_approval') setWaiting(result.approval);
+      else await changed();
+    } catch (error) {
+      setProblem(failed(error, 'Not asked; try again.'));
+    }
+  };
+
+  const clear = async () => {
+    setProblem(null);
+    try {
+      await client.call('share.repository', { clear: true });
+      await changed();
+    } catch (error) {
+      setProblem(failed(error, 'Not cleared; try again.'));
+    }
+  };
+
+  const done = async () => {
+    setWaiting(null);
+    await changed();
+  };
+
+  return (
+    <div className="repository-address">
+      {repository === null ? (
+        <p className="small muted">No repository address yet: Export writes the file and makes no link.</p>
+      ) : (
+        <div className="setting-h">
+          <span className="setting-name">Repository address</span>
+          <span className="setting-value">{repository}</span>
+        </div>
+      )}
+      {waiting ? (
+        <div className="pending-approval" data-approval={waiting.id}>
+          <StatusLine tone="warn">{WAITING}. Nothing changed yet.</StatusLine>
+          <ApproveHere
+            key={waiting.id}
+            id={waiting.id}
+            label="repository address"
+            onApproved={() => void done()}
+            onRefused={() => void done()}
+          />
+        </div>
+      ) : (
+        <form className="setting-edit" onSubmit={(event) => void set(event)} autoComplete="off">
+          <label className="small" htmlFor={`${id}-repository`}>
+            Repository address
+          </label>
+          <input id={`${id}-repository`} name="repository" className="field" placeholder="owner/name" required />
+          <Button type="submit" variant="secondary">
+            Set address
+          </Button>
+          {repository === null ? null : (
+            <Button variant="secondary" onClick={() => void clear()}>
+              Clear address
+            </Button>
+          )}
+        </form>
+      )}
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+    </div>
   );
 }
 
@@ -235,6 +370,7 @@ export function ImproveForOthers({ slug }: { slug: string }) {
               <Button onClick={() => void switchOn()}>Switch on</Button>
             </div>
           )}
+          <RepositoryAddress repository={view.repository} changed={reload} />
           {notice ? <StatusLine tone="ok">{notice}</StatusLine> : null}
           {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
           {waiting.length > 0 ? (
@@ -252,9 +388,7 @@ export function ImproveForOthers({ slug }: { slug: string }) {
               <h3>Approved</h3>
               <ul className="small" aria-label="Approved shares">
                 {approved.map((share) => (
-                  <li key={share.id} data-share={share.id}>
-                    {share.id} · hash <code>{share.hash}</code>
-                  </li>
+                  <ApprovedShare key={share.id} share={share} />
                 ))}
               </ul>
             </>
