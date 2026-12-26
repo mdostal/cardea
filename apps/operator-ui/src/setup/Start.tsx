@@ -7,7 +7,7 @@ import { CHAT_PATH, TALK_SETUP_PATH } from './paths';
 import { SetupChat } from './SetupChat';
 import { TalkSetup } from './TalkSetup';
 
-export { CHAT_PATH, START_PATH } from './paths';
+export { CHAT_PATH, START_PATH, START_STEPS, START_TALK, START_TYPE } from './paths';
 
 export function Start() {
   const [chat] = useRoute(CHAT_PATH);

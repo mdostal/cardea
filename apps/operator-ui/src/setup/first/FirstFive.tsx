@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Redirect, useRoute } from 'wouter';
 import { SETUP_PATH } from '../../screens/Settings';
-import { CHAT_PATH, TALK_SETUP_PATH } from '../paths';
+import { CHAT_PATH, START_STEPS, START_TALK, START_TYPE, TALK_SETUP_PATH } from '../paths';
 import { CompanyPlace } from './CompanyPlace';
 import { ConnectPlace } from './ConnectPlace';
 import { ReceptionistPlace } from './ReceptionistPlace';
@@ -63,13 +63,13 @@ export function FirstFive() {
         )}
         <ul className="start-other" aria-label="Other ways">
           <li>
-            <Link href={TALK_SETUP_PATH}>Talk it all through</Link>
+            <Link href={TALK_SETUP_PATH}>{START_TALK}</Link>
           </li>
           <li>
-            <Link href={CHAT_PATH}>Type it instead</Link>
+            <Link href={CHAT_PATH}>{START_TYPE}</Link>
           </li>
           <li>
-            <Link href={SETUP_PATH}>Step by step</Link>
+            <Link href={SETUP_PATH}>{START_STEPS}</Link>
           </li>
         </ul>
       </section>
