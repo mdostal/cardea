@@ -61,7 +61,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
-import { partnerTurn } from '../screening/partner-turn.js';
+import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -216,6 +216,11 @@ export interface ConversationHostDeps {
    * replies already kept.
    */
   sellerState?(): SellerTurnState;
+  /**
+   * Hears the seller and partner state of each session as it starts; the objects change as the conversation goes
+   * on, so what they hold when it ends says who it was with (the one-pager after a call, PANT-3530).
+   */
+  turnStates?(sessionId: string, states: { seller?: SellerTurnState; partner?: PartnerTurnState }): void;
   /**
    * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
    * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
@@ -453,10 +458,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       // A partner is asked which way the work goes, and the two directions' terms are never mixed (PANT-3530).
       const referral = config.desk?.referral;
+      const partner: PartnerTurnState | undefined =
+        referral === undefined || config.houseRules?.partnerDirection !== true ? undefined : {};
       const llm =
-        referral === undefined || config.houseRules?.partnerDirection !== true
-          ? withSellers
-          : partnerTurn(withSellers, referral, {});
+        partner === undefined || referral === undefined ? withSellers : partnerTurn(withSellers, referral, partner);
+      deps.turnStates?.(sessionId, {
+        ...(sellers === undefined ? {} : { seller: sellers }),
+        ...(partner === undefined ? {} : { partner }),
+      });
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,

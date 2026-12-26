@@ -12,6 +12,15 @@ These rules are on from the start, with nothing stored:
 - **A partner is asked which way the work goes** (`house_rules.partner_direction`, default on): do they bring work to us, or want work from us. Code around the turn model enforces this (`screening/partner-turn.ts`) on every channel the channel host runs. The model names the direction in the same turn, and the first direction it names holds for the rest of the conversation. While nobody knows the direction, a reply that names a referral percentage is replaced with the question. Once the direction is known, a figure from the other direction is replaced with this direction's terms. The two are never mixed.
 - **The one-pager email waits for a yes** (`house_rules.one_pager_auto_send`, default off).
 
+## After a seller or partner call
+
+Code decides who the call was with: a seller if a pitch reply was kept, a partner if the partner turn named a direction. When the call ends and the taken message's note has an `Email:` address (and `house_rules.ask_one_pager` is on), two drafts are made (`core/call-one-pager.ts`):
+
+- **A draft contact** with the name and address the caller gave. It waits in the contacts outbox for the operator. With a contact book connected (Rolodex) it is offered there. Without one, the install's own outbox (`install/memory.db`) keeps it until one is connected.
+- **A draft email asking for the page**, a dispatch of one person on the receptionist's own mail connection. A seller gets `seller_intake` and the seller wording. A partner gets `partner_intake` and the partner wording (`dispatch/one-pager.ts`). One call never holds two drafts. The email leaves when the operator approves it (`cardea replies approve`). If `house_rules.one_pager_auto_send` is on, the running service approves it right after drafting, through the same path, leak guard and autonomy mode. The setting is read at that moment.
+
+With no mail connection the email is not held and the contact still is. The address and name are what the caller said: they are used only as an address and a greeting. The page that comes back is filed with the contact through `cardea contacts sink propose … --one_pager`. It is read as data: its networking lines are kept in its own words, and lines that talk to an assistant are left out (`contacts-outbox/one-pager.ts`).
+
 ## Settings
 
 | Key | Default | Protected (D41) |

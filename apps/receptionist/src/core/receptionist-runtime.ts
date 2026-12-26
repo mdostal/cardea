@@ -54,12 +54,15 @@ import type {
   MessageRecord,
   OutcomeSink,
 } from '../contracts/index.js';
+import { dispatchDrivers } from '../dispatch/drivers.js';
+import { createDispatchEngine } from '../dispatch/service.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { createIntakeSession, type IntakeSession } from '../intake/session.js';
 import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
+import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
 import {
   type CalendarPolicy,
@@ -110,6 +113,7 @@ import { createTakeoverService, type OperatorOutput, type TakeoverService } from
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import { offerCallContact } from './call-contacts.js';
+import { askForOnePagerAfterCall, type CallTurnStates, onePagerKindOf } from './call-one-pager.js';
 import type { LiveSide } from './live-side.js';
 import { hedgedModel, reportingModel } from './model-failures.js';
 
@@ -707,6 +711,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       deps.path.meeting === undefined &&
       deps.path.channelKind !== 'message' &&
       deps.path.channelId !== LOCAL_CHANNEL_ID;
+    // The seller and partner state of each call, for the one-pager it asks for when it ends (PANT-3530).
+    const turnStates = new Map<string, CallTurnStates>();
+    const keepTurnStates = (sessionId: string, states: CallTurnStates): void => {
+      if (!offersContacts) return;
+      // A session that never ends through `rememberAfter` is not kept for good.
+      if (turnStates.size >= 500) turnStates.delete(turnStates.keys().next().value as string);
+      turnStates.set(sessionId, states);
+    };
     const rememberAfter = (entry: {
       sessionId: string;
       contactId?: string;
@@ -715,6 +727,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       message?: MessageRecord;
       summary?: string;
     }): void => {
+      const states = turnStates.get(entry.sessionId);
+      turnStates.delete(entry.sessionId);
       // An interview fills a draft: no caller card, no search index, no contact offered.
       if (interviews.delete(entry.sessionId)) {
         const undo = store.run('delete from card_updates where call_id = ?', [entry.sessionId]).then(
@@ -727,6 +741,37 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
       const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
       if (offersContacts && entry.contactId !== undefined && entry.outcome !== undefined) {
+        const call = {
+          sessionId: entry.sessionId,
+          contactId: entry.contactId,
+          outcome: entry.outcome,
+          message: entry.message,
+          summary: entry.summary,
+        };
+        if (onePagerKindOf(states) !== undefined)
+          tasks.push(
+            askForOnePagerAfterCall(
+              {
+                store,
+                slug,
+                now,
+                warn,
+                // Over this call's own connection; the running service's dispatch timer drafts the email.
+                dispatch: async (fn) =>
+                  fn(
+                    createDispatchEngine({
+                      store,
+                      slug,
+                      dial: undefined,
+                      drivers: dispatchDrivers(slug, store, undefined),
+                      connections: () => dispatchSettings.connections(store),
+                      expireDays: await dispatchSettings.expireDays(store),
+                    }),
+                  ),
+              },
+              { call, note: entry.message?.note, states },
+            ),
+          );
         tasks.push(
           offerCallContact(
             {
@@ -891,6 +936,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return deps.turnModel?.(model) ?? model;
           },
           ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
+          turnStates: keepTurnStates,
           summaryLlm: storedModel,
           ...(meeting?.recordSummary && { recordSummary: meeting.recordSummary }),
           brain: brainModel,
