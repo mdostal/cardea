@@ -30,6 +30,11 @@ export interface LlmRequest<T> {
   timeoutMs: number;
   signal: AbortSignal;
   noTools: NoToolsMarker;
+  /**
+   * How much the model may think before it answers, for work nobody waits for (PANT-3537). Absent: as
+   * little as the model can, because a caller is waiting. Thinking counts against `maxOutputTokens`.
+   */
+  thinking?: 'low' | 'medium' | 'high';
 }
 
 /** A parsed model answer with its usage. `value` has passed `schema`. */

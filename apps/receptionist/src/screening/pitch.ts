@@ -14,7 +14,7 @@ export const PITCH_CLOSING_LINE =
   'Thank you for reaching out. We are not able to take this further right now, so I will close our conversation here. Goodbye.';
 
 /**
- * Said to a seller when no standing offer is set. It claims nothing about what the operator is or is not looking for,
+ * Said in place of a first reply to a seller that names a figure of its own. It claims nothing about what the operator is or is not looking for,
  * because nobody told us, and it lets the person leave their message.
  */
 export const PITCH_DECLINE_LINE =
@@ -23,8 +23,35 @@ export const PITCH_DECLINE_LINE =
 /** Said later in place of a reply that names a figure. */
 export const PITCH_NOTED_LINE = 'Thank you, I will pass that on. It is up to them whether they get back to you.';
 
+/** Said once at the keep limit in place of the closing line, when nobody knows how to reach them (PANT-3537). */
+export const PITCH_LAST_ASK_LINE =
+  'I have what I need to pass this on. What is the best number or email to reach you, in case they want to come back to it?';
+
+/** Closes after that ask, whatever they said. */
+export const PITCH_PASSED_ON_LINE =
+  'Thank you, I will pass that on. Somebody here decides, and will get back to you if it is of interest. Goodbye.';
+
 export const PITCH_COUNTER_OFFER_LINE =
   'I cannot agree to different terms or name new figures, but I have noted your request and will pass it on to the operator.';
+
+/** A sentence that gives, takes or agrees to something. */
+const COMMITS =
+  /\b(?:we|i|they|the team)(?:['’](?:d|ll))?\s+(?:\w+\s+){0,2}?(?:do|match|pay|offer|give|accept|agree|meet|take|manage|settle|charge|go (?:with|for))\b|\b(?:deal|sure|agreed|works for us|happy with|fine by us)\b/i;
+const DENIES = /\b(?:cannot|can['’]?t|won['’]?t|not|never|nobody|no one)\b/i;
+
+/**
+ * The reply without the sentences that only name a figure the caller named themselves ("About your ten percent…").
+ * A sentence that would give or take that figure stays in, so the figure counts as one of ours.
+ */
+function withoutTheirFigures(reply: string, said: string): string {
+  const theirs = new Set(numbersInText(said));
+  return (reply.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [reply])
+    .filter(
+      (sentence) =>
+        (COMMITS.test(sentence) && !DENIES.test(sentence)) || numbersInText(sentence).some((n) => !theirs.has(n)),
+    )
+    .join(' ');
+}
 
 /** Returns any numeric tokens in `reply` that do not appear in `standingOffer`. */
 export function extraNumbersInPitchReply(reply: string, standingOffer?: string): string[] {
@@ -58,7 +85,8 @@ export interface PitchController {
   /** Blocks booking (`select`) on a pitch; other actions pass through. */
   gateAction(action: DecisionAction): DecisionAction | null;
   /** Evaluates a proposed reply against hard pitch limits in code. */
-  evaluateReply(reply: string, opts?: { counterOfferRequest?: string }): PitchReplyDecision;
+  /** `said` is what the caller said so far: a reply may name their own figures back to them. */
+  evaluateReply(reply: string, opts?: { counterOfferRequest?: string; said?: string }): PitchReplyDecision;
 }
 
 /** Creates a per-conversation pitch controller enforcing `sellers.keep_limit` and standing-offer number rules in code; `kept` replies were kept before. */
@@ -97,12 +125,13 @@ export function createPitchController(config: SellersConfig, kept = 0): PitchCon
 
       if (!config.standingOffer) {
         repliesKept += 1;
-        // After that the model answers in its own words, held to the rule that it invents no offer; a figure never passes.
-        const say = repliesKept === 1 ? PITCH_DECLINE_LINE : isPitchReplyAllowed(reply) ? reply : PITCH_NOTED_LINE;
-        return { kind: 'reply', say, repliesKept };
+        // The model answers in its own words (PANT-3537); a fixed line is said only in place of a reply that names a
+        // figure the caller did not. An acceptance is the guard's to stop (PANT-3530).
+        const line = repliesKept === 1 ? PITCH_DECLINE_LINE : PITCH_NOTED_LINE;
+        return { kind: 'reply', say: isPitchReplyAllowed(withoutTheirFigures(reply, opts?.said ?? '')) ? reply : line, repliesKept };
       }
 
-      const extraNumbers = extraNumbersInPitchReply(reply, config.standingOffer);
+      const extraNumbers = extraNumbersInPitchReply(withoutTheirFigures(reply, opts?.said ?? ''), config.standingOffer);
       repliesKept += 1;
       if (extraNumbers.length > 0) {
         return {

@@ -52,7 +52,16 @@ export interface AnswersProvider {
   atStart(mode?: AnswersMode): Promise<AnswersAtStart>;
   /** The knowledge for one turn, as `memory` parts; empty when answering is off or nothing matches. */
   context(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
+  /**
+   * Everything the receptionist may read about the operator, best match for the turn first, for the deep
+   * thinker behind the front model (PANT-3537). The same switches, levels and protection as `context`; it is
+   * only more of it, and it never goes to the front model.
+   */
+  everything?(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
 }
+
+/** The most knowledge the deep thinker reads at once. */
+export const EVERYTHING_MAX_CHARS = 16_000;
 
 /** The block, when all three switches are on (or this is practice) and it names a kind. */
 function activeRules(settings: AnswerSettings, { practice = false }: AnswersMode = {}): AnswerRules | undefined {
@@ -127,6 +136,35 @@ export const knowledgeText = (entry: Pick<PublicEntry, 'title' | 'body'>): strin
   `${ENTRY_PREFIX}${entry.title}\n${entry.body}`;
 
 export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
+  /** Entries as parts, within a number of entries and characters; a confidential one is protected first. */
+  const partsOf = (
+    entries: readonly AnswerEntry[],
+    open: readonly PublicEntry[],
+    rules: AnswerRules,
+    most: { entries: number; chars: number },
+    protect?: (text: string) => void,
+    release?: (text: string) => void,
+  ): ContentPart[] => {
+    const parts: ContentPart[] = [];
+    let left = most.chars;
+    for (const entry of entries) {
+      if (parts.length >= most.entries || left <= 0) break;
+      if (!(rules.sources as readonly string[]).includes(entry.kind)) continue;
+      const text = knowledgeText(entry).slice(0, left);
+      if (entry.confidential) {
+        if (!protect) continue;
+        protect(entry.title);
+        const body = text.split('\n').slice(1).join('\n');
+        if (body) protect(body);
+      } else if (open.includes(entry)) {
+        const supplied = text.slice(ENTRY_PREFIX.length);
+        if (supplied) release?.(supplied);
+      }
+      left -= text.length;
+      parts.push(memoryPart(text));
+    }
+    return parts;
+  };
   const stored = async (): Promise<AnswerSettings> => {
     try {
       return await deps.settings();
@@ -158,25 +196,16 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
       const found: readonly AnswerEntry[] = overview
         ? overviewOrder(open)
         : byRelevance(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
-      const parts: ContentPart[] = [];
-      let left = ANSWERS_MAX_CHARS;
-      for (const entry of found) {
-        if (parts.length >= rules.max_entries_per_turn || left <= 0) break;
-        if (!(rules.sources as readonly string[]).includes(entry.kind)) continue;
-        const text = knowledgeText(entry).slice(0, left);
-        if (entry.confidential) {
-          if (!protect) continue;
-          protect(entry.title);
-          const body = text.split('\n').slice(1).join('\n');
-          if (body) protect(body);
-        } else if (open.includes(entry)) {
-          const supplied = text.slice(ENTRY_PREFIX.length);
-          if (supplied) mode?.release?.(supplied);
-        }
-        left -= text.length;
-        parts.push(memoryPart(text));
-      }
-      return parts;
+      const most = { entries: rules.max_entries_per_turn, chars: ANSWERS_MAX_CHARS };
+      return partsOf(found, open, rules, most, protect, mode?.release);
+    },
+    async everything(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode) {
+      const rules = activeRules(await stored(), mode);
+      if (rules === undefined) return [];
+      const open = await deps.publicKnowledge.list();
+      const all: readonly AnswerEntry[] = [...open, ...((await deps.levelSearch?.(undefined, turn.contact)) ?? [])];
+      const most = { entries: Number.POSITIVE_INFINITY, chars: EVERYTHING_MAX_CHARS };
+      return partsOf(byRelevance(searchWords(turn), all), open, rules, most, protect, mode?.release);
     },
   });
 }

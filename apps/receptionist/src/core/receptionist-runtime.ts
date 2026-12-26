@@ -19,6 +19,7 @@ import type {
   ThoughtEvent,
 } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
+import { deepModelOf } from '../adapters/llm/deep.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
 import { assistantForCall } from '../assistants/store.js';
@@ -108,6 +109,7 @@ import { createLiveHandover, type LiveHandover } from '../takeover/live-handover
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
+import { openNamedModel } from './named-model.js';
 import { offerCallContact } from './call-contacts.js';
 import type { LiveSide } from './live-side.js';
 import { hedgedModel, reportingModel } from './model-failures.js';
@@ -534,24 +536,32 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return reportingModel(resolved.instance as LlmAdapter, modelFailed);
     };
 
+    /** Room to think: the deep model's thinking counts against its output tokens (PANT-3537). */
+    const DEEP_THINKING = { thinking: 'low', maxOutputTokens: 4000 } as const;
     /**
-     * The background brain (PANT-2904): another model of the same llm adapter, as `brain.model` says,
-     * with its own budget; undefined while it is off, or when the adapter cannot change its model.
+     * The deep thinker behind the front model (PANT-2904, PANT-3537), with its own budget: the one
+     * `brain.model` names, or the stronger model of the front model's own company. Undefined with
+     * `brain.mode quick`, when there is no stronger model, or when the chosen one cannot be opened.
      */
     const brainModel = async () => {
-      const settings = brainOf(await deps.settings.document(store));
-      if (settings.model === undefined) return undefined;
+      const document = await deps.settings.document(store);
+      const settings = brainOf(document);
       let base: LlmAdapter | undefined = deps.llm;
       if (base === undefined) {
         const resolved = await runtime.resolver.get(slug, 'llm');
         base = resolved.ok ? (resolved.instance as LlmAdapter) : undefined;
       }
-      const llm = base?.withModel?.(settings.model);
+      if (base === undefined) return undefined;
+      const front = base;
+      const named = deepModelOf(document, { adapter: front.id, model: front.model ?? '' });
+      if (named === undefined) return undefined;
+      const llm = await openNamedModel({ runtime, registry }, slug, named, async () => front, front.id);
       if (llm === undefined) return undefined;
       return {
         llm: reportingModel(llm, modelFailed),
         timeoutMs: settings.timeout_ms,
         maxThoughts: settings.max_thoughts,
+        ...DEEP_THINKING,
       };
     };
     const onThought = (sessionId: string, event: ThoughtEvent) => {
@@ -565,6 +575,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         data: {
           thoughtId: thought.id,
           change: event.type,
+          kind: thought.kind,
           status: thought.status,
           ...(thought.found === undefined ? {} : { found: thought.found }),
           ...(thought.failure === undefined ? {} : { failure: thought.failure }),

@@ -52,6 +52,7 @@ export {
   ActionSchema,
   DECISION_CAPS,
   type DecisionAction,
+  type FrontMove,
   THOUGHT_CAPS,
   type ThoughtDecision,
   type TurnDecision,
@@ -59,7 +60,6 @@ export {
 } from './loop/actions.js';
 export {
   BRAIN_DEFAULTS,
-  type BrainAnswer,
   type BrainConfig,
   isFollowUp,
   type ThoughtEvent,
@@ -79,6 +79,7 @@ export {
   REMEMBERED_MAX_CHARS,
   type ScriptedLines,
 } from './loop/conversation.js';
+export type { BrainAnswer, JobKind, PreparedNotes } from './loop/jobs.js';
 export {
   costUnits,
   createLimitCounter,

@@ -4,13 +4,13 @@
 // in the fixed rules); the routing field is stripped before the engine validates the answer. On a
 // pitch:
 // - no time, forward or link is offered (`select`, `forward` and `send_link` are dropped);
-// - no number is said that is not in `sellers.standing_offer` (the decline line when none is set);
+// - no number is said that is not in `sellers.standing_offer` nor one the sender said (a fixed line instead);
 // - once `sellers.keep_limit` replies were kept, the closing line is said and the conversation ends,
 //   stored as `ended`, why `pitch_kept`.
 import { ActionSchema, type EarlyCall, type LlmAdapter, type LlmRequest, startsEarly } from '@cardea/conversation';
 import { z } from 'zod';
 import type { SellersConfig } from '../contracts/index.js';
-import { createPitchController, PITCH_CLOSING_LINE } from './pitch.js';
+import { createPitchController, PITCH_CLOSING_LINE, PITCH_LAST_ASK_LINE, PITCH_PASSED_ON_LINE } from './pitch.js';
 
 /** One conversation's seller state; a channel that spans sessions (a LinkedIn thread) seeds `kept`. */
 export interface SellerTurnState {
@@ -20,6 +20,8 @@ export interface SellerTurnState {
   kept: number;
   /** The keep limit was reached and the conversation was ended. */
   closed: boolean;
+  /** At the limit they were asked, once, how to reach them (PANT-3537). */
+  lastAsk?: boolean;
 }
 
 export const newSellerTurnState = (kept = 0): SellerTurnState => ({ pitch: false, kept, closed: false });
@@ -28,8 +30,31 @@ const PITCH_FIELD = z
   .boolean()
   .describe('Is the sender pitching or selling to the operator, based on the pitch signs?');
 
+/** What the other party said so far, this turn included. */
+const saidIn = (request: LlmRequest<unknown>): string =>
+  [
+    ...request.history.filter((line) => line.role === 'party').map((line) => line.text),
+    ...request.input.context.map((part) => (part.origin === 'party' && part.type === 'text' ? part.text : '')),
+  ].join(' ');
+
+/** They gave a number or an email address, or were asked for one. */
+const waysToReach = (request: LlmRequest<unknown>): boolean => {
+  const said = saidIn(request);
+  return (
+    /[^\s@]+@[^\s@]+\.[^\s@]+/.test(said) ||
+    /(?:\d[\s().-]*){7,}/.test(said) ||
+    request.history.some((line) => line.role === 'assistant' && /\b(?:reach you|(?:number|e-?mail)[^.]*\?)/i.test(line.text))
+  );
+};
+
 /** Wraps the turn model with the seller limits; answers that are not turn decisions pass through. */
-export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: SellerTurnState): LlmAdapter {
+export function sellerTurn(
+  model: LlmAdapter,
+  config: SellersConfig,
+  state: SellerTurnState,
+  /** Somebody is on a call or a chat and may have to be asked how to reach them; a mail thread knows. */
+  live = false,
+): LlmAdapter {
   // A guard rephrase asks again in the same turn: a turn's reply is counted once.
   let countedAt = -1;
   // One extended schema per turn schema, so an early call and the turn's own call ask the same thing (PANT-3435).
@@ -61,14 +86,24 @@ export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: Sell
       const response = await model.generate(pitched);
       const { pitch, ...answer } = response.value as Record<string, unknown>;
       state.pitch = pitch === true;
-      if (state.pitch && typeof answer.say === 'string') {
-        if (state.closed || state.kept >= config.keepLimit) {
+      if (state.lastAsk && typeof answer.say === 'string') {
+        // They answered the last ask, or did not: the message goes to the operator either way.
+        const action = ActionSchema.safeParse(answer.action);
+        answer.say = PITCH_PASSED_ON_LINE;
+        answer.action =
+          action.success && action.data?.type === 'take_message' ? action.data : { type: 'take_message', message: {} };
+      } else if (state.pitch && typeof answer.say === 'string') {
+        if (!state.closed && state.kept >= config.keepLimit && live && !waysToReach(request)) {
+          state.lastAsk = true;
+          answer.say = PITCH_LAST_ASK_LINE;
+          answer.action = null;
+        } else if (state.closed || state.kept >= config.keepLimit) {
           state.closed = true;
           answer.say = PITCH_CLOSING_LINE;
           answer.action = { type: 'end', reason: 'no_fit' };
         } else {
           const first = state.kept === 0;
-          answer.say = createPitchController(config, state.kept).evaluateReply(answer.say).say;
+          answer.say = createPitchController(config, state.kept).evaluateReply(answer.say, { said: saidIn(request) }).say;
           const action = ActionSchema.safeParse(answer.action);
           if (
             action.success &&

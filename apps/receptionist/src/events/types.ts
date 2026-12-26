@@ -384,11 +384,13 @@ export const EVENT_SCHEMAS = {
   },
   'thought.changed': {
     // The background brain (PANT-2904): a thought was asked, got a detail, was answered or failed, or
-    // left the backlog (told, dropped, given up). Its question is the front model's words and its
+    // left the backlog (told, dropped, given up, or set aside: prepared for another company or subject). Its question is the front model's words and its
     // answer the brain's: untrusted, under `untrusted`.
     data: z.strictObject({
       thoughtId: eventId(),
-      change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up']),
+      change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up', 'set_aside']),
+      /** `answer`: a question handed over; `prepare`: notes made for the talk before anybody asked (PANT-3537). */
+      kind: z.enum(['answer', 'prepare']).optional(),
       status: z.enum(['thinking', 'answered', 'failed']),
       found: z.boolean().optional(),
       failure: z.enum(['timeout', 'model']).optional(),

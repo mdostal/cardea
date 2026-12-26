@@ -11,7 +11,8 @@ import { relevance, stemsOf } from './relevance.js';
 
 export type AnswerEntry = PublicEntry & { confidential?: boolean };
 export type Audience = 'guests' | 'operator_only';
-export type LevelSearch = (words: string, contact: ContactRef) => Promise<readonly AnswerEntry[]>;
+/** The entries of the granted levels that match `words`; every one of them without words. */
+export type LevelSearch = (words: string | undefined, contact: ContactRef) => Promise<readonly AnswerEntry[]>;
 
 /** How a path reads levels beyond its audience. */
 export interface LevelWall {

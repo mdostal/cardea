@@ -267,6 +267,9 @@ function askedHowToReach(history: readonly { role: string; text: string }[]): bo
   const last = history.findLast((line) => line.role === 'assistant');
   return last !== undefined && CONTACT_QUESTION.test(last.text);
 }
+/** Whether nobody has asked them so far, which a message waits for (PANT-3537). */
+const neverAskedHowToReach = (history: readonly { role: string; text: string }[]): boolean =>
+  !history.some((line) => line.role === 'assistant' && CONTACT_QUESTION.test(line.text));
 const CONTACT_QUESTION = /\b(?:reach (?:you|them)|(?:phone )?number|e-?mail|contact (?:you|details))\b/i;
 
 /** Whether any of `values` holds an email address or a phone number. */
@@ -370,6 +373,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const judgement = new Set<string>();
       const protect = (text: string) => judgement.add(text);
       let publicTexts: readonly string[] = [];
+      /** Public entries the deep thinker was given: the front may repeat what its notes take from them. */
+      const brainTexts = new Set<string>();
       const contextHook:
         | ((turn: Turn, release: (text: string) => void) => Promise<readonly ContentPart[]>)
         | undefined =
@@ -449,7 +454,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
       const llm =
-        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
+        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers, deps.threadHistory === undefined && identity === undefined);
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -458,7 +463,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         ...(otherRulesTexts.length === 0 ? {} : { otherRulesTexts }),
         config,
         judgement,
-        sayable: () => publicTexts,
+        sayable: () => (brainTexts.size === 0 ? publicTexts : [...publicTexts, ...brainTexts]),
         neverSay: started?.neverSay ?? [],
       });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
@@ -539,19 +544,42 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               },
               { sessionId, contact },
             ).catch(() => undefined);
+      /** What they brought is being thought about, and no considered reply was given yet. */
+      let weighing = false;
       const brain: BrainConfig | undefined =
         brainModel === undefined
           ? undefined
           : {
               ...brainModel,
-              // Searched with the thought's question: the front model's words over the caller's, data either way.
-              ...(brainRecall === undefined
-                ? {}
-                : {
-                    context: (question: string, turn: Turn) =>
-                      brainRecall({ ...turn, parts: [{ type: 'text', text: question, origin: 'party' }] }),
-                  }),
-              onThought: (event) => deps.onThought?.(sessionId, event),
+              // Notes for the talk are made before anybody asks, on a screening; a call that only takes a message
+              // has nothing to weigh (PANT-3537).
+              prepare: mode === 'screen',
+              // Everything it may read (D58): what this receptionist knows, by the same switches, levels and leak
+              // protection as the front's own look-up, and the same caller's earlier conversations. Searched with
+              // the question of the job: the front model's words over the caller's, data either way.
+              context: async (question: string, turn: Turn) => {
+                const asking: Turn = {
+                  ...turn,
+                  contact: recordsContact(),
+                  parts: [{ type: 'text', text: question, origin: 'party' }],
+                };
+                const [known, remembered] = await Promise.all([
+                  publicAnswering === undefined
+                    ? []
+                    : (deps.answers?.everything?.(asking, protect, {
+                        practice,
+                        release: (text) => brainTexts.add(text),
+                      }) ?? []),
+                  brainRecall?.({ ...asking, contact: turn.contact }) ?? [],
+                ]);
+                return [...remembered, ...known];
+              },
+              onThought: (event) => {
+                if (event.thought.kind === 'prepare') {
+                  weighing = event.thought.closed === undefined && event.type !== 'failed';
+                }
+                deps.onThought?.(sessionId, event);
+              },
             };
 
       const summaryLlm = deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel;
@@ -600,19 +628,29 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
             // Counted when it is said: the engine passes the line through `shapeReply`.
             askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
-            // After "how can they reach you?", a message with no way back gets one more ask (PANT-3423); then a no stands.
+            // A message with no way back gets one ask, also when they were asked just before (PANT-3423); then a no
+            // stands. A caller whose number the line vouches for, or who writes in a thread, can be reached (PANT-3537).
             askBeforeMessage: (state, message) =>
               policy.takingPart ||
               identity !== undefined ||
-              !askedHowToReach(state.history) ||
-              reachable([...Object.values(message), ...Object.values(state.facts)])
+              !(
+                askedHowToReach(state.history) ||
+                (contact.assurance === 'claimed' &&
+                  deps.threadHistory === undefined &&
+                  neverAskedHowToReach(state.history))
+              ) ||
+              reachable([
+                ...Object.values(message),
+                ...Object.values(state.facts),
+                ...state.history.filter((line) => line.role === 'party').map((line) => line.text),
+              ])
                 ? undefined
                 : ASK_FOR_CONTACT,
             progressNotice: (state, party, early) => {
               if (early === undefined) progressFacts = state.facts;
               else earlyFacts = state.facts;
               const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
-              const progress = policy.progressNotice(state.facts, known);
+              const progress = policy.progressNotice(state.facts, known, weighing);
               return turn === undefined ? progress : `${progress} ${turn}`;
             },
             shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),

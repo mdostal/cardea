@@ -456,19 +456,23 @@ describe('PANT-2904 the brain is held by the same layers (D38)', () => {
     );
   });
 
-  it('a brain that breaches the cost limit stops the brain, and the next turn closes on the limit', async () => {
+  it('a brain that reaches its own budget starts nothing more, and the conversation goes on (PANT-3537)', async () => {
     const brain = slowBrain([{ found: true, answer: 'Yes.' }], 100);
     const { conversation } = await start(
-      [front('One moment.', { ask: 'First?' })],
-      { llm: brain },
-      {
-        limits: { ...config().limits, maxCostUnits: 200 },
-      },
+      [
+        front('One moment.', { ask: 'First?' }),
+        front('Yes, it is. What else?', { ask: 'Second?', told: ['t1'] }),
+        front('Good to know.', null),
+      ],
+      { llm: brain, maxCostUnits: 200 },
+      { limits: { ...config().limits, maxCostUnits: 200 } },
     );
     await say(conversation, 'First?');
     await vi.advanceTimersByTimeAsync(100);
-    expect(await say(conversation, 'Well?')).toEqual([LINES.limit]);
-    expect(conversation.outcome()?.cause).toBe('limit');
+    expect(await say(conversation, 'Well?')).toEqual(['Yes, it is. What else?']);
+    expect(await say(conversation, 'Nothing else.')).toEqual(['Good to know.']);
+    expect(brain.requests).toHaveLength(1);
+    expect(conversation.outcome()).toBeUndefined();
   });
 
   it('without a brain the model is not offered a thought field', async () => {

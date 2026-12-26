@@ -158,7 +158,9 @@ import {
   BRAIN_LIMITS,
   BRAIN_MODEL_MAX,
   BRAIN_MODEL_PATTERN,
+  BRAIN_MODES,
   type BrainKey,
+  type BrainMode,
   bookingOf,
   brainOf,
   CHANNELS_MAX,
@@ -1216,19 +1218,35 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'memory.last_call_max_chars': recallNumber('last_call_max_chars'),
   'memory.recall_wait_ms': recallNumber('recall_wait_ms'),
   // Protected: the conversation then also goes to a second model, at its own cost (PANT-2904, D41).
+  'brain.mode': {
+    allowed: `${BRAIN_MODES.join(', ')} or default`,
+    parse: oneOf([...BRAIN_MODES, 'default'] as const),
+    read: (document) => brainOf(document).mode ?? 'default',
+    write: (document, value) => {
+      const { mode: _mode, ...rest } = document.brain ?? {};
+      return { ...document, brain: value === 'default' ? rest : { ...rest, mode: value } };
+    },
+    raises: (from, to) => to !== 'quick' && to !== from,
+  } satisfies Settable<BrainMode | 'default'>,
+  // `off` is the older way to say `brain.mode quick`; a name also turns the thinking on.
   'brain.model': {
-    allowed: `off, or a model name of the receptionist's llm provider (at most ${BRAIN_MODEL_MAX} characters)`,
+    allowed: `default, off, a model name of the receptionist's llm provider, or llm.<adapter>/<model> (at most ${BRAIN_MODEL_MAX} characters)`,
     parse: (value) => {
-      if (value === 'off') return undefined;
+      if (value === 'off' || value === 'default') return value;
       return value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID;
     },
-    read: (document) => brainOf(document).model,
-    write: (document, value) => {
-      const { model: _model, ...rest } = document.brain ?? {};
-      return { ...document, brain: value === undefined ? rest : { ...rest, model: value } };
+    read: (document) => {
+      const { mode, model } = brainOf(document);
+      return mode === 'quick' ? 'off' : (model ?? 'default');
     },
-    raises: (from, to) => to !== undefined && to !== from,
-  } satisfies Settable<string | undefined>,
+    write: (document, value) => {
+      const { mode: _mode, model: _model, ...rest } = document.brain ?? {};
+      if (value === 'off') return { ...document, brain: { ...rest, mode: 'quick' } };
+      if (value === 'default') return { ...document, brain: rest };
+      return { ...document, brain: { ...rest, mode: 'layered', model: value } };
+    },
+    raises: (from, to) => to !== 'off' && to !== from,
+  } satisfies Settable<string>,
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
   // The research brief in calls it hosts (PANT-3342). Protected: raising one widens what a guest hears (D41).
@@ -2005,7 +2023,8 @@ function view(
     { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
-    { setting: 'brain.model', value: brainOf(document).model ?? 'off' },
+    { setting: 'brain.mode', value: brainOf(document).mode ?? 'default' },
+    { setting: 'brain.model', value: brainOf(document).model ?? 'default' },
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
