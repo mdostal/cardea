@@ -50,6 +50,7 @@ import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
 import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
+import { byRoute, recordCall } from './lines.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
@@ -62,6 +63,7 @@ const realTimers: RelayTimers = {
 };
 
 export interface StoredPhoneDeps {
+  line?: { account: Slug; channel: string; route: string };
   home: HomePath;
   slug: Slug;
   runtime: HomeRuntime;
@@ -186,9 +188,10 @@ export async function storedPhoneRuntime(runtime: Pick<HomeRuntime, 'resolver'>,
  */
 export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPhoneWiring> {
   const { home, slug, runtime, registry } = deps;
-  const channelId = (await runtime.choose(slug, 'channel'))?.adapterId ?? PHONE_TWILIO_ID;
-  const { speechRuntime, raw, isLive } = await storedPhoneRuntime(runtime, slug, channelId);
-  const runtimeSettings = (await runtime.choose(slug, 'voice_runtime'))?.settings ?? {};
+  const channelId = deps.line?.channel ?? (await runtime.choose(slug, 'channel'))?.adapterId ?? PHONE_TWILIO_ID;
+  const voiceRole = deps.line && !(await runtime.choose(slug, 'voice_runtime')) ? deps.line.account : slug;
+  const { speechRuntime, raw, isLive } = await storedPhoneRuntime(runtime, voiceRole, channelId);
+  const runtimeSettings = (await runtime.choose(voiceRole, 'voice_runtime'))?.settings ?? {};
   // Live speaks the greeting itself, in the TTS voice (PANT-2921): the carrier says nothing first.
   const speech = raw
     ? { greetingMode: 'silent' as const, interruptible: true }
@@ -208,7 +211,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
   };
 
   // The carrier records the call under the operator's own account, with the account the number is on.
-  const account = await storedTwilioAccount(slug, runtime, registry);
+  const account = await storedTwilioAccount(deps.line?.account ?? slug, runtime, registry);
   const recorder = account === undefined ? undefined : createTwilioRecorder(account);
   // The same account places the call of a dial-in join.
   const meetings = await storedMeetingDial({
@@ -244,7 +247,14 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
       speech: () => phoneSpeechAdapters({ slug, runtime }, channelId, speechRuntime.runtimeId),
       // The assistant the line names, read per call (PANT-3337, D108); never anything the caller says.
-      assistant: () => readLineAssistant(home, slug),
+      assistant: async () => {
+        if (deps.line) {
+          const line = await byRoute(home, deps.line.route);
+          if (line?.target !== slug) throw new Error('Line reassigned');
+          if (line.assistant) return line.assistant;
+        }
+        return readLineAssistant(home, slug);
+      },
     },
     ...(recorder === undefined ? {} : { recorder }),
     limits: deps.limits ?? firstNumberLimits,
@@ -273,7 +283,15 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact }),
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
-    host: receptionist.host,
+    host: {
+      ...receptionist.host,
+      async begin(init) {
+        const call = await receptionist.host.begin(init);
+        if (deps.line)
+          await recordCall(home, deps.line.route).catch((error) => warn(error, 'Last call time unavailable'));
+        return call;
+      },
+    },
     // The install desk may give a call on the install line to another receptionist (S13.20).
     deskAnswer: deskCallAnswer(home, slug),
     callAssistant: (contact) => receptionist.assistantFor({ contactId: contact.contactId }),

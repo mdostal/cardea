@@ -7,13 +7,15 @@ import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import type { ChangeBy } from '../operations/types.js';
 import { createRouteBindings } from '../public/binding.js';
+import { receptionistSettings } from '../settings/service.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
-import { bindPhoneNumber } from './bind.js';
+import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
 import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
+import { addLine, importLines, markBound } from './lines.js';
 import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
@@ -39,6 +41,7 @@ export interface PhoneSetupOutcome {
 }
 
 export interface PhoneSetup {
+  additional?(home: HomePath, slug: Slug, e164: string, offer?: NumberOffer): Promise<boolean>;
   /** Keeps `intent` as pending without touching the carrier, for a run that may not carry it out. */
   defer(home: HomePath, slug: Slug, intent: PhoneIntent, reason: string): Promise<void>;
   /** Runs the effects for `intent`, or for the intent kept from an earlier run when none is given. */
@@ -138,6 +141,30 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
   };
 
   return {
+    async additional(home, slug, e164, offer) {
+      await importLines(home);
+      return withNumbers(home, slug, async ({ numbers, system, stored }) => {
+        if (!stored) throw new NumbersError('invalid', 'Set up the first number first.');
+        const carrier = await receptionistSettings(home, slug);
+        if (!carrier.ok) throw new NumbersError('invalid', 'Check phone settings.');
+        const { channel, numbers: account } = carrier.settings.document.adapters;
+        if (!channel || !account || !channel.id.startsWith('channel.phone-'))
+          throw new NumbersError('invalid', 'Check phone settings.');
+        const owned = (await numbers.list()).find((n) => n.e164 === e164);
+        const chosen = owned ?? (offer?.e164 === e164 ? await numbers.buy(offer.offerId, { e164 }) : undefined);
+        if (!chosen) throw new NumbersError('not_found', 'That number is no longer on the account.');
+        const line = await addLine(home, slug, account.id, channel.id, chosen.e164, chosen.numberId);
+        const url = (await system.installSettings())[PUBLIC_BASE_URL_KEY];
+        if (!url || !line) return false;
+        try {
+          await numbers.bind(line.provider_id, { voiceUrl: voiceWebhookUrl(url, line.route) });
+          await markBound(home, line.route, true);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+    },
     async search(home, slug, query) {
       return withNumbers(home, slug, ({ numbers }) => numbers.search(query));
     },

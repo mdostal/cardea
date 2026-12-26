@@ -17,7 +17,9 @@ import { NUMBERS_SEARCH_CAP, type NumberOffer, NumbersError } from '../../contra
 import type { HomePath } from '../../home/resolve.js';
 import { runningService } from '../../home/run-file.js';
 import { slugField } from '../../operations/ops/fields.js';
+import { OperationError } from '../../operations/registry.js';
 import type { ChangeBy, OperationServices, PhoneLineServices } from '../../operations/types.js';
+import { importLines, lines } from '../../phone/lines.js';
 import { receptionistSettings } from '../../settings/service.js';
 import type { Slug } from '../../store/slug.js';
 import { checkFailureLines, checkGuide } from '../../wizard/guide.js';
@@ -80,8 +82,8 @@ const body = z.union([
         .optional(),
     }),
   }),
-  z.strictObject({ receptionist: slugField, use: e164 }),
-  z.strictObject({ receptionist: slugField, buy: e164 }),
+  z.strictObject({ receptionist: slugField, use: e164, additional: z.literal(true).optional() }),
+  z.strictObject({ receptionist: slugField, buy: e164, additional: z.literal(true).optional() }),
   z.strictObject({ receptionist: slugField, restart: z.literal(true) }),
 ]);
 
@@ -381,6 +383,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
           limit: NUMBERS_SEARCH_CAP,
         });
         const taken = await takenByOthers(slug);
+        for (const line of await lines(home)) taken.add(line.number);
         const owned = found.owned.filter((one) => !taken.has(one));
         const offers = found.offers.filter((one) => !taken.has(one.e164));
         shown.set(key, { at: now(), country: where, owned, offers });
@@ -403,13 +406,26 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       if ((await takenByOthers(slug)).has(number)) {
         throw new PhoneRefusal('Another assistant answers that number. Nothing was bought.');
       }
+      if (ask.additional && phone.additional) {
+        if ((await lines(home)).some((line) => line.number === number)) throw new PhoneRefusal('Already registered.');
+        if (buying) await samePriceNow(phone, slug, number, seen);
+        shown.delete(key);
+        const ready = await phone.additional(
+          home,
+          slug,
+          number,
+          buying ? seen.offers.find((o) => o.e164 === number) : undefined,
+        );
+        return { ...(await view(phone, slug)), number, ready, restart_needed: !ready };
+      }
       if (buying && (await lineOf(slug)).number === undefined) await samePriceNow(phone, slug, number, seen);
       await finish(phone, slug, number, buying ? 'search_and_buy' : 'use_existing', seen.country, by);
       shown.delete(key);
+      await importLines(home);
       return await view(phone, slug);
     } catch (error) {
       // Only words Cardea wrote: a carrier's own text never gets here (contracts/numbers.ts).
-      if (error instanceof PhoneRefusal || error instanceof NumbersError) {
+      if (error instanceof OperationError || error instanceof PhoneRefusal || error instanceof NumbersError) {
         return apiError(reply, 'invalid_input', error.message);
       }
       throw error;

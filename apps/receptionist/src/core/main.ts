@@ -1,3 +1,14 @@
+import { importLines } from '../phone/lines.js';
+
+interface RoutedLine {
+  account: Slug;
+  target: Slug;
+  channel: string;
+  number: string;
+  route: string;
+}
+const routesByRuntime = new WeakMap<HomeRuntime, Map<string, RoutedLine>>();
+
 import type { AddressInfo } from 'node:net';
 import type { ContactRef, LlmAdapter, Scope } from '@cardea/conversation';
 import {
@@ -440,6 +451,7 @@ export function instanceServices(
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
     phoneLine: {
+      additional: phone.additional,
       choose: (home, request) => setup.settingsWizard(home, request),
       asked: (home, slug) => phone.asked(home, slug),
       look: (home, slug, query) => phone.look(home, slug, query),
@@ -1077,9 +1089,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       const open = openedHome();
       bindingStore = await openSystemStore(home);
       const bindings = createRouteBindings(bindingStore);
+      await importLines(home);
+      const registryStore = bindingStore;
       mount = createMount({
         adapters: routed,
-        resolveBinding: (routeId) => bindings.resolveBinding(routeId),
+        async resolveBinding(routeId) {
+          const line = await registryStore.phoneRoute?.(routeId);
+          if (!line) return bindings.resolveBinding(routeId);
+          if (!line.target) return;
+          const scopeId = `phone:${routeId}:${line.target}`;
+          routesByRuntime.get(open)?.set(scopeId, { ...line, target: line.target, route: routeId });
+          return { scopeId, adapterId: line.channel };
+        },
         // Asked on every request and never kept, so a settings revision serves the next request. A
         // connected text channel answers its own routes while it runs; once it stops or is
         // disconnected its binding names an adapter the resolver does not return, and is refused.
@@ -1504,7 +1525,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const env = opts.env ?? process.env;
   const stored = opts.stored;
   /** The home and the open runtime each scope was made for, so a wired adapter reads its own home. */
-  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide }>();
+  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide; line?: RoutedLine }>();
   /** Per open home: which of a receptionist's phone channels has a call, across a settings change. */
   const callOwners = new WeakMap<HomeRuntime, Map<string, CallOwners>>();
   const ownersOf = (runtime: HomeRuntime, slug: string): CallOwners => {
@@ -1551,6 +1572,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       registry,
       settings: stored,
       owners: ownersOf(origin.runtime, scope.id),
+      ...(origin.line ? { line: origin.line } : {}),
       ...(opts.logger ? { log: opts.logger } : {}),
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
@@ -1816,13 +1838,29 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     // One resolver holds the role scopes and, beside them, one scope per role and assistant voice (PANT-3386):
     // a mixed role's call speaks in the voice of the assistant it picked, and a call in one voice never retires
     // the instance of a call in another. A voice scope uses its role's settings and secrets.
+    const routes = new Map<string, RoutedLine>();
     const resolver = createResolver({
       registry,
-      choose: (scopeId, capability) =>
-        isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability),
+      async choose(scopeId, capability) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability);
+        const source = await choose(line.account, capability);
+        if (source?.adapterId !== line.channel) return null;
+        return { ...source, settings: { ...(source.settings as object), numberE164: line.number } };
+      },
       drainBeforeReplace: (capability) => capability === 'memory',
-      scopeFor: (scopeId, adapter) =>
-        access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter),
+      async scopeFor(scopeId, adapter) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter);
+        // Only the channel's credentials follow the account. Storage, speech and screening belong to the destination.
+        const target = await access.scopeFor(line.target, adapter);
+        const source = await access.scopeFor(line.account, adapter);
+        const scope = { ...target, secrets: source.secrets };
+        made.set(scope, { home, runtime, line, ...(liveSide ? { live: liveSide } : {}) });
+        return scope;
+      },
       onSelect: (scopeId, capability, sessionId, adapterId) => {
         if (!isAssistantVoiceScope(scopeId)) access.onSelect(scopeId, capability, sessionId, adapterId);
       },
@@ -1861,6 +1899,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         await access.close();
       },
     };
+    routesByRuntime.set(runtime, routes);
     return runtime;
   };
 

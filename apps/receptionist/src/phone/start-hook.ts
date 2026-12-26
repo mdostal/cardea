@@ -29,7 +29,8 @@ import type { ReceptionistRow } from '../store/system-store.js';
 import { ensureBinary } from '../tunnel/binary.js';
 import { cloudflaredProvider } from '../tunnel/cloudflared.js';
 import type { TunnelHandle, TunnelProvider } from '../tunnel/port.js';
-import { bindPhoneNumber } from './bind.js';
+import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
+import { byRoute, lines, markBound } from './lines.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
 /** The install setting that names how this install gets its public address. */
@@ -124,6 +125,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       for (const { slug } of phones) void warmModel(slug);
 
       const bindAll = async (publicBaseUrl: string): Promise<void> => {
+        const registered = await lines(ctx.home);
         for (const row of phones) {
           try {
             // A phone number is a public line, never pointed at an inside role (PANT-3339). A role whose audience
@@ -144,6 +146,25 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
               );
               continue;
             }
+            const account = registered.filter((line) => line.account === row.slug);
+            const adapter = numbers.instance as NumbersAdapter;
+            const binding = await bindings.bindRoute({ receptionistId: row.id }, adapter.channelId ?? PHONE_TWILIO_ID);
+            for (const line of account) {
+              try {
+                if (
+                  line.carrier !== numbers.adapterId ||
+                  !line.target ||
+                  (await roleAudienceOf(ctx.home, line.target)) === 'inside'
+                )
+                  continue;
+                await adapter.bind(line.provider_id, { voiceUrl: voiceWebhookUrl(publicBaseUrl, line.route) });
+                await markBound(ctx.home, line.route, true);
+              } catch (error) {
+                await markBound(ctx.home, line.route, false);
+                log.warn({ err: error, receptionist: row.slug }, 'Could not bind a phone number');
+              }
+            }
+            if (account.length || (await byRoute(ctx.home, binding.routeId))) continue;
             await bindPhoneNumber(
               { bindings, numbers: numbers.instance as NumbersAdapter },
               { receptionistId: row.id, numberId: settings.numberId, publicBaseUrl },

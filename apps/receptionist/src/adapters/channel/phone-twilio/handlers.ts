@@ -487,6 +487,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   const voice = async (req: PublicRequest): Promise<PublicResponse> => {
     const auth = await authenticate(req);
     if (auth === undefined) return REFUSED;
+    const called = formValue(auth.params, 'To');
+    if (settings.numberE164 && called && called !== settings.numberE164) return REFUSED;
     sweep();
     const callSid = formValue(auth.params, 'CallSid');
     if (callSid === undefined || !CALL_SID.test(callSid)) return xml(busyAndHangup());

@@ -152,7 +152,7 @@ export interface PhoneNumberServices {
 }
 
 /** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
-export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line'> {
+export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line' | 'additional'> {
   /** Chooses one adapter of the phone path (the company, its calls, the voice), as the person confirmed it. */
   choose(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** Finds or buys the number `intent` names (at most one per receptionist) and stores it. */
