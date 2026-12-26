@@ -75,6 +75,8 @@ const EXPECTED_EXCLUSIONS = [
   'screen.note.edit',
   'screen.note.delete',
   'screen.note.pin',
+  // s24-ask-cardea: asking Cardea on the call is the operator's own, on the CLI and the API; never MCP.
+  'screen.ask',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);

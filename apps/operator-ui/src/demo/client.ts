@@ -343,7 +343,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'talk.voice':
         return { data: { configured: false } };
       case 'knowledge.list':
-        return { data: { entries: [{ id: 'demo-knowledge', public: true }] } };
+        return { data: { count: 1 } };
       case 'talk.start': {
         tries += 1;
         const sessionId = `demo-talk-${tries}`;
