@@ -282,6 +282,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "share.repository",
+          "when": "setting the address",
+        },
+        {
           "operation": "share.set",
           "when": "switching it on",
         },

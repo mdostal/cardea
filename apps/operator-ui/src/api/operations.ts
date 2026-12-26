@@ -1952,7 +1952,14 @@ export interface Operations {
   // Improve for others (PANT-3499): install-wide. Switching on and approving a share only ask from a browser.
   'share.list': {
     input: Record<string, never>;
-    output: { on: boolean; notice: string; help: string[]; shares: ShareRow[]; next: string };
+    output: {
+      on: boolean;
+      repository: string | null;
+      notice: string;
+      help: string[];
+      shares: ShareRow[];
+      next: string;
+    };
   };
   'share.set': {
     input: { on: boolean };
@@ -1977,6 +1984,15 @@ export interface Operations {
     output: { id: string; state: ShareState; kinds: LessonKind[]; hash: string; file: string; next: string };
   };
   'share.drop': { input: { id: string }; output: { id: string; state: ShareState; next: string } };
+  // PANT-3500: the exact approved bytes as a file and the prefilled issue link(s); setting the address only asks.
+  'share.export': {
+    input: { id: string; to?: string };
+    output: { id: string; path: string; file: string; hash: string; links: string[]; next: string };
+  };
+  'share.repository': {
+    input: { repository?: string; clear?: boolean };
+    output: { repository: string | null; changed: boolean; next: string };
+  };
 }
 
 /** The four kinds of general lesson a share may hold (PANT-3499). */
