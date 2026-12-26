@@ -51,10 +51,17 @@ function shown(opts: { numbers?: PhoneEntry[]; roles?: RolePairing[]; person?: P
     'roles.show': () => ({ roles }),
     'assistants.list': () => ({ assistants: [] }),
     'receptionist.list': () => ({
-      receptionists: [
-        { slug: 'studio', brand: 'Example Studio', level: 'screener' },
-        { slug: 'annex', brand: 'Example Annex', level: 'screener' },
-      ],
+      kind: 'done',
+      data: {
+        receptionists: [
+          { slug: 'studio', level: 'screener' },
+          { slug: 'annex', level: 'screener' },
+        ],
+      },
+      untrusted: {
+        'receptionists[0].brand': { text: 'Example Studio', source: 'operator', truncated: false },
+        'receptionists[1].brand': { text: 'Example Annex', source: 'operator', truncated: false },
+      },
     }),
   });
   const services = fakeServices({ client, person: opts.person ?? {} });

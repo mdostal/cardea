@@ -174,6 +174,7 @@ A receptionist set up before assistants existed keeps working unchanged. Its own
 | `roles.assign` | `cardea roles assign <role>` | Sets a role's audience, default assistant, allowed list and pick (one or a weighted mix). |
 | `assistants.compare` | `cardea assistants compare [role]` | How each assistant of a role does on its calls. |
 | `numbers.assistant` | `cardea numbers assistant <role>` | Names the assistant for calls on the role's line, or `--clear` it. |
+| `numbers.assign` | `cardea numbers assign <number> <role> [--assistant <assistant>] [--other <assistant>] [--label <text>]` | Says which role and which of its assistants answer one number, for a role with several ([phone.md](phone.md#phone-numbers)). |
 | `meetings.assistant` | `cardea meetings assistant <role> <id>` | Names the assistant for one meeting, or `--clear` it. |
 
 Each operation is also available on the operator API and on MCP (D27).

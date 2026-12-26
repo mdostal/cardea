@@ -8,10 +8,11 @@ import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { type PhoneEntry, type RolePairing, untrustedAt } from '../api/operations';
 import type { PhoneAnswer, PhoneLine } from '../api/person';
-import { useServices } from '../app/services';
+import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
+import { SETUP_HELPER } from '../setup/setup-helper';
 import { Company, Numbers, Restart, useStep } from './PhoneLine';
 
 export const NUMBERS_PATH = '/numbers';
@@ -269,7 +270,7 @@ function NumberCard({ entry, install, changed }: { entry: Entry; install: Instal
                 Call it now
               </a>
               <p className="small muted">
-                {`${install.who(entry.assistant)} greets you, says it is an automated assistant when asked, and asks what the call is about. Say you want to leave a message, then look for it under Conversations.`}
+                {`${install.who(entry.assistant)} greets you, says it is an automated assistant when asked, and asks what the call is about. Say you want to leave a message, then look for it under Conversations. If nobody answers, switch answering on under Settings.`}
               </p>
             </div>
           ) : null}
@@ -310,7 +311,10 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
   const { person } = useServices();
   const outside = [...install.lines];
   const connected = outside.filter(([, line]) => line.connected);
-  const free = outside.find(([, line]) => !line.connected && line.number === null);
+  // The receptionist chosen at the top of the page first.
+  const { slug: chosen } = useSelection();
+  const unconnected = outside.filter(([, line]) => !line.connected && line.number === null);
+  const free = unconnected.find(([slug]) => slug === chosen) ?? unconnected[0];
   const [holder, setHolder] = useState(connected.length === 0 ? free?.[0] : undefined);
   const [given, setGiven] = useState<PhoneLine | null>(null);
   const [got, setGot] = useState<string | null>(null);
@@ -408,21 +412,27 @@ export function PhoneNumbersScreen() {
       ) {
         throw new Error('not read');
       }
-      const names = new Map(receptionists.data.receptionists.map((one) => [one.slug, one.brand || one.slug]));
+      const names = new Map(
+        receptionists.data.receptionists.map((one, index) => [
+          one.slug,
+          untrustedAt(receptionists.untrusted, `receptionists[${index}].brand`)?.text || one.slug,
+        ]),
+      );
       const people = new Map(
         assistants.data.assistants.map((one, index) => [
           one.slug,
           untrustedAt(assistants.untrusted, `assistants[${index}].name`)?.text || one.slug,
         ]),
       );
-      const outside = roles.data.roles.filter((role) => role.audience === 'outside');
+      const pairings = roles.data.roles.filter((one) => one.role !== SETUP_HELPER);
+      const outside = pairings.filter((one) => one.audience === 'outside');
       const lines = await Promise.all(outside.map(async ({ role }) => [role, await person.phoneLine(role)] as const));
       setInstall({
         numbers: numbers.data.numbers.map((one, index) => ({
           ...one,
           label: untrustedAt(numbers.untrusted, `numbers[${index}].label`)?.text ?? '',
         })),
-        roles: roles.data.roles,
+        roles: pairings,
         name: (slug) => names.get(slug) ?? slug,
         who: (slug) => people.get(slug) ?? slug,
         lines: new Map(lines),

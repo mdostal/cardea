@@ -2233,6 +2233,10 @@ textarea.field {
   margin-bottom: var(--space-2);
 }
 
+.number-form .actions {
+  margin-top: var(--space-2);
+}
+
 .number-form fieldset {
   margin: 0 0 var(--space-2);
 }
@@ -2246,6 +2250,10 @@ textarea.field {
 
 .number-call {
   margin: var(--space-3) 0;
+}
+
+.number-call p {
+  margin: var(--space-2) 0 0;
 }
 
 /* The screens of one menu entry, as tabs above the screen (PANT-3419). On a phone they scroll sideways. */

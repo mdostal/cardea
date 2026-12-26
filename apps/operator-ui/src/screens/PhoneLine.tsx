@@ -86,8 +86,9 @@ export function Company({ slug, line, onLine }: { slug: string; line: State; onL
         </form>
       ) : null}
       <p className="small muted">
-        Another phone company? Choose it under <Link href={reconfigurePath('numbers')}>Phone numbers</Link>, then under{' '}
-        <Link href={reconfigurePath('channel')}>Calls</Link>, and come back.
+        Another phone company? In Settings, choose{' '}
+        <Link href={reconfigurePath('numbers')}>where the number comes from</Link> and{' '}
+        <Link href={reconfigurePath('channel')}>how calls arrive</Link>, then come back.
       </p>
     </section>
   );
