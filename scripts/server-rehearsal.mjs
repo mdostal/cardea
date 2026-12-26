@@ -572,11 +572,39 @@ async function rehearse() {
   await answered('after moving the install over to the server');
 
   say('updating the server from a signed feed');
+  // The box stands for a whole server; an update rightly refuses to replace the image of a container.
+  const pid = podman(['inspect', '-f', '{{.State.Pid}}', SERVER.name]).trim();
+  const inside = ['nsenter', '--mount', '--pid', '--root', '--wd=/', '--target', pid];
+  podman(['unshare', ...inside, 'umount', '/run/.containerenv']);
+  sh(SERVER, 'rm -f /run/.containerenv');
   sh(SERVER, 'install -d /opt/feed; cp /lab/cardea-* /opt/feed');
   await atTerminal(SERVER, 'cardea update source folder:/opt/feed');
-  const updated = await atTerminal(SERVER, 'cardea update apply');
+  const updated = await atTerminal(SERVER, 'cardea update apply --yes');
   expect(sh(SERVER, 'cardea --version').includes(second), 'the update was not installed', updated);
   await answered(`after the update to ${second}`);
+
+  say('bringing the page over WireGuard');
+  sh(HOME, 'pkill -x ssh || true; apt-get install -y -qq --no-install-recommends wireguard-tools >/dev/null 2>&1');
+  const [secret, key] = sh(HOME, 'umask 077; wg genkey | tee /root/wg.key; wg pubkey < /root/wg.key')
+    .trim()
+    .split('\n');
+  const wireguard = sh(SERVER, `bash /lab/install-server --wireguard-peer ${key} 2>&1`);
+  // The device's configuration as printed, with the key that never left the device.
+  const device = /\[Interface\][\s\S]*PersistentKeepalive = 25/.exec(wireguard)?.[0].replaceAll(/^ +/gm, '');
+  const address = /then open (http:\S+)\/ui\//.exec(wireguard)?.[1];
+  expect(device !== undefined && address !== undefined, 'the WireGuard configuration was not printed', wireguard);
+  sh(HOME, 'install -m 0600 /dev/stdin /etc/wireguard/cardea.conf; wg-quick up cardea 2>&1', {
+    input: device.replace(/^PrivateKey = .*$/m, `PrivateKey = ${secret}`),
+  });
+  await until('the page over WireGuard', () =>
+    sh(HOME, `curl -fsS --max-time 5 ${address}/ui/ | grep -qi '<title' && echo there`).includes('there'),
+  );
+  const pair = /\b([A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4})\b/.exec(await atTerminal(SERVER, 'cardea ui pair'))?.[1];
+  expect(world(HOME, 'page', `${address}/`, pair).status === 200, 'the page refused the code over WireGuard', '');
+  const still = world(WORLD, 'probe', ADDRESS, SERVER.ip);
+  expect(!still.open[8752] && still.leaks.length === 0, 'WireGuard opened something to the outside', still);
+  sh(HOME, 'wg-quick down cardea 2>&1');
+  proven('the page opens over WireGuard with the printed configuration, and still not from outside');
 
   say('moving home for good, and uninstalling');
   const last = packed(await atTerminal(SERVER, 'cardea-server pack'));
@@ -607,7 +635,7 @@ async function rehearse() {
   expect(
     sh(
       SERVER,
-      'ls -d /var/lib/cardea /var/lib/cardea-web 2>/dev/null; getent passwd cardea cardea-web; true',
+      'ls -d /var/lib/cardea /var/lib/cardea-web 2>/dev/null || true; getent passwd cardea cardea-web || true',
     ).trim() === '',
     'data is left',
     '',

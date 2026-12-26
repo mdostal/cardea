@@ -191,7 +191,7 @@ verified() {
 
 cardea_app() {
   if [ -f "$APP/app/apps/receptionist/dist/cli/main.js" ]; then
-    say "Cardea $(as_cardea "$SVC_DIR/.local/bin/cardea" --version) is installed; update it with: cardea update apply"
+    say "Cardea $(as_cardea "$SVC_DIR/.local/bin/cardea" --version) is installed; update it with: cardea update apply --yes"
     return 0
   fi
   local archive version latest
@@ -502,8 +502,13 @@ Requires=cardea-private.socket
 After=cardea-private.socket
 
 [Service]
-DynamicUser=yes
+User=$WEB
+Group=$WEB
 NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
 ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:$OPERATOR_PORT
 EOF
   systemctl daemon-reload

@@ -97,7 +97,7 @@ It prints the configuration for the device and the address the page has there. O
 ## Afterwards
 
 - **How is it doing:** `sudo cardea-server status` and `sudo cardea doctor`. Any other command works too, with `sudo cardea` in front.
-- **Updates** work as on a computer, from signed releases: `sudo cardea update apply`, or the page ([updates.md](updates.md)). A live call finishes first.
+- **Updates** work as on a computer, from signed releases: `sudo cardea update apply --yes`, or the page ([updates.md](updates.md)). A live call finishes first.
 - **The installer, Caddy and Node:** fetch the installer again and run it. It repairs what is missing and leaves a running Cardea alone.
 - **Backups:** see [deploy.md](deploy.md#7-backup-and-restore).
 - **Debian's own updates** are yours: `sudo apt-get update && sudo apt-get upgrade`.
