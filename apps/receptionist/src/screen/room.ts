@@ -10,7 +10,6 @@ import {
   type UntrustedText,
   untrustedText,
 } from '../events/types.js';
-import { type CallWall, createCallWall } from '../meetings/companion/wall.js';
 import { createScreenGate, type ScreenGate, type ScreenListening } from './gate.js';
 
 /** The meetings kept per receptionist, the latest first; an older one is forgotten. */
@@ -53,12 +52,10 @@ export interface ScreenAccess {
   /** Whether the screen's steps may run in the meeting, and why not (s24-listening-gate). */
   listening(meetingId: string): ScreenListening;
   /**
-   * Tells every open screen of `meetingId` about an own note. The text is registered with the call's wall
-   * (`InsideOutput.register`) before anything is published, so the outside step can never carry it out (S24.21).
+   * Tells every open screen of `meetingId` about an own note. A meeting's outside step hears of it on the same
+   * channel and registers the text with the wall it checks against (`notes-wall.ts`, S24.21).
    */
   ownNote(meetingId: string, change: OwnNoteChange): void;
-  /** The call's wall: what the outside step checks its input against. One per meeting, created on first use. */
-  wall(meetingId: string): CallWall;
 }
 
 export interface ScreenRoom {
@@ -84,16 +81,6 @@ export function createScreenRoom(
 ): ScreenRoom {
   const kept = new Map<string, Map<string, ScreenMeeting>>();
   const stops = new Map<string, () => void>();
-  // Walls are kept apart from the rosters: a meeting dropped from the screen's list keeps its wall.
-  const walls = new Map<string, Map<string, CallWall>>();
-
-  const wallOf = (slug: string, meetingId: string): CallWall => {
-    const meetings = walls.get(slug) ?? new Map<string, CallWall>();
-    walls.set(slug, meetings);
-    const found = meetings.get(meetingId) ?? createCallWall();
-    meetings.set(meetingId, found);
-    return found;
-  };
 
   const meetingOf = (slug: string, meetingId: string): ScreenMeeting => {
     const meetings = kept.get(slug) ?? new Map<string, ScreenMeeting>();
@@ -145,10 +132,7 @@ export function createScreenRoom(
       return {
         meeting: (meetingId) => kept.get(slug)?.get(meetingId),
         listening: (meetingId) => gate.listening(slug, meetingId),
-        wall: (meetingId) => wallOf(slug, meetingId),
         ownNote(meetingId, change) {
-          // Register first: a note that is published is always one the wall already knows.
-          if (change.text !== '') wallOf(slug, meetingId).register(change.text);
           bus.publishScreen({
             scopeId: slug,
             meetingId,
@@ -166,7 +150,6 @@ export function createScreenRoom(
       for (const stop of stops.values()) stop();
       stops.clear();
       kept.clear();
-      walls.clear();
     },
   };
 }

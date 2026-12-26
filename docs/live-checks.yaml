@@ -52,8 +52,8 @@ checks:
       During a real meeting with two call screens open, a note typed on one shows on the other within a second of
       Enter, pin, edit and delete follow, the call record shows the notes after the call, and an outside input
       (knowledge, ask-about, transcript) carrying a note's words that nobody said is refused by the wall in the
-      running outside step. Not proven live: the wall's check is not yet called from a production outside step,
-      and a note added from the CLI is kept but not sent to open screens until their next screen.show.
+      running outside step. Not proven live: a note added from the CLI is kept, but open screens and a running
+      outside step learn of it only at the next screen.show and the next sit-in.
     where: docs/operator-ui.md (Call screen)
     tickets: [PANT-3509]
     status: not_run

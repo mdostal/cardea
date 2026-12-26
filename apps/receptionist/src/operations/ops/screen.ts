@@ -13,9 +13,10 @@
 // - `own_notes` are the operator's own notes on the meeting (s24-own-notes), read from the receptionist's file in
 //   any process. `screen.note.add`, `.edit`, `.delete` and `.pin` change them on the CLI and the API; none is an
 //   MCP tool (src/control/exclusions.ts): an own note is the operator's own word, never an AI client's.
-// - Every note is registered with the call's wall before it is published, so the outside step can never carry
-//   its words into the room (S24.21). A note works whatever the listening gate says. From a process that runs no
-//   meetings (the CLI) the note is kept and open screens show it on their next read, not within the second.
+// - Every note is registered with the wall the meeting's outside step checks against (`screen/notes-wall.ts`), so
+//   that step can never carry its words into the room (S24.21). A note works whatever the listening gate says. From
+//   a process that runs no meetings (the CLI) the note is kept and open screens show it on their next read, not
+//   within the second.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { COMPANION_NOTE_KINDS, SCREEN_HEARING, SCREEN_STOP_CAUSES } from '../../events/types.js';
