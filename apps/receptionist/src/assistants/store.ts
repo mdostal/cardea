@@ -600,3 +600,58 @@ export function writeLineAssistant(
     );
   });
 }
+
+/** What the operator set for one receptionist's name in the UI (PANT-3519). */
+export interface ReceptionistNameRow {
+  slug: string;
+  /** The operator's own name for it, or null for the default. */
+  label: string | null;
+  /** The role template it was set up for, or null when not known. */
+  job: string | null;
+}
+
+/** Every receptionist's stored name and job; empty before the install has a registry. */
+export function readReceptionistNames(home: HomePath): Promise<ReceptionistNameRow[]> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve([]);
+  return withRegistry(home, (store) =>
+    store.all<ReceptionistNameRow>(
+      `select r.slug, n.label, n.job from receptionists r join receptionist_names n on n.receptionist_id = r.id
+        order by r.slug`,
+    ),
+  );
+}
+
+async function writeName(
+  home: HomePath,
+  role: string,
+  column: 'label' | 'job',
+  value: string | null,
+  now: number,
+): Promise<void> {
+  await withRegistry(home, async (store) => {
+    const row = await store.get<{ id: string }>("select id from receptionists where slug = ? and state != 'removing'", [
+      role,
+    ]);
+    if (row === undefined) throw new AssistantsError('unknown_role', `${role} is not a receptionist of this install.`);
+    await store.run(
+      `insert into receptionist_names (receptionist_id, ${column}, updated_at) values (?, ?, ?)
+       on conflict (receptionist_id) do update set ${column} = excluded.${column}, updated_at = excluded.updated_at`,
+      [row.id, value, now],
+    );
+  });
+}
+
+/** Sets the operator's own name for a receptionist, or the default again when null. Operator display text only. */
+export function writeReceptionistLabel(
+  home: HomePath,
+  role: string,
+  label: string | null,
+  now = Date.now(),
+): Promise<void> {
+  return writeName(home, role, 'label', label, now);
+}
+
+/** Records the role template a receptionist was set up for, so its default name can say what it does. */
+export function writeReceptionistJob(home: HomePath, role: string, job: string, now = Date.now()): Promise<void> {
+  return writeName(home, role, 'job', job, now);
+}
