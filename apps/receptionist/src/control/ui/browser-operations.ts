@@ -294,8 +294,10 @@ export function browserAsksOnly(op: AnyOperation): boolean {
  * character into the library; giving it to an assistant is `assistants.set`, which asks.
  */
 export function browserRefusal(op: AnyOperation, input: unknown): string | undefined {
-  if (op.name !== 'character.import') return undefined;
   const fields = input !== null && typeof input === 'object' ? Object.keys(input) : [];
+  if (op.name === 'knowledge.list' && fields.some((key) => key !== 'slug'))
+    return 'The browser can only count all entries for a receptionist.';
+  if (op.name !== 'character.import') return undefined;
   if (fields.includes('flayr') && fields.every((field) => field === 'flayr')) return undefined;
   return 'From the browser, a character is imported from Flayr into the library only.';
 }
