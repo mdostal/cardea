@@ -3263,3 +3263,10 @@ h1 + .btn,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Speak into a text box (PANT-3517): the note beside the microphone button takes its own line. */
+.dictation-note {
+  display: block;
+  flex-basis: 100%;
+  margin-top: var(--space-1);
+}
