@@ -1315,6 +1315,7 @@ export interface Operations {
       next: string;
     };
   };
+  'receptionist.rename': {input:{slug:string;name:string};output:{slug:string}};
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
   // are absent from `data` unless null.

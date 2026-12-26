@@ -1,16 +1,17 @@
+import {useMenu} from './useMenu';
 // The frame around every screen. The menu has seven entries (PANT-3419): Home, Talk, Conversations, Calendar,
 // Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
 // More for the rest (PANT-2739). From 900 px: two panes, the menu on the left and the screen on the right.
 // The top bar holds the mark, the receptionist switcher, the install and devices links, "Pop out"
 // and "Sign out"; the call alert banner sits above every screen.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import { untrustedAt } from '../api/operations';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
-import { StatusLine } from '../components/StatusLine';
+import {type Desk, Directory, Switcher} from './Directory';
 import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
@@ -100,11 +101,12 @@ function SectionTabs({ section }: { section: Section | undefined }) {
   );
 }
 
-function Switcher() {
+function useDirectory() {
   const { client, setupPath = START_PATH } = useServices();
   const { slug, select } = useSelection();
-  /** Each with its business name, operator text that arrives in the answer's `untrusted` part. */
-  const [list, setList] = useState<readonly { slug: string; name: string }[] | null>(null);
+  const [revision, bump] = useState(0);
+  const refresh = useCallback(() => bump(n => n + 1), []);
+  const [list, setList] = useState<Desk[] | null>(null);
   /** Where the operator was when the list was read: a list read before the first receptionist was made is old. */
   const [readAt, setReadAt] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -133,8 +135,11 @@ function Switcher() {
         // The setup helper only holds the setup talk (PANT-3461): it is not a receptionist to choose.
         const all = result.data.receptionists.map((one, index) => ({
           slug: one.slug,
-          name: untrustedAt(result.untrusted, `receptionists[${index}].brand`)?.text || one.slug,
+          brand: untrustedAt(result.untrusted, `receptionists[${index}].brand`)?.text ?? '',
+          label: untrustedAt(result.untrusted, `receptionists[${index}].label`)?.text ?? '',
+          name: untrustedAt(result.untrusted, `receptionists[${index}].name`)?.text || one.slug,
         }));
+        setFailed(false);
         setList(all.filter((one) => one.slug !== SETUP_HELPER));
         setReadAt(from);
       },
@@ -143,7 +148,7 @@ function Switcher() {
     return () => {
       live = false;
     };
-  }, [client, reread]);
+  }, [client, reread, revision]);
 
   useEffect(() => {
     const first = list?.[0];
@@ -153,22 +158,7 @@ function Switcher() {
     select(list.find((r) => r.slug === linked)?.slug ?? first.slug);
   }, [list, slug, select]);
 
-  if (failed) return <StatusLine tone="warn">Receptionists unavailable</StatusLine>;
-  if (!list || list.length === 0) return null;
-  // One receptionist: nothing to choose, so its name is enough.
-  if (list.length === 1) return <span className="shell-who">{list[0]?.name}</span>;
-  return (
-    <label>
-      <span className="sr-only">Receptionist </span>
-      <select className="field" value={slug ?? ''} onChange={(event) => select(event.target.value)}>
-        {list.map((r) => (
-          <option key={r.slug} value={r.slug}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  return {list, refresh, failed};
 }
 
 function SignOutButton() {
@@ -210,29 +200,7 @@ function ThemeChoice() {
 
 /** What is used less, one tap away: the live view in its own window, the app, the devices and signing out. */
 function AccountMenu({ onPopOut, onShortcuts }: { onPopOut: (() => void) | null; onShortcuts: (() => void) | null }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  const [location] = useLocation();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a move to another screen closes the menu.
-  useEffect(() => {
-    menu.current?.removeAttribute('open');
-  }, [location]);
-  useEffect(() => {
-    const away = (event: Event) => {
-      const open = menu.current;
-      if (!open?.open) return;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== 'Escape') return;
-        open.removeAttribute('open');
-        open.querySelector('summary')?.focus();
-      } else if (event.target instanceof Node && !open.contains(event.target)) open.removeAttribute('open');
-    };
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', away);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', away);
-    };
-  }, []);
+  const menu = useMenu();
   return (
     <details className="account" ref={menu}>
       <summary>Menu</summary>
@@ -261,6 +229,7 @@ function popOut(base: string) {
 }
 
 export function Shell() {
+  const directory = useDirectory();
   const { base } = useRouter();
   const wide = useMediaQuery(WIDE);
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
@@ -313,7 +282,7 @@ export function Shell() {
   );
 
   return (
-    <div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
+    <Directory.Provider value={directory}><div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
       <header className="shell-top">
         <span className="brand">
           <Mark />
@@ -330,6 +299,6 @@ export function Shell() {
       {main}
       {wide ? null : nav}
       <Shortcuts />
-    </div>
+    </div></Directory.Provider>
   );
 }
