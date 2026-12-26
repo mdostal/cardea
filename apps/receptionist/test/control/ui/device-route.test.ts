@@ -72,11 +72,11 @@ it('gives no code to another device, a proxied request, the operator token or an
   const { token } = await signIn(app, home);
   const url = await listening(app);
   // What reaches Cardea through a tunnel or proxy is another device.
-  expect(await (await add(url, token, { 'x-forwarded-for': '100.64.0.9' })).json()).toEqual({ state: 'elsewhere' });
+  expect(await (await add(url, token, { 'x-forwarded-for': '203.0.113.7' })).json()).toEqual({ state: 'elsewhere' });
   const strict = await listening(uiServer(home, { env: { CARDEA_UI_SIGN_IN: 'code' } }));
   expect(await (await add(strict, token)).json()).toEqual({ state: 'elsewhere' });
 
   expect((await add(url, operatorTokenOf(home))).status).toBe(403);
-  expect((await add(url, token, { origin: 'https://outside.invalid' })).status).toBe(403);
+  expect((await add(url, token, { origin: 'https://elsewhere.example.com' })).status).toBe(403);
   expect((await add(url, token, {}, { receptionists: ['studio'] })).status).toBe(400);
 });

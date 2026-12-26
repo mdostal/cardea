@@ -12,6 +12,7 @@ import { cliServices } from '../../src/cli/services.js';
 import { isInitialised } from '../../src/core/init.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { secretsPath } from '../../src/home/token.js';
+import type { RunningService } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
 import {
   hasDesktop,
@@ -19,6 +20,7 @@ import {
   SETUP_BROWSER_LOG,
   wizardAddress,
 } from '../../src/operations/interactive/setup-browser.js';
+import type { WhereServices } from '../../src/where/services.js';
 import { freePort } from '../support/free-port.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { cardea, cardeaWith, startedServices } from './helpers.js';
@@ -320,5 +322,62 @@ describe('cardea setup browser --open (PANT-3603)', () => {
     expect(hasDesktop({}, 'darwin')).toBe(true);
     expect(hasDesktop({ CARDEA_TEST: '1' }, 'darwin')).toBe(false);
     expect(hasDesktop({ CARDEA_UI_SIGN_IN: 'code' }, 'darwin')).toBe(false);
+  });
+});
+
+describe('cardea setup browser --open runs Cardea in the background (PANT-3604)', () => {
+  const URL_HERE = 'http://127.0.0.1:8752';
+  const run = async (opts: { present?: boolean; comesUp?: boolean; refuses?: boolean; env?: NodeJS.ProcessEnv }) => {
+    const home = freshHome();
+    const did: string[] = [];
+    let up = false;
+    const view = { kind: 'systemd', installed: true, enabled: true, active: true, starts_at_boot: false } as const;
+    const where = {
+      serviceState: async () => (opts.present ? view : null),
+      installService: async () => {
+        did.push('install');
+        if (opts.refuses) throw new Error('no user manager');
+        up = opts.comesUp !== false;
+        return { service: view, lines: [] };
+      },
+      removeService: async () => {
+        did.push('remove');
+        return { removed: true, lines: [] };
+      },
+    } as unknown as WhereServices;
+    await runSetupBrowser(
+      { home, open: true },
+      {
+        env: opts.env ?? { DISPLAY: ':9' },
+        isTerminal: true,
+        services: { listReceptionists: async () => [], where },
+        ownService: async () => (up ? URL_HERE : undefined),
+        startService: async () => {
+          did.push('window');
+          return { operatorUrl: URL_HERE, receptionists: [] } as unknown as RunningService;
+        },
+        openPage: () => did.push('open'),
+        backgroundMs: 0,
+        write: () => undefined,
+      },
+    );
+    return did;
+  };
+
+  it('installs the service on a machine without one, then opens the page', async () => {
+    expect(await run({})).toEqual(['install', 'open']);
+  });
+
+  it('never touches a service that is already there', async () => {
+    expect(await run({ present: true })).toEqual(['window', 'open']);
+  });
+
+  it('takes away what did not come up and runs in the window', async () => {
+    expect(await run({ comesUp: false })).toEqual(['install', 'remove', 'window', 'open']);
+    expect(await run({ refuses: true })).toEqual(['install', 'remove', 'window', 'open']);
+  });
+
+  it('leaves a machine without a desktop as it was', async () => {
+    expect(await run({ env: {} })).toEqual(['window']);
   });
 });

@@ -18,9 +18,12 @@
 //
 // PANT-3603: with `--open`, which `scripts/install` passes, it opens the page in the person's own browser, where it
 // comes up signed in (D133), and shows no code. Without a desktop to open it on (a server, an SSH session) it prints
-// the address and the code as before. Nothing else opens a browser.
+// the address and the code as before. Nothing else opens a browser. There it also runs Cardea in the background, as
+// the user service of `cardea where service install`, so closing the window does not stop it. It only ever adds that
+// service: when this machine already has one, of whatever home, or it does not come up, Cardea runs in the window.
 
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { formatStarted } from '../../cli/output.js';
 import { createPairing, formatCode, PAIRING_TTL_MS } from '../../control/ui/pairing.js';
 import { type PrepareResult, prepareInstance } from '../../core/init.js';
@@ -39,11 +42,14 @@ export const SETUP_BROWSER_LOG = 'setup-browser.log';
 /** How long the running service has to answer before it is taken for not being this home's. */
 const OWN_SERVICE_MS = 5000;
 
+/** How long a new background service has to answer before Cardea runs in the window instead. */
+const BACKGROUND_MS = 60_000;
+
 export interface SetupBrowserIo {
   env: NodeJS.ProcessEnv;
   /** True when stdout and stdin are a terminal. */
   isTerminal: boolean;
-  services: Pick<OperationServices, 'listReceptionists'>;
+  services: Pick<OperationServices, 'listReceptionists' | 'where'>;
   /** Starts the service on the home and leaves it running (`CliRuntime.startService`). */
   startService?(home: HomePath, opts?: ServiceStartOptions): Promise<RunningService>;
   /** Prepares the home; tests leave it out. */
@@ -52,6 +58,8 @@ export interface SetupBrowserIo {
   ownService?(home: HomePath): Promise<string | undefined>;
   /** Opens the page in the person's browser; used with `--open` only. */
   openPage?(url: string): void;
+  /** How long the background service has to answer; tests shorten it. */
+  backgroundMs?: number;
   write(text: string): void;
 }
 
@@ -89,6 +97,33 @@ export async function ownRunningService(home: HomePath): Promise<string | undefi
 export function hasDesktop(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): boolean {
   if (env.CARDEA_TEST || env.CARDEA_UI_SIGN_IN === 'code' || env.SSH_CONNECTION || env.SSH_TTY) return false;
   return platform === 'darwin' || Boolean(env.DISPLAY || env.WAYLAND_DISPLAY);
+}
+
+/**
+ * Runs `home` as this machine's background service and returns its address once it answers. Undefined, with nothing
+ * left behind, when there is a service already, the machine has none to offer, or it did not come up.
+ */
+async function runInBackground(home: HomePath, io: SetupBrowserIo): Promise<string | undefined> {
+  const where = io.services.where;
+  if (where === undefined) return undefined;
+  try {
+    if ((await where.serviceState(home)) !== null) return undefined;
+  } catch {
+    return undefined;
+  }
+  try {
+    await where.installService(home, 'systemd');
+    const until = Date.now() + (io.backgroundMs ?? BACKGROUND_MS);
+    do {
+      const url = await (io.ownService ?? ownRunningService)(home);
+      if (url !== undefined) return url;
+      await sleep(500);
+    } while (Date.now() < until);
+  } catch {
+    // Falls through to taking away what was made here; there was no service before.
+  }
+  await where.removeService(home).catch(() => undefined);
+  return undefined;
 }
 
 /** Opens the start page when asked to and it can; otherwise prints its address and a one-time code. */
@@ -142,6 +177,17 @@ export async function runSetupBrowser(opts: { home?: string; open?: boolean }, i
   if (io.startService === undefined) throw new Error('This program cannot start the service.');
   const prepared = await (io.prepare ?? prepareInstance)(home);
   if (!prepared.ok) throw new Error(prepared.reason);
+
+  if (opts.open === true && hasDesktop(io.env)) {
+    const url = await runInBackground(home, io);
+    if (url !== undefined) {
+      const stays =
+        'Cardea runs in the background and starts again when you log in. You can close this window.\n' +
+        'To stop it for good: cardea where service remove\n';
+      await showPage(home, url, opts, io, stays);
+      return;
+    }
+  }
 
   const logFile = join(home, SETUP_BROWSER_LOG);
   const service = await io.startService(home, { logFile });
