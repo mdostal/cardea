@@ -12,6 +12,8 @@ import { StatusLine } from '../components/StatusLine';
 import { refusal } from '../meetings/text';
 
 const READY: readonly { reply: CompanionReadyReply; label: string }[] = [
+  { reply: 'read', label: 'Mark latest note read' },
+  { reply: 'decline', label: 'Decline pending line' },
   { reply: 'more', label: 'More' },
   { reply: 'less', label: 'Less' },
   { reply: 'useful', label: 'Useful' },
@@ -19,6 +21,8 @@ const READY: readonly { reply: CompanionReadyReply; label: string }[] = [
 ];
 
 const DONE: Record<string, string> = {
+  read: 'Latest note marked as read.',
+  decline: 'Room line declined.',
   more: 'More notes, within the set range.',
   less: 'Fewer notes, within the set range.',
   useful: 'Counted as useful.',
@@ -57,6 +61,13 @@ export function CompanionReplies({ slug, meetingId, events }: CompanionRepliesPr
   );
   const quiet = replies.some((e) => e.data.reply === 'stay_quiet' && e.data.result === 'applied');
   const last = replies.at(-1);
+  const latest = (type: string) => events.filter((e) => e.meetingId === meetingId && e.type === type).at(-1);
+  const note = latest('companion.note');
+  const unread =
+    note &&
+    !replies.some((e) => e.data.reply === 'read' && e.data.result === 'applied' && e.data.noteId === note.data.noteId);
+  const pending = latest('companion.room_line')?.data.state === 'pending';
+  const available = READY.filter(({ reply }) => (reply !== 'read' || unread) && (reply !== 'decline' || pending));
 
   const send = async (call: () => Promise<unknown>) => {
     if (busy) return false;
@@ -108,7 +119,7 @@ export function CompanionReplies({ slug, meetingId, events }: CompanionRepliesPr
         <Button variant="danger" aria-disabled={busy} onClick={() => ready('stay_quiet')}>
           Stay quiet
         </Button>
-        {READY.map(({ reply, label }) => (
+        {available.map(({ reply, label }) => (
           <Button key={reply} variant="secondary" aria-disabled={busy} onClick={() => ready(reply)}>
             {label}
           </Button>

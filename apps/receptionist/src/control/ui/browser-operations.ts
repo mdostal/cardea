@@ -142,6 +142,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.companion.slack.status': 'run',
   // The call screen (s24-screen-shell): one read of a meeting's overview and private notes.
   'screen.show': 'run',
+  // Hiding or pinning one of Cardea's quick points there (s24-points); the text never changes.
+  'screen.point.hide': 'run',
+  'screen.point.pin': 'run',
   // The operator's own notes under Quick notes (s24-own-notes): add with Enter, edit, delete and pin.
   'screen.note.add': 'run',
   'screen.note.edit': 'run',

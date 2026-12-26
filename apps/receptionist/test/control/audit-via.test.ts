@@ -994,6 +994,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', line: 'One moment, please.' },
     output: { id: 'meeting-1', reply: 'say', quiet: false, message: 'Said in the room.' },
   },
+  'screen.point.hide': {
+    input: { slug: 'studio', id: 'meeting-1', point: 'p1' },
+    output: { point: 'p1', hidden: true, pinned: false },
+  },
+  'screen.point.pin': {
+    input: { slug: 'studio', id: 'meeting-1', point: 'p1', undo: true },
+    output: { point: 'p1', hidden: false, pinned: false },
+  },
   'meetings.companion.room_line.approve': {
     input: { slug: 'studio', id: 'meeting-1', line_id: 'r1' },
     output: { id: 'meeting-1', line_id: 'r1' },

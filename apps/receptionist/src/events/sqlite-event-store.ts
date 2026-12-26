@@ -109,7 +109,7 @@ export function createSqliteEventStore(store: Store): EventStore {
     async list(callId, afterSeq, limit) {
       const rows = await store.all<EventRow>(
         `select seq, at, type, data_json, untrusted_json from call_events
-           where call_id = ? and seq > ? order by seq limit ?`,
+           where call_id = ? and seq > 0 and seq > ? order by seq limit ?`,
         [callId, afterSeq, limit],
       );
       return rows.map((row) => {

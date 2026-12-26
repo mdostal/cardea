@@ -283,6 +283,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // The push service reads the `push` switches only, to skip a kind that is off (s12-push).
       join('push', 'service.ts'),
       READER,
+      // The call screen's spend reads only the limits of `screen.spend_cents` (s24-points, PANT-3510).
+      join('screen', 'spend.ts'),
       // Improve for others reads the `improve` keys and the loop's versions only, to find candidates (PANT-3497).
       join('share', 'candidate-source.ts'),
       // And its budget and the screening questions, to restate them as lessons (PANT-3498).

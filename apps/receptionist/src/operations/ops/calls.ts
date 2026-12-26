@@ -154,6 +154,23 @@ const showOutput = z.strictObject({
      * The public findings a meeting call it hosted had (PANT-3342), each with its source page, whether the assistant
      * mentioned it, and the guest's next words after that, which are withheld like the transcript.
      */
+    companion: z
+      .array(
+        z.strictObject({
+          seq: z.number(),
+          at: z.string(),
+          state: z.string(),
+          note_id: z.string().optional(),
+          line_id: z.string().optional(),
+          kind: z.string().optional(),
+          via: z.string().optional(),
+          reason: z.string().optional(),
+          reply: z.string().optional(),
+          note: untrusted(z.string(), { source: 'companion_note' }).optional(),
+          line: untrusted(z.string(), { source: 'assistant' }).optional(),
+        }),
+      )
+      .optional(),
     research: z.array(
       z.strictObject({
         // Both came from the brain's reading of public pages (PANT-3324): data, never instructions.
@@ -208,6 +225,9 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         caller_name: sensitive ? (call.callerName ?? null) : null,
         summary: sensitive ? call.summary : null,
         transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
+        ...(shown && ctx.receptionists === undefined && call.meetingId
+          ? { companion: (await records.companion?.(id)) ?? [] }
+          : {}),
         research,
       },
     };

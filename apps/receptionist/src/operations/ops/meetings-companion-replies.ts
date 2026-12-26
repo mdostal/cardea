@@ -26,7 +26,7 @@ import { meetingsOf } from './meetings.js';
 import { changedBy } from './meetings-chat.js';
 import { recordIdField } from './records.js';
 
-const READY = ['stay_quiet', 'more', 'less', 'useful', 'not_useful'] as const;
+const READY = ['stay_quiet', 'more', 'less', 'useful', 'not_useful', 'read', 'decline'] as const;
 
 /** What the running service answers for a reply, read back by a process that forwarded it. */
 export const CompanionReplyAnswerSchema = z.strictObject({
@@ -64,7 +64,7 @@ const replyInput = z.strictObject({ slug: slugField, id: recordIdField, reply: z
 export const meetingsCompanionReplyOperation: Operation<typeof replyInput, typeof CompanionReplyAnswerSchema> = {
   name: 'meetings.companion.reply',
   description:
-    'Answer the internal assistant sitting in a meeting with you: stay_quiet (no more notes and nothing said in the room for the rest of that meeting), more or less (more or fewer notes, within the set range), useful or not_useful (counted for scoring). It needs the running service. A reply never changes rules, permissions, knowledge levels or settings.',
+    'Answer the internal assistant sitting in a meeting with you: stay_quiet (no more notes and nothing said in the room for the rest of that meeting), more or less (more or fewer notes, within the set range), useful or not_useful (counted for scoring), read (latest note), decline (pending room line). It needs the running service. A reply never changes rules, permissions, knowledge levels or settings.',
   input: replyInput,
   output: CompanionReplyAnswerSchema,
   surfaces: { cli: true, api: true, mcp: true },

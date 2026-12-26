@@ -16,7 +16,9 @@ import type {
 } from '../contracts/index.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
+import type { CompanionEvent } from '../events/types.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
+import { readCompanion, writeCompanion } from '../meetings/companion/record.js';
 import { findingUses } from '../meetings/findings.js';
 import { createScreenNoteStore } from '../screen/notes.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
@@ -61,7 +63,12 @@ export interface CallFacts {
    * The meeting the conversation was held in, why the receptionist left it, and the public findings read for it
    * (PANT-3342), if any.
    */
-  meeting?: { id: string; leaveReason: LeaveReason; research?: readonly PublicClaim[] };
+  meeting?: {
+    id: string;
+    leaveReason: LeaveReason;
+    companion?: readonly CompanionEvent[];
+    research?: readonly PublicClaim[];
+  };
   /**
    * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
    * pick is closed when the call is recorded, so that person's next call is a new one.
@@ -207,6 +214,7 @@ export async function recordCall(
         facts.meeting.leaveReason,
         call.callId,
       ]);
+      if (facts.recordingState !== 'off') await writeCompanion(tx, call.callId, facts.meeting.companion ?? []);
       // Migration 0057: each finding the call had and the turn that mentioned it (PANT-3342).
       for (const [idx, use] of findingUses(facts.meeting.research ?? [], turns).entries()) {
         await tx.run('insert into call_research (call_id, idx, claim, source, said_at) values (?, ?, ?, ?, ?)', [
@@ -511,6 +519,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         })),
       };
     },
+    companion: (id) => readCompanion(store, id),
     async research(id) {
       const rows = await store.all<{ claim: string; source: string; said_at: number | null }>(
         'select claim, source, said_at from call_research where call_id = ? order by idx',

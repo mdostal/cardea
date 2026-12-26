@@ -32,7 +32,7 @@ export interface RoomLineLimits {
   pauseMs: number;
 }
 
-export type RoomLineDrop = 'limit' | 'gap' | 'repeat' | 'expired' | 'stale' | 'quiet' | 'not_delivered';
+export type RoomLineDrop = 'limit' | 'gap' | 'repeat' | 'expired' | 'declined' | 'stale' | 'quiet' | 'not_delivered';
 
 /** One step of one room line, for the operator's stream and the audit. `text` is the outside step's words. */
 export type RoomLineEvent =
@@ -67,6 +67,7 @@ export interface SpeakUp {
   speaking(othersSpeaking: boolean): void;
   /** The operator's yes to a pending line, from the private destinations. False when there is none by that id. */
   approve(lineId: string): boolean;
+  decline(): boolean;
   /** A line said or posted in the room by other means (the operator's "say: …"): it is never repeated. */
   said(text: string): void;
   /** "Stay quiet": nothing more is said, and what waits is dropped. */
@@ -207,6 +208,13 @@ export function createSpeakUp(deps: SpeakUpDeps): SpeakUp {
       othersSpeaking = now;
       if (now) lastHeard = timers.now();
       else schedule(limits.pauseMs - (timers.now() - lastHeard));
+    },
+    decline() {
+      if (line?.state !== 'pending' || stopped) return false;
+      const held = line;
+      clear(held);
+      drop('declined', held);
+      return true;
     },
     approve(lineId) {
       if (stopped || line === undefined || line.id !== lineId || line.state !== 'pending') return false;

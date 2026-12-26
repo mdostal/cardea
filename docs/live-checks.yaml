@@ -72,6 +72,30 @@ checks:
     date: null
     evidence: null
     claims: [stops the call screen]
+  - id: live-screen-points
+    title: Quick points on the call screen in a real meeting
+    criterion: >-
+      During a real Google Meet call with the assistant sitting in and the call screen open, a quick point naming
+      the line it came from shows within 20 seconds of a pause, the agreed and open list names its lines, and Hide
+      and Pin change the point on a second open screen; the measured times are recorded, Meet's caption delay apart.
+    where: docs/meetings.md (Notes only you see)
+    tickets: [PANT-3510]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [quick points on the call screen]
+  - id: live-screen-cost
+    title: What the call screen's model steps spend in one real hour-long meeting
+    criterion: >-
+      In one real meeting of about an hour with the call screen open, the screen's spend against
+      screen.spend_cents is recorded with the model's real token counts and set against the plan's estimate, and the
+      steps stop with spend_limit when a low limit is reached while the operator's own notes keep working.
+    where: docs/settings.md (screen.spend_cents)
+    tickets: [PANT-3510]
+    status: not_run
+    date: null
+    evidence: null
+    claims: [screen spend limit]
   - id: setup-follow-up-meet
     title: Resume a setup interview on Google Meet
     criterion: A signed-in person chooses one of three free times, receives a Meet invitation and hears the original interview resume with early call feedback at that time.
@@ -621,6 +645,23 @@ checks:
       - speaks up
       - room voice
       - room line
+  - id: companion-call-record
+    tickets: [PANT-3354]
+    where: docs/meetings.md (Private assistant history), apps/receptionist/test/companion/record.test.ts and speak-up.test.ts (stand-ins only)
+    title: The operator sees private notes and room outcomes on the finished call
+    criterion: >-
+      After the s14 Meet proof and companion-speak-up pass, use a consenting test meeting.
+      Acknowledge one note, approve a separately proposed question, then choose stay quiet
+      after a second note. Leave and reopen the call. Check order and delivery against the
+      live view, confirm a receptionist-limited token sees no notes and erase the test contact.
+      Record the tested commit, date and redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - private assistant history
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)

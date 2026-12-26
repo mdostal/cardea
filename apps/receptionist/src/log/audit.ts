@@ -212,6 +212,8 @@ export const MEETING_ACTIONS = [
   'companion_reply_more',
   'companion_reply_less',
   'companion_reply_useful',
+  'companion_reply_read',
+  'companion_reply_decline',
   'companion_reply_not_useful',
   'companion_reply_ask_about',
   'companion_reply_say',

@@ -219,6 +219,8 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 
 ---
 
+128. **D128 — Private history follows the transcript (PROPOSED 2026-12-26, PANT-3354).** This proposal keeps the protected settings from D118, D124, D126 and D127. Sit in only when switched on. Keep room voice off by default and ask before speaking when enabled in ask mode. The outside step writes its own line for an ask. The full note goes only to the verified direct message outside the operator view. Store the two streams in order when the seat leaves, with separate note and room line ids. An explicit read acknowledges the latest note. Declining dismisses the pending line. Only callers with install reach and sensitive access see private history. The operator has yet to decide. Live proof remains open in [live-checks.yaml](../live-checks.yaml).
+
 ## Decision History (D3–D7 as presented at kickoff)
 
 The options below were open until 2026-12-11. All five were locked at the recommendation.

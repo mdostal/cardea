@@ -92,6 +92,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.companion.role_max_notes': 'meetings',
   'meetings.companion.role_gap_seconds': 'meetings',
   'meetings.companion.role_spend_cents': 'meetings',
+  // What the call screen's model steps may spend in one call (s24-points, proposed D125 (4)).
+  'screen.spend_cents': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',

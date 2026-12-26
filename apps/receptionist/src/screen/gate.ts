@@ -43,7 +43,12 @@ const SEAT_OPEN: Partial<Record<MeetingStateEvent['data']['state'], ScreenHearin
   operator_asked: 'hosting',
 };
 /** Meeting states after which the seat is out of the meeting for good. */
-const SEAT_GONE = new Set<MeetingStateEvent['data']['state']>(['left', 'failed', 'cancelled', 'missed']);
+export const SEAT_GONE: ReadonlySet<MeetingStateEvent['data']['state']> = new Set<MeetingStateEvent['data']['state']>([
+  'left',
+  'failed',
+  'cancelled',
+  'missed',
+]);
 
 interface Kept {
   seat?: ScreenHearing;
