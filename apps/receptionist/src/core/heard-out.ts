@@ -31,7 +31,7 @@ export interface HeardOutFilerDeps {
   store: ReceptionistStore;
   slug: Slug;
   /** The conversation kind the person was heard in. */
-  kind: 'call' | 'chat' | 'mail';
+  kind: 'call' | 'chat' | 'mail' | 'meeting';
   now(): string;
   /** Receives failures, never anything that was said. */
   warn(error: unknown, message: string): void;

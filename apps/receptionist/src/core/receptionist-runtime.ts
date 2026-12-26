@@ -359,6 +359,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       readSettings: () => deps.settings.document(store),
     });
     const meeting = deps.path.meeting;
+    // A meeting's stance: taking part as a guest unless it says otherwise.
+    const meetingStance = meeting?.stance ?? 'meeting';
     const audience = deps.path.audience ?? 'guests';
     // An inside role is verified as inside only on a path only the operator talks to (PANT-3339): anywhere else it
     // reads what a guest may hear, as an outside persona does. A role whose audience cannot be read is walled too.
@@ -878,11 +880,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           async loadConfig(ctx) {
             await refreshForbidden();
             const config = await screening(ctx === undefined ? undefined : { contactId: ctx.contact.contactId });
-            // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
-            if (meeting !== undefined) return config;
             const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
             // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
             if (sellers.handling === 'send_through') return config;
+            // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
+            // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
+            if (meeting !== undefined && (sellers.handling !== 'hear_out' || meetingStance === 'meeting')) {
+              return config;
+            }
             return { ...config, sellers };
           },
           async llm() {
@@ -896,6 +901,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return deps.turnModel?.(model) ?? model;
           },
           ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
+          // `meetings.stance` `auto` moves between host and guest while the meeting runs: only a host hears out.
+          // `meetings.stance` `auto` moves between host and guest while the meeting runs: only a host hears out.
+          ...(typeof meetingStance === 'function' ? { sellersActive: () => meetingStance() === 'host' } : {}),
           // A heard-out seller or would-be partner is filed as a draft contact, with a held ask for one page (PANT-3540).
           heardOut: (heard, call) =>
             fileHeardOutCaller(
@@ -904,11 +912,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 store,
                 slug,
                 kind:
-                  deps.path.channelKind !== 'message'
-                    ? 'call'
-                    : deps.path.channelId.startsWith('channel.gmail')
-                      ? 'mail'
-                      : 'chat',
+                  meeting !== undefined
+                    ? 'meeting'
+                    : deps.path.channelKind !== 'message'
+                      ? 'call'
+                      : deps.path.channelId.startsWith('channel.gmail')
+                        ? 'mail'
+                        : 'chat',
                 now,
                 warn,
                 before: async (sessionId) => offering.get(sessionId),
@@ -1121,7 +1131,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             : {
                 policy: meetingScreeningPolicy(
                   (mode) => meeting.openingLine(mode),
-                  meeting.stance ?? 'meeting',
+                  meetingStance,
                   meeting.proposeEnd,
                   meeting.allowed,
                 ),

@@ -215,6 +215,8 @@ export interface ConversationHostDeps {
    * replies already kept.
    */
   sellerState?(): SellerTurnState;
+  /** Whether the seller limits hold right now (a meeting where it is a guest: no); always, by default. */
+  sellersActive?(): boolean;
   /**
    * Files what a heard-out seller or would-be partner left (PANT-3540): a draft contact and a held ask for one
    * page. Called once the conversation is written, only when one was heard out.
@@ -460,7 +462,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
       const llm =
-        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
+        config.sellers === undefined || sellers === undefined
+          ? model
+          : sellerTurn(model, config.sellers, sellers, deps.sellersActive ?? (() => true));
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,

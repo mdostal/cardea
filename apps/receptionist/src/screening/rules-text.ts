@@ -430,7 +430,8 @@ export function fixedRulesText(
     ? []
     : [...REMEMBERED, answering?.mentionFirst === true ? MENTION_FIRST : WAIT_FOR_THE_CALLER];
   const booking = answering?.booking === true;
-  const sellers = answering?.sellers === true && !inMeeting;
+  // A meeting it screens hears a seller or a would-be partner out (PANT-3540); the decline rules stay out of meetings.
+  const sellers = answering?.sellers === true && (!inMeeting || answering.hearOut === true);
   const actions = hasTargets ? WITH_TARGETS : MESSAGE_ONLY;
   return [
     `Rules version: ${version}`,
@@ -518,8 +519,8 @@ const toHosting = (line: string): string =>
 
 /**
  * The fixed rules in a meeting the receptionist hosts (PANT-3281): who it is, the safety lines of a call, what it
- * may share, its manner, booking when that is on, then what it may do: take a message or end its part. Nothing of
- * screening, forwarding, memory or sellers.
+ * may share, its manner, hearing a seller out and booking when those are on, then what it may do: take a message or
+ * end its part. Nothing of screening, forwarding or memory.
  */
 function hostingText(
   version: string,
@@ -540,6 +541,8 @@ function hostingText(
     ...accounts,
     ...hostingMannerText(chattiness),
     ...(fillers ? [FILLERS] : []),
+    // A meeting it hosts hears a seller or a would-be partner out too (PANT-3540).
+    ...(answering?.sellers === true && answering.hearOut === true ? HEAR_OUT : []),
     // No screening question is required here, so a time is offered as soon as somebody wants one.
     ...(booking
       ? [

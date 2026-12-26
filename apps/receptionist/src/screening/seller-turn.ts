@@ -11,6 +11,8 @@
 // screened as usual, a seller or a would-be partner is heard out (at least `HEAR_OUT_KEEP_MIN` replies, no
 // figure outside the standing offer, no time, forward or link) and asked for one page; when it is unclear,
 // the fixed question is asked once. The kind first heard sticks, so a seller cannot talk their way to a forward.
+// `active` says whether the limits hold right now: a meeting it takes part in as a guest screens nobody, so its
+// turns pass through untouched until it hosts again.
 import { ActionSchema, type EarlyCall, type LlmAdapter, type LlmRequest, startsEarly } from '@cardea/conversation';
 import { z } from 'zod';
 import { HEAR_OUT_KEEP_MIN, type HeardKind, type SellersConfig } from '../contracts/index.js';
@@ -54,7 +56,12 @@ const BRINGS_FIELD = z
 const DROPPED_ON_PITCH = new Set(['select', 'forward', 'booking_reschedule', 'send_link']);
 
 /** Wraps the turn model with the seller limits; answers that are not turn decisions pass through. */
-export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: SellerTurnState): LlmAdapter {
+export function sellerTurn(
+  model: LlmAdapter,
+  config: SellersConfig,
+  state: SellerTurnState,
+  active: () => boolean = () => true,
+): LlmAdapter {
   // A guard rephrase asks again in the same turn: a turn's reply is counted once.
   let countedAt = -1;
   // One extended schema per turn schema, so an early call and the turn's own call ask the same thing (PANT-3435).
@@ -62,7 +69,7 @@ export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: Sell
   const hearOut = config.handling === 'hear_out';
   const withPitch = <T>(request: LlmRequest<T>): LlmRequest<T> | undefined => {
     const schema = request.schema;
-    if (!(schema instanceof z.ZodObject) || !schema.shape.say) return undefined;
+    if (!(schema instanceof z.ZodObject) || !schema.shape.say || !active()) return undefined;
     let pitched = extended.get(schema);
     if (pitched === undefined) {
       pitched = hearOut ? schema.extend({ brings: BRINGS_FIELD }) : schema.extend({ pitch: PITCH_FIELD });
