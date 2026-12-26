@@ -263,7 +263,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
 export interface ConnectionWords {
   readonly label: string;
   readonly about: string;
-  /** Shown first; the others are one step further, under "More connections". */
+  /**
+   * Shown first; the others are one step further, under "More connections". What sets Cardea apart (its memory, where
+   * it runs) is never only there (PANT-3534).
+   */
   readonly main?: boolean;
 }
 
@@ -291,13 +294,13 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   voice_runtime: { label: 'Voice line', about: 'Carries a spoken conversation both ways.' },
   translation: { label: 'Translation', about: 'Shows a conversation in your language.' },
   room_sound: { label: 'Background sound', about: 'A quiet room sound behind its voice.' },
-  memory: { label: 'Memory', about: 'What it remembers about people.' },
+  memory: { label: 'Memory', about: 'What it remembers about people.', main: true },
   embeddings: { label: 'Finding related notes', about: 'Helps memory find what is related.' },
   lookup: { label: 'Look-ups', about: 'Reads the homepage of a company named in a meeting, when you ask.' },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
-  host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.' },
+  host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.', main: true },
   secrets: { label: 'Key store', about: 'Where your keys are kept.' },
 });
 

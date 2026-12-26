@@ -1,0 +1,30 @@
+id: s12-what-sets-it-apart
+epic: cardea-s12-app
+title: What sets it apart, up front, and one page to connect your own AI over MCP
+ticket: PANT-3534
+status: done
+proof:
+- apps/operator-ui/test/screens/what-sets-it-apart.test.tsx
+- apps/operator-ui/test/screens/first-steps.test.tsx
+- apps/operator-ui/test/wizard/finished-connect.test.tsx
+- apps/receptionist/test/control/mcp-last-use.test.ts
+- apps/receptionist/test/control/mcp-stdio.test.ts
+- apps/receptionist/test/wizard/review-next-steps.test.ts
+complexity: medium
+methodology: bdd
+depends_on: [s12-home-and-plain-menu]
+description: |
+  WHAT. Say in one glance what is different: it remembers callers, answers from what you checked, sits in your meetings,
+  follows your rules, is run by you, and your own AI can work with it (MCP, API).
+  1. The README opens with "What sets it apart"; the first screen after setup (finished page, setup chat when done) lists the six.
+  2. Home's "What it does for you" shows each of the six with how it stands and one next step. Memory and where it runs are main connections, not only under "More connections".
+  3. "Works with your AI" (`/ai`, under Settings in the main menu) is one page: the read-only lines for Claude Code and Claude Desktop to copy, what an assistant may ask for per scope, that an important change only becomes a request a person approves, and when an assistant last used it. An MCP tool call keeps the time and the scope (`mcp-last-use.json`, at most once a minute, never in a home with no instance); `status.get` reports it as `ai`.
+  4. The order everywhere: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. Teaching has no screen, so its step shows the `cardea knowledge draft` command.
+  WHY. What sets Cardea apart was spread over settings and More connections, and connecting an assistant over MCP was only in the docs.
+  PROCESS (D43, D44). Branch `pant-3534-differentiators-up-front`, one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'A.1: Given setup is finished, Then the six are listed in the same words and order. Test: `what-sets-it-apart.test.tsx`'
+- 'A.2: Given Home, Then each of the six shows its state and one next step. Test: `what-sets-it-apart.test.tsx`'
+- 'A.3: Given the AI page, Then it has the read-only lines to copy, what it may ask for, that a person approves, and when it last connected. Test: `what-sets-it-apart.test.tsx`, `mcp-last-use.test.ts`'
+- 'A.4: Given a home with no instance, Then an MCP call writes nothing. Test: `mcp-stdio.test.ts`'
+- 'A.5: Given Home and the finished page, Then the order is talk, make it yours (optional), teach, calendar, number, switch on. Test: `first-steps.test.tsx`, `finished-connect.test.tsx`'

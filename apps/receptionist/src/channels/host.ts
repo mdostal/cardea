@@ -35,6 +35,7 @@ import type { BookingSession } from '../booking/session.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import {
   type ConversationHost,
   type EndHow,
@@ -107,7 +108,7 @@ export interface ConversationHostDeps {
    * The receptionist's screening config: target ids and labels only. `contact` is who the conversation is with,
    * so a role with several assistants gives the same person the same one (PANT-3359).
    */
-  loadConfig(ctx?: { contact: ContactRef }): Promise<ScreeningConfig>;
+  loadConfig(ctx?: { contact: ContactRef; trying?: TriedAssistant }): Promise<ScreeningConfig>;
   llm(): Promise<LlmAdapter>;
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
@@ -257,6 +258,8 @@ export interface HostedConversationHost extends ConversationHost {
     inbound?: InboundRoute;
     /** Holds a setup interview of this name in place of a call (S16-09). */
     intake?: string;
+    /** Answers as this unsaved assistant (PANT-3532). */
+    trying?: TriedAssistant;
     /** The signed-in operator tries it out on the Talk page: it answers although answering callers is still off. */
     practice?: boolean;
   }): Promise<HostedConversation>;
@@ -338,10 +341,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       inbound,
       intake,
       practice = false,
+      trying,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode });
-      const config = await deps.loadConfig({ contact });
+      const config = await deps.loadConfig({ contact, ...(trying === undefined ? {} : { trying }) });
       const sessionId = deps.newId();
       const elevation =
         deps.realtime === undefined
@@ -712,6 +716,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let firstSpeaker: string | undefined;
       return Object.freeze({
         sessionId: live.sessionId,
+        ...(config.assistantPick && { answeringAssistant: config.assistantPick.assistant }),
         ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,

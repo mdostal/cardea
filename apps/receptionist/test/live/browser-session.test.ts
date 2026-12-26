@@ -177,7 +177,6 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
     const inputs: Record<string, object> = {
-      'character.list': {},
       'receptionist.restore': { from: '/nonexistent' },
       'adapters.list': {},
       'adapters.show': { adapter: 'secrets.local' },
@@ -185,7 +184,6 @@ describe('a browser signed in with a pairing code', () => {
       'scenario.apply': { scenario: 'brand: Example\nreceptionists: [{slug: front, levels: [public]}]' },
       'setup.apply': { slug: SLUG, answers: {} },
       'settings.adapter': { slug: SLUG, capability: 'memory', adapter: 'none' },
-      'status.get': {},
       'doctor.run': {},
       'setup.chrome': {},
       'token.rotate': { confirm: 'rotate the operator token' },
@@ -212,6 +210,8 @@ describe('a browser signed in with a pairing code', () => {
       'update.migrate': {},
       'update.auto': {},
     };
+    // The call card reads the signed-in receptionist's knowledge to show an empty-state hint.
+    expect((await browser.call('knowledge.list', { slug: SLUG })).status).toBe(200);
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
       'a2a.peers.add',
@@ -239,8 +239,8 @@ describe('a browser signed in with a pairing code', () => {
       'channels.connect',
       'channels.disconnect',
       'channels.list',
-      'character.list',
       'character.remove',
+      'character.starters',
       'character.validate',
       'contacts.add',
       'contacts.find',
@@ -280,7 +280,6 @@ describe('a browser signed in with a pairing code', () => {
       'handover.out',
       'handover.show',
       'host.inspect',
-      'host.quote',
       'host.release',
       'host.rent',
       // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
@@ -291,13 +290,11 @@ describe('a browser signed in with a pairing code', () => {
       'intake.rehearse',
       'intake.remove',
       'intake.ways',
-      'knowledge.add',
       'knowledge.approve',
       'knowledge.draft',
       'knowledge.drafts',
       'knowledge.import',
       'knowledge.public',
-      'knowledge.remove',
       'knowledge.search',
       'knowledge.show',
       'knowledge.update',
@@ -328,6 +325,7 @@ describe('a browser signed in with a pairing code', () => {
       'memory.cards.build',
       'memory.export',
       'memory.move',
+      'numbers.assign',
       'numbers.assistant',
       'numbers.bind',
       'numbers.buy',
@@ -335,6 +333,7 @@ describe('a browser signed in with a pairing code', () => {
       'numbers.existing.list',
       'numbers.existing.retire',
       'numbers.existing.verify',
+      'numbers.release',
       'numbers.search',
       'operator_address.get',
       'operator_address.set',
@@ -346,7 +345,6 @@ describe('a browser signed in with a pairing code', () => {
       'policy.show',
       'quarantine.list',
       'quarantine.show',
-      'receptionist.backup',
       'receptionist.release',
       'receptionist.remove',
       'receptionist.restore',
@@ -362,7 +360,6 @@ describe('a browser signed in with a pairing code', () => {
       'setup.apply',
       'setup.chrome',
       'setup.overview',
-      'status.get',
       'storage.backup',
       'storage.backups',
       'storage.connect',
@@ -370,9 +367,7 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate',
       'trust.promote',
       'tunnel.status',
-      'update.apply',
       'update.auto',
-      'update.check',
       'update.migrate',
       'update.mode',
       'update.quiet',
@@ -380,12 +375,8 @@ describe('a browser signed in with a pairing code', () => {
       'update.window',
       'usage.list',
       'value.rating.get',
-      'where.model.check',
-      'where.move',
       'where.receive',
-      'where.service.install',
       'where.service.remove',
-      'where.show',
       'wizard.stack',
     ]);
     // The exclusion list now fills a 120-request token bucket. Use two equally scoped sessions.

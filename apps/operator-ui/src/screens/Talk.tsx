@@ -17,11 +17,11 @@
 // "Call Emily"; when voice cannot run it says what is missing and leads to it, and typing is a small link
 // beside it. Text never stands in for voice without a word. While a voice conversation runs, one line says
 // who is speaking.
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { createEventStore, useEvents } from '../api/events';
-import type { TalkOutcome, VoiceMissing } from '../api/operations';
+import type { TalkOutcome, TriedAssistant, VoiceMissing } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
@@ -30,7 +30,7 @@ import { StatusLine } from '../components/StatusLine';
 import { CharacterPanel } from '../live/CharacterPanel';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { reduceEvents, selectSession } from '../live/reduce';
-import { targetLabel, words } from '../live/text';
+import { targetLabel } from '../live/text';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { useAssistantName } from '../talk/assistant-name';
 import { KnowsNothing } from '../talk/knows';
@@ -68,6 +68,8 @@ export function voiceFixLabel(missing: VoiceMissing, name?: string): string {
       return `Finish the setup${to}`;
     case 'speech_key':
       return `Paste the speech key${to}`;
+    case 'this_voice':
+      return 'Not in this voice yet';
     default:
       return `Restart Cardea${to}`;
   }
@@ -96,7 +98,7 @@ export function speakerLine(state: string | undefined, name: string): string {
 
 /** What a voice conversation that stopped says, when it stopped for a reason. */
 export const VOICE_STOPPED: Partial<Record<VoiceNotice['t'] | 'microphone' | 'connection', string>> = {
-  ended: 'Voice conversation ended.',
+  ended: 'You ended the conversation.',
   refused: 'This sign-in cannot talk by voice: it needs to be a signed-in browser with the write scope. Sign in again.',
   busy: 'This sign-in is already talking by voice in another tab. End that one first.',
   unavailable: 'Voice is not running right now. Restart Cardea on the machine that runs it, then try again.',
@@ -104,7 +106,19 @@ export const VOICE_STOPPED: Partial<Record<VoiceNotice['t'] | 'microphone' | 'co
   connection: 'The voice connection broke. Try again.',
 };
 
-/** The outcome as one line: "would forward to <label> (simulated)" or "message taken". */
+function ending(kind: string, why?: string): string {
+  if (why === 'caller_hung_up' || why === 'operator_ended' || why === 'caller_request')
+    return 'You ended the conversation.';
+  if (why === 'no_fit') return 'The receptionist ended the conversation because the request was outside its scope.';
+  if (why === 'limit_silence') return 'The receptionist ended the conversation after a long silence.';
+  if (why?.startsWith('limit_')) return 'Cardea ended the conversation because it reached a call limit.';
+  if (why === 'loop_detected') return 'The receptionist ended the conversation because it was repeating itself.';
+  if (kind === 'forwarded') return 'The receptionist ended the test to simulate transferring the call.';
+  if (kind === 'message_taken') return 'The receptionist ended the conversation after taking a message.';
+  if (why === 'completed') return 'The receptionist ended the conversation because the request was complete.';
+  return 'The receptionist ended the conversation. No further reason was reported.';
+}
+
 export function talkOutcomeLine(outcome: TalkOutcome): string {
   switch (outcome.kind) {
     case 'forwarded': {
@@ -112,9 +126,9 @@ export function talkOutcomeLine(outcome: TalkOutcome): string {
       return outcome.mode === 'simulated' ? `Would forward to ${target} (simulated).` : `Forwarded to ${target}.`;
     }
     case 'message_taken':
-      return 'Message taken.';
+      return `Message taken. ${ending(outcome.kind, outcome.why)}`;
     default:
-      return outcome.why ? `Ended (${words(outcome.why)}).` : 'Ended.';
+      return ending(outcome.kind, outcome.why);
   }
 }
 
@@ -145,6 +159,7 @@ function VoiceButton({
   voice,
   name,
   busy,
+  again,
   onCall,
   onKey,
   onCheck,
@@ -152,11 +167,13 @@ function VoiceButton({
   voice: VoiceState;
   name?: string | undefined;
   busy: boolean;
+  /** A voice conversation just ended on this page, so the button offers the same mode again. */
+  again: boolean;
   onCall(): void;
   onKey(): void;
   onCheck(): void;
 }) {
-  const call = name ? `Call ${name}` : TALK_BY_VOICE;
+  const call = again ? 'Talk again' : name ? `Call ${name}` : TALK_BY_VOICE;
   if (voice.kind === 'ready') {
     return (
       <Button className="btn-call" disabled={busy || !microphoneAllowedHere()} onClick={onCall}>
@@ -199,8 +216,10 @@ function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceM
   return (
     <div className="talk-voice-setup" data-missing={missing}>
       <p className="small">{VOICE_MISSING_LINE[missing]}</p>
-      {missing === 'voice_runtime' || missing === 'speech_server' || missing === 'receptionist' ? null : missing ===
-        'speech_key' ? (
+      {missing === 'voice_runtime' ||
+      missing === 'speech_server' ||
+      missing === 'receptionist' ||
+      missing === 'this_voice' ? null : missing === 'speech_key' ? (
         <AdapterKeyForm
           receptionist={slug}
           adapter={VOICE_ADAPTER}
@@ -233,12 +252,17 @@ export interface TalkWithProps {
   name?: string;
   /** Drawn inside a card of its own: no page title and no list of things to try. */
   embedded?: boolean;
+  /** Answers as this assistant, which is not saved (PANT-3532): the voice and the manner of the Customize page. */
+  trying?: TriedAssistant;
+  /** Drawn in place of the receptionist's own character, for one that is not saved. */
+  portrait?: ReactNode;
 }
 
-export function TalkWith({ slug, interview, onEnded, name, embedded = false }: TalkWithProps) {
+export function TalkWith({ slug, interview, onEnded, name, embedded = false, trying, portrait }: TalkWithProps) {
   const { client, openStream, session } = useServices();
-  const [voice, askVoice] = useVoiceState(slug);
+  const [voice, askVoice] = useVoiceState(slug, trying);
   const voiceHandle = useRef<VoiceHandle | null>(null);
+  const endedHere = useRef(false);
   const [stopped, setStopped] = useState<string | null>(null);
   const [store] = useState(createEventStore);
   const events = useEvents(store);
@@ -270,6 +294,11 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
 
   const view = useMemo(() => selectSession(reduceEvents(events), sessionId), [events, sessionId]);
 
+  // The call record groups model ends under completed. Its decision carries the specific reason.
+  const reason = outcome && outcome.kind !== 'forwarded' ? outcome.why : view?.outcome?.why;
+  const endReason =
+    (reason === 'completed' || !reason) && view?.decision?.action === 'end' ? (view.decision.reason ?? reason) : reason;
+
   const finish = (id: string, result: TalkOutcome) => {
     if (interview === undefined) setOutcome(result);
     setPhase({ kind: 'ended', sessionId: id });
@@ -283,11 +312,13 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
     setOutcome(null);
     setStopped(null);
     setPhase({ kind: 'connecting' });
+    endedHere.current = false;
     let current: string | null = null;
     voiceHandle.current = startVoice({
       slug,
       token,
       ...(interview === undefined ? {} : { interview }),
+      ...(trying === undefined ? {} : { trying }),
       onNotice(notice) {
         if (notice.t === 'session') {
           current = notice.id;
@@ -295,7 +326,13 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
           return;
         }
         voiceHandle.current = null;
-        setStopped(VOICE_STOPPED[notice.t === 'failed' ? notice.why : notice.t] ?? null);
+        setStopped(
+          notice.t === 'ended' && !endedHere.current
+            ? notice.reason === 'timeout'
+              ? 'Cardea ended the conversation at the time limit.'
+              : 'remote'
+            : (VOICE_STOPPED[notice.t === 'failed' ? notice.why : notice.t] ?? null),
+        );
         setPhase(current ? { kind: 'ended', sessionId: current } : { kind: 'idle' });
         if (notice.t === 'unavailable') askVoice();
         if (current) onEnded?.();
@@ -306,6 +343,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
   const hearVoice = () => voiceHandle.current?.sound();
 
   function endVoice() {
+    endedHere.current = true;
     voiceHandle.current?.end();
   }
 
@@ -316,7 +354,11 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
     setOutcome(null);
     setStopped(null);
     try {
-      const result = await client.call('talk.start', { slug, ...(interview === undefined ? {} : { interview }) });
+      const result = await client.call('talk.start', {
+        slug,
+        ...(interview === undefined ? {} : { interview }),
+        ...(trying === undefined ? {} : { trying }),
+      });
       if (result.kind === 'done') setPhase({ kind: 'open', sessionId: result.data.session_id });
     } catch (caught) {
       setError(failure(caught));
@@ -379,7 +421,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
           {sessionId ? (
             <div className="live" data-session={sessionId}>
               <div className="conversation-body">
-                {slug && (
+                {portrait ?? (
                   <CharacterPanel
                     key={JSON.stringify([slug, sessionId])}
                     slug={slug}
@@ -396,12 +438,18 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
               </div>
             </div>
           ) : (
-            <div className="talk-rest">
-              <CharacterPanel key={slug} slug={slug} state="idle" />
-            </div>
+            <div className="talk-rest">{portrait ?? <CharacterPanel key={slug} slug={slug} state="idle" />}</div>
           )}
-          {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}
-          {stopped ? <StatusLine tone="info">{stopped}</StatusLine> : null}
+          {outcome ? (
+            <StatusLine tone="info">
+              {talkOutcomeLine(outcome.kind === 'ended' && endReason ? { ...outcome, why: endReason } : outcome)}
+            </StatusLine>
+          ) : null}
+          {stopped ? (
+            <StatusLine tone="info">
+              {stopped === 'remote' ? ending(view?.outcome?.outcome ?? 'ended', endReason) : stopped}
+            </StatusLine>
+          ) : null}
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
           {phase.kind === 'connecting' || phase.kind === 'voice' ? (
             <div className="talk-form talk-voice-live">
@@ -454,12 +502,13 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
                   voice={voice}
                   name={name}
                   busy={busy}
+                  again={phase.kind === 'ended' && stopped !== null}
                   onCall={talkByVoice}
                   onKey={() => keyBox.current?.querySelector('input')?.focus()}
                   onCheck={askVoice}
                 />
                 <Button variant="quiet" className="talk-typing" disabled={busy} onClick={start}>
-                  {TALK_BY_TYPING}
+                  {phase.kind === 'ended' && !stopped ? 'Talk again' : TALK_BY_TYPING}
                 </Button>
               </div>
               {voice.kind === 'ready' && !microphoneAllowedHere() ? (

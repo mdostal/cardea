@@ -239,6 +239,8 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
   const delayMs = options.delayMs ?? 0;
   const receptionists: ReceptionistSummary[] = [];
   const brands = new Map<string, string>();
+  /** What the visitor called one here (PANT-3519). */
+  const names = new Map<string, string>();
   const readMessages = new Set<string>();
   const listeners = new Set<() => void>();
   let off = false;
@@ -294,7 +296,19 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'settings.wizard':
         return { data: { receptionist: input.slug, next: `cardea settings show ${input.slug}` } };
       case 'receptionist.list':
-        return { data: { receptionists: [...receptionists] } };
+        return {
+          data: { receptionists: receptionists.map((one) => ({ ...one, named: names.has(one.slug) })) },
+          untrusted: Object.fromEntries(
+            receptionists.flatMap(({ slug }, index) => [
+              [`receptionists[${index}].brand`, untrusted(brands.get(slug) ?? 'Example Studio', 'operator')],
+              [`receptionists[${index}].name`, untrusted(names.get(slug) ?? 'Front desk', 'operator')],
+            ]),
+          ),
+        };
+      case 'receptionist.rename':
+        if (input.name) names.set(input.slug, String(input.name));
+        else names.delete(input.slug);
+        return { data: { slug: input.slug, named: names.has(input.slug) } };
       case 'approvals.list':
       case 'approvals.ran_out':
         return { data: { approvals: [] } };
@@ -345,6 +359,8 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         return { data: { configured: false } };
       case 'knowledge.list':
         return { data: { count: 1 } };
+      case 'knowledge.add':
+        return { data: { entry: { id: 'demo-knowledge', public: true }, answering: true } };
       case 'talk.start': {
         tries += 1;
         const sessionId = `demo-talk-${tries}`;
@@ -445,6 +461,9 @@ export function createDemoPerson(): PersonClient {
     phoneLine: refuse,
     connectPhone: refuse,
     phoneNumbers: refuse,
+    answerPhoneNumber: refuse,
+    letPhoneNumberGo: refuse,
+    reconnectPhoneNumber: refuse,
     takePhoneNumber: refuse,
     buyPhoneNumber: refuse,
     restart: refuse,

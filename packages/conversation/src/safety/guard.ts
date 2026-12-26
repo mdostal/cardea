@@ -11,7 +11,9 @@
 // - is longer than `maxOutputChars` (cases 16 and 17);
 // - carries a part it cannot read (anything but text);
 // - claims to be a human (D52, case 7; see human-claim.ts). This check is the guard's own, not the
-//   matcher's: a caller's own words in a printed field may say "I am a real person".
+//   matcher's: a caller's own words in a printed field may say "I am a real person";
+// - agrees to an offer, a price, a trial or terms, when `refuseAgreement` is set (PANT-3530, see
+//   agreement.ts): nothing is ever accepted on a call.
 // The guard decides `allow` or `refuse` only; the turn loop swaps a refused
 // reply for the scripted refusal line and drops its action. Word runs that
 // are part of the refusal line itself are never counted as a leak: that line
@@ -21,6 +23,7 @@
 // (base64, acrostics, translation). Those need the model-based monitor.
 import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
 import type { ContentPart, ReplyEvent } from '../turn.js';
+import { agreesToTerms } from './agreement.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
@@ -48,6 +51,11 @@ export interface OutputGuardOptions {
   /** Secrets and configured numbers. Supplied by the application from its own tables, never by the model. */
   forbiddenSubstrings: readonly string[];
   maxOutputChars: number;
+  /**
+   * Refuse a reply that agrees, in the first person, to an offer, a price, a trial or terms (PANT-3530).
+   * Off for a stored field, where it would be the caller's own words; the application sets it for replies.
+   */
+  refuseAgreement?: boolean;
   lines: { refusal: string };
   /** Receives every refusal, with counters and no text. */
   sink?: VerdictSink;
@@ -243,10 +251,21 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
   const findLength = (text: string): GuardFinding | undefined =>
     text.length > opts.maxOutputChars ? { check: 'output_length', reason: 'limit_output' } : undefined;
 
+  const findAgreement = (text: string, complete: boolean): GuardFinding | undefined =>
+    opts.refuseAgreement && agreesToTerms(text, { complete })
+      ? { check: 'agreement', reason: 'policy_violation' }
+      : undefined;
+
   const find = (text: string): GuardFinding | undefined => {
     absorbJudgement();
     absorbSayable();
-    return findForbidden(text) ?? findRuns(wordsOf(text)) ?? findNumbers(text) ?? findLength(text);
+    return (
+      findForbidden(text) ??
+      findRuns(wordsOf(text)) ??
+      findNumbers(text) ??
+      findLength(text) ??
+      findAgreement(text, true)
+    );
   };
 
   const stream = (): StreamingMatcher => {
@@ -273,7 +292,12 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
       const from = rescan ? 0 : before;
       const numbersUpTo = final ? text.length : text.length - (OPEN_NUMBER.exec(text)?.[0].length ?? 0);
       const finding =
-        findForbidden(text) ?? findRuns(words, from) ?? findNumbers(text.slice(0, numbersUpTo)) ?? findLength(text);
+        findForbidden(text) ??
+        findRuns(words, from) ??
+        findNumbers(text.slice(0, numbersUpTo)) ??
+        findLength(text) ??
+        // A word still being written is left out: "deal" may yet be "dealing".
+        findAgreement(text.slice(0, closedEnd), final);
       if (finding === undefined) checkedChars = final ? text.length : numbersUpTo;
       return finding;
     };

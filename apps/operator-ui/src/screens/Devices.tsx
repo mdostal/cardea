@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { UiSessionSummary } from '../api/operations';
 import type { BrowserSession } from '../api/session';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -26,6 +27,7 @@ function day(iso: string): string {
 
 export function Devices() {
   const { client, session } = useServices();
+  const nameOf = useNameOf();
   const [sessions, setSessions] = useState<readonly UiSessionSummary[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const own = (session as Partial<BrowserSession>).id?.() ?? null;
@@ -122,7 +124,7 @@ export function Devices() {
               <p className="small">
                 {s.installed ? 'Installed app' : 'Browser tab'} · {s.push ? 'Notifications on' : 'No notifications'}
               </p>
-              <p className="small">Receptionists: {s.receptionists.join(', ') || 'none'}</p>
+              <p className="small">Receptionists: {s.receptionists.map(nameOf).join(', ') || 'none'}</p>
               {s.id === own ? (
                 <Button variant="secondary" disabled={pushBusy} onClick={() => setPush(!s.push)}>
                   {s.push ? 'Turn push off' : 'Turn push on'}

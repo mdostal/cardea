@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { ApartList } from '../screens/WhatItDoes';
 import { CallCard } from '../talk/CallCard';
 import { KIND_LABELS } from './Plan';
 import type { ChatView } from './view';
@@ -68,6 +69,7 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
           </li>
         ))}
       </ul>
+      {chat.state === 'done' ? <ApartList /> : null}
       {left && !waiting ? (
         <Button disabled={busy} onClick={onFinish}>
           Make what is left

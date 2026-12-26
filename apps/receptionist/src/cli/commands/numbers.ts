@@ -1,4 +1,4 @@
-// `cardea numbers search|buy|bind|assistant`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
+// `cardea numbers list|assign|release|search|buy|bind|assistant`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
 // tunnel operations (s1-wizard-e2e); no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
@@ -17,19 +17,43 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from '../../operations/ops/numbers.js';
+import { assignLine, listLines, releaseLine } from '../../operations/ops/phone-lines.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const country = { flags: '--country <code>', field: 'country', description: 'two-letter country code (default US)' };
 
 export function registerCommands(program: Command): void {
-  const numbers = program.command(NUMBERS_COMMAND).description("Search, buy and bind a receptionist's phone number.");
+  const numbers = program
+    .command(NUMBERS_COMMAND)
+    .description('The phone numbers: list, search, buy, say who answers, move, let go.');
+  const line = { name: 'number', field: 'number', description: 'the number, in international form' };
+  registerOperationCommand(numbers, listLines, { name: 'list' });
+  registerOperationCommand(numbers, releaseLine, { name: 'release', arguments: [line] });
+  registerOperationCommand(numbers, assignLine, {
+    name: 'assign',
+    arguments: [line, { name: 'receptionist', field: 'receptionist', description: 'the receptionist that answers it' }],
+    options: [
+      { flags: '--assistant <assistant>', field: 'assistant', description: 'who answers by default' },
+      {
+        flags: '--other <assistant>',
+        field: 'others',
+        description: 'another that takes turns with it (repeat for more)',
+        parse: (value: string, previous: unknown) => [...(Array.isArray(previous) ? previous : []), value],
+      },
+      { flags: '--label <text>', field: 'label', description: 'a short name for your own list' },
+    ],
+  });
   registerOperationCommand(numbers, numbersSearchOperation, {
     name: 'search',
     arguments: [slugArg],
     options: [
-      country,
+      { ...country, description: 'two-letter country code (default: near the company, else US)' },
       { flags: '--area-code <digits>', field: 'area_code', description: 'only numbers in this area code' },
-      { flags: '--contains <pattern>', field: 'contains', description: 'only numbers containing these digits' },
+      { flags: '--town <name>', field: 'town', description: 'only numbers of this town' },
+      { flags: '--state <state>', field: 'region', description: 'only numbers of this state or province, such as IL' },
+      { flags: '--contains <digits>', field: 'contains', description: 'only numbers with these digits, or a word' },
+      { flags: '--toll-free', field: 'toll_free', description: 'only toll free numbers' },
+      { flags: '--more <value>', field: 'more', description: 'the next ones: the value "more" of the answer before' },
     ],
   });
   registerOperationCommand(numbers, numbersBuyOperation, {

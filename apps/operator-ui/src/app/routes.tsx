@@ -1,6 +1,6 @@
-// The screens, one line each, and the seven menu entries they sit under (PANT-3419). A screen story replaces its
+// The screens, one line each, and the eight menu entries they sit under (PANT-3419). A screen story replaces its
 // placeholder by changing its own line only. Every screen keeps its own address, so old links still work; the menu
-// shows the seven entries, and an entry with several screens shows them as tabs above the screen.
+// shows the eight entries, and an entry with several screens shows them as tabs above the screen.
 import type { ComponentType, ReactNode } from 'react';
 import { MeetingsBadge } from '../meetings/held';
 import { Approvals } from '../screens/Approvals';
@@ -13,15 +13,18 @@ import { ContactsOutbox } from '../screens/ContactsOutbox';
 import { HomeScreen } from '../screens/Home';
 import { Inbox } from '../screens/Inbox';
 import { Interviews } from '../screens/Interviews';
+import { Knowledge } from '../screens/Knowledge';
 import { Levels } from '../screens/Levels';
 import { LinkedIn } from '../screens/LinkedIn';
 import { LivePanel } from '../screens/LivePanel';
 import { Meetings } from '../screens/Meetings';
 import { Messages } from '../screens/Messages';
+import { PhoneNumbersScreen } from '../screens/PhoneNumbers';
 import { Roles } from '../screens/Roles';
 import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
 import { WaitingReplies } from '../screens/WaitingReplies';
+import { AI_PATH, WithYourAi } from '../screens/WithYourAi';
 import { ApprovalsBadge } from './approvals';
 
 export interface ScreenRoute {
@@ -100,19 +103,32 @@ export const sections: readonly Section[] = [
     ],
   },
   {
+    path: '/knowledge',
+    label: 'Knowledge',
+    screens: [{ path: '/knowledge', label: 'Knowledge', screen: <Knowledge /> }],
+  },
+  {
     path: '/roles',
     label: 'Assistants',
     screens: [
-      { path: '/roles', label: 'Assistants', screen: <Roles /> },
+      { path: '/roles', pattern: '/roles/:assistant?/:part?', label: 'Assistants', screen: <Roles /> },
       { path: '/characters', pattern: '/characters/:id?', label: 'Characters', screen: <Characters /> },
       { path: '/assistants', label: 'Compare assistants', screen: <AssistantsCompare /> },
       { path: '/interviews', label: 'Interviews', screen: <Interviews /> },
     ],
   },
   {
+    path: '/numbers',
+    label: 'Phone numbers',
+    screens: [{ path: '/numbers', label: 'Phone numbers', screen: <PhoneNumbersScreen /> }],
+  },
+  {
     path: '/settings',
     label: 'Settings',
-    screens: [{ path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> }],
+    screens: [
+      { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
+      { path: AI_PATH, label: 'Works with your AI', screen: <WithYourAi /> },
+    ],
   },
 ];
 

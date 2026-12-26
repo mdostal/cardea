@@ -49,6 +49,8 @@ export function ttsAdapterIdForProvider(provider: string | undefined): string | 
   const normalized = provider.trim().toLowerCase();
   if (normalized === 'google' || normalized === 'gemini' || normalized === TTS_GOOGLE_ID) return TTS_GOOGLE_ID;
   if (normalized === 'openai' || normalized === TTS_OPENAI_ID) return TTS_OPENAI_ID;
+  // Any other speech adapter is named by its own id (PANT-3532); the registry says whether this build has it.
+  if (/^tts\.[a-z0-9][a-z0-9-]{0,40}$/.test(normalized)) return normalized;
   return undefined;
 }
 

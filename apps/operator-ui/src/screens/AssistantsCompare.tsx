@@ -4,6 +4,7 @@
 // "Only calls from the mix" measures every assistant on callers drawn the same way.
 import { useCallback, useEffect, useState } from 'react';
 import type { AssistantComparison, RoleComparison } from '../api/operations';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -34,9 +35,10 @@ function Row({ row }: { row: AssistantComparison }) {
 }
 
 function RoleTable({ role, minCalls }: { role: RoleComparison; minCalls: number }) {
+  const nameOf = useNameOf();
   return (
-    <section className="card stack" aria-label={`Assistants of ${role.role}`}>
-      <h2>{role.role}</h2>
+    <section className="card stack" aria-label={`Assistants of ${nameOf(role.role)}`}>
+      <h2>{nameOf(role.role)}</h2>
       <p>{role.verdict}</p>
       {role.assistants.length === 0 ? (
         <p className="muted small">No calls yet.</p>

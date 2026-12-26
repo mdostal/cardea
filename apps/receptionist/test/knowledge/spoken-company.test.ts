@@ -104,14 +104,14 @@ describe('company knowledge requested through the operator API', () => {
     expect(await answering(home)).toBe(true);
   });
 
-  it('is refused in plain words for a receptionist that cannot answer, and nothing is stored', async () => {
+  it('one approval also makes a receptionist that only took messages one that can answer (PANT-3520)', async () => {
     const { home, post, request, listed } = await approvalFixture();
     const asked = await request();
-    const id = asked.json().data.pending_approval.id as string;
-    const approved = await post('ui/approval', { id, decision: 'approve' });
-    expect(approved.statusCode).toBe(400);
-    expect(approved.json().error.message).toMatch(/cannot answer questions from knowledge; change the type first/);
+    const pending = asked.json().data.pending_approval as { id: string };
     expect(await listed()).toEqual([]);
-    expect(await answering(home)).toBe(false);
+    const approved = await post('ui/approval', { id: pending.id, decision: 'approve' });
+    expect(approved.statusCode).toBe(200);
+    expect(await listed()).toHaveLength(1);
+    expect(await answering(home)).toBe(true);
   });
 });

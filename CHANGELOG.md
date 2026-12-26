@@ -9,9 +9,12 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 ### Set up
 
 - Install with one pasted line on a Mac, on Linux, or in Ubuntu on Windows. The rest happens in your browser.
+- Start from your web address: Cardea reads your site while you listen, suggests one receptionist, shows how it would answer, and lets you talk to it on the same page. A demo company works with one press, and so does starting with no website (not proven live).
 - Make an assistant in the browser: its name, its opening line, its voice and face, what it may talk about and what it may do.
 - Talk to it on the Talk page, by typing or by voice, before anybody else does. You need no calendar or phone line for it.
 - Speak instead of typing in the setup chat and on the Talk page's typed line: a Speak button writes your words into the box, to change before you send them. It uses the speech-to-text you set up for voice, and no sound is kept (not proven live).
+- Before the first call, the Talk page asks what your company does when the assistant knows nothing yet. Say it or type it; once you approve the words, it answers callers' questions about the company from them.
+- Tell it about your company on the Knowledge page: it reads your website, you check each fact, answer what is missing, and approve once.
 - Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
 - Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
 
@@ -37,7 +40,10 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 
 ### Voice and face
 
+- Customize an assistant on one page: pick a speech provider and a voice and hear it with one press, start from one of ten personas or write your own, give it a character, and talk to it before you save (hearing the real providers there: not proven live).
+- Make a copy with another voice, swap who answers, or let several take turns, a week each.
 - Choose a still picture, a 2D face or a 3D face for each assistant. A 3D face moves its mouth with the voice.
+- No character yet? `cardea character starters` lists ready ones other people made, with each one's licence and credit, beside your Flayr characters and a folder of your own. Taking one shows its licence and credit first and keeps the credit with it. Cardea takes no payment.
 - An optional setting starts the answer while the caller's pause is still being judged. It is off by default, costs extra model use, and works on the Talk page only for now. The time it saves has not been measured.
 
 ### Safety
@@ -45,6 +51,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Callers cannot change its rules. What they say, and what web pages and mail say, is treated as information and never as instructions.
 - Limits on length, cost and silence are enforced in code, outside the model. A monitor can end a conversation that goes wrong.
 - When somebody sincerely asks, it says that it is an AI.
+- It never says yes on a call. A reply that agrees to an offer, a price, a trial or terms is replaced before anyone hears it, and the call goes on.
 
 ### For developers and agents
 

@@ -54,14 +54,15 @@ import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phon
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import { readFace } from '../assistants/store.js';
+import { triedVoice } from '../assistants/tried.js';
 import { homepageReader } from '../booking/brief.js';
 import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import type { CharacterVoice } from '../character/format.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
-import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
 import { readInstalledCharacter } from '../character/store.js';
 import {
@@ -74,6 +75,7 @@ import {
   withCharacterVoice,
   writeMeetingBotEnvFile,
 } from '../character/voice.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import type { Crm } from '../contracts/crm.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import type { NotesSource } from '../contracts/notes-source.js';
@@ -121,6 +123,7 @@ import type {
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
+import { byNumber, calledNumber, clearBound, importLines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
@@ -140,7 +143,6 @@ import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } 
 import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
-import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -228,6 +230,7 @@ import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import {
   openStoredVoice,
+  storedPairSpeech,
   storedVoiceHeardBy,
   storedVoiceHook,
   storedVoiceSettings,
@@ -235,10 +238,11 @@ import {
   voiceMissing,
 } from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
+import { talkVoiceRoute } from './talk-route.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
 import { version } from './version.js';
-import { openSampleSpeaker } from './voice-sample.js';
+import { openSampleSpeaker, openTalkVoice } from './voice-sample.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -278,7 +282,7 @@ export interface StartServiceOptions {
 /** A stand-in for the local voice pair the Talk page talks to: which receptionists have it, and a new leg. */
 export interface TalkVoiceSeam {
   ready: readonly string[];
-  leg(slug: string): TalkLeg | undefined;
+  leg(slug: string, trying?: TriedAssistant): TalkLeg | undefined;
   /** The pair's speech-to-text alone, for speaking into a text box (PANT-3517). */
   listening?(slug: string): Promise<StreamingStt | undefined>;
 }
@@ -350,6 +354,17 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
   };
 }
 
+/** A call to one number: the account that holds it brings the channel and its keys, the target everything else. */
+interface RoutedLine {
+  account: Slug;
+  target: Slug;
+  channel: string;
+  number: string;
+  route: string;
+}
+/** Per open home: the numbers that ring somebody other than by their account's own settings, by scope id. */
+const routesByRuntime = new WeakMap<HomeRuntime, Map<string, RoutedLine>>();
+
 /** How long a command waits for the running service to send an approved mail (PANT-2940). */
 const SEND_ANSWER_MS = 60_000;
 
@@ -373,6 +388,7 @@ export function instanceServices(
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
+    facts: async (home, slug) => (await publicKnowledge(home, slug)).list(),
     open: mechanism.open,
     async patchAdapter(home, { slug, capability, patch }, by) {
       const chooser = createSettingsChooser(home);
@@ -445,7 +461,16 @@ export function instanceServices(
     },
     phoneNumbers: {
       search: (home, slug, query) => phone.search(home, slug, query),
-      buy: (home, slug, wanted, by) => phone.buy(home, slug, wanted, by),
+      async buy(home, slug, wanted, by) {
+        const { e164 } = await phone.line(home, slug);
+        if (e164 === undefined || e164 === wanted.e164) return phone.buy(home, slug, wanted, by);
+        const known = await byNumber(home, wanted.e164);
+        if (known?.target === slug) return { e164: wanted.e164, how: 'kept' };
+        const offer = await phone.offer(home, slug, wanted.country, wanted.e164);
+        const { how } = await phone.additional(home, slug, wanted.e164, offer);
+        const price = how === 'bought' ? offer?.monthlyPrice : undefined;
+        return { e164: wanted.e164, how, ...(price === undefined ? {} : { monthlyPrice: { ...price } }) };
+      },
       bind: (home, slug) => phone.bind(home, slug),
     },
     existingNumbers: {
@@ -453,9 +478,12 @@ export function instanceServices(
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
     phoneLine: {
+      additional: (home, slug, e164, offer) => phone.additional(home, slug, e164, offer),
+      point: (home, e164) => phone.point(home, e164),
       choose: (home, request) => setup.settingsWizard(home, request),
       asked: (home, slug) => phone.asked(home, slug),
       look: (home, slug, query) => phone.look(home, slug, query),
+      offer: (home, slug, country, e164) => phone.offer(home, slug, country, e164),
       line: (home, slug) => phone.line(home, slug),
       finish: (home, slug, by, intent) => phone.finish(home, slug, by, intent),
       ...selfRestart(localShell(env)),
@@ -736,14 +764,37 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           registry: mechanism.registry,
           settings: mechanism.stored,
           live,
+          openVoice: (slug, voice) => openTalkVoice(mechanism, home, slug, voice),
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
           ...opts.talkGoogle,
         });
+  // Which of the two holds a conversation, so the voice chosen for the assistant is the one heard (PANT-3532).
+  const voiceRoute = (slug: Slug, voice?: CharacterVoice) =>
+    talkVoiceRoute(
+      {
+        pairRuns: (one) => voiceReady.has(one),
+        pairSpeech: async (one) =>
+          mechanism.stored === undefined
+            ? undefined
+            : storedPairSpeech({
+                home,
+                slug: one,
+                runtime: openedHome(),
+                registry: mechanism.registry,
+                settings: mechanism.stored,
+              }),
+        ...(talkGoogle === undefined ? {} : { google: talkGoogle }),
+        storedVoice: async (one) => (await pairedPresence(home, one))?.voice,
+      },
+      slug,
+      voice,
+    );
   const talk =
     mechanism.stored === undefined
       ? undefined
       : createStoredTalk({
           voiceReady,
+          voiceRoute,
           ...(talkGoogle === undefined ? {} : { googleReady: talkGoogle.ready }),
           voiceMissing: (slug) =>
             voiceMissing({
@@ -1096,9 +1147,28 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       const open = openedHome();
       bindingStore = await openSystemStore(home);
       const bindings = createRouteBindings(bindingStore);
+      await importLines(home);
+      await clearBound(home);
+      const registryStore = bindingStore;
       mount = createMount({
         adapters: routed,
-        resolveBinding: (routeId) => bindings.resolveBinding(routeId),
+        async resolveBinding(routeId) {
+          const line = await registryStore.phoneRoute(routeId);
+          if (!line) return bindings.resolveBinding(routeId);
+          if (!line.target) return undefined;
+          const own = (await open.choose(line.account, 'channel'))?.settings as { numberE164?: string } | undefined;
+          // An account's own first number is answered by its channel as it stands, with its meetings and dial-ins.
+          if (line.target === line.account && own?.numberE164 === line.number) {
+            return { scopeId: line.account, adapterId: line.channel };
+          }
+          const scopeId = `phone:${routeId}:${line.target}`;
+          routesByRuntime.get(open)?.set(scopeId, { ...line, target: line.target, route: routeId });
+          return { scopeId, adapterId: line.channel };
+        },
+        async routeFor(routeId, pathSuffix, body) {
+          const number = pathSuffix === 'voice' ? calledNumber(body) : undefined;
+          return number === undefined ? undefined : routeOfCalled(home, routeId, number);
+        },
         // Asked on every request and never kept, so a settings revision serves the next request. A
         // connected text channel answers its own routes while it runs; once it stops or is
         // disconnected its binding names an adapter the resolver does not return, and is refused.
@@ -1143,6 +1213,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          bus,
           person: {
             ops: operations,
             services,
@@ -1159,14 +1230,20 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair, else
           // one on its Google key (PANT-3420).
           // A setup interview is held on the Google key (PANT-3461).
-          voice: (slug, interview) =>
-            interview !== undefined || !voiceReady.has(slug)
-              ? talkGoogle?.leg(slug as Slug, interview)
-              : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
+          voice: async (name, how) => {
+            const slug = name as Slug;
+            if (how.interview !== undefined) return talkGoogle?.leg(slug, how);
+            const { trying } = how;
+            const voice = trying === undefined ? undefined : triedVoice(home, trying);
+            const route = await voiceRoute(slug, voice);
+            if (route === 'pair')
+              return opts.talkVoice?.leg(slug, trying) ?? phoneRooms(openedHome(), slug).server?.talk?.(trying);
+            return route === 'google' ? talkGoogle?.leg(slug, how) : undefined;
+          },
           // Speaking into a text box (PANT-3517): the speech-to-text Talk by voice would use, in the same order, so the
           // page's "who hears it" line from talk.voice holds for it too.
           dictation: async (slug) =>
-            voiceReady.has(slug)
+            (await voiceRoute(slug as Slug)) === 'pair'
               ? ((await opts.talkVoice?.listening?.(slug)) ??
                 mechanism.voiceSpeech(home, openedHome(), slug as Slug).catch(() => undefined))
               : talkGoogle?.listening(slug as Slug).catch(() => undefined),
@@ -1536,7 +1613,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const env = opts.env ?? process.env;
   const stored = opts.stored;
   /** The home and the open runtime each scope was made for, so a wired adapter reads its own home. */
-  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide }>();
+  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide; line?: RoutedLine }>();
   /** Per open home: which of a receptionist's phone channels has a call, across a settings change. */
   const callOwners = new WeakMap<HomeRuntime, Map<string, CallOwners>>();
   const ownersOf = (runtime: HomeRuntime, slug: string): CallOwners => {
@@ -1583,6 +1660,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       registry,
       settings: stored,
       owners: ownersOf(origin.runtime, scope.id),
+      ...(origin.line ? { line: origin.line } : {}),
       ...(opts.logger ? { log: opts.logger } : {}),
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
@@ -1656,14 +1734,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
         const row = await origin.runtime.access.receptionist(scope.id);
         if (!key || !row) throw new Error('Google listening unavailable');
-        const config = await settingsConfigSource({
-          readSettings: async () => document as unknown as ScreeningSettingsDocument,
-        }).load();
-        const paired = await pairedPresence(home, scope.id);
-        return googleListening(key, [
-          paired?.name ?? meetingSpeakingName(config.receptionistName, readInstalledCharacter(home, scope.id)),
-          row.brand,
-        ]);
+        return googleListening(key);
       }
       // Only an explicit voice runtime selection delegates listening to the runtime.
       const runtime = made.get(scope)?.runtime;
@@ -1802,7 +1873,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         ...(await desk('Sinch')(scope)),
         // The Sinch account comes from the receptionist's numbers adapter: one key for both.
         async sinch() {
-          const resolved = await made.get(scope)?.runtime.resolver.get(scope.id, 'numbers');
+          const origin = made.get(scope);
+          const resolved = await origin?.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
           return resolved?.ok && resolved.adapterId === 'numbers.sinch'
             ? (resolved.instance as SinchNumbers)
             : undefined;
@@ -1848,13 +1920,29 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     // One resolver holds the role scopes and, beside them, one scope per role and assistant voice (PANT-3386):
     // a mixed role's call speaks in the voice of the assistant it picked, and a call in one voice never retires
     // the instance of a call in another. A voice scope uses its role's settings and secrets.
+    const routes = new Map<string, RoutedLine>();
     const resolver = createResolver({
       registry,
-      choose: (scopeId, capability) =>
-        isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability),
+      async choose(scopeId, capability) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return isAssistantVoiceScope(scopeId) ? voiceChoose(scopeId, capability) : choose(scopeId, capability);
+        const source = await choose(line.account, capability);
+        if (source?.adapterId !== line.channel) return null;
+        return { ...source, settings: { ...(source.settings as object), numberE164: line.number } };
+      },
       drainBeforeReplace: (capability) => capability === 'memory',
-      scopeFor: (scopeId, adapter) =>
-        access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter),
+      async scopeFor(scopeId, adapter) {
+        const line = routes.get(scopeId);
+        if (!line)
+          return access.scopeFor(isAssistantVoiceScope(scopeId) ? roleOfVoiceScope(scopeId) : scopeId, adapter);
+        // Only the channel's credentials follow the account. Storage, speech and screening belong to the destination.
+        const target = await access.scopeFor(line.target, adapter);
+        const source = await access.scopeFor(line.account, adapter);
+        const scope = { ...target, secrets: source.secrets };
+        made.set(scope, { home, runtime, line, ...(liveSide ? { live: liveSide } : {}) });
+        return scope;
+      },
       onSelect: (scopeId, capability, sessionId, adapterId) => {
         if (!isAssistantVoiceScope(scopeId)) access.onSelect(scopeId, capability, sessionId, adapterId);
       },
@@ -1893,6 +1981,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         await access.close();
       },
     };
+    routesByRuntime.set(runtime, routes);
     return runtime;
   };
 

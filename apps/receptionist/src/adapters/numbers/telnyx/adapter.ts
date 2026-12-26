@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { NUMBERS_SEARCH_CAP, type NumbersAdapter, NumbersError, type OwnedNumber } from '../../../contracts/numbers.js';
+import {
+  type NumberFilters,
+  type NumberOffer,
+  type NumbersAdapter,
+  NumbersError,
+  type OwnedNumber,
+} from '../../../contracts/numbers.js';
+import { hasAreaCodes, regionOfNumber } from '../../../phone/area-codes.js';
+import { checkedQuery, pageBySize } from '../search.js';
 
 const e164 = /^\+[1-9]\d{1,14}$/;
 const id = /^\d{1,30}$/;
@@ -10,7 +18,11 @@ const offers = z.object({
       phone_number: z.string(),
       region_information: z.array(z.object({ region_type: z.string(), region_name: z.string() })).nullish(),
       cost_information: z
-        .object({ monthly_cost: z.string().regex(/^\d+(\.\d+)?$/), currency: z.string().regex(/^[A-Z]{3}$/) })
+        .object({
+          monthly_cost: z.string().regex(/^\d+(\.\d+)?$/),
+          upfront_cost: z.string().nullish(),
+          currency: z.string().regex(/^[A-Z]{3}$/),
+        })
         .nullish(),
       features: z.array(z.object({ name: z.string() })).nullish(),
     }),
@@ -27,6 +39,20 @@ const app = z.object({
 });
 const failed = () =>
   new NumbersError('unavailable', 'Telnyx could not confirm this operation. Check the account before retrying.');
+
+// GET /v2/available_phone_numbers, read on 25 December 2026 at
+// https://developers.telnyx.com/api-reference/phone-number-search/list-available-phone-numbers:
+// national_destination_code (the area code), locality (the town), administrative_area ("a particular US state or CA
+// province"), phone_number[contains], phone_number_type, features and limit (at most 500). There is no page, and
+// the answer does not say whether a number needs papers.
+export const telnyxFilters = (country: string): NumberFilters => ({
+  areaCode: true,
+  town: true,
+  region: hasAreaCodes(country),
+  townNeedsRegion: false,
+  digits: true,
+  tollFree: true,
+});
 
 /** Telnyx API v2: numbers are bought with a number order and bound through a TeXML application. */
 export function telnyxNumbers(apiKey: string): NumbersAdapter {
@@ -81,37 +107,47 @@ export function telnyxNumbers(apiKey: string): NumbersAdapter {
       // Telnyx reports no trial flag; the account's tier shows in the portal only.
       return { accountLabel: 'Telnyx', trial: false };
     },
-    async search(q) {
-      const country = q.country.toUpperCase();
-      if (
-        !/^[A-Z]{2}$/.test(country) ||
-        (q.areaCode !== undefined && !/^\d{2,5}$/.test(q.areaCode)) ||
-        (q.contains !== undefined && !/^\+?\d{1,15}$/.test(q.contains))
-      )
-        throw new NumbersError('invalid', 'Use a country code and numeric search pattern.');
-      const limit = Math.min(NUMBERS_SEARCH_CAP, Math.max(1, Math.floor(q.limit) || 1));
-      const query = new URLSearchParams({
-        'filter[country_code]': country,
-        'filter[features]': 'voice',
-        'filter[limit]': String(limit),
-        ...(q.areaCode ? { 'filter[national_destination_code]': q.areaCode } : {}),
-        ...(q.contains ? { 'filter[phone_number][contains]': q.contains.replace(/^\+/, '') } : {}),
-      });
-      const result = await request(`available_phone_numbers?${query}`, offers);
-      return result.data
-        .filter((r) => e164.test(r.phone_number) && r.features?.some((f) => f.name === 'voice'))
-        .slice(0, limit)
-        .map((r) => {
-          const locality = r.region_information?.find((x) => x.region_type === 'rate_center')?.region_name;
-          const cost = r.cost_information;
-          return {
-            offerId: r.phone_number,
-            e164: r.phone_number,
-            capabilities: { voice: true },
-            ...(locality ? { locality } : {}),
-            ...(cost ? { monthlyPrice: { amount: cost.monthly_cost, currency: cost.currency } } : {}),
-          };
-        });
+    filters: telnyxFilters,
+    async search(query) {
+      const q = checkedQuery('Telnyx', telnyxFilters, query);
+      const type = q.tollFree ? 'toll_free' : hasAreaCodes(q.country) && q.exact === undefined ? 'local' : undefined;
+      const contains = q.digits ?? q.exact?.slice(1);
+      return pageBySize(
+        q,
+        async (size) => {
+          const params = new URLSearchParams({
+            'filter[country_code]': q.country,
+            'filter[features]': 'voice',
+            'filter[limit]': String(size),
+            ...(type ? { 'filter[phone_number_type]': type } : {}),
+            ...(q.areaCode ? { 'filter[national_destination_code]': q.areaCode } : {}),
+            ...(q.town ? { 'filter[locality]': q.town } : {}),
+            ...(q.region ? { 'filter[administrative_area]': q.region } : {}),
+            ...(contains ? { 'filter[phone_number][contains]': contains } : {}),
+          });
+          const result = await request(`available_phone_numbers?${params}`, offers);
+          return result.data
+            .filter((r) => e164.test(r.phone_number) && r.features?.some((f) => f.name === 'voice'))
+            .map((r): NumberOffer => {
+              const locality = r.region_information?.find((x) => x.region_type === 'rate_center')?.region_name;
+              const region = regionOfNumber(r.phone_number);
+              const cost = r.cost_information;
+              const oneOff = cost?.upfront_cost ?? '';
+              return {
+                offerId: r.phone_number,
+                e164: r.phone_number,
+                capabilities: { voice: true, sms: r.features?.some((f) => f.name === 'sms') === true },
+                ...(locality ? { locality } : {}),
+                ...(region ? { region } : {}),
+                ...(cost ? { monthlyPrice: { amount: cost.monthly_cost, currency: cost.currency } } : {}),
+                ...(cost && /^\d+(\.\d+)?$/.test(oneOff) && Number(oneOff) > 0
+                  ? { oneOffPrice: { amount: oneOff, currency: cost.currency } }
+                  : {}),
+              };
+            });
+        },
+        { most: 500 },
+      );
     },
     async list() {
       const rows = await owned();

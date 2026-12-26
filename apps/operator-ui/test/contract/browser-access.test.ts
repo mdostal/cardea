@@ -22,6 +22,8 @@ const ASKED_ONLY = 'meetings.joiners.add';
  * stores this one as the pending approval (PANT-3506). Asked for directly, it only waits too.
  */
 const ASKED_AS = 'value.policy.apply';
+/** The start page of PANT-3527 calls these; its branch is built on them. */
+const START_PAGE = ['knowledge.scan', 'knowledge.publish'];
 
 const SOURCES = import.meta.glob<string>('../../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
 
@@ -33,7 +35,9 @@ describe('what a signed-in browser may call', () => {
     }
     expect(called.has(ASKED_ONLY)).toBe(false);
     expect(called.has(ASKED_AS)).toBe(false);
-    expect([...called, ASKED_ONLY, ASKED_AS].sort()).toEqual(Object.keys(BROWSER_OPERATIONS).sort());
+    expect([...new Set([...called, ASKED_ONLY, ASKED_AS, ...START_PAGE])].sort()).toEqual(
+      Object.keys(BROWSER_OPERATIONS).sort(),
+    );
   });
 
   it('only asks for a character for an assistant (PANT-3380)', () => {
@@ -42,10 +46,18 @@ describe('what a signed-in browser may call', () => {
   });
 
   it('imports from Flayr into the library and only asks for a refresh (s20-flayr-pick-import)', () => {
-    // The import runs after its confirmation; the server refuses any source but Flayr and any receptionist.
+    // The import runs after its confirmation; the server refuses it onto a receptionist, and more than one
+    // source. A folder on Cardea's machine is allowed from the Customize page and always asks (PANT-3532).
     expect(BROWSER_OPERATIONS['character.import']).toBe('run');
     expect(browserRefusal({ name: 'character.import' } as never, { flayr: 'two' })).toBeUndefined();
-    for (const input of [{ path: 'characters/desk' }, { flayr: 'two', slug: SLUG }, { default: true }])
+    for (const input of [{ default: true }, { folder: 'characters/desk' }])
+      expect(browserRefusal({ name: 'character.import' } as never, input)).toBeUndefined();
+    for (const input of [
+      { path: 'characters/desk' },
+      { flayr: 'two', slug: SLUG },
+      { folder: 'characters/desk', slug: SLUG },
+      { default: true, flayr: 'two' },
+    ])
       expect(browserRefusal({ name: 'character.import' } as never, input)).toBeDefined();
     // A refresh stores a pending approval.
     expect(BROWSER_OPERATIONS['character.refresh']).toBe('request');

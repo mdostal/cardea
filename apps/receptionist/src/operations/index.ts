@@ -3,6 +3,7 @@ import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
+import { assignLine, listLines, releaseLine } from './ops/phone-lines.js';
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { setupApplyOperation } from './ops/setup-apply.js';
 import { SETUP_GUIDE_OPERATIONS } from './ops/setup-guide.js';
@@ -59,6 +60,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsListOperation } from './ops/contacts-list.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
+import { CUSTOMIZE_OPERATIONS } from './ops/customize.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { DESK_OPERATIONS } from './ops/desk.js';
 import { doctorFixOperation, doctorRunOperation, setupChromeOperation } from './ops/doctor.js';
@@ -82,6 +84,8 @@ import {
 import { intakeRehearseOperation, intakeTestCallsOperation } from './ops/intake-test-calls.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
+import { KNOWLEDGE_FACTS_OPERATIONS } from './ops/knowledge-facts.js';
+import { KNOWLEDGE_SCAN_OPERATIONS } from './ops/knowledge-scan.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -113,7 +117,11 @@ import {
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
-import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import {
+  receptionistAddOperation,
+  receptionistListOperation,
+  receptionistRenameOperation,
+} from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
@@ -154,6 +162,7 @@ export const ALL_OPERATIONS = [
   ...SETUP_CHAT_OPERATIONS,
   setupTalkStartOperation,
   receptionistListOperation,
+  receptionistRenameOperation,
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,
@@ -233,6 +242,9 @@ export const ALL_OPERATIONS = [
   wizardNextOperation,
   wizardStackOperation,
   numbersSearchOperation,
+  assignLine,
+  listLines,
+  releaseLine,
   numbersBuyOperation,
   numbersBindOperation,
   existingNumbersListOperation,
@@ -249,6 +261,8 @@ export const ALL_OPERATIONS = [
   tryEndOperation,
   ...KNOWLEDGE_OPERATIONS,
   ...KNOWLEDGE_DRAFT_OPERATIONS,
+  ...KNOWLEDGE_FACTS_OPERATIONS,
+  ...KNOWLEDGE_SCAN_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   contactsListOperation,
   ...CONTACTS_CARD_OPERATIONS,
@@ -302,6 +316,7 @@ export const ALL_OPERATIONS = [
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
+  ...CUSTOMIZE_OPERATIONS,
   meetingsResearchOperation,
 ] as const;
 

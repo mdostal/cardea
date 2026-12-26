@@ -270,6 +270,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'inbound.ts'),
       // Reads only the length caps of a persona, for the playbook an interview writes (PANT-3461).
       join('operations', 'ops', 'intake.ts'),
+      // Who may use shared facts (PANT-3520): the type, the knowledge levels and the playbook.
+      join('operations', 'ops', 'knowledge-answering.ts'),
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
@@ -281,7 +283,10 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Previews the proposed seed before creation. No stored recording policy is read.
       join('operations', 'ops', 'setup-apply.ts'),
       join('operations', 'types.ts'),
+      // Who holds and who answers each phone number (PANT-3521); it reads `adapters` and never `recording`.
+      join('phone', 'lines.ts'),
       join('phone', 'meeting-dial.ts'),
+      join('phone', 'setup.ts'),
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
       // The push service reads the `push` switches only, to skip a kind that is off (s12-push).

@@ -61,7 +61,12 @@ import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
 import { slugField } from '../../operations/ops/fields.js';
-import { assertReceptionistAllowed, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
+import {
+  assertReceptionistAllowed,
+  ForbiddenOperationError,
+  OperationError,
+  outdatedReason,
+} from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
 import { connectionKey, meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
@@ -123,6 +128,12 @@ const ALSO_IN_THE_BROWSER = new Set([
 /** One line of printable characters: nothing that could start another line of the secret file. */
 export const keyValue = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
 
+/**
+ * Admin operations a screen asks for whose approval stays at the terminal all the same (docs/browser-approvals.md):
+ * moving an install, an update and a backup, asked for on Settings, "Where it runs" (PANT-3529).
+ */
+const STILL_AT_THE_TERMINAL = new Set(['where.move', 'update.apply', 'receptionist.backup']);
+
 export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the machine that runs Cardea.';
 
 /**
@@ -131,6 +142,7 @@ export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the m
  */
 export function terminalOnly(op: AnyOperation | undefined, input: unknown, services: OperationServices): boolean {
   if (op === undefined || op.terminalCode === true || op.confirm?.batch !== undefined) return true;
+  if (STILL_AT_THE_TERMINAL.has(op.name)) return true;
   if (op.scopes.includes('admin') && !Object.hasOwn(BROWSER_OPERATIONS, op.name) && !ALSO_IN_THE_BROWSER.has(op.name)) {
     return true;
   }
@@ -490,9 +502,15 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           : calendar === undefined
             ? undefined
             : googleReturn(request, id, calendar.kind, calendarWizard(calendar));
+      const check = { home, services };
+      const outdated = await outdatedReason(op, check, input);
       return {
         summary: pending.summary,
-        details: only ? [] : (op.approvalDetails?.(op.input.parse(input) as never) ?? []),
+        details:
+          only || outdated !== undefined
+            ? []
+            : ((await op.approvalDetails?.(op.input.parse(input) as never, check)) ?? []),
+        ...(outdated === undefined ? {} : { outdated }),
         terminal_only: only,
         // Boxes only, never a value: a key typed here goes with Approve and is not kept with the request.
         keys: only ? [] : await approvalKeys(op, input),
@@ -937,6 +955,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     const { document } = read.settings;
     const chosen = document.adapters[adapter.capability];
     if (chosen?.id === adapter.id) return { adapter, settings: chosen.settings };
+    // An assistant may speak with any speech provider of this build, whatever the receptionist's own is (PANT-3532).
+    if (adapter.capability === 'tts') return { adapter, settings: {} };
     const channel = document.channels?.find((one) => one.id === adapter.id && one.account === undefined);
     if (channel !== undefined) return { adapter, settings: channel.settings };
     const joiner = meetingsOf(document).joiners.find((one) => one.id === adapter.id);

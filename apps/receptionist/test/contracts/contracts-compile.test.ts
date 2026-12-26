@@ -56,7 +56,15 @@ describe('application contracts', () => {
     };
     const numbers: NumbersAdapter = {
       connect: async () => ({ accountLabel: 'Example account', trial: true }),
-      search: async () => [{ offerId: 'o1', e164: '+15555550100', capabilities: { voice: true } }],
+      filters: () => ({
+        areaCode: false,
+        town: false,
+        region: false,
+        townNeedsRegion: false,
+        digits: false,
+        tollFree: false,
+      }),
+      search: async () => ({ offers: [{ offerId: 'o1', e164: '+15555550100', capabilities: { voice: true } }] }),
       buy: async (offerId) => ({ numberId: `n-${offerId}`, e164: '+15555550100' }),
       list: async () => [],
       bind: async () => {},

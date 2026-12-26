@@ -76,7 +76,7 @@ function open(more: Handlers, person: Parameters<typeof fakeServices>[0] = {}) {
     }),
     ...more,
   });
-  renderScreen(<Start />, { services: fakeServices({ client, ...person }), path: '/start/talk' });
+  renderScreen(<Start />, { services: fakeServices({ client, ...person }), path: '/start/interview' });
   return calls;
 }
 
@@ -148,7 +148,11 @@ it('offers a follow-up on the finished setup page for the receptionist just made
             name: 'Emily',
             character: null,
             voice: null,
+            meeting_name: null,
             derived: false,
+            face: 'picture',
+            face_drawn: 'picture',
+            faces: [{ face: 'picture', available: true, reason: null }],
             roles: [{ role: 'studio', audience: 'outside', default: true }],
           },
         ],

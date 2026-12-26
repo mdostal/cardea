@@ -22,7 +22,9 @@ import {
 } from '../../operations/ops/character-flayr.js';
 import { characterGalleryOperation, characterPlaceOperation } from '../../operations/ops/character-images.js';
 import { characterRefField } from '../../operations/ops/character-ref.js';
+import { characterStartersOperation } from '../../operations/ops/character-starters.js';
 import { characterSampleOperation, characterVoicesOperation } from '../../operations/ops/character-voice.js';
+import { voicesProvidersOperation } from '../../operations/ops/customize.js';
 import { formatError } from '../output.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -50,6 +52,12 @@ export function registerCommands(program: Command): void {
     description: 'image ID or background colour from character gallery',
   };
   registerOperationCommand(character, characterListOperation, { name: 'list' });
+  registerOperationCommand(character, characterStartersOperation, {
+    name: 'starters',
+    options: [
+      { flags: '--folder <path>', field: 'folder', description: 'also list the characters in a folder of your own' },
+    ],
+  });
   registerOperationCommand(character, characterGalleryOperation, {
     name: 'gallery',
     arguments: [{ ...characterArg, optional: true }],
@@ -81,6 +89,11 @@ export function registerCommands(program: Command): void {
       { flags: '--default', field: 'default', description: 'import the bundled default Doorway Voice character' },
       { flags: '--adapter <id>', field: 'adapter', description: 'character adapter id (default: character.local)' },
       { flags: '--flayr <id>', field: 'flayr', description: "a character of this install's linked Flayr account" },
+      {
+        flags: '--catalogue <id>',
+        field: 'catalogue',
+        description: 'an entry of the starter catalogue (character starters)',
+      },
     ],
   });
   registerOperationCommand(character, characterRemoveOperation, {
@@ -91,8 +104,9 @@ export function registerCommands(program: Command): void {
   const provider = {
     flags: '--provider <name>',
     field: 'provider',
-    description: "speech provider: google or openai (default: the character's, else google)",
+    description: "speech provider, as `character voice-providers` lists it (default: the character's, else google)",
   };
+  registerOperationCommand(character, voicesProvidersOperation, { name: 'voice-providers', arguments: [slug] });
   registerOperationCommand(character, characterVoicesOperation, {
     name: 'voices',
     arguments: [slug],
@@ -107,6 +121,11 @@ export function registerCommands(program: Command): void {
         flags: '--model <name>',
         field: 'model',
         description: "speech model (default: the character's or the provider's)",
+      },
+      {
+        flags: '--style <text>',
+        field: 'instructions',
+        description: "how the voice speaks, at most 300 characters (default: the character's own style)",
       },
       {
         flags: '--text <line>',

@@ -3,12 +3,21 @@
 // not the operator token, a page of another origin, or a session for another receptionist. The fake Twilio wire
 // stands in for the phone company; the service, its settings and its tunnel hook are the real ones.
 import { afterEach, expect, it } from 'vitest';
+import { assistantForCall, writeAssistant, writePairing } from '../../../src/assistants/store.js';
 import { cliServices } from '../../../src/cli/services.js';
 import { PHONE_ROUTE } from '../../../src/control/ui/phone-route.js';
 import type { LiveCallsAccess } from '../../../src/events/live-calls.js';
+import { removeReceptionist } from '../../../src/lifecycle/remove.js';
+import { phoneNumbersOf } from '../../../src/operations/ops/phone-lines.js';
 import type { PhoneLineServices } from '../../../src/operations/types.js';
+import { calledNumber, importLines, lines } from '../../../src/phone/lines.js';
+import { newRouteId } from '../../../src/public/route-id.js';
+import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
+import type { Slug } from '../../../src/store/slug.js';
+import { openSystemStore } from '../../../src/store/system-store.js';
 import { selfRestart } from '../../../src/where/self-restart.js';
-import { TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
+import { FakeCarrier, TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
+import { loopbackTransport } from '../../support/fake-carrier-net.js';
 import { type FakeInstall, fakeInstall } from '../../support/fake-providers.js';
 import { fictionalNumbers, SENTINEL_SID, SENTINEL_TOKEN } from '../../support/fake-twilio-http.js';
 import { initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from './support.js';
@@ -17,6 +26,7 @@ const NUMBER = fictionalNumbers()[1] as string;
 const KEYS = { ACCOUNT_SID: SENTINEL_SID, AUTH_TOKEN: SENTINEL_TOKEN };
 
 /** The company's account page: it knows one token only. */
+const SECOND = fictionalNumbers()[2] as string;
 const keyCheckFetch: typeof globalThis.fetch = async (_url, init) => {
   const auth = new Headers(init?.headers).get('authorization') ?? '';
   const good = Buffer.from(`${SENTINEL_SID}:${SENTINEL_TOKEN}`).toString('base64');
@@ -112,12 +122,6 @@ it('a signed-in person connects the company, buys one number and gets calls afte
   expect(bought).toMatchObject({ number: NUMBER, ready: false, restart_needed: true, can_restart: false });
   expect((await post({ restart: true })).json).toEqual({ restarting: false });
 
-  // A second number is refused before the company is asked for one.
-  await post({ look: {} });
-  const other = fictionalNumbers()[2] as string;
-  expect((await post({ buy: other })).json.error.message).toMatch(/already has the number/);
-  expect(fake.twilio.calls('incoming.create')).toHaveLength(1);
-
   await fake.started.splice(0).at(-1)?.close();
   const again = await running(fake, must);
   expect((await again({})).json).toMatchObject({ number: NUMBER, ready: true, restart_needed: false, problem: null });
@@ -209,4 +213,140 @@ it('restarts only when this process is the service', async () => {
   expect(ran.some((line) => line.includes(' restart '))).toBe(false);
   expect(await selfRestart(shell, 4711).restart()).toBe(true);
   expect(ran.at(-1)).toBe('systemctl --user --no-block restart cardea.service');
+});
+
+it('two numbers on one receptionist: one moves in a step, one is let go, and calls follow', async () => {
+  const { fake, must } = await made();
+  let post = await running(fake, must);
+  await post({ company: 'twilio', keys: KEYS });
+  await post({ look: {} });
+  expect((await post({ buy: NUMBER })).status).toBe(200);
+
+  // Another number, with the keys that are here already. A repeat buys nothing.
+  await post({ look: {} });
+  const bought = await post({ buy: SECOND });
+  expect(bought.status, bought.text).toBe(200);
+  expect(bought.json.number).toBe(SECOND);
+  expect((await post({ buy: SECOND })).status).toBe(400);
+  await post({ look: {} });
+  expect((await post({ buy: SECOND })).status).toBe(400);
+  expect(fake.twilio.calls('incoming.create')).toHaveLength(2);
+  const all = () => phoneNumbersOf(fake.home, () => true);
+  expect((await all()).map((one) => [one.receptionist, one.state])).toEqual([
+    ['studio', 'needs_start'],
+    ['studio', 'needs_start'],
+  ]);
+
+  // A receptionist for the team only is refused, and so is an assistant the new one does not allow.
+  const move = (answer: object) => post({ number: SECOND, answer: { receptionist: 'annex', ...answer } });
+  await writePairing(fake.home, { role: 'annex', audience: 'inside', defaultAssistant: 'annex', allowed: [] });
+  expect((await move({})).json.error.message).toMatch(/team only/);
+  await writePairing(fake.home, { role: 'annex', audience: 'outside', defaultAssistant: 'annex', allowed: [] });
+  expect((await move({ assistant: 'studio' })).json.error.message).toMatch(/assistants that annex allows/);
+  expect((await all()).map((one) => one.receptionist)).toEqual(['studio', 'studio']);
+  expect((await move({ label: 'Sales' })).json).toEqual({ number: SECOND, receptionist: 'annex' });
+
+  await fake.started.splice(0).at(-1)?.close();
+  post = await running(fake, must);
+  expect(await all()).toMatchObject([
+    { number: NUMBER, receptionist: 'studio', state: 'live', last_call_at: null },
+    { number: SECOND, receptionist: 'annex', account: 'studio', label: 'Sales', state: 'live', problem: null },
+  ]);
+  expect(await must('numbers', 'list')).toContain('Sales');
+
+  const routes = new Map((await lines(fake.home)).map((line) => [line.number, line.route]));
+  const [first, second] = [routes.get(NUMBER) as string, routes.get(SECOND) as string];
+  expect(fake.twilio.voiceUrl(NUMBER)).toContain(first);
+  expect(fake.twilio.voiceUrl(SECOND)).toContain(second);
+  const transport = loopbackTransport(fake.started.at(-1)?.publicUrl ?? '');
+  const ring = async (routeId: string, to: string, send?: { signature: null }) => {
+    const carrier = new FakeCarrier({ transport, routeId, token: SENTINEL_TOKEN });
+    const { answer } = await carrier.call({ to, ...(send === undefined ? {} : { send }) });
+    return { status: answer.status, body: String(answer.body) };
+  };
+  try {
+    expect((await ring(second, SECOND, { signature: null })).status).toBe(403);
+    expect(await ring(first, NUMBER)).toMatchObject({ status: 200, body: expect.stringContaining('Example Studio') });
+    expect(await ring(second, SECOND)).toMatchObject({ status: 200, body: expect.stringContaining('Example Annex') });
+    // A phone company that rings one address for all numbers: the called number decides, still signed.
+    expect(await ring(first, SECOND)).toMatchObject({ status: 200, body: expect.stringContaining('Example Annex') });
+    expect((await ring(first, SECOND, { signature: null })).status).toBe(403);
+
+    // Keys that others still need are not removed with their receptionist.
+    const gone = await removeReceptionist(fake.home, { slug: 'studio' as Slug, via: 'cli', now: true });
+    expect(gone).toMatchObject({ ok: false, reason: expect.stringContaining('numbers release') });
+
+    // Let go: nobody answers, also after another start, and it can be taken again without buying.
+    expect((await post({ number: NUMBER, let_go: true })).status).toBe(200);
+    expect((await ring(first, NUMBER)).status).toBe(404);
+  } finally {
+    transport.close();
+  }
+  await importLines(fake.home);
+  expect((await all()).map((one) => one.number)).toEqual([SECOND]);
+  expect((await post({})).json.number).toBeNull();
+  await post({ look: {} });
+  expect((await post({ use: NUMBER })).json).toMatchObject({ number: NUMBER });
+  expect((await all()).map((one) => one.receptionist)).toEqual(['studio', 'annex']);
+  expect(fake.twilio.calls('incoming.create')).toHaveLength(2);
+}, 120_000);
+
+it('a number of a session that reaches one receptionist does not move to another', async () => {
+  const { fake, must } = await made({ twilio: { owned: [{ sid: `PN${'9'.repeat(32)}`, phoneNumber: NUMBER }] } });
+  const post = await running(fake, must, 'studio');
+  await post({ company: 'twilio', keys: KEYS });
+  await post({ look: {} });
+  expect((await post({ use: NUMBER })).status).toBe(200);
+  expect((await post({ number: NUMBER, answer: { receptionist: 'annex' } })).status).toBe(400);
+  expect((await lines(fake.home)).map((line) => line.target)).toEqual(['studio']);
+}, 60_000);
+
+it('a number picks among its own assistants, and the receptionist decides again when none is allowed', async () => {
+  const { fake } = await made();
+  for (const slug of ['ada', 'bo', 'cy'])
+    await writeAssistant(fake.home, { slug, name: slug, personality: {}, character: null });
+  const weights = { ada: 1, bo: 1, cy: 98 };
+  const role = { role: 'studio', audience: 'outside' as const, defaultAssistant: 'ada', allowed: ['bo', 'cy'] };
+  await writePairing(fake.home, { ...role, mix: { weights, keepPerContact: false } });
+  const file = await openReceptionistFile(fake.home, 'studio' as Slug);
+  try {
+    const pick = (allowed: string[]) =>
+      assistantForCall(fake.home, 'studio', { defaultAssistant: allowed[0] as string, allowed }, { picks: file.store });
+    const seen = new Set<string | undefined>();
+    for (let i = 0; i < 30; i += 1) seen.add((await pick(['ada', 'bo']))?.assistant.slug);
+    expect([...seen].sort()).toEqual(['ada', 'bo']);
+    expect((await pick(['bo']))?.assistant.slug).toBe('bo');
+    expect(['ada', 'bo', 'cy']).toContain((await pick(['gone']))?.assistant.slug);
+  } finally {
+    await file.close();
+  }
+}, 60_000);
+
+it('reads the called number of every phone company', () => {
+  const read = (body: string) => calledNumber(Buffer.from(body));
+  expect(read('CallSid=x&To=%2B14155550100&From=anonymous')).toBe('+14155550100');
+  expect(read('CallUUID=x&To=14155550100')).toBe('+14155550100');
+  expect(read(JSON.stringify({ eventType: 'initiate', to: '+14155550100' }))).toBe('+14155550100');
+  expect(read(JSON.stringify({ call: { to: { phone: { number: '+14155550100' } } } }))).toBe('+14155550100');
+  for (const body of ['', '{', 'To=sip:x', '{"to":{"a":1}}']) expect(read(body)).toBeUndefined();
+});
+
+it('imports a wizard number exactly once and preserves its original webhook', async () => {
+  const fake = fakeInstall();
+  install = fake;
+  expect((await fake.run(['init', '--answers', fake.answersFile()])).exitCode).toBe(0);
+  const system = await openSystemStore(fake.home);
+  const row = (await system.listReceptionists())[0];
+  if (!row) throw new Error('Expected legacy receptionist');
+  const before = await system.ensureRouteBinding({
+    receptionistId: row.id,
+    adapterId: 'channel.phone-twilio',
+    routeId: newRouteId(),
+  });
+  await system.close();
+  await importLines(fake.home);
+  await importLines(fake.home);
+  const entries = await lines(fake.home);
+  expect(entries).toHaveLength(1);
+  expect(entries[0]?.route).toBe(before.routeId);
 });

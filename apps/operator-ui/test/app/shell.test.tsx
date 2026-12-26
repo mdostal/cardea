@@ -6,8 +6,20 @@ import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
-/** The menu: seven entries (PANT-3419). */
-const LABELS = ['Home', 'Talk', 'Conversations', 'Calendar', 'Contacts', 'Assistants', 'Settings'];
+/** The menu: nine entries (PANT-3419, PANT-3520, PANT-3521). */
+const LABELS = [
+  'Home',
+  'Talk',
+  'Conversations',
+  'Calendar',
+  'Contacts',
+  'Knowledge',
+  'Assistants',
+  'Phone numbers',
+  'Settings',
+];
+
+const chosen = () => document.querySelector<HTMLElement>('.who > summary');
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
@@ -85,8 +97,7 @@ describe('UI.24 shell layout', () => {
     try {
       window.location.hash = `#${target}/bk_example`;
       renderApp({ path: '/meetings' });
-      const select = await screen.findByRole('combobox', { name: 'Receptionist' });
-      await waitFor(() => expect((select as HTMLSelectElement).value).toBe(selected));
+      await waitFor(() => expect(chosen()?.dataset.receptionist).toBe(selected));
     } finally {
       window.location.hash = previous;
     }
@@ -96,15 +107,11 @@ describe('UI.24 shell layout', () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     renderApp();
-    const select = await screen.findByRole('combobox', { name: 'Receptionist' });
-    await waitFor(() => expect((select as HTMLSelectElement).value).toBe('front-desk'));
-    expect(
-      within(select)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['front-desk', 'studio']);
-    await user.selectOptions(select, 'studio');
-    expect((select as HTMLSelectElement).value).toBe('studio');
+    await waitFor(() => expect(chosen()?.dataset.receptionist).toBe('front-desk'));
+    await user.click(chosen() as HTMLElement);
+    const menu = await screen.findByRole('region', { name: 'Receptionists' });
+    await user.click(within(menu).getByRole('button', { name: 'studio' }));
+    expect(chosen()?.dataset.receptionist).toBe('studio');
 
     await user.click(screen.getByRole('button', { name: 'Pop out the live view' }));
     expect(open).toHaveBeenCalledWith('/live', POPOUT_NAME, POPOUT_FEATURES);
@@ -118,15 +125,13 @@ describe('UI.24 shell layout', () => {
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     const { location } = renderApp({ path: '/home', services: fakeServices({ client }) });
-    await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
-    expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
+    await waitFor(() => expect(location.history.at(-1)).toMatch(/^\/start\/(company|receptionist|talk|connect)$/));
+    expect(chosen()).toBeNull();
 
     // Setup created the first receptionist; the next move reads the list again and Home stays.
     receptionists = [{ slug: 'studio', level: 'screening' }];
     await user.click(screen.getByRole('link', { name: 'Home' }));
-    // One receptionist: its name shows, with nothing to choose.
     expect(await screen.findByText('studio')).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Receptionist' })).toBeNull();
     expect(location.history.at(-1)).toBe('/home');
   });
 });

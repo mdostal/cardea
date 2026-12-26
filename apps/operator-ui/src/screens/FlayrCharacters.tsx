@@ -11,6 +11,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
+import { useAsk } from '../meetings/useAsk';
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof OperationError ? error.message : fallback);
 
@@ -27,6 +28,7 @@ function outside(untrusted: Record<string, UntrustedValue>, path: string, value:
 /** `opened` shows the list at once, as right after a key was pasted (PANT-3536). */
 export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
   const { client } = useServices();
+  const { ask, sheet } = useAsk();
   const [open, setOpen] = useState(opened);
   const [characters, setCharacters] = useState<{ id: string; name: UntrustedValue }[]>();
   const [busy, setBusy] = useState<string>();
@@ -59,10 +61,21 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
     setProblem(undefined);
     setImported(undefined);
     try {
-      const result = await client.call('character.import', { flayr: id });
+      const result = await client.call(
+        'character.import',
+        { flayr: id },
+        {
+          confirm: ask({
+            title: 'Import this character?',
+            detail: 'It joins the characters on this install. No assistant wears it yet.',
+            action: 'Import it',
+          }),
+        },
+      );
       if (result.kind === 'done') setImported(outside(result.untrusted, 'name', result.data.name));
     } catch (error) {
-      setProblem(messageOf(error, 'Could not import the character. Try again.'));
+      if (!(error instanceof OperationError && error.code === 'confirm_declined'))
+        setProblem(messageOf(error, 'Could not import the character. Try again.'));
     } finally {
       setBusy(undefined);
     }
@@ -90,6 +103,7 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
           </li>
         ))}
       </ul>
+      {sheet}
       {problem && <p role="alert">{problem}</p>}
       {imported && (
         <p role="status">
@@ -105,7 +119,7 @@ export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
 }
 
 /** A Flayr character's hero picture, as the receptionist checked and sent it. */
-function FlayrStill({ id, name }: { id: string; name: string }) {
+export function FlayrStill({ id, name }: { id: string; name: string }) {
   const { client } = useServices();
   const [src, setSrc] = useState<string | null>();
   useEffect(() => {

@@ -1,5 +1,5 @@
 // What happens when a call starts: a system notification (when the operator allowed them) with a
-// fixed title and the receptionist's slug, and an optional short tone. The notification never holds
+// fixed title and the name the operator calls the receptionist, and an optional short tone. The notification never holds
 // caller text: nothing from `event.untrusted` is read here, and a lock screen is not the operator
 // listener. The in-page banner and tab title are in `CallAlerts.tsx` and need no permission.
 import type { StreamEvent } from '../api/events';
@@ -9,6 +9,7 @@ import { notificationState } from './permission';
 export const CALL_START_TITLE = 'Cardea: a call has started';
 /** A `session.started` older than this (a replay on load) lights the banner but does not notify. */
 export const FRESH_MS = 2 * 60_000;
+const TEST_TALK = 'channel.local';
 
 export interface CallChange {
   kind: 'started' | 'ended';
@@ -32,7 +33,8 @@ export function createCallWatch(now: () => number = Date.now): CallWatch {
       const id = event.sessionId;
       if (!id) return null;
       if (event.type === 'session.started') {
-        if (seen.has(id)) return null;
+        // The operator's own test talk is no call to be told about.
+        if (seen.has(id) || event.channel?.id === TEST_TALK) return null;
         seen.add(id);
         live.add(id);
         const at = Date.parse(event.at);
@@ -60,16 +62,17 @@ function asset(name: string, doc: Document): string {
 }
 
 export interface CallNotice {
-  slug: string;
+  /** The name the operator calls the receptionist. */
+  receptionist: string;
   sessionId: string;
   /** Brings the live panel up; runs when the operator clicks the notification. */
   onOpen(): void;
 }
 
-/** Everything a notification carries: the fixed title, the slug and the app's icons. */
-export function noticeOptions(slug: string, sessionId: string, doc: Document = document): NotificationOptions {
+/** Everything a notification carries: the fixed title, the receptionist's name and the app's icons. */
+export function noticeOptions(receptionist: string, sessionId: string, doc: Document = document): NotificationOptions {
   return {
-    body: `Receptionist: ${slug}`,
+    body: `Receptionist: ${receptionist}`,
     tag: `cardea-call-${sessionId}`,
     ...icons(doc),
     data: { open: 'live' },
@@ -78,14 +81,14 @@ export function noticeOptions(slug: string, sessionId: string, doc: Document = d
 
 const icons = (doc: Document) => ({ icon: asset('icon-192.png', doc), badge: asset('badge-96.png', doc) });
 
-/** A meeting's notification (meeting-state.ts): fixed text, the slug, and the Meetings screen on a click. */
+/** A meeting's notification (meeting-state.ts): fixed text, the receptionist's name, and the Meetings screen on a click. */
 export function showMeetingNotification(
-  { slug, meetingId, cause, onOpen }: MeetingNews & { slug: string; onOpen(): void },
+  { receptionist, meetingId, cause, onOpen }: MeetingNews & { receptionist: string; onOpen(): void },
   win: Window & typeof globalThis = window,
 ): boolean {
   const { title, body } = MEETING_TEXTS[cause];
   const options = {
-    body: `${body}. Receptionist: ${slug}`,
+    body: `${body}. Receptionist: ${receptionist}`,
     tag: `cardea-meeting-${cause}-${meetingId}`,
     ...icons(win.document),
     data: { open: 'meetings' },
@@ -99,7 +102,7 @@ export function showMeetingNotification(
  * `notify-sw.js` brings the app to the front on click.
  */
 export function showCallNotification(notice: CallNotice, win: Window & typeof globalThis = window): boolean {
-  return show(CALL_START_TITLE, noticeOptions(notice.slug, notice.sessionId, win.document), notice.onOpen, win);
+  return show(CALL_START_TITLE, noticeOptions(notice.receptionist, notice.sessionId, win.document), notice.onOpen, win);
 }
 
 function show(

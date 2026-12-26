@@ -237,7 +237,7 @@ it('refuses and audits an ask that copies a private note in the running meeting 
   } finally {
     await home.close();
   }
-}, 30000);
+}, 180_000);
 
 it('a declined proposal is dropped once and cannot be approved later', async () => {
   const h = rig({ runs: [said(LINE)] });

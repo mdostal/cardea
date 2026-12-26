@@ -1,12 +1,15 @@
-// What is left before the receptionist can go live (PANT-3424): talk to it, connect a calendar, give it a phone
-// line, switch answering on. Each step goes to the screen that does it. The list goes when everything is done or
-// the operator puts it away; it never repeats on a receptionist that is already set up.
-import { useEffect, useState } from 'react';
+// What is left before the receptionist can go live (PANT-3424), in the order it is done everywhere (PANT-3534): talk
+// to it, customize it (optional, not counted), teach it, connect a calendar, give it a phone line, switch answering
+// on. Each step goes to the screen that does it. The list goes when every step is done or the operator puts it away;
+// it never repeats on a receptionist already set up.
+import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { type Connections, useConnections } from '../app/connections';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { CheckIcon } from '../components/icons';
+import { CustomizeIt } from '../customize/CustomizeIt';
+import { KNOWLEDGE_PATH } from './Knowledge';
 import { PHONE_PATH, reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const NEXT_STEPS_KEY = 'cardea.ui.next-steps';
@@ -15,8 +18,8 @@ interface Step {
   done: boolean;
   title: string;
   about: string;
-  action: string;
-  href: string;
+  /** Where the step is done. */
+  go: { action: string; href: string };
 }
 
 function stepsOf(connections: Connections, talked: boolean, phone: boolean): Step[] {
@@ -25,29 +28,31 @@ function stepsOf(connections: Connections, talked: boolean, phone: boolean): Ste
       done: talked,
       title: 'Talk to it',
       about: 'You play the caller, by voice or by typing. Nobody else hears it.',
-      action: 'Talk now',
-      href: '/talk',
+      go: { action: 'Talk now', href: '/talk' },
+    },
+    {
+      done: (connections.facts ?? 0) > 0,
+      title: 'Teach it',
+      about: 'It reads your website and asks about the rest. You check everything before it uses it.',
+      go: { action: 'Teach it', href: KNOWLEDGE_PATH },
     },
     {
       done: connections.has('booking'),
       title: 'Connect your calendar',
       about: 'It offers your free times. A picked time waits for your yes.',
-      action: 'Connect',
-      href: reconfigurePath('booking'),
+      go: { action: 'Connect', href: reconfigurePath('booking') },
     },
     {
       done: phone,
       title: 'Give it a phone line',
       about: 'Buy a number or use one you have.',
-      action: 'Set up',
-      href: PHONE_PATH,
+      go: { action: 'Set up', href: PHONE_PATH },
     },
     {
       done: connections.answering,
       title: 'Switch answering on',
       about: 'Until then it answers nobody but you.',
-      action: 'Open',
-      href: SETTINGS_PATH,
+      go: { action: 'Open', href: SETTINGS_PATH },
     },
   ];
 }
@@ -121,22 +126,25 @@ export function NextSteps({ slug }: { slug: string }) {
       </div>
       <ol>
         {steps.map((step, index) => (
-          <li key={step.title} data-done={step.done ? 'yes' : 'no'} data-next={index === next ? 'yes' : undefined}>
-            <span className="step-mark" aria-hidden="true">
-              {step.done ? <CheckIcon /> : index + 1}
-            </span>
-            <span className="step-text">
-              <strong>{step.title}</strong>
-              <span className="sr-only">{step.done ? ', done' : ', to do'}</span>
-              {step.done ? null : <span className="small muted">{step.about}</span>}
-            </span>
-            {step.done ? null : (
-              <Link href={step.href} className={index === next ? 'btn btn-primary' : 'btn btn-secondary'}>
-                {step.action}
-                <span className="sr-only">: {step.title}</span>
-              </Link>
-            )}
-          </li>
+          <Fragment key={step.title}>
+            <li data-done={step.done ? 'yes' : 'no'} data-next={index === next ? 'yes' : undefined}>
+              <span className="step-mark" aria-hidden="true">
+                {step.done ? <CheckIcon /> : index + 1}
+              </span>
+              <span className="step-text">
+                <strong>{step.title}</strong>
+                <span className="sr-only">{step.done ? ', done' : ', to do'}</span>
+                {step.done ? null : <span className="small muted">{step.about}</span>}
+              </span>
+              {step.done ? null : (
+                <Link href={step.go.href} className={index === next ? 'btn btn-primary' : 'btn btn-secondary'}>
+                  {step.go.action}
+                  <span className="sr-only">: {step.title}</span>
+                </Link>
+              )}
+            </li>
+            {index === 0 ? <CustomizeIt slug={slug} /> : null}
+          </Fragment>
         ))}
       </ol>
       <Button variant="quiet" onClick={hide}>

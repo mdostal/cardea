@@ -46,7 +46,7 @@ export interface HostEventMeta {
    * The adapters that listen and speak for a session (PANT-2889), for its usage record; asked once as
    * the session begins. Without it, no speech is counted.
    */
-  speech?(): SpeechAdapters | Promise<SpeechAdapters>;
+  speech?(assistant?: string): SpeechAdapters | Promise<SpeechAdapters>;
   /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
   session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
   /**
@@ -276,9 +276,9 @@ function instrumentConversation(
 }
 
 /** The session's speech adapters; none when they cannot be told, since a usage record never fails a call. */
-async function speechOf(meta: HostEventMeta): Promise<SpeechAdapters> {
+async function speechOf(meta: HostEventMeta, assistant?: string): Promise<SpeechAdapters> {
   try {
-    return (await meta.speech?.()) ?? {};
+    return (await meta.speech?.(assistant)) ?? {};
   } catch {
     return {};
   }
@@ -324,7 +324,7 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
       }
       return instrumentConversation(conversation, bus, ref, meta.clock, meta.covered, {
         ...(known.modelId === undefined ? {} : { modelId: known.modelId }),
-        speech: await speechOf(meta),
+        speech: await speechOf(meta, conversation.answeringAssistant),
         openingChars: opening?.length ?? 0,
       });
     },

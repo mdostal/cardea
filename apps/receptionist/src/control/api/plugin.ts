@@ -73,7 +73,9 @@ async function withInstallReach(
   deps: ApiDeps,
 ): Promise<TokenBinding> {
   if (caller.kind !== 'ui' || binding.receptionists === 'all') return binding;
-  if (op.name !== 'calls.show' && op.installWide !== true && !namesNoReceptionist(op, body)) return binding;
+  // The whole list of assistants too, so a copy not yet on a role is seen by who made it (PANT-3532).
+  const whole = op.installWide === true || op.name === 'assistants.list';
+  if (op.name !== 'calls.show' && !whole && !namesNoReceptionist(op, body)) return binding;
   const reach = binding.receptionists;
   if (
     op.name === 'calls.show' &&

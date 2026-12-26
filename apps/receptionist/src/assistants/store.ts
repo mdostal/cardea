@@ -26,6 +26,7 @@ import {
   type RoleMix,
   type RolePairing,
 } from './model.js';
+import { type NameRow, type ShownName, shownNames } from './names.js';
 
 /** Why a change to the assistants or pairings was refused. */
 export class AssistantsError extends Error {
@@ -46,7 +47,7 @@ export class AssistantsError extends Error {
   }
 }
 
-async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
+export async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   try {
     await migrate(store, REGISTRY_MIGRATIONS);
@@ -127,14 +128,18 @@ function storedAssistant(home: HomePath, row: AssistantRow, migrated: boolean): 
 
 function mixOf(row: PairingRow): RoleMix | undefined {
   if (row.pick !== 'mix' || row.mix_json === null) return undefined;
-  const parsed = JSON.parse(row.mix_json) as { weights?: unknown; keep_per_contact?: unknown };
+  const parsed = JSON.parse(row.mix_json) as { weights?: unknown; keep_per_contact?: unknown; turn?: unknown };
   const weights: Record<string, number> = {};
   if (typeof parsed.weights === 'object' && parsed.weights !== null) {
     for (const [assistant, weight] of Object.entries(parsed.weights)) {
       if (typeof weight === 'number') weights[assistant] = weight;
     }
   }
-  return { weights, keepPerContact: parsed.keep_per_contact !== false };
+  return {
+    weights,
+    keepPerContact: parsed.keep_per_contact !== false,
+    ...(parsed.turn === 'week' ? { turn: 'week' as const } : {}),
+  };
 }
 
 function pairingOf(row: PairingRow): RolePairing {
@@ -201,6 +206,36 @@ export function readAssistants(home: HomePath): Promise<AssistantsState> {
 /** The same, or nothing stored when the install has no registry yet: a first setup creates none to read it. */
 export function readAssistantsIfAny(home: HomePath): Promise<AssistantsState> {
   return existsSync(join(home, INSTANCE_DB)) ? readAssistants(home) : Promise.resolve({ assistants: [], pairings: [] });
+}
+
+/** The name shown to the operator for each of `slugs` (PANT-3519); empty when the install has no registry yet. */
+export function readShownNames(home: HomePath, slugs: readonly string[]): Promise<Map<string, ShownName>> {
+  if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve(new Map());
+  return withRegistry(home, async (store) => {
+    const rows = await store.all<{ slug: string; operator_name: string | null; job: string | null }>(
+      'select slug, operator_name, job from receptionists order by created_at, slug',
+    );
+    const named = rows
+      .filter((row) => slugs.includes(row.slug))
+      .map((row): NameRow => ({ slug: row.slug, operatorName: row.operator_name, job: row.job }));
+    return shownNames(named, await state(home, store));
+  });
+}
+
+/** Stores the operator's own name for a receptionist, or null for the usual one. False when there is no such one. */
+export function writeOperatorName(home: HomePath, slug: string, name: string | null): Promise<boolean> {
+  return withRegistry(
+    home,
+    async (store) =>
+      (await store.run('update receptionists set operator_name = ? where slug = ?', [name, slug])).changes > 0,
+  );
+}
+
+/** Stores the role template a receptionist was set up with, for its usual name. */
+export function writeJob(home: HomePath, slug: string, job: string): Promise<void> {
+  return withRegistry(home, async (store) => {
+    await store.run('update receptionists set job = ? where slug = ?', [job, slug]);
+  });
 }
 
 /** Forgets one role's stored pairing: it keeps its own assistant again. Used by setup's rollback (PANT-3336). */
@@ -409,7 +444,11 @@ export async function writePairing(
     const mix =
       next.mix === undefined
         ? null
-        : JSON.stringify({ weights: next.mix.weights, keep_per_contact: next.mix.keepPerContact });
+        : JSON.stringify({
+            weights: next.mix.weights,
+            keep_per_contact: next.mix.keepPerContact,
+            ...(next.mix.turn === undefined ? {} : { turn: next.mix.turn }),
+          });
     await store.run(
       `insert into role_assistants
          (receptionist_id, audience, default_assistant, allowed_json, pick, mix_json, updated_at)
@@ -491,6 +530,7 @@ async function pickFromMix(
     ...(requested === undefined ? {} : { requested }),
     ...(row === undefined ? {} : { kept: row.assistant }),
     random,
+    now,
   });
   if (mix.contactId !== undefined && (picked.from === 'mix' || picked.from === 'returning')) {
     await mix.picks.run(
@@ -510,11 +550,29 @@ async function pickFromMix(
 export async function assistantForCall(
   home: HomePath,
   role: string,
-  requested?: string,
+  requested?: string | { defaultAssistant: string; allowed: string[] },
   mix?: MixPick,
 ): Promise<CallAssistant | undefined> {
   const found = await readRole(home, role);
   if (found === undefined) return undefined;
+  // A line can narrow a mixed role but cannot confer permission to speak for it.
+  if (typeof requested === 'object') {
+    const own = found.pairing;
+    const allowed = requested.allowed.filter((a) => allowedAssistants(own).includes(a));
+    const fallback = allowed.includes(requested.defaultAssistant) ? requested.defaultAssistant : allowed[0];
+    // None of the line's assistants is allowed any more: the role answers as it does without the line.
+    if (fallback !== undefined) {
+      const weights = Object.fromEntries(Object.entries(own.mix?.weights ?? {}).filter(([a]) => allowed.includes(a)));
+      const { mix: _wide, ...rest } = own;
+      found.pairing = {
+        ...rest,
+        defaultAssistant: fallback,
+        allowed,
+        ...(own.mix && Object.keys(weights).length > 1 ? { mix: { ...own.mix, weights } } : {}),
+      };
+    }
+    requested = undefined;
+  }
   // Without a call to pick for (the carrier's first line, the speech voice, a meeting), a mixed role gives its
   // default: the same every time, never a second draw that could differ from the call's own pick.
   const { mix: _mix, ...unmixed } = found.pairing;

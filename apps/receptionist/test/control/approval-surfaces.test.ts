@@ -158,8 +158,16 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always: it makes entries public",
         },
         {
+          "operation": "knowledge.facts.share",
+          "when": "always: callers may hear the facts",
+        },
+        {
           "operation": "knowledge.import",
           "when": "public or level assigned, except dry runs",
+        },
+        {
+          "operation": "knowledge.publish",
+          "when": "always: callers may hear the facts",
         },
         {
           "operation": "knowledge.update",
@@ -204,6 +212,14 @@ describe('R0.18 approval-required surfaces', () => {
         {
           "operation": "memory.move",
           "when": "copies caller cards and conversations to another memory adapter",
+        },
+        {
+          "operation": "numbers.assign",
+          "when": "always",
+        },
+        {
+          "operation": "numbers.release",
+          "when": "always",
         },
         {
           "operation": "operator_address.set",

@@ -26,6 +26,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // credits on one capped line and changes no setting.
   'character.voices': 'run',
   'character.sample': 'run',
+  // The Customize page (PANT-3532): the speech providers and the starter personas to choose from, and the library
+  // characters as pictures. Reading only; keeping a choice is `assistants.set`, which asks.
+  'voices.providers': 'run',
+  'assistants.starters': 'run',
+  'character.list': 'run',
   // The Characters screen (PANT-3379): each assistant with the character it wears, and the library with
   // where each character came from, its licence and likeness consent. Reading only; a session sees the
   // assistants of its own receptionists' roles.
@@ -50,6 +55,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'character.import': 'run',
   'character.refresh': 'request',
   'receptionist.list': 'run',
+  // The operator's own name for a receptionist (PANT-3519): shown in the app, never heard by a caller.
+  'receptionist.rename': 'run',
   'approvals.list': 'run',
   // PANT-3542: what ran out, on the Approvals page; asking again is the person route, never an operation.
   'approvals.ran_out': 'run',
@@ -84,6 +91,22 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'intake.review': 'run',
   'intake.apply': 'request',
   'intake.test_calls': 'run',
+  // The Knowledge screen (PANT-3520): reading a site, a file or an interview into a private list, and a person's choice
+  // for each fact, run. Sharing only asks: a signed-in person approves the words and what each receptionist changes.
+  'knowledge.site.read': 'run',
+  'knowledge.site.stop': 'run',
+  'knowledge.facts.list': 'run',
+  'knowledge.facts.text': 'run',
+  'knowledge.facts.talk': 'run',
+  'knowledge.facts.add': 'run',
+  'knowledge.facts.edit': 'run',
+  'knowledge.facts.choose': 'run',
+  'knowledge.scan': 'run',
+  'knowledge.publish': 'request',
+  'knowledge.look.choose': 'run',
+  'knowledge.facts.share': 'request',
+  // "Stop sharing" on the same screen: confirmed, and it only narrows what callers hear.
+  'knowledge.remove': 'run',
   // Calls and messages. `calls.events` is also the event stream, which checks the same session.
   'calls.list': 'run',
   'calls.show': 'run',
@@ -243,11 +266,16 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'talk.say': 'run',
   'talk.end': 'run',
   'talk.voice': 'run',
+  // Asked there, by voice, what the company does (PANT-3524): the answer is a public entry with answering
+  // switched on, so the browser only asks; the signed-in person approves it in place (D41, D110).
+  'knowledge.add': 'request',
   // "Try it now" after the setup wizard (PANT-3007): a typed try with no memory. Tuning it changes
   // nothing stored; keeping a change is `settings.set`, which for these keys is a pending approval.
   'try.start': 'run',
   'try.say': 'run',
   'try.end': 'run',
+  // Works with your AI and Home (PANT-3534): when an assistant last used this install over MCP.
+  'status.get': 'run',
   // The contacts page: the people a receptionist has talked to, and one person's card.
   'contacts.list': 'run',
   'contacts.card.show': 'run',
@@ -258,8 +286,23 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The Roles screen (PANT-3388): each role's assistants, one or a weighted mix, and how each does. A browser
   // only asks for a pairing change, always as a pending approval, and only for its own roles. `assistants.list` is above.
   'roles.show': 'run',
+  // The Phone numbers screen and the card on Home (PANT-3521). Changing one is the person route /api/v1/ui/phone.
+  'numbers.list': 'run',
   'roles.assign': 'request',
   'assistants.compare': 'run',
+  // Settings, "Where it runs" (PANT-3529): where Cardea runs, starting it at boot, the newest release and the
+  // prices of a rented server need no key. Moving it, installing an update and a backup are only asked for: each
+  // waits for `cardea approve` at the terminal (`STILL_AT_THE_TERMINAL` in person-route.ts). Renting and giving
+  // back a server take the provider's keys at the terminal, so the page shows those commands instead.
+  'where.show': 'run',
+  'where.service.install': 'run',
+  'where.move': 'request',
+  'update.check': 'run',
+  'update.apply': 'request',
+  'host.quote': 'run',
+  'receptionist.backup': 'request',
+  // Settings, "Voices and models" (PANT-3529): times the model when it runs on this machine.
+  'where.model.check': 'run',
 };
 
 /**
@@ -294,17 +337,18 @@ export function browserAsksOnly(op: AnyOperation): boolean {
 }
 
 /**
- * A fixed refusal of what a browser may not send to an operation it may call: `character.import` from a folder
- * on this machine or the bundled character, or onto a receptionist's assistant. The browser imports a Flayr
- * character into the library; giving it to an assistant is `assistants.set`, which asks.
+ * A fixed refusal of what a browser may not send to an operation it may call: `character.import` through another
+ * adapter or onto a receptionist's assistant. The browser imports into the library: the bundled character, a
+ * Flayr character, or a folder on this machine, which only asks and shows the path to whoever approves (PANT-3532).
+ * Giving a character to an assistant is `assistants.set`, which asks.
  */
 export function browserRefusal(op: AnyOperation, input: unknown): string | undefined {
   const fields = input !== null && typeof input === 'object' ? Object.keys(input) : [];
   if (op.name === 'knowledge.list' && fields.some((key) => key !== 'slug'))
     return 'The browser can only count all entries for a receptionist.';
   if (op.name !== 'character.import') return undefined;
-  if (fields.includes('flayr') && fields.every((field) => field === 'flayr')) return undefined;
-  return 'From the browser, a character is imported from Flayr into the library only.';
+  if (fields.length === 1 && ['flayr', 'folder', 'default'].includes(fields[0] ?? '')) return undefined;
+  return 'From the browser, a character is imported into the library only.';
 }
 
 /** The fixed refusal of a protected value; it never repeats the value or the key. */

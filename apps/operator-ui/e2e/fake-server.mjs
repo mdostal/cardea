@@ -173,16 +173,33 @@ function meetingOperation(meetings, name, input) {
   return [200, { data: { id: meeting.id, state: 'scheduled', changed: true }, untrusted: {} }];
 }
 
+/** Four receptionists of one business and one of another (PANT-3519): short name, business, usual name. */
+const RECEPTIONISTS = [
+  ['front-desk', 'Example Studio', 'Ada, front desk'],
+  ['studio', 'Example Studio', 'Ada, screener'],
+  ['studio-sales', 'Example Studio', 'Grace, sales'],
+  ['studio-team', 'Example Studio', 'Grace, team assistant'],
+  ['garden', 'Example Garden', 'Front desk'],
+];
+/** The operator's own names, by short name. */
+const ownNames = new Map();
+const operatorText = (text) => ({ text, source: 'operator', truncated: false });
+
 const OPERATIONS = {
   'receptionist.list': () => ({
-    data: {
-      receptionists: [
-        { slug: 'front-desk', level: 'screening' },
-        { slug: 'studio', level: 'responding' },
-      ],
-    },
-    untrusted: {},
+    data: { receptionists: RECEPTIONISTS.map(([slug]) => ({ slug, named: ownNames.has(slug), state: 'ready' })) },
+    untrusted: Object.fromEntries(
+      RECEPTIONISTS.flatMap(([slug, brand, usual], index) => [
+        [`receptionists[${index}].brand`, operatorText(brand)],
+        [`receptionists[${index}].name`, operatorText(ownNames.get(slug) ?? usual)],
+      ]),
+    ),
   }),
+  'receptionist.rename': ({ slug, name }) => {
+    if (name) ownNames.set(slug, name);
+    else ownNames.delete(slug);
+    return { data: { slug, named: ownNames.has(slug) }, untrusted: {} };
+  },
 };
 
 function send(response, status, body, headers = {}) {
@@ -254,7 +271,9 @@ export async function startFakeServer(options = {}) {
       }
       const operation = request.method === 'POST' ? OPERATIONS[name] : undefined;
       if (!operation) return json(response, 404, { error: { code: 'not_found', message: 'Unknown operation.' } });
-      return json(response, 200, operation());
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      return json(response, 200, operation(JSON.parse(body || '{}')));
     }
 
     // Static files from dist; any other path is a screen address and gets index.html.

@@ -1436,6 +1436,98 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea knowledge approve studio 0123456789abcdef',
     },
   },
+  'knowledge.publish': {
+    input: {
+      review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
+    },
+    output: { added: 1 },
+  },
+  'knowledge.site.read': {
+    input: { slug: 'studio', address: 'https://www.example.com' },
+    output: {
+      receptionist: 'studio',
+      state: 'reading',
+      reason: null,
+      pages: 0,
+      open: 0,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.site.stop': { input: { slug: 'studio' }, output: { receptionist: 'studio', stopping: true } },
+  'knowledge.facts.text': {
+    input: { slug: 'studio', from: { text: 'Prices' } },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.talk': {
+    input: { slug: 'studio', interview: 'gaps-ph-1' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.add': {
+    input: { slug: 'studio', title: 'Parking', body: 'Behind the shop.' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.edit': {
+    input: { slug: 'studio', id: 1, body: 'Behind the shop.' },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.facts.choose': {
+    input: { slug: 'studio', keep: [1] },
+    output: {
+      receptionist: 'studio',
+      added: 1,
+      left_out: 0,
+      open: 1,
+      kept: 0,
+      list: null,
+      next: 'cardea knowledge facts list studio',
+    },
+  },
+  'knowledge.look.choose': {
+    input: { slug: 'studio', keep: [1] },
+    output: { receptionist: 'studio', kept: 1, next: 'cardea knowledge facts list studio' },
+  },
+  'knowledge.facts.share': {
+    input: { slug: 'studio', list: '0123456789abcdef', answering: true },
+    output: {
+      receptionist: 'studio',
+      shared: 1,
+      rules: 0,
+      receptionists: [{ slug: 'studio', answering: true }],
+      next: 'cardea knowledge public studio',
+    },
+  },
   'knowledge.approve': {
     input: { slug: 'studio', draft: '0123456789abcdef' },
     output: {
@@ -1524,6 +1616,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       name: 'Doorway',
       adapter: 'default',
       source: 'default',
+      credit: null,
       fallbacks: [],
       next: 'cardea character show studio',
     },
@@ -1686,6 +1779,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'receptionist.rename': {
+    input: { slug: 'studio', name: 'Desk' },
+    output: { slug: 'studio', name: 'Desk', named: true },
+  },
   'assistants.face': {
     input: { assistant: 'front', face: 'picture' },
     output: {
@@ -1716,6 +1813,11 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       warning: null,
     },
   },
+  'numbers.assign': {
+    input: { number: '+14155550100', receptionist: 'studio' },
+    output: { number: '+14155550100', receptionist: 'studio', assistant: 'studio', allowed: ['studio'] },
+  },
+  'numbers.release': { input: { number: '+14155550100' }, output: { number: '+14155550100', note: 'ok' } },
   'numbers.assistant': {
     input: { slug: 'studio', assistant: 'front' },
     output: { receptionist: 'studio', assistant: 'front' },

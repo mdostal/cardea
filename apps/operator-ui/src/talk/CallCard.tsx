@@ -2,6 +2,8 @@
 // starts a voice conversation right there. The live view under it says who is speaking, shows the transcript and
 // has End. Typing is a small link. When voice cannot run, the button says what is missing and leads to it.
 // Above the call button it says plainly when the assistant has been told nothing about the company yet.
+import { Link } from 'wouter';
+import { customizeRolePath } from '../customize/paths';
 import { TalkWith } from '../screens/Talk';
 import { useAssistantName } from './assistant-name';
 import { KnowsNothing } from './knows';
@@ -17,6 +19,9 @@ export interface CallCardProps {
   company?: string | undefined;
 }
 
+/** What a card says while the assistant's name is not known. */
+const UNNAMED = 'Your receptionist';
+
 export function CallCard({ slug, name, does, company }: CallCardProps) {
   const title = `call-${slug}`;
   return (
@@ -25,6 +30,9 @@ export function CallCard({ slug, name, does, company }: CallCardProps) {
       {does ? <p className="call-does">{does}</p> : null}
       <KnowsNothing slug={slug} name={name} company={company} />
       <TalkWith key={slug} slug={slug} name={name} embedded />
+      <p className="small call-customize">
+        <Link href={customizeRolePath(slug)}>Customize {name === UNNAMED ? 'it' : name}</Link>
+      </p>
     </article>
   );
 }
@@ -32,5 +40,5 @@ export function CallCard({ slug, name, does, company }: CallCardProps) {
 /** A call card for a receptionist known only by its short name: the assistant's name is read from the install. */
 export function NamedCallCard({ slug, does }: { slug: string; does?: string | undefined }) {
   const name = useAssistantName(slug);
-  return <CallCard slug={slug} name={name ?? 'Your receptionist'} does={does} />;
+  return <CallCard slug={slug} name={name ?? UNNAMED} does={does} />;
 }

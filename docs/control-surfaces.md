@@ -9,7 +9,7 @@ Every API-enabled operation is mounted at `POST /api/v1/operations/<name>` on th
 Every surface uses the same fixed error body, with a fixed message built from code and never from outside text:
 
 ```json
-{ "error": { "code": "unauthorized | forbidden | confirm_required | invalid_input | rate_limited | unsupported_surface | internal_error", "message": "..." } }
+{ "error": { "code": "unauthorized | forbidden | confirm_required | invalid_input | rate_limited | unsupported_surface | gone | internal_error", "message": "..." } }
 ```
 
 Example workflow (header files keep tokens out of shell history and process listings):
@@ -89,10 +89,10 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 
 | Screen | Operations |
 | --- | --- |
-| Shell, approvals, devices | `receptionist.list`, `approvals.list`, `approvals.ran_out`, `ui.sessions.list`, `ui.sessions.revoke` |
+| Shell, approvals, devices | `receptionist.list`, `receptionist.rename` ([receptionist-names.md](receptionist-names.md)), `approvals.list`, `approvals.ran_out`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
-| Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`; `character.place` and `character.flayr.unlink` as requests only |
+| Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`, `character.list`, `voices.providers`, `assistants.starters`; `character.import` into the library, from a folder as a request; `character.place` and `character.flayr.unlink` as requests only |
 | Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Settings, Improve for others ([improve-for-others.md](improve-for-others.md)) | `share.list`, `share.set`, `share.prepare`, `share.edit`, `share.drop`, `share.export`, `share.repository`; `share.approve` as a request only, one per share |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
@@ -100,7 +100,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Setting up by talking ([intake.md](intake.md)) | `setup.talk.start`, `intake.show`, and `talk.start` with the interview |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
-What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`), link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link) and get a phone number (`POST /api/v1/ui/phone`, PANT-3453). They all take a `ui` token from the listener's own origin only.
+What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`), link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link) and get, move or let go of a phone number (`POST /api/v1/ui/phone`, PANT-3453, PANT-3521). They all take a `ui` token from the listener's own origin only.
 
 What a browser session can never do:
 
@@ -164,7 +164,7 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
-| `knowledge.add` | `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id] [--tags] [--public [--answering]]` | `write`; approval-required with `--public` | The entry written, stamped provenance `operator`, and `answering` when `--answering` switched it on. Refused when the id is taken |
+| `knowledge.add` | `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id] [--tags] [--public [--answering]]` | `write`; approval-required with `--public`; a request from the signed-in browser (PANT-3524) | The entry written, stamped provenance `operator`, and `answering` when `--answering` switched it on. Refused when the id is taken |
 | `knowledge.update` | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | `write`; approval-required with `--public` (which needs `--kind`, `--title` and `--body`), confirmed with `--private` | The entry as changed |
 | `knowledge.list` | `cardea knowledge list <slug> [--kind] [--tag] [--public]` | `read_sensitive` | The entries, with id, kind, tags, `public`, provenance, import file and dates. A paired browser may supply only the receptionist slug and receives only the entry count in `data.count`. |
 | `knowledge.show` | `cardea knowledge show <slug> <id>` | `read_sensitive` | One entry |
@@ -174,6 +174,18 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 | `knowledge.draft` | `cardea knowledge draft <slug> --from <url or file>` | `write` | A private list of proposed public entries, each with its source line. `from` is an `https` address, or `{ name, text }` of a file. The page's text is outside data and comes back in `untrusted` ([knowledge.md](knowledge.md#drafting-entries-from-your-own-page)) |
 | `knowledge.drafts` | `cardea knowledge drafts <slug>` | read; `read_sensitive` | The list that waits for approval, or none |
 | `knowledge.approve` | `cardea knowledge approve <slug> <draft> [--except <numbers>] [--answering]` | `write`; always approval-required | The ids published. `draft` names the exact list; `answering` also switches on answering |
+| `knowledge.site.read` | `cardea knowledge site read <slug> <address>` | `write` | Reads at most 40 important pages of a site into the [checked list](knowledge.md#the-knowledge-screen); makes nothing public. Over the API and MCP it goes on in the background |
+| `knowledge.site.stop` | `cardea knowledge site stop <slug>` | `write` | Whether a reading was stopped; what was found stays |
+| `knowledge.facts.list` | `cardea knowledge facts list <slug>` | `read_sensitive` | The checked list, the pages read, the look found, what is missing, and who could use the facts. All words of a page are under `untrusted` |
+| `knowledge.facts.text` | `cardea knowledge facts text <slug> --from <file>` | `write` | Facts of a file or of pasted text, added to the list |
+| `knowledge.facts.talk` | `cardea knowledge facts talk <slug> <interview>` | `write`, `read_sensitive` | The answers of a `gaps-` interview, added to the list |
+| `knowledge.facts.add` | `cardea knowledge facts add <slug> --title <title> --body <body> [--group] [--use]` | `write` | One fact by hand, kept; with `--use never_say` or `put_through` a rule callers never hear |
+| `knowledge.facts.edit` | `cardea knowledge facts edit <slug> <id> [--title] [--body] [--group]` | `write` | New words, kept; callers hear the old ones until an approval |
+| `knowledge.facts.choose` | `cardea knowledge facts choose <slug> [--keep <ids>] [--drop <ids>] [--undo <ids>]` | `write` | Keeps, drops or takes back facts by number. There is no "keep all" |
+| `knowledge.look.choose` | `cardea knowledge facts look <slug> [--keep <ids>] [--drop <ids>]` | `write` | Keeps or drops the name, logo, colour and links found; applies nothing |
+| `knowledge.facts.share` | `cardea knowledge facts share <slug> <list> [--others <slugs>] [--answering]` | `write`; always approval-required | Makes the kept facts sayable by every receptionist named (`shared` in place of the list: no new fact, the ones approved before), and with `--answering` makes each able to answer. `list` names the exact words |
+| `knowledge.scan` | `cardea knowledge scan --from <address or file> [--linked]` | `write` | One page or text as facts, its look and the pages to read next; stores nothing |
+| `knowledge.publish` | `cardea knowledge publish --review <file>` | `write`, install-wide; always approval-required | Makes exactly the facts in `review` sayable by its `targets` |
 | `contacts.add` | `cardea contacts add <slug> [--kind] --name <name> [--email] [--phone] [--domain]` | `write` | The contact and whether it was `created`; an existing contact with one of the keys is returned unchanged |
 | `contacts.list` | `cardea contacts list <slug> [--search <words>] [--limit <n>] [--offset <n>]` | `read_sensitive` | The people the receptionist has talked to, newest first: contact id, the names they gave, number, email, the last time, how many conversations and their level, plus the `total`. Reads calls, messages and booking requests, so it works with any memory adapter. What they gave is in `untrusted` |
 | `contacts.show` | `cardea contacts show <slug> (--email \| --phone \| --domain)` | `read_sensitive` | One contact with its keys and relations, each with `status` `current`, `ended` or `future` |
@@ -268,6 +280,7 @@ cardea mcp --scope full      # read + read_sensitive + write + admin
 - **An empty home is served too (PANT-3396).** Starting creates nothing. Only `setup.overview`, `wizard.next`, `wizard.stack` and, with write scope, `setup.prepare` are listed until the home is prepared; then the server sends `notifications/tools/list_changed` and every other tool of the scope works in the same session. A home that can never hold an instance (it is a file or a link) is refused before stdin is read, with the reason on stderr and nothing on stdout.
 - Test talks (`try.*`) run inside the `cardea mcp` process and need no service. `talk.*` keeps its conversation like a call and needs the running service.
 - Stdout carries only MCP protocol frames; all logging goes to stderr.
+- **When an assistant last used it (PANT-3534).** A tool call writes the time and the scope to `mcp-last-use.json` in the home, at most once a minute and never in a home with no instance; no client name, tool or argument is kept. `status.get` reports it as `ai`, and the browser page "Works with your AI" (`/ai`, under Settings) shows it beside the lines that connect Claude Code or Claude Desktop read-only.
 - **Authority warning:** a stdio MCP client acts with the operator's own authority; it is the operator. `cardea doctor` prints this warning when an MCP client configuration naming `cardea mcp` or `CARDEA_MCP_HTTP=1` is present.
 
 ### The way in for an AI agent (PANT-3396)
@@ -426,7 +439,9 @@ Hearing a voice before choosing it ([character-format.md](character-format.md#he
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
 | `character.voices` | `cardea character voices <slug> [--provider <name>]` | `read` | The speech adapter's documented voices (name, short note, whether the character uses it) and the providers that have a list |
-| `character.sample` | `cardea character sample <slug> <voice> [--provider] [--model] [--text]` | `write` | The spoken line (quoted operator text), whether it came from the cache, the format, size and cached file; with `audio: true` (the operator UI) also the audio as a `data:audio/...` URL |
+| `character.sample` | `cardea character sample <slug> <voice> [--provider] [--model] [--style] [--text]` | `write` | The spoken line (quoted operator text), whether it came from the cache, the format, size and cached file; with `audio: true` (the operator UI) also the audio as a `data:audio/...` URL |
+| `voices.providers` | `cardea character voice-providers <slug>` | `read` | Every speech adapter of this build: ready or what it still needs, its models, whether it lists voices and takes a speaking style, and about what a minute costs |
+| `assistants.starters` | `cardea assistants starters` | `read` | The starter personas to pick from (quoted operator text) and the files left out, with the reason |
 
 `character.sample` spends the operator's own provider credits on one line of at most 300 characters and changes no setting, so it is not approval-required (D41). It needs `write`: the default read-only MCP server and `read` tokens do not list it, and each call writes an `operation_executed` audit row. The key comes from the receptionist's own secrets and is never an input or an output. A browser session may call both from the Character screen; the UI plays the sample from a `data:` URL, which the UI's `media-src 'self' data: blob:` allows.
 

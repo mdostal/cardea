@@ -5,6 +5,8 @@ const statuses = {
   forbidden: 403,
   confirm_required: 409,
   invalid_input: 400,
+  /** What was asked for was there a moment ago. */
+  gone: 410,
   rate_limited: 429,
   unsupported_surface: 404,
   internal_error: 500,

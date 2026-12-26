@@ -45,7 +45,7 @@ function reach(home: { number?: string; channels?: ChannelRow[] } = {}) {
   const calls: string[] = [];
   const services = (): Partial<OperationServices> => ({
     phoneNumbers: {
-      search: async () => [],
+      search: async () => Promise.reject(new Error('nobody searches here')),
       buy: async (_h, s, wanted) => {
         calls.push(`buy ${s}`);
         return { e164: wanted.e164, how: 'bought' };

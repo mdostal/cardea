@@ -21,7 +21,8 @@ import { SETUP_HELPER_SLUG } from '../../receptionist/src/setup-chat/helper.js';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
 import { type FakeInstall, fakeInstall } from '../../receptionist/test/support/fake-providers.js';
 import { TALK_BY_VOICE, VOICE_LISTENING, VOICE_STOPPED } from '../src/screens/Talk';
-import { START_TALK } from '../src/setup/Start';
+import { FIRST_TITLE } from '../src/setup/first/FirstFive';
+import { START_TALK } from '../src/setup/paths';
 
 /** Invented, and put together here so that the repository scan finds none. */
 const GOOGLE_KEY = ['google', 'test', 'key', 'not', 'real'].join('-');
@@ -258,8 +259,8 @@ it('start page, spoken setup, Create, then "Call Robin": all by voice and clicks
     document.addEventListener('input', count, true);
   });
 
-  // The start page: a new install is sent there, and "Talk it through" is the large button.
-  await page.getByRole('heading', { name: 'Set up your assistant' }).waitFor();
+  // The start page: a new install is sent there, and "Talk it through" is one of its other ways.
+  await page.getByRole('heading', { name: FIRST_TITLE }).waitFor();
   await page.getByRole('link', { name: START_TALK }).click();
   await page.getByRole('heading', { name: 'Talk it through' }).waitFor();
   step('a new install opened the start page, and "Talk it through" the setup talk');

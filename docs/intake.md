@@ -52,6 +52,10 @@ If somebody says "stop recording", the transcript stops and the interview ends t
 
 It never asks for a password, code or key. When somebody reads one out, code takes it out before the transcript, the live view, the model and the draft see it, and they are told to enter it themselves in the setup wizard. This recognises the usual ways of saying one ("the password is …", "the alarm code is …", card numbers, keys); it cannot recognise a secret that is not called one. The sound of a meeting is never recorded during an interview, whatever the setting for meetings is. The speech service that turns the voice into text does hear it, as it hears every call.
 
+## The short interview about what is missing
+
+**Answer by talking** on the [Knowledge screen](knowledge.md#the-knowledge-screen) holds an interview named `gaps-<letters>-<number>`. The letters say what it asks: `s` what you offer, `r` who may be put through, `p` prices, `h` hours, `n` what never to say. It asks only those, one at a time, in fixed words, and keeps your answer as you said it. Say "skip" to leave one out. The answers go into the checked list, where you check them before anybody hears them. It makes no draft of a receptionist and is not shown under Interviews.
+
 ## Read the draft
 
 ```sh
@@ -109,7 +113,7 @@ The operator app has the same review on its Interviews page: one card per recept
 
 ## Setting up by talking
 
-PANT-3461. On a new install the first choice of the start page is **Talk it through** (`/ui/start/talk`). It asks for a model and its key when there is none, then holds this interview by voice (with a Google key, or another configured voice) or by typing, in about fifteen minutes. The notes fill in beside the talk. At the end the same page shows the draft to change, create and approve, and then leads to a talk with the new receptionist and to the calendar and phone steps on Home.
+PANT-3461. On a new install the start page offers **Talk it all through** (`/ui/start/interview`) among its other ways, beside the four places of [the first five minutes](first-five.md). It asks for a model and its key when there is none, then holds this interview by voice (with a Google key, or another configured voice) or by typing, in about fifteen minutes. The notes fill in beside the talk. At the end the same page shows the draft to change, create and approve, and then leads to a talk with the new receptionist and to the calendar and phone steps on Home.
 
 The interview is held by a receptionist called `setup-helper`, which `setup.talk.start` makes once: no number, no calendar, answering off, recording off. It uses the model the install was given, and so do the receptionists created from the talk. Leave the page and come back, and the talk goes on where it stopped; "Start a new talk" begins another and keeps the old one. The helper stays on the install so you can talk through the next change; it is not offered in the receptionist list.
 

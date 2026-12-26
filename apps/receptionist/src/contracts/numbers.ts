@@ -2,13 +2,65 @@
 // account, searches, buys or picks a number and binds its voice webhook.
 // Phone numbers here are operator data; none of them reaches the model.
 
-/** A number on offer. `monthlyPrice.amount` is a decimal string, as the carrier gives it. */
+/** An amount as the carrier gives it: `amount` is a decimal string. */
+export interface NumberPrice {
+  amount: string;
+  currency: string;
+}
+
+/**
+ * What the carrier demands before a number can be used: an address anywhere, in the number's country, in its
+ * town or abroad, identity or business papers, or agreeing to terms.
+ */
+export type NumberNeed = 'address' | 'address_in_country' | 'address_in_town' | 'address_abroad' | 'papers' | 'terms';
+
+/** A number on offer. What the carrier did not say is absent. */
 export interface NumberOffer {
   offerId: string;
   e164: string;
+  /** The town, as the carrier writes it. */
   locality?: string;
-  monthlyPrice?: { amount: string; currency: string };
-  capabilities: { voice: boolean };
+  /** The two-letter state or province, in the United States and Canada. */
+  region?: string;
+  monthlyPrice?: NumberPrice;
+  /** What the carrier asks once, when the number is bought. */
+  oneOffPrice?: NumberPrice;
+  capabilities: { voice: boolean; sms?: boolean };
+  needs?: NumberNeed;
+}
+
+/** The ways a carrier's search can be narrowed in one country. A page shows these and no others. */
+export interface NumberFilters {
+  areaCode: boolean;
+  town: boolean;
+  /** A two-letter state or province. */
+  region: boolean;
+  /** The carrier finds a town only together with its state. */
+  townNeedsRegion: boolean;
+  /** Digits anywhere in the number. */
+  digits: boolean;
+  tollFree: boolean;
+}
+
+export interface NumberQuery {
+  /** Two-letter country code. */
+  country: string;
+  areaCode?: string;
+  town?: string;
+  region?: string;
+  /** Digits anywhere in the number; with a leading `+`, the start of the whole number. */
+  contains?: string;
+  /** Only toll free numbers. Otherwise a search returns none of them. */
+  tollFree?: boolean;
+  limit: number;
+  /** `next` of the page before, with the same query. */
+  from?: string;
+}
+
+/** One page of offers. `next` is there when the carrier may have more, also when this page is empty. */
+export interface NumberPage {
+  offers: NumberOffer[];
+  next?: string;
 }
 
 /** A number the account owns; `boundTo` is the voice URL it is bound to, when bound. */
@@ -24,12 +76,14 @@ export interface PurchaseConfirmation {
 }
 
 /** The most offers one search returns, whatever `limit` asks for. */
-export const NUMBERS_SEARCH_CAP = 10;
+export const NUMBERS_SEARCH_CAP = 20;
 
 /**
  * A carrier's numbers API behind Cardea's own port.
  *
- * - `search` returns at most `min(limit, NUMBERS_SEARCH_CAP)` offers, all with voice; `monthlyPrice`
+ * - `filters` says how its search can be narrowed in a country, from the carrier's own API reference;
+ *   `search` refuses any other narrowing with a `NumbersError` of kind `invalid`, before any call.
+ * - `search` returns at most `min(limit, NUMBERS_SEARCH_CAP)` offers a page, all with voice; `monthlyPrice`
  *   is present only when the carrier reported one.
  * - `buy` spends money: it throws a `NumbersError` of kind `confirmation`, and calls the carrier not at
  *   all, unless `confirm.e164` equals the offer's number exactly (s1-numbers-twilio, D41 spirit).
@@ -41,7 +95,8 @@ export interface NumbersAdapter {
   /** The carrier publishes no number prices; they are quoted on request (Bandwidth, PANT-3026). */
   readonly pricesOnRequest?: boolean;
   connect(): Promise<{ accountLabel: string; trial: boolean }>;
-  search(q: { country: string; areaCode?: string; contains?: string; limit: number }): Promise<NumberOffer[]>;
+  filters(country: string): NumberFilters;
+  search(q: NumberQuery): Promise<NumberPage>;
   buy(offerId: string, confirm: PurchaseConfirmation): Promise<OwnedNumber>;
   list(): Promise<OwnedNumber[]>;
   bind(numberId: string, b: { voiceUrl: string; statusUrl?: string }): Promise<void>;

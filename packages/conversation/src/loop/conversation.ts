@@ -433,7 +433,7 @@ export async function createConversation(
   let held = false;
   let turns = 0;
   let consecutiveFailures = 0;
-  let heldMessage = false;
+  let heldQuestion = false;
   let askedBeforeMessage = false;
   let current: ConversationOutcome | undefined;
   const history: HistoryMessage[] = [];
@@ -846,15 +846,9 @@ export async function createConversation(
       }
     }
 
-    // A message the model takes in a reply that still asks the caller something would end the call before the
-    // answer (PANT-2675): hold it once, so the caller can answer; the next take_message ends the call.
-    if (
-      action?.type === 'take_message' &&
-      decision.action?.type === 'take_message' &&
-      !heldMessage &&
-      ASKS.test(text)
-    ) {
-      heldMessage = true;
+    // A terminal question needs an answer, even when the model chose end/no_fit.
+    if ((action?.type === 'end' || action?.type === 'take_message') && !heldQuestion && ASKS.test(text)) {
+      heldQuestion = true;
       action = null;
       // A held reply that already asked how to reach them was the one more ask (PANT-3423).
       if (CONTACT_ASK.test(text)) askedBeforeMessage = true;
@@ -895,6 +889,16 @@ export async function createConversation(
     // A reply with no words is never sent (PANT-2780): the caller would hear nothing. A fixed line goes instead.
     if (text.trim() === '') {
       text = (action && lines.emptyClose?.[action.type]) ?? lines.emptyReply ?? lines.apology;
+      ownWords = false;
+    }
+    // Keep the one-ask bound, including actions that have already taken effect.
+    if (action && ASKS.test(text)) {
+      // Preserve complete statements before the first ask, including a transfer announcement.
+      const ask = text.search(ASKS);
+      const cut = [...text.slice(0, ask).matchAll(/[.!](?=\s)/gu)].at(-1)?.index;
+      const closing = cut === undefined ? '' : text.slice(0, cut + 1);
+      const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
+      text = goodbye.length <= limits.maxOutputCharsPerTurn ? goodbye : 'Goodbye.';
       ownWords = false;
     }
     let spoken: TurnDecision = decision;

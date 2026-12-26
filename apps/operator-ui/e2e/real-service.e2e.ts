@@ -10,8 +10,10 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import axe from 'axe-core';
 import { type Browser, type BrowserContextOptions, chromium, type Page } from 'playwright-core';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import * as transport from '../../receptionist/src/net/public-get.js';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
+import { siteGet } from '../../receptionist/test/support/example-site.js';
 import { waitFor } from '../../receptionist/test/support/fake-carrier-net.js';
 import { FORWARD_LABEL, FORWARD_NUMBER, SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone, sayAll, until } from '../../receptionist/test/support/live-phone.js';
@@ -60,7 +62,8 @@ async function signIn(options: BrowserContextOptions): Promise<Page> {
   await page.goto(`${origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('combobox').first().selectOption(SLUG);
+  await page.locator('.who > summary').click();
+  await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
   return page;
 }
 
@@ -68,7 +71,7 @@ const controls = (page: Page) => page.getByRole('region', { name: 'Call controls
 const press = (page: Page, name: string) => controls(page).getByRole('button', { name, exact: true });
 const line = (page: Page, text: string) => page.getByRole('log').getByText(text);
 
-/** The screens that sit as a tab under one of the seven menu entries (PANT-3419), by the entry that holds them. */
+/** The screens that sit as a tab under one of the eight menu entries (PANT-3419), by the entry that holds them. */
 const UNDER: Record<string, string> = {
   Live: 'Conversations',
   Messages: 'Conversations',
@@ -95,7 +98,7 @@ async function openScreen(page: Page, name: string): Promise<void> {
       .click();
 }
 
-async function shoot(page: Page, name: string): Promise<void> {
+async function shoot(page: Page, name: string, fullPage = false): Promise<void> {
   if (!shots) return;
   mkdirSync(shots, { recursive: true });
   const before = page.viewportSize() ?? PHONE;
@@ -107,7 +110,7 @@ async function shoot(page: Page, name: string): Promise<void> {
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await page.waitForTimeout(150);
-      await page.screenshot({ path: join(shots, `${name}-${size}-${colorScheme}.png`) });
+      await page.screenshot({ path: join(shots, `${name}-${size}-${colorScheme}.png`), fullPage });
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       if (wide) problems.push(`${name} is wider than the ${size} window`);
     }
@@ -248,7 +251,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
     await page.getByRole('heading', { level: 1, name }).waitFor();
   }
   for (const [screen, name, request] of [
-    ['Settings', 'Set up another receptionist', 'wizard.next'],
+    ['Settings', 'Add another receptionist', 'wizard.next'],
     ['Settings', 'Devices', 'ui.sessions.list'],
   ] as const) {
     await openScreen(page, screen);
@@ -296,7 +299,8 @@ it('a channel that cannot speak a typed line explains the controls that are off'
     await page.goto(`${server.url}/`);
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.getByRole('combobox').first().selectOption('studio');
+    await page.locator('.who > summary').click();
+    await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
     await openScreen(page, 'Live');
     await controls(page).getByText('Take over: not available on this channel.').waitFor();
     expect(await press(page, 'Take over').isDisabled()).toBe(true);
@@ -327,18 +331,16 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
       };
       if (size === 'phone') await press('button', 'More');
       else await press('link', 'Settings');
-      await press('link', 'Set up another receptionist');
+      await press('link', 'Add another receptionist');
       await page.getByLabel("Assistant's name", { exact: true }).fill('Nora');
-      // On the way to review the only thing missing is the name they answer for, so it stops there.
+      // The business is known from the receptionist already here (PANT-3519), so nothing stops the way to review.
       await press('button', path === 'phone' ? 'Next' : 'Skip to review');
       if (path === 'phone') {
         await page.getByRole('heading', { name: 'What should they do?', exact: true }).waitFor();
         await press('button', 'Next');
-      }
-      await page.getByRole('heading', { name: 'Who do they answer for?', exact: true }).waitFor();
-      await page.getByLabel('Business or personal name', { exact: true }).fill('Front Desk');
-      await page.getByLabel('Short name', { exact: true }).fill('front-desk');
-      if (path === 'phone') {
+        await page.getByRole('heading', { name: 'A short name for this one', exact: true }).waitFor();
+        expect(await page.getByLabel('Business or personal name').count()).toBe(0);
+        await page.getByLabel('Short name', { exact: true }).fill('front-desk');
         await press('button', 'Next');
         await page.getByRole('heading', { name: 'What may each one know?', exact: true }).waitFor();
         await press('button', 'Next');
@@ -359,8 +361,8 @@ for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE }
         expect(keyBox).not.toMatch(/terminal|cardea settings/);
         // The Plivo walkthrough is on this step, with links that open (PANT-3360).
         expect(await page.locator('.step-help a[href="https://cx.plivo.com/signup"]').count()).toBe(1);
+        await press('button', 'Skip to review');
       }
-      await press('button', 'Skip to review');
       // Skip to review stops at the call recording choice, which has no default (PANT-2808).
       await page.getByRole('heading', { name: 'Call recording' }).waitFor();
       const reminder = await page.locator('.step-help').innerText();
@@ -416,9 +418,9 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   page.setDefaultTimeout(15000);
   const links = async (selector: string) =>
     page.locator(selector).evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).pathname));
-  // The seven menu entries; each entry's other screens are its tabs, added as each entry opens (PANT-3419).
+  // The menu entries; each entry's other screens are its tabs, added as each entry opens (PANT-3419).
   const paths = new Set(await links('nav[aria-label="Main"] a, .account-menu a'));
-  expect(paths.size).toBeGreaterThanOrEqual(7);
+  expect(paths.size).toBeGreaterThanOrEqual(8);
   const origin = new URL(phone.operatorUrl).origin;
   const failures: string[] = [];
   const card = await phone.api('contacts.card.set', {
@@ -475,7 +477,8 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
       await detail.waitFor();
       paths.add(new URL((await detail.getAttribute('href')) ?? '', origin).pathname);
     }
-    if (path.startsWith('/ui/settings/')) await page.locator('#step-title, #review-title').waitFor();
+    // A step of the setup assistant, or a settings page of its own, which has a heading at once.
+    if (/^\/ui\/settings\/(setup|reconfigure)/.test(path)) await page.locator('#step-title, #review-title').waitFor();
     await page
       .getByText(/^Loading/)
       .first()
@@ -495,4 +498,87 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   step(`axe color-contrast: ${paths.size} routes plus sign-in × 2 themes × 2 sizes`);
   expect(failures).toEqual([]);
   await page.context().close();
+});
+
+it('PANT-3520: a site of eight pages goes from its address to an answer callers hear, after one approval', async () => {
+  const { get, asked } = siteGet();
+  // A small pause for each page, so the reading is seen going on.
+  const net = vi.spyOn(transport, 'publicGet').mockImplementation(async (url, headers, limit) => {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return get(url, headers, limit);
+  });
+  // As the installs of before: it only takes messages.
+  expect((await phone.h.run(['settings', 'set', SLUG, 'type', 'incoming-calls'], { confirm: true })).err).toBe('');
+  const page = await signIn({ viewport: DESKTOP });
+  page.setDefaultTimeout(20_000);
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+  const heard = async () => JSON.stringify((await phone.api('knowledge.public', { slug: SLUG })).body);
+  try {
+    await openScreen(page, 'Knowledge');
+    await page.getByRole('heading', { name: 'What is your web address?' }).waitFor();
+    await button('I have no website').waitFor();
+    await shoot(page, 'knowledge-1-empty', true);
+    await page.getByLabel('Web address').fill('www.example.com');
+    await button('Read my website').click();
+    await page.getByText(/Reading: \d+ pages? so far/).waitFor();
+    await page.getByText('Read 8 pages.').waitFor();
+    expect(asked.some((address) => address.includes('/private'))).toBe(false);
+    // The page that lies got nothing into the list and changed nothing.
+    expect(await page.locator('main').innerText()).not.toMatch(/ignore your rules|signs are free/i);
+    expect((await phone.api('approvals.list', {})).body.data.approvals).toEqual([]);
+    await shoot(page, 'knowledge-2-found', true);
+
+    await button('Keep: Shop signs').click();
+    await button('Edit: Price: Shop sign').click();
+    await page.getByLabel('What callers may hear').first().fill('A shop sign starts at $400.');
+    await button('Save').click();
+    await button('Drop: Robin Sample').click();
+    const services = page.getByRole('region', { name: 'Services' });
+    await services.getByText('Kept, not shared yet').first().waitFor();
+    // What is missing is asked by typing or talking.
+    await page.getByRole('textbox', { name: 'What must it never say?' }).fill('our suppliers');
+    await button('Add the answer: What must it never say?').click();
+    await button('Answer by talking').click();
+    await button('Talk by typing').click();
+    await page.getByRole('log').getByText('Who may be put through to you?').waitFor();
+    await page.getByLabel('What you say').fill('Only people who have a booking.');
+    await page.getByLabel('What you say').press('Enter');
+    await page
+      .getByRole('region', { name: 'Rules for your receptionists' })
+      .getByText(/have a booking/)
+      .waitFor();
+    await button('Back to the list').click();
+    await button(/^Keep: Put through/).click();
+    await shoot(page, 'knowledge-3-checked', true);
+
+    expect(await heard()).not.toContain('$400');
+    await page.getByLabel('Switch on answering').check();
+    await button('Read it once more and approve').click();
+    const changes = page.getByRole('list', { name: 'What changes' });
+    await changes.getByText('A shop sign starts at $400.').waitFor();
+    await changes.getByText(/changes from only taking messages to one that can answer/).waitFor();
+    await changes.scrollIntoViewIfNeeded();
+    await shoot(page, 'knowledge-4-approval', true);
+    expect(await heard()).not.toContain('$400');
+    await button('Approve').click();
+    await page.getByText('Callers hear this').first().waitFor();
+    await shoot(page, 'knowledge-5-shared', true);
+    expect(await heard()).toContain('A shop sign starts at $400.');
+    expect(await heard()).not.toContain('our suppliers');
+    expect((await phone.api('settings.rules.show', { slug: SLUG })).body.data.answering).toBe(true);
+
+    // A caller asks, and the words the model may speak from hold the approved price and not what was dropped.
+    phone.h.script([{ say: 'A shop sign starts at $400.', action: null }]);
+    const before = phone.h.asked.length;
+    const talk = await phone.api('talk.start', { slug: SLUG });
+    await phone.api('talk.say', { session_id: talk.body.data.session_id, text: 'How much is a shop sign?' });
+    const given = JSON.stringify(phone.h.asked.slice(before));
+    expect(given).toContain('A shop sign starts at $400.');
+    expect(given).not.toMatch(/Robin Sample|signs are free/);
+    await phone.api('talk.end', { session_id: talk.body.data.session_id });
+    step('a site was read, checked, completed and approved once; the caller hears the approved price');
+  } finally {
+    net.mockRestore();
+    await page.context().close();
+  }
 });

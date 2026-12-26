@@ -1,5 +1,5 @@
 // Decides one waiting change where the person meets it (D110): what will change, then Approve or Turn it down. Each
-// change takes its own click. What is decided at a terminal only shows the command instead, and so does a change
+// change takes its own click. One that can no longer succeed says so and can only be removed (PANT-3520). What is decided at a terminal only shows the command instead, and so does a change
 // this page cannot read. A change that takes a key (a new carrier, calendar or channel, PANT-3412) asks for it here,
 // in boxes the page never reads into its state; a wrong one is refused in plain words and typed again in place.
 // Connecting Gmail (PANT-3413), or choosing Google as the read or booking calendar (PANT-3414), takes the client
@@ -33,6 +33,9 @@ export interface ApproveHereProps {
 
 type State = 'open' | 'busy' | 'approved' | 'refused';
 
+/** More lines than this scroll in a box of their own, so the buttons and the page below stay in reach. */
+const LONG_LIST = 8;
+
 const leaveForGoogle = (url: string) => window.location.assign(url);
 
 export function ApproveHere({
@@ -64,6 +67,7 @@ export function ApproveHere({
 
   const keys = change?.keys ?? [];
   const google = change?.google_consent;
+  const long = (change?.details.length ?? 0) > LONG_LIST;
   const decide = async (yes: boolean, typed?: Record<string, string>) => {
     setState('busy');
     setProblem(null);
@@ -110,11 +114,20 @@ export function ApproveHere({
     <div className="approve-here" data-approval={id}>
       {change && !brief ? <p>{change.summary}</p> : null}
       {change && change.details.length > 0 ? (
-        <ul className="small" aria-label="What changes">
-          {change.details.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <>
+          {long ? (
+            <p className="small muted">All {change.details.length} lines are in this box. Scroll to read them.</p>
+          ) : null}
+          <ul
+            className={long ? 'small long-changes' : 'small'}
+            aria-label="What changes"
+            {...(long ? { tabIndex: 0 } : {})}
+          >
+            {change.details.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {change?.changed ? (
         <div className="approval-changed" data-testid="approval-changed">
@@ -132,7 +145,19 @@ export function ApproveHere({
         </div>
       ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
-      {change && !change.terminal_only ? (
+      {change?.outdated !== undefined ? (
+        <>
+          <StatusLine tone="warn">{change.outdated}</StatusLine>
+          <Button
+            variant="secondary"
+            disabled={state === 'busy'}
+            aria-label={label === undefined ? undefined : `Remove: ${label}`}
+            onClick={() => void decide(false)}
+          >
+            Remove it
+          </Button>
+        </>
+      ) : change && !change.terminal_only ? (
         <form className="approve-buttons" onSubmit={approveWithKeys} autoComplete="off">
           {keys.length > 0 ? (
             <div className="model-key">

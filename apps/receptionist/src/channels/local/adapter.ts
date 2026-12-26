@@ -6,7 +6,9 @@
 // extra trust and the contact's assurance is `claimed`. A forward is simulated
 // as on the console. At most two sessions run per receptionist, and a session
 // with no input for five minutes ends through the host's silence limit.
+
 import { type ContactRef, type ConversationLimits, firstNumberLimits } from '@cardea/conversation';
+import type { TriedAssistant } from '../../contracts/channel.js';
 import {
   type CallOutcome,
   type ConversationHost,
@@ -75,6 +77,7 @@ export interface LocalChannel extends MessageKindChannel {
     host: ConversationHost,
     callerLabel: string,
     interview?: string,
+    trying?: TriedAssistant,
   ): Promise<{ sessionId: string; openingLine?: string }>;
   /** Gives the session one caller line and resolves with the replies of that turn. */
   say(sessionId: string, text: string): Promise<LocalTurnResult>;
@@ -164,7 +167,7 @@ export function createLocalChannel(opts: LocalChannelOptions): LocalChannel {
     // The talk service starts sessions through `start`; a channel run has nothing more to do.
     async run() {},
 
-    async start(host, callerLabel, interview) {
+    async start(host, callerLabel, interview, trying) {
       if (open.size >= max) throw new LocalTalkError(LOCAL_SESSION_LIMIT_MESSAGE);
       const label = callerLabel.trim() || 'local';
       const contact = localContact(opts.salt, label);
@@ -173,6 +176,7 @@ export function createLocalChannel(opts: LocalChannelOptions): LocalChannel {
         contact,
         mode: opts.mode ?? 'screen',
         ...(interview === undefined ? {} : { intake: interview }),
+        ...(trying === undefined ? {} : { trying }),
       });
       if (open.size >= max) {
         // Another start won the race; hang this one up before it takes a turn.

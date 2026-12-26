@@ -2,6 +2,15 @@
 
 Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
 
+## What sets it apart
+
+- **Remembers callers.** It knows who called before and what about, and that memory stays in your install.
+- **Answers from what you checked.** It learns from a page or a file you give it (`cardea knowledge draft`), and you check the list before it uses any of it.
+- **Sits in your meetings.** It joins the meetings it is invited to, with its own face and voice, and takes notes.
+- **Follows your rules.** You decide who gets through, whether it books on its own or asks you first, and what sellers hear.
+- **Run by you.** It runs on your own computer or server. Switching answering on, keys and other important changes wait for your yes.
+- **Works with your AI.** Claude or another assistant can work with it over MCP (`cardea mcp`, read-only by default) or the operator API; an important change it asks for waits for a person. In the app: Settings, Works with your AI. Details in [`docs/control-surfaces.md`](docs/control-surfaces.md#mcp-server).
+
 ## Install in five minutes
 
 You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the line of step 1 into its window.
@@ -15,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
 2. Wait a few minutes. It brings everything Cardea needs, asks for no administrator password and buys nothing.
 3. Leave the window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to make your assistant.
 
-You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. To update, paste the same line again: your assistants and keys are kept.
+You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, paste the same line again: your assistants and keys are kept.
 
 Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data.
 
@@ -147,7 +156,7 @@ cardea init                                      # asks: slug, brand, blurb, the
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio   # exists, changes nothing
 cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
-cardea receptionist list                         # studio, personal: slug, brand, state
+cardea receptionist list                         # studio, personal: slug, brand, name, state
 cardea settings show studio                      # type, level, recording choice, the adapter of each capability
 cardea settings wizard studio memory             # reconfigure one capability through its adapter's wizard steps
 cardea doctor                                    # offline check of the home, modes, ports and adapters
@@ -170,7 +179,7 @@ A protected value (a provider key, for example) is typed at the wizard's masked 
 
 `init` prints the resolved home, what it created, what already existed, the capabilities that have no adapter yet, anything the check after setup found wrong, and one next command; it never prints the operator token. Without `CARDEA_HOME` or `--home` the home is the one the installed user service runs on, else `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
 
-**Setup wizard: terminal or browser.** The setup wizard walks one plan with two front ends: the terminal one (the interactive prompt, or `--answers <file>` for a scripted run) and the browser one in the operator UI, under Settings, "Set up another receptionist" (`/ui/settings/setup`), or "Reconfigure" next to a capability. On a new install, `cardea setup browser` does the first setup in the browser: it prepares the home (registry and operator token, no receptionist), starts Cardea and prints the wizard address with a pairing code; the browser lands on the wizard until the first receptionist exists. Both read the same steps, fields and checks; `cardea wizard next --answers <file>` prints the next step for a set of answers, the call the browser makes. The model's key is given in the browser or at a terminal; for any other secret the browser shows the exact command and a tick once the value is set. An approval-required change made in the browser waits until the signed-in person approves it there, or at a terminal. Details in `docs/operator-ui.md`, "Setup wizard and settings".
+**Setup wizard: terminal or browser.** The setup wizard walks one plan with two front ends: the terminal one (the interactive prompt, or `--answers <file>` for a scripted run) and the browser one in the operator UI, under Settings, "Add another receptionist" (`/ui/settings/setup`), or "Reconfigure" next to a capability. On a new install, `cardea setup browser` does the first setup in the browser: it prepares the home (registry and operator token, no receptionist), starts Cardea and prints the wizard address with a pairing code; the browser lands on the wizard until the first receptionist exists. Both read the same steps, fields and checks; `cardea wizard next --answers <file>` prints the next step for a set of answers, the call the browser makes. The model's key is given in the browser or at a terminal; for any other secret the browser shows the exact command and a tick once the value is set. An approval-required change made in the browser waits until the signed-in person approves it there, or at a terminal. Details in `docs/operator-ui.md`, "Setup wizard and settings".
 
 If `init` or `receptionist add` is interrupted, run the same command again; that is the recovery path. A half-built work directory (`receptionists/.tmp-<slug>-<random>`) left by the interrupted run is removed, and the removal is recorded in the install audit. If the run got as far as the receptionist's own directory but not its registry entry, the next run of that slug adopts the directory instead of building a new one and says so: `recovered: receptionist` from `init`, `recovered: true` from `receptionist add`. "Recovered" means the receptionist keeps the id, brand and blurb it was built with; nothing is created twice and the answers of the second run are not applied. One kind of directory is never adopted: one left by a run that still had protected values to store. It holds a `setup.pending` file and none of its values was stored, so the next run removes it, records the removal in the install audit and builds the receptionist again from its own answers. A directory is adopted, or removed in that way, only when it provably belongs to this instance: its database carries this instance's id and a receptionist id no other receptionist uses, everything in it is owned by the current user, directories are `0700` and files `0600`, and it holds no symlink. Any other directory in the way, including a receptionist directory copied from another instance, is refused with its path and the reason, and is never deleted or changed: move it aside or choose another slug.
 
@@ -246,7 +255,7 @@ Loose modes block: a database, journal or `secrets.env` that group or other can 
 
 ## Where it runs
 
-Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md).
+Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md), and [docs/deploy.md](docs/deploy.md) for the step-by-step guide from this computer to a server.
 
 `cardea update check` shows whether a newer release is out and `cardea update apply` installs it: only a signed release, built beside the running one, with the databases backed up and put back along with the code if a migration or the health check fails. `cardea update mode auto` (approved at the terminal) installs new releases by itself, never during a call or just before a meeting. See [docs/updates.md](docs/updates.md).
 

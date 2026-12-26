@@ -8,6 +8,7 @@
 // the approval itself, which sees every role, has the final word on the warning.
 // Assistant names and manner are operator text and are rendered as plain text, never as HTML.
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'wouter';
 import type { PendingApproval } from '../api/client';
 import {
   type AssistantRow,
@@ -17,10 +18,13 @@ import {
   untrustedAt,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { customizePath } from '../customize/paths';
+import { Customize } from './Customize';
 
 export const MAX_WEIGHT = 100;
 
@@ -98,9 +102,16 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
   return { input: { ...input, weights } };
 }
 
+/** `/roles`, and `/roles/<assistant>/customize` for one assistant's voice, persona and character (PANT-3532). */
 export function Roles() {
+  const { assistant, part } = useParams<{ assistant?: string; part?: string }>();
+  return assistant && part === 'customize' ? <Customize key={assistant} assistant={assistant} /> : <WhoAnswers />;
+}
+
+function WhoAnswers() {
   const { client } = useServices();
   const { slug } = useSelection();
+  const nameOf = useNameOf();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -214,7 +225,7 @@ export function Roles() {
       {role && draft ? (
         <form
           className="card stack"
-          aria-label={`Assistants for ${role.role}`}
+          aria-label={`Assistants for ${nameOf(role.role)}`}
           onSubmit={(event) => {
             event.preventDefault();
             void send();
@@ -248,6 +259,9 @@ export function Roles() {
                       <span>Default</span>
                     </label>
                   ) : null}
+                  <Link href={customizePath(assistant.slug)} aria-label={`Customize ${name?.text || assistant.slug}`}>
+                    Customize
+                  </Link>
                   {ticked && draft.pick === 'mix' ? (
                     <label className="row small">
                       <span>Weight of {name?.text || assistant.slug}</span>
@@ -293,7 +307,7 @@ export function Roles() {
 
           {check && 'problem' in check ? <StatusLine tone="info">{check.problem}</StatusLine> : null}
           {crossings.length > 0 ? (
-            <StatusLine tone="warn">Warning: {wallWarning(role.role, crossings)}</StatusLine>
+            <StatusLine tone="warn">Warning: {wallWarning(nameOf(role.role), crossings)}</StatusLine>
           ) : null}
 
           <div className="row">

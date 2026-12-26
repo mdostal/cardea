@@ -12,6 +12,7 @@ import {
   rolesShowOperation,
   rolesTemplatesOperation,
 } from '../../operations/ops/assistants.js';
+import { assistantsStartersOperation } from '../../operations/ops/customize.js';
 import { OperationError } from '../../operations/registry.js';
 
 const repeat = (value: string, previous: unknown): string[] => [
@@ -63,6 +64,7 @@ export function registerCommands(program: Command): void {
       { flags: '--meeting-name <name>', field: 'meeting_name', description: 'the name a meeting shows, as written' },
     ],
   });
+  registerOperationCommand(assistants, assistantsStartersOperation, { name: 'starters' });
   registerOperationCommand(assistants, assistantsRemoveOperation, {
     name: 'remove',
     arguments: [{ name: 'assistant', field: 'assistant', description: 'the assistant slug' }],
@@ -118,6 +120,11 @@ export function registerCommands(program: Command): void {
         field: 'keep_per_contact',
         description: 'with --pick mix, whether a person meets the same assistant again (default yes)',
         parse: yesNo,
+      },
+      {
+        flags: '--turn <call|week>',
+        field: 'turn',
+        description: 'with --pick mix, pick for each call (default) or give each assistant its week in turn',
       },
     ],
   });

@@ -3,15 +3,15 @@
 import { parseSlug } from '../../store/slug.js';
 import type { CommandSpec } from '../commander.js';
 import { createOperationContext } from '../context.js';
-import { answeringText, switchOnAnswering } from '../ops/knowledge-answering.js';
+import { answeringText, factReader, switchOnAnswering } from '../ops/knowledge-answering.js';
 
 export const offerAnswering: NonNullable<CommandSpec['after']> = async ({ runtime, home, output }) => {
   const { receptionist, answering } = output as { receptionist: string; answering: boolean };
   const slug = parseSlug(receptionist);
   if (answering || !slug.ok || runtime.isTerminal !== true || runtime.ask === undefined) return;
-  const rules = await runtime.services.previewAnswerRules(home, { slug: slug.slug, change: {} });
-  if (!rules.ok) {
-    runtime.stdout(`Answering stays off: ${rules.reason}\n`);
+  const reader = await factReader({ home, services: runtime.services }, slug.slug);
+  if (reader === undefined || reader.whyNot !== undefined) {
+    runtime.stdout(`Answering stays off: ${reader?.whyNot ?? 'its settings cannot be read.'}\n`);
     return;
   }
   const answer = await runtime.ask(`${answeringText(slug.slug)} Type yes to switch it on: `);

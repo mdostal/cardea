@@ -1,0 +1,213 @@
+// `numbers.list`, `numbers.assign` and `numbers.release` (PANT-3521): every phone number of the install, who answers
+// each, moving one and letting one go. None of them asks the phone company for anything or spends money; buying is
+// `numbers.buy` and the signed-in page. A change says whose rules and voice callers meet, so a person confirms it:
+// at the terminal, or as a pending approval over the API and MCP (D41). The label is operator text.
+import { z } from 'zod';
+import { assistantSlugField } from '../../assistants/model.js';
+import { readLineAssistant, readRole } from '../../assistants/store.js';
+import { untrusted } from '../../control/untrusted.js';
+import type { HomePath } from '../../home/resolve.js';
+import { runningService } from '../../home/run-file.js';
+import { type Assignment, changeLine, importLines, LINE_LABEL_MAX, lines } from '../../phone/lines.js';
+import { parseSlug } from '../../store/slug.js';
+import { OperationError, RejectedApprovalError } from '../registry.js';
+import { mayReach, type Operation, type OperationContext } from '../types.js';
+import { slugField } from './fields.js';
+import { numberField } from './numbers.js';
+
+const listInput = z.strictObject({});
+const lineOutput = z.strictObject({
+  number: z.string(),
+  label: untrusted(z.string(), { source: 'operator' }),
+  /** The receptionist whose phone company account holds the number; it stays that one when the number moves. */
+  account: z.string(),
+  /** The receptionist that answers it. */
+  receptionist: z.string(),
+  /** The assistant that answers it by default. */
+  assistant: z.string(),
+  /** Every assistant that may answer it, the default included. */
+  allowed: z.array(z.string()),
+  company: z.string(),
+  /** `live`: calls arrive now; `needs_start`: after cardea start; `problem`: see `problem`. */
+  state: z.enum(['live', 'needs_start', 'problem']),
+  problem: z.string().nullable(),
+  last_call_at: z.string().nullable(),
+});
+export type PhoneNumberView = z.infer<typeof lineOutput>;
+
+/** Every number whose receptionist and account `can` reach, as the operator sees it. */
+export async function phoneNumbersOf(home: HomePath, can: (slug: string) => boolean): Promise<PhoneNumberView[]> {
+  await importLines(home);
+  const running = runningService(home)?.publicUrl !== undefined;
+  const found: PhoneNumberView[] = [];
+  for (const line of await lines(home)) {
+    const { account, target } = line;
+    if (target === null || !can(target) || !can(account)) continue;
+    const role = await readRole(home, target);
+    const assistant =
+      line.assistant ?? (await readLineAssistant(home, target)) ?? role?.pairing.defaultAssistant ?? target;
+    const inside = role?.pairing.audience === 'inside';
+    const problem = inside ? `${target} works for your team only, so it takes no calls.` : line.problem;
+    found.push({
+      number: line.number,
+      label: line.label,
+      account,
+      receptionist: target,
+      assistant,
+      allowed: line.assistant === null ? [assistant] : (JSON.parse(line.allowed) as string[]),
+      company: line.carrier,
+      state: problem !== null ? 'problem' : running && line.bound === 1 ? 'live' : 'needs_start',
+      problem,
+      last_call_at: line.last_call === null ? null : new Date(line.last_call).toISOString(),
+    });
+  }
+  return found;
+}
+
+const listOutput = z.strictObject({ numbers: z.array(lineOutput) });
+export const listLines: Operation<typeof listInput, typeof listOutput> = {
+  name: 'numbers.list',
+  description:
+    'List the phone numbers of this install: which receptionist and assistants answer each, whether calls arrive now, the phone company, and when somebody last called.',
+  input: listInput,
+  output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['read'],
+  mutates: false,
+  handler: async (ctx) => ({ numbers: await phoneNumbersOf(ctx.home, (slug) => mayReach(ctx, slug)) }),
+};
+
+/** What letting a number go does not do. */
+export const STILL_CHARGED =
+  'The phone company keeps charging for it until you cancel the number there. Cardea does not cancel it.';
+
+/** Moves, sets or lets go of one number; not while its receptionist is on a call, which would be cut off. */
+export async function changeNumber(
+  ctx: Pick<OperationContext, 'home' | 'services'>,
+  number: string,
+  can: (slug: string) => boolean,
+  next?: Partial<Assignment> & { target: string },
+): Promise<Assignment | undefined> {
+  await importLines(ctx.home);
+  const now = (await phoneNumbersOf(ctx.home, can)).find((one) => one.number === number);
+  if (now === undefined) throw new OperationError('That number is not here; see cardea numbers list.');
+  const moves = next?.target !== now.receptionist;
+  const slug = parseSlug(now.receptionist);
+  if (moves && slug.ok && ctx.services.liveCalls !== undefined) {
+    const live = await ctx.services.liveCalls(ctx.home, slug.slug);
+    if (live.list().length > 0) {
+      throw new OperationError(`${now.receptionist} is on a call. Try again when it has ended, so nobody is cut off.`);
+    }
+  }
+  if (next === undefined) {
+    await changeLine(ctx.home, number, can);
+    return undefined;
+  }
+  const standing = moves
+    ? ((await readRole(ctx.home, next.target))?.pairing.defaultAssistant ?? next.target)
+    : now.assistant;
+  const assistant = next.assistant ?? standing;
+  const change: Assignment = {
+    target: next.target,
+    assistant,
+    // The others go with the assistant they were chosen beside.
+    allowed: next.allowed ?? (moves || next.assistant !== undefined ? [] : now.allowed),
+    label: next.label ?? now.label,
+  };
+  await changeLine(ctx.home, number, can, change);
+  return change;
+}
+
+/** What a person agreed to but the install refuses now: an approval of it is closed, never retried. */
+async function agreed<T>(ctx: OperationContext, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (ctx.approvalId !== undefined && error instanceof OperationError) {
+      throw new RejectedApprovalError('invalid', error.message);
+    }
+    throw error;
+  }
+}
+
+const assignInput = z.strictObject({
+  number: numberField,
+  /** The receptionist that answers it from now on; its present one to change only the rest. */
+  receptionist: slugField,
+  /** Who answers by default; left out, the present one, or the new receptionist's default. */
+  assistant: assistantSlugField.optional(),
+  /** Others that take turns with it, when the receptionist picks by weight. */
+  others: z.array(assistantSlugField).max(16).optional(),
+  label: z
+    .string()
+    .trim()
+    .max(LINE_LABEL_MAX)
+    .regex(/^\P{Cc}*$/u, 'label must be on one line')
+    .optional(),
+});
+const assignOutput = z.strictObject({
+  number: z.string(),
+  receptionist: z.string(),
+  assistant: z.string(),
+  allowed: z.array(z.string()),
+});
+export const assignLine: Operation<typeof assignInput, typeof assignOutput> = {
+  name: 'numbers.assign',
+  description:
+    'Say who answers a phone number: one outside receptionist, its default assistant and others that take turns, and a label for your own list. Naming another receptionist moves the number: calls to it are answered by that one from then on. Buys nothing. A receptionist for the team only is refused. A person confirms it: at the terminal, or as a pending approval over the API and MCP.',
+  input: assignInput,
+  output: assignOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'receptionist',
+  class: 'approval_required',
+  scopes: ['admin'],
+  mutates: true,
+  approvalSummary: ({ number, receptionist, assistant }) =>
+    `Have calls to ${number} answered by ${receptionist}${assistant === undefined ? '' : ` with assistant ${assistant}`}`,
+  confirm: {
+    required: () => true,
+    describe: ({ number, receptionist }) => `Calls to ${number} are answered by ${receptionist} from now on.`,
+    scriptable: false,
+  },
+  async handler(ctx, { number, receptionist, assistant, others, label }) {
+    const change = await agreed(ctx, () =>
+      changeNumber(ctx, number, (slug) => mayReach(ctx, slug), {
+        target: receptionist,
+        ...(assistant === undefined ? {} : { assistant }),
+        ...(others === undefined ? {} : { allowed: others }),
+        ...(label === undefined ? {} : { label }),
+      }),
+    );
+    const stored = change as Assignment;
+    return {
+      number,
+      receptionist,
+      assistant: stored.assistant,
+      allowed: [...new Set([stored.assistant, ...stored.allowed])],
+    };
+  },
+};
+
+const releaseInput = z.strictObject({ number: numberField });
+const releaseOutput = z.strictObject({ number: z.string(), note: z.string() });
+export const releaseLine: Operation<typeof releaseInput, typeof releaseOutput> = {
+  name: 'numbers.release',
+  description:
+    'Let a phone number go: Cardea answers it no more. The phone company keeps charging for it until the number is cancelled there; Cardea does not cancel it. A person confirms it: at the terminal, or as a pending approval over the API and MCP.',
+  input: releaseInput,
+  output: releaseOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  scopes: ['admin'],
+  mutates: true,
+  approvalSummary: ({ number }) => `Let ${number} go; the phone company keeps charging for it`,
+  confirm: {
+    required: () => true,
+    describe: ({ number }) => `Stop answering ${number}. ${STILL_CHARGED}`,
+    scriptable: false,
+  },
+  async handler(ctx, { number }) {
+    await agreed(ctx, () => changeNumber(ctx, number, (slug) => mayReach(ctx, slug)));
+    return { number, note: STILL_CHARGED };
+  },
+};

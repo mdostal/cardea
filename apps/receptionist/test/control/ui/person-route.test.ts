@@ -107,7 +107,15 @@ it('what needs a code, a key or an admin at the terminal is not approved in the 
       }
     })
     .map((op) => op.name);
-  expect(only).toEqual(expect.arrayContaining(['token.rotate', 'receptionist.remove', 'update.apply']));
+  expect(only).toEqual(
+    expect.arrayContaining([
+      'token.rotate',
+      'receptionist.remove',
+      'update.apply',
+      'where.move',
+      'receptionist.backup',
+    ]),
+  );
   expect(terminalOnly(operations.get('desk.rules.set'), {}, services)).toBe(true);
   expect(terminalOnly(undefined, {}, services)).toBe(true);
 

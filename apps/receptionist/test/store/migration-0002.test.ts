@@ -145,6 +145,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0066',
       '0067',
       '0068',
+      '0069',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
@@ -194,6 +195,10 @@ describe('R0.4 forward migrations on an existing home', () => {
       'kg_public_fts_data',
       'kg_public_fts_docsize',
       'kg_public_fts_idx',
+      'knowledge_facts',
+      'knowledge_looks',
+      'knowledge_pages',
+      'knowledge_reads',
       'meeting_assistants',
       'meeting_capture_segments',
       'meeting_captures',
@@ -335,6 +340,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0027_share.sql',
       '0028_share_export.sql',
       '0029_approvals_wait.sql',
+      '0030_receptionist_names.sql',
+      '0031_phone_lines.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -371,6 +378,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'install_settings',
       'line_assistants',
       'meta',
+      'phone_lines',
       'receptionists',
       'role_assistants',
       'route_bindings',
@@ -386,7 +394,10 @@ describe('R0.4 forward migrations on an existing home', () => {
       'value_policy_revisions',
       'value_suggestions',
     ]);
-    expect(upgraded.receptionists).toEqual(before.receptionists);
+    // Registry 0030 adds the operator's own name and the job, both empty for a receptionist made before it.
+    expect(upgraded.receptionists).toEqual(
+      (before.receptionists as unknown[]).map((row) => ({ ...(row as object), operator_name: null, job: null })),
+    );
     // An install that had receptionists keeps 3D faces: the first assistants read seeds them (PANT-3429).
     expect(upgraded.meta).toEqual(
       expect.arrayContaining([...(before.meta as unknown[]), { key: 'assistant_faces_seed', value: 'pending' }]),

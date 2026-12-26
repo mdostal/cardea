@@ -6,6 +6,14 @@
 // release (PANT-3378).
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import {
+  CATALOGUE_PICK,
+  CatalogueError,
+  CHARACTER_CATALOGUE,
+  createCatalogueAdapter,
+  licenceSummary,
+  starterCatalogue,
+} from '../../adapters/character/catalogue.js';
 import { createFlayrAdapter, FLAYR, FLAYR_PICK } from '../../adapters/character/flayr.js';
 import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
 import { defaultCharacterDir } from '../../character/default.js';
@@ -25,10 +33,11 @@ import { characterSampleOperation, characterVoicesOperation } from './character-
 
 export { characterFlayrChangesOperation, characterRefreshOperation };
 
-import { OperationError } from '../registry.js';
+import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { fromFlayr, linkedFlayr } from './character-flayr.js';
 import { characterRef, characterRefFields, wearersOf } from './character-ref.js';
+import { characterStartersOperation } from './character-starters.js';
 import { slugField } from './fields.js';
 
 const listInput = z.strictObject({});
@@ -39,6 +48,8 @@ const listOutput = z.strictObject({
       name: untrusted(z.string(), { source: 'operator' }),
       adapter: z.string(),
       source: untrusted(z.string(), { source: 'operator' }),
+      /** The maker's credit kept with it (PANT-3535); null when it came with none. */
+      credit: untrusted(z.string(), { source: 'operator' }).nullable(),
       /** The assistants wearing it: stored ones, and receptionists' own by their slug. */
       worn_by: z.array(z.string()),
     }),
@@ -49,7 +60,7 @@ const listOutput = z.strictObject({
 export const characterListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'character.list',
   description:
-    "List the characters in this install's library: each id, name, adapter and source, and the assistants that wear it.",
+    "List the characters in this install's library: each id, name, adapter, source and kept credit, and the assistants that wear it.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -66,6 +77,7 @@ export const characterListOperation: Operation<typeof listInput, typeof listOutp
         name: character.manifest.name,
         adapter: character.source.adapter,
         source: character.source.source,
+        credit: character.source.credit ?? null,
         worn_by: await wearersOf(ctx.home, id),
       });
     }
@@ -85,6 +97,10 @@ const showOutput = z.strictObject({
   source: untrusted(z.string(), { source: 'operator' }).nullable(),
   /** When it was imported or last refreshed (ISO 8601); null when not installed or not recorded. */
   imported_at: z.string().nullable(),
+  /** The maker's credit kept with a character taken from the starter catalogue (PANT-3535). */
+  credit: untrusted(z.string(), { source: 'operator' }).nullable(),
+  /** The licence it was taken under, as the catalogue listed it. */
+  taken_under: z.strictObject({ name: z.string(), url: z.string() }).nullable(),
   states: z.array(z.string()),
   fallbacks: z.array(z.string()),
   defaultBackground: z.string().nullable(),
@@ -135,6 +151,8 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
         adapter: null,
         source: null,
         imported_at: null,
+        credit: null,
+        taken_under: null,
         states: [],
         fallbacks: [],
         defaultBackground: null,
@@ -173,6 +191,8 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
       adapter: installed.source.adapter,
       source: installed.source.source,
       imported_at: installed.source.imported_at || null,
+      credit: installed.source.credit ?? null,
+      taken_under: installed.source.licence ?? null,
       states: [...providedStates],
       fallbacks: [...installed.fallbacks],
       defaultBackground: installed.defaultBackground,
@@ -251,7 +271,28 @@ const importInput = z.strictObject({
     .string()
     .regex(/^[a-zA-Z0-9_-]{1,128}$/)
     .optional(),
+  /** An entry of the starter catalogue, by its id (`character.starters`). */
+  catalogue: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+    .optional(),
 });
+
+/** The starter catalogue entry `id`, or a refusal naming `character.starters`. */
+function catalogueEntryOf(id: string) {
+  const entry = starterCatalogue.read().entries.find((e) => e.id === id);
+  if (entry === undefined) {
+    throw new RefusedOperationError(`No starter catalogue entry ${id}. See: cardea character starters`);
+  }
+  return entry;
+}
+
+/** What the confirmation shows before a catalogue character is taken: its licence and the credit kept with it. */
+function describeCatalogue(id: string, into: string): string {
+  const entry = starterCatalogue.read().entries.find((e) => e.id === id);
+  if (entry === undefined) return `Import the starter catalogue entry ${id} into ${into}.`;
+  return `Import "${entry.name}" from ${entry.address} into ${into}. Licence: ${licenceSummary(entry.licence)} (${entry.licence.url}). Credit, kept with it: ${entry.credit}.`;
+}
 
 const importOutput = z.strictObject({
   receptionist: z.string().nullable(),
@@ -261,6 +302,8 @@ const importOutput = z.strictObject({
   name: untrusted(z.string(), { source: 'operator' }),
   adapter: z.string(),
   source: untrusted(z.string(), { source: 'operator' }),
+  /** The maker's credit line kept with it, for a character from the starter catalogue. */
+  credit: untrusted(z.string(), { source: 'operator' }).nullable(),
   fallbacks: z.array(z.string()),
   next: z.string(),
 });
@@ -274,7 +317,7 @@ const importOutput = z.strictObject({
 export const characterImportOperation: Operation<typeof importInput, typeof importOutput> = {
   name: 'character.import',
   description:
-    "Import a character from a local folder, the install's linked Flayr account (--flayr <id>, see `character.flayr.list`) or the bundled default character into this install's library, and with a receptionist named, put it on that receptionist's own assistant. An identical character already in the library is reused. Into the library from Flayr or the default it needs a confirmation; from a folder or onto an assistant it requires terminal confirmation or approval.",
+    "Import a character from a local folder, the install's linked Flayr account (--flayr <id>, see `character.flayr.list`), the starter catalogue (--catalogue <id>, see `character.starters`; its licence and credit are shown first and the credit is kept with it) or the bundled default character into this install's library, and with a receptionist named, put it on that receptionist's own assistant. An identical character already in the library is reused. Into the library from Flayr, the catalogue or the default it needs a confirmation; from a folder or onto an assistant it requires terminal confirmation or approval.",
   input: importInput,
   output: importOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -285,38 +328,62 @@ export const characterImportOperation: Operation<typeof importInput, typeof impo
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, folder, default: useDefault, flayr }) =>
+    describe: ({ slug, folder, default: useDefault, flayr, catalogue }) =>
       useDefault
         ? `Import the default Doorway Voice character into ${slug ?? 'the character library'}.`
         : flayr !== undefined
           ? `Import the Flayr character ${flayr} into ${slug ?? 'the character library'}.`
-          : `Import the character from ${folder ?? '(folder)'} into ${slug ?? 'the character library'}.`,
+          : catalogue !== undefined
+            ? describeCatalogue(catalogue, slug ?? 'the character library')
+            : `Import the character from ${folder ?? '(folder)'} into ${slug ?? 'the character library'}.`,
     scriptable: false,
   },
-  async handler(ctx, { slug, folder, default: useDefault, adapter, flayr }) {
-    if ([useDefault === true, folder !== undefined, flayr !== undefined].filter(Boolean).length > 1) {
-      throw new OperationError('Specify one of --default, --folder or --flayr.');
+  async handler(ctx, { slug, folder, default: useDefault, adapter, flayr, catalogue }) {
+    const picks = [useDefault === true, folder !== undefined, flayr !== undefined, catalogue !== undefined];
+    if (picks.filter(Boolean).length > 1) {
+      throw new OperationError('Specify one of --default, --folder, --flayr or --catalogue.');
     }
-    if (!useDefault && !folder && flayr === undefined) {
-      throw new OperationError('Specify --folder <path>, --flayr <id> or --default to import a character.');
+    if (!picks.some(Boolean)) {
+      throw new OperationError(
+        'Specify --folder <path>, --flayr <id>, --catalogue <id> or --default to import a character.',
+      );
     }
-    if (flayr !== undefined && adapter !== undefined) {
-      throw new OperationError('A Flayr character is imported with the Flayr adapter; leave out --adapter.');
+    if ((flayr !== undefined || catalogue !== undefined) && adapter !== undefined) {
+      throw new OperationError('A Flayr or catalogue character is imported with its own adapter; leave out --adapter.');
     }
 
+    const entry = catalogue === undefined ? undefined : catalogueEntryOf(catalogue);
     const prepared =
-      flayr === undefined
-        ? undefined
-        : await fromFlayr(async () => {
+      flayr !== undefined
+        ? await fromFlayr(async () => {
             const { key, base } = await linkedFlayr(ctx.home);
             return createFlayrAdapter(key, base).prepareFolder({ [FLAYR_PICK]: flayr });
-          });
+          })
+        : entry !== undefined
+          ? await createCatalogueAdapter({ title: '', entries: [entry], skipped: [] })
+              .prepareFolder({ [CATALOGUE_PICK]: entry.id })
+              .catch((error: unknown) => {
+                if (error instanceof CatalogueError) throw new RefusedOperationError(error.message);
+                throw new OperationError('The catalogue character could not be downloaded.');
+              })
+          : undefined;
     try {
       const sourceFolder = prepared?.folder ?? (useDefault ? defaultCharacterDir() : resolve(folder ?? ''));
-      const resolvedAdapter = prepared ? FLAYR : useDefault ? 'default' : (adapter ?? CHARACTER_LOCAL_ID);
+      const resolvedAdapter =
+        flayr !== undefined
+          ? FLAYR
+          : entry !== undefined
+            ? CHARACTER_CATALOGUE
+            : useDefault
+              ? 'default'
+              : (adapter ?? CHARACTER_LOCAL_ID);
       const resolvedSource = prepared?.source ?? (useDefault ? 'default' : sourceFolder);
 
-      const meta = { adapter: resolvedAdapter, source: resolvedSource };
+      const meta = {
+        adapter: resolvedAdapter,
+        source: resolvedSource,
+        ...(entry ? { credit: entry.credit, licence: { name: entry.licence.name, url: entry.licence.url } } : {}),
+      };
       const imported =
         slug === undefined
           ? importIntoLibrary(ctx.home, sourceFolder, meta)
@@ -334,6 +401,7 @@ export const characterImportOperation: Operation<typeof importInput, typeof impo
         name: imported.character.manifest.name,
         adapter: imported.character.source.adapter,
         source: imported.character.source.source,
+        credit: imported.character.source.credit ?? null,
         fallbacks: [...imported.character.fallbacks],
         next: `cardea character show ${slug ?? id}`,
       };
@@ -404,6 +472,7 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
 
 export const CHARACTER_OPERATIONS = [
   characterListOperation,
+  characterStartersOperation,
   characterGalleryOperation,
   characterPlaceOperation,
   characterRefreshOperation,

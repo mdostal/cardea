@@ -1,0 +1,17 @@
+id: s11-talk-turns
+epic: cardea-s11-install-and-launch
+title: "A test talk lets the caller finish and never ends on its own question"
+ticket: PANT-3523
+status: done
+proof:
+- apps/receptionist/test/adapters/google-listening.test.ts
+- apps/operator-ui/test/screens/talk.test.tsx
+- packages/conversation/test/loop/message-after-answer.test.ts
+complexity: medium
+methodology: classic
+depends_on: [s21-voice-first-setup]
+description: |
+  WHAT. An unfinished sentence waits for more speech, a closing question waits for its answer, and the page says who ended the call and why.
+  PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- "A.1: An unfinished sentence waits for more speech, a closing question waits for its answer, and the page says who ended the call and why. Test: `google-listening.test.ts`"

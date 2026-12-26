@@ -78,15 +78,17 @@ counts; Conversations carries the unread messages.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
 item, "More", opens a sheet from the bottom (`src/app/MoreSheet.tsx`, a native modal dialog) with Contacts,
-Assistants and Settings. A shortcut to "Set up another receptionist" lets the operator
+Assistants and Settings. A shortcut to "Add another receptionist" lets the operator
 reach setup in two taps, just as through Settings on desktop. With the bar, sheet and tabs together,
 every entry is at most two taps from any screen, and nothing scrolls sideways. Choosing an entry closes the
 sheet, and so do Close, Escape and a tap outside it. More is marked when the open screen is under one of the
 sheet's entries. Its name stays "More", so a screen reader, or a crawler replaying a press, finds it the same way
 every time. Every control of the bar, the sheet and the tabs is at least 44 px (`--touch`).
 `npm run ui:e2e` with `CARDEA_UI_E2E_MEASURES=1` prints the bar's measures. `test/app/phone-nav.test.tsx`
-walks from every screen to every entry and its tabs at 390 px. The switcher lists receptionists with
-`receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
+walks from every screen to every entry and its tabs at 390 px. The menu at the top (`src/app/Switcher.tsx`)
+shows the business once and under it the receptionist on screen by its own name; opened, it lists them all with
+`receptionist.list`, renames one and adds another for the same business ([receptionist-names.md](receptionist-names.md)).
+Every screen that lists receptionists takes the name from `src/app/receptionists.tsx`. The first one starts selected. "Pop out" opens the live panel in a 400 x 720 window. On a
 phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
 the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
 
@@ -274,7 +276,7 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   home with no receptionist, starts Cardea in that window, and prints `<address>/ui/start`
   with a code that reaches the install's receptionists (none yet). It runs only at a terminal, like
   `cardea ui pair`. Signed in with no receptionist, Live sends the browser to the start page once, which
-  offers a talk by voice or typing ([intake.md](intake.md)), the setup chat ([setup-chat.md](setup-chat.md)) and the wizard; the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
+  opens the first five minutes ([first-five.md](first-five.md)) and offers a talk by voice or typing ([intake.md](intake.md)), the setup chat ([setup-chat.md](setup-chat.md)) and the wizard; the wizard's `receptionist.add` creates the first receptionist and extends the session to it, and
   the receptionist list is read again on each move until one exists. The model's key is given in
   the browser (`ModelKeyForm.tsx`); for other keys the wizard shows the terminal command.
   The screen posts `{code, device, remember}` as JSON to
@@ -717,6 +719,12 @@ as a call when it ends. It needs no phone number and no public address.
   speech server) when it runs, otherwise the Google key. Before the microphone is asked for, the button reads
   `talk.voice` and says who hears the voice, or what is missing. No sound is kept or logged; Stop lets go of the
   microphone at once and the last words still arrive, and leaving the page closes it.
+- **What the company does** (PANT-3524): when `knowledge.list` finds no entries, the page says the
+  receptionist cannot answer about the company yet and asks what it does (`src/talk/knows.tsx`), in a box with
+  the Speak button. Save calls `knowledge.add` with one public `info` entry, "What we do", and `answering: true`;
+  from the browser that is a pending approval, approved in place with Approve here (D41, D110). Once approved the
+  page says the next call answers from it. A refusal (a receptionist whose type cannot answer) is shown in plain
+  words and the words stay in the box. Under it a link opens the Knowledge screen, which reads the website.
 - **Answering sooner** (PANT-3435, `speech.early_answer`, off until set): once the operator's voice has been
   quiet for 150 ms, the Google listener tells the words so far, and the conversation starts the model on them
   while Google still waits out its 400 ms pause. The turn takes that answer only when its final words are the

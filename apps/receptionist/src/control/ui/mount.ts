@@ -65,6 +65,7 @@ export interface OperatorUiOptions {
   extraHosts?: (request: FastifyRequest) => readonly string[];
   audit(kind: UiAuditKind): Promise<void>;
   /** A receptionist's voice leg for the Talk page (PANT-3415), while its local voice runs. */
+  bus?: VoiceRouteDeps['bus'];
   voice?: VoiceRouteDeps['leg'];
   /** A receptionist's speech-to-text for speaking into a text box (PANT-3517), as Talk by voice uses it. */
   dictation?: (slug: string) => Promise<StreamingStt | undefined>;
@@ -97,12 +98,13 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {
+        ...(opts.bus ? { bus: opts.bus } : {}),
         policy,
         readSession: async (presented) => {
           const session = await readSession(presented);
           return session && { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
         },
-        leg: (slug, interview) => opts.voice?.(slug, interview),
+        leg: (slug, how) => opts.voice?.(slug, how),
       });
       registerDictationRoute(app, {
         policy,

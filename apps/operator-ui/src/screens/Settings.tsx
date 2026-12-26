@@ -11,7 +11,8 @@
 // control at all (j3-meetings-ui), since it decides what an outsider's invitation can do. Where the internal
 // assistant's private notes go is set and verified here (PANT-3505), each step approved in the page.
 //
-// The same route carries the browser wizard: `/settings/setup` sets up a new receptionist and
+// The same route carries the browser wizard: `/settings/setup` sets up a new receptionist,
+// `/settings/setup/<receptionist>` another one for the same business (PANT-3519), and
 // `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
@@ -19,12 +20,15 @@ import { type CallResult, type Confirm, OperationError, type PendingApproval } f
 import type { SettingsView } from '../api/operations';
 import { installFields } from '../api/setting-values';
 import { ApproveHere } from '../app/ApproveHere';
+import { NameSetting } from '../app/RenameReceptionist';
+import { useReceptionists } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
+import { customizeRolePath } from '../customize/paths';
 import { BookingSetting } from '../meetings/BookingMode';
 import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
@@ -37,12 +41,20 @@ import { Wizard } from '../wizard/Wizard';
 import { Answering } from './Answering';
 import { ConnectionList } from './ConnectionList';
 import { JoinerSignIn } from './JoinerSignIn';
+import { SHARED_BEFORE } from './Knowledge';
 import { PhoneLine } from './PhoneLine';
+import { addAnotherPath, SETUP_PATH } from './setup-paths';
+import { VoicesAndModels } from './VoicesAndModels';
+import { WhereItRuns } from './WhereItRuns';
 
 export const SETTINGS_PATH = '/settings';
-export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
+export { SETUP_PATH };
 /** Getting a phone number: company, keys, number, restart (PANT-3453). */
 export const PHONE_PATH = `${SETTINGS_PATH}/phone`;
+/** From this computer to a server, the steps of docs/deploy.md (PANT-3529). */
+export const WHERE_PATH = `${SETTINGS_PATH}/where`;
+/** What each voice and model changes, with samples (PANT-3529). */
+export const VOICES_PATH = `${SETTINGS_PATH}/voices`;
 export const DEVICES_PATH = '/devices';
 export const reconfigurePath = (capability: string) => `${SETTINGS_PATH}/reconfigure/${encodeURIComponent(capability)}`;
 
@@ -224,7 +236,22 @@ function ReceptionistSettings({ slug }: { slug: string }) {
 
   return (
     <>
-      <Answering settings={settings.settings} set={setOne} changed={reload} />
+      <NameSetting slug={slug} />
+      <Answering
+        settings={settings.settings}
+        set={setOne}
+        share={
+          settings.knowledge_entries?.some(({ level }) => level === 'public')
+            ? (confirm) =>
+                client.call(
+                  'knowledge.facts.share',
+                  { slug, list: SHARED_BEFORE, others: [], answering: true },
+                  { confirm },
+                )
+            : undefined
+        }
+        changed={reload}
+      />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
       <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
       <ImproveForOthers key={`share-${slug}`} slug={slug} />
@@ -324,12 +351,23 @@ function ReceptionistSettings({ slug }: { slug: string }) {
   );
 }
 
+/** Setup for the business a receptionist already answers for: it starts once the list says which one that is. */
+function AddAnother({ of }: { of: string }) {
+  const { list, failed } = useReceptionists();
+  if (!list && !failed) return <Loading what="the receptionist" />;
+  const company = list?.find((one) => one.slug === of)?.organisation;
+  return <Wizard key={of} company={company || undefined} />;
+}
+
 export function Settings() {
   const { slug } = useSelection();
+  const own = useReceptionists().list?.find((one) => one.slug === slug);
   const params = useParams<{ page?: string; capability?: string }>();
 
-  if (params.page === 'setup') return <Wizard />;
+  if (params.page === 'setup') return params.capability ? <AddAnother of={params.capability} /> : <Wizard />;
   if (params.page === 'phone' && slug) return <PhoneLine key={slug} slug={slug} />;
+  if (params.page === 'where' && slug) return <WhereItRuns key={slug} slug={slug} />;
+  if (params.page === 'voices' && slug) return <VoicesAndModels key={slug} slug={slug} />;
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
   }
@@ -340,7 +378,10 @@ export function Settings() {
       {/* Above the settings list, which runs to dozens of rows: at the end of it, the way into the
           wizard sat about ten thousand pixels down (PANT-2703, Ariadne's map). */}
       <nav className="actions" aria-label="More settings">
-        <Link href={SETUP_PATH}>Set up another receptionist</Link>
+        <Link href={addAnotherPath(own?.organisation ? own.slug : undefined)}>Add another receptionist</Link>
+        <Link href={WHERE_PATH}>Where it runs</Link>
+        <Link href={VOICES_PATH}>Voices and models</Link>
+        {slug ? <Link href={customizeRolePath(slug)}>Voice, persona and character</Link> : null}
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}

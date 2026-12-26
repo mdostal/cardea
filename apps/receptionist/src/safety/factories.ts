@@ -6,6 +6,9 @@
 // - forbidden strings: the registered secrets, the number table and the
 //   internal names (provider, model) the operator's setup uses, and the
 //   operator's own never-say list.
+// Every reply is also held to the never-accept rule (PANT-3530): one that agrees to an offer, a price, a trial
+// or terms is refused, whatever the receptionist's type or settings. A stored field is not, since it may
+// quote the caller.
 // Nothing here is read from the model, the caller or memory.
 import {
   type Clock,
@@ -124,6 +127,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
           (info.limits ?? deps.limits).maxOutputCharsPerTurn,
           info.neverSay,
         ),
+        refuseAgreement: true,
         ...(info.refusal === undefined ? {} : { lines: { refusal: info.refusal } }),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
@@ -137,6 +141,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       );
       return {
         ...options,
+        refuseAgreement: true,
         // Live has no trusted pitch classification before audio release. With seller rules active, spoken
         // figures are held to the standing offer from the first delta. This is Live only (the turn path
         // classifies the pitch first), and it also holds back dates and times on those calls: the seller rules

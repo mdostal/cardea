@@ -7,6 +7,7 @@ import { createTerminalApprovals } from '../../control/approvals/terminal.js';
 import { resolveHome } from '../../home/resolve.js';
 import { askTerminalSecrets, type CliRuntime, runTerminalSetup } from '../commander.js';
 import { createOperationContext } from '../context.js';
+import { outdatedReason } from '../registry.js';
 
 const APPROVAL_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const APPROVAL_CODE_LENGTH = 6;
@@ -49,9 +50,13 @@ export async function runApprove(
 
   const code = newApprovalCode();
   const operation = runtime.registry.get(pending.operation);
-  const asked = operation?.approvalDetails?.(operation.input.parse(JSON.parse(pending.inputJson)) as never) ?? [];
+  const check = { home, services: runtime.services };
+  const outdated = await outdatedReason(operation, check, JSON.parse(pending.inputJson));
+  if (outdated !== undefined) throw new Error(`${outdated} Remove it with cardea refuse ${id}.`);
+  const asked =
+    (await operation?.approvalDetails?.(operation.input.parse(JSON.parse(pending.inputJson)) as never, check)) ?? [];
   // What it would change was changed since it was asked: both values, before the code (PANT-3542).
-  const changed = await targetChangedSince(operation, pending, { home, services: runtime.services });
+  const changed = await targetChangedSince(operation, pending, check);
   runtime.stdout(
     `Pending approval ${pending.id}\n` +
       `  Operation: ${pending.operation}\n` +
@@ -63,7 +68,7 @@ export async function runApprove(
       `  Code:      ${code}\n`,
   );
   // The person approving sees what the call would do to what is stored now, when the operation can say.
-  if (operation?.confirm?.preview !== undefined) {
+  if (operation?.confirm?.preview !== undefined && asked.length === 0) {
     const ctx = createOperationContext({
       home,
       via: 'cli',

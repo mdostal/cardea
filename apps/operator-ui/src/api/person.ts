@@ -38,8 +38,38 @@ export interface PhoneLine {
 
 export interface PhoneOffer {
   number: string;
+  /** The number as people write it. */
+  written: string;
+  /** Town and state, as far as the company says. */
   place: string | null;
   price: { amount: string; currency: string } | null;
+  /** What the company asks once, when the number is bought. */
+  one_off: { amount: string; currency: string } | null;
+  calls: boolean;
+  /** Null when the company does not say. */
+  texts: boolean | null;
+  /** What the company demands before the number can be used. */
+  needs: 'address' | 'address_in_country' | 'address_in_town' | 'address_abroad' | 'papers' | 'terms' | null;
+}
+
+/** How to look for numbers. With nothing set, the look starts near the company. */
+export interface PhoneAsk {
+  country?: string;
+  area_code?: string;
+  town?: string;
+  region?: string;
+  /** Digits, or a word whose letters stand for the digits on the phone keys. */
+  contains?: string;
+  toll_free?: boolean;
+  /** `more` of the answer before, with the rest the same. */
+  more?: string;
+}
+
+/** A place that has numbers, near one that has none. */
+export interface PhoneNearby {
+  area_code: string | null;
+  town: string | null;
+  region: string | null;
 }
 
 /** The numbers a person picks from. Names of places come from the phone company and are shown as text. */
@@ -49,6 +79,30 @@ export interface PhoneNumbers {
   owned: string[];
   offers: PhoneOffer[];
   prices_on_request: boolean;
+  /** Set when the company may have more. */
+  more: string | null;
+  /** What was searched, in one spelling. */
+  asked: {
+    country: string;
+    area_code: string | null;
+    town: string | null;
+    region: string | null;
+    contains: string | null;
+    toll_free: boolean;
+  };
+  /** Set when the search started near the company by itself: what that was read from. */
+  near: { from: 'phone' | 'address' | null; town: string | null } | null;
+  /** The ways this phone company can search in this country. */
+  filters: {
+    area_code: boolean;
+    town: boolean;
+    region: boolean;
+    town_needs_region: boolean;
+    contains: boolean;
+    toll_free: boolean;
+  };
+  /** Only when nothing was found. */
+  nearby: PhoneNearby[];
 }
 
 /** One key an adapter takes (PANT-3412): what it is in one sentence and where to get it, from the adapter. */
@@ -74,6 +128,8 @@ export interface WaitingChange {
   details: string[];
   /** Decided at a terminal only, whoever asks. */
   terminal_only: boolean;
+  /** Why it can no longer be approved, in Cardea's words; it can only be removed. */
+  outdated?: string;
   /** The keys the person approving types with it (PANT-3412); absent or empty when it takes none. */
   keys?: KeyField[];
   /** Connecting Gmail (PANT-3413): where Google sends the person back after its consent page. */
@@ -159,6 +215,14 @@ export interface FollowUpOffer {
   booked?: boolean;
   link?: string;
 }
+/** Who answers a phone number (PANT-3521). What is left out stays as it is. */
+export interface PhoneAnswer {
+  receptionist: string;
+  assistant?: string;
+  /** Others that take turns with it, when the receptionist picks by weight. */
+  others?: string[];
+  label?: string;
+}
 export interface PersonClient {
   removeSetupHelper(created: string, interview: string): Promise<{ removed: true }>;
   setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
@@ -192,11 +256,17 @@ export interface PersonClient {
   /** Checks the company's keys and connects it. Buys nothing. */
   connectPhone(receptionist: string, company: string, keys: Record<string, string>): Promise<PhoneLine>;
   /** The numbers the account has and the ones on offer. Buys nothing. */
-  phoneNumbers(receptionist: string, look: { country?: string; area_code?: string }): Promise<PhoneNumbers>;
+  phoneNumbers(receptionist: string, look: PhoneAsk): Promise<PhoneNumbers>;
   /** Takes a number the account already has. */
   takePhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
   /** Buys exactly this number: the phone company charges for it each month. */
   buyPhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
+  /** Says who answers a number from now on; naming another receptionist moves it there. */
+  answerPhoneNumber(receptionist: string, number: string, answer: PhoneAnswer): Promise<void>;
+  /** Cardea answers it no more. The phone company goes on charging until it is cancelled there. */
+  letPhoneNumberGo(receptionist: string, number: string): Promise<void>;
+  /** Asks the phone company again to send its calls here. Buys nothing. */
+  reconnectPhoneNumber(receptionist: string, number: string): Promise<void>;
   /** Restarts Cardea; false when it must be restarted by hand. */
   restart(receptionist: string): Promise<boolean>;
   /** The keys a receptionist's carrier, calendar, joiner or channel takes. */
@@ -285,6 +355,15 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),
     takePhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, use: number }),
     buyPhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, buy: number }),
+    answerPhoneNumber: async (receptionist, number, answer) => {
+      await post(PHONE_ROUTE, { receptionist, number, answer });
+    },
+    letPhoneNumberGo: async (receptionist, number) => {
+      await post(PHONE_ROUTE, { receptionist, number, let_go: true });
+    },
+    reconnectPhoneNumber: async (receptionist, number) => {
+      await post(PHONE_ROUTE, { receptionist, number, connect: true });
+    },
     restart: async (receptionist) =>
       (await post<{ restarting: boolean }>(PHONE_ROUTE, { receptionist, restart: true })).restarting,
     adapterKeys: (receptionist, adapter) => post<AdapterKeys>(KEY_ROUTE, { receptionist, adapter }),
