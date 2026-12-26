@@ -275,6 +275,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'meetings-research.ts'),
       // Scenario validation uses the meeting fields only, before queuing the batch.
       join('operations', 'ops', 'scenario.ts'),
+      // The call screen's lookup (s24-research) reads `screen.spend_cents` only, for the call's spend.
+      join('operations', 'ops', 'screen.ts'),
       join('operations', 'ops', 'settings.ts'),
       // Previews the proposed seed before creation. No stored recording policy is read.
       join('operations', 'ops', 'setup-apply.ts'),

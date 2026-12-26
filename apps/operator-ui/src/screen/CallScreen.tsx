@@ -7,7 +7,7 @@
 //   purpose. Escape, or a tap on the band, blanks every panel until pressed again; Cardea cannot know what the
 //   operator shares, so this is the guard.
 // - Four panels, each one `aria-live="polite"` region: Notes holds the operator's own notes (s24-own-notes),
-//   Research waits for its producer, Overview lists who is on, Cardea shows the inside step's private notes.
+//   Research holds the brief and the lookups, Overview lists who is on, Cardea shows the inside step's private notes.
 // - 1280 px and wider: three columns. From 768 px: Notes and Cardea side by side, Overview and Research in tabs
 //   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
 //
@@ -17,6 +17,9 @@
 //   (`screen.point.hide`, `.pin`); the Overview lists what is agreed and still open, each naming its line;
 //   Research lists the names and sites heard. The band says the screen's spend, "Notes and answers: 12¢ of 40¢ so
 //   far"; at the limit Notes says the model steps stopped and own notes still work.
+// - The research (s24-research): Research shows the booking's brief, its claims with sources, the names and sites
+//   heard, each with Look up (`screen.lookup`), and what each lookup found, the homepage's description quoted with
+//   its host and time.
 // - Asking Cardea (s24-ask-cardea): the Cardea panel has a question box above its notes; "Thinking…" shows at once
 //   and the answer names the lines and entries it came from. Each note shows its delivery state (s18). The panel
 //   has no "say this" button; s18's replies stay on the live panel's meeting bar, as they target the meeting, not
@@ -39,14 +42,20 @@ import { screenListening, stoppedText } from './listening';
 import { OwnNotes, useOwnNotes } from './OwnNotes';
 import { peopleText, type Roster, rosterOf, timeText } from './overview';
 import {
+  briefOf,
   candidatesOf,
   itemsOf,
   linesText,
+  lookupsOf,
+  lookupText,
   pointsOf,
+  type ScreenCandidate,
   type ScreenItem,
+  type ScreenLookupShown,
   type ScreenPoint,
   type ScreenSpendShown,
   SPEND_STOPPED,
+  siteOf,
   spendOf,
   spendText,
 } from './points';
@@ -421,28 +430,144 @@ function Points({
   );
 }
 
-function Research({ shown, events, id }: { shown: Shown | null; events: readonly StreamEvent[]; id: string }) {
+function LookupRow({ lookup }: { lookup: ScreenLookupShown }) {
+  return (
+    <li data-lookup={lookup.id} data-state={lookup.state}>
+      {lookup.host ? (
+        <UntrustedText text={lookup.host.text} source="party" truncated={lookup.host.truncated} label="Site" inline />
+      ) : null}{' '}
+      <span className="small muted">{lookupText(lookup)}</span>
+      {siteOf(lookup) ? (
+        <>
+          {' '}
+          <a href={siteOf(lookup)} target="_blank" rel="noopener noreferrer">
+            Open site
+          </a>
+        </>
+      ) : null}
+      {lookup.description ? (
+        <UntrustedText
+          text={lookup.description.text}
+          source="party"
+          truncated={lookup.description.truncated}
+          label="Its homepage says"
+        />
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The booking's brief, its claims with sources (s24-research), the names and sites heard with Look up
+ * (`screen.lookup`), and what each lookup found: the homepage's own description, quoted with its host and time.
+ */
+function Research({
+  slug,
+  shown,
+  events,
+  id,
+}: {
+  slug: string | null;
+  shown: Shown | null;
+  events: readonly StreamEvent[];
+  id: string;
+}) {
+  const { client } = useServices();
+  const [answered, setAnswered] = useState<ScreenLookupShown[]>([]);
+  const [failed, setFailed] = useState<string | null>(null);
+  const claims = briefOf(shown);
   const candidates = candidatesOf(events, id, shown);
-  if (candidates.length === 0) return <EmptyState title="No brief for this meeting" />;
+  const lookups = lookupsOf(events, id, shown, answered);
+  if (claims === null && candidates.length === 0 && lookups.length === 0)
+    return <EmptyState title="No brief for this meeting" />;
+  const lookUp = (candidate: ScreenCandidate) => {
+    if (!slug) return;
+    setFailed(null);
+    client.call('screen.lookup', { slug, id, candidate: candidate.id }).then(
+      (answer) => {
+        if (answer.kind !== 'done') return;
+        const row = answer.data.lookup;
+        setAnswered((was) => [
+          ...was.filter((l) => l.id !== row.id),
+          {
+            id: row.id,
+            state: row.state,
+            reason: row.reason,
+            candidateId: row.candidate,
+            host: untrustedAt(answer.untrusted, 'lookup.host'),
+            description: untrustedAt(answer.untrusted, 'lookup.description'),
+            at: row.at,
+          },
+        ]);
+      },
+      (error: unknown) => setFailed(error instanceof Error ? error.message : 'The lookup could not run.'),
+    );
+  };
   return (
     <>
-      <h3>Heard in the call</h3>
-      <ul className="screen-candidates" aria-label="Names and sites heard">
-        {candidates.map((candidate) => (
-          <li key={candidate.id} data-candidate={candidate.id}>
-            {candidate.text ? (
-              <UntrustedText
-                text={candidate.text.text}
-                source="party"
-                truncated={candidate.text.truncated}
-                label="Heard"
-                inline
-              />
-            ) : null}{' '}
-            <span className="small muted">{linesText(candidate.lines)}</span>
-          </li>
-        ))}
-      </ul>
+      <h3>Brief</h3>
+      {claims === null ? (
+        <p className="muted">No brief for this meeting</p>
+      ) : (
+        <ul className="screen-brief" aria-label="Brief">
+          {claims.map((claim, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the brief is read once and never reordered
+            <li key={index} data-claim={index}>
+              {claim.claim ? (
+                <UntrustedText text={claim.claim.text} source="party" truncated={claim.claim.truncated} label="Claim" />
+              ) : null}
+              {claim.source ? (
+                <UntrustedText
+                  text={claim.source.text}
+                  source="party"
+                  truncated={claim.source.truncated}
+                  label="Source"
+                  inline
+                />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {failed ? (
+        <p className="small" role="alert">
+          {failed}
+        </p>
+      ) : null}
+      {candidates.length > 0 ? (
+        <>
+          <h3>Heard in the call</h3>
+          <ul className="screen-candidates" aria-label="Names and sites heard">
+            {candidates.map((candidate) => (
+              <li key={candidate.id} data-candidate={candidate.id}>
+                {candidate.text ? (
+                  <UntrustedText
+                    text={candidate.text.text}
+                    source="party"
+                    truncated={candidate.text.truncated}
+                    label="Heard"
+                    inline
+                  />
+                ) : null}{' '}
+                <span className="small muted">{linesText(candidate.lines)}</span>{' '}
+                <button type="button" className="btn btn-secondary" onClick={() => lookUp(candidate)}>
+                  Look up
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {lookups.length > 0 ? (
+        <>
+          <h3>Looked up</h3>
+          <ul className="screen-lookups" aria-label="Looked up">
+            {lookups.map((lookup) => (
+              <LookupRow key={lookup.id} lookup={lookup} />
+            ))}
+          </ul>
+        </>
+      ) : null}
     </>
   );
 }
@@ -475,7 +600,7 @@ function itemCounts(
     notes: ownNotes + pointsOf(events, id, shown).filter((point) => !point.hidden).length,
     cardea: notes.size,
     overview: rosters + (roster && rosters === 0 ? 1 : 0) + itemsOf(events, id, shown).length,
-    research: candidatesOf(events, id, shown).length,
+    research: candidatesOf(events, id, shown).length + lookupsOf(events, id, shown).length,
   };
 }
 
@@ -586,7 +711,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
           </OwnNotes>
         ) : null
       ) : (
-        <Research shown={shown} events={events} id={id} />
+        <Research slug={slug} shown={shown} events={events} id={id} />
       )}
     </Panel>
   );

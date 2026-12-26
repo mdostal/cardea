@@ -32,10 +32,14 @@ import {
   SCREEN_AGENDA_KINDS,
   SCREEN_ANSWER_STATES,
   SCREEN_HEARING,
+  SCREEN_LOOKUP_REASONS,
+  SCREEN_LOOKUP_STATES,
   SCREEN_STOP_CAUSES,
 } from '../../events/types.js';
-import { MEETING_STORE_STATES } from '../../meetings/store.js';
+import { meetingBrief } from '../../meetings/findings.js';
+import { createMeetingStore, MEETING_STORE_STATES } from '../../meetings/store.js';
 import { ASK_TIMEOUT_MS, type KeptAnswer, QUESTION_MAX_CHARS } from '../../screen/ask.js';
+import type { ScreenLookup } from '../../screen/lookup.js';
 import {
   createScreenNoteStore,
   SCREEN_NOTE_MAX_CHARS,
@@ -44,6 +48,8 @@ import {
   type StoredScreenNote,
 } from '../../screen/notes.js';
 import type { OwnNoteChange } from '../../screen/room.js';
+import { screenOf } from '../../settings/screen.js';
+import { readSettings } from '../../settings/service.js';
 import { openReceptionistFile } from '../../store/receptionist-store.js';
 import type { Slug } from '../../store/slug.js';
 import { RefusedOperationError } from '../registry.js';
@@ -71,6 +77,35 @@ const ownNoteOf = (note: StoredScreenNote): z.infer<typeof ownNoteOutput> => ({
 });
 
 const showInput = z.strictObject({ slug: slugField, id: recordIdField });
+
+/**
+ * One lookup as every surface returns it: the host and the description came from outside. The page's description is
+ * a shorthand property, so the registry's scan of operation descriptions does not take it for one.
+ */
+const description = untrusted(z.string(), { source: 'party' }).nullable();
+const lookupOutput = z.strictObject({
+  id: z.string(),
+  state: z.enum(SCREEN_LOOKUP_STATES),
+  reason: z.enum(SCREEN_LOOKUP_REASONS).nullable(),
+  candidate: z.string().nullable(),
+  host: untrusted(z.string(), { source: 'party' }).nullable(),
+  description,
+  /** When it was asked, or for a found one when the page was read. */
+  at: z.string(),
+});
+
+const lookupOf = (lookup: ScreenLookup): z.infer<typeof lookupOutput> => {
+  const description = lookup.description?.text ?? null;
+  return {
+    id: lookup.id,
+    state: lookup.state,
+    reason: lookup.reason ?? null,
+    candidate: lookup.candidateId ?? null,
+    host: lookup.host?.text ?? null,
+    description,
+    at: lookup.at,
+  };
+};
 const showOutput = z.strictObject({
   meeting: z.strictObject({
     id: z.string(),
@@ -144,6 +179,22 @@ const showOutput = z.strictObject({
       at: z.string(),
     }),
   ),
+  /** The lookups of the call (s24-research), the oldest first: the host and, when found, the page's description. */
+  lookups: z.array(lookupOutput),
+  /**
+   * The public part of the brief of the booking this meeting came from (D109), each claim with the page it came from;
+   * null when there is none ("No brief for this meeting"). Never the operator's private notes.
+   */
+  brief: z
+    .strictObject({
+      claims: z.array(
+        z.strictObject({
+          claim: untrusted(z.string(), { source: 'party' }),
+          source: untrusted(z.string(), { source: 'party' }),
+        }),
+      ),
+    })
+    .nullable(),
   /** The screen's spend in the call so far against `screen.spend_cents`; null before its first model call. */
   spend: z
     .strictObject({
@@ -169,10 +220,14 @@ const showOutput = z.strictObject({
 });
 
 /** Opens the receptionist's file for one call to its notes. */
-async function withNotes<T>(ctx: OperationContext, slug: Slug, fn: (notes: ScreenNoteStore) => Promise<T>): Promise<T> {
+async function withNotes<T>(
+  ctx: OperationContext,
+  slug: Slug,
+  fn: (notes: ScreenNoteStore, file: Awaited<ReturnType<typeof openReceptionistFile>>) => Promise<T>,
+): Promise<T> {
   const file = await openReceptionistFile(ctx.home, slug);
   try {
-    return await fn(createScreenNoteStore(file.store));
+    return await fn(createScreenNoteStore(file.store), file);
   } catch (error) {
     if (error instanceof ScreenNoteRefusal) throw new RefusedOperationError(error.message);
     throw error;
@@ -185,7 +240,7 @@ async function withNotes<T>(ctx: OperationContext, slug: Slug, fn: (notes: Scree
 export const screenShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'screen.show',
   description:
-    "What the operator's call screen shows for one meeting: its state and times, its purpose, who is on (recorders counted apart), the internal assistant's private notes, Cardea's quick points, what is agreed and still open, the names and sites heard, the screen's spend, and whether the screen's steps may run (only while Cardea is announced and listening). Names, the purpose, notes, points, items and candidates come back under untrusted.",
+    "What the operator's call screen shows for one meeting: its state and times, its purpose, who is on (recorders counted apart), the internal assistant's private notes, Cardea's quick points, what is agreed and still open, the names and sites heard, the lookups of the call, the public part of the booking brief with its sources, the screen's spend, and whether the screen's steps may run (only while Cardea is announced and listening). Names, the purpose, notes, points, items, candidates, lookups and brief claims come back under untrusted.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -202,7 +257,13 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
     const seen = screen?.meeting(meeting.id);
     const listening = screen?.listening(meeting.id);
     const title = meeting.title?.trim() ? meeting.title : null;
-    const own = await withNotes(ctx, slug, (notes) => notes.list(meeting.id));
+    const { own, brief } = await withNotes(ctx, slug, async (notes, file) => {
+      const link = (await createMeetingStore(file.store).target(meeting.id))?.link;
+      return {
+        own: await notes.list(meeting.id),
+        brief: link === undefined ? undefined : await meetingBrief(file.store, link, meeting.startsAt),
+      };
+    });
     return {
       meeting: {
         id: meeting.id,
@@ -261,6 +322,8 @@ export const screenShowOperation: Operation<typeof showInput, typeof showOutput>
         lines: candidate.lines,
         at: candidate.at,
       })),
+      lookups: (seen?.lookups ?? []).map(lookupOf),
+      brief: brief === undefined ? null : { claims: brief.map(({ claim, source }) => ({ claim, source })) },
       spend:
         seen?.spend === undefined
           ? null
@@ -438,6 +501,51 @@ export const screenNoteDeleteOperation: Operation<typeof deleteInput, typeof del
   },
 };
 
+const lookupInput = z
+  .strictObject({
+    slug: slugField,
+    id: recordIdField,
+    host: z.string().min(1).max(300).optional().describe('the host or web address to look up'),
+    candidate: recordIdField.optional().describe('the candidate to look up, from screen show'),
+  })
+  .refine((input) => input.host !== undefined || input.candidate !== undefined, {
+    message: 'name a host or a candidate',
+  });
+const lookupResult = z.strictObject({ lookup: lookupOutput });
+
+/** Looks up one company host heard in a meeting, through the receptionist's lookup adapter. */
+export const screenLookupOperation: Operation<typeof lookupInput, typeof lookupResult> = {
+  name: 'screen.lookup',
+  description:
+    "Look up one company heard in a meeting on the call screen: its own homepage (lookup.homepage, the default), the page's description quoted with the host and when it was read. Only the host leaves the install, never call text. Refused for a host that is not a public company domain (an IP address, a free mail domain), when the screen's steps may not run, and past 10 lookups in a call. The description comes back under untrusted and goes to no model.",
+  input: lookupInput,
+  output: lookupResult,
+  surfaces: EXCLUDED,
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, host, candidate }) {
+    const screen = await ctx.services.screen?.(ctx.home, slug);
+    const lookup = await ctx.services.lookup?.(ctx.home, slug);
+    if (screen === undefined || lookup === undefined)
+      throw new RefusedOperationError(
+        'The call screen lives in the running service; look up through its operator API.',
+      );
+    if (candidate !== undefined && screen.meeting(id)?.candidates.some((c) => c.id === candidate) !== true)
+      throw new RefusedOperationError(
+        `There is no candidate ${candidate} in that meeting; run cardea screen show ${slug} ${id}.`,
+      );
+    const document = await withNotes(ctx, slug, async (_notes, file) => (await readSettings(file.store)).document);
+    const found = await screen.lookup(
+      id,
+      { ...(host === undefined ? {} : { text: host }), ...(candidate === undefined ? {} : { candidateId: candidate }) },
+      lookup,
+      screenOf(document).spend_cents,
+    );
+    return { lookup: lookupOf(found) };
+  },
+};
+
 const askInput = z.strictObject({
   slug: slugField,
   id: recordIdField,
@@ -512,4 +620,5 @@ export const SCREEN_OPERATIONS = [
   screenPointHideOperation,
   screenPointPinOperation,
   screenAskOperation,
+  screenLookupOperation,
 ] as const;

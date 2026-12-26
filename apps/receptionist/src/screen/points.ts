@@ -544,10 +544,13 @@ export function roomPointsStep(
     timers: PointsTimers;
     limitCents: number;
     agenda?: () => readonly string[];
+    /** Told of every candidate after it is published: `screen.lookup.auto` looks its host up (s24-research). */
+    candidate?: (candidate: KeptCandidate) => void;
   },
 ): PointsStep {
   const { slug, meetingId } = call;
   const spend = room.spend(slug, meetingId, call.limitCents);
+  const events = pointsEvents(bus, slug, meetingId);
   return createPointsStep({
     llm: call.llm,
     timers: call.timers,
@@ -555,6 +558,10 @@ export function roomPointsStep(
     may: () => room.gate.may(slug, meetingId, 'points') && spend.may('points'),
     charge: (usage) => spend.charge('points', usage),
     wall: room.wall(slug, meetingId),
-    ...pointsEvents(bus, slug, meetingId),
+    ...events,
+    onCandidate(candidate) {
+      events.onCandidate(candidate);
+      call.candidate?.(candidate);
+    },
   });
 }

@@ -536,6 +536,11 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    */
   screen?(home: HomePath, slug: Slug): Promise<import('../screen/room.js').ScreenAccess>;
   /**
+   * The receptionist's lookup adapter for the call screen (s24-research): the chosen one, or `lookup.homepage`.
+   * Absent where `screen` is: `screen.lookup` is then refused.
+   */
+  lookup?(home: HomePath, slug: Slug): Promise<import('../contracts/lookup.js').Lookup>;
+  /**
    * The operator knowledge and contacts of one receptionist (M5-K). The caller closes it. Absent in
    * a process built without an adapter mechanism, where the knowledge operations fail naming why.
    */

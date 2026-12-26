@@ -8,11 +8,11 @@ import { DRAFT_TOPICS, draftOf, proposeEntries } from '../../knowledge/draft.js'
 import { fetchPage, type PageFormat, pageName } from '../../knowledge/page.js';
 import { PAGE_MAX_CHARS, plainLine } from '../../knowledge/page-lines.js';
 import { hearableText, type WaitingDraft } from '../../knowledge/service.js';
-import type { Slug } from '../../store/slug.js';
-import { OperationError, RefusedOperationError } from '../registry.js';
-import type { ChangeBy, Operation, OperationContext } from '../types.js';
+import { RefusedOperationError } from '../registry.js';
+import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { requireTerminalApproval, withKnowledge } from './knowledge.js';
+import { answeringText, checkAnswering, isAnswering, switchOnAnswering } from './knowledge-answering.js';
 
 const outside = () => untrusted(z.string(), { source: 'party' });
 
@@ -171,39 +171,6 @@ const approveOutput = z.strictObject({
   next: z.string(),
 });
 
-const personAt = (ctx: OperationContext): ChangeBy => ({
-  actor: ctx.actor,
-  via: ctx.via,
-  ...(ctx.confirmedVia ? { confirmedVia: ctx.confirmedVia } : {}),
-  ...(ctx.client ? { client: ctx.client } : {}),
-  ...(ctx.tokenId ? { tokenId: ctx.tokenId } : {}),
-  typedConfirmation: true,
-});
-
-/** What switching on answering changes, for the person who is asked about it. */
-export const answeringText = (slug: string): string =>
-  `Switch on answering for ${slug}: it answers questions from its public entries, on calls, in meetings and in its connected channels.`;
-
-/** Turns on the three switches of answering; the settings service refuses each without a person at the terminal. */
-export async function switchOnAnswering(ctx: OperationContext, slug: Slug): Promise<boolean> {
-  const by = personAt(ctx);
-  const steps = [
-    () => ctx.services.setAnswerRules(ctx.home, { slug, change: {} }, by),
-    () => ctx.services.setSetting(ctx.home, { slug, key: 'level', value: 'responding' }, by),
-    () => ctx.services.setSetting(ctx.home, { slug, key: 'response_rules.may_respond', value: 'true' }, by),
-  ];
-  for (const step of steps) {
-    const result = await step();
-    if (!result.ok) throw new OperationError(result.reason);
-  }
-  return isOn(ctx, slug);
-}
-
-const isOn = async (ctx: OperationContext, slug: Slug): Promise<boolean> => {
-  const rules = await ctx.services.showAnswerRules?.(ctx.home, slug);
-  return rules?.ok === true && rules.answering;
-};
-
 /** Makes the drafted list public, once, after a person read it. */
 export const knowledgeApproveOperation: Operation<typeof approveInput, typeof approveOutput> = {
   name: 'knowledge.approve',
@@ -247,11 +214,10 @@ export const knowledgeApproveOperation: Operation<typeof approveInput, typeof ap
     requireTerminalApproval(ctx, 'Making an entry public');
     if (answering) {
       // A receptionist that cannot answer is refused before anything is public.
-      const can = await ctx.services.previewAnswerRules(ctx.home, { slug, change: {} });
-      if (!can.ok) throw new OperationError(can.reason);
+      await checkAnswering(ctx, slug);
     }
     const { added, skipped } = await withKnowledge(ctx, slug, (knowledge) => knowledge.approveDraft(draft, except));
-    const on = answering ? await switchOnAnswering(ctx, slug) : await isOn(ctx, slug);
+    const on = answering ? await switchOnAnswering(ctx, slug) : await isAnswering(ctx, slug);
     return {
       receptionist: slug,
       published: added.map((entry) => entry.id),

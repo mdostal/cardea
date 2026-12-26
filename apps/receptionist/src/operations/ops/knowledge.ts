@@ -27,6 +27,7 @@ import { AnswersFileError, parseStrictYaml } from '../../wizard/answers.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { answeringText, checkAnswering, switchOnAnswering } from './knowledge-answering.js';
 
 /** Opens the knowledge of `slug`, runs `fn`, closes it; a knowledge refusal becomes a plain refusal. */
 export async function withKnowledge<T>(
@@ -107,28 +108,36 @@ const approvalText = (slug: string, entries: ReadonlyArray<{ kind: string; title
 
 // --- knowledge.add -----------------------------------------------------------------------------
 
-const addInput = z.strictObject({
-  slug: slugField,
-  id: entryIdSchema.optional(),
-  kind: z.enum(ENTRY_KINDS),
-  title: entryTitleSchema,
-  body: entryBodySchema,
-  tags: tagsField.optional(),
-  public: z.boolean().default(false),
-  level: levelId.optional(),
-  contact_id: z
-    .string()
-    .regex(/^ct_[a-f0-9]{24}$/)
-    .optional(),
-});
+const addInput = z
+  .strictObject({
+    slug: slugField,
+    id: entryIdSchema.optional(),
+    kind: z.enum(ENTRY_KINDS),
+    title: entryTitleSchema,
+    body: entryBodySchema,
+    tags: tagsField.optional(),
+    public: z.boolean().default(false),
+    level: levelId.optional(),
+    contact_id: z
+      .string()
+      .regex(/^ct_[a-f0-9]{24}$/)
+      .optional(),
+    // Also switch on answering from public entries (PANT-3524): one approval for the entry and the switches.
+    answering: z.boolean().default(false),
+  })
+  .refine((input) => !input.answering || (input.public && input.level === undefined), {
+    message: '--answering needs --public and no --level: answering only uses public entries',
+    path: ['answering'],
+  });
 const entryResult = z.strictObject({ entry: entryOutput() });
+const addResult = z.strictObject({ entry: entryOutput(), answering: z.boolean().optional() });
 
-export const knowledgeAddOperation: Operation<typeof addInput, typeof entryResult> = {
+export const knowledgeAddOperation: Operation<typeof addInput, typeof addResult> = {
   name: 'knowledge.add',
   description:
-    'Add an offer, FAQ, info or policy entry; private unless --public. Tag experience and network statements with experience or network.',
+    'Add an offer, FAQ, info or policy entry; private unless --public, and --answering also switches on answering. Tag experience and network statements with experience or network.',
   input: addInput,
-  output: entryResult,
+  output: addResult,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   approvalRequiredWhen: (input) => input.public === true || input.level !== undefined,
@@ -137,13 +146,16 @@ export const knowledgeAddOperation: Operation<typeof addInput, typeof entryResul
   mutates: true,
   confirm: {
     required: (input) => input.public === true || input.level !== undefined,
-    describe: (input) => levelApproval(input.slug, [input]),
+    describe: (input) =>
+      [levelApproval(input.slug, [input]), ...(input.answering ? [answeringText(input.slug)] : [])].join('\n'),
     scriptable: false,
   },
   async handler(ctx, input) {
     if (input.public || input.level !== undefined)
       requireTerminalApproval(ctx, input.level ? 'Assigning a knowledge level' : 'Making an entry public');
-    return withKnowledge(ctx, input.slug, async (knowledge) => ({
+    // A receptionist that cannot answer is refused before the entry is stored.
+    if (input.answering) await checkAnswering(ctx, input.slug);
+    const added = await withKnowledge(ctx, input.slug, async (knowledge) => ({
       entry: present(
         await knowledge.addEntry({
           id: input.id,
@@ -157,6 +169,7 @@ export const knowledgeAddOperation: Operation<typeof addInput, typeof entryResul
         }),
       ),
     }));
+    return input.answering ? { ...added, answering: await switchOnAnswering(ctx, input.slug) } : added;
   },
 };
 
