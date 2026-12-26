@@ -47,6 +47,9 @@ const POLICY_HEADING =
 const LEGAL = /(privacy|cookies?|terms|legal|imprint)/i;
 const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}/;
 const PHONE = /(?:\+|\b)\(?\d[\d ()./-]{5,20}\d\b/;
+/** A date, a span of years or an address of a machine: digits and dots that ring nowhere. */
+const NO_PHONE =
+  /^(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|(19|20)\d\d ?- ?(19|20)\d\d|\d{1,3}(\.\d{1,3}){3})\b/;
 const PHONE_WORD = /\b(call|phone|tel|telephone|mobile|whats ?app|ring|text)\b/i;
 const STREET =
   /\b\d{1,5}[A-Za-z]?,?\s+(?:[A-Z][\w'’.-]{0,30}\s+){1,4}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Way|Square|Sq|Court|Ct|Place|Pl|Highway|Hwy|Parade|Terrace|Quay)\b/;
@@ -177,7 +180,14 @@ function contactIn(sections: readonly Section[], add: Add, take: Take): void {
           ? PHONE.exec(line.text)?.[0].trim()
           : undefined;
       const count = number === undefined ? 0 : digits(number).length;
-      if (number !== undefined && count >= 7 && count <= 15 && !phones.has(digits(number)) && phones.size < 3) {
+      if (
+        number !== undefined &&
+        !NO_PHONE.test(number) &&
+        count >= 7 &&
+        count <= 15 &&
+        !phones.has(digits(number)) &&
+        phones.size < 3
+      ) {
         phones.add(digits(number));
         add('contact', 'Phone number', number, line);
         take([line]);

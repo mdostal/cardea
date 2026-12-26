@@ -380,3 +380,12 @@ it('reads tables, addresses and footers as a caller would ask for them', () => {
     ]),
   );
 });
+
+it('takes no date or span of years for a phone number', () => {
+  const { facts } = factsOfPage(
+    '<h1>Contact</h1><p>Text changed 2024-11-19.</p><p>Call hours changed 19/11/2024</p><p>Phone lines since 1998-2024</p><p>Call 555 010 0123</p>',
+    'html',
+    `${SITE}/contact`,
+  );
+  expect(facts.filter(({ title }) => title === 'Phone number').map(({ body }) => body)).toEqual(['555 010 0123']);
+});
