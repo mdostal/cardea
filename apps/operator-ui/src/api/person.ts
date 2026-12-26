@@ -87,7 +87,7 @@ export interface WaitingChange {
 /** A value changed since the request was made: what it was then and is now; null when it was not set. */
 export interface TargetChanged {
   name: string;
-  then: string | null;
+  before: string | null;
   now: string | null;
   /** Both values in plain words. */
   text: string;

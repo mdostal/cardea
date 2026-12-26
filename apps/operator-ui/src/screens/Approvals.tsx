@@ -295,8 +295,8 @@ export function Approvals() {
             Ran out <span className="muted">({ranOut.length})</span>
           </h2>
           <p className="small muted">
-            These were not approved in time. Ask again makes a new request with the same change, checked against
-            today's settings; it still needs approving.
+            These were not approved in time. Ask again makes a new request with the same change, checked against today's
+            settings; it still needs approving.
           </p>
           <ul className="approvals">
             {ranOut.map((item) => (

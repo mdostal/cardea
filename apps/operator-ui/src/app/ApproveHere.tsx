@@ -122,7 +122,7 @@ export function ApproveHere({
           <dl className="small">
             <dt>{change.changed.name} when asked</dt>
             <dd>
-              <code>{change.changed.then ?? 'not set'}</code>
+              <code>{change.changed.before ?? 'not set'}</code>
             </dd>
             <dt>{change.changed.name} now</dt>
             <dd>

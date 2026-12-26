@@ -490,7 +490,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           : {
               changed: {
                 name: changed.name,
-                then: changed.then,
+                before: changed.before,
                 now: changed.now,
                 text: describeTargetChange(changed),
               },
@@ -612,7 +612,11 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         isGmailConnect(op, input) ||
         (await calendarConsent(op, input)) !== undefined
       ) {
-        return apiError(reply, 'invalid_input', `${id} needs more than a tick; approve it on its own. Nothing changed.`);
+        return apiError(
+          reply,
+          'invalid_input',
+          `${id} needs more than a tick; approve it on its own. Nothing changed.`,
+        );
       }
       const changed = await targetChangedSince(op, pending, { home, services });
       if (changed !== undefined) {
@@ -640,7 +644,9 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       for (const { pending } of chosen) {
         try {
           const result = await port.approve(pending.id, caller.id);
-          results.push(result.ok ? { id: pending.id, ok: true } : { id: pending.id, ok: false, message: result.message });
+          results.push(
+            result.ok ? { id: pending.id, ok: true } : { id: pending.id, ok: false, message: result.message },
+          );
         } catch (error) {
           if (!(error instanceof OperationError)) throw error;
           results.push({ id: pending.id, ok: false, message: error.message });

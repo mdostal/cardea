@@ -91,6 +91,7 @@ import {
 import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
+import { approvalWaitMinutes } from './approval-wait.js';
 import { channelProblem } from './channels.js';
 import {
   CONTEXT_ASK_KEYS,
@@ -108,7 +109,6 @@ import {
   type ImproveMode,
   improveOf,
 } from './improve.js';
-import { approvalWaitMinutes } from './approval-wait.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import {
   PERSONA_AUDIENCES,

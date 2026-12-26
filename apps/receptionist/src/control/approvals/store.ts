@@ -19,10 +19,10 @@ import {
 } from '../../log/audit.js';
 import { redact } from '../../log/redact.js';
 import type { OperationVia } from '../../operations/types.js';
+import { approvalWaitMinutes } from '../../settings/approval-wait.js';
 import { migrate } from '../../store/migrate.js';
 import { clearWriteAheadLog, openStore, type Store } from '../../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../../store/system-store.js';
-import { approvalWaitMinutes } from '../../settings/approval-wait.js';
 import type { ApprovalRequest, ApprovalStatus, ApprovalTarget, PendingApproval } from './port.js';
 
 /** How long a request waits for a person when the install sets nothing: a day (PANT-3542). */

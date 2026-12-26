@@ -412,6 +412,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       ok: true,
       public_base_url: 'https://cardea.example.com',
       knowledge_levels: expect.arrayContaining([expect.objectContaining({ id: 'public', kind: 'sayable' })]),
+      approvals_wait_minutes: 1440,
     });
   });
 });

@@ -73,7 +73,7 @@ export async function readApprovalTarget(
 export interface TargetChange {
   name: string;
   /** What it held when the request was made; null when it was not set. */
-  then: string | null;
+  before: string | null;
   /** What it holds now; null when it is not set. */
   now: string | null;
 }
@@ -97,13 +97,13 @@ export async function targetChangedSince(
   }
   const current = await readApprovalTarget(op, input, check);
   if (current === undefined || current.value === approval.target.value) return undefined;
-  return { name: approval.target.name, then: approval.target.value, now: current.value };
+  return { name: approval.target.name, before: approval.target.value, now: current.value };
 }
 
 /** Both values of a changed target in plain words, for the terminal and the browser. */
 export function describeTargetChange(change: TargetChange): string {
   const shown = (value: string | null) => (value === null ? 'not set' : JSON.stringify(value));
-  return `${change.name} was changed since this was asked: it was ${shown(change.then)} then and is ${shown(change.now)} now.`;
+  return `${change.name} was changed since this was asked: it was ${shown(change.before)} then and is ${shown(change.now)} now.`;
 }
 
 function receptionistSlugOf(input: unknown, field = 'slug'): string | null {

@@ -9,7 +9,6 @@ import { ADAPTER_LABELS, CONNECTION_LABELS } from '../../adapters/labels.js';
 import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
-import { INSTALL_KEYS, openInstalledRegistry } from '../../settings/install.js';
 import {
   isCoverOn,
   isKeepPeriod,
@@ -217,6 +216,13 @@ async function autonomyRaised(slug: Slug, key: string, value: string, check?: Ap
 }
 
 /** A value as it is shown next to another before approval (PANT-3542): text, cut at 200 characters. */
+/** The install settings `settings install show` gives back, by key: what a request to change one is compared with. */
+const INSTALL_SHOWN: Readonly<Record<string, 'public_base_url' | 'knowledge_levels' | 'approvals_wait_minutes'>> = {
+  public_base_url: 'public_base_url',
+  knowledge_levels: 'knowledge_levels',
+  'approvals.wait_minutes': 'approvals_wait_minutes',
+};
+
 const shownValue = (value: string): string => (value.length > 200 ? `${value.slice(0, 200)}...` : value);
 
 /** Sets one setting of one receptionist. */
@@ -410,16 +416,14 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
       }
     },
   },
-  // What the install setting holds now, as stored; null when it is not set.
+  // What the install setting holds now, as `settings install show` gives it; null when it is not set.
   async approvalTarget(check, { key }) {
-    if (!(INSTALL_KEYS as readonly string[]).includes(key)) return undefined;
-    const registry = await openInstalledRegistry(check.home);
-    try {
-      const stored = (await registry.installSettings())[key];
-      return { name: key, value: stored === undefined ? null : shownValue(stored) };
-    } finally {
-      await registry.close();
-    }
+    const field = Object.hasOwn(INSTALL_SHOWN, key) ? INSTALL_SHOWN[key] : undefined;
+    if (field === undefined) return undefined;
+    const shown = await check.services.showInstallSettings(check.home);
+    if (!shown.ok) return undefined;
+    const now = shown[field];
+    return { name: key, value: now == null ? null : shownValue(typeof now === 'string' ? now : JSON.stringify(now)) };
   },
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));

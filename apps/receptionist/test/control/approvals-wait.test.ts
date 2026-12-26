@@ -97,9 +97,10 @@ describe('a request waits a day (fake clock)', () => {
 
   it('honours the wait setting read when it is asked', async () => {
     const { store, approvals, ask, advance } = await registry();
-    await store.run("insert into install_settings (key, value, updated_at) values ('approvals.wait_minutes', '15', ?)", [
-      new Date().toISOString(),
-    ]);
+    await store.run(
+      "insert into install_settings (key, value, updated_at) values ('approvals.wait_minutes', '15', ?)",
+      [new Date().toISOString()],
+    );
     const pending = await ask('https://short.example');
     advance(16 * 60 * 1000);
     expect(await approvals.approve(pending.id, 'operator')).toMatchObject({ ok: false, reason: 'expired' });
@@ -143,15 +144,13 @@ describe('Ask again', () => {
   });
 });
 
-const poster =
-  (app: FastifyInstance) =>
-  (path: string, bearer: string, payload: unknown) =>
-    app.inject({
-      method: 'POST',
-      url: `/api/v1/${path}`,
-      headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
-      payload: payload as object,
-    });
+const poster = (app: FastifyInstance) => (path: string, bearer: string, payload: unknown) =>
+  app.inject({
+    method: 'POST',
+    url: `/api/v1/${path}`,
+    headers: { ...SAME_ORIGIN, authorization: `Bearer ${bearer}` },
+    payload: payload as object,
+  });
 
 async function setAsked(post: ReturnType<typeof poster>, bearer: string, slug: string, key: string, value: string) {
   const res = await post('operations/settings.set', bearer, { slug, key, value });
@@ -201,11 +200,11 @@ describe('in the browser', () => {
       for (const [key, value] of changes) ids.push(await setAsked(post, operator, slug, key, value));
     const eleven = ids.slice(0, 11);
 
-    // A request asked by another helper is not approved with them; nothing changes.
+    // Only a signed-in person approves; the token that asked cannot, and an id twice is refused.
     expect((await post('ui/approval', operator, { ids: eleven, decision: 'approve_all' })).statusCode).toBe(403);
-    expect((await post('ui/approval', token, { ids: [eleven[0], eleven[0]], decision: 'approve_all' })).statusCode).toBe(
-      400,
-    );
+    expect(
+      (await post('ui/approval', token, { ids: [eleven[0], eleven[0]], decision: 'approve_all' })).statusCode,
+    ).toBe(400);
 
     const res = await post('ui/approval', token, { ids: eleven, decision: 'approve_all' });
     expect(res.statusCode, res.body).toBe(200);

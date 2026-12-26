@@ -25,8 +25,7 @@ const listOutput = z.strictObject({
 
 export const approvalsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'approvals.list',
-  description:
-    'List pending approvals with their full described change, expiry, requesting surface and who asked.',
+  description: 'List pending approvals with their full described change, expiry, requesting surface and who asked.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
