@@ -28,6 +28,12 @@ function fakeApprovals(): { port: ApprovalsPort; requests: PendingApproval[] } {
     async list() {
       return requests;
     },
+    async ranOut() {
+      return [];
+    },
+    async askAgain() {
+      throw new Error('not used');
+    },
     async approve() {
       throw new Error('not used');
     },
