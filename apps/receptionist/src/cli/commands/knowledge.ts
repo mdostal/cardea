@@ -18,6 +18,7 @@ import {
   knowledgeDraftOperation,
   knowledgeDraftsOperation,
 } from '../../operations/ops/knowledge-draft.js';
+import { publishOperation, scanOperation } from '../../operations/ops/knowledge-site.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const idArg = { name: 'id', field: 'id', description: 'the entry id, from cardea knowledge list' } as const;
@@ -32,6 +33,29 @@ export function registerCommands(program: Command): void {
   const knowledge = program
     .command('knowledge')
     .description("Manage a receptionist's offers, FAQs, info, policies and experience and network statements.");
+  registerOperationCommand(knowledge, scanOperation, {
+    name: 'scan',
+    options: [
+      {
+        flags: '--from <address-or-file>',
+        field: 'from',
+        read: 'url-or-file',
+        description: 'HTTPS address or text file',
+      },
+      { flags: '--linked', field: 'linked', description: 'skip sitemap on subsequent pages' },
+    ],
+  });
+  registerOperationCommand(knowledge, publishOperation, {
+    name: 'publish',
+    options: [
+      {
+        flags: '--review <file>',
+        field: 'review',
+        read: 'json-file',
+        description: 'JSON with targets, facts and answering',
+      },
+    ],
+  });
   registerOperationCommand(knowledge, knowledgeAddOperation, {
     name: 'add',
     arguments: [slugArg],

@@ -82,6 +82,7 @@ import {
 import { intakeRehearseOperation, intakeTestCallsOperation } from './ops/intake-test-calls.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import { KNOWLEDGE_DRAFT_OPERATIONS } from './ops/knowledge-draft.js';
+import { publishOperation, scanOperation } from './ops/knowledge-site.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -248,6 +249,8 @@ export const ALL_OPERATIONS = [
   tryEndOperation,
   ...KNOWLEDGE_OPERATIONS,
   ...KNOWLEDGE_DRAFT_OPERATIONS,
+  scanOperation,
+  publishOperation,
   ...CONTACTS_OPERATIONS,
   contactsListOperation,
   ...CONTACTS_CARD_OPERATIONS,

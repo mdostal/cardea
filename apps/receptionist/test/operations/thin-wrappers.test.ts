@@ -304,6 +304,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'knowledge remove': 'knowledge.remove',
       'knowledge import': 'knowledge.import',
       'knowledge draft': 'knowledge.draft',
+      'knowledge scan': 'knowledge.scan',
+      'knowledge publish': 'knowledge.publish',
       'knowledge drafts': 'knowledge.drafts',
       'knowledge approve': 'knowledge.approve',
       'contacts add': 'contacts.add',
