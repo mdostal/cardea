@@ -20,6 +20,7 @@ describe('UI.30 route inventory', () => {
 
     const open = openOperatorRoutes(server);
     expect(open.map((route) => route.url).sort()).toEqual([
+      '/api/v1/ui/dictation',
       '/api/v1/ui/google/return',
       '/api/v1/ui/session',
       '/api/v1/ui/voice',
@@ -39,6 +40,7 @@ describe('UI.30 route inventory', () => {
         .sort((a, b) => a.url.localeCompare(b.url)),
       { method: 'GET', url: '/api/v1/status' },
       { method: 'POST', url: '/api/v1/ui/approval' },
+      { method: 'GET', url: '/api/v1/ui/dictation' },
       { method: 'POST', url: '/api/v1/ui/flayr' },
       { method: 'GET', url: '/api/v1/ui/google/return' },
       { method: 'POST', url: '/api/v1/ui/joiner-sign-in' },

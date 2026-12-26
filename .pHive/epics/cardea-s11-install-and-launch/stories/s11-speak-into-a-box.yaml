@@ -1,0 +1,25 @@
+id: s11-speak-into-a-box
+epic: cardea-s11-install-and-launch
+title: "Speak into the setup chat's box instead of typing"
+status: done
+ticket: PANT-3517
+depends_on: [s11-talk-by-voice, s11-talk-by-voice-google]
+proof:
+- apps/receptionist/test/control/ui/dictation-route.test.ts
+- apps/receptionist/test/control/ui/route-inventory.test.ts
+- apps/operator-ui/test/components/dictation-button.test.tsx
+- apps/operator-ui/test/setup/setup-chat.test.tsx
+- apps/operator-ui/test/screens/talk.test.tsx
+description: |
+  "Talk it through" is a whole conversation. The setup chat's box ("Tell me what you want") also gets a Speak
+  button: dictation into the box, not a conversation. The words go in the box to be changed before Send, and
+  nothing is sent by itself. It uses the speech-to-text voice already uses, chosen by the same setting: the local
+  pair's speech (OpenAI or a speech server on the person's own machine) when it runs, otherwise the Google key. It
+  goes through a new socket on the operator listener, GET /api/v1/ui/dictation, with the voice socket's trust
+  rules. The button is one component; the Talk page's typed line uses it too.
+acceptance_criteria:
+- "A Speak button beside the box starts and stops listening; the words go in the box and nothing is sent by itself (dictation-button.test.tsx, setup-chat.test.tsx, talk.test.tsx)."
+- "Only a signed-in browser session with write for that receptionist starts one, from the same listener, token in the first message and in no log line; another origin, the operator token and a second dictation are refused (dictation-route.test.ts)."
+- "The page says who hears the voice before the microphone is asked for; with no speech-to-text set up the button says what is missing (dictation-button.test.tsx)."
+- "No sound is kept; Stop and leaving the page let go of the microphone (dictation-button.test.tsx)."
+- "A fake microphone and a fake speech-to-text cover start, words, stop and a refused microphone (dictation-button.test.tsx, dictation-route.test.ts)."
