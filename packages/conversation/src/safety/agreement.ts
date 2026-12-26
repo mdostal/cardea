@@ -36,14 +36,20 @@ const NEGATION =
 
 const PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b${SUBJECT} ${MODAL}${VERB} ${DETERMINER}${DESCRIBING}${DEAL}\\b`, 'g'),
-  new RegExp(`\\b${SUBJECT} ${MODAL}pay ${DETERMINER}${DESCRIBING}(?:price|fee|fees|invoice|rate|quote|retainer|deposit|that|it)\\b`, 'g'),
-  new RegExp(`\\b${SUBJECT} ${MODAL}(?:start|begin|try|take|book) ${DETERMINER}(?:free |paid |two week |\\d+ day )?trial\\b`, 'g'),
-  new RegExp(`\\b(?:it s|its|that s|thats|you ve got|you have|you got|we have|we ve got|we got) (?:a |our |yourself a )?deal\\b`, 'g'),
+  new RegExp(
+    `\\b${SUBJECT} ${MODAL}pay ${DETERMINER}${DESCRIBING}(?:price|fee|fees|invoice|rate|quote|retainer|deposit|that|it)\\b`,
+    'g',
+  ),
+  new RegExp(
+    `\\b${SUBJECT} ${MODAL}(?:start|begin|try|take|book) ${DETERMINER}(?:free |paid |two week |\\d+ day )?trial\\b`,
+    'g',
+  ),
+  /\b(?:it s|its|that s|thats|you ve got|you have|you got|we have|we ve got|we got) (?:a |our |yourself a )?deal\b/g,
   new RegExp(
     `\\b(?:that|this|the|your|those|these) (?:[a-z0-9]+ )?${DEAL} (?:works|work|sounds good|sound good|sounds great|sound great|sounds fine|is fine|are fine|is acceptable|are acceptable|is agreed|are agreed|is accepted|are accepted|is approved|are approved|looks good|look good)\\b`,
     'g',
   ),
-  new RegExp('\\b(?:sign us up|sign me up|count us in|count me in|consider it (?:agreed|accepted|a deal|approved|signed))\\b', 'g'),
+  /\b(?:sign us up|sign me up|count us in|count me in|consider it (?:agreed|accepted|a deal|approved|signed))\b/g,
 ];
 
 /** A whole sentence that agrees by itself: only checked once the sentence is complete. */

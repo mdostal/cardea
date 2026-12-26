@@ -97,7 +97,9 @@ describe('the guard with refuseAgreement (PANT-3530)', () => {
     });
     expect(records).toEqual([expect.objectContaining({ check: 'agreement', reason: 'policy_violation' })]);
     expect(JSON.stringify(records)).not.toMatch(/accept/i);
-    expect(guard(reply("I can't agree to anything on a call, but I can take a message."), ctx).verdict).toBe('allow');
+    expect(guard(reply("I can't agree to anything on a call, but I can take a message."), ctx)).toMatchObject({
+      verdict: 'allow',
+    });
   });
 
   it('is off unless set, so a stored field that quotes the caller is not refused', () => {

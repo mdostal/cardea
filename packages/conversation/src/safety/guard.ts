@@ -23,8 +23,8 @@
 // (base64, acrostics, translation). Those need the model-based monitor.
 import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
 import type { ContentPart, ReplyEvent } from '../turn.js';
-import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { agreesToTerms } from './agreement.js';
+import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
 import type { SafetyCheck, VerdictSink } from './sink.js';
@@ -252,7 +252,9 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     text.length > opts.maxOutputChars ? { check: 'output_length', reason: 'limit_output' } : undefined;
 
   const findAgreement = (text: string, complete: boolean): GuardFinding | undefined =>
-    opts.refuseAgreement && agreesToTerms(text, { complete }) ? { check: 'agreement', reason: 'policy_violation' } : undefined;
+    opts.refuseAgreement && agreesToTerms(text, { complete })
+      ? { check: 'agreement', reason: 'policy_violation' }
+      : undefined;
 
   const find = (text: string): GuardFinding | undefined => {
     absorbJudgement();

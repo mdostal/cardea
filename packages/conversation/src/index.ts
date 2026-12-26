@@ -157,6 +157,7 @@ export {
   routesViolation,
 } from './route-grammar.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
+export { agreesToTerms } from './safety/agreement.js';
 export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from './safety/defaults.js';
 export {
   createOutputGuard,
@@ -168,7 +169,6 @@ export {
   type OutputMatcher,
   type StreamingMatcher,
 } from './safety/guard.js';
-export { agreesToTerms } from './safety/agreement.js';
 export { claimsHuman } from './safety/human-claim.js';
 export { createDeterministicMonitor, type DeterministicMonitorOptions, MONITOR_VERSION } from './safety/monitor.js';
 export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
