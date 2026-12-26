@@ -1022,6 +1022,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             const drafts = createIntakeStore(store, now);
             const { checklist, resumed } = await drafts.begin(name, contact.contactId);
             const session = createIntakeSession({
+              interviewName: name,
               checklist,
               resumed,
               clock,

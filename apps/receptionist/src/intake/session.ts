@@ -123,6 +123,7 @@ export const IntakeDecisionSchema = z.strictObject({
 export type IntakeDecision = z.infer<typeof IntakeDecisionSchema>;
 
 export interface IntakeSessionDeps {
+  interviewName?: string;
   checklist: Checklist;
   /** The interview was started before. */
   resumed: boolean;
@@ -185,6 +186,17 @@ type Move =
 export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   const startedAt = deps.clock.now();
   /** As of the last finished turn. */
+  // Only a fixed subset of company questions for Knowledge. No website text enters the interview.
+  const selection = /^gaps-(rp?h?n)-[0-9]+$/.exec(deps.interviewName ?? '')?.[1];
+  const questions = (
+    [
+      ['r', 'hand_over', 'Who may reach you?'],
+      ['p', 'may_say', 'Which prices may callers hear?'],
+      ['h', 'hours', 'What are your hours?'],
+      ['n', 'never_say', 'What must a receptionist never say?'],
+    ] as const
+  ).filter(([code]) => selection?.includes(code));
+  const missing = (list: Checklist) => questions.find(([, item]) => !list.company[item]);
   let committed = structuredClone(deps.checklist);
   /** With what the reply being made changes; it becomes `committed` when the next turn starts. */
   let working = committed;
@@ -607,6 +619,21 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       if (detectStopRequest(now.text)) {
         return as({ facts: {}, action: { type: 'end', reason: 'caller_request' }, say: STOPPED_LINE });
       }
+      if (selection) {
+        working = structuredClone(committed);
+        const current = missing(working);
+        if (current && now.text.trim() && !now.removed) {
+          const value = now.text.trim().slice(0, 600);
+          working.company[current[1]] = { state: 'known', value, quote: value.slice(0, 240) };
+        }
+        const next = missing(working);
+        finished = !next;
+        return as({
+          facts: {},
+          action: next ? null : { type: 'end', reason: 'caller_request' },
+          say: next?.[2] ?? 'Thank you. Check the answers before making any public.',
+        });
+      }
       // Asked to wait, how setting up goes, or for a change the call cannot make: answered in fixed words,
       // and the question that was open stays open. Nothing is noted from it.
       const fixed = fixedAnswer(now.text);
@@ -677,6 +704,8 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       return result.removed ? result.text : undefined;
     },
     opening(announced) {
+      if (selection)
+        return [announced, missing(committed)?.[2] ?? 'The questions are complete.'].filter(Boolean).join(' ');
       const move = nextMove(committed);
       const question = move.kind === 'done' ? 'Is there anything you would like to change or add?' : move.text;
       count(committed, move);
