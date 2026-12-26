@@ -9,6 +9,7 @@ import { recordDeniedAudit } from '../audit.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import { MCP_INSTRUCTIONS, MCP_PROMPTS, MCP_RESOURCES } from './guides.js';
+import { noteMcpUse } from './last-use.js';
 import { createMcpSdkServer, type McpStdioHandle, type McpToolResult } from './sdk.js';
 import { type McpDeps, mcpErrorResult, operationToMcpTool } from './tools.js';
 
@@ -81,7 +82,8 @@ export function createMcpServer(
   for (const resource of MCP_RESOURCES) sdk.registerResource(resource);
 
   for (const op of allowed) {
-    const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, undefined, {
+    // "Works with your AI" shows when an assistant last used it (PANT-3534).
+    const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, () => noteMcpUse(deps.home, scope), {
       getClientName: () => recordedClientName,
       ...(opts.token?.id !== undefined ? { tokenId: opts.token.id } : {}),
       ...(opts.token !== undefined ? { token: opts.token } : {}),
