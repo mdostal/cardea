@@ -11,7 +11,7 @@
 import type { ContactRef } from '@cardea/conversation';
 import { deriveContactId } from '../contracts/contact.js';
 import type { HouseRules } from '../contracts/index.js';
-import { callerKey, type HouseRulesSettings, withinHours } from '../settings/house-rules.js';
+import { callerKey, type HouseRulesSettings, withinHours } from './house-rules-core.js';
 
 /** The contact ids a listed caller is known by: the phone or email id the channel derives with this salt. */
 function listedIds(list: readonly string[], salt: string): Set<string> {
