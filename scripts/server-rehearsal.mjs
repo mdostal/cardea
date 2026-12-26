@@ -228,7 +228,7 @@ function certificates() {
 
 function boxes() {
   const image = `cardea-rehearsal-debian:${debian}`;
-  const recipe = `FROM docker.io/library/debian:${debian}\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd systemd-sysv openssh-server iproute2 procps sudo >/dev/null && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*\nRUN systemctl mask systemd-firstboot.service systemd-networkd-wait-online.service\nCMD ["/sbin/init"]\n`;
+  const recipe = `FROM docker.io/library/debian:${debian}\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd systemd-sysv openssh-server iproute2 procps sudo dbus >/dev/null && rm -rf /usr/sbin/policy-rc.d /var/lib/apt/lists/* /etc/ssh/ssh_host_*\nRUN systemctl mask systemd-firstboot.service systemd-networkd-wait-online.service\nCMD ["/sbin/init"]\n`;
   writeFileSync(join(work, 'Containerfile'), recipe);
   podman(['build', '-q', '-t', image, '-f', join(work, 'Containerfile'), work]);
   if (!podman(['network', 'ls', '--format', '{{.Name}}']).split('\n').includes(NETWORK)) {

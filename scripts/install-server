@@ -145,7 +145,8 @@ service_user() {
     say "made the user $SVC, which cannot log in"
   fi
   install -d -m 0700 -o "$SVC" -g "$SVC" "$SVC_DIR"
-  # Its services start at boot, without a login.
+  # Its services start at boot, without a login. A bus that was only just installed may not run yet.
+  systemctl start dbus.socket systemd-logind.service
   loginctl enable-linger "$SVC"
   local uid left=100
   uid=$(id -u "$SVC")
