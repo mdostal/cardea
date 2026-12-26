@@ -4,7 +4,7 @@ import { fields } from '../../meetings/contact-extraction.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
-import { withKnowledge } from './knowledge.js';
+import { withKnowledge } from './knowledge-access.js';
 import { changedBy } from './meetings-chat.js';
 import { recordIdField } from './records.js';
 

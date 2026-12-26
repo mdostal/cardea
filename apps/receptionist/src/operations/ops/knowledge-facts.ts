@@ -43,7 +43,7 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import { type ApprovalCheck, mayReach, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
-import { requireTerminalApproval, withKnowledge } from './knowledge.js';
+import { requireTerminalApproval, withKnowledge } from './knowledge-access.js';
 import {
   type FactReader,
   factReader,

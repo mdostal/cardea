@@ -275,7 +275,6 @@ describe('a browser signed in with a pairing code', () => {
       'knowledge.drafts',
       'knowledge.import',
       'knowledge.public',
-      'knowledge.remove',
       'knowledge.search',
       'knowledge.show',
       'knowledge.update',

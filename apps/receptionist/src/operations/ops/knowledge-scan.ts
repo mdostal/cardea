@@ -14,7 +14,7 @@ import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
-import { requireTerminalApproval, withKnowledge } from './knowledge.js';
+import { requireTerminalApproval, withKnowledge } from './knowledge-access.js';
 import { grantPublicFacts, switchOnAnswering } from './knowledge-answering.js';
 import { formatOf } from './knowledge-draft.js';
 import { chosenReaders, readerLines } from './knowledge-facts.js';

@@ -37,7 +37,7 @@ import { maySeeSensitive, type Operation, type OperationContext } from '../types
 import { blurbField, brandField, slugField } from './fields.js';
 import { intakeNameField } from './intake-name.js';
 import { afterApplyOutput, testCallsAfterApply } from './intake-test-calls.js';
-import { withKnowledge } from './knowledge.js';
+import { withKnowledge } from './knowledge-access.js';
 import { setupRequest } from './setup.js';
 
 /** The person's own words, or a value written from them. */

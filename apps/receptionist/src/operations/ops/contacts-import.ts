@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { CONTACT_IMPORT_MAX_BYTES, type ColumnMap } from '../../knowledge/contact-import/parse.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
-import { withKnowledge } from './knowledge.js';
+import { withKnowledge } from './knowledge-access.js';
 
 const MAP_KEYS = new Set(['name', 'email', 'phone', 'org']);
 
