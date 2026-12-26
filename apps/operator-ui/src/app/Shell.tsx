@@ -1,4 +1,4 @@
-// The frame around every screen. The menu has seven entries (PANT-3419): Home, Talk, Conversations, Calendar,
+// The frame around every screen. The menu has eight entries (PANT-3419, PANT-3521): Home, Talk, Conversations, Calendar,
 // Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
 // More for the rest (PANT-2739). From 900 px: two panes, the menu on the left and the screen on the right.

@@ -91,6 +91,9 @@ export function fakePerson(): PersonClient {
     }),
     takePhoneNumber: async (_receptionist, number) => fakePhoneLine({ number, connected: true, restart_needed: true }),
     buyPhoneNumber: async (_receptionist, number) => fakePhoneLine({ number, connected: true, restart_needed: true }),
+    answerPhoneNumber: async () => {},
+    letPhoneNumberGo: async () => {},
+    reconnectPhoneNumber: async () => {},
     restart: async () => true,
   };
 }

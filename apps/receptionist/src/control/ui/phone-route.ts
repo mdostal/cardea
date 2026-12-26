@@ -104,6 +104,8 @@ const body = z.union([
     }),
   }),
   z.strictObject({ receptionist: slugField, number: e164, let_go: z.literal(true) }),
+  // Gives the phone company the address for this number again. Buys nothing.
+  z.strictObject({ receptionist: slugField, number: e164, connect: z.literal(true) }),
   z.strictObject({ receptionist: slugField, restart: z.literal(true) }),
 ]);
 
@@ -362,8 +364,9 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       publicAddress,
       ...(before?.existing === undefined ? {} : { existing: before.existing }),
     });
-    if (outcome.state !== 'ready') throw new PhoneRefusal(outcome.reason ?? 'The number was not set up. Try again.');
+    // Written down even when it could not be connected yet: it is this receptionist's, and is not bought again.
     await importLines(home);
+    if (outcome.state !== 'ready') throw new PhoneRefusal(outcome.reason ?? 'The number was not set up. Try again.');
     await phone.point(home, number);
   }
 
@@ -393,6 +396,11 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       }
       if ('number' in ask) {
         const reaches = (one: string) => caller.receptionists.includes(one);
+        if ('connect' in ask) {
+          const line = await byNumber(home, ask.number);
+          if (!line?.target || !reaches(line.target) || !reaches(line.account)) return apiError(reply, 'forbidden');
+          return { number: ask.number, connected: await phone.point(home, ask.number) };
+        }
         const next = 'answer' in ask ? ask.answer : undefined;
         await changeNumber(
           { home, services },
@@ -446,13 +454,20 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       if (!('buy' in ask || 'use' in ask)) return apiError(reply, 'invalid_input');
       const buying = 'buy' in ask;
       const number = buying ? ask.buy : ask.use;
+      await importLines(home);
+      const known = await byNumber(home, number);
+      if (!buying && known?.target === slug) {
+        // Its own number again: only what was left undone is finished.
+        const unfinished = (await phone.asked(home, slug))?.status === 'pending';
+        if (unfinished && (await lineOf(slug)).number === number) {
+          await finish(phone, slug, number, 'use_existing', DEFAULT_COUNTRY, by);
+        } else await phone.point(home, number);
+        return { ...(await view(phone, slug)), number };
+      }
       const seen = chosen(shown.get(key), number, buying);
       if ((await takenByOthers(slug)).has(number)) {
         throw new PhoneRefusal('Another assistant answers that number. Nothing was bought.');
       }
-      await importLines(home);
-      const known = await byNumber(home, number);
-      if (known?.target === slug) return { ...(await view(phone, slug)), number };
       // Not its first number, or one that was let go before: written beside the first.
       if (known !== undefined || (await lineOf(slug)).number !== undefined) {
         if (buying) await samePriceNow(phone, slug, number, seen);

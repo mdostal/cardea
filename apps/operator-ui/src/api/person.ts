@@ -129,6 +129,14 @@ export interface FollowUpOffer {
   booked?: boolean;
   link?: string;
 }
+/** Who answers a phone number (PANT-3521). What is left out stays as it is. */
+export interface PhoneAnswer {
+  receptionist: string;
+  assistant?: string;
+  /** Others that take turns with it, when the receptionist picks by weight. */
+  others?: string[];
+  label?: string;
+}
 export interface PersonClient {
   removeSetupHelper(created: string, interview: string): Promise<{ removed: true }>;
   setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
@@ -151,9 +159,15 @@ export interface PersonClient {
   /** The numbers the account has and the ones on offer. Buys nothing. */
   phoneNumbers(receptionist: string, look: { country?: string; area_code?: string }): Promise<PhoneNumbers>;
   /** Takes a number the account already has. */
-  takePhoneNumber(receptionist: string, number: string, additional?: boolean): Promise<PhoneLine>;
+  takePhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
   /** Buys exactly this number: the phone company charges for it each month. */
-  buyPhoneNumber(receptionist: string, number: string, additional?: boolean): Promise<PhoneLine>;
+  buyPhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
+  /** Says who answers a number from now on; naming another receptionist moves it there. */
+  answerPhoneNumber(receptionist: string, number: string, answer: PhoneAnswer): Promise<void>;
+  /** Cardea answers it no more. The phone company goes on charging until it is cancelled there. */
+  letPhoneNumberGo(receptionist: string, number: string): Promise<void>;
+  /** Asks the phone company again to send its calls here. Buys nothing. */
+  reconnectPhoneNumber(receptionist: string, number: string): Promise<void>;
   /** Restarts Cardea; false when it must be restarted by hand. */
   restart(receptionist: string): Promise<boolean>;
   /** The keys a receptionist's carrier, calendar, joiner or channel takes. */
@@ -231,10 +245,17 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),
-    takePhoneNumber: (receptionist, number, additional) =>
-      post<PhoneLine>(PHONE_ROUTE, { receptionist, ...(additional ? { additional } : {}), use: number }),
-    buyPhoneNumber: (receptionist, number, additional) =>
-      post<PhoneLine>(PHONE_ROUTE, { receptionist, ...(additional ? { additional } : {}), buy: number }),
+    takePhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, use: number }),
+    buyPhoneNumber: (receptionist, number) => post<PhoneLine>(PHONE_ROUTE, { receptionist, buy: number }),
+    answerPhoneNumber: async (receptionist, number, answer) => {
+      await post(PHONE_ROUTE, { receptionist, number, answer });
+    },
+    letPhoneNumberGo: async (receptionist, number) => {
+      await post(PHONE_ROUTE, { receptionist, number, let_go: true });
+    },
+    reconnectPhoneNumber: async (receptionist, number) => {
+      await post(PHONE_ROUTE, { receptionist, number, connect: true });
+    },
     restart: async (receptionist) =>
       (await post<{ restarting: boolean }>(PHONE_ROUTE, { receptionist, restart: true })).restarting,
     adapterKeys: (receptionist, adapter) => post<AdapterKeys>(KEY_ROUTE, { receptionist, adapter }),

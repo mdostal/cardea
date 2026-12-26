@@ -1,236 +1,491 @@
-import { useCallback, useEffect, useState } from 'react';
+// Phone numbers (PANT-3521): every number of the install, who answers each and whether calls arrive, and getting
+// another one. Getting a number is the same steps as the Phone line page (company, keys, look, confirm the price),
+// then who answers it. A company that is connected already is offered again; its keys stay on the server.
+// Only a signed-in person changes a number here, through the person client. Labels and names are operator text and
+// are shown as plain text.
+import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';
-import type { PhoneEntry, RolePairing } from '../api/operations';
-import type { PhoneLine } from '../api/person';
+import { OperationError } from '../api/client';
+import { type PhoneEntry, type RolePairing, untrustedAt } from '../api/operations';
+import type { PhoneAnswer, PhoneLine } from '../api/person';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
-import { Company, Numbers, Restart } from './PhoneLine';
+import { Failed, Loading } from '../components/Loading';
+import { StatusLine } from '../components/StatusLine';
+import { Company, Numbers, Restart, useStep } from './PhoneLine';
 
+export const NUMBERS_PATH = '/numbers';
+export const NUMBERS_TITLE = 'Phone numbers';
+export const GET_A_NUMBER = 'Get a number';
+export const STILL_CHARGED = 'The phone company keeps charging for it until you cancel the number there.';
+
+type Entry = PhoneEntry & { label: string };
+
+interface Install {
+  numbers: Entry[];
+  roles: RolePairing[];
+  /** What a receptionist is called, by slug. */
+  name(slug: string): string;
+  /** What an assistant is called; one shares its slug with its receptionist. */
+  who(slug: string): string;
+  /** The phone line of each receptionist for people outside. */
+  lines: ReadonlyMap<string, PhoneLine>;
+}
+
+const titleOf = (company: string) => {
+  const id = company.replace(/^numbers\./, '');
+  return id === 'sip-trunk' ? 'SIP trunk' : id.charAt(0).toUpperCase() + id.slice(1);
+};
+const assistantsOf = (role: RolePairing | undefined) =>
+  role === undefined ? [] : [...new Set([role.default_assistant, ...role.allowed])];
+const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** On Home while the install has no number. */
 export function PhoneCard() {
   const { client } = useServices();
-  const [empty, setEmpty] = useState(false);
+  const [none, setNone] = useState(false);
   useEffect(() => {
-    let active = true;
+    let live = true;
     client.call('numbers.list', {}).then(
-      (result) => {
-        if (active && result.kind === 'done') setEmpty(result.data.lines.length === 0);
-      },
+      (result) => live && setNone(result.kind === 'done' && result.data.numbers.length === 0),
       () => undefined,
     );
     return () => {
-      active = false;
+      live = false;
     };
   }, [client]);
-  return empty ? (
-    <section className="card">
-      <h2>Phone numbers</h2>
-      <p>Choose a number callers can reach and who answers it.</p>
-      <Link className="btn btn-primary" href="/numbers">
-        Get a number
-      </Link>
-    </section>
-  ) : null;
-}
-
-function EditLine({ line, roles, refresh }: { line: PhoneEntry; roles: RolePairing[]; refresh: () => void }) {
-  const { client } = useServices();
-  const [target, setTarget] = useState(line.target);
-  const [assistant, setAssistant] = useState(line.assistant);
-  const [allowed, setAllowed] = useState(line.allowed);
-  const [label, setLabel] = useState(line.label);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const role = roles.find((r) => r.role === target);
-  const choices = role ? [...new Set([role.default_assistant, ...role.allowed])] : [];
-  async function save(release: boolean) {
-    setBusy(true);
-    try {
-      const result = release
-        ? await client.call('numbers.release', { number: line.number })
-        : await client.call('numbers.assign', { number: line.number, target, assistant, allowed, label });
-      setMessage(result.kind === 'done' ? result.data.message : 'Waiting for approval.');
-      if (result.kind === 'done') refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not update this number.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (!none) return null;
   return (
-    <section className="card">
-      <h2>{line.label || line.number}</h2>
-      <p>
-        {line.label ? line.number : null} · {line.company} · {line.live ? 'Live' : 'Not live'}
-      </p>
-      <p>
-        {line.target} · {line.assistant} answers
-      </p>
-      <a href={`tel:${line.number}`}>Call it now</a>
-      <p>
-        {line.live
-          ? `Expect a greeting from ${line.assistant}. Ask to leave a message.`
-          : 'Restart Cardea and check the connection before calling.'}
-      </p>
-      <p>Last call · {line.last_call ? new Date(line.last_call).toLocaleString() : 'No calls yet'}</p>
-      <label>
-        Label
-        <input maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
-      </label>
-      <label>
-        Receptionist
-        <select
-          value={target}
-          onChange={(e) => {
-            const next = roles.find((r) => r.role === e.target.value);
-            if (next) {
-              setTarget(next.role);
-              setAssistant(next.default_assistant);
-              setAllowed([next.default_assistant]);
-            }
-          }}
-        >
-          {roles.map((r) => (
-            <option key={r.role}>{r.role}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Default assistant
-        <select value={assistant} onChange={(e) => setAssistant(e.target.value)}>
-          {choices.map((a) => (
-            <option key={a}>{a}</option>
-          ))}
-        </select>
-      </label>
-      {choices.length > 1 ? (
-        <fieldset>
-          <legend>Who can answer</legend>
-          {choices.map((a) => (
-            <label key={a}>
-              <input
-                type="checkbox"
-                checked={a === assistant || allowed.includes(a)}
-                disabled={a === assistant}
-                onChange={(e) => setAllowed(e.target.checked ? [...allowed, a] : allowed.filter((x) => x !== a))}
-              />
-              {a}
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
-      {target !== line.target ? (
-        <p>
-          From now on, calls to {line.number} will go to {target}.
-        </p>
-      ) : null}
-      <Button disabled={busy || !choices.includes(assistant)} onClick={() => void save(false)}>
-        {target === line.target ? 'Save' : 'Move number'}
-      </Button>
-      <details>
-        <summary>Let this number go</summary>
-        <p>The phone company keeps charging until you cancel there.</p>
-        <Button variant="danger" disabled={busy} onClick={() => void save(true)}>
-          Stop answering this number
-        </Button>
-      </details>
-      <p role="status">{message}</p>
+    <section className="card" aria-labelledby="home-number">
+      <h2 id="home-number">No phone number yet</h2>
+      <p>Get a number people can call. You choose who answers it.</p>
+      <Link href={NUMBERS_PATH} className="btn btn-secondary">
+        {GET_A_NUMBER}
+      </Link>
     </section>
   );
 }
 
+/** Who answers a number: the receptionist, then its assistants. The parent makes it anew for another number. */
+function WhoAnswers({
+  entry,
+  install,
+  submit,
+  cancel,
+  save,
+}: {
+  entry: Entry;
+  install: Install;
+  submit: string;
+  cancel?: (() => void) | undefined;
+  save(answer: PhoneAnswer): Promise<void>;
+}) {
+  const id = useId();
+  const outside = install.roles.filter((role) => role.audience === 'outside');
+  const [to, setTo] = useState(entry.receptionist);
+  const [assistant, setAssistant] = useState(entry.assistant);
+  const [turns, setTurns] = useState(entry.allowed.filter((one) => one !== entry.assistant));
+  const { busy, problem, run } = useStep();
+  const role = outside.find((one) => one.role === to);
+  const choices = assistantsOf(role);
+  const moves = to !== entry.receptionist;
+  const choose = (next: string) => {
+    setTo(next);
+    const there = outside.find((one) => one.role === next);
+    const stays = next === entry.receptionist;
+    setAssistant(stays ? entry.assistant : (there?.default_assistant ?? next));
+    setTurns(stays ? entry.allowed.filter((one) => one !== entry.assistant) : []);
+  };
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const label = String(new FormData(event.currentTarget).get('label') ?? '').trim();
+    const others = role?.pick === 'mix' ? turns.filter((one) => one !== assistant && choices.includes(one)) : [];
+    void run(() => save({ receptionist: to, assistant, others, label }));
+  };
+  return (
+    <form className="number-form" onSubmit={send}>
+      <label htmlFor={`${id}-to`}>Receptionist</label>
+      <select id={`${id}-to`} className="field" value={to} disabled={busy} onChange={(e) => choose(e.target.value)}>
+        {outside.map((one) => (
+          <option key={one.role} value={one.role}>
+            {install.name(one.role)}
+          </option>
+        ))}
+      </select>
+      <label htmlFor={`${id}-who`}>Assistant who answers</label>
+      <select
+        id={`${id}-who`}
+        className="field"
+        value={assistant}
+        disabled={busy}
+        onChange={(e) => setAssistant(e.target.value)}
+      >
+        {choices.map((one) => (
+          <option key={one} value={one}>
+            {install.who(one)}
+          </option>
+        ))}
+      </select>
+      {role?.pick === 'mix' && choices.length > 1 ? (
+        <fieldset disabled={busy}>
+          <legend>Others who take turns on this number</legend>
+          {choices
+            .filter((one) => one !== assistant)
+            .map((one) => (
+              <label key={one} className="number-turn">
+                <input
+                  type="checkbox"
+                  checked={turns.includes(one)}
+                  onChange={(e) =>
+                    setTurns(e.target.checked ? [...turns, one] : turns.filter((other) => other !== one))
+                  }
+                />
+                <span>{install.who(one)}</span>
+              </label>
+            ))}
+        </fieldset>
+      ) : null}
+      <label htmlFor={`${id}-label`}>Label (only you see it)</label>
+      <input
+        id={`${id}-label`}
+        className="field"
+        name="label"
+        defaultValue={entry.label}
+        maxLength={60}
+        placeholder="For example: Sales"
+        disabled={busy}
+      />
+      {install.roles.some((one) => one.audience === 'inside') ? (
+        <p className="small muted">
+          A receptionist for your team only is not in the list: anybody can call a phone number.
+        </p>
+      ) : null}
+      {moves ? (
+        <StatusLine tone="info">
+          {`From then on ${install.name(to)} answers every call to ${entry.number}, not ${install.name(entry.receptionist)}.`}
+        </StatusLine>
+      ) : null}
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+      <div className="actions">
+        <Button type="submit" disabled={busy || role === undefined}>
+          {busy ? 'Saving...' : moves ? `Move it to ${install.name(to)}` : submit}
+        </Button>
+        {cancel ? (
+          <Button variant="secondary" disabled={busy} onClick={cancel}>
+            Cancel
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function NumberCard({ entry, install, changed }: { entry: Entry; install: Install; changed(): Promise<void> }) {
+  const { person } = useServices();
+  const [open, setOpen] = useState<'edit' | 'go' | null>(null);
+  const { busy, problem, run } = useStep();
+  const id = useId();
+  const others = entry.allowed.filter((one) => one !== entry.assistant);
+  const act = (step: () => Promise<void>) =>
+    run(async () => {
+      await step();
+      setOpen(null);
+      await changed();
+    });
+  const typed = entry.company === 'numbers.sip-trunk';
+  return (
+    <li className="card number-card" aria-labelledby={`${id}-number`}>
+      <div className="card-h">
+        <h2 id={`${id}-number`}>{entry.number}</h2>
+        {entry.label ? <span className="muted">{entry.label}</span> : null}
+      </div>
+      <dl>
+        <div>
+          <dt>Receptionist</dt>
+          <dd>{install.name(entry.receptionist)}</dd>
+        </div>
+        <div>
+          <dt>Assistant</dt>
+          <dd>
+            {install.who(entry.assistant)}
+            {others.length > 0 ? `, taking turns with ${others.map(install.who).join(', ')}` : ''}
+          </dd>
+        </div>
+        <div>
+          <dt>Phone company</dt>
+          <dd>{titleOf(entry.company)}</dd>
+        </div>
+        <div>
+          <dt>Last call</dt>
+          <dd>{entry.last_call_at === null ? 'None yet' : when(entry.last_call_at)}</dd>
+        </div>
+      </dl>
+      {entry.state === 'live' ? (
+        <StatusLine tone="ok" still>
+          Live. Calls arrive.
+        </StatusLine>
+      ) : entry.state === 'needs_start' ? (
+        <StatusLine tone="warn" still>
+          Calls arrive after Cardea has restarted.
+        </StatusLine>
+      ) : (
+        <StatusLine tone="bad" still>{`Calls do not arrive: ${entry.problem}`}</StatusLine>
+      )}
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
+      {open === 'edit' ? (
+        <WhoAnswers
+          entry={entry}
+          install={install}
+          submit="Save"
+          cancel={() => setOpen(null)}
+          save={async (answer) => {
+            await person.answerPhoneNumber(entry.receptionist, entry.number, answer);
+            setOpen(null);
+            await changed();
+          }}
+        />
+      ) : open === 'go' ? (
+        <section className="phone-buy" aria-label={`Let ${entry.number} go`}>
+          <h3>Let {entry.number} go?</h3>
+          <p>Cardea answers it no more. {STILL_CHARGED} You can take it back here while you still have it there.</p>
+          <div className="actions">
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => act(() => person.letPhoneNumberGo(entry.receptionist, entry.number))}
+            >
+              {busy ? 'Letting it go...' : 'Let it go'}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setOpen(null)}>
+              Keep it
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <>
+          {entry.state === 'live' ? (
+            <div className="number-call">
+              <a className="btn btn-primary" href={`tel:${entry.number}`}>
+                Call it now
+              </a>
+              <p className="small muted">
+                {`${install.who(entry.assistant)} greets you, says it is an automated assistant when asked, and asks what the call is about. Say you want to leave a message, then look for it under Conversations.`}
+              </p>
+            </div>
+          ) : null}
+          <div className="actions">
+            {entry.state === 'problem' && !typed ? (
+              <Button
+                disabled={busy}
+                onClick={() => act(() => person.reconnectPhoneNumber(entry.receptionist, entry.number))}
+              >
+                {busy ? 'Trying...' : 'Try again'}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              disabled={busy}
+              aria-label={`Change who answers: ${entry.number}`}
+              onClick={() => setOpen('edit')}
+            >
+              Change who answers
+            </Button>
+            <Button
+              variant="quiet"
+              disabled={busy}
+              aria-label={`Let it go: ${entry.number}`}
+              onClick={() => setOpen('go')}
+            >
+              Let it go
+            </Button>
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** The steps from no number to one that somebody answers. */
+function GetNumber({ install, changed, done }: { install: Install; changed(): Promise<void>; done(): void }) {
+  const { person } = useServices();
+  const outside = [...install.lines];
+  const connected = outside.filter(([, line]) => line.connected);
+  const free = outside.find(([, line]) => !line.connected && line.number === null);
+  const [holder, setHolder] = useState(connected.length === 0 ? free?.[0] : undefined);
+  const [given, setGiven] = useState<PhoneLine | null>(null);
+  const [got, setGot] = useState<string | null>(null);
+  const line = given ?? (holder === undefined ? undefined : install.lines.get(holder));
+  const entry = install.numbers.find((one) => one.number === got);
+
+  if (got !== null) {
+    if (entry === undefined || holder === undefined) return <Loading what="your number" />;
+    return (
+      <section className="card" aria-labelledby="number-who">
+        <h2 id="number-who">3. Who answers {entry.number}?</h2>
+        <p>The number is yours. You can change this at any time.</p>
+        <WhoAnswers
+          entry={entry}
+          install={install}
+          submit="Save"
+          save={async (answer) => {
+            await person.answerPhoneNumber(entry.receptionist, entry.number, answer);
+            await changed();
+            done();
+          }}
+        />
+      </section>
+    );
+  }
+  if (holder === undefined || line === undefined) {
+    return (
+      <section className="card" aria-labelledby="number-company">
+        <h2 id="number-company">1. Your phone company</h2>
+        <p>
+          {connected.length > 0
+            ? 'You are connected already, so no keys are needed again.'
+            : 'Your receptionists get their calls another way. Change that under Settings to connect a phone company here.'}
+        </p>
+        <ul className="connections">
+          {connected.map(([slug, one]) => (
+            <li key={slug}>
+              <span className="connection-text">
+                <strong>{one.company}</strong>
+                <span className="small muted">Connected for {install.name(slug)}</span>
+              </span>
+              <Button
+                aria-label={`Use it: ${one.company}, connected for ${install.name(slug)}`}
+                onClick={() => setHolder(slug)}
+              >
+                Use it
+              </Button>
+            </li>
+          ))}
+          {free ? (
+            <li>
+              <span className="connection-text">
+                <strong>Another phone company or account</strong>
+                <span className="small muted">You need its keys. It is connected for {install.name(free[0])}.</span>
+              </span>
+              <Button variant="secondary" onClick={() => setHolder(free[0])}>
+                Connect
+              </Button>
+            </li>
+          ) : null}
+        </ul>
+      </section>
+    );
+  }
+  const next = async (now: PhoneLine) => {
+    setGiven(now);
+    if (now.number === null) return;
+    await changed();
+    setGot(now.number);
+  };
+  const props = { slug: holder, line: { ...line, number: null }, onLine: (now: PhoneLine) => void next(now) };
+  return line.connected ? <Numbers {...props} /> : <Company {...props} />;
+}
+
 export function PhoneNumbersScreen() {
   const { client, person } = useServices();
-  const [items, setItems] = useState<PhoneEntry[]>([]);
-  const [roles, setRoles] = useState<RolePairing[]>([]);
-  const [accounts, setAccounts] = useState<Record<string, PhoneLine>>({});
-  const [adding, setAdding] = useState(false);
-  const [slug, setSlug] = useState('');
-  const [acquired, setAcquired] = useState<PhoneLine | null>(null);
-  const [error, setError] = useState('');
+  const [install, setInstall] = useState<Install | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [getting, setGetting] = useState(false);
+
   const load = useCallback(async () => {
+    setFailed(null);
     try {
-      const [list, all] = await Promise.all([client.call('numbers.list', {}), client.call('roles.show', {})]);
-      if (list.kind === 'done') setItems(list.data.lines);
-      if (all.kind === 'done') {
-        setRoles(all.data.roles);
-        const pairs = await Promise.all(
-          all.data.roles
-            .filter((r) => r.audience === 'outside')
-            .map(async (r) => [r.role, await person.phoneLine(r.role)] as const),
-        );
-        setAccounts(Object.fromEntries(pairs));
+      const [numbers, roles, assistants, receptionists] = await Promise.all([
+        client.call('numbers.list', {}),
+        client.call('roles.show', {}),
+        client.call('assistants.list', {}),
+        client.call('receptionist.list', {}),
+      ]);
+      if (
+        numbers.kind !== 'done' ||
+        roles.kind !== 'done' ||
+        assistants.kind !== 'done' ||
+        receptionists.kind !== 'done'
+      ) {
+        throw new Error('not read');
       }
-      setError('');
-    } catch {
-      setError('Could not load phone settings.');
+      const names = new Map(receptionists.data.receptionists.map((one) => [one.slug, one.brand || one.slug]));
+      const people = new Map(
+        assistants.data.assistants.map((one, index) => [
+          one.slug,
+          untrustedAt(assistants.untrusted, `assistants[${index}].name`)?.text || one.slug,
+        ]),
+      );
+      const outside = roles.data.roles.filter((role) => role.audience === 'outside');
+      const lines = await Promise.all(outside.map(async ({ role }) => [role, await person.phoneLine(role)] as const));
+      setInstall({
+        numbers: numbers.data.numbers.map((one, index) => ({
+          ...one,
+          label: untrustedAt(numbers.untrusted, `numbers[${index}].label`)?.text ?? '',
+        })),
+        roles: roles.data.roles,
+        name: (slug) => names.get(slug) ?? slug,
+        who: (slug) => people.get(slug) ?? slug,
+        lines: new Map(lines),
+      });
+    } catch (error) {
+      setFailed(error instanceof OperationError ? error.message : 'Your phone numbers could not be read.');
     }
   }, [client, person]);
   useEffect(() => {
     void load();
   }, [load]);
-  const outside = roles.filter((r) => r.audience === 'outside');
-  const line = accounts[slug];
-  const props = line && {
-    line,
-    slug,
-    onLine: (next: PhoneLine) => {
-      setAccounts({ ...accounts, [slug]: next });
-      if (next.number) {
-        setAcquired(next);
-        setAdding(false);
-        void load();
-      }
-    },
-  };
+
+  if (install === null) {
+    return (
+      <section aria-labelledby="screen-title">
+        <h1 id="screen-title">{NUMBERS_TITLE}</h1>
+        {failed ? <Failed retry={() => void load()}>{failed}</Failed> : <Loading what="your phone numbers" />}
+      </section>
+    );
+  }
+  const { numbers, lines } = install;
+  const waiting = numbers.find((one) => one.state === 'needs_start');
+  const waitingLine = waiting && lines.get(waiting.receptionist);
   return (
-    <section className="phone-line">
-      <h1 id="screen-title">Phone numbers</h1>
-      {error ? (
-        <p role="alert">
-          {error} <Button onClick={() => void load()}>Retry</Button>
-        </p>
-      ) : null}
-      {roles.some((r) => r.audience === 'inside') ? (
-        <p>Inside receptionists answer your team only. They cannot take public numbers.</p>
-      ) : null}
-      <Button
-        disabled={!outside.length}
-        onClick={() => {
-          setAdding(!adding);
-          setSlug('');
-          setAcquired(null);
-        }}
-      >
-        {adding ? 'Cancel' : 'Get a number'}
-      </Button>
-      {adding ? (
+    <section aria-labelledby="screen-title" className="phone-line">
+      <h1 id="screen-title">{NUMBERS_TITLE}</h1>
+      <p>
+        {numbers.length === 0
+          ? 'You have no phone number yet. Get one, choose who answers it, and people can call.'
+          : 'The numbers people can call, and who answers each.'}
+      </p>
+      {failed ? <Failed retry={() => void load()}>{failed}</Failed> : null}
+      {lines.size === 0 ? (
+        <StatusLine tone="info" still>
+          Your receptionists work for your team only, so none of them can have a phone number: anybody can call one.
+          Make a receptionist for people outside first.
+        </StatusLine>
+      ) : getting ? (
         <>
-          <section className="card">
-            <h2>Phone company</h2>
-            <p>
-              Use a connected account or set one up for a receptionist. You can choose who answers after getting the
-              number.
-            </p>
-            {Object.entries(accounts).map(([key, value]) => (
-              <Button key={key} variant={key === slug ? 'primary' : 'secondary'} onClick={() => setSlug(key)}>
-                {value.connected ? `Use ${value.company} · ${key}` : `Connect a company · ${key}`}
-              </Button>
-            ))}
-          </section>
-          {props ? props.line.connected ? <Numbers key={slug} {...props} /> : <Company key={slug} {...props} /> : null}
+          <GetNumber install={install} changed={load} done={() => setGetting(false)} />
+          <Button variant="secondary" onClick={() => setGetting(false)}>
+            Back to your numbers
+          </Button>
         </>
+      ) : (
+        <Button className="number-get" onClick={() => setGetting(true)}>
+          {GET_A_NUMBER}
+        </Button>
+      )}
+      {!getting && waiting && waitingLine?.restart_needed ? (
+        <Restart
+          slug={waiting.receptionist}
+          line={{ ...waitingLine, number: waiting.number }}
+          onLine={() => void load()}
+        />
       ) : null}
-      {acquired ? (
-        <>
-          <h2>Who answers {acquired.number}?</h2>
-          {acquired.restart_needed ? <Restart slug={slug} line={acquired} onLine={setAcquired} /> : null}
-        </>
-      ) : null}
-      {[...items]
-        .sort((a, b) => Number(b.number === acquired?.number) - Number(a.number === acquired?.number))
-        .map((item) => (
-          <EditLine key={item.number} line={item} roles={outside} refresh={load} />
-        ))}
+      {getting ? null : (
+        <ul className="number-list">
+          {numbers.map((entry) => (
+            <NumberCard key={entry.number} entry={entry} install={install} changed={load} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

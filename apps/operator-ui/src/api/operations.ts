@@ -1215,24 +1215,25 @@ export interface NoteDestination {
   expires_at?: string;
 }
 
+/** One phone number of the install (PANT-3521). Its label is under `untrusted` (`numbers[0].label`). */
 export interface PhoneEntry {
   number: string;
-  label: string;
+  /** The receptionist whose phone company account holds it. */
   account: string;
-  target: string;
+  /** The receptionist that answers it. */
+  receptionist: string;
+  /** Who answers by default. */
   assistant: string;
+  /** Every assistant that may answer it. */
   allowed: string[];
   company: string;
-  live: boolean;
-  last_call: number | null;
+  state: 'live' | 'needs_start' | 'problem';
+  problem: string | null;
+  last_call_at: string | null;
 }
+
 export interface Operations {
-  'numbers.list': { input: Record<string, never>; output: { lines: PhoneEntry[] } };
-  'numbers.assign': {
-    input: Pick<PhoneEntry, 'number' | 'label' | 'target' | 'assistant' | 'allowed'>;
-    output: { message: string };
-  };
-  'numbers.release': { input: { number: string }; output: { message: string } };
+  'numbers.list': { input: Record<string, never>; output: { numbers: PhoneEntry[] } };
   'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
   'setup.chat.say': { input: { chat_id?: string; text: string }; output: SetupChat };
   'setup.chat.show': { input: { chat_id?: string }; output: SetupChat };

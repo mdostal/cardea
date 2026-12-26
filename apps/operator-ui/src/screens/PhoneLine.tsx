@@ -29,7 +29,7 @@ export function priceOf(offer: PhoneOffer): string {
 }
 
 /** Runs one request at a time and keeps what went wrong. */
-function useStep() {
+export function useStep() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const run = async (step: () => Promise<void>) => {
@@ -150,11 +150,7 @@ export function Numbers({ slug, line, onLine }: { slug: string; line: State; onL
                   variant="secondary"
                   disabled={busy}
                   aria-label={`Use ${number}`}
-                  onClick={() =>
-                    run(async () =>
-                      onLine(await person.takePhoneNumber(slug, number, line.number !== null || undefined)),
-                    )
-                  }
+                  onClick={() => run(async () => onLine(await person.takePhoneNumber(slug, number)))}
                 >
                   Use this one
                 </Button>
@@ -201,11 +197,7 @@ export function Numbers({ slug, line, onLine }: { slug: string; line: State; onL
           <div className="actions">
             <Button
               disabled={busy}
-              onClick={() =>
-                run(async () =>
-                  onLine(await person.buyPhoneNumber(slug, buying.number, line.number !== null || undefined)),
-                )
-              }
+              onClick={() => run(async () => onLine(await person.buyPhoneNumber(slug, buying.number)))}
             >
               {busy ? 'Buying...' : `Buy ${buying.number}`}
             </Button>
@@ -219,6 +211,7 @@ export function Numbers({ slug, line, onLine }: { slug: string; line: State; onL
   );
 }
 
+/** The one restart after which calls reach a new number. */
 export function Restart({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const { busy, problem, run } = useStep();
@@ -250,7 +243,7 @@ export function Restart({ slug, line, onLine }: { slug: string; line: State; onL
     });
   return (
     <section className="card" aria-labelledby="phone-restart">
-      <h2 id="phone-restart">3. Switch the line on</h2>
+      <h2 id="phone-restart">Switch the line on</h2>
       <p>
         <strong>{line.number}</strong> is yours. Cardea has to restart once before calls can reach it. That takes a few
         seconds and ends any talk going on now.
@@ -314,7 +307,8 @@ export function PhoneLine({ slug }: { slug: string }) {
           <StatusLine tone="ok" still>{`${line.number} is connected.`}</StatusLine>
           <p>
             Call it to try it out. If it does not answer people yet, switch answering on under{' '}
-            <Link href={SETTINGS_PATH}>Settings</Link>.
+            <Link href={SETTINGS_PATH}>Settings</Link>. Who answers it, and more numbers, are under{' '}
+            <Link href="/numbers">Phone numbers</Link>.
           </p>
         </section>
       );
