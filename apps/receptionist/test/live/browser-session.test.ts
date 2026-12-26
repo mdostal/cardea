@@ -190,6 +190,9 @@ describe('a browser signed in with a pairing code', () => {
       'trust.promote': { slug: SLUG, route: 'request_context_first', kind: 'text' },
       'numbers.buy': { slug: SLUG, number: '+14155550100' },
       'tunnel.status': {},
+      'where.pack': { to: '/nonexistent' },
+      'where.unpack': { from: '/nonexistent' },
+      'where.answer': {},
       'operator_address.get': {},
       'operator_address.set': { provider: 'none' },
       'host.quote': {},
@@ -375,8 +378,12 @@ describe('a browser signed in with a pairing code', () => {
       'update.window',
       'usage.list',
       'value.rating.get',
+      // Moving a whole install (PANT-2886): the page shows the commands, a person types them.
+      'where.answer',
+      'where.pack',
       'where.receive',
       'where.service.remove',
+      'where.unpack',
       'wizard.stack',
     ]);
     // The exclusion list now fills a 120-request token bucket. Use two equally scoped sessions.
