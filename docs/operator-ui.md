@@ -273,7 +273,7 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   The screen posts `{code, device, remember}` as JSON to
   `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
   JSON request with a Host the listener answers to, is rate limited, and answers every failure with
-  a fixed message. The code is used once and lasts five minutes; five wrong codes in a minute lock
+  a fixed message. The code is used once and lasts thirty minutes; five wrong codes in a minute lock
   pairing for that minute. The answer is `{token, id, expires_at, scopes, receptionists}`: a `ui`
   token with `read`, `read_sensitive` and `write` for the paired receptionists. The code never goes
   in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it. An app opened from the home

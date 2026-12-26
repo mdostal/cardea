@@ -34,7 +34,10 @@ const ANSWERS = {
   forbidden: [403, 'Sign in from the operator UI served by this listener.'],
   unsupported: [415, 'Send the code as JSON.'],
   bad_request: [400, 'Send a code.'],
-  unauthorized: [401, 'That code did not work. Run `cardea ui pair` for a new one.'],
+  unauthorized: [
+    401,
+    'That code did not work: it was used, it ran out, or a newer one replaced it. Run `cardea ui pair` for a new one.',
+  ],
   rate_limited: [429, 'Too many attempts. Wait a minute, then run `cardea ui pair` for a new code.'],
 } as const;
 

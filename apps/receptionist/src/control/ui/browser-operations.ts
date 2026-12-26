@@ -195,6 +195,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'share.approve': 'request',
   'share.edit': 'run',
   'share.drop': 'run',
+  'share.export': 'run',
+  'share.repository': 'run',
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',
