@@ -1936,6 +1936,52 @@ export interface Operations {
     input: { role?: string; since?: string; from_mix_only?: boolean };
     output: { min_calls: number; roles: RoleComparison[] };
   };
+  // Improve for others (PANT-3499): install-wide. Switching on and approving a share only ask from a browser.
+  'share.list': {
+    input: Record<string, never>;
+    output: { on: boolean; notice: string; help: string[]; shares: ShareRow[]; next: string };
+  };
+  'share.set': {
+    input: { on: boolean };
+    output: { on: boolean; changed: boolean; deleted: number; next: string };
+  };
+  'share.prepare': {
+    input: { slug: string };
+    output: {
+      prepared: { id: string; kinds: LessonKind[]; hash: string }[];
+      refused: number;
+      skipped: number;
+      spent_cents: number;
+      next: string;
+    };
+  };
+  'share.approve': {
+    input: { id: string; hash: string };
+    output: { id: string; state: ShareState; hash: string; next: string };
+  };
+  'share.edit': {
+    input: { id: string; lesson: number; text: string };
+    output: { id: string; state: ShareState; kinds: LessonKind[]; hash: string; file: string; next: string };
+  };
+  'share.drop': { input: { id: string }; output: { id: string; state: ShareState; next: string } };
+}
+
+/** The four kinds of general lesson a share may hold (PANT-3499). */
+export type LessonKind = 'rule_wording' | 'question_pattern' | 'style_note' | 'scoring_correction';
+export type ShareState = 'waiting' | 'approved' | 'dropped';
+
+/** One share as `share.list` prints it: the file byte for byte and the hash an approval names. */
+export interface ShareRow {
+  id: string;
+  receptionist: string;
+  state: ShareState;
+  kinds: LessonKind[];
+  /** Null once dropped. */
+  hash: string | null;
+  created_at: string;
+  decided_at: string | null;
+  /** The file exactly as it will be written; null once dropped. */
+  file: string | null;
 }
 
 /**

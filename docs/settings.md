@@ -10,6 +10,10 @@ Most keys are described with the feature they belong to: the meeting keys in [me
 
 Install-wide, not per receptionist: set with `cardea brief daily set` ([daily-brief.md](daily-brief.md)). Choosing the destination and `include_text` are protected; time, zone, `missed` and `empty` are not.
 
+## Improve for others
+
+Install-wide, not per receptionist: `share.improve_for_others`, set with `cardea share set on|off` ([improve-for-others.md](improve-for-others.md)). Off on a new install. Switching it on is protected (a person at a terminal, or one click in a signed-in browser); switching it off is not, and deletes every share not approved.
+
 ## Cover for me
 
 What a meeting does when you are late to it: take notes until you come, or cover for you (s19, [meetings.md](meetings.md#cover-for-me)). One meeting can follow these, take notes only, or set its own N with `meetings.cover`; it can never ask for cover its role does not allow.

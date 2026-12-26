@@ -184,6 +184,15 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // a raise over the level in force waits for Approve (`approvalRequiredWhen`), and Cardea never raises itself.
   'value.autonomy.show': 'run',
   'value.autonomy.set': 'run',
+  // Improve for others on the Settings screen (s23-setting-and-approval). Switching on waits for Approve in the
+  // page (`approvalRequiredWhen`); switching off, preparing, rewording and dropping run. Approving a share only
+  // asks, with the id and hash the page showed: one click per share, and a pending approval nothing else applies.
+  'share.list': 'run',
+  'share.set': 'run',
+  'share.prepare': 'run',
+  'share.approve': 'request',
+  'share.edit': 'run',
+  'share.drop': 'run',
   // Waiting replies screen (s6-replies-that-wait).
   'linkedin.paste': 'run',
   'linkedin.mark_sent': 'run',

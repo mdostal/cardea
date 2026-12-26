@@ -1,6 +1,6 @@
 name: cardea-s23-improve-for-others
 title: 'Improve for others: an opt-in that shares general lessons from scored calls as a reviewed pull request'
-status: in_progress   # planned 2026-12-25 by one author (PANT-3462); building from the recommended answers of docs/plan.md section 9 (PANT-3495, PANT-3496, PANT-3497, PANT-3498); D122 stays proposed
+status: in_progress   # planned 2026-12-25 by one author (PANT-3462); building from the recommended answers of docs/plan.md section 9 (PANT-3495, PANT-3496, PANT-3497, PANT-3498, PANT-3499); D122 stays proposed
 ticket: PANT-3462
 target_codebase: .
 methodology: bdd
@@ -48,6 +48,9 @@ stories:   # story files are written as each story starts; the table in docs/pla
   complexity: medium
 - id: s23-restate
   title: 'The judge model restates a candidate as a general lesson, then code checks it'
+  complexity: medium
+- id: s23-setting-and-approval
+  title: 'share.improve_for_others (protected, browser-approvable); each share approved after reading its exact bytes'
   complexity: medium
 references:
 - .pHive/epics/cardea-s23-improve-for-others/docs/plan.md

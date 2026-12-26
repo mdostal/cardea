@@ -91,6 +91,9 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'value.suggestion.change': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567', outcome: 'operator' },
   'value.suggestion.drop': { slug: 'frontdesk', id: 'vs_0123456789abcdef01234567' },
   'value.autonomy.set': { slug: 'frontdesk', kind: 'buy', level: 'assign_and_tell' },
+  // Switching off deletes the shares not approved; switching on is approved elsewhere.
+  'share.set': { on: false },
+  'share.drop': { id: '0123456789abcdef' },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -274,6 +277,8 @@ function makeRecordingRegistry(op: AnyOperation) {
           changed: true,
           next: 'cardea value autonomy frontdesk',
         };
+      if (op.name === 'share.set') return { on: false, changed: true, deleted: 0, next: 'cardea share list' };
+      if (op.name === 'share.drop') return { id: '0123456789abcdef', state: 'dropped', next: 'cardea share list' };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('value.suggestion.'))
         return {
