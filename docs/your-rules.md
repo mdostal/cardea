@@ -48,6 +48,8 @@ A caller in `always_through` or `never_through` is a phone number in internation
 
 `delivery` sets how things reach the operator: `now` sends each one at once, `daily` gathers them in the daily list, and `above_score` sends one at once only when its value score is at least `delivery_score` (0 to 100).
 
+Delivery holds back only the push for a taken message or a booking; the item itself is stored as always and shows in the app and in the daily list. A handover and an approval are always pushed. The score is the value rating of the caller's latest rated booking; a caller nobody has rated waits for the daily list. A message whose note starts with `URGENT:` (an urgent caller outside the urgent hours) is pushed whatever the mode.
+
 The keys that widen what a caller hears or gets, or that send on the operator's behalf, are protected. A change to one waits for a person at the terminal (or in the browser under D110), and an API, MCP or setup-chat call only creates a pending approval. Blocking a caller, urgency and delivery are not protected.
 
 What sellers hear stays `sellers.standing_offer` ([screening.md](screening.md)). What partners are asked for stays `persona.referral.we_pay` and `persona.referral.they_pay`. What the receptionist may never say stays the `never_say` list of `settings.rules.set` ([response-rules.md](response-rules.md)).
