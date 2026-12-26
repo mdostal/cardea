@@ -150,6 +150,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'screen.note.edit': 'run',
   'screen.note.delete': 'run',
   'screen.note.pin': 'run',
+  // A lookup on the call screen (s24-research): only a host goes out, on the operator's press.
+  'screen.lookup': 'run',
   'meetings.companion.slack.clear': 'run',
   // The operator's private replies in the live view (s18-operator-replies): its own words, so they run.
   'meetings.companion.reply': 'run',

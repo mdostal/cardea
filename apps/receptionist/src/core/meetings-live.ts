@@ -80,7 +80,8 @@ import type {
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
 import { ownNotesToWall } from '../screen/notes-wall.js';
-import { type PointsStep, roomPointsStep } from '../screen/points.js';
+import { lookupHost } from '../screen/lookup.js';
+import { type KeptCandidate, type PointsStep, roomPointsStep } from '../screen/points.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
@@ -94,6 +95,7 @@ import { openReceptionistFile, type ReceptionistStore } from '../store/reception
 import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
+import { lookupOf } from './lookup.js';
 import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-readiness.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
@@ -147,7 +149,7 @@ export interface LiveMeetingsDeps {
    * The call screen's room (s24-points): its gate, the meeting's wall and the one spend per call the points step
    * runs under. Without it the points step does not run; sitting in goes on all the same.
    */
-  screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend'>;
+  screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access'>;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -1173,13 +1175,29 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     if (room === undefined) return undefined;
     const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
+    const screen = screenOf(document);
+    // `screen.lookup.auto` (s24-research, off by default): every candidate host is looked up once, within the cap.
+    const looked = new Set<string>();
+    const lookUp = (candidate: KeptCandidate) => {
+      const host = lookupHost(candidate.text);
+      if (host === undefined || looked.has(host)) return;
+      looked.add(host);
+      void lookupOf(deps.runtime().resolver, held.slug)
+        .then((lookup) =>
+          room
+            .access(held.slug)
+            .lookup(id, { text: host, candidateId: candidate.id }, lookup, screen.spend_cents),
+        )
+        .catch((error: unknown) => deps.warn(held.slug, error, 'a lookup of the call screen failed'));
+    };
     return roomPointsStep(room, live.bus, {
       slug: held.slug,
       meetingId: id,
       llm: model.instance as LlmAdapter,
       timers: clock,
-      limitCents: screenOf(document).spend_cents,
+      limitCents: screen.spend_cents,
       agenda: () => deps.coverAgenda?.(held.slug, id) ?? [],
+      ...(screen.lookup_auto ? { candidate: lookUp } : {}),
     });
   };
 

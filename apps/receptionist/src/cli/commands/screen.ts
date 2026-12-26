@@ -1,9 +1,10 @@
 // `cardea screen …`: thin wrappers over the call screen's read (s24-screen-shell) and the operator's own notes
-// (s24-own-notes); no logic here.
+// (s24-own-notes) and its lookups (s24-research); no logic here.
 
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
+  screenLookupOperation,
   screenNoteAddOperation,
   screenNoteDeleteOperation,
   screenNoteEditOperation,
@@ -41,6 +42,11 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(notes, screenNoteDeleteOperation, { name: 'delete', arguments: [slug, id, note] });
+  registerOperationCommand(screen, screenLookupOperation, {
+    name: 'lookup',
+    arguments: [slug, id, { name: 'host', field: 'host', description: 'the host to look up', optional: true }],
+    options: [{ flags: '--candidate <id>', field: 'candidate', description: 'a candidate from cardea screen show' }],
+  });
   const point = screen.command('point').description("One of Cardea's quick points on the call screen.");
   for (const [name, operation, undo] of [
     ['hide', screenPointHideOperation, 'show it again'],

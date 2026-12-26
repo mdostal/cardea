@@ -345,4 +345,15 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
   },
+  // s24-research (proposed D125 (5)): a lookup on the call screen.
+  {
+    name: 'screen.lookup',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator presses Look up on the call screen, or runs it from the operator API and the CLI.',
+    why_not_mcp:
+      "A lookup sends a host heard in the call out of the install on the operator's own press; an AI client must never make the install reach out to a site, and a page's text must never come back to it as a tool result.",
+  },
 ];
