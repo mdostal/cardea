@@ -1,4 +1,3 @@
-import {useMenu} from './useMenu';
 // The frame around every screen. The menu has seven entries (PANT-3419): Home, Talk, Conversations, Calendar,
 // Contacts, Assistants and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
@@ -11,12 +10,12 @@ import { untrustedAt } from '../api/operations';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
-import {type Desk, Directory, Switcher} from './Directory';
 import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
 import { SETUP_HELPER } from '../setup/setup-helper';
+import { type Desk, Directory, Switcher } from './Directory';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { useMediaQuery, WIDE } from './media';
@@ -27,6 +26,7 @@ import { useSelection, useServices } from './services';
 import { chooseTheme, savedTheme, type Theme } from './theme';
 import { useUnread } from './unread';
 import { useDocumentTitle } from './useDocumentTitle';
+import { useMenu } from './useMenu';
 
 export const POPOUT_NAME = 'cardea-live';
 export const POPOUT_FEATURES = 'popup,width=400,height=720';
@@ -105,7 +105,7 @@ function useDirectory() {
   const { client, setupPath = START_PATH } = useServices();
   const { slug, select } = useSelection();
   const [revision, bump] = useState(0);
-  const refresh = useCallback(() => bump(n => n + 1), []);
+  const refresh = useCallback(() => bump((n) => n + 1), []);
   const [list, setList] = useState<Desk[] | null>(null);
   /** Where the operator was when the list was read: a list read before the first receptionist was made is old. */
   const [readAt, setReadAt] = useState<string | null>(null);
@@ -158,7 +158,7 @@ function useDirectory() {
     select(list.find((r) => r.slug === linked)?.slug ?? first.slug);
   }, [list, slug, select]);
 
-  return {list, refresh, failed};
+  return { list, refresh, failed };
 }
 
 function SignOutButton() {
@@ -282,23 +282,25 @@ export function Shell() {
   );
 
   return (
-    <Directory.Provider value={directory}><div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
-      <header className="shell-top">
-        <span className="brand">
-          <Mark />
-          Cardea
-        </span>
-        <Switcher />
-        <AccountMenu
-          onPopOut={poppedOut ? null : () => popOut(base)}
-          onShortcuts={wide ? () => window.dispatchEvent(new Event(SHOW_SHORTCUTS)) : null}
-        />
-      </header>
-      {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
-      {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
-      {main}
-      {wide ? null : nav}
-      <Shortcuts />
-    </div></Directory.Provider>
+    <Directory.Provider value={directory}>
+      <div className={wide ? 'shell wide' : 'shell'} data-layout={wide ? 'two-pane' : 'one-column'}>
+        <header className="shell-top">
+          <span className="brand">
+            <Mark />
+            Cardea
+          </span>
+          <Switcher />
+          <AccountMenu
+            onPopOut={poppedOut ? null : () => popOut(base)}
+            onShortcuts={wide ? () => window.dispatchEvent(new Event(SHOW_SHORTCUTS)) : null}
+          />
+        </header>
+        {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
+        {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
+        {main}
+        {wide ? null : nav}
+        <Shortcuts />
+      </div>
+    </Directory.Provider>
   );
 }

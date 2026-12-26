@@ -1,6 +1,6 @@
-import {useEffect,useRef} from 'react';
-import {useLocation} from 'wouter';
-export function useMenu(){
+import { useEffect, useRef } from 'react';
+import { useLocation } from 'wouter';
+export function useMenu() {
   const menu = useRef<HTMLDetailsElement>(null);
   const [location] = useLocation();
   // biome-ignore lint/correctness/useExhaustiveDependencies: a move to another screen closes the menu.
@@ -24,5 +24,5 @@ export function useMenu(){
       document.removeEventListener('keydown', away);
     };
   }, []);
-return menu;
+  return menu;
 }

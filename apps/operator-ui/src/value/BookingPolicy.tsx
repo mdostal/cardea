@@ -19,6 +19,7 @@ import type {
   Weekday,
 } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useDeskName } from '../app/Directory';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -178,14 +179,14 @@ export function policyOf(draft: Draft, view: PolicyView): { policy: ValuePolicy 
   };
 }
 
-const pairText = (p: PolicyPair | undefined) =>
-  p === undefined ? "the booking's own receptionist" : `${p.role}, ${p.assistant ?? 'its default assistant'}`;
+const pairText = (p: PolicyPair | undefined, deskName: (slug: string) => string) =>
+  p === undefined ? "the booking's own receptionist" : `${deskName(p.role)}, ${p.assistant ?? 'its default assistant'}`;
 const noLimit = (n: number | null) => (n === null ? 'no limit' : String(n));
 const blockText = (b: ValuePolicy['limits']['blocks'][number]) =>
   `${b.days.map((d) => DAY_TEXT[d]).join(', ')} ${b.from}-${b.to}`;
 
 /** What saving `next` would change against the policy in force, one plain line each. */
-export function changesOf(view: PolicyView, next: ValuePolicy): string[] {
+export function changesOf(view: PolicyView, next: ValuePolicy, deskName = (slug: string) => slug): string[] {
   const now = view.policy;
   const lines: string[] = [];
   const from = (p: ValuePolicy, outcome: string) => p.bands.find((b) => b.outcome === outcome)?.from;
@@ -215,7 +216,7 @@ export function changesOf(view: PolicyView, next: ValuePolicy): string[] {
   for (const outcome of ['together', 'assistant'] as const) {
     if (JSON.stringify(now.assign[outcome] ?? null) !== JSON.stringify(next.assign[outcome] ?? null)) {
       lines.push(
-        `${outcome === 'together' ? 'Together' : 'Assistant'} calls go to ${pairText(next.assign[outcome])} (now ${pairText(now.assign[outcome])}).`,
+        `${outcome === 'together' ? 'Together' : 'Assistant'} calls go to ${pairText(next.assign[outcome], deskName)} (now ${pairText(now.assign[outcome], deskName)}).`,
       );
     }
   }
@@ -248,6 +249,7 @@ export function WhoTakesABooking({ slug }: { slug: string }) {
 }
 
 function PolicyPart() {
+  const deskName = useDeskName();
   const { client } = useServices();
   const [view, setView] = useState<PolicyView | null>(null);
   const [unreadable, setUnreadable] = useState(false);
@@ -284,7 +286,7 @@ function PolicyPart() {
   if (view === null || draft === null) return <p className="small muted">Reading who takes a booking...</p>;
 
   const built = policyOf(draft, view);
-  const changes = 'policy' in built ? changesOf(view, built.policy) : [];
+  const changes = 'policy' in built ? changesOf(view, built.policy, deskName) : [];
   const edit = (change: Partial<Draft>) => {
     setDraft({ ...draft, ...change });
     setNotice(null);
@@ -489,6 +491,7 @@ function PairPicker({
   onChange(pair: PairDraft): void;
 }) {
   const id = useId();
+  const deskName = useDeskName();
   const known = roles.some((r) => r.role === pair.role);
   const role = roles.find((r) => r.role === pair.role);
   const allowed = role?.allowed ?? (pair.assistant === '' ? [] : [pair.assistant]);
@@ -504,10 +507,10 @@ function PairPicker({
         onChange={(e) => onChange({ role: e.target.value, assistant: '' })}
       >
         <option value="">The booking's own receptionist</option>
-        {pair.role !== '' && !known ? <option value={pair.role}>{pair.role}</option> : null}
+        {pair.role !== '' && !known ? <option value={pair.role}>{deskName(pair.role)}</option> : null}
         {roles.map((r) => (
           <option key={r.role} value={r.role}>
-            {r.role}
+            {deskName(r.role)}
           </option>
         ))}
       </select>

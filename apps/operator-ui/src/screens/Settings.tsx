@@ -13,12 +13,13 @@
 //
 // The same route carries the browser wizard: `/settings/setup` sets up a new receptionist and
 // `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { SettingsView } from '../api/operations';
 import { installFields } from '../api/setting-values';
 import { ApproveHere } from '../app/ApproveHere';
+import { Directory, Rename } from '../app/Directory';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -328,7 +329,19 @@ export function Settings() {
   const { slug } = useSelection();
   const params = useParams<{ page?: string; capability?: string }>();
 
-  if (params.page === 'setup') return <Wizard />;
+  const { list, failed } = useContext(Directory);
+  const desk = list?.find((d) => d.slug === slug);
+  if (params.page === 'setup') {
+    if (!params.capability) return <Wizard key="setup:new" />;
+    const source = list?.find((d) => d.slug === params.capability);
+    if (!source?.brand)
+      return list === null && !failed ? (
+        <Loading what="company" />
+      ) : (
+        <StatusLine tone="warn">Company unavailable. Choose a receptionist again.</StatusLine>
+      );
+    return <Wizard key={source.slug} brand={source.brand} />;
+  }
   if (params.page === 'phone' && slug) return <PhoneLine key={slug} slug={slug} />;
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
@@ -343,6 +356,7 @@ export function Settings() {
         <Link href={SETUP_PATH}>Set up another receptionist</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
+      {desk && <Rename key={`${desk.slug}:${desk.label}`} desk={desk} />}
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
       <p className="small muted">
         <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>pending approvals</Link>).

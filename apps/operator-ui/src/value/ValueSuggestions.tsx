@@ -16,6 +16,7 @@ import {
   type ValuePair,
   type ValueSuggestionRow,
 } from '../api/operations';
+import { useDeskName } from '../app/Directory';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
@@ -31,8 +32,8 @@ export const OUTCOME_TEXT: Record<ValueOutcome, string> = {
   decline_hold: 'Held for a decline',
 };
 
-export function pairText(pair: ValuePair | null): string {
-  return pair === null ? '' : ` · ${pair.role}, assistant ${pair.assistant}`;
+export function pairText(pair: ValuePair | null, deskName = (slug: string) => slug): string {
+  return pair === null ? '' : ` · ${deskName(pair.role)}, assistant ${pair.assistant}`;
 }
 
 interface Loaded {
@@ -41,6 +42,7 @@ interface Loaded {
 }
 
 export function ValueSuggestions({ slug }: { slug: string }) {
+  const deskName = useDeskName();
   const { client } = useServices();
   const { id: linked } = useParams<{ id?: string }>();
   const { ask, sheet } = useAsk();
@@ -148,7 +150,7 @@ export function ValueSuggestions({ slug }: { slug: string }) {
             >
               <p className="meeting-h">
                 {OUTCOME_TEXT[s.proposed]}
-                <span className="small muted">{pairText(s.proposed_to)}</span>
+                <span className="small muted">{pairText(s.proposed_to, deskName)}</span>
               </p>
               <p className="small">
                 {s.item === 'booking' ? 'Booking' : 'Thread'}{' '}
@@ -198,6 +200,7 @@ function ChangeForm({
   busy: boolean;
   onAssign: (outcome: ValueBand, pair: { role?: string; assistant?: string }) => void;
 }) {
+  const deskName = useDeskName();
   const field = useId();
   const initial: ValueBand = suggestion.proposed === 'operator' ? 'assistant' : 'operator';
   const [outcome, setOutcome] = useState<ValueBand>(initial);
@@ -240,7 +243,7 @@ function ChangeForm({
             <option value="">This receptionist</option>
             {roles.map((r) => (
               <option key={r.role} value={r.role}>
-                {r.role}
+                {deskName(r.role)}
               </option>
             ))}
           </select>

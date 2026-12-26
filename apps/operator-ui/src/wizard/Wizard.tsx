@@ -10,9 +10,10 @@
 // `wizard.next`, and goes only with `receptionist.add`, which holds it for approval. Applying runs the
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
+import { Directory, useDeskName } from '../app/Directory';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
 import { Finished, leftForLater, type MissingKey } from './Finished';
@@ -39,6 +40,7 @@ function missingKeys(values: WizardNext['protected_values'], slug: string, made:
 }
 
 export interface WizardProps {
+  brand?: string;
   /** The receptionist being reconfigured; left out to set up a new one. */
   slug?: string;
   /** Reconfigure only this capability (needs `slug`). */
@@ -91,7 +93,9 @@ const MAX_SKIPPED_STEPS = 60;
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
-export function Wizard({ slug, capability }: WizardProps) {
+export function Wizard({ slug, capability, brand }: WizardProps) {
+  const { refresh: refreshDirectory } = useContext(Directory);
+  const deskName = useDeskName();
   const { client } = useServices();
   const [answers, setAnswers] = useState<WizardAnswers>({});
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
@@ -139,9 +143,10 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   useEffect(() => {
     let live = true;
-    ask({}).then(
+    const initial: WizardAnswers = brand ? { brand } : {};
+    ask(initial).then(
       (data) => {
-        if (live) show(data, {});
+        if (live) show(data, initial);
       },
       (error: unknown) => {
         if (live) setFailed(error instanceof Error ? error.message : 'The wizard is unavailable.');
@@ -150,7 +155,7 @@ export function Wizard({ slug, capability }: WizardProps) {
     return () => {
       live = false;
     };
-  }, [ask, show]);
+  }, [ask, show, brand]);
 
   useEffect(() => () => clearTimeout(suggestTimer.current), []);
 
@@ -349,6 +354,7 @@ export function Wizard({ slug, capability }: WizardProps) {
     // The calendar's pending approval is part of what comes next: on the finished page of a new
     // receptionist, in its own lines.
     if (result.kind !== 'done') return result;
+    refreshDirectory();
     return { ...result, data: { ...result.data, next: taken(result.data) } };
   };
   // One card per section, as the server reads the answers; the values held for approval get their own.
@@ -391,7 +397,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   return (
     <section aria-labelledby="screen-title" className="wizard">
       <h1 id="screen-title">{title}</h1>
-      {slug ? <p className="small muted">Receptionist {slug}</p> : null}
+      {brand && <p>Adding a receptionist for {brand}</p>}
+      {slug ? <p className="small muted">Receptionist {deskName(slug)}</p> : null}
       {plan ? (
         <>
           <p className="small muted wizard-progress">
@@ -422,7 +429,7 @@ export function Wizard({ slug, capability }: WizardProps) {
       {failed ? <StatusLine tone="bad">{failed}</StatusLine> : null}
       {plan && shown ? (
         <StepForm
-          step={shown}
+          step={brand ? { ...shown, fields: shown.fields.filter((f) => f.name !== 'brand') } : shown}
           answers={answers}
           onChange={change}
           problems={problems}

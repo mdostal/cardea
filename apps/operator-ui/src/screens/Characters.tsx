@@ -24,6 +24,7 @@ import type {
 } from '../api/operations';
 import { untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useDeskName } from '../app/Directory';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -180,6 +181,7 @@ export function Characters() {
 }
 
 function Overview() {
+  const deskName = useDeskName();
   const { assistants, characters, brands, problem } = useCharacters();
   const [choosing, setChoosing] = useState<{ assistant?: string; character?: string }>();
 
@@ -208,7 +210,7 @@ function Overview() {
                 <p className="muted">
                   {a.roles.length === 0
                     ? 'Holds no role'
-                    : `Roles: ${a.roles.map((r) => `${r.role}${r.default ? '' : ' (allowed)'}`).join(', ')}`}
+                    : `Roles: ${a.roles.map((r) => `${deskName(r.role)}${r.default ? '' : ' (allowed)'}`).join(', ')}`}
                 </p>
                 {worn ? (
                   <Link href={`/characters/${encodeURIComponent(worn.slug)}`}>Character: {worn.slug}</Link>

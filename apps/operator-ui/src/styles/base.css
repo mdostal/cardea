@@ -3226,46 +3226,49 @@ h1 + .btn,
 }
 
 .shell-top .desks {
- min-width:0;
- max-width: 24rem;
+  min-width: 0;
+  max-width: 24rem;
 }
 .desks > summary.shell-who {
- display:grid;
- padding:0;
- max-width:100%;
+  display: grid;
+  padding: 0;
+  max-width: 100%;
 }
 .desks summary > * {
- overflow:hidden;
- text-overflow:ellipsis;
- white-space:nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .desk-menu {
- position:absolute;
- z-index:6;
- top:100%;
- right:0;
- width:min(22rem, 92vw);
- max-height:70dvh;
- overflow:auto;
- overflow-wrap:anywhere;
- background:var(--color-surface);
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  right: 0;
+  width: min(22rem, 92vw);
+  max-height: 70dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--color-surface);
 }
 .shell:not(.wide) .desk-menu {
- position:fixed;
- top:4rem;
- right:4vw;
+  position: fixed;
+  top: 4rem;
+  right: 4vw;
 }
 .desk-menu section button {
- display:block;
- width:100%;
- min-height:var(--touch);
- text-align:left;
- color:var(--color-text);
- background:none;
- border:0;
- cursor:pointer;
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  text-align: left;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
-.desk-menu section button:is(:hover,[aria-pressed=true]){
- background:var(--color-raised);
- font-weight:var(--weight-bold);
+.desk-menu section button:is(:hover, [aria-pressed="true"]) {
+  background: var(--color-raised);
+  font-weight: var(--weight-bold);
+}
+.desks summary span::after {
+  content: " ▾";
 }
