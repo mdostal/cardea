@@ -26,6 +26,9 @@ const { cliWiring, cliStartService, cliMcpServices, cliStartMemoryServer, cliOpe
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal, createPrompter } = await import('./prompt.js');
+const { restartOnNewProgram, runThisCommandAgain } = await import('./restart.js');
+const { localShell } = await import('../where/host.js');
+type StartedService = Awaited<ReturnType<typeof start>>;
 
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
@@ -50,11 +53,27 @@ const program = createProgram({
   services,
   collect,
   // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
+  // A program scripts/install puts in place restarts it once nothing is live (PANT-3605); not with the test pack.
   startService: async (home, opts) => {
-    const service = await start(home, opts);
+    let service: StartedService | undefined;
     const stop = () => {
-      void service.close().finally(() => process.exit(0));
+      void (service?.close() ?? Promise.resolve()).finally(() => process.exit(0));
     };
+    const restartForUpdate = () =>
+      restartOnNewProgram({
+        env: process.env,
+        platform: process.platform,
+        shell: localShell(process.env),
+        close: async () => {
+          process.off('SIGINT', stop);
+          process.off('SIGTERM', stop);
+          await service?.close();
+        },
+        write: (text) => void process.stdout.write(text),
+        exit: (code) => process.exit(code),
+        runAgain: runThisCommandAgain,
+      });
+    service = await start(home, { ...opts, ...(pack.on ? {} : { restartForUpdate }) });
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
     return service;
