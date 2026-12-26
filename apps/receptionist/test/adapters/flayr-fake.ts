@@ -71,7 +71,7 @@ export function fakeFlayr(files: Record<string, Buffer> = {}) {
     return new EventEmitter();
   };
   vi.spyOn(https, 'get').mockImplementation(serve as unknown as typeof https.get);
-  return { requests, bible, assets, files, statuses };
+  return { requests, bible, assets, files, statuses, routes };
 }
 
 export async function install() {
