@@ -28,6 +28,7 @@ export type ErrorCode =
   | 'forbidden'
   | 'confirm_required'
   | 'invalid_input'
+  | 'gone'
   | 'rate_limited'
   | 'unsupported_surface'
   | 'internal_error'

@@ -32,6 +32,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
+import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
@@ -124,23 +125,13 @@ export interface PhoneSetupNote {
   lines: readonly string[];
 }
 
-/** A number on offer, with the monthly price exactly as the carrier reported it, when it did. */
-export interface NumberOfferView {
-  e164: string;
-  locality?: string;
-  monthlyPrice?: { amount: string; currency: string };
-}
-
 /**
  * One receptionist's carrier numbers, for the `numbers.*` operations. Each call fails with an Error
  * whose message Cardea wrote (never the carrier's own text, never a credential).
  */
 export interface PhoneNumberServices {
-  search(
-    home: HomePath,
-    slug: Slug,
-    query: { country: string; areaCode?: string; contains?: string; limit: number },
-  ): Promise<NumberOfferView[]>;
+  /** Near the company when the question names no place. Buys nothing. */
+  search(home: HomePath, slug: Slug, query: NumberSearch): Promise<NumberLook>;
   /** Never buys twice: a number it has or the account owns is used, not bought. */
   buy(
     home: HomePath,
@@ -152,7 +143,8 @@ export interface PhoneNumberServices {
 }
 
 /** One receptionist's phone line as the browser page sets it up (PANT-3453, D110). */
-export interface PhoneLineServices extends Pick<PhoneSetup, 'asked' | 'look' | 'line' | 'additional' | 'point'> {
+export interface PhoneLineServices
+  extends Pick<PhoneSetup, 'asked' | 'look' | 'offer' | 'line' | 'additional' | 'point'> {
   /** Chooses one adapter of the phone path (the company, its calls, the voice), as the person confirmed it. */
   choose(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** Finds or buys the number `intent` names (at most one per receptionist) and stores it. */

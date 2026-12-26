@@ -6,7 +6,7 @@ import { twilioOverFake } from './helpers.js';
 describe('numbers.twilio buy', () => {
   it('purchase needs the typed number', async () => {
     const { http, numbers } = twilioOverFake();
-    const [offer] = await numbers.search({ country: 'US', limit: 1 });
+    const [offer] = (await numbers.search({ country: 'US', limit: 1 })).offers;
     if (!offer) throw new Error('no offer');
     const wrong = offer.e164.replace(/\d$/, (d) => String((Number(d) + 1) % 10));
 

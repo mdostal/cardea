@@ -83,7 +83,7 @@ function routeOf(method: string, host: string, path: string): Route | undefined 
   if (/\/Calls\/[^/]+\/Recordings\/[^/]+\.json$/.test(path) && m === 'POST') return 'recording.update';
   if (/\/Calls\.json$/.test(path) && m === 'POST') return 'call.create';
   if (/\/Calls\/[^/]+\.json$/.test(path) && m === 'POST') return 'call.update';
-  if (/\/AvailablePhoneNumbers\/[A-Z]{2}\/Local\.json$/.test(path)) return 'available';
+  if (/\/AvailablePhoneNumbers\/[A-Z]{2}\/(Local|TollFree)\.json$/.test(path)) return 'available';
   if (/\/IncomingPhoneNumbers\.json$/.test(path)) return m === 'POST' ? 'incoming.create' : 'incoming.list';
   if (/\/IncomingPhoneNumbers\/[^/]+\.json$/.test(path)) return m === 'POST' ? 'incoming.update' : 'incoming.fetch';
   return undefined;

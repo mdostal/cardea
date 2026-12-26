@@ -9,7 +9,7 @@ The setup wizard offers Plivo (the default for new lines) and Twilio. Both use t
 **Get a number** takes three steps:
 
 1. **The phone company.** One that is connected already is offered again, and its keys are not asked for again. They stay on the server, inside this install. The first time, you type the keys.
-2. **The number.** Take one the account already has, or look for one by country and area code. You see the monthly price before you press **Buy**. If the connection drops while buying, look at the account's own numbers before you try again.
+2. **The number.** Take one the account already has, or [choose a new one](#choosing-a-number). You see the price before you press **Buy**. If the connection drops while buying, look at the account's own numbers before you try again.
 3. **Who answers it.** Choose the receptionist, the assistant who answers, and a label for your own list. Where the receptionist mixes assistants, choose which of them take turns on this number; their weights stay as they are.
 
 One receptionist can have several numbers, and one number reaches exactly one receptionist. A receptionist for your team only is not offered, because anybody can call a phone number.
@@ -22,6 +22,27 @@ On each number:
 - **Let it go** stops Cardea answering. **The phone company keeps charging until you cancel the number there.** You can take the number back here while you still have it there.
 
 Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
+
+### Choosing a number
+
+Looking is free. The list opens near your company and says why. Cardea reads the area code of the public phone number you gave the receptionist, or else the town and state of its public address, or else shows the whole country. It uses only what is stored for the receptionist, never where your browser is. You can change every box.
+
+You can look by area code, town and state, digits or a word (HELLO is 43556 on the phone keys), and local or toll free. The page shows only what your phone company can search by:
+
+| Phone company | Area code | Town | State | Digits or a word | Toll free |
+|---|---|---|---|---|---|
+| Plivo | yes | yes | yes, US and Canada | yes | yes |
+| Twilio | US and Canada | yes | US and Canada | yes | yes |
+| Telnyx | yes | yes | US and Canada | yes | yes |
+| Bandwidth (US only) | yes | with its state | yes | 4 to 7 digits | yes |
+| Sinch | yes | no | no | yes | no |
+| SignalWire | US and Canada | with its state | US and Canada | yes | yes |
+
+A SIP trunk has no search: buy its numbers in the company's portal.
+
+Each row shows the number, its town and state, the monthly and one-off price, whether calls and texts work, and any address or papers the company demands. A company that does not say one of these gets no guess. The list has up to 20 numbers, the nearest first, and **Show more** adds the next ones. Plivo finds digits in the middle of a number only by going through its list, so a rare word can take several presses.
+
+When a place has none, Cardea asks the company about the area codes around it and offers those that have some. You can pick several numbers. Each is bought on its own, after you confirm its price. When somebody else took a number meanwhile, the page says so and shows the list again. Nothing was charged, and Cardea never buys another by itself.
 
 ### What belongs to whom
 
@@ -40,8 +61,14 @@ Each number has a public address of its own (`/hooks/<route-id>/voice`), and the
 cardea numbers list
 cardea numbers assign +14155550100 studio --assistant ada --other bo --label Sales
 cardea numbers release +14155550100
+cardea numbers search studio                                # near the company
+cardea numbers search studio --town Springfield --state IL
+cardea numbers search studio --area-code 217 --contains HELLO
+cardea numbers search studio --toll-free
 cardea numbers buy studio +14155550101
 ```
+
+`numbers.search` is a read on the operator API and MCP with the same choices (`area_code`, `town`, `region`, `contains`, `toll_free`). Pass the `more` of an answer back, with the same question, for the next page. Towns are the phone company's own text, so they come in `untrusted`.
 
 `numbers.list`, `numbers.assign` and `numbers.release` are on the operator API and MCP too. There, `assign` and `release` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
 

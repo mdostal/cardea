@@ -13,7 +13,9 @@ import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { SETUP_HELPER } from '../setup/setup-helper';
-import { Company, Numbers, Restart, useStep } from './PhoneLine';
+import { Numbers } from './ChooseNumber';
+import { Company, Restart } from './PhoneLine';
+import { useStep } from './step';
 
 export const NUMBERS_PATH = '/numbers';
 export const NUMBERS_TITLE = 'Phone numbers';
@@ -317,24 +319,28 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
   const free = unconnected.find(([slug]) => slug === chosen) ?? unconnected[0];
   const [holder, setHolder] = useState(connected.length === 0 ? free?.[0] : undefined);
   const [given, setGiven] = useState<PhoneLine | null>(null);
-  const [got, setGot] = useState<string | null>(null);
+  // Every number just got, in turn: who answers the first one is asked now.
+  const [[got, ...waiting], setGot] = useState<string[]>([]);
   const line = given ?? (holder === undefined ? undefined : install.lines.get(holder));
   const entry = install.numbers.find((one) => one.number === got);
 
-  if (got !== null) {
+  if (got !== undefined) {
     if (entry === undefined || holder === undefined) return <Loading what="your number" />;
     return (
       <section className="card" aria-labelledby="number-who">
         <h2 id="number-who">3. Who answers {entry.number}?</h2>
         <p>The number is yours. You can change this at any time.</p>
+        {waiting.length > 0 ? <p className="small muted">{`After this one: ${waiting.join(', ')}.`}</p> : null}
         <WhoAnswers
+          key={entry.number}
           entry={entry}
           install={install}
           submit="Save"
           save={async (answer) => {
             await person.answerPhoneNumber(entry.receptionist, entry.number, answer);
             await changed();
-            done();
+            if (waiting.length > 0) setGot(waiting);
+            else done();
           }}
         />
       </section>
@@ -379,13 +385,17 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
       </section>
     );
   }
-  const next = async (now: PhoneLine) => {
+  const next = async (now: PhoneLine, numbers = now.number === null ? [] : [now.number]) => {
     setGiven(now);
-    if (now.number === null) return;
+    if (numbers.length === 0) return;
     await changed();
-    setGot(now.number);
+    setGot(numbers);
   };
-  const props = { slug: holder, line: { ...line, number: null }, onLine: (now: PhoneLine) => void next(now) };
+  const props = {
+    slug: holder,
+    line: { ...line, number: null },
+    onLine: (now: PhoneLine, numbers?: string[]) => void next(now, numbers),
+  };
   return line.connected ? <Numbers {...props} /> : <Company {...props} />;
 }
 

@@ -8,6 +8,7 @@
 // Resources (twilio 6.4.0, checked at build time):
 //   account          api.v2010.accounts(sid).fetch()                       GET /2010-04-01/Accounts/{sid}.json
 //   available local  availablePhoneNumbers(cc).local.list({ voiceEnabled }) GET .../AvailablePhoneNumbers/{cc}/Local.json
+//   toll free        availablePhoneNumbers(cc).tollFree.list({ ... })       GET .../AvailablePhoneNumbers/{cc}/TollFree.json
 //   pricing          pricing.v1.phoneNumbers.countries(cc).fetch()        GET pricing.twilio.com/v1/PhoneNumbers/Countries/{cc}
 //   incoming numbers incomingPhoneNumbers.create / list / (sid).fetch / (sid).update
 // The SDK takes an `httpClient` option (an object with `request(opts)` resolving `{ statusCode, body }`);
@@ -38,7 +39,21 @@ export interface TwilioAccountRecord {
 export interface TwilioAvailableRecord {
   phoneNumber: string;
   locality?: string;
+  region?: string;
   voice: boolean;
+  sms?: boolean;
+  /** none, any, local or foreign, as Twilio writes it. */
+  addressRequirements?: string;
+}
+
+/** What the search takes. `AreaCode` and `InRegion` are for the United States and Canada. */
+export interface TwilioSearch {
+  tollFree?: boolean | undefined;
+  areaCode?: number;
+  contains?: string;
+  inLocality?: string;
+  inRegion?: string;
+  limit: number;
 }
 
 export interface TwilioPriceRecord {
@@ -63,10 +78,8 @@ export interface TwilioIncomingRecord {
 /** What the numbers adapter needs from Twilio, as plain data. */
 export interface TwilioNumbersClient {
   fetchAccount(): Promise<TwilioAccountRecord>;
-  searchLocal(
-    country: string,
-    q: { areaCode?: number; contains?: string; voiceEnabled: true; limit: number },
-  ): Promise<TwilioAvailableRecord[]>;
+  /** Numbers with voice on offer: the local ones, or with `tollFree` the toll free ones. */
+  searchNumbers(country: string, q: TwilioSearch): Promise<TwilioAvailableRecord[]>;
   /** The country's number prices, or `undefined` when the pricing resource gives none. */
   fetchPricing(country: string): Promise<TwilioPricingRecord | undefined>;
   createIncoming(phoneNumber: string): Promise<TwilioIncomingRecord>;
@@ -103,8 +116,10 @@ function kindOf(error: unknown): { kind: keyof typeof MESSAGES; code?: number } 
   if (status === 401 || status === 403) return withCode('auth');
   if (status === 404) return withCode('not_found');
   if (status === 429) return withCode('quota');
+  // The number was sold to somebody else in the meantime (https://www.twilio.com/docs/api/errors/21422).
+  if (code === 21422) return withCode('not_found');
   // Twilio's 400-class limit codes: trial accounts may own one number (21404 style "trial" refusals,
-  // 21422 "number not available", 21452 "no numbers available"); treat them as limits, not bugs.
+  // 21452 "no numbers available"); treat them as limits, not bugs.
   if (status !== undefined && status >= 400 && status < 500) return withCode('quota');
   return withCode('unavailable');
 }
@@ -168,18 +183,20 @@ export function createTwilioClient(opts: TwilioClientOptions): TwilioNumbersClie
         };
       }),
 
-    searchLocal: (country, q) =>
+    searchNumbers: (country, { tollFree, limit, ...q }) =>
       call('search', async () => {
-        const rows = await sdk.availablePhoneNumbers(country).local.list({
-          voiceEnabled: q.voiceEnabled,
-          limit: q.limit,
-          pageSize: q.limit,
-          ...(q.areaCode === undefined ? {} : { areaCode: q.areaCode }),
-          ...(q.contains === undefined ? {} : { contains: q.contains }),
-        });
+        const offered = sdk.availablePhoneNumbers(country);
+        const list = { ...q, voiceEnabled: true, limit, pageSize: limit };
+        const rows = tollFree ? await offered.tollFree.list(list) : await offered.local.list(list);
         return rows.map((row) => {
-          const out: TwilioAvailableRecord = { phoneNumber: row.phoneNumber, voice: row.capabilities?.voice === true };
+          // The API writes SMS in capitals; the SDK passes the object on as it came.
+          const can = row.capabilities as { voice?: boolean; sms?: boolean; SMS?: boolean } | undefined;
+          const sms = can?.SMS ?? can?.sms;
+          const out: TwilioAvailableRecord = { phoneNumber: row.phoneNumber, voice: can?.voice === true };
           if (row.locality) out.locality = row.locality;
+          if (row.region) out.region = row.region;
+          if (typeof sms === 'boolean') out.sms = sms;
+          if (row.addressRequirements) out.addressRequirements = row.addressRequirements;
           return out;
         });
       }),

@@ -372,6 +372,7 @@ export function instanceServices(
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
+    facts: async (home, slug) => (await publicKnowledge(home, slug)).list(),
     open: mechanism.open,
     async patchAdapter(home, { slug, capability, patch }, by) {
       const chooser = createSettingsChooser(home);
@@ -449,8 +450,7 @@ export function instanceServices(
         if (e164 === undefined || e164 === wanted.e164) return phone.buy(home, slug, wanted, by);
         const known = await byNumber(home, wanted.e164);
         if (known?.target === slug) return { e164: wanted.e164, how: 'kept' };
-        const offers = await phone.search(home, slug, { country: wanted.country, contains: wanted.e164, limit: 10 });
-        const offer = offers.find((one) => one.e164 === wanted.e164);
+        const offer = await phone.offer(home, slug, wanted.country, wanted.e164);
         const { how } = await phone.additional(home, slug, wanted.e164, offer);
         const price = how === 'bought' ? offer?.monthlyPrice : undefined;
         return { e164: wanted.e164, how, ...(price === undefined ? {} : { monthlyPrice: { ...price } }) };
@@ -467,6 +467,7 @@ export function instanceServices(
       choose: (home, request) => setup.settingsWizard(home, request),
       asked: (home, slug) => phone.asked(home, slug),
       look: (home, slug, query) => phone.look(home, slug, query),
+      offer: (home, slug, country, e164) => phone.offer(home, slug, country, e164),
       line: (home, slug) => phone.line(home, slug),
       finish: (home, slug, by, intent) => phone.finish(home, slug, by, intent),
       ...selfRestart(localShell(env)),
