@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { OperationError } from '../registry.js';
 import type { ApprovalCheck, ChangeBy, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
-import { answeringChanges, checkAnswering, isAnswering, switchOnAnswering } from './knowledge-answering.js';
 import { requireTerminalApproval } from './knowledge.js';
+import { answeringChanges, checkAnswering, isAnswering, switchOnAnswering } from './knowledge-answering.js';
 
 const input = z.strictObject({ slug: slugField, state: z.enum(['on', 'off']) });
 const output = z.strictObject({

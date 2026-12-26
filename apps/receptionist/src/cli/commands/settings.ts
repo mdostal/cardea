@@ -3,7 +3,6 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { settingsRulesSetOperation, settingsRulesShowOperation } from '../../operations/ops/rules.js';
-import { settingsAnsweringOperation } from '../../operations/ops/settings-answering.js';
 import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
@@ -12,6 +11,7 @@ import {
   settingsShowOperation,
   settingsWizardOperation,
 } from '../../operations/ops/settings.js';
+import { settingsAnsweringOperation } from '../../operations/ops/settings-answering.js';
 
 export function registerCommands(program: Command): void {
   const settings = program.command('settings').description('Show and change the settings of a receptionist.');
@@ -27,7 +27,10 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(settings, settingsAnsweringOperation, {
     name: 'answering',
-    arguments: [slug, { name: 'state', field: 'state', description: 'on, which turns on every switch it needs, or off' }],
+    arguments: [
+      slug,
+      { name: 'state', field: 'state', description: 'on, which turns on every switch it needs, or off' },
+    ],
   });
   registerOperationCommand(settings, settingsAdapterOperation, {
     name: 'adapter',

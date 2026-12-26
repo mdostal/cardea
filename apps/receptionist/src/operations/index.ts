@@ -117,7 +117,6 @@ import { receptionistAddOperation, receptionistListOperation } from './ops/recep
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
-import { settingsAnsweringOperation } from './ops/settings-answering.js';
 import { scenarioApplyOperation } from './ops/scenario.js';
 import { SCREEN_OPERATIONS } from './ops/screen.js';
 import {
@@ -128,6 +127,7 @@ import {
   settingsShowOperation,
   settingsWizardOperation,
 } from './ops/settings.js';
+import { settingsAnsweringOperation } from './ops/settings-answering.js';
 import { SETUP_CHAT_OPERATIONS } from './ops/setup-chat.js';
 import { setupTalkStartOperation } from './ops/setup-talk.js';
 import { statusGetOperation } from './ops/status.js';
