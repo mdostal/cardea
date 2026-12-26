@@ -331,7 +331,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
     async begin({
       channelSessionRef,
       contact,
-      mode = 'screen',
+      mode: requestedMode = 'screen',
       internalCall,
       identity,
       inbound,
@@ -339,8 +339,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       practice = false,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
-      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode });
+      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
       const config = await deps.loadConfig({ contact });
+      // A caller on the operator's never list only leaves a message: no forward and no booking (PANT-3530).
+      const neverThrough = config.houseRules?.caller === 'never';
+      const mode: HostMode = neverThrough ? 'message_only' : requestedMode;
       const sessionId = deps.newId();
       const elevation =
         deps.realtime === undefined
@@ -419,7 +422,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
       // quarantined, deflected or context-first thread never is. A call carries no route.
-      const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
+      const mayBook = !neverThrough && (inbound === undefined || inbound.route === 'escalate_or_book');
       // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
       const bookingSession = mayBook
         ? await deps.booking?.({

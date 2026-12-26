@@ -440,6 +440,22 @@ const DESK_FIELDS = ['Department: ', 'Purpose: '];
 export const ONE_PAGER_LINE =
   'One-page summary: when the caller is pitching, ask them for their name and email address so the operator can ask them for a one-page summary, and take a message with the address in the note as "Email: <address>". Never promise that the operator will reply or buy.';
 
+/** The rules' line for a caller on the operator's always-through list, vouched for by the channel (PANT-3530). */
+export const ALWAYS_THROUGH_LINE =
+  'Always through: the operator asked for this caller to always be put through, and the phone line confirmed who they are. Skip the screening questions and put them through to the first target.';
+
+/** The rules' lines for urgent callers (PANT-3530): the operator's signs, and what to do at this hour. */
+export function urgentLines(
+  urgent: { signs: readonly string[]; hours: string; now: boolean },
+  forward: boolean,
+): string[] {
+  const act =
+    urgent.now && forward
+      ? `It is now inside the operator's urgent hours (${urgent.hours}): when the caller shows one of these signs, put them through to the first target at once.`
+      : `${urgent.now ? 'Nobody can be put through now' : `It is now outside the operator's urgent hours (${urgent.hours})`}: when the caller shows one of these signs, do not put them through; take a message and start the note with "URGENT:".`;
+  return ['Urgent signs:', ...urgent.signs.map((sign) => `- ${sign}`), `Urgent: ${act}`];
+}
+
 /** The rules' line for a seller's standing offer: meant to be said, label and all (PANT-3269). */
 export function standingOfferLine(offer: string): string {
   return `Standing offer: ${offer}`;
@@ -656,7 +672,10 @@ export function operatorBlockText(config: ScreeningConfig): string {
   ];
   if (config.forwardTargets.length > 0) {
     lines.push('Targets (id: label):', ...config.forwardTargets.map((t) => `- ${t.id}: ${t.label}`));
+    if (config.houseRules?.caller === 'always') lines.push(ALWAYS_THROUGH_LINE);
   }
+  if (config.houseRules?.urgent !== undefined)
+    lines.push(...urgentLines(config.houseRules.urgent, config.forwardTargets.length > 0));
   if (config.sellers) {
     lines.push('Pitch signs:', ...list(config.sellers.signs));
     if (config.sellers.standingOffer) {

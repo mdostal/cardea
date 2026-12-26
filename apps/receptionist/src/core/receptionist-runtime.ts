@@ -85,6 +85,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { throughRulesOf } from '../screening/through.js';
 import { houseRulesOf } from '../settings/house-rules.js';
 import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
@@ -923,7 +924,17 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             if (meeting !== undefined) return config;
             const document = await deps.settings.document(store);
             const sellers = deps.sellers ?? storedSellers(document);
-            return { ...config, sellers, houseRules: storedHouseRules(document) };
+            // Who always or never gets through is read from the channel's contact id, never from what the caller says.
+            const houseRules = {
+              ...storedHouseRules(document),
+              ...throughRulesOf(houseRulesOf(document as Parameters<typeof houseRulesOf>[0]), {
+                contact: ctx?.contact,
+                salt,
+                atMs: clock.now(),
+                timeZone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
+              }),
+            };
+            return { ...config, sellers, houseRules };
           },
           async llm() {
             const stored = await storedModel();

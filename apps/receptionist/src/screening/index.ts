@@ -71,6 +71,7 @@ export {
   type ScreeningRulesProvider,
 } from './provider.js';
 export {
+  ALWAYS_THROUGH_LINE,
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   audienceText,

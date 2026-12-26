@@ -12,6 +12,14 @@ These rules are on from the start, with nothing stored:
 - **A partner is asked which way the work goes** (`house_rules.partner_direction`, default on): do they bring work to us, or want work from us. Code around the turn model enforces this (`screening/partner-turn.ts`) on every channel the channel host runs. The model names the direction in the same turn, and the first direction it names holds for the rest of the conversation. While nobody knows the direction, a reply that names a referral percentage is replaced with the question. Once the direction is known, a figure from the other direction is replaced with this direction's terms. The two are never mixed.
 - **The one-pager email waits for a yes** (`house_rules.one_pager_auto_send`, default off).
 
+## Who gets through, and what is urgent
+
+These are read in code as each call starts (`screening/through.ts`). A call carries only the channel's opaque contact id, so each listed number or address is turned into the id the channel derives for it with the install's salt. Nothing the caller says decides a match.
+
+- **Never through** (`house_rules.never_through`): a listed caller only leaves a message. The call is message-only, with no forward and no booking, whatever the model proposes. A match counts whatever the line says about the number. A faked number can only make its own call message-only.
+- **Always through** (`house_rules.always_through`): a listed caller is put through to the first target without the screening questions, but only when the line vouches for the number (`carrier_attested` or `verified`), because a caller id can be faked. A number the line only claims gets the usual screening. Never wins when a caller is on both lists. The rules tell the model to forward; the forward itself goes the usual way (a paired device first, with its urgent handover push).
+- **Urgent** (`house_rules.urgent_signs`, `house_rules.urgent_hours`): the signs go into the rules. Code works out from the booking time zone whether the call is inside the urgent hours. Inside them, a caller who shows a sign is put through at once. Outside them, or with nobody to put through, the receptionist takes a message whose note starts with `URGENT:`. An unknown time zone counts as outside. Whether a caller shows a sign is the model's call; the hours are not.
+
 ## After a seller or partner call
 
 Code decides who the call was with: a seller if a pitch reply was kept, a partner if the partner turn named a direction. When the call ends and the taken message's note has an `Email:` address (and `house_rules.ask_one_pager` is on), two drafts are made (`core/call-one-pager.ts`):

@@ -135,6 +135,13 @@ export interface HouseRules {
   askOnePager: boolean;
   /** A partner is asked which way the work goes before any referral terms are said (on by default). */
   partnerDirection: boolean;
+  /**
+   * This caller is on the operator's never list (the call is message-only) or always list (vouched for by the
+   * channel; put through without the screening questions). Code decides it from the contact id, never the caller.
+   */
+  caller?: 'always' | 'never';
+  /** What counts as urgent, the hours an urgent caller is put through, and whether this call is inside them. */
+  urgent?: { signs: readonly string[]; hours: string; now: boolean };
 }
 
 /**
