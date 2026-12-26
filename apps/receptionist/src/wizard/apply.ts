@@ -46,7 +46,7 @@ import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
 import type { Assistant } from '../assistants/model.js';
 import { ROLE_WAYS } from '../assistants/role-ways.js';
-import { removeAssistant, removePairing, writeAssistant, writePairing } from '../assistants/store.js';
+import { removeAssistant, removePairing, writeAssistant, writeJob, writePairing } from '../assistants/store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { defaultCharacterDir } from '../character/default.js';
 import { receptionistCharacterId } from '../character/library.js';
@@ -998,6 +998,13 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       await faults?.hit('at-pairing', role.slug);
       await writePairing(home, pairingOf(role));
       paired.push(role.slug);
+    }
+    // What each one does, for the name the operator sees (PANT-3519). Answers that name no role leave it out.
+    if (input.answers[ROLES_KEY] !== undefined) {
+      for (const role of roles) {
+        stage = `storing what ${role.slug} does`;
+        await writeJob(home, role.slug, role.template);
+      }
     }
 
     stage = 'storing the install storage choice';

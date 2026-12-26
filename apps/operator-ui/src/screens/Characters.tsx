@@ -24,6 +24,7 @@ import type {
 } from '../api/operations';
 import { untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useNameOf } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -181,6 +182,7 @@ export function Characters() {
 
 function Overview() {
   const { assistants, characters, brands, problem } = useCharacters();
+  const nameOf = useNameOf();
   const [choosing, setChoosing] = useState<{ assistant?: string; character?: string }>();
 
   return (
@@ -208,7 +210,7 @@ function Overview() {
                 <p className="muted">
                   {a.roles.length === 0
                     ? 'Holds no role'
-                    : `Roles: ${a.roles.map((r) => `${r.role}${r.default ? '' : ' (allowed)'}`).join(', ')}`}
+                    : `Roles: ${a.roles.map((r) => `${nameOf(r.role)}${r.default ? '' : ' (allowed)'}`).join(', ')}`}
                 </p>
                 {worn ? (
                   <Link href={`/characters/${encodeURIComponent(worn.slug)}`}>Character: {worn.slug}</Link>
@@ -527,12 +529,13 @@ function CharacterPage({ slug }: { slug: string }) {
     void load();
     return () => controller.abort();
   }, [client, slug]);
+  const nameOf = useNameOf();
   const name = show ? textAt(show.untrusted, 'name', show.data.name) : undefined;
   return (
     <section className="stack">
       <header className="screen-head">
         <Link href="/characters">All characters</Link>
-        <h1>{name ? <UntrustedText inline {...name} label="Character" /> : `Character of ${slug}`}</h1>
+        <h1>{name ? <UntrustedText inline {...name} label="Character" /> : `Character of ${nameOf(slug)}`}</h1>
         {show?.data.installed && (
           <p className="muted">
             {sourceLabel(show.data.adapter)} · {dateLabel(show.data.imported_at)}
@@ -658,6 +661,7 @@ function Details({
   untrusted: Untrusted;
   wearers: AssistantRow[];
 }) {
+  const nameOf = useNameOf();
   const sheet = (field: 'tagline' | 'look' | 'pronouns') => textAt(untrusted, `sheet.${field}`, show.sheet?.[field]);
   const lines = (['tagline', 'look', 'pronouns'] as const).flatMap((field) => {
     const text = sheet(field);
@@ -683,7 +687,7 @@ function Details({
           <h2>3D model</h2>
           <p className="muted">
             {show.models.map((m) => `${m.format.toUpperCase()} (${Math.ceil(m.bytes / 1024)} KB)`).join(', ')}. The live
-            face is drawn on the meeting camera; {slug} has no still render of the model yet.
+            face is drawn on the meeting camera; {nameOf(slug)} has no still render of the model yet.
           </p>
         </>
       )}

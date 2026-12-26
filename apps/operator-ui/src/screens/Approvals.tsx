@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
 import { type ApprovalItem, useApprovals } from '../app/approvals';
+import { useNameOf } from '../app/receptionists';
 import { useSelection } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -71,6 +72,7 @@ function CopyCommand({ command }: { command: string }) {
 
 export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number; selected: boolean }) {
   const left = countdown(item.expiresAt, now);
+  const nameOf = useNameOf();
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (selected) row.current?.scrollIntoView?.({ block: 'center' });
@@ -93,6 +95,7 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
         <p className="approval-summary">{item.summary}</p>
       )}
       <p className="small muted">
+        {item.receptionist_slug ? <>For {nameOf(item.receptionist_slug)} · </> : null}
         Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span> · expires in{' '}
         <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
           {left}

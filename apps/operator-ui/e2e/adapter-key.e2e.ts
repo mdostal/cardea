@@ -77,7 +77,7 @@ it('a carrier key typed on the finished screen is checked, refused when wrong, a
 
   // The phone path of the setup walk, choosing to buy a number, to the review and Create.
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('link', { name: 'Set up another receptionist' }).click();
+  await page.getByRole('link', { name: 'Add another receptionist' }).click();
   await page.getByLabel("Assistant's name", { exact: true }).fill('Nora');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('heading', { name: 'What should they do?', exact: true }).waitFor();

@@ -108,7 +108,7 @@ describe('UI.79 settings', () => {
 
     // Links: set up another, Devices, and Reconfigure for one capability opens the wizard for it.
     expect(screen.getByRole('link', { name: 'Devices' }).getAttribute('href')).toBe(DEVICES_PATH);
-    expect(screen.getByRole('link', { name: 'Set up another receptionist' }).getAttribute('href')).toBe(SETUP_PATH);
+    expect(screen.getByRole('link', { name: 'Add another receptionist' }).getAttribute('href')).toBe(SETUP_PATH);
     await user.click(screen.getByRole('link', { name: 'Reconfigure cap-one' }));
     expect(location.history.at(-1)).toBe(reconfigurePath('cap-one'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Reconfigure cap-one' })).toBeTruthy();

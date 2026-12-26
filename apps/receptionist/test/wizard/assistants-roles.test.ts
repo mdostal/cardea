@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Answers } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
-import { readAssistants } from '../../src/assistants/store.js';
+import { readAssistants, readShownNames } from '../../src/assistants/store.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { createOperatorServer } from '../../src/http/operator.js';
@@ -410,6 +410,14 @@ describe('answers files written before PANT-3395 set up what they did', { timeou
       'assistant nora would answer both for people outside and for the team',
     );
     expect((await pairings(h)).front).toEqual({ assistant: 'nora', allowed: [], stored: true });
+  });
+
+  it('each role made is known to the operator by who answers and what it does (PANT-3519)', async () => {
+    const h = setupHome();
+    const run = await atTerminal(h, 'studio', { 'assistant.1.name': 'Nora', roles: 'general-screener,sales' }, true);
+    expect(run.err).toBe('');
+    const names = await readShownNames(h.home, ['studio', 'studio-sales']);
+    expect([...names.values()].map((one) => one.name)).toEqual(['Nora, screener', 'Nora, sales']);
   });
 
   it('two keys that say different things are refused, naming both', async () => {
