@@ -19,6 +19,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Get a phone number in the browser, with the price shown before anything is bought (not proven live).
 - It answers phone calls, asks who is calling and why, then forwards, books or takes a message (not proven live).
 - Recording is your choice during setup. When it is on, the caller is told.
+- Sellers and would-be partners are heard out once by default: it takes their name, company and email, asks what it costs and how it works, and asks for one page, promising nothing. You find them in the daily list as draft contacts, with a held mail asking for the page; when the page arrives it is filed with them in three lines (what, cost, red flags). Setup lets you decline them politely or have them sent to you instead (phone: not proven live).
 
 ### Calendar and meetings (not proven live)
 

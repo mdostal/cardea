@@ -221,6 +221,23 @@ Protected settings under `sellers.*` (`sellers.signs`, `sellers.standing_offer` 
 - **Chance handover**: a caller who names a concrete need, a date and a reason is handed over with a three-line summary (`Need`, `Date`, `Reason`) through the existing taken-message path.
 - **Tone**: comes from `persona.tone` (default `"warm, direct and firm about the operator's time"`), a setting default rather than hardcoded rules text.
 
+### Hearing sellers and would-be partners out (PANT-3540)
+
+`sellers.handling` (protected, D41) says what happens to someone who wants to sell to the operator or to partner with them. Setup offers it ticked on the screening step; another choice is taken at the terminal only.
+
+| Value | What the receptionist does |
+| --- | --- |
+| `hear_out` (default) | Hears them out once, asks for one page, files them, and tells the operator in the daily list |
+| `decline` | Declines politely, as the standing offer above |
+| `send_through` | Treats them like any other caller, so they can be forwarded to the operator |
+
+- **Sorting by what the caller brings**: a client or paying work goes the normal way. "You pay us" (a seller) and "we both refer" (a would-be partner) are heard out. When it is unclear the receptionist asks once: "would this bring us work, or is it something for us to buy or join?" (`screening/seller-turn.ts`).
+- **On the call**: it collects name, company and email, says the offer back in one sentence, asks what it costs and how it works, and asks for one page. It accepts nothing and promises nothing. The pitch limits above still apply.
+- **After the call** (`calls/hear-out-intake.ts`, `core/heard-out.ts`): one tool-free model read of the transcript (party data) gives the kind and the details. The person is held in the contacts outbox as a draft contact with `trusted.outcome` `seller` or `partner`, even with no contact book chosen. A second person from the same company joins the first record (`contacts-outbox/heard-out.ts`, where companies are compared loosely). With an address, a mail asking for one page is held as a draft on the receptionist's mail connection and leaves only on `cardea replies approve`. The switch that sends it automatically is `house_rules.one_pager_auto_send` (PANT-3530).
+- **The page**: `cardea contacts sink propose <slug> --email <their address> --one-pager <file or https>` files an arriving page onto their record, chosen contact book or not. It adds three lines read by fixed rules with no model (`contacts-outbox/one-pager.ts`): what they offer, what it costs, and red flags (money up front, automatic renewal, exclusivity, a long or minimum term, a fee to leave, guaranteed results). Red flags are the operator's alone; the receptionist never sees them.
+- **The daily list** counts the sellers and would-be partners waiting on file, and with text turned on it adds one line for each. Nothing here interrupts the operator.
+- **Channels**: phone, chat and mail go through the same seller turn. Meetings are not held to the seller limits. The try-out (`cardea intake rehearse`) includes a pushy seller and a friendly would-be partner.
+
 | What happened | Outcome |
 | --- | --- |
 | A forward was decided and the channel reached the target (or could not tell) | forwarded |
