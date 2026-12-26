@@ -14,7 +14,7 @@ import { migrateContactLevels } from './migrate-contact-levels.js';
 import { migrateToInstallMemory } from './migrate-install-memory.js';
 import { containedReceptionistDir, type HomePath, parseSlug, type ReceptionistDir, type Slug } from './slug.js';
 import { openStore, openStoreForReading, type Store, StoreOpenError } from './sqlite.js';
-import { openSystemStore, SETUP_INCOMPLETE, type SystemStore } from './system-store.js';
+import { MOVED_AWAY, openSystemStore, SETUP_INCOMPLETE, type SystemStore } from './system-store.js';
 
 export const RECEPTIONIST_DB = 'cardea.db';
 
@@ -248,8 +248,9 @@ export class ReceptionistStores {
         continue;
       }
       // A receptionist whose setup did not finish stays blocked: only setup completes or removes it.
-      if (row.state === 'blocked' && row.lastError === SETUP_INCOMPLETE) {
-        result.blocked.push({ slug: row.slug, lastError: SETUP_INCOMPLETE });
+      // One that moved to another install stays blocked too, until a person says this one answers again.
+      if (row.state === 'blocked' && (row.lastError === SETUP_INCOMPLETE || row.lastError === MOVED_AWAY)) {
+        result.blocked.push({ slug: row.slug, lastError: row.lastError });
         continue;
       }
       try {

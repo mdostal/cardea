@@ -31,6 +31,7 @@ import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
 import { registerCommands as registerOperatorAddress } from './commands/operator-address.js';
 import { registerCommands as registerPolicy } from './commands/policy.js';
+import { registerCommands as registerPublicAddress } from './commands/public-address.js';
 import { registerCommands as registerQuarantine } from './commands/quarantine.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
 import { registerCommands as registerReplies } from './commands/replies.js';
@@ -114,6 +115,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerWhere(program);
   registerUpdate(program);
   registerOperatorAddress(program);
+  registerPublicAddress(program);
   registerDesk(program);
   registerBrief(program);
   registerAssistants(program);

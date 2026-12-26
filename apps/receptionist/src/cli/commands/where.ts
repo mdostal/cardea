@@ -4,12 +4,15 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { HOST_CAPABILITY, hostInspect, hostQuote, hostRelease, hostRent } from '../../operations/ops/host.js';
 import {
+  whereAnswerOperation,
   whereModelCheckOperation,
   whereMoveOperation,
+  wherePackOperation,
   whereReceiveOperation,
   whereServiceInstallOperation,
   whereServiceRemoveOperation,
   whereShowOperation,
+  whereUnpackOperation,
 } from '../../operations/ops/where.js';
 
 const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
@@ -81,6 +84,18 @@ export function registerCommands(program: Command): void {
     name: 'receive',
     options: [{ flags: '--from <dir>', field: 'from', description: 'the copy where.move left on this server' }],
   });
+  registerOperationCommand(where, wherePackOperation, {
+    name: 'pack',
+    options: [
+      { flags: '--to <dir>', field: 'to', description: 'a private folder the copy goes into' },
+      { flags: '--keep', field: 'keep', description: 'go on answering here; the copy leaves the phone numbers alone' },
+    ],
+  });
+  registerOperationCommand(where, whereUnpackOperation, {
+    name: 'unpack',
+    options: [{ flags: '--from <dir>', field: 'from', description: 'the folder cardea where pack named' }],
+  });
+  registerOperationCommand(where, whereAnswerOperation, { name: 'answer' });
   const model = where.command('model').description('The model a receptionist uses, where it runs.');
   registerOperationCommand(model, whereModelCheckOperation, { name: 'check', arguments: [SLUG] });
 }

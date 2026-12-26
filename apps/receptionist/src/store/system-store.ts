@@ -41,6 +41,12 @@ export type ReceptionistState = 'ready' | 'blocked' | 'removing';
  */
 export const SETUP_INCOMPLETE = 'setup_incomplete';
 
+/**
+ * The `last_error` of every receptionist of an install that moved somewhere else (PANT-2886). It stays
+ * `blocked`, whatever opens or checks it, until a person says this install answers again.
+ */
+export const MOVED_AWAY = 'moved_away';
+
 export interface ReceptionistRow {
   id: string;
   slug: Slug;

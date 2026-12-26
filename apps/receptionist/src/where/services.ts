@@ -13,6 +13,7 @@ import { checkLocalModel, type ModelCheck } from '../adapters/llm/latency.js';
 import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
+import { readServerFacts, type ServerFacts } from '../public-address/server.js';
 import type { Slug } from '../store/slug.js';
 import { prepareServer } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
@@ -29,12 +30,15 @@ import {
   type ServiceView,
   serviceState,
 } from './service.js';
+import { createWholeInstall, type Standing, type WholeInstallDeps } from './whole-install.js';
 
 export interface ModelCheckResult {
   /** The model adapter the receptionist uses, or null when it has none. */
   adapter: string | null;
   check: ModelCheck | { checked: false; reason: 'none' };
 }
+
+type WholeInstall = ReturnType<typeof createWholeInstall>;
 
 export interface WhereServices {
   host?: HostAdapter;
@@ -51,6 +55,16 @@ export interface WhereServices {
   removeService(home: HomePath): Promise<{ removed: boolean; lines: string[] }>;
   /** Moves one receptionist to the operator's own server (where/move.ts). */
   move(home: HomePath, input: MoveInput): Promise<MoveResult>;
+  /** Whether this install answers, and which keys it still needs (whole-install.ts). */
+  standing(home: HomePath): Promise<Standing>;
+  /** Stops this install and writes all of it into one folder. */
+  pack: WholeInstall['pack'];
+  /** Makes this machine's install the one in a packed folder. */
+  unpack: WholeInstall['unpack'];
+  /** This install answers its numbers from now on. */
+  answer: WholeInstall['answer'];
+  /** What scripts/install-server wrote about this server; undefined on any other machine. */
+  server(): ServerFacts | undefined;
   /** Times the receptionist's model when it runs on this machine. */
   checkModel(home: HomePath, slug: Slug): Promise<ModelCheckResult>;
 }
@@ -78,6 +92,9 @@ export interface WhereDeps {
   /** The checkout a Podman image is built from; default this one. */
   root?: string;
   packSource?: MoveDeps['packSource'];
+  /** Whether a key is held here, and pointing the numbers at the public address, for moving a whole install. */
+  install?: Pick<WholeInstallDeps, 'holdsKey' | 'repoint' | 'liveCalls' | 'running'>;
+  server?(): ServerFacts | undefined;
   /** The clock the model check times with; default `performance.now`. */
   now?: () => number;
 }
@@ -116,7 +133,15 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     return { home: literalPath(home), image, port: Number.isInteger(port) ? port : 8752, env: listen };
   }
 
+  const whole = createWholeInstall({
+    local,
+    ...(deps.adapters ? { adapters: deps.adapters } : {}),
+    ...(deps.install ?? {}),
+  });
+
   return {
+    ...whole,
+    server: deps.server ?? (() => (testing ? undefined : readServerFacts())),
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
     ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),

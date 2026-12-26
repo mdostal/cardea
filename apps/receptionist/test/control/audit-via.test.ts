@@ -129,6 +129,16 @@ function suggestionAnswer(state: string, assigned: 'assistant' | null) {
   };
 }
 
+const PUBLIC_ADDRESS = {
+  url: null,
+  wanted: 'https://calls.example.org',
+  state: 'dns_missing',
+  records: [],
+  found: [],
+  certificates: true,
+  lines: [],
+};
+
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
@@ -1974,6 +1984,17 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { from: 'incoming/studio' },
     output: { receptionist: 'studio', created: [], required_secrets: [], next: 'cardea doctor' },
   },
+  'where.pack': {
+    input: { to: 'backups' },
+    output: { folder: 'backups/cardea-install', receptionists: [], left: [], keys: [], moved: true, lines: [] },
+  },
+  'where.unpack': {
+    input: { from: 'backups/cardea-install' },
+    output: { receptionists: ['studio'], keys: [], answers: true, set_aside: null, lines: [] },
+  },
+  'where.answer': { input: {}, output: { changed: true, lines: [] } },
+  'public_address.set': { input: { address: 'calls.example.org' }, output: PUBLIC_ADDRESS },
+  'public_address.check': { input: {}, output: PUBLIC_ADDRESS },
   'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
   'update.mode': {
     input: { mode: 'notify' },

@@ -8,6 +8,7 @@ import type { HomePath } from '../home/resolve.js';
 import type { ChangeBy } from '../operations/types.js';
 import { createRouteBindings, type RouteBindings } from '../public/binding.js';
 import { receptionistSettings } from '../settings/service.js';
+import { numbersRefusal } from '../settings/standing.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -174,7 +175,15 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     const line = await byNumber(home, e164);
     if (!line?.target || line.channel === 'channel.phone-sip') return false;
     const system = await openSystemStore(home);
-    const install = await system.installSettings().finally(() => system.close());
+    const { install, refusal } = await (async () => {
+      const stored = await system.installSettings();
+      const account = await system.getReceptionist(line.account);
+      return { install: stored, refusal: account === undefined ? undefined : numbersRefusal(stored, account.id) };
+    })().finally(() => system.close());
+    if (refusal !== undefined) {
+      await markBound(home, line.route, false, refusal);
+      return false;
+    }
     // A quick tunnel's stored address is from an earlier start, unless this process holds the tunnel open.
     const address = install[TUNNEL_PROVIDER_KEY] === 'cloudflared' ? tunnelAddress(home) : install[PUBLIC_BASE_URL_KEY];
     if (address === undefined) return false;
@@ -265,6 +274,8 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
             `${slug} has no number to bind yet; run cardea settings wizard ${slug} phone first.`,
           );
         }
+        const refusal = numbersRefusal(await system.installSettings(), receptionistId);
+        if (refusal !== undefined) throw new NumbersError('invalid', refusal);
         const bindings = routeOf(home, createRouteBindings(system), () => stored.e164);
         const publicBaseUrl = (await system.installSettings())[PUBLIC_BASE_URL_KEY];
         if (publicBaseUrl === undefined) {
@@ -341,6 +352,8 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
             lines: [`${slug} has no phone path to set up; run the setup wizard and answer yes to a phone number.`],
           };
         }
+        const refusal = numbersRefusal(await system.installSettings(), row.id);
+        if (refusal !== undefined) return { state: 'pending', lines: [], reason: refusal };
         const numbers = await runtime.resolver.get(slug, 'numbers');
         const settings = ((await runtime.choose(slug, 'numbers'))?.settings ?? {}) as Record<string, unknown>;
         let current = typeof settings.e164 === 'string' ? settings.e164 : undefined;

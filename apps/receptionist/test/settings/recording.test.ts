@@ -241,6 +241,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'stored-try.ts'),
       join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
+      // Moving a whole install (PANT-2886): which copy answers, install settings only.
+      join('lifecycle', 'install-pack.ts'),
       join('lifecycle', 'remove.ts'),
       // Private notes (s18-private-notes) take the type of `meetings.companion.private_note`.
       join('meetings', 'companion', 'delivery.ts'),
@@ -300,6 +302,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('share', 'prepare.ts'),
       // Stores the `update.*` install settings: mode, window, source, failed (PANT-3318).
       join('update', 'services.ts'),
+      // Which copy of an install answers, and the names of keys to paste again (PANT-2886).
+      join('where', 'whole-install.ts'),
       join('wizard', 'apply.ts'),
       join('wizard', 'calendar-read.ts'),
       join('wizard', 'setup.ts'),

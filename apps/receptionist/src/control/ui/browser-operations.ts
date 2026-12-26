@@ -297,6 +297,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'where.show': 'run',
   'where.service.install': 'run',
   'where.move': 'request',
+  // The public https address (PANT-2886), on the phone set-up and on "Where it runs": looking and checking again
+  // run, naming it asks and is approved in place.
+  'public_address.show': 'run',
+  'public_address.check': 'run',
+  'public_address.set': 'request',
   'update.check': 'run',
   'update.apply': 'request',
   'host.quote': 'run',
