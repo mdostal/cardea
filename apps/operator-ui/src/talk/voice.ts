@@ -19,7 +19,7 @@ const MAX_LEAD_S = 0.4;
 /** What the server tells the page; `failed` is this side's own (no microphone, the socket broke). */
 export type VoiceNotice =
   | { t: 'session'; id: string }
-  | { t: 'ended' }
+  | { t: 'ended'; reason?: 'timeout' }
   | { t: 'refused' }
   | { t: 'busy' }
   | { t: 'unavailable' }
@@ -169,10 +169,10 @@ export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): 
         live = true;
         onNotice({ t: 'session', id: notice.id });
       } else if (notice.t === 'ended' || notice.t === 'refused' || notice.t === 'busy' || notice.t === 'unavailable') {
-        finish({ t: notice.t });
+        finish(notice.t === 'ended' ? notice : { t: notice.t });
       }
     };
-    socket.onclose = () => finish(live ? { t: 'ended' } : { t: 'failed', why: 'connection' });
+    socket.onclose = () => finish({ t: 'failed', why: 'connection' });
   })();
 
   return {

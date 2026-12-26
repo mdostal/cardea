@@ -24,7 +24,7 @@ import { StatusLine } from '../components/StatusLine';
 import { CharacterPanel } from '../live/CharacterPanel';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { reduceEvents, selectSession } from '../live/reduce';
-import { targetLabel, words } from '../live/text';
+import { targetLabel } from '../live/text';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice } from '../talk/voice';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
@@ -61,7 +61,7 @@ export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
 
 /** What a voice conversation that stopped says, when it stopped for a reason. */
 export const VOICE_STOPPED: Partial<Record<VoiceNotice['t'] | 'microphone' | 'connection', string>> = {
-  ended: 'Voice conversation ended.',
+  ended: 'You ended the conversation.',
   refused: 'This sign-in cannot talk by voice: it needs to be a signed-in browser with the write scope. Sign in again.',
   busy: 'This sign-in is already talking by voice in another tab. End that one first.',
   unavailable: 'Voice is not running right now. Restart Cardea on the machine that runs it, then try again.',
@@ -69,7 +69,19 @@ export const VOICE_STOPPED: Partial<Record<VoiceNotice['t'] | 'microphone' | 'co
   connection: 'The voice connection broke. Try again.',
 };
 
-/** The outcome as one line: "would forward to <label> (simulated)" or "message taken". */
+function ending(kind: string, why?: string): string {
+  if (why === 'caller_hung_up' || why === 'operator_ended' || why === 'caller_request')
+    return 'You ended the conversation.';
+  if (why === 'no_fit') return 'The receptionist ended the conversation because the request was outside its scope.';
+  if (why === 'limit_silence') return 'The receptionist ended the conversation after a long silence.';
+  if (why?.startsWith('limit_')) return 'Cardea ended the conversation because it reached a call limit.';
+  if (why === 'loop_detected') return 'The receptionist ended the conversation because it was repeating itself.';
+  if (kind === 'forwarded') return 'The receptionist ended the test to simulate transferring the call.';
+  if (kind === 'message_taken') return 'The receptionist ended the conversation after taking a message.';
+  if (why === 'completed') return 'The receptionist ended the conversation because the request was complete.';
+  return 'The receptionist ended the conversation. No further reason was reported.';
+}
+
 export function talkOutcomeLine(outcome: TalkOutcome): string {
   switch (outcome.kind) {
     case 'forwarded': {
@@ -77,9 +89,9 @@ export function talkOutcomeLine(outcome: TalkOutcome): string {
       return outcome.mode === 'simulated' ? `Would forward to ${target} (simulated).` : `Forwarded to ${target}.`;
     }
     case 'message_taken':
-      return 'Message taken.';
+      return 'Message taken. ' + ending(outcome.kind, outcome.why);
     default:
-      return outcome.why ? `Ended (${words(outcome.why)}).` : 'Ended.';
+      return ending(outcome.kind, outcome.why);
   }
 }
 
@@ -187,6 +199,7 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
   const { client, openStream, session } = useServices();
   const [voice, askVoice] = useVoiceState(slug);
   const voiceHandle = useRef<VoiceHandle | null>(null);
+  const endedHere = useRef(false);
   const [stopped, setStopped] = useState<string | null>(null);
   const [store] = useState(createEventStore);
   const events = useEvents(store);
@@ -229,6 +242,7 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
     setOutcome(null);
     setStopped(null);
     setPhase({ kind: 'connecting' });
+    endedHere.current = false;
     let current: string | null = null;
     voiceHandle.current = startVoice({
       slug,
@@ -241,7 +255,13 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
           return;
         }
         voiceHandle.current = null;
-        setStopped(VOICE_STOPPED[notice.t === 'failed' ? notice.why : notice.t] ?? null);
+        setStopped(
+          notice.t === 'ended' && !endedHere.current
+            ? notice.reason === 'timeout'
+              ? 'Cardea ended the conversation at the time limit.'
+              : 'remote'
+            : (VOICE_STOPPED[notice.t === 'failed' ? notice.why : notice.t] ?? null),
+        );
         setPhase(current ? { kind: 'ended', sessionId: current } : { kind: 'idle' });
         if (notice.t === 'unavailable') askVoice();
         if (current) onEnded?.();
@@ -252,6 +272,7 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
   const hearVoice = () => voiceHandle.current?.sound();
 
   function endVoice() {
+    endedHere.current = true;
     voiceHandle.current?.end();
   }
 
@@ -344,7 +365,11 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
             </div>
           )}
           {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}
-          {stopped ? <StatusLine tone="info">{stopped}</StatusLine> : null}
+          {stopped ? (
+            <StatusLine tone="info">
+              {stopped === 'remote' ? ending(view?.outcome?.outcome ?? 'ended', view?.outcome?.why) : stopped}
+            </StatusLine>
+          ) : null}
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
           {phase.kind === 'connecting' || phase.kind === 'voice' ? (
             <div className="talk-form talk-voice-live">
@@ -378,11 +403,11 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
               <div className="talk-start">
                 {voice.kind === 'ready' ? (
                   <Button disabled={busy || !microphoneAllowedHere()} onClick={talkByVoice}>
-                    {TALK_BY_VOICE}
+                    {phase.kind === 'ended' && stopped ? 'Talk again' : TALK_BY_VOICE}
                   </Button>
                 ) : null}
                 <Button variant={voice.kind === 'ready' ? 'secondary' : 'primary'} disabled={busy} onClick={start}>
-                  {TALK_BY_TYPING}
+                  {phase.kind === 'ended' && !stopped ? 'Talk again' : TALK_BY_TYPING}
                 </Button>
               </div>
               {voice.kind === 'ready' && !microphoneAllowedHere() ? (

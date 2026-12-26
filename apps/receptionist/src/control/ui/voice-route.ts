@@ -36,7 +36,11 @@ const SEND_BUFFER_BYTES = 32_000;
 
 /** What the browser is told, as `{ t }` text messages; binary messages are audio both ways. */
 export type VoiceNotice =
-  { t: 'session'; id: string } | { t: 'ended' } | { t: 'refused' } | { t: 'busy' } | { t: 'unavailable' };
+  | { t: 'session'; id: string }
+  | { t: 'ended'; reason?: 'timeout' }
+  | { t: 'refused' }
+  | { t: 'busy' }
+  | { t: 'unavailable' };
 
 export interface VoiceSession {
   id: string;
@@ -195,7 +199,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       leg = deps.leg(hello.receptionist, hello.interview);
       if (!leg) return stop({ t: 'unavailable' });
       for (const timer of timers.splice(0)) clearTimeout(timer);
-      timers.push(setTimeout(() => stop({ t: 'ended' }), maxMs));
+      timers.push(setTimeout(() => stop({ t: 'ended', reason: 'timeout' }), maxMs));
       const pickup = setTimeout(() => stop({ t: 'unavailable' }), pickupMs);
       timers.push(pickup);
       // A conversation that never started was not ended: the page is told voice is not available.

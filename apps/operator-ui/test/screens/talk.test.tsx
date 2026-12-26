@@ -128,7 +128,7 @@ describe('talk page', () => {
     expect(talk.slice(1, 4).map((c) => c.input)).toEqual(SAYS.map((text) => ({ session_id: SESSION, text })));
     expect(talk[4]?.input).toEqual({ session_id: SESSION });
     expect(screen.queryByRole('button', { name: 'Say' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Talk by typing' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Talk again' })).toBeTruthy();
   });
 
   it('talks by voice in the page: the transcript and character follow, End ends it, no token shown', async () => {
@@ -153,8 +153,31 @@ describe('talk page', () => {
     act(() => voice.started[0]?.onNotice({ t: 'ended' }));
     expect(await screen.findByText(VOICE_STOPPED.ended as string)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Talk by typing' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Talk again' })).toBeTruthy();
     // The conversation stays on the page after it ended.
     expect(screen.getByText(REPLIES[0] as string)).toBeTruthy();
+  });
+
+  it('explains a remote no-fit ending and restarts voice', async () => {
+    const { services } = setup(true);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole('button', { name: TALK_BY_VOICE }));
+    act(() => voice.started[0]?.onNotice({ t: 'session', id: SESSION }));
+    await waitFor(() => expect(services.stream.open()).toBe(1));
+    push(services, [
+      {
+        seq: 200,
+        at: new Date().toISOString(),
+        sessionId: SESSION,
+        type: 'session.ended',
+        data: { outcome: 'ended', why: 'no_fit' },
+        untrusted: {},
+      },
+    ]);
+    act(() => voice.started[0]?.onNotice({ t: 'ended' }));
+    expect(await screen.findByText(/receptionist ended.*outside its scope/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Talk again' }));
+    expect(voice.started).toHaveLength(2);
   });
 
   it('says who hears the voice before the microphone is asked for (PANT-3420)', async () => {
