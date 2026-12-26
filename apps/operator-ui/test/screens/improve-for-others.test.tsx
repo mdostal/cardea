@@ -91,7 +91,8 @@ function stand(opts: { on?: boolean; shares?: ShareRow[]; repository?: string | 
         if (id === 'approval-share-on') on = true;
         if (id === 'approval-repository') repository = asked[id] ?? null;
         const sid = asked[id];
-        if (sid !== undefined && id !== 'approval-repository') shares = shares.map((s) => (s.id === sid ? { ...s, state: 'approved' } : s));
+        if (sid !== undefined && id !== 'approval-repository')
+          shares = shares.map((s) => (s.id === sid ? { ...s, state: 'approved' } : s));
         return { data: {}, untrusted: {} };
       },
     },
@@ -194,7 +195,9 @@ describe('S23.44 Settings, Improve for others: export', () => {
   it('the repository address waits for Approve here, and clearing it takes effect at once', async () => {
     const user = userEvent.setup();
     const { seen, now } = stand({ on: true });
-    expect(await screen.findByText('No repository address yet: Export writes the file and makes no link.')).toBeTruthy();
+    expect(
+      await screen.findByText('No repository address yet: Export writes the file and makes no link.'),
+    ).toBeTruthy();
     await user.type(screen.getByLabelText('Repository address'), REPO);
     await user.click(screen.getByRole('button', { name: 'Set address' }));
     expect(seen.find((r) => r.name === 'share.repository')?.body).toEqual({ repository: REPO });
@@ -209,7 +212,9 @@ describe('S23.44 Settings, Improve for others: export', () => {
       { repository: REPO },
       { clear: true },
     ]);
-    expect(await screen.findByText('No repository address yet: Export writes the file and makes no link.')).toBeTruthy();
+    expect(
+      await screen.findByText('No repository address yet: Export writes the file and makes no link.'),
+    ).toBeTruthy();
     expect(now().repository).toBeNull();
   });
 

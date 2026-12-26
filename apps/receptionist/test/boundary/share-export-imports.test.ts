@@ -3,7 +3,16 @@
 // time) reaches no HTTP, socket or fetch client and calls no `fetch`, and the share modules name no credential. Type-only
 // imports are left out: they are erased before the code runs. Like the other boundary tests it reads syntax; it is
 // lint, not a sandbox.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -30,7 +30,7 @@ import {
   lessonFileText,
   newShareId,
   parseLessonFileText,
-  type Refusal,
+  refusalLine,
 } from '../../share/lesson.js';
 import { checkShareFile, type ShareCheckContext } from '../../share/lesson-check.js';
 import { prepareLessons } from '../../share/prepare.js';
@@ -44,6 +44,7 @@ import {
   listShares,
   readShare,
   readShareOn,
+  readShareRepository,
   replaceShare,
   SHARE_STATES,
   type Share,
@@ -56,6 +57,7 @@ import { ForbiddenOperationError, RefusedOperationError, RejectedApprovalError }
 import type { Operation, OperationContext } from '../types.js';
 import { surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
+import { shareIdField as idField } from './share-export.js';
 
 export const SHARE_APPROVE = 'share.approve';
 
@@ -73,9 +75,7 @@ export const SHARE_HELP: readonly string[] = Object.freeze([
   'Switching this off deletes every share not approved, and Cardea prepares no new ones.',
 ]);
 
-const SHARE_ID = /^[0-9a-f]{16}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
-const idField = z.string().regex(SHARE_ID, 'A share id is 16 characters, 0-9 and a-f, as cardea share list shows it.');
 const hashField = z.string().regex(SHA256, 'A hash is 64 characters, 0-9 and a-f, as cardea share list shows it.');
 
 function requireInstallAuthority(ctx: OperationContext, operation: string): void {
@@ -109,10 +109,6 @@ const shareOf = (share: Share): z.infer<typeof shareOutput> => ({
   file: share.body,
 });
 
-/** A refusal in words: the lesson, the layer, the field and the rule, never the text. */
-const refusalLine = (r: Refusal) =>
-  `${r.lesson === undefined ? '' : `lesson ${r.lesson + 1}: `}${r.layer} check, field ${r.field}, rule ${r.rule}`;
-
 const kindsOf = (lessons: readonly Lesson[]): LessonKind[] => [...new Set(lessons.map((l) => l.kind))];
 
 async function checkContext(ctx: OperationContext): Promise<ShareCheckContext> {
@@ -124,6 +120,8 @@ async function checkContext(ctx: OperationContext): Promise<ShareCheckContext> {
 const listInput = z.strictObject({});
 const listOutput = z.strictObject({
   on: z.boolean(),
+  /** The public repository a link is made for, as owner/name; null until a person sets it (s23-export). */
+  repository: z.string().nullable(),
   /** The line shown above every share. */
   notice: z.string(),
   /** What leaves and what never does, said before switching on. */
@@ -146,13 +144,15 @@ export const shareListOperation: Operation<typeof listInput, typeof listOutput> 
   outputByteCap: 1_048_576,
   async handler(ctx) {
     requireInstallAuthority(ctx, 'share.list');
-    const { on, shares } = await withShareStore(ctx.home, async (store) => ({
+    const { on, repository, shares } = await withShareStore(ctx.home, async (store) => ({
       on: await readShareOn(store),
+      repository: await readShareRepository(store),
       shares: await listShares(store),
     }));
     const waiting = shares.some((s) => s.state === 'waiting');
     return {
       on,
+      repository,
       notice: SHARE_NOTICE,
       help: [...SHARE_HELP],
       shares: shares.map(shareOf),
