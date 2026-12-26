@@ -115,6 +115,8 @@ describe('caller text is untrusted data (S1.57)', () => {
       { path: 'call.summary', source: 'summary' },
       { path: 'call.transcript[].text', source: 'party' },
       { path: 'call.transcript[].speaker', source: 'party' },
+      { path: 'call.companion[].note', source: 'companion_note' },
+      { path: 'call.companion[].line', source: 'assistant' },
       // The public findings a hosted call had, and the guest's reply to one (PANT-3342).
       { path: 'call.research[].claim', source: 'brain' },
       { path: 'call.research[].source', source: 'brain' },
