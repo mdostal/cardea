@@ -19,11 +19,21 @@ interface Seen {
   body: Record<string, unknown> | undefined;
 }
 
-/** A fake Flayr link API on `https.request`: the device answer, then one token answer per poll, in order. */
-export function fakeFlayrLink(tokens: Answer[], device: Partial<Record<string, unknown>> = {}, revoke = 204) {
+/**
+ * A fake Flayr link API on `https.request`: the device answer, then one token answer per poll, in order. A
+ * `deviceStatus` other than 200 answers the device request with that status, as a Flayr without the link does.
+ */
+export function fakeFlayrLink(
+  tokens: Answer[],
+  device: Partial<Record<string, unknown>> = {},
+  revoke = 204,
+  deviceStatus = 200,
+) {
   const seen: Seen[] = [];
   let poll = 0;
   const answer = (method: string, path: string, host: string): Answer => {
+    if (method === 'POST' && path === '/api/v2/link/device' && deviceStatus !== 200)
+      return { status: deviceStatus, json: { error: 'No API route' } };
     if (method === 'POST' && path === '/api/v2/link/device')
       return {
         status: 200,

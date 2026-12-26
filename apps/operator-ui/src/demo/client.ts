@@ -436,6 +436,7 @@ export function createDemoPerson(): PersonClient {
     giveModel: refuse,
     startFlayrLink: refuse,
     flayrLinkState: refuse,
+    giveFlayrKey: refuse,
     adapterKeys: refuse,
     giveKeys: refuse,
     removeSetupHelper: refuse,

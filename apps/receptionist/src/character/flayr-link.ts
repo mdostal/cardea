@@ -18,6 +18,9 @@ const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 export const FLAYR_LINK_MAX_SECONDS = 600;
 const ANSWER_LIMIT = 16 * 1024;
 
+/** What a person reads when Flayr has no device link to start (it answers 404). */
+export const FLAYR_CANNOT_LINK = 'Flayr cannot start links yet. Paste a read key instead.';
+
 /** A link that could not go on. The message is ours and never quotes Flayr's answer. */
 export class FlayrLinkError extends Error {
   override name = 'FlayrLinkError';
@@ -112,6 +115,8 @@ export async function startFlayrLink(home: HomePath, opts: { base?: string; now?
     machine_name: machineName(),
   });
   if (answer === undefined) throw new FlayrLinkError('Flayr could not be reached. Try again in a moment.');
+  // Flayr without a device link yet answers 404 (PANT-3536): trying again cannot work, a key can.
+  if (answer.status === 404) throw new FlayrLinkError(FLAYR_CANNOT_LINK);
   if (answer.status !== 200) throw new FlayrLinkError('Flayr did not start a link. Try again, or use a key instead.');
   const { device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval } = answer.json;
   if (
