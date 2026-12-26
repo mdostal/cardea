@@ -79,8 +79,8 @@ import type {
   MeetingIntroResult,
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
-import { ownNotesToWall } from '../screen/notes-wall.js';
 import { lookupHost } from '../screen/lookup.js';
+import { ownNotesToWall } from '../screen/notes-wall.js';
 import { type KeptCandidate, type PointsStep, roomPointsStep } from '../screen/points.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
@@ -1184,9 +1184,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       looked.add(host);
       void lookupOf(deps.runtime().resolver, held.slug)
         .then((lookup) =>
-          room
-            .access(held.slug)
-            .lookup(id, { text: host, candidateId: candidate.id }, lookup, screen.spend_cents),
+          room.access(held.slug).lookup(id, { text: host, candidateId: candidate.id }, lookup, screen.spend_cents),
         )
         .catch((error: unknown) => deps.warn(held.slug, error, 'a lookup of the call screen failed'));
     };
