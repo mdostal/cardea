@@ -484,7 +484,8 @@ export interface MeetingRow {
 
 /**
  * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]`,
- * `notes[<i>].note`, `own_notes[<i>].text`, `points[<i>].text`, `agenda[<i>].text` and `candidates[<i>].text`.
+ * `notes[<i>].note`, `own_notes[<i>].text`, `points[<i>].text`, `agenda[<i>].text`, `candidates[<i>].text`,
+ * `asks[<i>].question` and `asks[<i>].answer`.
  */
 export interface ScreenShow {
   meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
@@ -507,7 +508,22 @@ export interface ScreenShow {
   candidates?: { id: string; text?: string | null; lines: number[]; at: string }[];
   /** The screen's spend in the call against `screen.spend_cents`; null before its first model call. */
   spend?: { spent_cents: number; limit_cents: number; stopped: boolean } | null;
+  /** The operator's questions to Cardea and its answers (s24-ask-cardea); absent from a server of an older version. */
+  asks?: ScreenAskRow[];
 }
+
+/** One question to Cardea; the question and the answer are under `untrusted`. */
+export interface ScreenAskRow {
+  id: string;
+  question?: string | null;
+  state: ScreenAskState;
+  answer?: string | null;
+  lines: number[];
+  entries: string[];
+  at: string;
+}
+
+export type ScreenAskState = 'thinking' | 'answered' | 'not_found' | 'failed';
 
 /** One of the operator's own notes; its text is under `untrusted` (`text`, or the path to it). */
 export interface OwnNoteRow {
@@ -1610,6 +1626,11 @@ export interface Operations {
   'screen.show': { input: MeetingRef; output: ScreenShow };
   'screen.point.hide': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
   'screen.point.pin': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
+  // A question to Cardea (s24-ask-cardea); the answer is under `untrusted` (`answer`). Not on MCP.
+  'screen.ask': {
+    input: MeetingRef & { question: string; wait?: boolean };
+    output: { ask_id: string; state: ScreenAskState; answer?: string | null; lines: number[]; entries: string[] };
+  };
   // The operator's own notes (s24-own-notes); the note's text is under `untrusted` (`note.text`).
   'screen.note.add': { input: MeetingRef & { text: string }; output: { note: OwnNoteRow; live: boolean } };
   'screen.note.edit': {

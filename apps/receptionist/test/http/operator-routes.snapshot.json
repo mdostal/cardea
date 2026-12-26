@@ -252,6 +252,7 @@
   { "method": "POST", "url": "/api/v1/operations/rules.learn" },
   { "method": "POST", "url": "/api/v1/operations/rules.try" },
   { "method": "POST", "url": "/api/v1/operations/scenario.apply" },
+  { "method": "POST", "url": "/api/v1/operations/screen.ask" },
   { "method": "POST", "url": "/api/v1/operations/screen.note.add" },
   { "method": "POST", "url": "/api/v1/operations/screen.note.delete" },
   { "method": "POST", "url": "/api/v1/operations/screen.note.edit" },
