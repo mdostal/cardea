@@ -1,0 +1,21 @@
+id: s12-browser-update
+epic: cardea-s12-app
+title: Open windows pick up a Cardea update without interrupting a talk
+status: done
+ticket: PANT-3554
+proof:
+- apps/operator-ui/e2e/pwa-install.e2e.ts
+- apps/operator-ui/test/pwa/service-worker.test.ts
+- apps/operator-ui/test/app/register-sw.test.ts
+complexity: small
+methodology: bdd
+depends_on:
+- s12-pwa-shell
+description: |
+  Activate the new shell immediately. Each page tracks its own interactions so
+  another window can refresh without disturbing an ongoing conversation.
+  Migrate older pages through the worker. Keep API requests outside the cache.
+acceptance_criteria:
+- An untouched window reloads on update while other windows stay open.
+- A used window offers to load the update and preserves its state until accepted.
+- The worker navigates a legacy window back to its own address.
