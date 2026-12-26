@@ -119,12 +119,7 @@ it('Google listening tells the words so far once the voice goes quiet, before th
   const final = vi.fn();
   const heard = vi.fn();
   const quiet = vi.fn();
-  const stream = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`)(
-    final,
-    vi.fn(),
-    heard,
-    quiet,
-  );
+  const stream = googleListening(Secret.of('test-key'), `ws://127.0.0.1:${address.port}`)(final, vi.fn(), heard, quiet);
   const loud = new Int16Array(480).fill(3000);
   const hush = new Int16Array(480);
   try {
