@@ -190,9 +190,10 @@ export default defineAgent({
     const link = await connectLink({ port: env.linkPort, key: env.linkKey, room: ctx.room.name ?? '' });
     const replies = new Replies(link);
 
+    const speech = sessionSpeech(env);
     const session = new voice.AgentSession({
       vad: ctx.proc.userData.vad as VAD,
-      ...sessionSpeech(env),
+      ...speech,
       llm: new EngineOnlyLlm(),
       turnDetection: 'vad',
       voiceOptions: { minEndpointingDelay: env.endpointingDelayMs, maxEndpointingDelay: env.endpointingDelayMs * 4 },
@@ -239,6 +240,12 @@ export default defineAgent({
 
     link.onMessage((message) => {
       switch (message.t) {
+        case 'voice':
+          speech.tts.updateOptions({
+            voice: message.voice as openai.TTSOptions['voice'],
+            ...(message.model && { model: message.model }),
+          });
+          return;
         case 'chunk':
         case 'turn_done':
           replies.onMessage(message);

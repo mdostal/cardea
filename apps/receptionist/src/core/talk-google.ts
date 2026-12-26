@@ -17,16 +17,20 @@ import {
   GOOGLE_SPEECH_MAX_CHARS,
   GOOGLE_SPEECH_MODELS,
   GOOGLE_SPEECH_VOICES,
+  googleSpeech,
   TTS_GOOGLE_ID,
 } from '../adapters/tts/google.js';
+import { openaiSpeech } from '../adapters/tts/openai.js';
 import {
   CARRIER_SPEECH_RUNTIME_ID,
   createCarrierSpeechRuntime,
 } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import { localVoiceContact } from '../adapters/voice-runtime/livekit/local.js';
 import type { TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
+import { assistantPresence } from '../assistants/presence.js';
 import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import { browserVoice } from '../channels/local/browser-voice.js';
+import { meetingBotVoiceFrom } from '../character/voice.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import type { HomePath } from '../home/resolve.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
@@ -75,14 +79,28 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
   }
 
   /** The receptionist's own voice when it gives WAV; without one, Google's first voice on the same key. */
-  async function voiceOf(slug: Slug, key: Secret): Promise<TtsAdapter> {
+  async function voiceOf(slug: Slug, key: Secret, assistant?: string): Promise<TtsAdapter> {
     if (deps.speech) return deps.speech;
-    const own = await deps.runtime().speech(slug);
-    if (own.ok && (own.instance as TtsAdapter).formats.includes('wav')) return own.instance as TtsAdapter;
+    const runtime = deps.runtime();
+    // A speech adapter can be constructed without a key and fail only on its first word.
+    for (const pick of assistant === undefined ? [undefined] : [assistant, undefined]) {
+      const own = await runtime.speech(slug, pick);
+      if (!own.ok) continue;
+      const tts = own.instance as TtsAdapter;
+      if (!tts.formats.includes('wav')) continue;
+      const provider = [googleSpeech, openaiSpeech].find((adapter) => adapter.id === tts.id);
+      if (!provider || (await runtime.access.secretsFor(slug, provider).get(LLM_KEY_SECRET))) return tts;
+      if (tts.id === TTS_GOOGLE_ID) break;
+    }
+    // Google Talk can speak on its listening key even without a separate TTS key.
+    const voice =
+      assistant === undefined
+        ? undefined
+        : meetingBotVoiceFrom((await assistantPresence(deps.home, slug, assistant))?.voice);
     return createGoogleSpeech({
       id: TTS_GOOGLE_ID,
-      model: GOOGLE_SPEECH_MODELS[0],
-      voice: GOOGLE_SPEECH_VOICES[0],
+      model: voice?.modelName ?? GOOGLE_SPEECH_MODELS[0],
+      voice: voice?.voiceName ?? GOOGLE_SPEECH_VOICES[0],
       formats: ['wav'],
       maxChars: GOOGLE_SPEECH_MAX_CHARS,
       apiKey: key,
@@ -133,7 +151,9 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
   ): Promise<void> {
     const key = await keyOf(slug);
     if (key === undefined) throw new Error('no Google key for a voice conversation');
-    const speech = await voiceOf(slug, key);
+    // Usage accounting and playback share the same resolution for this call.
+    let selected: Promise<TtsAdapter> | undefined;
+    const speechFor = (assistant?: string) => (selected ??= voiceOf(slug, key, assistant));
     const row = await deps.runtime().access.receptionist(slug);
     if (page.gone.aborted) return;
     const runtime = createCarrierSpeechRuntime({
@@ -153,7 +173,7 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
         audience: 'operator_only',
         runtimeId: CARRIER_SPEECH_RUNTIME_ID,
         runtimeAudioRecording: false,
-        speech: () => ({ stt: googleStt.id, tts: speech.id }),
+        speech: async (assistant) => ({ stt: googleStt.id, tts: (await speechFor(assistant)).id }),
       },
       limits: TALK_LIMITS,
       extraSecrets: [key.reveal()],
@@ -172,6 +192,10 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
         ...(interview === undefined ? {} : { intake: interview }),
       });
       const { sessionId } = conversation;
+      const speech = await speechFor(conversation.answeringAssistant).catch(async (error) => {
+        await conversation.finish({ by: 'caller_hung_up' });
+        throw error;
+      });
       const voice = browserVoice({
         sessionId,
         listening:

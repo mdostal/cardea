@@ -69,6 +69,8 @@ export type EndHow =
  * conversation ends from either side.
  */
 export interface LiveConversation {
+  /** The host's actual pick for this call, including mixed roles. */
+  readonly answeringAssistant?: string;
   /** For offline measurements only. Never await background work on a caller's turn. */
   settledThoughts?(): Promise<readonly ThoughtRecord[]>;
   readonly sessionId: string;

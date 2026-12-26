@@ -15,7 +15,7 @@ import type { SipLine } from '../../channel/phone-sip/calls.js';
 import type { SipControl } from '../../channel/phone-sip/control.js';
 import type { SipBridgeSettings } from '../../channel/phone-sip/descriptor.js';
 import type { LiveKitSettings } from './descriptor.js';
-import { createLinkServer, type LinkServer } from './link.js';
+import { createLinkServer, type LinkServer, type RoomVoice } from './link.js';
 import type { PhoneRooms, TalkLeg } from './phone.js';
 import { rtcCaller } from './phone-leg.js';
 import { createLiveKitRuntime, type LiveKitRuntime, roomServiceFor } from './runtime.js';
@@ -46,6 +46,7 @@ export interface LocalSip {
 }
 
 export interface LocalVoiceOptions {
+  roomVoice?(assistant: string): Promise<RoomVoice | undefined>;
   phone?: PhoneRooms;
   sip?: LocalSip;
   slug: string;
@@ -144,6 +145,9 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
         const conversation = await opts.host.begin({ channelSessionRef: room, contact });
         leg?.bound(conversation.sessionId);
         try {
+          // Ordered on the same authenticated link as the greeting. No worker-wide state changes.
+          const voice = conversation.answeringAssistant && (await opts.roomVoice?.(conversation.answeringAssistant));
+          if (voice) link.send({ t: 'voice', ...voice });
           runtime.bindLink(conversation.sessionId, link, room);
           await runtime.attach({ sessionId: conversation.sessionId, contact, conversation, onEvent: () => {} });
         } catch (error) {

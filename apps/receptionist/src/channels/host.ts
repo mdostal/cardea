@@ -694,6 +694,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let firstSpeaker: string | undefined;
       return Object.freeze({
         sessionId: live.sessionId,
+        ...(config.assistantPick && { answeringAssistant: config.assistantPick.assistant }),
         ...(live.settledThoughts ? { settledThoughts: live.settledThoughts } : {}),
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
