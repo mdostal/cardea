@@ -27,7 +27,7 @@ export interface ListenProof {
  */
 export const COMPANION_LISTEN_PROOFS: Readonly<Record<string, ListenProof>> = {
   'channel.phone-twilio': {
-    how: '<Start><Transcription> on the caller\'s call before <Dial>, both tracks, events posted to a signed hook. Twilio documents that the session lasts until it is stopped or the call ends; that it lasts through <Dial> is not yet proven.',
+    how: "<Start><Transcription> on the caller's call before <Dial>, both tracks, events posted to a signed hook. Twilio documents that the session lasts until it is stopped or the call ends; that it lasts through <Dial> is not yet proven.",
     built: true,
     proven: false,
     liveCheck: 'companion-phone-twilio',
@@ -52,7 +52,7 @@ export function companionProven(
   proofs: Readonly<Record<string, ListenProof>> = COMPANION_LISTEN_PROOFS,
 ): boolean {
   const proof = proofs[carrier];
-  return proof !== undefined && proof.built && proof.proven;
+  return proof?.built === true && proof.proven;
 }
 
 /** The longest assistant name the notice speaks. */

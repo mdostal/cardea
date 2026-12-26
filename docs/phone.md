@@ -160,6 +160,29 @@ The name and reason are what the caller told the receptionist, cleaned of markup
 
 The whisper is what keeps a caller from landing in the operator's voicemail: voicemail does not press 1. While the operator's phone rings the caller hears ringing, and the two are connected only after the accept. The setting `whisperAccept: false` turns the whisper off (the caller is connected as soon as the operator's phone is answered, voicemail included); use it only if the whisper misbehaves with your carrier.
 
+## Your assistant on a call you took
+
+When the operator takes a forwarded call, Cardea's inside assistant can sit in on it, the same way it sits in on a meeting ([meetings.md](meetings.md)): it listens and writes private notes for the operator only. It never speaks on the call, to the caller or to the operator.
+
+It is offered only on a carrier where a live call proved that Cardea keeps listening after it puts the call through. A carrier with no passing proof gets no assistant on its calls, whatever the setting says. Where each carrier stands:
+
+| Carrier | How it would listen | Built | Proven live |
+| --- | --- | --- | --- |
+| Twilio | `<Start><Transcription>` on the caller's call before the forward, both sides, lines posted to a signed address | yes | not yet (`companion-phone-twilio` in [live-checks.yaml](live-checks.yaml)) |
+| Plivo | a stream started before the forward (candidate, not checked against current documentation) | no | no |
+| Telnyx | TeXML transcription started before the forward (candidate) | no | no |
+
+So today the assistant sits in on no phone call. The running receptionist does not wire it in yet; that follows once a proof passes.
+
+When a carrier's proof has passed and the setting is on:
+
+- The caller hears, before the operator's phone rings: "An AI assistant, *name*, will listen to this call and take private notes for the person you called." Only the assistant's name varies, read aloud and capped in length.
+- It needs the whisper (`whisperAccept`, above): the assistant starts hearing only once the operator presses 1, so nothing said while the phone rings, and nothing from a declined forward, reaches it.
+- Both sides are heard as "Caller:" and "Operator:" lines. Only final lines count. The notes go to the operator's private destination, like meeting notes.
+- When the call ends or the forward fails, the assistant stops.
+
+The setting `meetings.companion.phone_calls` (off by default, approval-required) turns it on. It also needs an inside assistant set up for meetings. The defaults are proposed in D131 and are not yet an operator decision.
+
 ## Existing numbers
 
 Old lines the operator already has can point at the receptionist's one number: `cardea numbers existing add <slug> <number>` lists one and shows how to turn on an unconditional forward at its carrier (or, with `--how port`, how to port it in). `cardea numbers existing verify <slug> <number> --from <your phone>` opens a three-minute test: call the old line from the phone you named (not from the old line itself). When the forward works, the call comes back to the receptionist, which says "Forwarding test received" and hangs up, and the line counts as forwarded; `cardea numbers existing list <slug>` shows the result. Cardea places no call for the test: its only outbound call is the meeting dial-in. Where the carrier reports the number that forwarded the call (`ForwardedFrom` on Twilio and Plivo), it must be the old line. One test runs at a time per receptionist. `cardea numbers existing retire <slug> <number>` is refused until the test passed or the port completed.

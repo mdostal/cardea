@@ -1,7 +1,9 @@
 id: s18-phone-sit-in
 epic: cardea-s18-inside-assistant-on-calls
 title: 'Later: it sits in on a phone call Cardea put through to the operator'
-status: pending
+status: done   # built 2026-12-26 (PANT-3356) with stand-ins; Twilio transcription built, Plivo and Telnyx not built, no carrier proven live (companion-phone-twilio, -plivo, -telnyx), so the companion is offered on no call; proposed D131
+proof:
+- apps/receptionist/test/phone/companion-phone.test.ts
 complexity: high
 methodology: bdd
 depends_on:

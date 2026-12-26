@@ -117,7 +117,10 @@ describe('S18.90: no passing proof, no companion', () => {
   const plain: { case: string; opts: Parameters<typeof companionRig>[0] }[] = [
     { case: 'the shipped proofs, setting on', opts: {} },
     { case: 'a passing proof, setting off', opts: { proofs: passed('channel.phone-twilio'), enabled: false } },
-    { case: 'a passing proof, no inside assistant', opts: { proofs: passed('channel.phone-twilio'), assistant: false } },
+    {
+      case: 'a passing proof, no inside assistant',
+      opts: { proofs: passed('channel.phone-twilio'), assistant: false },
+    },
   ];
   for (const each of plain) {
     it(`${each.case}: the forward is a plain dial, with no notice and no transcription`, async () => {
@@ -182,7 +185,9 @@ describe('S18.91: the caller hears the notice first, and notes reach the operato
     };
 
     // Before the operator presses 1 nothing is heard: the operator is not on the call yet.
-    expect((await transcribe(phone, call, url, 'inbound_track', 'Is anyone there? The print run matters.')).status).toBe(204);
+    expect(
+      (await transcribe(phone, call, url, 'inbound_track', 'Is anyone there? The print run matters.')).status,
+    ).toBe(204);
     await settle();
     expect(rig.model.calls).toHaveLength(0);
 
