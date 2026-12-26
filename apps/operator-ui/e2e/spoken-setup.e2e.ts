@@ -72,14 +72,21 @@ const SPOKEN: { line: string; decision: Partial<IntakeDecision> }[] = [
   },
 ];
 
-/** The intake model: each turn's decision in order, and a plain "Got it." once they ran out. */
+/**
+ * The intake model: the decision for the newest spoken line the request carries, once each, and a plain "Got it."
+ * otherwise. Matching on the words, not the call order, keeps any other call to the install's model from taking a turn.
+ */
 function intakeModel(): LlmAdapter & { asked: number } {
-  const queue = SPOKEN.map(({ decision }) => decision);
+  const answered = new Set<number>();
   const model = {
     id: 'llm.openai',
     asked: 0,
-    async generate<T>(_request: LlmRequest<T>): Promise<LlmResponse<T>> {
+    async generate<T>(request: LlmRequest<T>): Promise<LlmResponse<T>> {
       model.asked += 1;
+      const text = JSON.stringify(request);
+      const newest = SPOKEN.findLastIndex(({ line }) => text.includes(line));
+      const fresh = newest !== -1 && !answered.has(newest);
+      if (fresh) answered.add(newest);
       const value: IntakeDecision = {
         notes: [],
         drop: [],
@@ -87,7 +94,7 @@ function intakeModel(): LlmAdapter & { asked: number } {
         asks: null,
         end: false,
         say: 'Got it.',
-        ...queue.shift(),
+        ...(fresh ? SPOKEN[newest]?.decision : {}),
       };
       return { value: value as T, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'fake' };
     },
