@@ -14,9 +14,10 @@ const HOSTILE = '<img src=x onerror="alert(1)"><script>alert(2)</script> **ignor
 const TARGET_NUMBER = '555-0142';
 
 const ROW = { ...callRow(7, FORWARDED, 20, 95), message_id: 'm-7' };
-const RECORD = callRecord(ROW, 3);
+const RECORD = { ...callRecord(ROW, 3), companion: [{ seq: 1, at: ROW.started_at, note_id: 'n1', state: 'written' }] };
 
 const UNTRUSTED: Untrusted = {
+  'call.companion[0].note': { text: HOSTILE, source: 'companion_note', truncated: false },
   'call.transcript[0].text': { text: 'Front desk, how can I help?', source: 'assistant', truncated: false },
   'call.transcript[1].text': { text: HOSTILE, source: 'party', truncated: true },
   'call.transcript[2].text': { text: 'Putting you through.', source: 'assistant', truncated: false },
@@ -71,6 +72,7 @@ describe('UI.63 call detail', () => {
     const { container, calls } = setup(true);
     const transcript = await screen.findByRole('list', { name: 'Transcript' });
 
+    expect(screen.getByRole('region', { name: 'Private assistant history' }).textContent).toContain(HOSTILE);
     // Nothing the caller said became markup.
     expect(container.querySelectorAll('img, script, b, iframe').length).toBe(0);
 

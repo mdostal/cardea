@@ -577,6 +577,16 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let endedWith: LeaveReason = 'outcome';
         let leavingFor: LeaveReason | undefined;
         /** Sitting in as the operator's internal assistant (s18-sit-in): its lines, and whether it still listens. */
+        // Handover drains the conversation loop immediately. Its single finish transaction
+        // waits for the listening seat to leave, so the private events belong to this call.
+        let handover:
+          | {
+              drained: ReturnType<typeof handoverSignal>;
+              leave: ReturnType<typeof handoverSignal>;
+              done: Promise<CallOutcome>;
+              stop: () => void;
+            }
+          | undefined;
         let sitting: { name: string; stopped: boolean; lastLine: number } | undefined;
         let leaveWith: (reason: LeaveReason) => void = () => {};
 
@@ -767,7 +777,13 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             conversation,
             contact,
             timers: deps.clock,
-            finish: () => (changing ? finishRoom(conversation) : finish(conversation)),
+            finish: async () => {
+              if (handover) {
+                handover.drained.resolve();
+                await handover.leave.promise;
+              }
+              return changing ? finishRoom(conversation) : finish(conversation);
+            },
             onSpeech: deps.onSpeech,
             onSaid: said,
             forward: {
@@ -869,7 +885,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (result !== undefined) return result;
           tool = undefined;
           noteLeaving(wanted);
-          // Sitting in, the conversation was already recorded as handed over: the meeting ends for its own reason.
+          // Sitting in, the conversation was handed over: the meeting ends for its own reason.
           const reason = sitting === undefined ? (leavingFor ?? wanted) : wanted;
           // The joiner reported the connection dropped, nothing else was ending it, and the one rejoin is
           // still unused: it is joined once more (PANT-2764). A removal is the host's decision and never is.
@@ -902,7 +918,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                   () => {}, // Nobody can hear it: the operator's phone is ringing, or the line went.
                 );
               }
-              if (sitting === undefined) await finish(first).catch(() => undefined);
+              if (handover) {
+                handover.stop();
+                handover.leave.resolve();
+                await handover.done.catch(() => undefined);
+              } else await finish(first).catch(() => undefined);
             }
             if (reason === 'asked_to_end' && media.endRoom) {
               roomResult = await media
@@ -969,7 +989,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         leaveWith = (reason) => void leave(reason);
 
         sitInNow = async (sit) => {
-          if (media.kind !== 'text' || result !== undefined || leavingFor !== undefined || changing) return false;
+          if (media.kind !== 'text' || !session || result !== undefined || leavingFor !== undefined || changing)
+            return false;
           const lines = companionLines(sit);
           const quiet = quietMedia(media, lines);
           const say = (line: string): void => {
@@ -989,7 +1010,16 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           welcoming = false;
           const ended = session;
           session = undefined;
-          await ended?.end(endHow('handed_over')).catch(() => undefined);
+          handover = {
+            drained: handoverSignal(),
+            leave: handoverSignal(),
+            done: ended.done,
+            stop: () => {
+              sit.inside?.stop();
+              sit.room?.stop();
+            },
+          };
+          await Promise.race([handover.drained.promise, ended.end(endHow('handed_over')).catch(() => undefined)]);
           if (result !== undefined) return false;
           // It still leaves by the fixed rules: the meeting's end, its time, or being left alone. Silence is not one:
           // the operator is there.
@@ -1344,4 +1374,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       };
     },
   };
+}
+
+function handoverSignal() {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }

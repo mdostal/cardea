@@ -79,6 +79,7 @@ export const realStreamClock: StreamClock = {
 };
 
 export interface OpenStreamRequest {
+  restricted?: boolean;
   /** The id of the token the stream was authorised with; the per-token cap counts it. */
   tokenId: string;
   /** The receptionist (the bus `scopeId`); the caller was authorised for it. */
@@ -229,7 +230,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
           : () => {};
       // The inside step's notes (s18-notice): a receptionist-wide stream only, which needs `read_sensitive`.
       const unsubscribeCompanion =
-        req.sessionId === undefined
+        !req.restricted && req.sessionId === undefined
           ? deps.bus.subscribeCompanion({ scopeId: req.scopeId }, (event) => {
               if (following) send(event);
               else if (!closed) held.push(event);

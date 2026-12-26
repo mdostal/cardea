@@ -71,6 +71,27 @@ describe('S18.30: answering the assistant on the live panel', () => {
     expect((within(replies()).getByLabelText('Say') as HTMLInputElement).value).toBe('');
   });
 
+  it('offers read and decline only while this meeting has an unread note or pending line', async () => {
+    const { server, services } = sittingIn();
+    const room = (state: string): StreamEvent => ({
+      ...replied('m-1', {}),
+      type: 'companion.room_line',
+      data: { lineId: 'r1', state },
+    });
+    const note: StreamEvent = { ...replied('m-1', {}), type: 'companion.note', data: { noteId: 'n1' } };
+    push(services, [note, room('pending')]);
+    await userEvent.click(within(replies()).getByRole('button', { name: 'Mark latest note read' }));
+    await userEvent.click(within(replies()).getByRole('button', { name: 'Decline pending line' }));
+    expect(actions(server)).toEqual(
+      ['read', 'decline'].map((reply) => ({
+        name: 'meetings.companion.reply',
+        input: { slug: SLUG, id: 'm-1', reply },
+      })),
+    );
+    push(services, [replied('m-1', { reply: 'read', noteId: 'n1', result: 'applied' }), room('dropped')]);
+    expect(replies().textContent).not.toMatch(/Mark latest note read|Decline pending line/);
+  });
+
   it('shows what became of a reply, and a refusal', async () => {
     const { server, services } = sittingIn();
     push(services, [replied('m-1', { reply: 'more', result: 'applied', notesPerCall: 12, gapSeconds: 30 })]);

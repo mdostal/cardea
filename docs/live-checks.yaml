@@ -621,6 +621,23 @@ checks:
       - speaks up
       - room voice
       - room line
+  - id: companion-call-record
+    tickets: [PANT-3354]
+    where: docs/meetings.md (Private assistant history), apps/receptionist/test/companion/record.test.ts and speak-up.test.ts (stand-ins only)
+    title: The operator sees private notes and room outcomes on the finished call
+    criterion: >-
+      After the s14 Meet proof and companion-speak-up pass, use a consenting test meeting.
+      Acknowledge one note, approve a separately proposed question, then choose stay quiet
+      after a second note. Leave and reopen the call. Check order and delivery against the
+      live view, confirm a receptionist-limited token sees no notes and erase the test contact.
+      Record the tested commit, date and redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - private assistant history
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)
