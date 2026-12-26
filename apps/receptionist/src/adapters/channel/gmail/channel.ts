@@ -90,6 +90,11 @@ export interface MailboxContext {
    * or a scam signal. Told once per message, whatever the connection does with it.
    */
   dispatch?: { inbound(event: { thread: string; ref: string; scam: boolean }): Promise<void> };
+  /**
+   * A message arrived from `sender` (PANT-3540): lets the one-page summary a heard-out seller or would-be partner
+   * was asked for be filed onto their record. Not told about Spam or a scam.
+   */
+  onePager?: { inbound(mail: { sender: string; text: string }): Promise<void> };
   /** For the jitter of the poll interval; Math.random by default. */
   random?(): number;
 }
@@ -413,6 +418,11 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       await ctx.dispatch
         ?.inbound({ thread, ref: mail.ref, scam: vetted?.decision.route === 'quarantine_scam' })
         .catch(() => ctx.onError(new Error('Dispatch outcome could not be recorded')));
+      if (why !== 'spam' && vetted?.decision.route !== 'quarantine_scam') {
+        await ctx.onePager
+          ?.inbound({ sender: mail.sender, text: mail.text })
+          .catch(() => ctx.onError(new Error('A one-page summary could not be filed')));
+      }
       if (why !== undefined) observing.set(mail.ref, why);
       beginnings.set(mail.ref, {
         identity: mailIdentity(mail.sender, mail.meta),

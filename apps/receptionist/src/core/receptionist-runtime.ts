@@ -902,7 +902,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           },
           ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
           // `meetings.stance` `auto` moves between host and guest while the meeting runs: only a host hears out.
-          // `meetings.stance` `auto` moves between host and guest while the meeting runs: only a host hears out.
           ...(typeof meetingStance === 'function' ? { sellersActive: () => meetingStance() === 'host' } : {}),
           // A heard-out seller or would-be partner is filed as a draft contact, with a held ask for one page (PANT-3540).
           heardOut: (heard, call) =>
