@@ -25,6 +25,9 @@ const TEXT_ONLY = [
   /^https:\/\/vrm\.dev\/licenses\/1\.0\/$/,
   /^http:\/\/hacksoflife\.blogspot\.ch\/2009\/11\/per-pixel-tangent-space-normal-mapping\.html$/,
   /^\/\/i\.test/,
+  // PANT-3536: the link to Flayr's key page on the Characters screen. The person clicks it to open Flayr in a new
+  // tab; the page never loads anything from it.
+  /^https:\/\/flayr\.social\/developers$/,
 ];
 
 function files(dir: string): string[] {

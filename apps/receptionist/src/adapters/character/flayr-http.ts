@@ -49,6 +49,29 @@ export async function readFlayr(key: string, path: string, base = DEFAULT_FLAYR_
   }
 }
 
+/**
+ * What `key` may do on Flayr, from its `GET /api/v2/whoami` (PANT-3536): the expanded scopes, or undefined when
+ * Flayr did not say. Never throws; the answer never holds the key.
+ */
+export async function flayrKeyScopes(key: string, base = DEFAULT_FLAYR_BASE_URL): Promise<string[] | undefined> {
+  try {
+    const bytes = await flayrTransport.get(
+      new URL(`${base}/api/v2/whoami`),
+      { Authorization: `Bearer ${key}` },
+      64 * 1024,
+    );
+    const body = bytes.toString('utf8');
+    if (body.includes(key)) return undefined;
+    const answer = JSON.parse(body) as { effectiveScopes?: unknown; scopes?: unknown };
+    const scopes = Array.isArray(answer.effectiveScopes) ? answer.effectiveScopes : answer.scopes;
+    if (!Array.isArray(scopes) || !scopes.every((one) => typeof one === 'string' && /^[a-z:_-]{1,64}$/.test(one)))
+      return undefined;
+    return scopes as string[];
+  } catch {
+    return undefined;
+  }
+}
+
 export async function readAsset(raw: string, limit = CHARACTER_IMAGE_MAX_BYTES) {
   const url = new URL(raw);
   if (!isPublicHttps(url)) throw refused();

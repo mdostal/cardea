@@ -149,6 +149,9 @@ export interface FlayrLinkStarted {
 
 export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'failed';
 
+/** A pasted Flayr key (PANT-3536): kept, with how many characters it read; or not kept, as it can do more than read. */
+export type FlayrKeyGiven = { stored: true; characters: number } | { stored: false; wide: true; scopes: string[] };
+
 export interface FollowUpOffer {
   host?: string;
   available: boolean;
@@ -180,6 +183,11 @@ export interface PersonClient {
   /** Asks Flayr for a link code; Cardea polls Flayr and stores the key itself. */
   startFlayrLink(): Promise<FlayrLinkStarted>;
   flayrLinkState(id: string): Promise<FlayrLinkState>;
+  /**
+   * Tries a pasted Flayr read key with one read and keeps it as the install's Flayr key; a refused key is not kept.
+   * A key Flayr says can do more than read is kept only with `wide`.
+   */
+  giveFlayrKey(key: string, wide?: boolean): Promise<FlayrKeyGiven>;
   phoneLine(receptionist: string): Promise<PhoneLine>;
   /** Checks the company's keys and connects it. Buys nothing. */
   connectPhone(receptionist: string, company: string, keys: Record<string, string>): Promise<PhoneLine>;
@@ -263,6 +271,12 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     giveModel: (given) => post(MODEL_ROUTE, given),
     startFlayrLink: () => post<FlayrLinkStarted>(FLAYR_ROUTE, {}),
     flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
+    giveFlayrKey: (key, wide) =>
+      post<FlayrKeyGiven>(KEY_ROUTE, {
+        adapter: 'character.flayr',
+        keys: { API_KEY: key },
+        ...(wide === true ? { wide: true } : {}),
+      }),
     removeSetupHelper: (created, interview) =>
       post<{ removed: true }>('/api/v1/ui/remove-setup-helper', { created, interview, confirm: 'remove' }),
     setupFollowUp: (slug, choice) => post<FollowUpOffer>('/api/v1/ui/setup-follow-up', { slug, choice }),
