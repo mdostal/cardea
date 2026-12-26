@@ -1,8 +1,14 @@
 id: s23-export
 epic: cardea-s23-improve-for-others
 title: 'A file and a prefilled issue link; Cardea sends nothing and holds no credential'
-status: in_progress
+status: done
 ticket: PANT-3500
+proof:
+- apps/receptionist/test/share/share-export.test.ts
+- apps/receptionist/test/share/share-link.test.ts
+- apps/receptionist/test/boundary/share-export-imports.test.ts
+- apps/receptionist/test/share/share-docs.test.ts
+- apps/operator-ui/test/screens/improve-for-others.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: [s23-setting-and-approval]
