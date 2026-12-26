@@ -13,7 +13,8 @@ export const screenBlock = z.strictObject({
     .int()
     .min(SCREEN_SPEND_CENTS.min)
     .max(SCREEN_SPEND_CENTS.max, {
-      error: () => `screen.spend_cents must be a whole number from ${SCREEN_SPEND_CENTS.min} to ${SCREEN_SPEND_CENTS.max}`,
+      error: () =>
+        `screen.spend_cents must be a whole number from ${SCREEN_SPEND_CENTS.min} to ${SCREEN_SPEND_CENTS.max}`,
     })
     .optional(),
 });

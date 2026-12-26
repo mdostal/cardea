@@ -136,7 +136,6 @@ import {
   researchOf,
   researchRaises,
 } from './research.js';
-import { SCREEN_SPEND_CENTS, screenOf } from './screen.js';
 import {
   fixedRulesFor,
   rulesHashOf,
@@ -246,6 +245,7 @@ import {
   textLimitsOf,
   WHEN_NOT_READY,
 } from './schema.js';
+import { SCREEN_SPEND_CENTS, screenOf } from './screen.js';
 
 const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
 const SETTING_KEY = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/;
