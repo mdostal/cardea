@@ -12,6 +12,11 @@
 // come from the same event stream. The session is the signed-in browser's, its token goes in the voice
 // socket's first message, and the page never shows a voice link or anything that holds a token. When
 // voice is not set up the page says what is missing and leads to the setting or the key box.
+//
+// Voice is the one main way (PANT-3518): the large button is always the voice one. With a name it reads
+// "Call Emily"; when voice cannot run it says what is missing and leads to it, and typing is a small link
+// beside it. Text never stands in for voice without a word. While a voice conversation runs, one line says
+// who is speaking.
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
@@ -59,6 +64,44 @@ export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
   not_running: 'Voice is set up but not running. Restart Cardea on the machine that runs it, then try again.',
 };
 
+/** What the large voice button says when voice cannot run: what is missing, and where it leads. */
+export function voiceFixLabel(missing: VoiceMissing, name?: string): string {
+  const to = name ? ` to call ${name}` : '';
+  switch (missing) {
+    case 'voice_runtime':
+      return `Set up voice${to}`;
+    case 'speech_server':
+      return `Choose a speech provider${to}`;
+    case 'receptionist':
+      return `Finish the setup${to}`;
+    case 'speech_key':
+      return `Paste the speech key${to}`;
+    default:
+      return `Restart Cardea${to}`;
+  }
+}
+export const VOICE_CHECKING = 'Checking voice...';
+export const VOICE_OFF = 'Voice is off';
+export const VOICE_OFF_LINE = 'Voice cannot run for this receptionist right now, and the server did not say why.';
+export const VOICE_UNCHECKED = 'Voice could not be checked';
+export const VOICE_UNCHECKED_LINE = 'Cardea did not answer whether voice can run. Check again.';
+
+/** Who is speaking in a voice conversation, from the character's state: a fixed sentence and the name. */
+export function speakerLine(state: string | undefined, name: string): string {
+  switch (state) {
+    case 'speaking':
+    case 'pleased':
+    case 'sorry':
+    case 'goodbye':
+      return `${name} is speaking.`;
+    case 'thinking':
+    case 'confused':
+      return `${name} is thinking.`;
+    default:
+      return `${name} is listening. Your turn.`;
+  }
+}
+
 /** What a voice conversation that stopped says, when it stopped for a reason. */
 export const VOICE_STOPPED: Partial<Record<VoiceNotice['t'] | 'microphone' | 'connection', string>> = {
   ended: 'Voice conversation ended.',
@@ -101,7 +144,8 @@ type Phase =
 type VoiceState =
   | { kind: 'unknown' }
   | { kind: 'ready'; heardBy?: keyof typeof VOICE_HEARD_BY }
-  | { kind: 'missing'; missing?: VoiceMissing };
+  | { kind: 'missing'; missing?: VoiceMissing }
+  | { kind: 'unchecked' };
 
 function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
@@ -123,7 +167,8 @@ function useVoiceState(slug: string | null): [VoiceState, () => void] {
         );
       },
       () => {
-        // Not reachable or not allowed: say nothing about voice.
+        // Not reachable or not allowed: the button says so, it is never just gone.
+        if (asked === latest.current) setState({ kind: 'unchecked' });
       },
     );
   }, [client, slug]);
@@ -136,24 +181,74 @@ function useVoiceState(slug: string | null): [VoiceState, () => void] {
   return [state, ask];
 }
 
-/** What is missing for voice and the way to fix it: the setting, the key box, or a restart. */
+/** Where the large button leads when voice cannot run; null when it leads to the key box below it. */
+function voiceFixPath(missing: VoiceMissing): string | null {
+  if (missing === 'voice_runtime' || missing === 'speech_server') return reconfigurePath('voice_runtime');
+  if (missing === 'receptionist') return SETTINGS_PATH;
+  return null;
+}
+
+/** The large voice button: "Call Emily" when voice can run, else what is missing and the way to it. */
+function VoiceButton({
+  voice,
+  name,
+  busy,
+  onCall,
+  onKey,
+  onCheck,
+}: {
+  voice: VoiceState;
+  name?: string | undefined;
+  busy: boolean;
+  onCall(): void;
+  onKey(): void;
+  onCheck(): void;
+}) {
+  const call = name ? `Call ${name}` : TALK_BY_VOICE;
+  if (voice.kind === 'ready') {
+    return (
+      <Button className="btn-call" disabled={busy || !microphoneAllowedHere()} onClick={onCall}>
+        {call}
+      </Button>
+    );
+  }
+  if (voice.kind === 'missing' && voice.missing) {
+    const label = voiceFixLabel(voice.missing, name);
+    const path = voiceFixPath(voice.missing);
+    if (path) {
+      return (
+        <Link href={path} className="btn btn-primary btn-call">
+          {label}
+        </Link>
+      );
+    }
+    return (
+      <Button className="btn-call" disabled={voice.missing !== 'speech_key'} onClick={onKey}>
+        {label}
+      </Button>
+    );
+  }
+  if (voice.kind === 'unchecked') {
+    return (
+      <Button className="btn-call" onClick={onCheck}>
+        {VOICE_UNCHECKED}
+      </Button>
+    );
+  }
+  return (
+    <Button className="btn-call" disabled>
+      {voice.kind === 'missing' ? VOICE_OFF : VOICE_CHECKING}
+    </Button>
+  );
+}
+
+/** What is missing for voice, in words, and the key box or the restart command when that is the fix. */
 function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceMissing; onStored(): void }) {
   return (
     <div className="talk-voice-setup" data-missing={missing}>
       <p className="small">{VOICE_MISSING_LINE[missing]}</p>
-      {missing === 'voice_runtime' ? (
-        <p className="small">
-          <Link href={reconfigurePath('voice_runtime')}>Set up voice</Link>
-        </p>
-      ) : missing === 'speech_server' ? (
-        <p className="small">
-          <Link href={reconfigurePath('voice_runtime')}>Choose the speech provider</Link>
-        </p>
-      ) : missing === 'receptionist' ? (
-        <p className="small">
-          <Link href={SETTINGS_PATH}>Open Settings</Link>
-        </p>
-      ) : missing === 'speech_key' ? (
+      {missing === 'voice_runtime' || missing === 'speech_server' || missing === 'receptionist' ? null : missing ===
+        'speech_key' ? (
         <AdapterKeyForm
           receptionist={slug}
           adapter={VOICE_ADAPTER}
@@ -181,9 +276,13 @@ export interface TalkWithProps {
   interview?: string;
   /** Runs once each conversation is over, however it ended. */
   onEnded?(): void;
+  /** Who you call (PANT-3518): the button reads "Call Emily" and the live line says who is speaking. */
+  name?: string;
+  /** Drawn inside a card of its own: no page title and no list of things to try. */
+  embedded?: boolean;
 }
 
-export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
+export function TalkWith({ slug, interview, onEnded, name, embedded = false }: TalkWithProps) {
   const { client, openStream, session } = useServices();
   const [voice, askVoice] = useVoiceState(slug);
   const voiceHandle = useRef<VoiceHandle | null>(null);
@@ -196,6 +295,8 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sessionId = phase.kind === 'idle' || phase.kind === 'connecting' ? null : phase.sessionId;
+  const keyBox = useRef<HTMLDivElement | null>(null);
+  const page = interview === undefined && !embedded;
 
   // Leaving the page ends a voice conversation: the microphone is never left open.
   useEffect(() => () => voiceHandle.current?.end(), []);
@@ -307,10 +408,10 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
 
   return (
     <section
-      {...(interview === undefined ? { 'aria-labelledby': 'screen-title' } : { 'aria-label': 'Conversation' })}
+      {...(page ? { 'aria-labelledby': 'screen-title' } : { 'aria-label': name ? `Talk with ${name}` : 'Conversation' })}
       className="talk-screen"
     >
-      {interview === undefined ? (
+      {page ? (
         <>
           <h1 id="screen-title">Talk</h1>
           <p className="talk-caller">{CALLER_NOTE}</p>
@@ -334,7 +435,7 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
                 <LiveTranscript
                   key={sessionId}
                   lines={view?.lines ?? []}
-                  partyLabel={interview === undefined ? undefined : 'You'}
+                  partyLabel={interview === undefined && !name ? undefined : 'You'}
                 />
               </div>
             </div>
@@ -348,9 +449,18 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
           {phase.kind === 'connecting' || phase.kind === 'voice' ? (
             <div className="talk-form talk-voice-live">
-              <p className="small" aria-live="polite">
-                {phase.kind === 'voice' ? VOICE_LISTENING : 'Connecting...'}
-              </p>
+              {phase.kind === 'voice' ? (
+                <div aria-live="polite">
+                  <p className="talk-speaker">
+                    {speakerLine(view?.characterState, name ?? (interview === undefined ? 'The receptionist' : 'Cardea'))}
+                  </p>
+                  <p className="small">{VOICE_LISTENING}</p>
+                </div>
+              ) : (
+                <p className="small" aria-live="polite">
+                  Connecting...
+                </p>
+              )}
               <Button variant="danger" onClick={endVoice}>
                 End
               </Button>
@@ -376,12 +486,15 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
           ) : (
             <>
               <div className="talk-start">
-                {voice.kind === 'ready' ? (
-                  <Button disabled={busy || !microphoneAllowedHere()} onClick={talkByVoice}>
-                    {TALK_BY_VOICE}
-                  </Button>
-                ) : null}
-                <Button variant={voice.kind === 'ready' ? 'secondary' : 'primary'} disabled={busy} onClick={start}>
+                <VoiceButton
+                  voice={voice}
+                  name={name}
+                  busy={busy}
+                  onCall={talkByVoice}
+                  onKey={() => keyBox.current?.querySelector('input')?.focus()}
+                  onCheck={askVoice}
+                />
+                <Button variant="quiet" className="talk-typing" disabled={busy} onClick={start}>
                   {TALK_BY_TYPING}
                 </Button>
               </div>
@@ -392,9 +505,15 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
                 <p className="small muted talk-voice">{VOICE_HEARD_BY[voice.heardBy]}</p>
               ) : null}
               {voice.kind === 'missing' && voice.missing ? (
-                <VoiceSetup slug={slug} missing={voice.missing} onStored={askVoice} />
+                <div ref={keyBox}>
+                  <VoiceSetup slug={slug} missing={voice.missing} onStored={askVoice} />
+                </div>
               ) : null}
-              {sessionId || interview !== undefined ? null : (
+              {voice.kind === 'missing' && !voice.missing ? (
+                <p className="small muted talk-voice">{VOICE_OFF_LINE}</p>
+              ) : null}
+              {voice.kind === 'unchecked' ? <p className="small muted talk-voice">{VOICE_UNCHECKED_LINE}</p> : null}
+              {sessionId || !page ? null : (
                 <section className="talk-try" aria-labelledby="talk-try">
                   <h2 id="talk-try">Things to try</h2>
                   <ul>

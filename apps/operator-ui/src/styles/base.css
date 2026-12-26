@@ -3228,3 +3228,13 @@ h1 + .btn,
   padding: var(--space-2);
   margin: var(--space-2) 0;
 }
+
+/* Who is speaking in a voice conversation (PANT-3518); typing as a small link beside the large voice button. */
+.talk-speaker {
+  font: var(--weight-semibold) var(--role-h3) / var(--lh-snug) var(--font-heading);
+  margin: 0;
+}
+
+.talk-start .talk-typing {
+  text-decoration: underline;
+}
