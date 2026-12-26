@@ -89,7 +89,7 @@ export function talkOutcomeLine(outcome: TalkOutcome): string {
       return outcome.mode === 'simulated' ? `Would forward to ${target} (simulated).` : `Forwarded to ${target}.`;
     }
     case 'message_taken':
-      return 'Message taken. ' + ending(outcome.kind, outcome.why);
+      return `Message taken. ${ending(outcome.kind, outcome.why)}`;
     default:
       return ending(outcome.kind, outcome.why);
   }
@@ -229,6 +229,11 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
 
   const view = useMemo(() => selectSession(reduceEvents(events), sessionId), [events, sessionId]);
 
+  // The call record groups model ends under completed. Its decision carries the specific reason.
+  const reason = outcome && outcome.kind !== 'forwarded' ? outcome.why : view?.outcome?.why;
+  const endReason =
+    (reason === 'completed' || !reason) && view?.decision?.action === 'end' ? (view.decision.reason ?? reason) : reason;
+
   const finish = (id: string, result: TalkOutcome) => {
     if (interview === undefined) setOutcome(result);
     setPhase({ kind: 'ended', sessionId: id });
@@ -364,10 +369,14 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
               <CharacterPanel key={slug} slug={slug} state="idle" />
             </div>
           )}
-          {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}
+          {outcome ? (
+            <StatusLine tone="info">
+              {talkOutcomeLine(outcome.kind === 'ended' && endReason ? { ...outcome, why: endReason } : outcome)}
+            </StatusLine>
+          ) : null}
           {stopped ? (
             <StatusLine tone="info">
-              {stopped === 'remote' ? ending(view?.outcome?.outcome ?? 'ended', view?.outcome?.why) : stopped}
+              {stopped === 'remote' ? ending(view?.outcome?.outcome ?? 'ended', endReason) : stopped}
             </StatusLine>
           ) : null}
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}

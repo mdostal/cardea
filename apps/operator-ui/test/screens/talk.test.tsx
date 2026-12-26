@@ -166,11 +166,19 @@ describe('talk page', () => {
     await waitFor(() => expect(services.stream.open()).toBe(1));
     push(services, [
       {
+        seq: 199,
+        at: new Date().toISOString(),
+        sessionId: SESSION,
+        type: 'action.decided',
+        data: { action: 'end', endReason: 'no_fit', cause: 'decision' },
+        untrusted: {},
+      },
+      {
         seq: 200,
         at: new Date().toISOString(),
         sessionId: SESSION,
         type: 'session.ended',
-        data: { outcome: 'ended', why: 'no_fit' },
+        data: { outcome: 'ended', why: 'completed' },
         untrusted: {},
       },
     ]);
