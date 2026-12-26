@@ -62,9 +62,12 @@ export async function seedShare(home: string, id: string, lessons: readonly Less
   });
 }
 
-export async function shareHome() {
+type ShareLessons = (home: string, slug: string, skip: ReadonlySet<string>) => Promise<RestateResult>;
+
+/** `shareLessons` replaces the fake with a test's own (the s23-proof walk runs the real path with a fake judge). */
+export async function shareHome(options: { shareLessons?: ShareLessons } = {}) {
   const fake: FakeLessons = { lessons: [], refused: 0, skips: [] };
-  const shareLessons = async (_home: string, _slug: string, skip: ReadonlySet<string>): Promise<RestateResult> => {
+  const fakeLessons: ShareLessons = async (_home, _slug, skip) => {
     fake.skips.push([...skip].sort());
     await fake.meanwhile?.();
     return {
@@ -79,6 +82,7 @@ export async function shareHome() {
       stopped: 'done',
     };
   };
+  const shareLessons = options.shareLessons ?? fakeLessons;
   const h = await settingsHome({ services: () => ({ shareLessons }) });
   const services = { ...h.service, shareLessons } as unknown as OperationServices;
   const approvals = createTerminalApprovals({ home: h.home, ops: operations, services });
