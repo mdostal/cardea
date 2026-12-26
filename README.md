@@ -414,7 +414,9 @@ Claude Code, Codex or any other MCP client can set Cardea up and run it, from an
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.
 
-**Sign in.** A browser signs in with a one-time pairing code from the terminal of the machine running Cardea:
+**Open it.** On the computer that runs Cardea, open `http://127.0.0.1:8752/ui/`: it opens signed in, with no code. That holds for a browser on the same computer and account, reached without a proxy. Set `CARDEA_UI_SIGN_IN=code` to ask for a code there too, for example on a computer several people share.
+
+**Another device.** A browser anywhere else signs in with a one-time code from the terminal of the machine running Cardea:
 
 ```sh
 cardea ui pair                                     # every receptionist

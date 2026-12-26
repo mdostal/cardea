@@ -10,7 +10,7 @@ D41 keeps protected changes away from AI clients, because a model on the API or 
 
 ## How it works
 
-- **Who.** A browser session (`ui` token, made with a one-time code printed at the terminal) that may write, from a page of the operator listener itself. The operator token, an API token and MCP are refused, and so is a page of another origin. A session limited to some receptionists decides only what is about those.
+- **Who.** A browser session (`ui` token, made with a one-time code printed at the terminal, or without one on the computer Cardea runs on, PANT-3561) that may write, from a page of the operator listener itself. The operator token, an API token and MCP are refused, and so is a page of another origin. A session limited to some receptionists decides only what is about those.
 - **Approving.** Wherever a change waits, the page shows what it changes, with **Approve** and **Turn it down**. Each change takes its own click, or one click for the ticked changes of one helper on the Approvals page (below); nothing is approved by going on to the next page. It is applied through the same path as `cardea approve`, once, and the audit names the browser session. No operation approves, so the operator API and MCP still have no way to do it.
 - **How long a request waits (PANT-3542).** A request waits a day by default; `approvals.wait_minutes` in the install settings sets it, from 15 minutes to 7 days ([settings.md](settings.md#approval-wait)). A sign-in code and a passphrase keep their own short life. A helper can never lengthen its own request's life.
 - **Ran out (PANT-3542).** A request nobody decided in time is listed under "Ran out" on the Approvals page for 30 days (`approvals.ran_out`, which only reads), then forgotten. Its one button, **Ask again**, makes a new request with the same change after checking it again against today's settings; the new one waits for approval like any other, and the old one is never applied. A request is asked again once. Only a person asks again: a signed-in browser session or `cardea ask-again <id>` at a terminal. No operation does it, so an API token, MCP and the setup chat are refused (D41).
@@ -40,7 +40,7 @@ The routes are `POST /api/v1/ui/approval`, `POST /api/v1/ui/model`, `POST /api/v
 
 ## What stays at a terminal
 
-- Pairing a device (`cardea ui pair`).
+- Pairing another device (`cardea ui pair`).
 - A change that asks for a code there (the desk's rules) or is confirmed part by part (`cardea setup apply`).
 - A change that needs a key of its own typed with it and is not an adapter key above: a rented server, remote backup and a meeting joiner added with `meetings.joiners.add`.
 - The setup helper alone can be removed on the finished setup page (PANT-3463). A same-origin browser session reaching every receptionist must confirm this separately. No API token or MCP tool can use this shortcut.

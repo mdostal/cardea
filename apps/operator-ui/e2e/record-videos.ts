@@ -186,9 +186,6 @@ async function recordBrowser(browser: Browser, cli: string[], out: string): Prom
     return await recordPage(browser, out, 'setup-browser', async (page) => {
       await page.goto(url);
       await page.waitForTimeout(800);
-      await page.getByLabel('Pairing code').pressSequentially(code, { delay: 60 });
-      await page.waitForTimeout(400);
-      await page.getByRole('button', { name: 'Sign in' }).click();
       await page.getByRole('link', { name: 'Step by step' }).click();
       await walkSetup(page, { pauseMs: 700, onStep: (title) => console.log(`videos: ${title}`) });
       const keyFile = process.env.CARDEA_VIDEO_KEY_FILE?.trim();
