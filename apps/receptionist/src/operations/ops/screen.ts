@@ -619,6 +619,6 @@ export const SCREEN_OPERATIONS = [
   screenNoteDeleteOperation,
   screenPointHideOperation,
   screenPointPinOperation,
-  screenLookupOperation,
   screenAskOperation,
+  screenLookupOperation,
 ] as const;

@@ -149,8 +149,8 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'screen.note.edit',
     'screen.note.delete',
     'screen.note.pin',
-    'screen.lookup',
     'screen.ask',
+    'screen.lookup',
   ]);
   for (const name of ['hidden', 'unknown', ...EXCLUSIONS.map((e) => encodeURIComponent(e.name))]) {
     const res = await post(name);
