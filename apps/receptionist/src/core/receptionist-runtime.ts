@@ -220,7 +220,7 @@ export interface ReceptionistRuntimeDeps {
      * taken from anything said in the conversation. A function is asked as each conversation starts, so a
      * line whose assistant the operator changed answers with the new one on its next call (PANT-3337).
      */
-    assistant?: string | (() => Promise<string | undefined>);
+    assistant?: string | (() => Promise<Parameters<typeof assistantForCall>[2]>);
     /**
      * How `assistant` was set when it was not named by the operator: a mixed role's pick at booking (PANT-3387).
      * The call record keeps it, so the comparison counts the meeting with the mix. Absent: `requested`.
@@ -426,7 +426,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         const characterOwner = paired === undefined ? slug : paired.assistant.character;
         const character = characterOwner === null ? null : readCharacter(home, characterOwner);
         // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
-        const unnamed = call === undefined && paired?.pairing.mix !== undefined && asked === undefined;
+        const unnamed = call === undefined && paired?.pairing.mix !== undefined && typeof asked !== 'string';
         const worn =
           paired === undefined || unnamed
             ? loaded

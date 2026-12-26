@@ -21,6 +21,7 @@ import { SetupFollowUp } from '../setup/SetupFollowUp';
 import { ApprovalRow } from './Approvals';
 import { CALLS_MARK, CallRow, type ListedCall, withWords } from './Calls';
 import { NextSteps } from './NextSteps';
+import { PhoneCard } from './PhoneNumbers';
 import { SETTINGS_PATH } from './Settings';
 import { WhatItDoes } from './WhatItDoes';
 
@@ -185,6 +186,7 @@ function HomeOf({ slug }: { slug: string }) {
     <>
       <StateStrip slug={slug} today={calls.recent?.today ?? null} />
       <Waiting slug={slug} />
+      <PhoneCard />
       <NextSteps slug={slug} />
       <SetupFollowUp slug={slug} />
       <WhatItDoes slug={slug} />

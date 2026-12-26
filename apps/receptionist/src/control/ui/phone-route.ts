@@ -6,7 +6,9 @@
 //   session was shown that number, with its price, in the last ten minutes, and the company still asks that price;
 // - a number another receptionist of the install answers is neither shown nor given;
 // - a restart waits while a call is live;
-// - a receptionist gets at most one number: one it has, or the account owns, is used and never bought again;
+// - a receptionist may have several numbers (PANT-3521): one it has, or the account owns, is used and never bought
+//   again, and each number is a purchase of its own;
+// - a number moves only between receptionists this session reaches, and never while its receptionist is on a call;
 // - an inside role answers the team only and gets no phone line (PANT-3339);
 // - a key goes to the secret store and is in no answer, log line or audit row.
 import { Secret } from '@cardea/conversation';
@@ -17,7 +19,10 @@ import { NUMBERS_SEARCH_CAP, type NumberOffer, NumbersError } from '../../contra
 import type { HomePath } from '../../home/resolve.js';
 import { runningService } from '../../home/run-file.js';
 import { slugField } from '../../operations/ops/fields.js';
+import { changeNumber } from '../../operations/ops/phone-lines.js';
+import { OperationError } from '../../operations/registry.js';
 import type { ChangeBy, OperationServices, PhoneLineServices } from '../../operations/types.js';
+import { byNumber, importLines, LINE_LABEL_MAX, lines } from '../../phone/lines.js';
 import { receptionistSettings } from '../../settings/service.js';
 import type { Slug } from '../../store/slug.js';
 import { checkFailureLines, checkGuide } from '../../wizard/guide.js';
@@ -82,6 +87,25 @@ const body = z.union([
   }),
   z.strictObject({ receptionist: slugField, use: e164 }),
   z.strictObject({ receptionist: slugField, buy: e164 }),
+  // Who answers one of its numbers from now on: naming another receptionist moves it there.
+  z.strictObject({
+    receptionist: slugField,
+    number: e164,
+    answer: z.strictObject({
+      receptionist: slugField,
+      assistant: slugField.optional(),
+      others: z.array(slugField).max(16).optional(),
+      label: z
+        .string()
+        .trim()
+        .max(LINE_LABEL_MAX)
+        .regex(/^\P{Cc}*$/u)
+        .optional(),
+    }),
+  }),
+  z.strictObject({ receptionist: slugField, number: e164, let_go: z.literal(true) }),
+  // Gives the phone company the address for this number again. Buys nothing.
+  z.strictObject({ receptionist: slugField, number: e164, connect: z.literal(true) }),
   z.strictObject({ receptionist: slugField, restart: z.literal(true) }),
 ]);
 
@@ -113,8 +137,6 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
   const shown = new Map<string, { at: number; country: string; owned: string[]; offers: NumberOffer[] }>();
   /** Receptionists whose phone line is being changed now: a second click buys nothing. */
   const busy = new Set<string>();
-  /** Numbers set up since this process started: calls reach them after a restart. */
-  const sinceStart = new Set<string>();
 
   async function lineOf(slug: Slug): Promise<Line> {
     const read = await receptionistSettings(home, slug);
@@ -182,16 +204,25 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     const speech = known !== undefined && (await needsSpeech(slug, line, known));
     const asked = await phone.asked(home, slug);
     const running = runningService(home);
-    const restart = line.number !== undefined && (sinceStart.has(slug) || running?.publicUrl === undefined);
+    const mine = (await lines(home)).filter((one) => one.target === slug);
+    const listed = line.number === undefined ? undefined : await byNumber(home, line.number);
+    // The number in its settings may answer for another receptionist by now, or for nobody.
+    const number =
+      mine.find((one) => one.number === line.number)?.number ??
+      mine[0]?.number ??
+      (listed === undefined ? line.number : undefined);
+    const waiting = mine.some((one) => one.bound === 0 && one.problem === null);
+    const restart = number !== undefined && (waiting || running?.publicUrl === undefined);
+    const problem = mine.find((one) => one.problem !== null)?.problem ?? asked?.reason ?? null;
     return {
       inside,
       company: known?.title ?? title ?? null,
       connected: connected && !speech,
-      number: line.number ?? null,
-      ready: line.number !== undefined && asked?.status !== 'pending' && !restart,
+      number: number ?? null,
+      ready: number !== undefined && problem === null && asked?.status !== 'pending' && !restart,
       restart_needed: restart,
       can_restart: restart && (await phone.canRestart()),
-      problem: line.number === undefined ? null : (asked?.reason ?? null),
+      problem: number === undefined ? null : problem,
       companies: await Promise.all(
         COMPANIES.filter((one) => registry?.get(one.numbers) && registry.get(one.channel)).map(async (one) => ({
           id: one.id,
@@ -333,8 +364,10 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       publicAddress,
       ...(before?.existing === undefined ? {} : { existing: before.existing }),
     });
+    // Written down even when it could not be connected yet: it is this receptionist's, and is not bought again.
+    await importLines(home);
     if (outcome.state !== 'ready') throw new PhoneRefusal(outcome.reason ?? 'The number was not set up. Try again.');
-    if (publicAddress.provider !== 'own_url') sinceStart.add(slug);
+    await phone.point(home, number);
   }
 
   app.post(PHONE_ROUTE, { bodyLimit: 16 * 1024 }, async (request, reply) => {
@@ -361,6 +394,27 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
         }
         return { restarting: await phone.restart() };
       }
+      if ('number' in ask) {
+        const reaches = (one: string) => caller.receptionists.includes(one);
+        if ('connect' in ask) {
+          const line = await byNumber(home, ask.number);
+          if (!line?.target || !reaches(line.target) || !reaches(line.account)) return apiError(reply, 'forbidden');
+          return { number: ask.number, connected: await phone.point(home, ask.number) };
+        }
+        const next = 'answer' in ask ? ask.answer : undefined;
+        await changeNumber(
+          { home, services },
+          ask.number,
+          reaches,
+          next && {
+            target: next.receptionist,
+            ...(next.assistant === undefined ? {} : { assistant: next.assistant }),
+            ...(next.others === undefined ? {} : { allowed: next.others }),
+            ...(next.label === undefined ? {} : { label: next.label }),
+          },
+        );
+        return { number: ask.number, receptionist: next?.receptionist ?? null };
+      }
       if ((await roleAudienceOf(home, slug)) === 'inside') {
         throw new PhoneRefusal('This assistant works for your team only, so it gets no phone number.');
       }
@@ -381,6 +435,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
           limit: NUMBERS_SEARCH_CAP,
         });
         const taken = await takenByOthers(slug);
+        for (const line of await lines(home)) taken.add(line.number);
         const owned = found.owned.filter((one) => !taken.has(one));
         const offers = found.offers.filter((one) => !taken.has(one.e164));
         shown.set(key, { at: now(), country: where, owned, offers });
@@ -396,20 +451,37 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
           prices_on_request: found.pricesOnRequest,
         };
       }
-      if (!('buy' in ask) && !('use' in ask)) return apiError(reply, 'invalid_input');
+      if (!('buy' in ask || 'use' in ask)) return apiError(reply, 'invalid_input');
       const buying = 'buy' in ask;
       const number = buying ? ask.buy : ask.use;
+      await importLines(home);
+      const known = await byNumber(home, number);
+      if (!buying && known?.target === slug) {
+        // Its own number again: only what was left undone is finished.
+        const unfinished = (await phone.asked(home, slug))?.status === 'pending';
+        if (unfinished && (await lineOf(slug)).number === number) {
+          await finish(phone, slug, number, 'use_existing', DEFAULT_COUNTRY, by);
+        } else await phone.point(home, number);
+        return { ...(await view(phone, slug)), number };
+      }
       const seen = chosen(shown.get(key), number, buying);
       if ((await takenByOthers(slug)).has(number)) {
         throw new PhoneRefusal('Another assistant answers that number. Nothing was bought.');
       }
-      if (buying && (await lineOf(slug)).number === undefined) await samePriceNow(phone, slug, number, seen);
+      // Not its first number, or one that was let go before: written beside the first.
+      if (known !== undefined || (await lineOf(slug)).number !== undefined) {
+        if (buying) await samePriceNow(phone, slug, number, seen);
+        shown.delete(key);
+        await phone.additional(home, slug, number, buying ? seen.offers.find((one) => one.e164 === number) : undefined);
+        return { ...(await view(phone, slug)), number };
+      }
+      if (buying) await samePriceNow(phone, slug, number, seen);
       await finish(phone, slug, number, buying ? 'search_and_buy' : 'use_existing', seen.country, by);
       shown.delete(key);
       return await view(phone, slug);
     } catch (error) {
       // Only words Cardea wrote: a carrier's own text never gets here (contracts/numbers.ts).
-      if (error instanceof PhoneRefusal || error instanceof NumbersError) {
+      if (error instanceof OperationError || error instanceof PhoneRefusal || error instanceof NumbersError) {
         return apiError(reply, 'invalid_input', error.message);
       }
       throw error;

@@ -29,7 +29,7 @@ export function priceOf(offer: PhoneOffer): string {
 }
 
 /** Runs one request at a time and keeps what went wrong. */
-function useStep() {
+export function useStep() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const run = async (step: () => Promise<void>) => {
@@ -47,7 +47,7 @@ function useStep() {
   return { busy, problem, run };
 }
 
-function Company({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+export function Company({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const [id, setId] = useState(line.companies.find((one) => one.title === line.company)?.id ?? line.companies[0]?.id);
   const { busy, problem, run } = useStep();
@@ -86,14 +86,15 @@ function Company({ slug, line, onLine }: { slug: string; line: State; onLine(lin
         </form>
       ) : null}
       <p className="small muted">
-        Another phone company? Choose it under <Link href={reconfigurePath('numbers')}>Phone numbers</Link>, then under{' '}
-        <Link href={reconfigurePath('channel')}>Calls</Link>, and come back.
+        Another phone company? In Settings, choose{' '}
+        <Link href={reconfigurePath('numbers')}>where the number comes from</Link> and{' '}
+        <Link href={reconfigurePath('channel')}>how calls arrive</Link>, then come back.
       </p>
     </section>
   );
 }
 
-function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+export function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const [found, setFound] = useState<PhoneNumbers | null>(null);
   const [buying, setBuying] = useState<PhoneOffer | null>(null);
@@ -211,7 +212,8 @@ function Numbers({ slug, line, onLine }: { slug: string; line: State; onLine(lin
   );
 }
 
-function Restart({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
+/** The one restart after which calls reach a new number. */
+export function Restart({ slug, line, onLine }: { slug: string; line: State; onLine(line: State): void }) {
   const { person } = useServices();
   const { busy, problem, run } = useStep();
   const live = useRef(true);
@@ -242,7 +244,7 @@ function Restart({ slug, line, onLine }: { slug: string; line: State; onLine(lin
     });
   return (
     <section className="card" aria-labelledby="phone-restart">
-      <h2 id="phone-restart">3. Switch the line on</h2>
+      <h2 id="phone-restart">Switch the line on</h2>
       <p>
         <strong>{line.number}</strong> is yours. Cardea has to restart once before calls can reach it. That takes a few
         seconds and ends any talk going on now.
@@ -306,7 +308,8 @@ export function PhoneLine({ slug }: { slug: string }) {
           <StatusLine tone="ok" still>{`${line.number} is connected.`}</StatusLine>
           <p>
             Call it to try it out. If it does not answer people yet, switch answering on under{' '}
-            <Link href={SETTINGS_PATH}>Settings</Link>.
+            <Link href={SETTINGS_PATH}>Settings</Link>. Who answers it, and more numbers, are under{' '}
+            <Link href="/numbers">Phone numbers</Link>.
           </p>
         </section>
       );

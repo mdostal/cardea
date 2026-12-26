@@ -46,7 +46,7 @@ export class AssistantsError extends Error {
   }
 }
 
-async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
+export async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   try {
     await migrate(store, REGISTRY_MIGRATIONS);
@@ -510,11 +510,29 @@ async function pickFromMix(
 export async function assistantForCall(
   home: HomePath,
   role: string,
-  requested?: string,
+  requested?: string | { defaultAssistant: string; allowed: string[] },
   mix?: MixPick,
 ): Promise<CallAssistant | undefined> {
   const found = await readRole(home, role);
   if (found === undefined) return undefined;
+  // A line can narrow a mixed role but cannot confer permission to speak for it.
+  if (typeof requested === 'object') {
+    const own = found.pairing;
+    const allowed = requested.allowed.filter((a) => allowedAssistants(own).includes(a));
+    const fallback = allowed.includes(requested.defaultAssistant) ? requested.defaultAssistant : allowed[0];
+    // None of the line's assistants is allowed any more: the role answers as it does without the line.
+    if (fallback !== undefined) {
+      const weights = Object.fromEntries(Object.entries(own.mix?.weights ?? {}).filter(([a]) => allowed.includes(a)));
+      const { mix: _wide, ...rest } = own;
+      found.pairing = {
+        ...rest,
+        defaultAssistant: fallback,
+        allowed,
+        ...(own.mix && Object.keys(weights).length > 1 ? { mix: { ...own.mix, weights } } : {}),
+      };
+    }
+    requested = undefined;
+  }
   // Without a call to pick for (the carrier's first line, the speech voice, a meeting), a mixed role gives its
   // default: the same every time, never a second draw that could differ from the call's own pick.
   const { mix: _mix, ...unmixed } = found.pairing;

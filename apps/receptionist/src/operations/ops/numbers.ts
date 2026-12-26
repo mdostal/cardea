@@ -29,7 +29,7 @@ const countryField = z
   .regex(/^[A-Za-z]{2}$/, 'country must be a two-letter country code, for example US')
   .transform((value) => value.toUpperCase());
 
-const numberField = z.string().transform((value, ctx): string => {
+export const numberField = z.string().transform((value, ctx): string => {
   const e164 = normalisedNumber(value);
   if (e164 === undefined) {
     ctx.addIssue({ code: 'custom', message: 'must be a phone number in international form, for example +1…' });

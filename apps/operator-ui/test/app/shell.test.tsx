@@ -6,8 +6,18 @@ import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
-/** The menu: eight entries (PANT-3419). */
-const LABELS = ['Home', 'Talk', 'Conversations', 'Calendar', 'Contacts', 'Knowledge', 'Assistants', 'Settings'];
+/** The menu: nine entries (PANT-3419, PANT-3520, PANT-3521). */
+const LABELS = [
+  'Home',
+  'Talk',
+  'Conversations',
+  'Calendar',
+  'Contacts',
+  'Knowledge',
+  'Assistants',
+  'Phone numbers',
+  'Settings',
+];
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))

@@ -2,6 +2,49 @@
 
 The setup wizard offers Plivo (the default for new lines) and Twilio. Both use the same screening rules and configured forwarding targets.
 
+## Phone numbers
+
+**Phone numbers** in the main menu (under **More** on a phone) lists every number of the install: its label, the receptionist it reaches, the assistant who answers, the phone company, whether calls arrive and when somebody last called. Home shows a card for it while there is no number.
+
+**Get a number** takes three steps:
+
+1. **The phone company.** One that is connected already is offered again, and its keys are not asked for again. They stay on the server, inside this install. The first time, you type the keys.
+2. **The number.** Take one the account already has, or look for one by country and area code. You see the monthly price before you press **Buy**. If the connection drops while buying, look at the account's own numbers before you try again.
+3. **Who answers it.** Choose the receptionist, the assistant who answers, and a label for your own list. Where the receptionist mixes assistants, choose which of them take turns on this number; their weights stay as they are.
+
+One receptionist can have several numbers, and one number reaches exactly one receptionist. A receptionist for your team only is not offered, because anybody can call a phone number.
+
+On each number:
+
+- **Change who answers** changes the assistant or the label, or moves the number to another receptionist. After a move the new receptionist answers every call from then on. A move or a release is refused while the receptionist is on a call, so nobody is cut off; the terminal command runs outside the service and cannot see live calls.
+- **Call it now** says what to expect. It is there while calls arrive.
+- **Try again** is there when the phone company could not be told where to send the calls. It buys nothing.
+- **Let it go** stops Cardea answering. **The phone company keeps charging until you cancel the number there.** You can take the number back here while you still have it there.
+
+Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
+
+### What belongs to whom
+
+A number stays on the phone company account it was bought with, and that account belongs to the receptionist it was connected for. A move changes who answers, not the account. So:
+
+- One receptionist has one phone company account. To use a second company, connect it for another receptionist and move the number.
+- A receptionist whose account holds numbers that others answer cannot be removed until those numbers are let go.
+- Calls the receptionist makes itself, such as [dialling into a meeting](meetings.md#joining-by-phone), use its own account. A receptionist that only has numbers moved to it cannot make them.
+- Numbers on a SIP trunk are listed and assigned here, but bought and pointed at the trunk in the company's portal.
+
+Each number has a public address of its own (`/hooks/<route-id>/voice`), and the company's signature is checked with the keys of the account. Bandwidth and Sinch ring one address for all numbers of an account, so there Cardea finds the receptionist by the called number, after the check with that same account's keys. An install from before this page keeps its number and its address.
+
+### At the terminal, over the API and MCP
+
+```sh
+cardea numbers list
+cardea numbers assign +14155550100 studio --assistant ada --other bo --label Sales
+cardea numbers release +14155550100
+cardea numbers buy studio +14155550101
+```
+
+`numbers.list`, `numbers.assign` and `numbers.release` are on the operator API and MCP too. There, `assign` and `release` only create a pending approval that a person decides. Buying is not on the API or MCP: it is a signed-in person's press in the browser, or a confirmed command at a terminal. A session or token limited to some receptionists sees and changes only the numbers whose account and receptionists it reaches.
+
 ## Plivo setup and acceptance
 
 1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
@@ -11,7 +54,7 @@ The setup wizard offers Plivo (the default for new lines) and Twilio. Both use t
 
 To have Gemini Live hear and answer on a Plivo line instead of the speech service, run `cardea settings wizard <slug> voice_runtime` at a terminal and choose `voice_runtime.gemini_live` (over the API or MCP the change waits for an approval). Google then hears the callers' voices. The receptionist's fixed lines are still spoken word for word by its speech voice. See "Voice runtime: Gemini Live" in `docs/adapters.md`.
 
-For dedicated lines, repeat setup for each receptionist with its own number. For a shared line, only the owner binds the number. Set up each destination with Plivo, choose `skip` for the number, and set `acceptFrom` to the owner slug. On the owner, known caller mappings take priority over the one-digit menu. Menu prompts speak the configured slugs, so use public names. A timeout or unknown digit reaches the owner. A missing or nonconsenting destination returns busy. Caller ID only selects a route and grants no additional trust.
+For dedicated lines, give each receptionist its own number under **Phone numbers**, or repeat setup for each. For a shared line, only the owner binds the number. Set up each destination with Plivo, choose `skip` for the number, and set `acceptFrom` to the owner slug. On the owner, known caller mappings take priority over the one-digit menu. Menu prompts speak the configured slugs, so use public names. A timeout or unknown digit reaches the owner. A missing or nonconsenting destination returns busy. Caller ID only selects a route and grants no additional trust.
 
 ### Who hears a Plivo call
 
@@ -52,7 +95,7 @@ Choose phone and then Bandwidth; the wizard pairs `numbers.bandwidth` with `chan
 
 1. The account step asks for the Bandwidth account ID, an API client ID and secret (OAuth2 client credentials with the Numbers and Voice roles), and the sub-account and location numbers are ordered into. It searches US numbers by area code, orders them into that location and binds them. You type the number back to confirm an order.
 2. Bandwidth does not publish its US number prices; they are quoted on request. The wizard says so and shows no price next to a number. Bidirectional streaming is $0.004 a minute.
-3. Binding creates or reuses one Voice-V2 application named Cardea and points the location at it, so every number in that location rings the same receptionist.
+3. Binding creates or reuses one Voice-V2 application named Cardea and points the location at it, so every number in that location rings one address. Cardea then finds the receptionist by the called number (see [Phone numbers](#phone-numbers)).
 4. The calls step asks for a Deepgram key. Bandwidth signs nothing, so Cardea sets HTTP Basic credentials on the application and on every verb it returns, and refuses any callback without them. The password is derived from the client secret, which the calls step copies from the account step. The media stream connects with a one-use call ticket as its password.
 
 The call is screened, forwarded and whispered just like a Plivo call. Audio is PCMU at 8 kHz. Bandwidth's stream has no playback marks, so Cardea times the audio it sends to know when a line has finished.

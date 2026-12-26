@@ -20,6 +20,7 @@ import { localSecretsPath } from '../adapters/secrets-local.js';
 import { deleteForReceptionist } from '../contacts-outbox/store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationVia } from '../operations/types.js';
+import { lines } from '../phone/lines.js';
 import { readSettings } from '../settings/service.js';
 import { INSTALL_DIR, INSTALL_MEMORY_DB, openInstallMemoryStore } from '../store/install-memory-store.js';
 import { openReceptionistStore, RECEPTIONIST_APPLICATION_ID, RECEPTIONIST_DB } from '../store/receptionist-store.js';
@@ -294,6 +295,16 @@ export async function removeReceptionist(
 
     const dirCheck = containedReceptionistDir(home, slug, { mustExist: false });
     if (!dirCheck.ok) return { ok: false, reason: dirCheck.reason };
+
+    // Its phone company account may hold numbers that others answer; they would go silent with its keys (PANT-3521).
+    const moved = (await lines(home)).filter((line) => line.account === slug && line.target !== slug);
+    if (moved.length > 0 && row.state !== 'removing') {
+      const named = moved.map((line) => `${line.number} (${line.target})`).join(', ');
+      return {
+        ok: false,
+        reason: `${slug} holds the phone company account of ${named}. Let those numbers go first with cardea numbers release.`,
+      };
+    }
 
     // Read counts and classify secrets before deleting anything.
     let { counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir);

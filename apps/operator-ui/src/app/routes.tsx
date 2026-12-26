@@ -19,6 +19,7 @@ import { LinkedIn } from '../screens/LinkedIn';
 import { LivePanel } from '../screens/LivePanel';
 import { Meetings } from '../screens/Meetings';
 import { Messages } from '../screens/Messages';
+import { PhoneNumbersScreen } from '../screens/PhoneNumbers';
 import { Roles } from '../screens/Roles';
 import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
@@ -115,6 +116,11 @@ export const sections: readonly Section[] = [
       { path: '/assistants', label: 'Compare assistants', screen: <AssistantsCompare /> },
       { path: '/interviews', label: 'Interviews', screen: <Interviews /> },
     ],
+  },
+  {
+    path: '/numbers',
+    label: 'Phone numbers',
+    screens: [{ path: '/numbers', label: 'Phone numbers', screen: <PhoneNumbersScreen /> }],
   },
   {
     path: '/settings',
