@@ -416,3 +416,6 @@ tickets:
   PANT-3514:
     kind: chore
     why: "A browser sign-in code lasts thirty minutes instead of five, the refusal names the possible reasons, and the name box says what it is for; the operator met all three on the first real sign-in."
+  PANT-3539:
+    kind: plan
+    why: "Planned the library of calls and meetings (notes, one-pagers, recordings) with files destinations per kind of file, a copy ledger, and deleting that reaches every copy, in cardea-s25-library, and proposed D130."
