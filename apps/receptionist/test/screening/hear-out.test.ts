@@ -144,4 +144,24 @@ describe('hear out (PANT-3540)', () => {
     expect(declined).toContain('decline politely and invent no offer');
     expect(declined).not.toContain('would-be partner');
   });
+
+  it('hears out in a meeting it screens or hosts, never as a guest, and never declines there', () => {
+    const answering = { sellers: true, hearOut: true };
+    for (const place of ['meeting', 'meeting_host'] as const) {
+      expect(fixedRulesText(true, 'v', answering, place)).toContain('Hear a seller or a would-be partner out once.');
+    }
+    expect(fixedRulesText(true, 'v', answering, 'meeting_stance')).not.toContain('would-be partner');
+    const declining = fixedRulesText(true, 'v', { sellers: true }, 'meeting');
+    expect(declining).not.toContain('decline politely and invent no offer');
+    expect(declining).not.toContain('would-be partner');
+  });
+
+  it('passes turns through untouched while the limits are not active', async () => {
+    const { model, requests } = scripted([{ facts: {}, action: { type: 'forward', targetId: 'ops' }, say: 'Sure.' }]);
+    const state = newSellerTurnState();
+    const answer = (await sellerTurn(model, config(), state, () => false).generate(turn(1))).value;
+    expect(Object.keys((requests[0]?.schema as z.ZodObject | undefined)?.shape ?? {})).not.toContain('brings');
+    expect(answer).toEqual({ facts: {}, action: { type: 'forward', targetId: 'ops' }, say: 'Sure.' });
+    expect(state).toMatchObject({ pitch: false, kept: 0 });
+  });
 });
