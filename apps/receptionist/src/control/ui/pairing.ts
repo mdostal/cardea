@@ -1,7 +1,7 @@
 // The one-time pairing code (ui-auth-session, UI.28, UI.29). `cardea ui pair` creates it at a
 // terminal; the browser posts it once to `POST /api/v1/ui/session` and gets a `ui` token back.
 // Trust rules: eight characters from an alphabet with no look-alikes, drawn with `node:crypto`; only
-// the SHA-256 digest is stored, in `<home>/ui-pairing.json` (mode 0600); it lasts five minutes and is
+// the SHA-256 digest is stored, in `<home>/ui-pairing.json` (mode 0600); it lasts thirty minutes and is
 // used once; a new `ui pair` replaces an unused code; five wrong attempts in a minute lock pairing for
 // the rest of that minute and leave an audit row.
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
@@ -15,7 +15,7 @@ export const PAIRING_FILE = 'ui-pairing.json';
 /** No 0/O, 1/I/L, so a code read off a terminal is typed right the first time. */
 export const PAIRING_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const PAIRING_LENGTH = 8;
-export const PAIRING_TTL_MS = 5 * 60 * 1000;
+export const PAIRING_TTL_MS = 30 * 60 * 1000;
 
 export const MAX_WRONG_ATTEMPTS = 5;
 export const ATTEMPT_WINDOW_MS = 60 * 1000;
@@ -100,7 +100,7 @@ export function redeemPairing(home: HomePath, code: string, now: Date = new Date
  * Counts wrong codes for the session route. Five in a minute lock pairing until that minute has
  * passed since the first of them; while locked even the right code is refused. `onLock` runs once
  * per lock (the audit row). Held in the service's memory: a restart clears it, and so does the code
- * expiring within five minutes.
+ * expiring within thirty minutes.
  */
 export function createAttemptLimiter(opts: { onLock(): Promise<void> | void; clock?: () => number }) {
   const clock = opts.clock ?? Date.now;

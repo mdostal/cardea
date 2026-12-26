@@ -9,8 +9,9 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
-import type { Lesson } from '../../src/share/lesson.js';
+import { LESSON_FORMAT, type Lesson, lessonFileText } from '../../src/share/lesson.js';
 import type { RestateResult } from '../../src/share/restate.js';
+import { addShare, approveShare, withShareStore } from '../../src/share/store.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
@@ -22,6 +23,8 @@ export interface FakeLessons {
   refused: number;
   /** The `skip` set of every call, in order. */
   skips: string[][];
+  /** Runs while the fake restater works, before it answers. */
+  meanwhile?: () => Promise<unknown>;
 }
 
 /** The person at a terminal who types yes; `seen` keeps what they were shown. */
@@ -39,10 +42,31 @@ export function personAtTerminal() {
   };
 }
 
+/** Stores a share of `lessons` from `studio` as the CLI would, approved when asked; returns its hash. */
+export async function seedShare(home: string, id: string, lessons: readonly Lesson[], approve = false) {
+  return withShareStore(home as never, async (store) => {
+    const by = { at: 1, via: 'cli' };
+    const hash = await addShare(
+      store,
+      {
+        id,
+        receptionist: 'studio',
+        body: lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons: [...lessons] }),
+        kinds: [...new Set(lessons.map((l) => l.kind))],
+        sources: [`src-${id}`],
+      },
+      by,
+    );
+    if (approve) expect(await approveShare(store, id, hash, by)).toBe(true);
+    return hash;
+  });
+}
+
 export async function shareHome() {
   const fake: FakeLessons = { lessons: [], refused: 0, skips: [] };
   const shareLessons = async (_home: string, _slug: string, skip: ReadonlySet<string>): Promise<RestateResult> => {
     fake.skips.push([...skip].sort());
+    await fake.meanwhile?.();
     return {
       lessons: fake.lessons.filter((l) => !skip.has(l.from)),
       refused: Array.from({ length: fake.refused }, (_, i) => ({
@@ -121,6 +145,7 @@ export async function shareHome() {
     expect(res.err, 'share list').toBe('');
     return res.json as {
       on: boolean;
+      repository: string | null;
       notice: string;
       help: string[];
       shares: { id: string; state: string; kinds: string[]; hash: string | null; file: string | null }[];

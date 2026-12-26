@@ -139,6 +139,10 @@ export interface Refusal {
   rule: string;
 }
 
+/** A refusal in words: the lesson, the layer, the field and the rule, never the text. */
+export const refusalLine = (r: Refusal) =>
+  `${r.lesson === undefined ? '' : `lesson ${r.lesson + 1}: `}${r.layer} check, field ${r.field}, rule ${r.rule}`;
+
 export type LessonResult = { ok: true; lesson: Lesson } | { ok: false; refused: Refusal[] };
 export type LessonFileResult = { ok: true; file: LessonFile } | { ok: false; refused: Refusal[] };
 

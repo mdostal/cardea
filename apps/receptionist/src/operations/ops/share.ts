@@ -30,7 +30,7 @@ import {
   lessonFileText,
   newShareId,
   parseLessonFileText,
-  type Refusal,
+  refusalLine,
 } from '../../share/lesson.js';
 import { checkShareFile, type ShareCheckContext } from '../../share/lesson-check.js';
 import { prepareLessons } from '../../share/prepare.js';
@@ -44,6 +44,7 @@ import {
   listShares,
   readShare,
   readShareOn,
+  readShareRepository,
   replaceShare,
   SHARE_STATES,
   type Share,
@@ -52,10 +53,12 @@ import {
   withShareStore,
 } from '../../share/store.js';
 import type { Slug } from '../../store/slug.js';
+import type { Store } from '../../store/sqlite.js';
 import { ForbiddenOperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
+import { shareIdField as idField } from './share-export.js';
 
 export const SHARE_APPROVE = 'share.approve';
 
@@ -73,9 +76,7 @@ export const SHARE_HELP: readonly string[] = Object.freeze([
   'Switching this off deletes every share not approved, and Cardea prepares no new ones.',
 ]);
 
-const SHARE_ID = /^[0-9a-f]{16}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
-const idField = z.string().regex(SHARE_ID, 'A share id is 16 characters, 0-9 and a-f, as cardea share list shows it.');
 const hashField = z.string().regex(SHA256, 'A hash is 64 characters, 0-9 and a-f, as cardea share list shows it.');
 
 function requireInstallAuthority(ctx: OperationContext, operation: string): void {
@@ -109,10 +110,6 @@ const shareOf = (share: Share): z.infer<typeof shareOutput> => ({
   file: share.body,
 });
 
-/** A refusal in words: the lesson, the layer, the field and the rule, never the text. */
-const refusalLine = (r: Refusal) =>
-  `${r.lesson === undefined ? '' : `lesson ${r.lesson + 1}: `}${r.layer} check, field ${r.field}, rule ${r.rule}`;
-
 const kindsOf = (lessons: readonly Lesson[]): LessonKind[] => [...new Set(lessons.map((l) => l.kind))];
 
 async function checkContext(ctx: OperationContext): Promise<ShareCheckContext> {
@@ -124,6 +121,8 @@ async function checkContext(ctx: OperationContext): Promise<ShareCheckContext> {
 const listInput = z.strictObject({});
 const listOutput = z.strictObject({
   on: z.boolean(),
+  /** The public repository a link is made for, as owner/name; null until a person sets it (s23-export). */
+  repository: z.string().nullable(),
   /** The line shown above every share. */
   notice: z.string(),
   /** What leaves and what never does, said before switching on. */
@@ -146,13 +145,15 @@ export const shareListOperation: Operation<typeof listInput, typeof listOutput> 
   outputByteCap: 1_048_576,
   async handler(ctx) {
     requireInstallAuthority(ctx, 'share.list');
-    const { on, shares } = await withShareStore(ctx.home, async (store) => ({
+    const { on, repository, shares } = await withShareStore(ctx.home, async (store) => ({
       on: await readShareOn(store),
+      repository: await readShareRepository(store),
       shares: await listShares(store),
     }));
     const waiting = shares.some((s) => s.state === 'waiting');
     return {
       on,
+      repository,
       notice: SHARE_NOTICE,
       help: [...SHARE_HELP],
       shares: shares.map(shareOf),
@@ -232,6 +233,11 @@ const prepareOutput = z.strictObject({
   next: z.string(),
 });
 
+async function requireOn(store: Store): Promise<void> {
+  if (!(await readShareOn(store)))
+    throw new RefusedOperationError('Improve for others is off; nothing was prepared. Run cardea share set on first.');
+}
+
 /** The receptionist's lessons: a test's own service, else its judge model. */
 async function lessonsOf(ctx: OperationContext, slug: Slug, skip: ReadonlySet<string>): Promise<RestateResult> {
   if (ctx.services.shareLessons !== undefined) return ctx.services.shareLessons(ctx.home, slug, skip);
@@ -261,10 +267,7 @@ export const sharePrepareOperation: Operation<typeof prepareInput, typeof prepar
   async handler(ctx, { slug }) {
     requireInstallAuthority(ctx, 'share.prepare');
     const skip = await withShareStore(ctx.home, async (store) => {
-      if (!(await readShareOn(store)))
-        throw new RefusedOperationError(
-          'Improve for others is off; nothing was prepared. Run cardea share set on first.',
-        );
+      await requireOn(store);
       return usedSources(store);
     });
     const restated = await lessonsOf(ctx, slug, skip);
@@ -286,22 +289,27 @@ export const sharePrepareOperation: Operation<typeof prepareInput, typeof prepar
         else refused += 1;
       }
     }
-    const prepared = await withShareStore(ctx.home, async (store) => {
-      const out: z.infer<typeof prepareOutput>['prepared'] = [];
-      for (const file of files) {
-        const id = newShareId();
-        const lessons = file.lessons.map((l) => l.lesson);
-        const body = lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons });
-        const kinds = kindsOf(lessons);
-        const hash = await addShare(
-          store,
-          { id, receptionist: slug, body, kinds, sources: [...new Set(file.lessons.map((l) => l.from))] },
-          { at: at(), via: surfaceOf(ctx) },
-        );
-        out.push({ id, kinds, hash });
-      }
-      return out;
-    });
+    // Switching off while the model worded the lessons deletes what waits, so nothing may be stored after it. The check
+    // and the writes are one transaction: another process switches off wholly before or wholly after them.
+    const prepared = await withShareStore(ctx.home, (store) =>
+      store.transaction(async (tx) => {
+        await requireOn(tx);
+        const out: z.infer<typeof prepareOutput>['prepared'] = [];
+        for (const file of files) {
+          const id = newShareId();
+          const lessons = file.lessons.map((l) => l.lesson);
+          const body = lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons });
+          const kinds = kindsOf(lessons);
+          const hash = await addShare(
+            tx,
+            { id, receptionist: slug, body, kinds, sources: [...new Set(file.lessons.map((l) => l.from))] },
+            { at: at(), via: surfaceOf(ctx) },
+          );
+          out.push({ id, kinds, hash });
+        }
+        return out;
+      }),
+    );
     return {
       prepared,
       refused,

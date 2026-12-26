@@ -47,8 +47,8 @@ export function SignIn({ onSignedIn, fetch: doFetch }: SignInProps) {
         <h1 id="screen-title">Sign in</h1>
         <p className="muted">
           At the terminal of this Cardea, run <code>cardea ui pair</code> and type the code it prints. A code works
-          once, for five minutes. On a new install, <code>cardea setup browser</code> starts Cardea and prints the first
-          code.
+          once, for thirty minutes. On a new install, <code>cardea setup browser</code> starts Cardea and prints the
+          first code.
         </p>
         <form onSubmit={submit} noValidate>
           <label className="lbl" htmlFor="pairing-code">
@@ -67,7 +67,7 @@ export function SignIn({ onSignedIn, fetch: doFetch }: SignInProps) {
             onChange={(event) => setCode(event.target.value)}
           />
           <label className="lbl" htmlFor="device-label">
-            Name this device (optional)
+            A name for this browser (optional)
           </label>
           <input
             id="device-label"
@@ -75,10 +75,14 @@ export function SignIn({ onSignedIn, fetch: doFetch }: SignInProps) {
             name="device"
             autoComplete="off"
             maxLength={64}
-            placeholder="Phone"
+            placeholder="For example: work laptop"
+            aria-describedby="device-hint"
             value={device}
             onChange={(event) => setDevice(event.target.value)}
           />
+          <small id="device-hint" className="muted">
+            Only so you can tell your browsers apart under Devices later. You can leave it empty.
+          </small>
           <label className="opt">
             <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
             <span>
