@@ -2,7 +2,7 @@
 // server-rehearsal (PANT-2886): from an empty Debian server to an answered call, and everything after it, in
 // rootless Podman containers on this machine. Opt-in: scripts/verify does not run it.
 //
-//   node scripts/server-rehearsal.mjs --storage <folder> [--debian 13] [--keep]
+//   node scripts/server-rehearsal.mjs --storage <folder> [--debian 13] [--memory 4g] [--keep]
 //
 // It rents nothing and reaches no phone company. Three containers with systemd play the server, a computer at home
 // and the outside world (a phone company with a certificate authority of its own, a DNS server, a caller; see
@@ -21,9 +21,11 @@ const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const debian = option('--debian') ?? '13';
 if (!option('--storage') || !['12', '13'].includes(debian)) {
-  process.stderr.write('usage: server-rehearsal.mjs --storage <folder> [--debian 12|13] [--keep]\n');
+  process.stderr.write('usage: server-rehearsal.mjs --storage <folder> [--debian 12|13] [--memory 4g] [--keep]\n');
   process.exit(2);
 }
+// The size the guide names, with no swap.
+const memory = option('--memory') ?? '4g';
 const storage = resolve(option('--storage'));
 const work = join(storage, 'rehearsal');
 const NET = '10.89.78';
@@ -94,21 +96,28 @@ function atTerminal(box, command) {
     .map((one) => `'${one.replaceAll("'", `'\\''`)}'`)
     .join(' ');
   return new Promise((done, fail) => {
-    const child = spawn('script', ['-qfec', inner, '/dev/null'], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const child = spawn('script', ['-qfec', `stty cols 200 rows 50; ${inner}`, '/dev/null'], {
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
     let out = '';
-    let answered = 0;
+    let from = 0;
+    let typed = false;
     child.stdout.on('data', (chunk) => {
       out += chunk;
-      const rest = out.slice(answered);
-      const typed =
-        /Type "?([A-Za-z0-9-]+)"? to [^\n]*$/.exec(rest)?.[1] ??
-        (/(\[y\/N\]|\(y\/N\)|yes\/no)[^\n]*$/i.test(rest) ? 'yes' : undefined);
-      if (typed !== undefined) {
-        answered = out.length;
-        child.stdin.write(`${typed}\r`);
+      if (typed) {
+        // The question is drawn once more, closed, when the answer is taken.
+        const taken = out.indexOf('◇', from);
+        if (taken < 0) return;
+        from = taken;
+        typed = false;
       }
+      const question = /◆[^◆]*Type yes to\s+confirm\.[^└]*└/.exec(out.slice(from));
+      if (question === null) return;
+      from += question.index + question[0].length;
+      typed = true;
+      child.stdin.write('yes\r');
     });
-    const timer = setTimeout(() => child.kill(), 25 * 60_000);
+    const timer = setTimeout(() => child.kill(), 15 * 60_000);
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) done(out);
@@ -247,6 +256,7 @@ function boxes() {
       '--systemd=always',
       '--cap-add',
       'NET_ADMIN',
+      ...(box === SERVER ? ['--memory', memory, '--memory-swap', memory, '--cpus', '2'] : []),
       '--network',
       `${NETWORK}:ip=${box.ip}`,
       ...(box === WORLD
@@ -276,6 +286,8 @@ Restart=always
 EOF
 systemctl daemon-reload && systemctl start lab`,
   );
+  // Host keys of its own, as a rented server makes them at its first start.
+  sh(SERVER, 'ssh-keygen -A >/dev/null; systemctl reset-failed ssh; systemctl restart ssh');
   // The world asks its own name server.
   sh(WORLD, 'sleep 1; cp /etc/resolv.conf /root/upstream; systemctl is-active lab');
 }
@@ -362,9 +374,14 @@ async function answered(when) {
   expect(heard.unsigned === 403, 'an unsigned call was not refused', heard);
   proven(`a call is answered ${when}`, `"${heard.said}" at https://${ADDRESS}`);
 }
-function silent(when) {
+async function silent(when) {
+  // Settled first: a service that is only just starting answers nothing either.
+  await until('the service', () =>
+    sh(SERVER, 'curl -fsS --max-time 5 http://127.0.0.1:8752/health >/dev/null; echo up').includes('up'),
+  );
   const call = world(WORLD, 'call', NUMBER);
-  expect(call.status === 404, `the server still answers ${when}`, call);
+  // 502: nobody is left for the web server to ask.
+  expect([404, 502].includes(call.status), `the server still answers ${when}`, call);
   proven(`the server answers no call ${when}`, `HTTP ${call.status}`);
 }
 
@@ -499,7 +516,8 @@ async function rehearse() {
   proven('both listeners are on loopback', operator.join(', '));
 
   say('restarting the server');
-  podman(['restart', '-t', '20', SERVER.name]);
+  podman(['stop', '-t', '180', SERVER.name]);
+  podman(['start', SERVER.name]);
   await answered('after a restart of the whole server');
   const after = world(WORLD, 'probe', ADDRESS, SERVER.ip);
   expect(!after.open[8752] && !after.open[8753] && after.leaks.length === 0, 'the firewall after a restart', after);
@@ -507,7 +525,7 @@ async function rehearse() {
   say('installing Cardea on the computer at home, and moving everything there');
   sh(
     HOME,
-    'useradd -m -s /bin/bash owner; loginctl enable-linger owner; sleep 2; mkdir -p /srv/feed; cp /lab/cardea-* /srv/feed; mkdir /tmp/src; tar -C /tmp/src -xzf /lab/cardea-' +
+    'useradd -m -d /opt/owner -s /bin/bash owner; loginctl enable-linger owner; sleep 2; mkdir -p /opt/feed; cp /lab/cardea-* /opt/feed; mkdir /tmp/src; tar -C /tmp/src -xzf /lab/cardea-' +
       first +
       '.tar.gz; chown -R owner /tmp/src',
   );
@@ -518,13 +536,13 @@ async function rehearse() {
   );
   const away = packed(await atTerminal(SERVER, 'cardea-server pack'));
   expect(away !== undefined, 'the packed folder was not named', '');
-  silent('once it is packed to move');
+  await silent('once it is packed to move');
   expect(!sh(SERVER, `grep -rlaF ${LAB_TOKEN} ${away} || true`).trim(), 'a key is in the packed folder', away);
   proven('the packed folder holds no key');
-  sh(HOME, 'install -d -o owner /home/owner/moves');
-  carry(`server:${away}`, '/home/owner/moves');
-  const folder = `/home/owner/moves/${away.split('/').pop()}`;
-  sh(HOME, `chown -R owner /home/owner/moves`);
+  sh(HOME, 'install -d -o owner /opt/owner/moves');
+  carry(`server:${away}`, '/opt/owner/moves');
+  const folder = `/opt/owner/moves/${away.split('/').pop()}`;
+  sh(HOME, `chown -R owner /opt/owner/moves`);
   const arrived = await atTerminal(HOME, owner(`cardea where unpack --from ${folder}`));
   const there = JSON.parse(sh(HOME, owner('cardea where show --json')));
   expect(
@@ -540,7 +558,7 @@ async function rehearse() {
 
   say('changing it at home and moving it back to the server');
   sh(HOME, owner(`cardea receptionist rename ${SLUG} "Night desk"`));
-  const back = packed(await atTerminal(HOME, owner('cardea where pack --to /home/owner/moves')));
+  const back = packed(await atTerminal(HOME, owner('cardea where pack --to /opt/owner/moves')));
   expect(
     JSON.parse(sh(HOME, owner('cardea where show --json'))).moved !== null,
     'the computer at home still answers',
@@ -554,24 +572,24 @@ async function rehearse() {
   await answered('after moving the install over to the server');
 
   say('updating the server from a signed feed');
-  sh(SERVER, 'install -d /srv/feed; cp /lab/cardea-* /srv/feed');
-  await atTerminal(SERVER, 'cardea update source folder:/srv/feed');
+  sh(SERVER, 'install -d /opt/feed; cp /lab/cardea-* /opt/feed');
+  await atTerminal(SERVER, 'cardea update source folder:/opt/feed');
   const updated = await atTerminal(SERVER, 'cardea update apply');
   expect(sh(SERVER, 'cardea --version').includes(second), 'the update was not installed', updated);
   await answered(`after the update to ${second}`);
 
   say('moving home for good, and uninstalling');
   const last = packed(await atTerminal(SERVER, 'cardea-server pack'));
-  carry(`server:${last}`, '/home/owner/moves');
-  sh(HOME, 'chown -R owner /home/owner/moves');
+  carry(`server:${last}`, '/opt/owner/moves');
+  sh(HOME, 'chown -R owner /opt/owner/moves');
   // An older Cardea refuses what a newer one wrote only when the databases differ; these two are the same.
-  await atTerminal(HOME, owner(`cardea where unpack --from /home/owner/moves/${last.split('/').pop()}`));
+  await atTerminal(HOME, owner(`cardea where unpack --from /opt/owner/moves/${last.split('/').pop()}`));
   expect(
     JSON.parse(sh(HOME, owner('cardea where show --json'))).moved === null,
     'the computer at home did not take over',
     '',
   );
-  silent('after moving back');
+  await silent('after moving back');
   proven('moved back: the computer at home is the install again');
 
   sh(SERVER, 'cardea-server uninstall 2>&1');

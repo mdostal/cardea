@@ -55,8 +55,9 @@ OPERATOR_PORT=8752
 PUBLIC_PORT=8753
 WG=wg-cardea
 WG_PORT=51820
-WG_HERE=10.77.0.1
-WG_THERE=10.77.0.2
+WG_NET=10.77.0
+WG_HERE=$WG_NET.1
+WG_THERE=$WG_NET.2
 MARK='# Written by cardea-server (scripts/install-server).'
 
 say() { printf 'cardea-server: %s\n' "$*"; }

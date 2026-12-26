@@ -2,6 +2,8 @@
 
 This guide takes a Cardea you have set up once, on your own computer, and makes it run somewhere that stays on: this computer as a service, a server you already have, or a server Cardea rents for you. It goes from an empty server to a receptionist answering calls, then covers the address callers reach, moving an existing install, updates, backups and how to stop paying.
 
+**The shortest way to an empty server is [install-server.md](install-server.md)**: one command there sets up Cardea, the web server with its certificate and the firewall, and the page does the rest. This guide covers the other ways too.
+
 Each step is one command at the terminal. Every command is also an operation on the operator API and the MCP server ([control-surfaces.md](control-surfaces.md)), but anything that spends money, moves data or enters a secret only becomes a pending approval there: a person approves it at the terminal with `cardea approve <id>`, or in the signed-in browser where [browser-approvals.md](browser-approvals.md) allows it. The details behind each step are in [where-it-runs.md](where-it-runs.md), [install-server.md](install-server.md), [updates.md](updates.md), [receptionist-lifecycle.md](receptionist-lifecycle.md) and [restore-drill.md](restore-drill.md).
 
 ## Before you start
@@ -16,8 +18,8 @@ Each step is one command at the terminal. Every command is also an operation on 
 | --- | --- | --- | --- |
 | This computer | trying it, or a computer that is always on | what you have | nothing extra |
 | A server you have | you already pay for a Linux server | 2 cores, 4 GB for calls and two meetings in a browser | what you pay now |
-| OVH US (rented by Cardea) | the shortest rented path: Cardea orders, logs in and installs | VPS-2: 4 cores, 8 GB | about $8.50 to $10 |
-| Hetzner Cloud | low price, Europe and US locations | 2 or more cores, 4 GB | about $6 to $12 (US locations cost more) |
+| OVH US (rented by Cardea) | Cardea orders, logs in and installs | VPS-2: 4 cores, 8 GB | about $8.50 to $10 |
+| Hetzner Cloud | Europe and US locations | 2 or more cores, 4 GB | about $6 to $12 (US locations cost more) |
 | Vultr | many regions, no account needed to see prices | 2 cores, 4 GB | about $20 to $24 |
 | DigitalOcean | many regions | 2 cores, 4 GB | about $24 |
 | IONOS Cloud | IONOS customers | a Cube with 2 cores, 4 GB | billed by the hour; the quote shows it only to an account |
@@ -47,6 +49,8 @@ Skip to [3. The address callers reach](#3-the-address-callers-reach).
 
 ## 2b. A server you have
 
+**An empty Debian server** that is only for Cardea: use [install-server.md](install-server.md) and skip to section 4. The steps below suit a server that also does other work, and take one receptionist.
+
 **Prepare the server once.** It needs Debian or Ubuntu, a normal (not root) user you reach with your SSH key, and either Podman or Node 24.15 with npm. As that user on the server:
 
 ```sh
@@ -74,7 +78,7 @@ ssh -t you@server.example.org .local/share/cardea/bin/cardea settings wizard <sl
 ssh -t you@server.example.org .local/share/cardea/bin/cardea doctor
 ```
 
-The receptionist on the server stays blocked until every secret it lists is entered there and `doctor` passes. The copy on your computer is not changed. Once the server answers (step 4), remove the local one with `cardea receptionist remove <slug>` so the two never answer the same number.
+The receptionist on the server stays blocked until every secret it lists is entered there and `doctor` passes. The copy on your computer is not changed. A receptionist with a phone number does not answer on the server while your computer still has it. Remove the local one with `cardea receptionist remove <slug>`, then run `cardea where answer` on the server, so the two never answer the same number.
 
 If the move stops, it says what it found (no Node and no Podman, no user services, a host key it does not know). Fix that on the server and run the same command again.
 
@@ -120,7 +124,7 @@ Each change is approved at the terminal; `cardea operator-address show` shows th
 **The public address (for the phone carrier)** is the https address the carrier sends calls to. It only exists for a receptionist with a phone number, and it serves only the call routes.
 
 - **Quick tunnel** (`cloudflared`, the wizard's default): nothing to buy and no certificate to manage, but the address changes on every start. Cardea points your number at the new one each time, so it works, with no uptime promise.
-- **Your own https address** (`own_url`): for a number people rely on. Point a domain at the server, put a web server with a certificate in front of it (Caddy or nginx with Let's Encrypt, for example) that forwards to `127.0.0.1:8753`, and choose `own_url` with that address at the setup wizard's public address question. Cardea checks that the address answers from outside before it keeps it. It does not set up the web server or the certificate itself yet.
+- **Your own https address** (`own_url`): for a number people rely on. On a server set up with [install-server.md](install-server.md) the page asks for the name, says which DNS record to make and checks it; the certificate comes by itself. `cardea public-address set <address>`, `check` and `show` do the same at the terminal. Anywhere else, put a web server with a certificate in front of `127.0.0.1:8753` that forwards only `/hooks/*`, `/ws/*` and `/_cardea/ping`, and choose `own_url` with that address.
 
 `cardea tunnel status` shows the public address in use; `cardea doctor` warns when it is not plain https.
 
@@ -138,15 +142,16 @@ Then call the number from another phone. It should answer, and the call should s
 
 ## 5. Moving an install that already has callers
 
-`cardea where move` takes one receptionist's settings and data. It does not take the install's shared caller memory (cards, past conversations, the lookup salt). To bring everything, restore a backup on the server instead:
+`cardea where move` takes one receptionist. To take everything (all receptionists, names, knowledge, callers, numbers and settings), pack the install on one machine and unpack it on the other:
 
-1. On your computer: `cardea receptionist backup <slug> --to <dir>` for each receptionist (the first one also holds the install memory).
-2. Install Cardea on the server with the README's install line and `--no-setup` at the end instead of `--browser` (`curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash -s -- --no-setup`). Do not run setup.
-3. Copy the backup folders to the server with `scp -r`, then on the server, into an empty home: `cardea receptionist restore --from <dir>` for each, the one with the install memory first.
-4. Enter the secrets `cardea doctor` names, until it passes. Install the service: `cardea where service install --kind podman`.
-5. Check it answers (step 4), then remove the receptionists from your computer.
+```sh
+cardea where pack --to <folder>           # here: names the folder it made; this copy stops answering
+cardea where unpack --from <folder>       # there, after copying the folder over (on a server: sudo cardea-server unpack <folder>)
+```
 
-With encrypted off-site backups connected (section 7), `scripts/restore-drill` does steps 3 and 4 from the latest nightly backup.
+Keys are not in the folder: "Where it runs" lists by name what to paste again. The same two commands bring it back. The steps are in [install-server.md](install-server.md#moving-an-install-over).
+
+With encrypted off-site backups connected (section 7), `scripts/restore-drill` rebuilds an install from the latest nightly backup.
 
 ## 6. Updates
 
@@ -190,4 +195,4 @@ Before relying on this guide, follow it word for word on a clean machine and a f
 4. Sections 6 and 7: one `update check --host`, one backup, one restore into an empty home on a second machine.
 5. Section 8: release everything, and confirm with each provider that nothing is still billed.
 
-Status: not yet rehearsed end to end on a clean machine. Live rentals are proven only against fake provider APIs so far (see each provider's "not proven live yet" note in [where-it-runs.md](where-it-runs.md)).
+Status: the server part is rehearsed in containers by `scripts/server-rehearsal.mjs`: an empty Debian server to an answered call, a move over and back, a restart, an update and an uninstall. It uses a certificate authority and a phone company of its own. A real domain, a real provider and a real call are still to be done. Live rentals are proven only against fake provider APIs so far (see each provider's "not proven live yet" note in [where-it-runs.md](where-it-runs.md)).
