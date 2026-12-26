@@ -1,5 +1,6 @@
-// PANT-3459: on the finished page the first two things after the test talk are "Connect your phone" and "Connect
-// your calendar"; whatever else was left for later follows under "What you left for later".
+// PANT-3459: on the finished page the first two things after the test talk are "Connect your calendar" and "Connect
+// your phone", in the order used everywhere (PANT-3534); whatever else was left for later follows under "What you left
+// for later".
 import { screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { CONNECT_LABELS } from '../../src/screens/connect-next';
@@ -15,9 +16,9 @@ const STEPS = [
   { title: 'Name and greeting' },
 ];
 
-it('talking first offers the phone and the calendar first, and leaves the rest for later', () => {
+it('talking first offers the calendar and the phone first, and leaves the rest for later', () => {
   expect(leftForLater(STEPS, { 'model.skip': false, 'talk.first': true })).toEqual({
-    connect: ['phone', 'integrations'],
+    connect: ['integrations', 'phone'],
     later: ['Where it runs'],
   });
   // A section set up is neither; one skipped by its own question is offered the same way.
@@ -27,13 +28,13 @@ it('talking first offers the phone and the calendar first, and leaves the rest f
   });
 });
 
-it('puts "Connect your phone" and "Connect your calendar" right after the test talk', async () => {
+it('puts "Connect your calendar" and "Connect your phone" right after the test talk', async () => {
   renderWithServices(
     <Finished
       slug="studio"
       browserVoice={false}
       next={null}
-      connect={['phone', 'integrations']}
+      connect={['integrations', 'phone']}
       later={['Where it runs']}
     />,
   );
@@ -44,14 +45,14 @@ it('puts "Connect your phone" and "Connect your calendar" right after the test t
   expect(phone.getAttribute('href')).toBe(PHONE_PATH);
   expect(calendar.getAttribute('href')).toBe(reconfigurePath('booking'));
 
-  // In the page's order: the talk, the phone, the calendar, then what else was left for later.
+  // In the page's order: the talk, the calendar, the phone, then what else was left for later.
   const links = [...document.querySelectorAll('a, button')];
   const at = (node: Element) => links.indexOf(node);
-  expect(at(talk)).toBeLessThan(at(phone));
-  expect(at(phone)).toBeLessThan(at(calendar));
+  expect(at(talk)).toBeLessThan(at(calendar));
+  expect(at(calendar)).toBeLessThan(at(phone));
   const next = links.slice(at(talk) + 1).filter((node) => node.tagName === 'A');
-  expect(next.slice(0, 2)).toEqual([phone, calendar]);
+  expect(next.slice(0, 2)).toEqual([calendar, phone]);
   const later = screen.getByRole('list', { name: 'Left for later' });
   expect(later.textContent).toBe('Where it runs');
-  expect(calendar.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(phone.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
