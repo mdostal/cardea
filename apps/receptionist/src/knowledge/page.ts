@@ -10,7 +10,7 @@ const READABLE = /^(text\/html|application\/xhtml\+xml|text\/plain|text\/markdow
 export type PageFormat = 'html' | 'text';
 export type FetchedPage = { ok: true; text: string; format: PageFormat } | { ok: false; reason: string };
 export type FetchPage = (address: string) => Promise<FetchedPage>;
-type Get = (url: URL, headers: Record<string, string>, limit: number) => Promise<PublicAnswer>;
+export type Get = (url: URL, headers: Record<string, string>, limit: number) => Promise<PublicAnswer>;
 
 const NOT_PUBLIC =
   'Only a public https page can be read: no http, no address with a password or a port of its own, no IP address and no local name. Save the page and pass the file instead.';
@@ -18,7 +18,7 @@ const NOT_READ = `The page could not be read: it did not answer, is not public, 
 
 const refuse = (reason: string): FetchedPage => ({ ok: false, reason });
 
-function parsed(address: string, base?: URL): URL | undefined {
+export function parsed(address: string, base?: URL): URL | undefined {
   try {
     const url = new URL(address, base);
     return isPublicHttps(url) && url.port === '' ? url : undefined;
@@ -27,7 +27,7 @@ function parsed(address: string, base?: URL): URL | undefined {
   }
 }
 
-function decoded(body: Buffer, contentType: string): string {
+export function decoded(body: Buffer, contentType: string): string {
   const charset = /charset=["']?([\w-]{1,40})/i.exec(contentType)?.[1] ?? 'utf-8';
   try {
     return new TextDecoder(charset).decode(body);
