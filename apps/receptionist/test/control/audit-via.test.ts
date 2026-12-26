@@ -817,6 +817,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       dedupe_ref: 'cardea:in_example:manual:manual-0123456789abcdef:ct_0123456789abcdef01234567',
       sent: { name: 'Sam Example', emails: ['sam@example.com'], phones: [] },
       one_pager_left_out: null,
+      filed_with: null,
     },
   },
   'contacts.forget': {

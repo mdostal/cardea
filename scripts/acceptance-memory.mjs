@@ -137,8 +137,9 @@ function tellAllModel(asked) {
         action: null,
         facts: {},
       };
-      // A turn on a path with seller limits also asks whether the sender is pitching: not here.
-      const turns = [turn, { ...turn, pitch: false }];
+      // A turn on a path with seller limits also asks whether the sender is pitching, or with
+      // `sellers.handling: hear_out` (the default since PANT-3540) what they bring: work, not a pitch.
+      const turns = [turn, { ...turn, pitch: false }, { ...turn, brings: 'work' }];
       const isTurn = turns.some((one) => request.schema.safeParse(one).success);
       asked.push({
         // False for what is asked after the conversation: the summary and the caller's card.

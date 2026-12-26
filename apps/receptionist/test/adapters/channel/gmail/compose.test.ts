@@ -89,4 +89,20 @@ describe('PANT-2939 Gmail compose', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ thread: 'thread1', scam: false });
   });
+
+  it('hands the sender and text of each message to the one-pager filing (PANT-3540)', async ({ onTestFinished }) => {
+    const seen: { sender: string; text: string }[] = [];
+    const r = await mailRig(undefined, {}, undefined, {
+      autonomy: () => 'draft_only',
+      onePager: {
+        async inbound(mail) {
+          seen.push(mail);
+        },
+      },
+    });
+    onTestFinished(() => r.close());
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.sender).toBe('guest@example.com');
+    expect(seen[0]?.text).toContain('Hello');
+  });
 });

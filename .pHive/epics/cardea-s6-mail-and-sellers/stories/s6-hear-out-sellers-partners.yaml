@@ -1,0 +1,42 @@
+id: s6-hear-out-sellers-partners
+epic: cardea-s6-mail-and-sellers
+title: "Sellers and would-be partners out of the box: hear them out once, ask for one page, file it"
+status: done
+ticket: PANT-3540
+proof:
+- apps/receptionist/test/screening/hear-out.test.ts
+- apps/receptionist/test/core/heard-out.test.ts
+- apps/receptionist/test/contacts-outbox/heard-out.test.ts
+- apps/receptionist/test/operations/contacts-sink.test.ts
+- apps/receptionist/test/meetings/behaviour.stance.test.ts
+- apps/receptionist/test/adapters/channel/gmail/compose.test.ts
+- apps/receptionist/test/brief/daily.test.ts
+complexity: medium
+methodology: bdd
+depends_on:
+- s6-seller-limits
+- s6-contacts-sink
+description: |
+  WHAT. The default for somebody who wants to sell, or to partner in a way that brings no direct
+  revenue, is what the operator does by hand: let them pitch once, say the offer back, ask what it
+  costs and how it would work, ask for one page, and file it with the notes. WHY. PANT-3530: the
+  receptionist should not decline everybody who is not a client, and must never accept or promise.
+
+  IN SCOPE.
+  - Setup offers `sellers.handling: hear_out` ticked, with "decline politely" and "send them to me";
+    the setting is protected, so a non-default choice needs the terminal.
+  - Each turn says what the caller brings (`work`, `sell`, `partner`, `unclear`); unclear is asked
+    once ("would this bring us work, or is it something for us to buy or join?").
+  - Name, company, email, offer said back, cost and how it works, then the ask for one page. No
+    acceptance, no promise, no figure outside the standing offer (seller limits still hold in code).
+  - After: a draft contact with the kind, a held draft mail asking for the page, both in the daily
+    list. A page mailed from a heard-out address is filed to that record with three lines (what,
+    cost, red flags). A second person from the same company joins the first record.
+  - Phone, meetings it screens or hosts (not as a guest), and mail. Try-out has "pushy seller" and
+    "friendly partner".
+
+  OUT OF SCOPE. Reading a page sent as an attachment or a link automatically; those are filed with
+  `cardea contacts sink propose --one-pager`.
+acceptance_criteria:
+- "The tests under proof, added by PANT-3540, pass in scripts/verify."
+- "Meetings: not proven live (meeting-live-check)."

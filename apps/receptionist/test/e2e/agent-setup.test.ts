@@ -64,8 +64,8 @@ describe('acceptance:agent (PANT-3396)', () => {
   it('an MCP client takes an empty home to a finished test talk, and a person approves and types the key', async () => {
     const model = track(
       await responsesModelServer(MODEL_KEY, [
-        { say: 'Hello Riley. What is the call about?', action: null, facts: { name: 'Riley Sample' }, pitch: false },
-        { say: 'That sounds like a good fit.', action: null, facts: { reason: 'a design project' }, pitch: false },
+        { say: 'Hello Riley. What is the call about?', action: null, facts: { name: 'Riley Sample' }, brings: 'work' },
+        { say: 'That sounds like a good fit.', action: null, facts: { reason: 'a design project' }, brings: 'work' },
       ]),
     );
     const root = scratchDir('cardea-agent-');

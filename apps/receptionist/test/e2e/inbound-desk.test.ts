@@ -285,7 +285,11 @@ async function desk(variant: Variant, messages: Message[]) {
       // A turn also says whether the sender is pitching (the seller limits, PANT-2800): never here.
       const decided = { say, action: null, facts: {} } satisfies TurnDecision;
       const value = req.schema.parse(
-        after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }),
+        after ??
+          [decided, { ...decided, pitch: false }, { ...decided, brings: 'work' }].find(
+            (one) => req.schema.safeParse(one).success,
+          ) ??
+          decided,
       );
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },

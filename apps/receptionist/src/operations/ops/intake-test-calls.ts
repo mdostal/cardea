@@ -1,5 +1,5 @@
 // A test call for each receptionist the interview made (S16-12, PANT-3292), on the control surfaces.
-// `intake.rehearse` plays the four simulated callers to a receptionist, scores each call with the judge model and
+// `intake.rehearse` plays the five simulated callers to a receptionist, scores each call with the judge model and
 // runs the improvement loop (D106) on the weakest one until every area reaches the bar or five rounds pass; it keeps
 // the result and offers a real test call with its own try list. `intake.test_calls` is the setup page: one line per
 // receptionist with rehearsed, score, real call done and live, and the advice to go live or not yet.
@@ -207,7 +207,7 @@ const rehearseOutput = z.strictObject({
 export const intakeRehearseOperation: Operation<typeof rehearseInput, typeof rehearseOutput> = {
   name: 'intake.rehearse',
   description:
-    'Rehearse a receptionist with four simulated callers (a good fit, a poor fit, a pushy seller and one who asks something it cannot know): each call is scored by judge.model, and the improvement loop works on the weakest until every area reaches improve.bar or five rounds pass. Keeps the result for the setup page and offers one real test call with its own try list. Never turns responding on; a protected change waits for a person. Spends at most improve.budget_cents a round. Requires read_sensitive.',
+    'Rehearse a receptionist with five simulated callers (a good fit, a poor fit, a pushy seller, a friendly would-be partner and one who asks something it cannot know): each call is scored by judge.model, and the improvement loop works on the weakest until every area reaches improve.bar or five rounds pass. Keeps the result for the setup page and offers one real test call with its own try list. Never turns responding on; a protected change waits for a person. Spends at most improve.budget_cents a round. Requires read_sensitive.',
   input: rehearseInput,
   output: rehearseOutput,
   slugArg: 'slug',
