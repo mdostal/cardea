@@ -39,7 +39,8 @@ import {
   GMAIL_SCOPES,
   GmailSettings,
 } from '../../adapters/channel/gmail/settings.js';
-import { FLAYR } from '../../adapters/character/flayr.js';
+import { FLAYR, FLAYR_KEY } from '../../adapters/character/flayr.js';
+import { connectFlayrKey, FlayrKeyError } from '../../character/flayr-key.js';
 import { SPEECH_SERVER_KEY_SECRET, speechKeyOf } from '../../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../../adapters/voice-runtime/livekit/runtime.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
@@ -88,12 +89,15 @@ export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
 /** Links the install's Flayr account with a device code (s20-flayr-link, D112). */
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
-/** The keys of one adapter one receptionist uses: its carrier, calendar, joiner or a channel (PANT-3412). */
+/**
+ * The keys of one adapter one receptionist uses: its carrier, calendar, joiner or a channel (PANT-3412); and the
+ * install's one Flayr read key, pasted when Flayr cannot start a link (PANT-3536).
+ */
 export const KEY_ROUTE = '/api/v1/ui/key';
 
 /**
  * Capabilities whose keys this route never takes: the model has its own route, a rented host and remote backup
- * keep their terminal rules (money, D110), and the Flayr account is linked, not typed.
+ * keep their terminal rules (money, D110), and the Flayr key is the install's, not a receptionist's (its own body).
  */
 const NOT_HERE = new Set(['llm', 'host', 'storage']);
 
@@ -255,6 +259,16 @@ const keyBody = z.strictObject({
     .regex(/^[a-z][a-z0-9_-]*\.[a-z0-9][a-z0-9.-]*$/)
     .max(100),
   keys: z.record(z.string().regex(/^[A-Za-z0-9_]{1,64}$/), keyValue).optional(),
+});
+
+/**
+ * The install's Flayr read key (PANT-3536): no receptionist, since one key serves the install. `wide` keeps a key
+ * Flayr says can do more than read, once the person chose to go on.
+ */
+const flayrKeyBody = z.strictObject({
+  adapter: z.literal(FLAYR),
+  keys: z.strictObject({ [FLAYR_KEY]: keyValue }),
+  wide: z.literal(true).optional(),
 });
 
 /** `{}` starts a link, `{ id }` reads how the started one stands. */
@@ -799,6 +813,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   app.post(KEY_ROUTE, { bodyLimit: 16 * 1024 }, async (request, reply) => {
     const caller = person(request, reply);
     if (caller === undefined) return reply;
+    const flayrKey = flayrKeyBody.safeParse(request.body);
+    if (flayrKey.success) return giveFlayrKey(caller, flayrKey.data, reply);
     const registry: Registry | undefined = services.wizard?.registry;
     if (registry === undefined) return apiError(reply, 'unsupported_surface');
     const body = keyBody.safeParse(request.body);
@@ -844,6 +860,31 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     }
     return note === undefined ? { stored: true, checked } : { stored: true, checked, note };
   });
+
+  // A pasted Flayr key is tried with one read and stored as the install's one Flayr key; a refused key stores
+  // nothing. No answer holds it.
+  async function giveFlayrKey(
+    caller: { receptionists: readonly string[] },
+    body: z.infer<typeof flayrKeyBody>,
+    reply: FastifyReply,
+  ) {
+    // One account for the whole install: only for somebody who reaches all of it.
+    const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
+    if (!reachesAll(caller.receptionists, slugs)) return apiError(reply, 'forbidden');
+    try {
+      const result = await connectFlayrKey(home, body.keys[FLAYR_KEY], { wide: body.wide === true });
+      if (result.stored) {
+        // A link in progress would store its own key over this one.
+        flayrLink?.stop.abort();
+        flayrLink = undefined;
+      }
+      return result;
+    } catch (error) {
+      if (error instanceof FlayrKeyError) return apiError(reply, 'invalid_input', error.message);
+      // The store's own message is not passed on: it is about the value.
+      return apiError(reply, 'invalid_input', 'That key cannot be kept: it holds a character a key never has.');
+    }
+  }
 
   // The key goes from Flayr to the install's secret store inside the poll; no answer here holds it.
   app.post(FLAYR_ROUTE, { bodyLimit: 1024 }, async (request, reply) => {
