@@ -246,7 +246,7 @@ Loose modes block: a database, journal or `secrets.env` that group or other can 
 
 ## Where it runs
 
-Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md).
+Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md), and [docs/deploy.md](docs/deploy.md) for the step-by-step guide from this computer to a server.
 
 `cardea update check` shows whether a newer release is out and `cardea update apply` installs it: only a signed release, built beside the running one, with the databases backed up and put back along with the code if a migration or the health check fails. `cardea update mode auto` (approved at the terminal) installs new releases by itself, never during a call or just before a meeting. See [docs/updates.md](docs/updates.md).
 
