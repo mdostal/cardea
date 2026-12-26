@@ -1,6 +1,6 @@
 # Improve for others
 
-Status: **built (PANT-3499, s23-setting-and-approval); writing the file and filing it is s23-export.** A real share from a real install is not proven live yet (`docs/live-checks.yaml`, `share-approve-real-install`).
+Status: **built (PANT-3499, s23-setting-and-approval; PANT-3500, s23-export).** A real share from a real install is not proven live yet (`docs/live-checks.yaml`, `share-approve-real-install`), nor is a real filing on GitHub (`share-export-real-github`).
 
 Improve for others lets an install share what its scored calls taught, so Cardea gets better for everybody. It is the install-wide setting `share.improve_for_others`, off on a new install. The plan is `.pHive/epics/cardea-s23-improve-for-others/docs/plan.md`, sections 4.1 to 4.3.
 
@@ -39,6 +39,18 @@ Your GitHub account is visible on what you file, and a filed lesson is public un
 - `cardea share drop <id>` deletes the file. The row keeps only the changes it came from, so they are not prepared again.
 
 Every share operation is install-wide: a token limited to some receptionists is refused. Every change is written to `share_audit` with the share id, the kinds, the hash of the bytes and the surface. The audit holds no lesson text.
+
+## Exporting an approved share
+
+An approved share leaves as a file and a prefilled link. Cardea makes no network call and holds no GitHub credential. A person opens the link in their own browser, signed in to their own GitHub account, reads the form and submits it.
+
+- `cardea share export <id>` writes the exact bytes a person approved as `lesson-<share id>.yaml` into the `exports` folder of the instance home, or at the CLI into the folder given with `--to <folder>`. Over the API, MCP and the browser the file goes only into the `exports` folder. It never writes over a file that exists.
+- Export runs only while the setting is on, for an approved share whose stored bytes still have the approved hash, and only if the check passes again against everything the install keeps now. A refusal names the lesson, the layer, the field and the rule, never the text; nothing is written.
+- The link opens the `lesson` issue form of the repository address with the label `lesson`, the title `Lesson <share id>` and the file as the form's field, byte for byte. A link longer than 8000 characters falls back to links of at most 2 lessons, then 1, each its own lesson file with the same share id and only approved lessons. The 8000 limit is not checked against GitHub yet.
+- The repository address has no default. Until a person sets one, Export writes the file and makes no link, and says to set it. `cardea share repository <owner/name>` sets it: at the CLI a person confirms it at a terminal and a script is refused; over the API, MCP and the setup chat `share.repository` only creates a pending approval naming the address, which a person approves with `cardea approve <id>` or with one click in a signed-in browser. `cardea share repository --clear` removes it at once.
+- The app's Settings, Improve for others, has the address field and an Export for each approved share, which shows the link (it opens in a new tab with no opener) and a download of the file.
+
+Every export and every address change is written to `share_audit`: an export with the share id, the kinds, the hash and the surface; an address change with the surface only. The audit holds no lesson text, folder or address.
 
 ## The help shown before switching on
 
