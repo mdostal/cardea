@@ -1912,6 +1912,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1', note: 'note_1' },
     output: { id: 'note_1', deleted: true, live: false },
   },
+  'screen.ask': {
+    input: { slug: 'studio', id: 'meeting-1', question: 'timeline?' },
+    output: { ask_id: 'a1', state: 'thinking', answer: null, lines: [], entries: [] },
+  },
   'update.migrate': { input: {}, output: { migrated: [], failed: [] } },
   'update.auto': { input: {}, output: { mode: 'off', lines: [] } },
 };
