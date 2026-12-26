@@ -3871,8 +3871,13 @@ h1 + .btn,
   margin: 0;
 }
 
-.custom-now {
+.custom-now,
+.custom-save {
   scroll-margin-top: var(--space-16);
+}
+
+.custom-now .talk-screen .live {
+  margin-bottom: var(--space-3);
 }
 
 .custom-now-head {

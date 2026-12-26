@@ -3,7 +3,7 @@
 // here by the signed-in person (D110); `assistants.set` replaces the assistant, so every stored field is sent.
 //
 // Names, manner and what a provider or a starter says of itself are other people's text: drawn as text only.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { OperationError } from '../api/client';
 import type { RolePairing, VoiceProvider } from '../api/operations';
@@ -132,6 +132,11 @@ function Page({
   const [starter, setStarter] = useState<Starter>();
   const [ownLine, setOwnLine] = useState<string>();
   const [approval, setApproval] = useState<string | null>(null);
+  // The question comes up where the page is not looking on a phone: go to it.
+  const saving = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (approval) saving.current?.scrollIntoView?.({ block: 'start' });
+  }, [approval]);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -351,7 +356,7 @@ function Page({
           />
           {dirty ? <p className="small muted">You talk to it as it is on this page, saved or not.</p> : null}
         </div>
-        <div className="card custom-save" data-dirty={dirty && !approval ? 'yes' : undefined}>
+        <div ref={saving} className="card custom-save" data-dirty={dirty && !approval ? 'yes' : undefined}>
           {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
           {approval ? (
             <ApproveHere

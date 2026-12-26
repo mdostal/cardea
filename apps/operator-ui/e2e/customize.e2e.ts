@@ -250,7 +250,13 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Approve: Felix' }).waitFor();
   expect((await stored()).text).not.toContain('Felix');
-  await shoot(page, 'save');
+  // The question is on the screen, on a phone too.
+  await expect
+    .poll(() =>
+      page.locator('.custom-save').evaluate((el) => el.getBoundingClientRect().top < window.innerHeight - 150),
+    )
+    .toBe(true);
+  await shoot(page, 'save', '.custom-save');
   await page.getByRole('button', { name: 'Approve: Felix' }).click();
   await page.getByText('Saved. It answers like this from the next call.').waitFor();
   expect((await stored()).text).toContain('nova');
@@ -265,6 +271,11 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   await page.getByRole('button', { name: 'End', exact: true }).click();
   step('the Talk page speaks in the saved voice');
 
+  const job = async () =>
+    ((await phone.api('roles.show', {})).body.data?.roles as Record<string, unknown>[] | undefined)?.find(
+      (one) => one.role === SLUG,
+    );
+
   // A copy with another voice, then "Swap now".
   await page.goBack();
   await page.getByRole('button', { name: 'Make a copy with another voice' }).click();
@@ -278,7 +289,10 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   await page.getByRole('button', { name: 'Swap now' }).click();
   await page.getByRole('button', { name: 'Approve: who answers' }).click();
   await expect
-    .poll(async () => (await phone.api('roles.show', {})).body.data.roles[0].default_assistant, { timeout: 30_000 })
+    .poll(async () => (await job())?.default_assistant, {
+      timeout: 30_000,
+      interval: 2000,
+    })
     .toBe('ada');
   step('a copy was made and put on the role');
 
@@ -288,7 +302,7 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   await page.getByRole('button', { name: 'Start taking turns' }).click();
   await page.getByRole('button', { name: 'Approve: who answers' }).click();
   await expect
-    .poll(async () => (await phone.api('roles.show', {})).body.data.roles[0].mix, { timeout: 30_000 })
+    .poll(async () => (await job())?.mix, { timeout: 30_000, interval: 2000 })
     .toMatchObject({ turn: 'week', keep_per_contact: false });
   step('two assistants take turns, a week each');
 
