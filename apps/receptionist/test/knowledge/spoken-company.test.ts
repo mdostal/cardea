@@ -3,8 +3,10 @@
 // only a pending approval, which the signed-in person approves in place (D41, D110). Invented text only.
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { createAnswersProvider, knowledgeText } from '../../src/answers/provider.js';
 import { cliServices } from '../../src/cli/services.js';
 import { publicKnowledgeFor } from '../../src/knowledge/public-knowledge.js';
+import { readSettings } from '../../src/settings/service.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { HomePath } from '../../src/store/slug.js';
 import { cardea } from '../cli/helpers.js';
@@ -86,6 +88,15 @@ describe('what the company does, said on the Talk page', () => {
       expect((await publicKnowledgeFor(file.store).list()).map(({ title, body }) => [title, body])).toEqual([
         ['What we do', SAID],
       ]);
+      // The next call: a caller (not practice) asks, and the entry reaches the model as data.
+      const answers = createAnswersProvider({
+        publicKnowledge: publicKnowledgeFor(file.store),
+        settings: async () => (await readSettings(file.store)).document,
+      });
+      const asks = { parts: [{ type: 'text', text: 'What does the studio do?', origin: 'party' }] } as never;
+      expect((await answers.atStart()).answering).toBeDefined();
+      const given = (await answers.context(asks)).map((part) => (part.type === 'text' ? part.text : ''));
+      expect(given).toEqual([knowledgeText({ title: 'What we do', body: SAID })]);
     } finally {
       await file.close();
     }
