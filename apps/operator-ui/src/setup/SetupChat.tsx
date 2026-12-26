@@ -1,10 +1,10 @@
 // "Tell me what you want" (PANT-3394): the setup chat with the plan it fills in beside it. The page holds nothing of
 // its own: each answer of the setup.chat operations is the whole chat and the whole draft, so a reload goes on
 // where it was. Create is `setup.chat.finish`; what it made comes back part by part (Created.tsx).
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallResult, OperationError } from '../api/client';
-import type { SetupChat as ChatAnswer, SetupChatEdit } from '../api/operations';
+import type { SetupChat as ChatAnswer } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
@@ -13,6 +13,7 @@ import { SETUP_PATH } from '../screens/Settings';
 import { Created } from './Created';
 import { ModelKeyStep } from './ModelKeyStep';
 import { Plan } from './Plan';
+import { addedId, type Born, drawn, type PlanChange, requestFor, standIn, type Waiting } from './plan-edits';
 import { type ChatView, viewOf } from './view';
 
 export const JUST_DO_IT = 'Just set it up';
@@ -25,38 +26,75 @@ export const LOOK_AGAIN_MS = 4000;
 const failure = (error: unknown): string =>
   error instanceof OperationError ? error.message : 'Cardea could not be reached. Try again.';
 
+/** What happens with one answer besides drawing it. */
+interface Hooks {
+  /** Runs at once with the answer, before it is drawn (or passed over as older than one already drawn). */
+  answered?(view: ChatView): void;
+  failed?(error: unknown): void;
+}
+
 export function SetupChat() {
   const { client } = useServices();
-  const [chat, setChat] = useState<ChatView | null>(null);
+  // The latest answer drawn; `chat` below is that answer with the plan changes not yet saved laid over it.
+  const [server, setServer] = useState<ChatView | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unsaved, setUnsaved] = useState<string | null>(null);
   const open = useRef(0);
   const crossed = useRef(false);
   const end = useRef<HTMLDivElement>(null);
-  const id = chat?.id;
+  // Every call is numbered when it starts; an answer is drawn only if no later call's answer was drawn already, so
+  // two calls at once cannot put an older draft back.
+  const started = useRef(0);
+  const shown = useRef(0);
+  const serverNow = useRef<ChatView | null>(null);
+  // Plan changes on screen but not yet saved, sent one at a time from the front (PANT-3515).
+  const waiting = useRef<Waiting[]>([]);
+  const born = useRef<Born>(new Map());
+  const pumping = useRef(false);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const id = server?.id;
 
   /** Runs one call and draws its answer; false when it failed. */
   const run = useCallback(
-    async (work: () => Promise<CallResult<ChatAnswer>>): Promise<boolean> => {
+    async (work: () => Promise<CallResult<ChatAnswer>>, hooks: Hooks = {}): Promise<boolean> => {
       if (open.current > 0) crossed.current = true;
       open.current += 1;
+      started.current += 1;
+      const number = started.current;
       try {
         const result = await work();
-        if (result.kind === 'done') setChat(viewOf(result.data, result.untrusted));
+        if (result.kind === 'done') {
+          const view = viewOf(result.data, result.untrusted);
+          hooks.answered?.(view);
+          if (number > shown.current) {
+            shown.current = number;
+            serverNow.current = view;
+            setServer(view);
+          } else crossed.current = true;
+        }
         setError(null);
         return true;
       } catch (caught) {
-        setError(failure(caught));
+        if (hooks.failed) hooks.failed(caught);
+        else setError(failure(caught));
         return false;
       } finally {
         open.current -= 1;
-        // Two calls at once, a line and an edit: the answer that came last may be the older one.
+        // Two calls at once, a line and an edit: look once more so the page ends on the newest draft.
         if (open.current === 0 && crossed.current) {
           crossed.current = false;
+          started.current += 1;
+          const last = started.current;
           await client.call('setup.chat.show', id === undefined ? {} : { chat_id: id }).then(
-            (result) => result.kind === 'done' && setChat(viewOf(result.data, result.untrusted)),
+            (result) => {
+              if (result.kind !== 'done' || last <= shown.current) return;
+              shown.current = last;
+              serverNow.current = viewOf(result.data, result.untrusted);
+              setServer(serverNow.current);
+            },
             () => {},
           );
         }
@@ -64,6 +102,50 @@ export function SetupChat() {
     },
     [client, id],
   );
+
+  /** Sends the waiting plan changes, one at a time and in order, until none is left. */
+  const pump = useCallback(
+    async (chatId: string) => {
+      if (pumping.current) return;
+      pumping.current = true;
+      try {
+        while (waiting.current.length > 0) {
+          const next = waiting.current[0] as Waiting;
+          const now = serverNow.current;
+          const request = now === null ? null : requestFor(next, now, born.current);
+          if (request === null) {
+            if (next.adds !== undefined) born.current.set(next.adds, null);
+            waiting.current.shift();
+            redraw();
+            continue;
+          }
+          await run(() => client.call('setup.chat.edit', { chat_id: chatId, ...request }), {
+            // The change leaves the queue in the same moment its answer is drawn, so it never shows twice.
+            answered(view) {
+              if (next.adds !== undefined) born.current.set(next.adds, addedId(next.change, view));
+              waiting.current.shift();
+            },
+            failed(caught) {
+              if (next.adds !== undefined) born.current.set(next.adds, null);
+              waiting.current.shift();
+              setUnsaved(`Not saved: ${failure(caught)}`);
+              redraw();
+            },
+          });
+          // An answer that was not a draft (it never is for an edit) still lets the next change go.
+          if (waiting.current[0] === next) {
+            waiting.current.shift();
+            redraw();
+          }
+        }
+      } finally {
+        pumping.current = false;
+      }
+    },
+    [client, run],
+  );
+
+  const chat = server === null ? null : drawn(server, waiting.current, born.current);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the chat is opened once
   useEffect(() => {
@@ -81,7 +163,9 @@ export function SetupChat() {
   useEffect(() => {
     if (id === undefined) return;
     const timer = setInterval(() => {
-      if (open.current === 0) void run(() => client.call('setup.chat.show', { chat_id: id }));
+      if (open.current === 0 && waiting.current.length === 0) {
+        void run(() => client.call('setup.chat.show', { chat_id: id }));
+      }
     }, LOOK_AGAIN_MS);
     return () => clearInterval(timer);
   }, [client, id, run]);
@@ -115,7 +199,15 @@ export function SetupChat() {
     setText('');
     if (!(await say(words))) setText(words);
   };
-  const save = (edit: SetupChatEdit) => void run(() => client.call('setup.chat.edit', { chat_id: chat.id, ...edit }));
+  /** A plan change shows at once and is sent after those before it. */
+  const change = (one: PlanChange) => {
+    const adds =
+      one.kind === 'edit' && one.edit.what !== 'company' && one.edit.id === undefined ? standIn() : undefined;
+    waiting.current.push(adds === undefined ? { change: one } : { change: one, adds });
+    setUnsaved(null);
+    redraw();
+    void pump(chat.id);
+  };
   const alone = async (work: () => Promise<CallResult<ChatAnswer>>) => {
     setBusy(true);
     await run(work);
@@ -123,17 +215,22 @@ export function SetupChat() {
   };
   const check = () => void alone(() => client.call('setup.chat.show', { chat_id: chat.id }));
   const finish = () => void alone(() => client.call('setup.chat.finish', { chat_id: chat.id }));
-  const again = () => void alone(() => client.call('setup.chat.start', { fresh: true }));
+  const again = () => {
+    // A new chat: what waited belonged to the old one.
+    waiting.current = [];
+    void alone(() => client.call('setup.chat.start', { fresh: true }));
+  };
 
-  const started = chat.made.some((one) => one.state !== 'not_made');
+  const begun = chat.made.some((one) => one.state !== 'not_made');
   return (
     <section aria-labelledby="setup-chat-title">
       <h1 id="setup-chat-title">Tell me what you want</h1>
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
+      {unsaved ? <StatusLine tone="bad">{unsaved}</StatusLine> : null}
       <div className="setup-chat">
         <div className="setup-talk">
-          {started ? <Created chat={chat} busy={busy} onFinish={finish} onDecided={check} /> : null}
-          {chat.model.ready || started ? null : <ModelKeyStep model={chat.model} busy={busy} onCheck={check} />}
+          {begun ? <Created chat={chat} busy={busy} onFinish={finish} onDecided={check} /> : null}
+          {chat.model.ready || begun ? null : <ModelKeyStep model={chat.model} busy={busy} onCheck={check} />}
           <section className="card" aria-label="Setup chat">
             <div className="setup-lines" role="log" aria-label="Conversation">
               {chat.lines.map((line, index) => (
@@ -157,7 +254,7 @@ export function SetupChat() {
                 {sending !== null ? 'Thinking...' : chat.waiting ? 'Take your time. Write when you are back.' : null}
               </div>
             </div>
-            {started ? null : (
+            {begun ? null : (
               <form className="setup-say" onSubmit={submit}>
                 <label htmlFor="setup-text" className="small">
                   What you want, in your own words. Never type a password or a key here.
@@ -188,7 +285,7 @@ export function SetupChat() {
               </form>
             )}
           </section>
-          {started ? null : (
+          {begun ? null : (
             <section className="card" aria-label="Create">
               <Button disabled={busy || sending !== null || !chat.ready || !chat.model.ready} onClick={finish}>
                 {busy ? 'Working...' : 'Create'}
@@ -209,7 +306,7 @@ export function SetupChat() {
             {chat.state === 'done' ? 'Set up something else' : 'Start over'}
           </Button>
         </div>
-        <Plan chat={chat} save={save} />
+        <Plan chat={chat} change={change} />
       </div>
     </section>
   );
