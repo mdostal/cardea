@@ -33,7 +33,7 @@ function google() {
       yield Buffer.alloc(4800, 1);
     },
   };
-  const listening = (key: { reveal(): string }, names: string[]): StreamingStt => {
+  const listening = (key: { reveal(): string }, ...names: string[]): StreamingStt => {
     heard.keys.push(key.reveal());
     heard.names = names;
     return (final) => {
@@ -82,7 +82,7 @@ it('talks by voice on the Google key: greeting, a turn, an answer, and a stored 
   const id = notices[0]?.id as string;
   expect(notices).toEqual([{ t: 'session', id }]);
   expect(fake.heard.keys).toEqual([KEY]);
-  expect(fake.heard.names.length).toBeGreaterThan(0);
+  expect(fake.heard.names).toEqual([]);
   expect(fake.spoken.length).toBeGreaterThan(0);
 
   socket.send(Buffer.alloc(640));
