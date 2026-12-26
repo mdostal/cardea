@@ -114,6 +114,12 @@ const ALSO_IN_THE_BROWSER = new Set([
 /** One line of printable characters: nothing that could start another line of the secret file. */
 export const keyValue = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
 
+/**
+ * Admin operations a screen asks for whose approval stays at the terminal all the same (docs/browser-approvals.md):
+ * moving an install, an update and a backup, asked for on Settings, "Where it runs" (PANT-3529).
+ */
+const STILL_AT_THE_TERMINAL = new Set(['where.move', 'update.apply', 'receptionist.backup']);
+
 export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the machine that runs Cardea.';
 
 /**
@@ -122,6 +128,7 @@ export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the m
  */
 export function terminalOnly(op: AnyOperation | undefined, input: unknown, services: OperationServices): boolean {
   if (op === undefined || op.terminalCode === true || op.confirm?.batch !== undefined) return true;
+  if (STILL_AT_THE_TERMINAL.has(op.name)) return true;
   if (op.scopes.includes('admin') && !Object.hasOwn(BROWSER_OPERATIONS, op.name) && !ALSO_IN_THE_BROWSER.has(op.name)) {
     return true;
   }

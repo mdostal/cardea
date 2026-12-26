@@ -252,6 +252,19 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'roles.show': 'run',
   'roles.assign': 'request',
   'assistants.compare': 'run',
+  // Settings, "Where it runs" (PANT-3529): where Cardea runs, starting it at boot, the newest release and the
+  // prices of a rented server need no key. Moving it, installing an update and a backup are only asked for: each
+  // waits for `cardea approve` at the terminal (`STILL_AT_THE_TERMINAL` in person-route.ts). Renting and giving
+  // back a server take the provider's keys at the terminal, so the page shows those commands instead.
+  'where.show': 'run',
+  'where.service.install': 'run',
+  'where.move': 'request',
+  'update.check': 'run',
+  'update.apply': 'request',
+  'host.quote': 'run',
+  'receptionist.backup': 'request',
+  // Settings, "Voices and models" (PANT-3529): times the model when it runs on this machine.
+  'where.model.check': 'run',
 };
 
 /**
