@@ -30,7 +30,6 @@ import { fakeTimers } from '../companion/rig.js';
 import { type MeetingsHome, meetingsHome } from '../operations/meetings-home.js';
 import { answer } from '../screen/points-rig.js';
 import { slug } from '../store/fixtures.js';
-import { pairingCode } from '../support/browser-session.js';
 import { SLUG } from '../support/fake-providers.js';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '../../../operator-ui/dist/index.html');
@@ -207,9 +206,8 @@ describe('s24-rehearsal: the call screen in a scripted meeting (S24.60)', () => 
       const context = await (browser as Browser).newContext({ viewport: { width, height } });
       const page = await context.newPage();
       await page.goto(`${origin}/ui/`);
-      await page.getByLabel('Pairing code').fill(await pairingCode(h?.home ?? ''));
-      await page.getByRole('button', { name: 'Sign in' }).click();
-      await page.getByLabel('Pairing code').waitFor({ state: 'detached', timeout: 20_000 });
+      // On this computer the page opens signed in (PANT-3561).
+      await page.locator('.shell-top .shell-who').waitFor();
       // Meeting states are live only, never replayed: the screen's stream is open before the seat says anything.
       const streaming = page.waitForResponse((r) => r.url().includes('/api/v1/events/stream') && r.status() === 200);
       await page.goto(`${origin}/ui/screen/${id}?receptionist=${SLUG}`);
