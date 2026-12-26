@@ -3,6 +3,7 @@
 // has End. Typing is a small link. When voice cannot run, the button says what is missing and leads to it.
 // Above the call button it says plainly when the assistant has been told nothing about the company yet.
 import { TalkWith } from '../screens/Talk';
+import { useAssistantName } from './assistant-name';
 import { KnowsNothing } from './knows';
 
 export interface CallCardProps {
@@ -26,4 +27,10 @@ export function CallCard({ slug, name, does, company }: CallCardProps) {
       <TalkWith key={slug} slug={slug} name={name} embedded />
     </article>
   );
+}
+
+/** A call card for a receptionist known only by its short name: the assistant's name is read from the install. */
+export function NamedCallCard({ slug, does }: { slug: string; does?: string | undefined }) {
+  const name = useAssistantName(slug);
+  return <CallCard slug={slug} name={name ?? 'Your receptionist'} does={does} />;
 }

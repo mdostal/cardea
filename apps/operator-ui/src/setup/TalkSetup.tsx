@@ -11,6 +11,7 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { TalkWith } from '../screens/Talk';
+import { NamedCallCard } from '../talk/CallCard';
 import { InterviewReview } from './InterviewReview';
 import { itemLabel } from './interview-items';
 import { ModelKeyForm } from './ModelKeyForm';
@@ -176,10 +177,13 @@ export function TalkSetup() {
             </div>
           ) : (
             <>
+              {/* Each assistant made is somebody to call right here (PANT-3518). */}
+              <section className="call-cards" aria-label="Call your assistants">
+                {made.map((one) => (
+                  <NamedCallCard key={one} slug={one} />
+                ))}
+              </section>
               <p className="created-next">
-                <Link href="/talk" className="btn btn-primary">
-                  Try it: play the caller
-                </Link>{' '}
                 <Link href="/home">Connect your calendar and a phone number</Link>
               </p>
               {made[0] ? <HelperChoice created={made[0]} slugs={made} interview={talk.interview} /> : null}
