@@ -2,7 +2,7 @@
 // Approvals sat off its right edge with nothing to show there was more (found by the Ariadne judge, PANT-2703). Now
 // the bar holds the screens where the daily flows start and More opens a sheet with the rest: every screen is at most
 // two taps from every screen, each target is at least 44 px, and from 900 px the navigation is as it was.
-// PANT-3419: the menu has seven entries; the bar holds Home, Talk, Conversations and Calendar, More the other three,
+// PANT-3419: the menu has eight entries; the bar holds Home, Talk, Conversations and Calendar, More the other four,
 // and a screen under an entry with several is one tab further.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,7 +16,7 @@ import { fakeServices, renderApp } from '../support/render';
 /** The phone the Ariadne judge measures with (390 × 844); only the width reaches the layout. */
 const PHONE = 390;
 const BAR = ['Home', 'Talk', 'Conversations', 'Calendar', 'More'];
-const MORE = ['Contacts', 'Assistants', 'Settings'];
+const MORE = ['Contacts', 'Knowledge', 'Assistants', 'Settings'];
 
 /** A navigation item's name is its label, followed by a count when it has one (so Contacts is not Contacts outbox). */
 const named = (label: string) => (name: string) =>

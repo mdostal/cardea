@@ -1399,6 +1399,16 @@ export interface Operations {
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'intake.test_calls': { input: { slug?: string }; output: { page: string } };
+  'knowledge.scan': {
+    input: { from: string | { name: string; text: string }; linked: boolean };
+    output: { facts: { topic: string }[]; brand: unknown[]; links: unknown[] };
+  };
+  'knowledge.publish': {
+    input: {
+      review: { targets: string[]; facts: { title: string; body: string; topic: string }[]; answering: boolean };
+    };
+    output: { added: number };
+  };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
   /** Makes the setup helper once and names the interview to hold with it (PANT-3461). */
