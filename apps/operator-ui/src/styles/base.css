@@ -3224,3 +3224,10 @@ h1 + .btn,
   padding: var(--space-2);
   margin: var(--space-2) 0;
 }
+
+/* Speak into a text box (PANT-3517): the note beside the microphone button takes its own line. */
+.dictation-note {
+  display: block;
+  flex-basis: 100%;
+  margin-top: var(--space-1);
+}

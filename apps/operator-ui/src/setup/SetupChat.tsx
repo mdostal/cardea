@@ -5,8 +5,9 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'wouter';
 import { type CallResult, OperationError } from '../api/client';
 import type { SetupChat as ChatAnswer, SetupChatEdit } from '../api/operations';
-import { useServices } from '../app/services';
+import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { DictationButton, withWords } from '../components/DictationButton';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { SETUP_PATH } from '../screens/Settings';
@@ -27,6 +28,7 @@ const failure = (error: unknown): string =>
 
 export function SetupChat() {
   const { client } = useServices();
+  const { slug } = useSelection();
   const [chat, setChat] = useState<ChatView | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState<string | null>(null);
@@ -179,6 +181,10 @@ export function SetupChat() {
                   <Button type="submit" disabled={sending !== null || !text.trim()}>
                     Send
                   </Button>
+                  <DictationButton
+                    slug={slug}
+                    onWords={(heard) => setText((now) => withWords(now, heard).slice(0, 2000))}
+                  />
                   {chat.ready ? null : (
                     <Button variant="secondary" disabled={sending !== null} onClick={() => void say(JUST_DO_IT)}>
                       {JUST_DO_IT}
