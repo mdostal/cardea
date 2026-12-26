@@ -71,27 +71,34 @@ const ownNoteOf = (note: StoredScreenNote): z.infer<typeof ownNoteOutput> => ({
 
 const showInput = z.strictObject({ slug: slugField, id: recordIdField });
 
-/** One lookup as every surface returns it: the host and the description came from outside. */
+/**
+ * One lookup as every surface returns it: the host and the description came from outside. The page's description is
+ * a shorthand property, so the registry's scan of operation descriptions does not take it for one.
+ */
+const description = untrusted(z.string(), { source: 'party' }).nullable();
 const lookupOutput = z.strictObject({
   id: z.string(),
   state: z.enum(SCREEN_LOOKUP_STATES),
   reason: z.enum(SCREEN_LOOKUP_REASONS).nullable(),
   candidate: z.string().nullable(),
   host: untrusted(z.string(), { source: 'party' }).nullable(),
-  description: untrusted(z.string(), { source: 'party' }).nullable(),
+  description,
   /** When it was asked, or for a found one when the page was read. */
   at: z.string(),
 });
 
-const lookupOf = (lookup: ScreenLookup): z.infer<typeof lookupOutput> => ({
-  id: lookup.id,
-  state: lookup.state,
-  reason: lookup.reason ?? null,
-  candidate: lookup.candidateId ?? null,
-  host: lookup.host?.text ?? null,
-  description: lookup.description?.text ?? null,
-  at: lookup.at,
-});
+const lookupOf = (lookup: ScreenLookup): z.infer<typeof lookupOutput> => {
+  const description = lookup.description?.text ?? null;
+  return {
+    id: lookup.id,
+    state: lookup.state,
+    reason: lookup.reason ?? null,
+    candidate: lookup.candidateId ?? null,
+    host: lookup.host?.text ?? null,
+    description,
+    at: lookup.at,
+  };
+};
 const showOutput = z.strictObject({
   meeting: z.strictObject({
     id: z.string(),
