@@ -180,6 +180,7 @@ function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; cha
           </div>
         ) : null}
       </dl>
+      <p className="small muted">Typical prices as of {view.prices_as_of}, billed by the company, not Cardea.</p>
       {noKey ? (
         <div>
           <p className="small">There is no {picked.company} key here yet. Give it first, then ask for approval.</p>
@@ -195,7 +196,6 @@ function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; cha
         </div>
       ) : null}
       {saved.kind === 'failed' ? <StatusLine tone="bad">{saved.message}</StatusLine> : null}
-      <p className="small muted">Typical prices as of {view.prices_as_of}, billed by the company, not Cardea.</p>
     </>
   );
 }
