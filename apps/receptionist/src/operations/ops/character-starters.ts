@@ -10,8 +10,8 @@ import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import {
-  CHARACTER_CATALOGUE,
   type CatalogueEntry,
+  CHARACTER_CATALOGUE,
   entryAddress,
   licenceSummary,
   starterCatalogue,
@@ -144,7 +144,9 @@ export function readStarterFolder(folder: string): { entries: Entry[]; note: str
   if (!existsSync(root) || !lstatSync(root).isDirectory()) return { entries: [], note: 'The folder does not exist.' };
   if (existsSync(join(root, 'character.yaml'))) {
     const one = folderEntry(root);
-    return one ? { entries: [one], note: null } : { entries: [], note: 'The folder does not pass `character validate`.' };
+    return one
+      ? { entries: [one], note: null }
+      : { entries: [], note: 'The folder does not pass `character validate`.' };
   }
   const dirs = readdirSync(root, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !e.name.startsWith('.'))

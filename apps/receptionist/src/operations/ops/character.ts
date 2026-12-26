@@ -8,8 +8,8 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import {
   CATALOGUE_PICK,
-  CHARACTER_CATALOGUE,
   CatalogueError,
+  CHARACTER_CATALOGUE,
   createCatalogueAdapter,
   licenceSummary,
   starterCatalogue,

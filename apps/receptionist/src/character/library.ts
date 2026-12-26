@@ -293,7 +293,8 @@ export function importIntoLibrary(
     if (id === undefined) {
       const same = findByContent(home, contentHashOf(staging));
       const existing = same === undefined ? null : readLibraryCharacter(home, same);
-      if (existing !== null && same !== undefined) return { ok: true, character: keepCredit(home, same, existing, meta) };
+      if (existing !== null && same !== undefined)
+        return { ok: true, character: keepCredit(home, same, existing, meta) };
       id =
         meta.adapter === 'default' && !existsSync(libraryDirOf(home, DEFAULT_CHARACTER_ID))
           ? DEFAULT_CHARACTER_ID

@@ -3,8 +3,8 @@
 // never changes the order; a paid item names who sells it; nothing is fetched but the maker's own files.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { stringify } from 'yaml';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stringify } from 'yaml';
 import {
   CatalogueError,
   catalogueTransport,
@@ -97,11 +97,7 @@ describe('character.catalogue index', () => {
 
   it('shows a referral address only with the disclosure, removes it when referrals are off, and keeps the order', () => {
     const parsed = parseCatalogueIndex(
-      index([
-        entry('plain'),
-        entry('referred', { referral: 'https://maker.example.com/r/cardea' }),
-        entry('last'),
-      ]),
+      index([entry('plain'), entry('referred', { referral: 'https://maker.example.com/r/cardea' }), entry('last')]),
     );
     const referred = parsed.entries[1];
     if (!referred) throw new Error('missing entry');

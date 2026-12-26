@@ -53,7 +53,9 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(character, characterListOperation, { name: 'list' });
   registerOperationCommand(character, characterStartersOperation, {
     name: 'starters',
-    options: [{ flags: '--folder <path>', field: 'folder', description: 'also list the characters in a folder of your own' }],
+    options: [
+      { flags: '--folder <path>', field: 'folder', description: 'also list the characters in a folder of your own' },
+    ],
   });
   registerOperationCommand(character, characterGalleryOperation, {
     name: 'gallery',
@@ -86,7 +88,11 @@ export function registerCommands(program: Command): void {
       { flags: '--default', field: 'default', description: 'import the bundled default Doorway Voice character' },
       { flags: '--adapter <id>', field: 'adapter', description: 'character adapter id (default: character.local)' },
       { flags: '--flayr <id>', field: 'flayr', description: "a character of this install's linked Flayr account" },
-      { flags: '--catalogue <id>', field: 'catalogue', description: 'an entry of the starter catalogue (character starters)' },
+      {
+        flags: '--catalogue <id>',
+        field: 'catalogue',
+        description: 'an entry of the starter catalogue (character starters)',
+      },
     ],
   });
   registerOperationCommand(character, characterRemoveOperation, {
