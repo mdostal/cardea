@@ -1255,6 +1255,8 @@ export interface OperationContext {
    * takes a receptionist some other way, asks `mayReach`.
    */
   readonly receptionists?: readonly string[];
+  /** Why a waiting approval of `operation` can never apply any more; the registry sets it (PANT-3520). */
+  readonly outdated?: (operation: string, input: unknown) => Promise<string | undefined>;
 }
 
 /** The surface whose limits apply to this call: the one it was asked for on, when it was approved later. */
@@ -1325,6 +1327,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
+  /** The other receptionists this call reaches: a token limited to some must hold every one of them. */
+  alsoReaches?: (input: z.infer<I>) => readonly string[];
   /**
    * Needs install authority (D10): it reads or changes what belongs to the whole install, so a token
    * limited to some receptionists is refused on every surface, before any approval is stored.
@@ -1377,7 +1381,12 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * What a person is about to approve, one line each, with the words that were given in quotes. Shown at the
    * terminal only: an API or MCP answer never carries such words. Never a protected value.
    */
-  approvalDetails?: (input: z.infer<I>) => readonly string[];
+  approvalDetails?: (input: z.infer<I>, check: ApprovalCheck) => readonly string[] | Promise<readonly string[]>;
+  /**
+   * Why a waiting approval of this call can never apply any more, such as a list that changed since (PANT-3520):
+   * fixed text. It is then shown as outdated, with no way to approve it. Changes nothing.
+   */
+  outdated?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

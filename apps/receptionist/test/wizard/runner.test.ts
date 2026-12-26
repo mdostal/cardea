@@ -335,7 +335,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     ]);
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toMatchObject({
-      type: 'incoming-calls',
+      type: 'full',
       'adapters.memory': 'memory.builtin',
       'reach.phone': true,
       'where.start_at_boot': true,

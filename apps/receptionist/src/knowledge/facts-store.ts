@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 import type { SiteEnd, SitePageState } from './site.js';
 import { FACT_GROUPS, type FactGroup, type FactKind, type FoundFact, kindOf } from './site-facts.js';
+import type { FoundLook, LookField } from './site-look.js';
 
 /** What callers may hear, or what only tells the receptionists how to act. */
 export const FACT_USES = ['say', 'never_say', 'put_through'] as const;
@@ -112,7 +113,7 @@ export async function listFacts(store: Store): Promise<Fact[]> {
 export function keptList(facts: readonly Fact[]): { id: string; facts: Fact[] } {
   const kept = facts.filter(({ state }) => state === 'kept');
   const words = kept
-    .map(({ id, kind, use, title, body, entryId }) => [id, kind, use, title, body, entryId])
+    .map(({ id, kind, use, title, body }) => [id, kind, use, title, body])
     .sort((a, b) => Number(a[0]) - Number(b[0]));
   return { id: createHash('sha256').update(JSON.stringify(words), 'utf8').digest('hex').slice(0, 16), facts: kept };
 }
@@ -510,11 +511,48 @@ export function markRemoved(store: Store, entryIds: ReadonlySet<string>, now: nu
     for (const row of await rowsOf(tx)) {
       if (row.entry_id === null || entryIds.has(row.entry_id)) continue;
       const state = row.state === 'shared' ? 'dropped' : row.state;
-      await tx.run('update knowledge_facts set entry_id = null, shared_title = null, shared_body = null, state = ?, changed_at = ? where id = ?', [
-        state,
-        iso(now),
-        row.id,
-      ]);
+      await tx.run(
+        'update knowledge_facts set entry_id = null, shared_title = null, shared_body = null, state = ?, changed_at = ? where id = ?',
+        [state, iso(now), row.id],
+      );
+    }
+  });
+}
+
+// --- the company's look --------------------------------------------------------------------------
+
+export interface Look {
+  id: number;
+  field: LookField;
+  value: string;
+  image: string | null;
+  state: 'open' | 'kept' | 'dropped';
+}
+
+/** Offers what the home page shows; what was decided about before stays decided, and older offers go. */
+export function offerLooks(store: Store, looks: readonly FoundLook[]): Promise<void> {
+  return store.transaction(async (tx) => {
+    await tx.run("delete from knowledge_looks where state = 'open'");
+    for (const { field, value, image } of looks) {
+      await tx.run(
+        'insert into knowledge_looks (field, value, image) values (?, ?, ?) on conflict (field, value) do nothing',
+        [field, value, image ?? null],
+      );
+    }
+  });
+}
+
+export const listLooks = (store: Store): Promise<Look[]> =>
+  store.all<Look>('select id, field, value, image, state from knowledge_looks order by id');
+
+export function decideLooks(store: Store, keep: readonly number[], drop: readonly number[]): Promise<void> {
+  return store.transaction(async (tx) => {
+    const looks = await listLooks(tx);
+    for (const id of [...keep, ...drop]) {
+      if (!looks.some((look) => look.id === id)) {
+        throw new FactRefusal('That is not offered any more; read the list again. Nothing was changed.');
+      }
+      await tx.run('update knowledge_looks set state = ? where id = ?', [keep.includes(id) ? 'kept' : 'dropped', id]);
     }
   });
 }

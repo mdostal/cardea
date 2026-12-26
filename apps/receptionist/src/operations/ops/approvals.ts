@@ -15,6 +15,8 @@ const listOutput = z.strictObject({
       /** The surface that asked. */
       surface: z.enum(['cli', 'api', 'mcp']),
       expires_at: z.string(),
+      /** Why it can never apply any more, in fixed words; null while it can be approved (PANT-3520). */
+      outdated: z.string().nullable(),
     }),
   ),
 });
@@ -29,17 +31,19 @@ export const approvalsListOperation: Operation<typeof listInput, typeof listOutp
   mutates: false,
   async handler(ctx) {
     const pending = await withApprovalsStore(ctx.home, (store) => store.listPending());
+    // A caller limited to some receptionists sees theirs and the changes to the install itself.
+    const seen = pending.filter((p) => p.receptionistSlug === null || mayReach(ctx, p.receptionistSlug));
     return {
-      approvals: pending
-        // A caller limited to some receptionists sees theirs and the changes to the install itself.
-        .filter((p) => p.receptionistSlug === null || mayReach(ctx, p.receptionistSlug))
-        .map((p) => ({
+      approvals: await Promise.all(
+        seen.map(async (p) => ({
           id: p.id,
           operation: p.operation,
           summary: p.summary,
           surface: p.surface,
           expires_at: new Date(p.expiresAt).toISOString(),
+          outdated: (await ctx.outdated?.(p.operation, JSON.parse(p.inputJson))) ?? null,
         })),
+      ),
     };
   },
 };

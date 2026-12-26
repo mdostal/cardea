@@ -5,6 +5,7 @@
 import { isPublicHttps, publicGet } from '../net/public-get.js';
 import { followed, type Get, type PageFormat, pageName, readableText } from './page.js';
 import { attribute, decodeEntities, PAGE_MAX_CHARS, tagEnd } from './page-lines.js';
+import { type FoundLook, LOGO_MAX_BYTES, logoImage, lookOf } from './site-look.js';
 import { ALLOW_ALL, ALLOW_NONE, parseRobots, type Robots } from './site-robots.js';
 
 export const SITE_MAX_PAGES = 40;
@@ -40,6 +41,8 @@ export interface SiteReadDeps {
   going(): Promise<boolean>;
   /** Told of every page as it is read. */
   page(page: SitePage): Promise<void>;
+  /** Told once what the home page shows of the company's look; its logo is fetched under the same rules. */
+  look?(looks: FoundLook[]): Promise<void>;
 }
 
 /** The address a person typed: `example.com` and `http://example.com` mean the https site. */
@@ -199,6 +202,19 @@ export async function readSite(typed: string, deps: SiteReadDeps): Promise<SiteR
     if (content === undefined) {
       await page({ url: name, state: 'empty', home });
       return undefined;
+    }
+    if (home && content.format === 'html' && deps.look !== undefined) {
+      const { looks, logo } = lookOf(content.text, got.url);
+      if (logo !== undefined && onSite(logo) && (await going())) {
+        const image = await followed(logo.href, get, {
+          accept: 'image/png, image/jpeg, image/webp',
+          limit: LOGO_MAX_BYTES,
+          allow,
+        });
+        const data = image.ok ? logoImage(image.answer.body) : undefined;
+        if (data !== undefined) looks.push({ field: 'logo', value: pageName(logo.href), image: data });
+      }
+      await deps.look(looks);
     }
     if (content.format === 'html') for (const { href, words } of linksIn(content.text)) offer(href, got.url, words);
     await page({ url: name, state: 'read', home, ...content });

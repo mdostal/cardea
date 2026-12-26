@@ -46,7 +46,7 @@ const POLICY_HEADING =
   /\b(cancell?ations?|refunds?|returns?|shipping|delivery|deposits?|warranty|guarantee|late (arrivals?|fees?)|no[- ]shows?|payment (terms|methods|options)|how to pay|accessibility|polic(y|ies))\b/i;
 const LEGAL = /(privacy|cookies?|terms|legal|imprint)/i;
 const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}/;
-const PHONE = /(?:\+|\b)\(?\d[\d ().\/-]{5,20}\d\b/;
+const PHONE = /(?:\+|\b)\(?\d[\d ()./-]{5,20}\d\b/;
 const PHONE_WORD = /\b(call|phone|tel|telephone|mobile|whats ?app|ring|text)\b/i;
 const STREET =
   /\b\d{1,5}[A-Za-z]?,?\s+(?:[A-Z][\w'’.-]{0,30}\s+){1,4}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Way|Square|Sq|Court|Ct|Place|Pl|Highway|Hwy|Parade|Terrace|Quay)\b/;
@@ -80,7 +80,11 @@ function aboutPage(url: string): { company: boolean; people: boolean; legal: boo
 export function factsOfPage(text: string, format: PageFormat, url = ''): { facts: FoundFact[]; leftOut: number } {
   const page = aboutPage(url);
   const all = pageLines(text, format, { footer: true });
-  const lines = all.filter((line) => !TO_AN_ASSISTANT.test(line.text));
+  const about = (line: PageLine) => !TO_AN_ASSISTANT.test(line.text);
+  const lines = pageLines(text, format).filter(about);
+  // The foot of a page has the address and the hours, and belongs to none of the sections above it.
+  const body = new Set(lines.map(({ line, text: said }) => `${line} ${said}`));
+  const foot = all.filter((line) => about(line) && !body.has(`${line.line} ${line.text}`));
   const found: FoundFact[] = [];
   const used = new Set<number>();
   const take = (from: readonly PageLine[]) => {
@@ -98,8 +102,9 @@ export function factsOfPage(text: string, format: PageFormat, url = ''): { facts
   };
 
   const sections = sectionsOf(lines);
-  hoursIn(sections, add, take);
-  contactIn(sections, add, take);
+  const withFoot = [...sections, ...sectionsOf(foot)];
+  hoursIn(withFoot, add, take);
+  contactIn(withFoot, add, take);
   peopleIn(sections, page.people, add, take);
   policiesIn(sections, page.legal, add, take);
   pricesIn(sections, add, take);
@@ -109,7 +114,8 @@ export function factsOfPage(text: string, format: PageFormat, url = ''): { facts
     for (const { topic, title, body, line, quote } of proposed) {
       if (topic === 'price' || used.has(line)) continue;
       if ((topic === 'company' || topic === 'audience' || topic === 'start') && !page.company) continue;
-      const group = topic === 'offer' || topic === 'start' ? 'services' : topic === 'question' ? 'questions' : 'company';
+      const group =
+        topic === 'offer' || topic === 'start' ? 'services' : topic === 'question' ? 'questions' : 'company';
       add(group, title, body, { kind: 'text', level: 0, line, text: quote }, topic === 'start' ? 'info' : undefined);
     }
     // A page about one service often has nothing but its name and a few sentences.
@@ -123,7 +129,7 @@ export function factsOfPage(text: string, format: PageFormat, url = ''): { facts
     }
   }
   const ordered = FACT_GROUPS.flatMap((group) => found.filter((one) => one.group === group));
-  return { facts: ordered, leftOut: all.length - lines.length };
+  return { facts: ordered, leftOut: all.filter((line) => !about(line)).length };
 }
 
 type Add = (group: FactGroup, title: string, body: string, from: PageLine) => void;
@@ -170,10 +176,24 @@ function contactIn(sections: readonly Section[], add: Add, take: Take): void {
       }
     }
     if (heading !== undefined && ADDRESS_HEADING.test(heading.text)) {
-      const said = lines.filter((line) => line.text.length <= 200 && !isHours(line) && !EMAIL.test(line.text));
+      const said = lines.filter(
+        (line) =>
+          line.text.length <= 200 &&
+          !isHours(line) &&
+          !EMAIL.test(line.text) &&
+          !(PHONE_WORD.test(line.text) && PHONE.test(line.text)),
+      );
       const [first] = said;
       if (first !== undefined) {
-        add('contact', 'Address', said.slice(0, 6).map((line) => line.text).join(', '), first);
+        add(
+          'contact',
+          'Address',
+          said
+            .slice(0, 6)
+            .map((line) => line.text)
+            .join(', '),
+          first,
+        );
         take(said);
         continue;
       }
@@ -204,7 +224,15 @@ function peopleIn(sections: readonly Section[], peoplePage: boolean, add: Add, t
     const [first] = lines;
     if (first === undefined || heading.text.length > 60 || heading.text.endsWith('?') || count >= 20) continue;
     count += 1;
-    add('people', heading.text, lines.map((line) => line.text).join('. ').replace(/([.!?])\. /g, '$1 '), first);
+    add(
+      'people',
+      heading.text,
+      lines
+        .map((line) => line.text)
+        .join('. ')
+        .replace(/([.!?])\. /g, '$1 '),
+      first,
+    );
     take(lines);
   }
 }

@@ -158,6 +158,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always: it makes entries public",
         },
         {
+          "operation": "knowledge.facts.share",
+          "when": "always: callers may hear the facts",
+        },
+        {
           "operation": "knowledge.import",
           "when": "public or level assigned, except dry runs",
         },

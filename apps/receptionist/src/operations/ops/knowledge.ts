@@ -25,12 +25,12 @@ import {
 import type { Slug } from '../../store/slug.js';
 import { AnswersFileError, parseStrictYaml } from '../../wizard/answers.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
-import type { Operation, OperationContext } from '../types.js';
+import type { ApprovalCheck, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 
 /** Opens the knowledge of `slug`, runs `fn`, closes it; a knowledge refusal becomes a plain refusal. */
 export async function withKnowledge<T>(
-  ctx: OperationContext,
+  ctx: ApprovalCheck,
   slug: Slug,
   fn: (knowledge: KnowledgeAccess) => Promise<T>,
 ): Promise<T> {

@@ -58,3 +58,14 @@ create table knowledge_facts (
 ) strict;
 create index knowledge_facts_state on knowledge_facts (state);
 create index knowledge_facts_source on knowledge_facts (source, found_title);
+
+-- What the website shows of the company's look, offered to a person apart from the facts. A kept one is only
+-- remembered: nothing on a screen changes by it. `image` is the logo as a data address, checked by its bytes.
+create table knowledge_looks (
+  id integer primary key autoincrement,
+  field text not null check (field in ('name', 'logo', 'colour', 'link')),
+  value text not null,
+  image text,
+  state text not null default 'open' check (state in ('open', 'kept', 'dropped')),
+  unique (field, value)
+) strict;

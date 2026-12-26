@@ -35,6 +35,7 @@ import {
   keyOf,
   type Note,
 } from './checklist.js';
+import { gapTalkOf } from './gap-talk.js';
 import {
   agreesTo,
   asksForAChange,
@@ -123,6 +124,8 @@ export const IntakeDecisionSchema = z.strictObject({
 export type IntakeDecision = z.infer<typeof IntakeDecisionSchema>;
 
 export interface IntakeSessionDeps {
+  /** Its name: one about missing knowledge asks only what the name says (gap-talk.ts). */
+  interviewName?: string;
   checklist: Checklist;
   /** The interview was started before. */
   resumed: boolean;
@@ -184,6 +187,7 @@ type Move =
 
 export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   const startedAt = deps.clock.now();
+  const gapTalk = gapTalkOf(deps.interviewName);
   /** As of the last finished turn. */
   let committed = structuredClone(deps.checklist);
   /** With what the reply being made changes; it becomes `committed` when the next turn starts. */
@@ -618,6 +622,18 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
         unheard = unheard.filter((one) => one !== now.text);
         return as({ facts: {}, action: null, say: fixed });
       }
+      if (gapTalk !== undefined) {
+        working = structuredClone(committed);
+        // What held a password or a code is not kept, and its question is asked again.
+        if (!now.removed) gapTalk.answer(working, now.text);
+        const next = gapTalk.question(working);
+        finished = next === undefined;
+        return as({
+          facts: {},
+          action: next === undefined ? { type: 'end', reason: 'caller_request' } : null,
+          say: next ?? 'Thank you. That is all. Check the answers on the screen before callers may hear them.',
+        });
+      }
       const list = structuredClone(committed);
       looseNext = 0;
       offeredNext = [];
@@ -677,6 +693,10 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       return result.removed ? result.text : undefined;
     },
     opening(announced) {
+      if (gapTalk !== undefined) {
+        const first = gapTalk.question(committed) ?? 'Every question has an answer already.';
+        return announced === undefined ? first : `${announced} ${first}`;
+      }
       const move = nextMove(committed);
       const question = move.kind === 'done' ? 'Is there anything you would like to change or add?' : move.text;
       count(committed, move);
