@@ -532,6 +532,51 @@ checks:
     claims:
       - sits in with you
       - listening only
+  - id: companion-phone-twilio
+    tickets: [PANT-3356]
+    where: docs/phone.md (Your assistant on a call you took); apps/receptionist/test/phone/companion-phone.test.ts (stand-ins only)
+    title: The listening stream lasts through a Twilio forward
+    criterion: >-
+      On a Twilio number with the whisper on, an internal role with a default assistant and
+      meetings.companion.phone_calls on, with the proof table's Twilio entry marked proven on a test build
+      only: a tester calls and is screened as fit. Before the operator's phone rings the tester hears that
+      an AI assistant is listening. The operator presses 1 and both talk for two minutes; the transcription
+      events keep arriving at the companion hook after the bridge and stop when the call ends, and the
+      operator receives at least one private note. Nothing is spoken by the assistant. Record the tested
+      commit, date and a link to redacted evidence. Only then may the Twilio entry be marked proven.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - sits in on phone calls
+  - id: companion-phone-plivo
+    tickets: [PANT-3356]
+    where: docs/phone.md (Your assistant on a call you took); apps/receptionist/src/phone/companion-phone.ts (no mechanism built)
+    title: A listening stream lasts through a Plivo forward
+    criterion: >-
+      Not built: Plivo has no listening mechanism in Cardea and its calls get no companion. A proof first
+      builds the candidate (a stream started before the dial), then runs the same call as
+      companion-phone-twilio on a Plivo number. Record the tested commit, date and a link to redacted
+      evidence.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - sits in on Plivo calls
+  - id: companion-phone-telnyx
+    tickets: [PANT-3356]
+    where: docs/phone.md (Your assistant on a call you took); apps/receptionist/src/phone/companion-phone.ts (no mechanism built)
+    title: A listening stream lasts through a Telnyx forward
+    criterion: >-
+      Not built: Telnyx has no listening mechanism in Cardea and its calls get no companion. A proof first
+      builds the candidate (a TeXML transcription started before the dial), then runs the same call as
+      companion-phone-twilio on a Telnyx number. Record the tested commit, date and a link to redacted
+      evidence.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - sits in on Telnyx calls
   - id: companion-room-writer
     tickets: [PANT-3351]
     where: docs/meetings.md (What may be said to the room); apps/receptionist/test/companion/wall.test.ts and room-writer.test.ts (stand-ins only)
