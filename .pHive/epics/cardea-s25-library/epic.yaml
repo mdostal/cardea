@@ -1,0 +1,118 @@
+name: cardea-s25-library
+title: 'The library: every call and meeting with its notes, one-pager and recording, kept here or where the operator chooses'
+status: planned   # planned 2026-12-26 by one author (PANT-3539), grilled once by the author; the operator has not reviewed it; open questions in docs/plan.md section 10
+ticket: PANT-3539
+target_codebase: .
+methodology: bdd
+depends_on_epic:
+- cardea-s8-install-knowledge
+- cardea-s5-caller-memory
+starts_when:
+- 'the operator agrees proposed D130 and answers questions 1 to 7 of docs/plan.md section 10'
+- 'for s25-drive only: the operator says whose Google OAuth client is used (question 6)'
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: [D8, D9, D10, D16, D17, D27, D38, D41, D45, D51, D58, D59, D81, D110, D130-proposed]
+done_when: >-
+  On a test home with three scripted calls and one scripted meeting (a client, a partner, a seller and one other), the
+  Library screen lists all four with person, company, kind, date, score and notes; search and each filter narrow the list;
+  the detail shows the one-pager and plays the recording from the line the operator presses. Recordings exist only for
+  the two conversations where recording was announced and allowed. With recordings sent to a folder destination and
+  transcripts to a fake S3 bucket, every file lands under <year>/<month>/<date> <company> <person>/, each shows where it
+  is and that its check matched; a copy that fails is shown, retried and lands; the local copy is deleted only with the
+  setting on and only after the check matched. An objection in one call removes its recording here and on every
+  destination. Forgetting one person removes their files from every destination that can delete, and names the copies a
+  person must delete by hand. The contact links to its folder. Every adapter passes the same files conformance suite.
+  Nothing is copied anywhere before the operator chose a destination and approved it.
+tracks:
+  F:
+    name: Files and destinations
+    stories: [s25-files-contract, s25-layout-and-ledger, s25-s3, s25-gcs, s25-drive, s25-server, s25-video-contract]
+  C:
+    name: What is kept
+    stories: [s25-recording-files, s25-documents, s25-kind]
+  L:
+    name: The library
+    stories: [s25-library-ops, s25-library-screen, s25-contact-link]
+  D:
+    name: Deleting
+    stories: [s25-forget-and-retention]
+  P:
+    name: Proof
+    stories: [s25-proof]
+critical_path: [s25-files-contract, s25-layout-and-ledger, s25-recording-files, s25-library-ops, s25-library-screen, s25-forget-and-retention, s25-proof]
+stories:   # story files are written as each story starts; the table in docs/plan.md section 9 is the list
+- id: s25-files-contract
+  title: 'The files capability: one destination per kind of thing, files.local by default, files.folder, and the conformance suite'
+  complexity: medium
+  depends_on: []
+- id: s25-layout-and-ledger
+  title: 'The readable layout, the copy ledger (where, size, checksum, arrived), retries, and deleting the local copy only after a match'
+  complexity: large
+  depends_on: [s25-files-contract]
+- id: s25-recording-files
+  title: 'Recordings become files here after the call, only where announced and allowed (D51); an objection removes them everywhere'
+  complexity: medium
+  depends_on: [s25-layout-and-ledger]
+- id: s25-documents
+  title: 'Transcript (text and timed captions), notes and one-pager written as files; the one-pager kept as a document'
+  complexity: medium
+  depends_on: [s25-layout-and-ledger]
+- id: s25-kind
+  title: 'Kind of contact (client, partner, seller, other) from what Cardea already knows, changeable by the operator'
+  complexity: small
+  depends_on: []
+- id: s25-library-ops
+  title: 'library.list and library.show on every surface (D27): filters, search, files and where each copy is'
+  complexity: medium
+  depends_on: [s25-layout-and-ledger, s25-kind]
+- id: s25-library-screen
+  title: 'The Library screen: list, search, filters, detail with notes, one-pager, score and the player that jumps to the line'
+  complexity: medium
+  depends_on: [s25-library-ops, s25-recording-files, s25-documents]
+- id: s25-forget-and-retention
+  title: 'Retention and forget this person reach every copy, or name the copy a person must delete'
+  complexity: medium
+  depends_on: [s25-layout-and-ledger]
+- id: s25-contact-link
+  title: 'The contact (and Rolodex where connected) links to the folder'
+  complexity: small
+  depends_on: [s25-library-ops]
+- id: s25-s3
+  title: 'files.s3: any S3-compatible bucket'
+  complexity: medium
+  depends_on: [s25-files-contract]
+- id: s25-gcs
+  title: 'files.gcs: a Google Cloud Storage bucket'
+  complexity: medium
+  depends_on: [s25-files-contract]
+- id: s25-drive
+  title: 'files.gdrive: Google Drive with the drive.file permission only (files Cardea made)'
+  complexity: medium
+  depends_on: [s25-files-contract]
+- id: s25-server
+  title: "files.sftp: the operator's own server"
+  complexity: small
+  depends_on: [s25-files-contract]
+- id: s25-video-contract
+  title: 'The video adapter kind: a written contract and a planned entry, no adapter built here'
+  complexity: small
+  depends_on: [s25-files-contract]
+- id: s25-proof
+  title: 'Scripted walk on a test home: four conversations, two destinations, a failed copy, an objection, a forgotten person'
+  complexity: medium
+  depends_on: [s25-library-screen, s25-forget-and-retention, s25-s3, s25-contact-link]
+references:
+- .pHive/epics/cardea-s25-library/docs/plan.md
+- apps/receptionist/src/contracts/storage.ts
+- apps/receptionist/src/lifecycle/storage-copy.ts
+- apps/receptionist/src/data-handling/erase.ts
+- apps/receptionist/src/data-handling/retention.ts
+- apps/receptionist/src/recording/playback.ts
+- apps/operator-ui/src/screens/Calls.tsx
+- apps/operator-ui/src/screens/CallDetail.tsx
+- docs/data-handling.md
+- docs/recording.md
