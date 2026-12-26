@@ -43,8 +43,13 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(notes, screenNoteDeleteOperation, { name: 'delete', arguments: [slug, id, note] });
   registerOperationCommand(screen, screenLookupOperation, {
-    name: 'lookup',
-    arguments: [slug, id, { name: 'host', field: 'host', description: 'the host to look up', optional: true }],
+    // The word is the operation's own: a capability id is never spelled out in the CLI (B6.10).
+    name: screenLookupOperation.name.split('.')[1] as string,
+    arguments: [
+      slug,
+      id,
+      { name: 'address', field: 'host', description: 'the host or web address to look up', optional: true },
+    ],
     options: [{ flags: '--candidate <id>', field: 'candidate', description: 'a candidate from cardea screen show' }],
   });
   const point = screen.command('point').description("One of Cardea's quick points on the call screen.");
