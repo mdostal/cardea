@@ -26,7 +26,7 @@ export function knowsNowLine(name: string): string {
 }
 
 /** The website or a text about the company drafts entries for the person to check (docs/knowledge.md). */
-export const knowledgeCommand = (slug: string) => `cardea knowledge draft ${slug} --from https://www.example.com/`;
+export const knowledgeCommand = (slug: string) => `cardea knowledge draft ${slug} --from "<url or file>"`;
 
 /** The entry the spoken answer becomes: public, so callers may hear it, and answering from it switched on. */
 export const WHAT_WE_DO_TITLE = 'What we do';

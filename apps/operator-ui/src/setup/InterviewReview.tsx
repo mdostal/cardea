@@ -296,12 +296,14 @@ function CardForm({
   );
 }
 
+export type CreatedRole = { slug: string; label: string | undefined };
+
 export interface InterviewReviewProps {
   /** The receptionist that held the interview. */
   slug: string;
   name: string;
-  /** Runs once the receptionists are there, with their short names. */
-  onCreated?(slugs: string[]): void;
+  /** Runs once the receptionists are there, with their short names and reviewed roles. */
+  onCreated?(roles: CreatedRole[]): void;
 }
 
 export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps) {
@@ -335,9 +337,18 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
     });
 
   const created = (data: unknown) => {
-    const slugs = ((data as Partial<OperationOutput<'intake.apply'>> | null)?.created ?? []).map((one) => one.slug);
+    const roles = (data as Partial<OperationOutput<'intake.apply'>> | null)?.created ?? [];
+    const slugs = roles.map((one) => one.slug);
     setOutcome({ kind: 'created', slugs });
-    onCreated?.(slugs);
+    if (review) {
+      onCreated?.(
+        roles.map(({ id, slug }) => {
+          const index = review.data.receptionists.findIndex((one) => one.id === id);
+          const label = index < 0 ? undefined : untrustedAt(review.untrusted, `receptionists[${index}].label`)?.text;
+          return { slug, label };
+        }),
+      );
+    }
   };
 
   const apply = async () => {
