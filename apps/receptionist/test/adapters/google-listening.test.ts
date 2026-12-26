@@ -66,7 +66,13 @@ it.each(['final', 'close', 'refuse'])('Google listening with a real loopback soc
   }
 });
 
-it('Google listening keeps a number read out in two parts together', async () => {
+it.each([
+ ['My number is 555',' 0100.'],
+ ['I wondered IF,',' you paint kites.'],
+ ['I have paper and',' string.'],
+ ['I wanted to',' fly.'],
+ ['I called because',' it broke.'],
+])('Google listening keeps two parts together after %s', async (first, rest) => {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(server, 'listening');
   const address = server.address();
@@ -76,9 +82,9 @@ it('Google listening keeps a number read out in two parts together', async () =>
   server.on('connection', (socket) => {
     socket.once('message', () => {
       socket.send(JSON.stringify({ setupComplete: {} }));
-      for (const line of [said('My number is 555'), voice('ACTIVITY_END'), voice('ACTIVITY_START')]) socket.send(line);
+      for (const line of [said(first), voice('ACTIVITY_END'), voice('ACTIVITY_START')]) socket.send(line);
       setTimeout(() => {
-        for (const line of [said(' 0100.'), voice('ACTIVITY_END')]) socket.send(line);
+        for (const line of [said(rest), voice('ACTIVITY_END')]) socket.send(line);
       }, 1500);
     });
   });
@@ -87,7 +93,7 @@ it('Google listening keeps a number read out in two parts together', async () =>
   const stream = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(final, failed);
   try {
     await vi.waitFor(() => expect(final).toHaveBeenCalled(), { timeout: 10_000 });
-    expect(final.mock.calls).toEqual([['My number is 555 0100.']]);
+    expect(final.mock.calls).toEqual([[first + rest]]);
     expect(failed).not.toHaveBeenCalled();
   } finally {
     stream.close();
@@ -156,7 +162,7 @@ it('Google listening tells the words so far once the voice goes quiet, before th
   }
 });
 
-it('Google listening tells the words while it waits out a number, and nothing when not asked to', async () => {
+it.each(['Call 555','I wondered if'])('Google listening releases %s after a bounded pause', async (fragment) => {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(server, 'listening');
   const address = server.address();
@@ -164,7 +170,7 @@ it('Google listening tells the words while it waits out a number, and nothing wh
   server.on('connection', (socket) => {
     socket.once('message', () => {
       socket.send(JSON.stringify({ setupComplete: {} }));
-      socket.send(JSON.stringify({ serverContent: { inputTranscription: { text: 'Call 555' } } }));
+      socket.send(JSON.stringify({ serverContent: { inputTranscription: { text: fragment } } }));
       socket.send(JSON.stringify({ voiceActivity: { type: 'ACTIVITY_END' } }));
     });
   });
@@ -178,9 +184,9 @@ it('Google listening tells the words while it waits out a number, and nothing wh
   );
   const bare = googleListening(Secret.of('test-key'), [], `ws://127.0.0.1:${address.port}`)(vi.fn(), vi.fn());
   try {
-    await vi.waitFor(() => expect(quiet.mock.calls).toEqual([['Call 555']]), { timeout: 4000 });
+    await vi.waitFor(() => expect(quiet.mock.calls).toEqual([[fragment]]), { timeout: 4000 });
     expect(final).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(final.mock.calls).toEqual([['Call 555']]), { timeout: 4000 });
+    await vi.waitFor(() => expect(final.mock.calls).toEqual([[fragment]]), { timeout: 4000 });
     for (let i = 0; i < 10; i++) bare.push(new Int16Array(480));
   } finally {
     stream.close();
