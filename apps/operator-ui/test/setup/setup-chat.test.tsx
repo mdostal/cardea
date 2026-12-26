@@ -246,7 +246,9 @@ describe('the setup chat', () => {
       'talk.voice': () => ({ status: 200, body: { data: { configured: true } } }),
       'knowledge.list': () => ({ status: 200, body: { data: { count: 0 } } }),
     });
-    await user.click(await screen.findByRole('button', { name: 'Create' }));
+    const create = await screen.findByRole('button', { name: 'Create' });
+    const beforeCreate = seen.length;
+    await user.click(create);
     const list = await screen.findByRole('list', { name: 'What was made' });
     expect(await within(list).findByRole('button', { name: 'Approve: Nova' })).toBeTruthy();
     expect(within(list).getByText(/Talks with possible customers, with Nova: made/)).toBeTruthy();
@@ -258,7 +260,9 @@ describe('the setup chat', () => {
     expect(within(card).getByRole('button', { name: 'Talk by typing' }).className).toContain('btn-quiet');
     // Nothing stored about the company yet: said plainly before the first call.
     expect(await within(card).findByText(knowsNothingLine('Nova'))).toBeTruthy();
-    expect(seen.find((call) => call.name === 'talk.voice')?.body).toEqual({ slug: 'studio' });
+    expect(seen.slice(beforeCreate)).toContainEqual(
+      expect.objectContaining({ name: 'talk.voice', body: { slug: 'studio' } }),
+    );
     expect(seen.find((call) => call.name === 'knowledge.list')?.body).toEqual({ slug: 'studio' });
     expect(seen.some((call) => call.name === 'try.start')).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS));
