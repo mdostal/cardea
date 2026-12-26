@@ -73,6 +73,9 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
+  'knowledge.publish': {
+    review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', body: 'Weekdays.' }], answering: false },
+  },
   'knowledge.approve': { slug: 'studio', draft: '0123456789abcdef', except: [], answering: false },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
   'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
@@ -332,6 +335,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'calls.improve.undo')
         return { receptionist: 'studio', version: 'v1', next: 'cardea calls improve-list' };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
+      if (op.name === 'knowledge.publish') return { added: 1 };
       if (op.name === 'knowledge.approve') {
         return {
           receptionist: 'studio',
