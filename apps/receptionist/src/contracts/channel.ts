@@ -16,6 +16,19 @@ import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
 import type { InboundRoute, RecipientIdentity } from './recipient.js';
 
+/**
+ * An assistant being made on the Customize page and not saved yet (PANT-3532): who answers a practice
+ * conversation in place of the stored assistant. Operator text within the caps of a stored one.
+ */
+export interface TriedAssistant {
+  name: string;
+  tone?: string;
+  bio?: string;
+  /** A library character it wears, or none. */
+  character: string | null;
+  voice?: { provider?: string; model?: string; voice?: string; instructions?: string };
+}
+
 /** Starts one engine conversation for a channel session. */
 export interface ConversationHost {
   begin(init: {
@@ -36,6 +49,8 @@ export interface ConversationHost {
      * the conversation, never from what anybody says.
      */
     intake?: string;
+    /** Answers as this unsaved assistant (PANT-3532); only the operator's own practice talk sets it. */
+    trying?: TriedAssistant;
   }): Promise<LiveConversation>;
 }
 

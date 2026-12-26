@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { type Connections, useConnections } from '../app/connections';
 import { useServices } from '../app/services';
-import { teachCommand } from './NextSteps';
+import { KNOWLEDGE_PATH } from './Knowledge';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 import { AI_PATH, lastUseWords, useAiLastUse } from './WithYourAi';
 
@@ -72,10 +72,10 @@ function rulesWords(connections: Connections): string {
 interface Row {
   title: string;
   state: string;
-  next: { action: string; href: string } | { command: string };
+  next: { action: string; href: string };
 }
 
-function rowsOf(slug: string, connections: Connections, people: number | null, ai: string): Row[] {
+function rowsOf(connections: Connections, people: number | null, ai: string): Row[] {
   const facts = connections.facts;
   const host = connections.adapterLabel('host');
   return [
@@ -90,7 +90,7 @@ function rowsOf(slug: string, connections: Connections, people: number | null, a
         facts === null || facts === 0
           ? 'Knows nothing you taught it yet'
           : `Knows ${plural(facts, 'fact', 'facts')} you gave it`,
-      next: { command: teachCommand(slug) },
+      next: { action: 'Teach it', href: KNOWLEDGE_PATH },
     },
     connections.has('calendar')
       ? {
@@ -132,19 +132,17 @@ export function WhatItDoes({ slug }: { slug: string }) {
     <section className="card what-it-does" aria-labelledby="what-it-does-title">
       <h2 id="what-it-does-title">What it does for you</h2>
       <ul>
-        {rowsOf(slug, connections, people, ai).map((row) => (
+        {rowsOf(connections, people, ai).map((row) => (
           <li key={row.title}>
             <span className="step-text">
               <strong>{row.title}</strong>
               <span className="small muted">{row.state}</span>
-              {'command' in row.next ? <code className="step-command">{row.next.command}</code> : null}
             </span>
-            {'command' in row.next ? null : (
-              <Link href={row.next.href} className="btn btn-secondary">
-                {row.next.action}
-                <span className="sr-only">: {row.title}</span>
-              </Link>
-            )}
+
+            <Link href={row.next.href} className="btn btn-secondary">
+              {row.next.action}
+              <span className="sr-only">: {row.title}</span>
+            </Link>
           </li>
         ))}
       </ul>

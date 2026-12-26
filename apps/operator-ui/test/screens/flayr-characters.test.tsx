@@ -74,7 +74,7 @@ async function openPicker(routes: Record<string, Route>) {
 }
 
 it('lists the Flayr characters as text with the checked stills, and imports the picked one after confirming', async () => {
-  const { picker, requests, confirm } = await openPicker(
+  const { picker, requests } = await openPicker(
     flayrRoutes(({ confirm: text }) =>
       text === CONFIRM
         ? done(
@@ -94,8 +94,8 @@ it('lists the Flayr characters as text with the checked stills, and imports the 
 
   const cards = within(picker).getAllByRole('listitem');
   fireEvent.click(within(cards[1] as HTMLElement).getByRole('button', { name: 'Import' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Import it' }));
   expect(await within(picker).findByText(/into the library/)).toBeTruthy();
-  expect(confirm).toHaveBeenCalledWith(CONFIRM);
   const imports = requests.filter((one) => one.name === 'character.import').map((one) => one.input);
   expect(imports).toEqual([{ flayr: 'two' }, { flayr: 'two', confirm: CONFIRM }]);
 });

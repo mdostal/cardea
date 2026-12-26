@@ -70,6 +70,7 @@ const DESCRIPTOR_FIELDS = new Set([
   'voices',
   // How to get the provider's keys, step by step, with a live check (PANT-3360, wizard-types.ts).
   'guide',
+  'usdPerMinute',
 ]);
 
 describe('meeting join conformance (J3)', () => {

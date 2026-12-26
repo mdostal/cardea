@@ -3755,3 +3755,653 @@ h1 + .btn,
   flex-basis: 100%;
   margin-top: var(--space-1);
 }
+
+/* Customize (PANT-3532): the three choices in one column, and beside them, always in sight on a wide screen, the
+   assistant as it is now: hear it, talk to it, save it. On a phone the save row stays at the bottom while something
+   is not saved. */
+.customize {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.custom-head h1,
+.custom-head p {
+  margin: 0 0 var(--space-2);
+}
+
+.custom-nav,
+.custom-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--weight-medium) var(--scale-sm) / var(--lh-snug) var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.custom-parts {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.custom-part {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  scroll-margin-top: var(--space-16);
+}
+
+.custom-part > header h2,
+.custom-part > header p,
+.custom-part > p {
+  margin: 0;
+}
+
+.custom-part > .btn,
+.custom-go {
+  justify-self: start;
+}
+
+.custom-part fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.custom-providers,
+.custom-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.custom-who legend {
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.custom-provider,
+.custom-who label,
+.custom-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.custom-switch {
+  justify-self: start;
+}
+
+.custom-provider > span,
+.custom-switch > span {
+  display: grid;
+}
+
+.custom-provider:has(:checked),
+.custom-who label:has(:checked) {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.custom-part input[type="radio"],
+.custom-part input[type="checkbox"] {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.custom-key,
+.custom-open {
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-raised);
+}
+
+.custom-key > p {
+  margin-top: 0;
+}
+
+.custom-filter {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.custom-all {
+  justify-self: start;
+}
+
+.custom-filter .field {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.custom-voices,
+.custom-personas,
+.custom-characters,
+.customize-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.custom-voices {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-2);
+}
+
+.custom-voices li {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+
+.custom-voices label {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: calc(var(--touch) + var(--space-2));
+  padding: 0 var(--space-4) 0 var(--space-1);
+  cursor: pointer;
+}
+
+.custom-voices label > span {
+  display: grid;
+  min-width: 0;
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.custom-voices [data-chosen],
+.custom-personas [data-chosen],
+.custom-characters [data-chosen] {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+/* the round play button */
+.play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  margin: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-raised);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.play svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.play[data-state="making"],
+.play[data-state="playing"] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.play-ring {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+}
+
+.play-bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 1.1rem;
+}
+
+.play-bars i {
+  width: 3px;
+  height: 60%;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.play-bars i:nth-child(2) {
+  height: 100%;
+}
+
+.custom-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  color: var(--color-primary);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.custom-more > .stack {
+  max-width: 34rem;
+  padding-top: var(--space-2);
+}
+
+.custom-id p {
+  margin: 0 0 var(--space-2);
+}
+
+.custom-id .field,
+.custom-open .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.custom-field {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.custom-field .field {
+  width: 100%;
+  font-weight: var(--weight-regular);
+}
+
+.custom-field textarea {
+  resize: vertical;
+}
+
+.custom-personas {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.custom-personas li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.custom-personas li > .btn {
+  align-self: flex-start;
+  margin-top: auto;
+  padding-inline: var(--space-4);
+}
+
+.custom-personas h3,
+.custom-personas p,
+.custom-personas blockquote {
+  margin: 0;
+}
+
+.custom-personas blockquote {
+  padding: 0;
+  border: 0;
+  font-family: var(--font-heading);
+  font-size: var(--scale-lg);
+  line-height: var(--lh-snug);
+}
+
+.custom-persona-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--touch);
+}
+
+.custom-persona-head .play {
+  margin: 0;
+}
+
+.custom-own {
+  justify-content: center;
+  background: transparent !important;
+  border-style: dashed !important;
+}
+
+.custom-own > .btn {
+  margin-top: 0 !important;
+}
+
+.custom-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.custom-words-form {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 40rem;
+}
+
+.custom-words-form > p {
+  margin: 0;
+}
+
+.custom-characters {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
+}
+
+.custom-characters li {
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.custom-characters label,
+.custom-characters button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.custom-characters input {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 1;
+}
+
+.portrait {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-medium);
+  background: var(--color-raised);
+  overflow: hidden;
+}
+
+.portrait img,
+.custom-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.portrait-initial {
+  font: var(--weight-semibold) var(--role-h1) / 1 var(--font-heading);
+  color: var(--color-primary);
+}
+
+.portrait-sign {
+  width: 45%;
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* the assistant as it is now */
+.custom-try {
+  display: contents;
+}
+
+.custom-now,
+.custom-save {
+  min-width: 0;
+  margin: 0;
+}
+
+.custom-now,
+.custom-save {
+  scroll-margin-top: var(--space-16);
+}
+
+.custom-now .talk-screen .live {
+  margin-bottom: var(--space-3);
+}
+
+.custom-now-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.custom-now-head > div:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.custom-now-head p {
+  margin: 0;
+}
+
+.custom-now-name {
+  font: var(--weight-semibold) var(--role-h4) / var(--lh-snug) var(--font-heading);
+}
+
+.custom-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--space-16);
+  height: var(--space-16);
+  border-radius: var(--radius-full);
+  background: var(--color-raised);
+  overflow: hidden;
+}
+
+.custom-face .portrait-initial {
+  font-size: var(--role-h3);
+}
+
+.custom-now .talk-rest {
+  display: none;
+}
+
+.custom-now .btn-call {
+  font-size: var(--scale-lg);
+  padding-inline: var(--space-6);
+}
+
+.custom-save p {
+  margin: 0 0 var(--space-2);
+}
+
+.customize-parts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+.customize-parts li {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.customize-parts a {
+  display: grid;
+  gap: var(--space-1);
+  min-height: var(--touch);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.next-steps li.customize-it {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.customize-it > .customize-parts {
+  grid-column: 1 / -1;
+  list-style: none;
+}
+
+.first-customize > summary {
+  min-height: var(--touch);
+  align-content: center;
+  cursor: pointer;
+}
+
+.first-customize > .customize-parts {
+  margin-top: var(--space-3);
+}
+
+.call-customize a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+@media (hover: hover) {
+  .chip:hover,
+  .play:not([data-state="making"], [data-state="playing"]):hover,
+  .customize-parts a:hover {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+  }
+}
+
+@media (max-width: 1099px) {
+  .custom-save[data-dirty] {
+    position: sticky;
+    bottom: calc(var(--touch) + var(--space-6) + env(safe-area-inset-bottom));
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    box-shadow: 0 -4px 20px rgb(0 0 0 / 0.14);
+  }
+
+  .custom-save[data-dirty] > p {
+    margin: 0;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+  .custom-save[data-dirty] {
+    bottom: var(--space-4);
+  }
+}
+
+@media (min-width: 1100px) {
+  .customize {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    column-gap: var(--space-8);
+  }
+
+  .custom-head {
+    grid-column: 1 / -1;
+  }
+
+  .custom-nav-try {
+    display: none;
+  }
+
+  .custom-try {
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+    display: grid;
+    gap: var(--space-4);
+    max-height: calc(100vh - var(--space-8));
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .play-ring {
+    animation: play-turn 700ms linear infinite;
+  }
+
+  .play-bars i {
+    animation: play-bar 620ms ease-in-out infinite alternate;
+    transform-origin: center;
+  }
+
+  .play-bars i:nth-child(2) {
+    animation-delay: -310ms;
+  }
+
+  .play-bars i:nth-child(3) {
+    animation-delay: -160ms;
+  }
+
+  @keyframes play-turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @keyframes play-bar {
+    from {
+      transform: scaleY(0.35);
+    }
+  }
+}

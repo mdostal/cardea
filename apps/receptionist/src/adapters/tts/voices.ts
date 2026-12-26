@@ -21,3 +21,15 @@ export function voicesOf(descriptor: AdapterDescriptor<string> | undefined): rea
   const list = (descriptor as Partial<TtsVoiceList>).voices;
   return typeof list === 'function' ? list.call(descriptor) : undefined;
 }
+
+/** What a `tts` descriptor may say about its price: US dollars for a minute of speech, 0 when it is free. */
+export interface TtsCost {
+  usdPerMinute: number;
+}
+
+/** About what a minute of speech costs with a `tts` adapter, or `undefined` when it does not say (PANT-3532). */
+export function speechCostOf(descriptor: AdapterDescriptor<string> | undefined): number | undefined {
+  if (descriptor?.capability !== 'tts') return undefined;
+  const cost = (descriptor as Partial<TtsCost>).usdPerMinute;
+  return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
+}

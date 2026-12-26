@@ -44,6 +44,7 @@ import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type {
   CallOutcome,
@@ -398,39 +399,52 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
      * The setup for one conversation. `call` is set when a conversation is starting with a known contact;
      * without it (the carrier's first line, before anyone is known) a mixed role names no assistant.
      */
-    const screening = async (call?: { contactId: string }): Promise<ScreeningSetup> => {
+    const screening = async (call?: { contactId: string; trying?: TriedAssistant }): Promise<ScreeningSetup> => {
       try {
         const loaded = await source.load();
+        // An assistant tried before it is saved (PANT-3532) answers in place of the pairing, picks nothing and
+        // is not counted for any assistant.
+        const trying = call?.trying;
         // Who answers (PANT-3333, D108): fixed here, from the stored pairing and what brought the call only.
         // A role with several assistants picks here too, before the first word, and keeps a person's pick
         // (PANT-3359). A try-it conversation picks but keeps nothing. A meeting never picks here: a mixed role's
         // meeting names the assistant picked at booking (PANT-3387), so the invitation, the name in the room and
         // the voice agree.
         const asked = typeof deps.path.assistant === 'function' ? await deps.path.assistant() : deps.path.assistant;
-        const paired = await assistantForCall(
-          home,
-          slug,
-          asked,
-          call === undefined || meeting !== undefined
-            ? undefined
-            : deps.trial === undefined
-              ? { picks: store, contactId: call.contactId }
-              : { picks: store },
-        );
+        const paired =
+          trying === undefined
+            ? await assistantForCall(
+                home,
+                slug,
+                asked,
+                call === undefined || meeting !== undefined
+                  ? undefined
+                  : deps.trial === undefined
+                    ? { picks: store, contactId: call.contactId }
+                    : { picks: store },
+              )
+            : undefined;
         if (paired?.refused !== undefined) {
           warn(
             undefined,
             `${slug} does not allow assistant ${paired.refused}; its default ${paired.assistant.slug} answers.`,
           );
         }
-        const characterOwner = paired === undefined ? slug : paired.assistant.character;
+        const characterOwner =
+          trying !== undefined ? trying.character : paired === undefined ? slug : paired.assistant.character;
         const character = characterOwner === null ? null : readCharacter(home, characterOwner);
         // Before anyone is known a mixed role cannot say which assistant will answer: it greets in the role's name.
         const unnamed = call === undefined && paired?.pairing.mix !== undefined && typeof asked !== 'string';
         const worn =
-          paired === undefined || unnamed
-            ? loaded
-            : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
+          trying !== undefined
+            ? wearAssistant(
+                loaded,
+                { name: trying.name, personality: { tone: trying.tone, bio: trying.bio } },
+                character?.manifest.persona,
+              )
+            : paired === undefined || unnamed
+              ? loaded
+              : wearAssistant(loaded, paired.assistant, character?.manifest.persona);
         const setup =
           paired === undefined || unnamed
             ? worn
@@ -445,7 +459,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                       : paired.from,
                 },
               };
-        const persona = paired === undefined ? character?.manifest.persona : undefined;
+        const persona = paired === undefined && trying === undefined ? character?.manifest.persona : undefined;
         const document = await deps.settings.document(store);
         // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
         const chattiness = chattinessSettingOf(document);
@@ -872,7 +886,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           recording,
           async loadConfig(ctx) {
             await refreshForbidden();
-            const config = await screening(ctx === undefined ? undefined : { contactId: ctx.contact.contactId });
+            const config = await screening(
+              ctx === undefined
+                ? undefined
+                : {
+                    contactId: ctx.contact.contactId,
+                    ...(ctx.trying === undefined ? {} : { trying: ctx.trying }),
+                  },
+            );
             // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
             if (meeting !== undefined) return config;
             const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));

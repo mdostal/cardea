@@ -157,7 +157,6 @@ describe('a browser signed in with a pairing code', () => {
     const browser = await signInBrowser(p);
     const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
     const inputs: Record<string, object> = {
-      'character.list': {},
       'receptionist.restore': { from: '/nonexistent' },
       'adapters.list': {},
       'adapters.show': { adapter: 'secrets.local' },
@@ -191,6 +190,8 @@ describe('a browser signed in with a pairing code', () => {
       'update.migrate': {},
       'update.auto': {},
     };
+    // The call card reads the signed-in receptionist's knowledge to show an empty-state hint.
+    expect((await browser.call('knowledge.list', { slug: SLUG })).status).toBe(200);
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
       'a2a.peers.add',
@@ -218,7 +219,6 @@ describe('a browser signed in with a pairing code', () => {
       'channels.connect',
       'channels.disconnect',
       'channels.list',
-      'character.list',
       'character.remove',
       'character.starters',
       'character.validate',

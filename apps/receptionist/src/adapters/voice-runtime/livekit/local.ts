@@ -8,6 +8,7 @@
 // `deriveContactId(salt, "voice-local", "local-operator")`, assurance `claimed`.
 import { fileURLToPath } from 'node:url';
 import type { ContactRef } from '@cardea/conversation';
+import type { TriedAssistant } from '../../../contracts/channel.js';
 import type { CallOutcome, ConversationHost, ForwardTargetResolver } from '../../../contracts/index.js';
 import { deriveContactId } from '../../../contracts/index.js';
 import { serverRedisConfig, sipBridgeConfigBody, startSipBridge } from '../../channel/phone-sip/bridge.js';
@@ -47,7 +48,7 @@ export interface LocalSip {
 }
 
 export interface LocalVoiceOptions {
-  roomVoice?(assistant: string): Promise<RoomVoice | undefined>;
+  roomVoice?(assistant: string | TriedAssistant): Promise<RoomVoice | undefined>;
   phone?: PhoneRooms;
   sip?: LocalSip;
   slug: string;
@@ -131,7 +132,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   // One worker job is one room and one participant: one engine conversation.
   const jobs = new Set<Promise<void>>();
   // The Talk page's voice legs (PANT-3415) by room: told the session id, then the end.
-  const legs = new Map<string, { bound(sessionId: string): void; finished(): void }>();
+  const legs = new Map<string, { bound(sessionId: string): void; finished(): void; trying?: TriedAssistant }>();
   const links: LinkServer = await createLinkServer({
     onLink(link, room) {
       if (opts.phone && (room.startsWith('phone-') || room.startsWith('meet-'))) return opts.phone.accept(room, link);
@@ -143,11 +144,17 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
       const leg = legs.get(room);
       legs.delete(room);
       const job = (async () => {
-        const conversation = await opts.host.begin({ channelSessionRef: room, contact });
+        const trying = leg?.trying;
+        const conversation = await opts.host.begin({
+          channelSessionRef: room,
+          contact,
+          ...(trying === undefined ? {} : { trying }),
+        });
         leg?.bound(conversation.sessionId);
         try {
           // Ordered on the same authenticated link as the greeting. No worker-wide state changes.
-          const voice = conversation.answeringAssistant && (await opts.roomVoice?.(conversation.answeringAssistant));
+          const answering = trying ?? conversation.answeringAssistant;
+          const voice = answering && (await opts.roomVoice?.(answering));
           if (voice) link.send({ t: 'voice', ...voice });
           runtime.bindLink(conversation.sessionId, link, room);
           await runtime.attach({ sessionId: conversation.sessionId, contact, conversation, onEvent: () => {} });
@@ -282,7 +289,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
   }
 
   /** A new room for the Talk page's voice; the operator joins it as on the voice page. */
-  const talkLeg = (): TalkLeg => {
+  const talkLeg = (trying?: TriedAssistant): TalkLeg => {
     const room = talkRoomName(opts.slug);
     let bound: (sessionId: string) => void = () => {};
     let finished: () => void = () => {};
@@ -292,7 +299,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
     const ended = new Promise<void>((resolve) => {
       finished = resolve;
     });
-    legs.set(room, { bound, finished });
+    legs.set(room, { bound, finished, ...(trying === undefined ? {} : { trying }) });
     return {
       join: rtcCaller(wsUrl, () => mintTalkToken({ slug: opts.slug, room, identity: LOCAL_OPERATOR, keys }), 16000),
       session,

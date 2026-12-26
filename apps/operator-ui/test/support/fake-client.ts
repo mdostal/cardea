@@ -65,8 +65,9 @@ export function createFakeClient(
     async liveVoice(sessionId, signal) {
       return fake.liveVoice ? fake.liveVoice(sessionId, signal) : null;
     },
-    async characterImage(slug, image, signal) {
-      const result = await client.call('character.gallery', { slug, image }, { signal });
+    async characterImage(of, image, signal) {
+      const whose = typeof of === 'string' ? { slug: of } : of;
+      const result = await client.call('character.gallery', { ...whose, image }, { signal });
       if (result.kind !== 'done' || !result.data.preview) throw new Error('missing preview');
       return result.data.preview;
     },

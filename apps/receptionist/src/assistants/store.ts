@@ -128,14 +128,18 @@ function storedAssistant(home: HomePath, row: AssistantRow, migrated: boolean): 
 
 function mixOf(row: PairingRow): RoleMix | undefined {
   if (row.pick !== 'mix' || row.mix_json === null) return undefined;
-  const parsed = JSON.parse(row.mix_json) as { weights?: unknown; keep_per_contact?: unknown };
+  const parsed = JSON.parse(row.mix_json) as { weights?: unknown; keep_per_contact?: unknown; turn?: unknown };
   const weights: Record<string, number> = {};
   if (typeof parsed.weights === 'object' && parsed.weights !== null) {
     for (const [assistant, weight] of Object.entries(parsed.weights)) {
       if (typeof weight === 'number') weights[assistant] = weight;
     }
   }
-  return { weights, keepPerContact: parsed.keep_per_contact !== false };
+  return {
+    weights,
+    keepPerContact: parsed.keep_per_contact !== false,
+    ...(parsed.turn === 'week' ? { turn: 'week' as const } : {}),
+  };
 }
 
 function pairingOf(row: PairingRow): RolePairing {
@@ -440,7 +444,11 @@ export async function writePairing(
     const mix =
       next.mix === undefined
         ? null
-        : JSON.stringify({ weights: next.mix.weights, keep_per_contact: next.mix.keepPerContact });
+        : JSON.stringify({
+            weights: next.mix.weights,
+            keep_per_contact: next.mix.keepPerContact,
+            ...(next.mix.turn === undefined ? {} : { turn: next.mix.turn }),
+          });
     await store.run(
       `insert into role_assistants
          (receptionist_id, audience, default_assistant, allowed_json, pick, mix_json, updated_at)
@@ -522,6 +530,7 @@ async function pickFromMix(
     ...(requested === undefined ? {} : { requested }),
     ...(row === undefined ? {} : { kept: row.assistant }),
     random,
+    now,
   });
   if (mix.contactId !== undefined && (picked.from === 'mix' || picked.from === 'returning')) {
     await mix.picks.run(

@@ -24,6 +24,7 @@ import { characterGalleryOperation, characterPlaceOperation } from '../../operat
 import { characterRefField } from '../../operations/ops/character-ref.js';
 import { characterStartersOperation } from '../../operations/ops/character-starters.js';
 import { characterSampleOperation, characterVoicesOperation } from '../../operations/ops/character-voice.js';
+import { voicesProvidersOperation } from '../../operations/ops/customize.js';
 import { formatError } from '../output.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -103,8 +104,9 @@ export function registerCommands(program: Command): void {
   const provider = {
     flags: '--provider <name>',
     field: 'provider',
-    description: "speech provider: google or openai (default: the character's, else google)",
+    description: "speech provider, as `character voice-providers` lists it (default: the character's, else google)",
   };
+  registerOperationCommand(character, voicesProvidersOperation, { name: 'voice-providers', arguments: [slug] });
   registerOperationCommand(character, characterVoicesOperation, {
     name: 'voices',
     arguments: [slug],
@@ -119,6 +121,11 @@ export function registerCommands(program: Command): void {
         flags: '--model <name>',
         field: 'model',
         description: "speech model (default: the character's or the provider's)",
+      },
+      {
+        flags: '--style <text>',
+        field: 'instructions',
+        description: "how the voice speaks, at most 300 characters (default: the character's own style)",
       },
       {
         flags: '--text <line>',

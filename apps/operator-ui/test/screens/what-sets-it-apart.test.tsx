@@ -5,7 +5,6 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ANSWERING } from '../../src/app/connections';
 import { sections } from '../../src/app/routes';
-import { teachCommand } from '../../src/screens/NextSteps';
 import { reconfigurePath, SETTINGS_PATH } from '../../src/screens/Settings';
 import { APART, ApartList, WhatItDoes } from '../../src/screens/WhatItDoes';
 import { AI_PATH, CLAUDE_CODE_LINE, DESKTOP_CONFIG, WithYourAi } from '../../src/screens/WithYourAi';
@@ -74,7 +73,11 @@ describe('what sets it apart', () => {
     const card = await screen.findByRole('region', { name: 'What it does for you' });
     expect(await within(card).findByText('Remembers 3 people')).toBeTruthy();
     expect(within(card).getByText('Knows nothing you taught it yet')).toBeTruthy();
-    expect(within(card).getByText(teachCommand(SLUG))).toBeTruthy();
+    expect(
+      within(card)
+        .getByRole('link', { name: /Teach it/ })
+        .getAttribute('href'),
+    ).toBe('/knowledge');
     expect(within(card).getByText('Your rules: asks you before it books')).toBeTruthy();
     expect(within(card).getByText(/Runs on This computer; important changes wait for your yes/)).toBeTruthy();
     expect(await within(card).findByText('No assistant has used it yet')).toBeTruthy();

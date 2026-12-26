@@ -25,7 +25,7 @@ const TEXT_ONLY = [
   /^https:\/\/vrm\.dev\/licenses\/1\.0\/$/,
   /^http:\/\/hacksoflife\.blogspot\.ch\/2009\/11\/per-pixel-tangent-space-normal-mapping\.html$/,
   /^\/\/i\.test/,
-  // The command the call card shows for reading a company's website (PANT-3518).
+  // The example address a page shows for reading a company's website (PANT-3518).
   /^https:\/\/www\.example\.com\/$/,
   // Where a person makes a Flayr read key: a link they press on the Characters screen (PANT-3536).
   /^https:\/\/flayr\.social\/developers$/,

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { ANSWERING } from '../../src/app/connections';
-import { NextSteps, teachCommand } from '../../src/screens/NextSteps';
+import { NextSteps } from '../../src/screens/NextSteps';
 import { PHONE_PATH, Settings } from '../../src/screens/Settings';
 import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
@@ -51,18 +51,21 @@ describe('Get it ready, on Home', () => {
     const user = userEvent.setup();
     const { client: fake } = client({ booking: 'booking.google', answering: false, calls: 1 });
     const view = renderScreen(<NextSteps slug={SLUG} />, { services: fakeServices({ client: fake }) });
-    // Talked and calendar done; teach, phone and answering left; "Make it yours" is optional and not counted.
+    // Talked and calendar done; teach, phone and answering left; "Customize it" is optional and not counted.
     expect(await screen.findByText('2 of 5 done')).toBeTruthy();
-    expect(screen.getByText(/\(optional\)/)).toBeTruthy();
-    // Teaching has no screen: the next step shows the command to run.
-    const teach = screen.getByText('Teach it').closest('li') as HTMLElement;
+    expect(screen.getByText(/^Optional:/)).toBeTruthy();
+    const teach = screen.getByText('Teach it', { selector: 'strong' }).closest('li') as HTMLElement;
     expect(teach.dataset.next).toBe('yes');
-    expect(within(teach).getByText(teachCommand(SLUG))).toBeTruthy();
+    expect(
+      within(teach)
+        .getByRole('link', { name: /Teach it/ })
+        .getAttribute('href'),
+    ).toBe('/knowledge');
     expect(screen.getByRole('link', { name: /Give it a phone line/ }).getAttribute('href')).toBe(PHONE_PATH);
     const order = [...document.querySelectorAll('.next-steps li strong')].map((node) => node.textContent);
     expect(order).toEqual([
       'Talk to it',
-      'Make it yours',
+      'Customize it',
       'Teach it',
       'Connect your calendar',
       'Give it a phone line',

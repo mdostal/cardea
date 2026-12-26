@@ -685,7 +685,7 @@ as a call when it ends. It needs no phone number and no public address.
   the Speak button. Save calls `knowledge.add` with one public `info` entry, "What we do", and `answering: true`;
   from the browser that is a pending approval, approved in place with Approve here (D41, D110). Once approved the
   page says the next call answers from it. A refusal (a receptionist whose type cannot answer) is shown in plain
-  words and the words stay in the box. The `cardea knowledge draft` command stays under it as the second way.
+  words and the words stay in the box. Under it a link opens the Knowledge screen, which reads the website.
 - **Answering sooner** (PANT-3435, `speech.early_answer`, off until set): once the operator's voice has been
   quiet for 150 ms, the Google listener tells the words so far, and the conversation starts the model on them
   while Google still waits out its 400 ms pause. The turn takes that answer only when its final words are the

@@ -18,7 +18,6 @@ it('talks by typing on a call card in the demo, the replies under the name', asy
   renderScreen(<CallCard slug="front-desk" name="Nora" />, {
     services: {
       ...fakeServices(),
-      setupPath: '/setup',
       session: createMemorySession('demo'),
       client,
       person: createDemoPerson(),

@@ -813,6 +813,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     const { document } = read.settings;
     const chosen = document.adapters[adapter.capability];
     if (chosen?.id === adapter.id) return { adapter, settings: chosen.settings };
+    // An assistant may speak with any speech provider of this build, whatever the receptionist's own is (PANT-3532).
+    if (adapter.capability === 'tts') return { adapter, settings: {} };
     const channel = document.channels?.find((one) => one.id === adapter.id && one.account === undefined);
     if (channel !== undefined) return { adapter, settings: channel.settings };
     const joiner = meetingsOf(document).joiners.find((one) => one.id === adapter.id);

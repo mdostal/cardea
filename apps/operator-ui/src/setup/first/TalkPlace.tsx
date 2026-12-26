@@ -10,6 +10,7 @@ import { ApproveHere } from '../../app/ApproveHere';
 import { useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
+import { customizeRolePath } from '../../customize/paths';
 import { TalkWith } from '../../screens/Talk';
 import { approvalId } from '../Created';
 import { ModelKeyStep } from '../ModelKeyStep';
@@ -207,7 +208,7 @@ export function TalkPlace() {
         <div className="first-talk">
           <TalkWith slug={slug} name={name} embedded onEnded={() => change({ talked: true })} />
           <aside className="first-beside" aria-label="Change how it went">
-            <Link href="/characters" className="btn btn-secondary">
+            <Link href={customizeRolePath(slug, 'voice')} className="btn btn-secondary">
               {ANOTHER_VOICE}
             </Link>
             <Button variant="secondary" disabled={busy} onClick={() => void another()}>

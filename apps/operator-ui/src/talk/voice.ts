@@ -7,6 +7,7 @@
 // voice worker hears that and stops, and this side keeps only a short lead of its audio queued so the
 // stop is heard at once.
 
+import type { TriedAssistant } from '../api/operations';
 import type { PlayedSound } from '../live/face-motion';
 
 export const VOICE_PATH = '/api/v1/ui/voice';
@@ -30,6 +31,8 @@ export interface VoiceOptions {
   token: string;
   /** Holds this setup interview instead of a test call (PANT-3461). */
   interview?: string;
+  /** Answers as this assistant, which is not saved (PANT-3532). */
+  trying?: TriedAssistant;
   onNotice(notice: VoiceNotice): void;
 }
 
@@ -66,7 +69,7 @@ export function toPcm16(input: Float32Array, from: number, to: number = VOICE_RA
   return out;
 }
 
-export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): VoiceHandle {
+export function startVoice({ slug, token, interview, trying, onNotice }: VoiceOptions): VoiceHandle {
   let done = false;
   let socket: WebSocket | undefined;
   let stream: MediaStream | undefined;
@@ -155,7 +158,15 @@ export function startVoice({ slug, token, interview, onNotice }: VoiceOptions): 
       held = joined.slice(at);
     };
     socket.onopen = () =>
-      socket?.send(JSON.stringify({ t: 'start', token, receptionist: slug, ...(interview ? { interview } : {}) }));
+      socket?.send(
+        JSON.stringify({
+          t: 'start',
+          token,
+          receptionist: slug,
+          ...(interview ? { interview } : {}),
+          ...(trying ? { trying } : {}),
+        }),
+      );
     socket.onmessage = (event: MessageEvent) => {
       if (done) return;
       if (event.data instanceof ArrayBuffer) return play(event.data);

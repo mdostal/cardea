@@ -416,3 +416,9 @@ tickets:
   PANT-3514:
     kind: chore
     why: "A browser sign-in code lasts thirty minutes instead of five, the refusal names the possible reasons, and the name box says what it is for; the operator met all three on the first real sign-in."
+  PANT-3520:
+    kind: fix
+    why: "Reads a company's site into facts to review and publish (knowledge.scan, knowledge.publish); it reaches dev inside the branch of PANT-3527, whose story s11-first-five-minutes uses it."
+  PANT-3526:
+    kind: fix
+    why: "A browser talk uses the answering assistant's own voice; it reaches dev inside the branch of PANT-3532, whose story s11-customize-it proves it in a browser (apps/operator-ui/e2e/customize.e2e.ts)."

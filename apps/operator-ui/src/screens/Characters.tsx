@@ -29,6 +29,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { UntrustedText } from '../components/UntrustedText';
+import { customizePath } from '../customize/paths';
 import { CharacterEditor } from './CharacterEditor';
 import { CharacterVoices, type OwnVoice } from './CharacterVoices';
 import { FlayrAccount } from './FlayrAccount';
@@ -44,7 +45,7 @@ type Face = FaceChoice;
 /** How long "Play states" shows each state. */
 export const STATE_STEP_MS = 800;
 
-interface AssistantRow {
+export interface AssistantRow {
   slug: string;
   name?: UntrustedValue;
   meetingName?: UntrustedValue;
@@ -77,7 +78,7 @@ function textAt(untrusted: Untrusted, path: string, value: unknown): UntrustedVa
   return typeof value === 'string' && value !== '' ? { text: value, source: 'operator', truncated: false } : undefined;
 }
 
-function assistantRows(data: OperationOutput<'assistants.list'>, untrusted: Untrusted): AssistantRow[] {
+export function assistantRows(data: OperationOutput<'assistants.list'>, untrusted: Untrusted): AssistantRow[] {
   return data.assistants.map((a, i) => {
     const at = (field: string, value: unknown) => textAt(untrusted, `assistants[${i}].${field}`, value);
     const voice = at('voice.voice', a.voice?.voice);
@@ -219,6 +220,9 @@ function Overview() {
                 ) : (
                   <p className="muted">Wears no character</p>
                 )}
+                <Link href={customizePath(a.slug)} className="btn btn-secondary">
+                  Customize
+                </Link>
                 {characters && characters.length > 0 && (
                   <Button variant="secondary" onClick={() => setChoosing({ assistant: a.slug })}>
                     Change

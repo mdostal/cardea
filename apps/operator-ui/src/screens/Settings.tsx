@@ -28,6 +28,7 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
+import { customizeRolePath } from '../customize/paths';
 import { BookingSetting } from '../meetings/BookingMode';
 import { NotesDestination } from '../meetings/NotesDestination';
 import { hasBrowserJoiner } from '../meetings/text';
@@ -365,6 +366,7 @@ export function Settings() {
         <Link href={addAnotherPath(own?.organisation ? own.slug : undefined)}>Add another receptionist</Link>
         <Link href={WHERE_PATH}>Where it runs</Link>
         <Link href={VOICES_PATH}>Voices and models</Link>
+        {slug ? <Link href={customizeRolePath(slug)}>Voice, persona and character</Link> : null}
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}

@@ -3,12 +3,14 @@
 // types it, and Save stores it as one public entry through knowledge.add, which waits for their approval here (D41,
 // D110) and switches on answering from it. Only the count of entries is read; what they say is never drawn here.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import { OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
 import { StatusLine } from '../components/StatusLine';
+import { KNOWLEDGE_PATH } from '../screens/Knowledge';
 
 /** What the page says when the assistant has been told nothing. */
 export function knowsNothingLine(name: string, company?: string): string {
@@ -24,9 +26,6 @@ export function whatWeDoQuestion(company?: string): string {
 export function knowsNowLine(name: string): string {
   return `Stored. On the next call ${name} answers questions about the company from what you said.`;
 }
-
-/** The website or a text about the company drafts entries for the person to check (docs/knowledge.md). */
-export const knowledgeCommand = (slug: string) => `cardea knowledge draft ${slug} --from "<url or file>"`;
 
 /** The entry the spoken answer becomes: public, so callers may hear it, and answering from it switched on. */
 export const WHAT_WE_DO_TITLE = 'What we do';
@@ -152,8 +151,8 @@ export function KnowsNothing({ slug, name, company }: { slug: string; name: stri
         </form>
       )}
       <p className="small">
-        Or tell it more: its website or a page about the company drafts what it may say, for you to check. At a
-        terminal: <code>{knowledgeCommand(slug)}</code>
+        Or tell it more: its website or a page about the company drafts what it may say, for you to check.{' '}
+        <Link href={KNOWLEDGE_PATH}>Teach it from your website</Link>
       </p>
     </div>
   );

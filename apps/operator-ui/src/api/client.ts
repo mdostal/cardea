@@ -55,7 +55,8 @@ export interface CallOptions {
 }
 
 export interface OperationsClient {
-  characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
+  /** An image of a receptionist's own character, or of a library character by its id. */
+  characterImage(of: string | { id: string }, image: string, signal: AbortSignal): Promise<string>;
   /**
    * A character's 3D model (PANT-3421) from the operator listener's model route, as one self-contained GLB;
    * `ref` is a library id or a receptionist slug. Needs `read`. Kept in memory only, never cached.
@@ -208,8 +209,13 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     throw new OperationError(code, message(code, serverMessage || code), response.status);
   }
 
-  async function characterImage(slug: string, image: string, signal: AbortSignal): Promise<string> {
-    const response = await send('character.gallery', { slug, image }, signal, 'image/*');
+  async function characterImage(of: string | { id: string }, image: string, signal: AbortSignal): Promise<string> {
+    const response = await send(
+      'character.gallery',
+      { ...(typeof of === 'string' ? { slug: of } : of), image },
+      signal,
+      'image/*',
+    );
     if (response.status === 401) signOut(401);
     const type = response.headers.get('content-type');
     if (!response.ok || !type || !/^image\/(png|jpeg|webp)$/.test(type))

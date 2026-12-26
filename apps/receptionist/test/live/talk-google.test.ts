@@ -1,7 +1,7 @@
 // PANT-3420: Talk by voice on the Google key a receptionist already has, through the running service: no local
 // voice pair, a signed-in browser's socket, the stored receptionist with a scripted model, and a fake listener and
 // voice in place of Google's. The key stays in the service.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TtsAdapter } from '@cardea/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import WebSocket from 'ws';
 import * as googleStream from '../../src/adapters/tts/google-stream.js';
 import type { StreamingStt } from '../../src/contracts/meeting.js';
 import { signInBrowser } from '../support/browser-session.js';
-import { SLUG } from '../support/fake-providers.js';
+import { MODEL_KEY, SLUG, SPEECH_KEY } from '../support/fake-providers.js';
 import { type LivePhone, livePhone, until } from '../support/live-phone.js';
 
 const KEY = 'google-test-key-not-real';
@@ -135,7 +135,18 @@ it('speaks each answering assistant on one Google listening key and falls back w
     yield Buffer.alloc(4800, 1);
   });
   try {
-    phone = await livePhone({ talkGoogle: { listening: google().seam.listening }, afterInit: withKey });
+    phone = await livePhone({
+      talkGoogle: { listening: google().seam.listening },
+      afterInit: async (h) => {
+        // No OpenAI key at all: the model's own key would do for its speech too (PANT-3532).
+        const file = join(h.home, 'secrets.env');
+        const kept = readFileSync(file, 'utf8')
+          .split('\n')
+          .filter((one) => !one.includes(MODEL_KEY) && !one.includes(SPEECH_KEY));
+        writeFileSync(file, kept.join('\n'));
+        await withKey(h);
+      },
+    });
     const browser = await signInBrowser(phone);
     const origin = new URL(phone.operatorUrl).origin;
     for (const [name, provider, voice, expected] of [

@@ -17,11 +17,11 @@
 // "Call Emily"; when voice cannot run it says what is missing and leads to it, and typing is a small link
 // beside it. Text never stands in for voice without a word. While a voice conversation runs, one line says
 // who is speaking.
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { createEventStore, useEvents } from '../api/events';
-import type { TalkOutcome, VoiceMissing } from '../api/operations';
+import type { TalkOutcome, TriedAssistant, VoiceMissing } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
@@ -68,6 +68,8 @@ export function voiceFixLabel(missing: VoiceMissing, name?: string): string {
       return `Finish the setup${to}`;
     case 'speech_key':
       return `Paste the speech key${to}`;
+    case 'this_voice':
+      return 'Not in this voice yet';
     default:
       return `Restart Cardea${to}`;
   }
@@ -214,8 +216,10 @@ function VoiceSetup({ slug, missing, onStored }: { slug: string; missing: VoiceM
   return (
     <div className="talk-voice-setup" data-missing={missing}>
       <p className="small">{VOICE_MISSING_LINE[missing]}</p>
-      {missing === 'voice_runtime' || missing === 'speech_server' || missing === 'receptionist' ? null : missing ===
-        'speech_key' ? (
+      {missing === 'voice_runtime' ||
+      missing === 'speech_server' ||
+      missing === 'receptionist' ||
+      missing === 'this_voice' ? null : missing === 'speech_key' ? (
         <AdapterKeyForm
           receptionist={slug}
           adapter={VOICE_ADAPTER}
@@ -248,11 +252,15 @@ export interface TalkWithProps {
   name?: string;
   /** Drawn inside a card of its own: no page title and no list of things to try. */
   embedded?: boolean;
+  /** Answers as this assistant, which is not saved (PANT-3532): the voice and the manner of the Customize page. */
+  trying?: TriedAssistant;
+  /** Drawn in place of the receptionist's own character, for one that is not saved. */
+  portrait?: ReactNode;
 }
 
-export function TalkWith({ slug, interview, onEnded, name, embedded = false }: TalkWithProps) {
+export function TalkWith({ slug, interview, onEnded, name, embedded = false, trying, portrait }: TalkWithProps) {
   const { client, openStream, session } = useServices();
-  const [voice, askVoice] = useVoiceState(slug);
+  const [voice, askVoice] = useVoiceState(slug, trying);
   const voiceHandle = useRef<VoiceHandle | null>(null);
   const endedHere = useRef(false);
   const [stopped, setStopped] = useState<string | null>(null);
@@ -310,6 +318,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
       slug,
       token,
       ...(interview === undefined ? {} : { interview }),
+      ...(trying === undefined ? {} : { trying }),
       onNotice(notice) {
         if (notice.t === 'session') {
           current = notice.id;
@@ -345,7 +354,11 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
     setOutcome(null);
     setStopped(null);
     try {
-      const result = await client.call('talk.start', { slug, ...(interview === undefined ? {} : { interview }) });
+      const result = await client.call('talk.start', {
+        slug,
+        ...(interview === undefined ? {} : { interview }),
+        ...(trying === undefined ? {} : { trying }),
+      });
       if (result.kind === 'done') setPhase({ kind: 'open', sessionId: result.data.session_id });
     } catch (caught) {
       setError(failure(caught));
@@ -408,7 +421,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
           {sessionId ? (
             <div className="live" data-session={sessionId}>
               <div className="conversation-body">
-                {slug && (
+                {portrait ?? (
                   <CharacterPanel
                     key={JSON.stringify([slug, sessionId])}
                     slug={slug}
@@ -425,9 +438,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false }: T
               </div>
             </div>
           ) : (
-            <div className="talk-rest">
-              <CharacterPanel key={slug} slug={slug} state="idle" />
-            </div>
+            <div className="talk-rest">{portrait ?? <CharacterPanel key={slug} slug={slug} state="idle" />}</div>
           )}
           {outcome ? (
             <StatusLine tone="info">
