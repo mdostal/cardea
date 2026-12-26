@@ -7,6 +7,7 @@ import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { setupApplyOperation } from './ops/setup-apply.js';
 import { SETUP_GUIDE_OPERATIONS } from './ops/setup-guide.js';
 import { SHARE_OPERATIONS } from './ops/share.js';
+import { SHARE_EXPORT_OPERATIONS } from './ops/share-export.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
 import { TRUST_OPERATIONS } from './ops/trust.js';
 import { VALUE_OPERATIONS } from './ops/value.js';
@@ -284,6 +285,7 @@ export const ALL_OPERATIONS = [
   ...QUARANTINE_OPERATIONS,
   ...VALUE_OPERATIONS,
   ...SHARE_OPERATIONS,
+  ...SHARE_EXPORT_OPERATIONS,
   ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
   dmConfigure,

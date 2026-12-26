@@ -94,6 +94,8 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   // Switching off deletes the shares not approved; switching on is approved elsewhere.
   'share.set': { on: false },
   'share.drop': { id: '0123456789abcdef' },
+  // Setting the address is confirmed (and approved elsewhere); clearing it takes effect at once.
+  'share.repository': { repository: 'example-org/lessons' },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -279,6 +281,8 @@ function makeRecordingRegistry(op: AnyOperation) {
         };
       if (op.name === 'share.set') return { on: false, changed: true, deleted: 0, next: 'cardea share list' };
       if (op.name === 'share.drop') return { id: '0123456789abcdef', state: 'dropped', next: 'cardea share list' };
+      if (op.name === 'share.repository')
+        return { repository: 'example-org/lessons', changed: true, next: 'cardea share export <id>' };
       if (op.name === 'meetings.mode') return { id: 'meeting-1', mode: 'networking', changed: true };
       if (op.name.startsWith('value.suggestion.'))
         return {
