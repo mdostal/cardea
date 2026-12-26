@@ -154,7 +154,10 @@ const about = capped(THOUGHT_CAPS.about).nullable().meta({
 const thoughtFields = {
   ask: capped(THOUGHT_CAPS.question)
     .nullable()
-    .meta({ description: 'Something they asked that you cannot answer now, as a short question to think about in the background; never a question for them. Otherwise null.' }),
+    .meta({
+      description:
+        'Something they asked that you cannot answer now, as a short question to think about in the background; never a question for them. Otherwise null.',
+    }),
   add: thoughtIds.optional(),
   drop: thoughtIds.optional(),
   told: thoughtIds.optional(),

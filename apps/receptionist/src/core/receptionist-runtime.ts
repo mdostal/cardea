@@ -18,8 +18,8 @@ import type {
   Registry,
   ThoughtEvent,
 } from '@cardea/conversation';
-import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { deepModelOf } from '../adapters/llm/deep.js';
+import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
 import { assistantForCall } from '../assistants/store.js';
@@ -109,10 +109,10 @@ import { createLiveHandover, type LiveHandover } from '../takeover/live-handover
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
-import { openNamedModel } from './named-model.js';
 import { offerCallContact } from './call-contacts.js';
 import type { LiveSide } from './live-side.js';
 import { hedgedModel, reportingModel } from './model-failures.js';
+import { openNamedModel } from './named-model.js';
 
 /**
  * How the composition root reads stored settings. `cli/services.ts` supplies it over the settings

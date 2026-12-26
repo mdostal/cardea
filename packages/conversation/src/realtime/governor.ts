@@ -573,7 +573,7 @@ export function createRealtimeGovernor(
           askedBeforeMessage = true;
           let ask: string | undefined;
           try {
-            ask = cfg.askBeforeMessage(state(), passed.message);
+            ask = cfg.askBeforeMessage(state(), passed.message, latestWords);
           } catch {
             ask = undefined;
           }

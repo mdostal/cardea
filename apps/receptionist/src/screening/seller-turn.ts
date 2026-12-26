@@ -43,7 +43,9 @@ const waysToReach = (request: LlmRequest<unknown>): boolean => {
   return (
     /[^\s@]+@[^\s@]+\.[^\s@]+/.test(said) ||
     /(?:\d[\s().-]*){7,}/.test(said) ||
-    request.history.some((line) => line.role === 'assistant' && /\b(?:reach you|(?:number|e-?mail)[^.]*\?)/i.test(line.text))
+    request.history.some(
+      (line) => line.role === 'assistant' && /\b(?:reach you|(?:number|e-?mail)[^.]*\?)/i.test(line.text),
+    )
   );
 };
 
@@ -103,7 +105,9 @@ export function sellerTurn(
           answer.action = { type: 'end', reason: 'no_fit' };
         } else {
           const first = state.kept === 0;
-          answer.say = createPitchController(config, state.kept).evaluateReply(answer.say, { said: saidIn(request) }).say;
+          answer.say = createPitchController(config, state.kept).evaluateReply(answer.say, {
+            said: saidIn(request),
+          }).say;
           const action = ActionSchema.safeParse(answer.action);
           if (
             action.success &&

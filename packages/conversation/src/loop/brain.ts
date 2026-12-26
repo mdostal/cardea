@@ -24,7 +24,15 @@ import { brainPart } from '../parts.js';
 import type { TrustedRules } from '../rules.js';
 import type { ContentPart, Turn } from '../turn.js';
 import { THOUGHT_CAPS, type ThoughtDecision } from './actions.js';
-import { answerRunner, gaveReply, type JobInput, type JobKind, type JobRunner, prepareRunner, worthPreparing } from './jobs.js';
+import {
+  answerRunner,
+  gaveReply,
+  type JobInput,
+  type JobKind,
+  type JobRunner,
+  prepareRunner,
+  worthPreparing,
+} from './jobs.js';
 import { costUnits } from './limit-counter.js';
 import { systemNotice } from './model-input.js';
 import type { Clock } from './types.js';

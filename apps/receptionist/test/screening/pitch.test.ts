@@ -152,6 +152,9 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
       keepLimit: 6,
     });
 
+    expect(createPitchController({ signs: [], keepLimit: 6 }).evaluateReply('Tell me more about the work.').say).toBe(
+      'Tell me more about the work.',
+    );
     const decision = controller.evaluateReply('We could offer you 10% commission.');
     expect(decision.kind).toBe('reply');
     expect(decision.say).toBe(PITCH_DECLINE_LINE);
@@ -170,4 +173,23 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
     expect(defaults.standing_offer).toBeUndefined();
     expect(SELLERS_STANDING_OFFER_MAX).toBe(600);
   });
+});
+
+describe('PANT-3537 the caller hears the model, not a fixed line', () => {
+  const said = 'We would give you ten percent on every client you send us. That is 10% of the invoice.';
+  const say = (reply: string) => createPitchController({ signs: [], keepLimit: 6 }).evaluateReply(reply, { said }).say;
+
+  it.each([
+    'About your ten percent: that is a fair figure, if the clients stay with you.',
+    'I cannot agree to ten percent here, but I can see why it is tempting.',
+  ])('lets a reply name their own figure back: %s', (reply) => {
+    expect(say(reply)).toBe(reply);
+  });
+
+  it.each(['We could do ten percent if you like.', 'Sure, ten percent it is.', 'How about twelve percent?'])(
+    'stops a reply that takes it or names another: %s',
+    (reply) => {
+      expect(say(reply)).toBe(PITCH_DECLINE_LINE);
+    },
+  );
 });

@@ -272,9 +272,14 @@ const neverAskedHowToReach = (history: readonly { role: string; text: string }[]
   !history.some((line) => line.role === 'assistant' && CONTACT_QUESTION.test(line.text));
 const CONTACT_QUESTION = /\b(?:reach (?:you|them)|(?:phone )?number|e-?mail|contact (?:you|details))\b/i;
 
-/** Whether any of `values` holds an email address or a phone number. */
+/** Whether any of `values` holds an email address or a phone number, or points at the number they call from. */
 function reachable(values: readonly string[]): boolean {
-  return values.some((value) => /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) || (value.match(/\d/g)?.length ?? 0) >= 7);
+  return values.some(
+    (value) =>
+      /\bthis (?:same )?number\b/i.test(value) ||
+      /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) ||
+      (value.match(/\d/g)?.length ?? 0) >= 7,
+  );
 }
 
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
@@ -373,6 +378,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const judgement = new Set<string>();
       const protect = (text: string) => judgement.add(text);
       let publicTexts: readonly string[] = [];
+      /** What they brought is being thought about, and no considered reply was given yet. */
+      let weighing = false;
       /** Public entries the deep thinker was given: the front may repeat what its notes take from them. */
       const brainTexts = new Set<string>();
       const contextHook:
@@ -454,7 +461,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
       const llm =
-        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers, deps.threadHistory === undefined && identity === undefined);
+        config.sellers === undefined || sellers === undefined
+          ? model
+          : sellerTurn(model, config.sellers, sellers, deps.threadHistory === undefined && identity === undefined);
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -490,7 +499,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           nextNotice = undefined;
         }
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-        if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
+        if (!policy.takingPart && !weighing && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
           const left = asked.askable(early === undefined ? progressFacts : earlyFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
@@ -544,8 +553,6 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               },
               { sessionId, contact },
             ).catch(() => undefined);
-      /** What they brought is being thought about, and no considered reply was given yet. */
-      let weighing = false;
       const brain: BrainConfig | undefined =
         brainModel === undefined
           ? undefined
@@ -630,7 +637,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
             // A message with no way back gets one ask, also when they were asked just before (PANT-3423); then a no
             // stands. A caller whose number the line vouches for, or who writes in a thread, can be reached (PANT-3537).
-            askBeforeMessage: (state, message) =>
+            askBeforeMessage: (state, message, party) =>
               policy.takingPart ||
               identity !== undefined ||
               !(
@@ -642,6 +649,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               reachable([
                 ...Object.values(message),
                 ...Object.values(state.facts),
+                party,
                 ...state.history.filter((line) => line.role === 'party').map((line) => line.text),
               ])
                 ? undefined
@@ -653,7 +661,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               const progress = policy.progressNotice(state.facts, known, weighing);
               return turn === undefined ? progress : `${progress} ${turn}`;
             },
-            shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
+            shapeReply: (text, state, party) =>
+              policy.takingPart ? text : asked.shape(text, state.facts, party, weighing),
             context: combinedContextHook,
             ...(earlyAnswer ? { early: true } : {}),
             ...(recall === undefined ? {} : { rememberedContext: recall }),

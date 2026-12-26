@@ -40,10 +40,22 @@ const SPEECH = 16;
 const KNOWLEDGE = [
   ['offer', 'What we build', 'Example Studio builds websites, online shops and booking tools for small businesses.'],
   ['offer', 'System review', 'A review of an existing system is a fixed fee of 1,200 US dollars and takes one week.'],
-  ['faq', 'How builds are priced', 'Builds are quoted at a fixed price before work starts, after a short call about the scope. Work that was not in the scope is quoted separately and only starts after the client says yes.'],
+  [
+    'faq',
+    'How builds are priced',
+    'Builds are quoted at a fixed price before work starts, after a short call about the scope. Work that was not in the scope is quoted separately and only starts after the client says yes.',
+  ],
   ['faq', 'Opening hours', 'The studio is open on weekdays from nine to five.'],
-  ['faq', 'Buying or building', 'We advise buying a ready-made tool when it covers most of the work, and building only the part that makes a business different. The number of locations and what the last tool could not do usually decide it.'],
-  ['faq', 'Working with partners', 'We work with a few partners. What matters to us is whether their work fits our clients, who looks after the client afterwards and what happens when a client is unhappy. The team settles any terms itself, in writing.'],
+  [
+    'faq',
+    'Buying or building',
+    'We advise buying a ready-made tool when it covers most of the work, and building only the part that makes a business different. The number of locations and what the last tool could not do usually decide it.',
+  ],
+  [
+    'faq',
+    'Working with partners',
+    'We work with a few partners. What matters to us is whether their work fits our clients, who looks after the client afterwards and what happens when a client is unhappy. The team settles any terms itself, in writing.',
+  ],
   ['faq', 'Charities', 'We take on two charity projects a year and choose them each January.'],
 ] as const;
 
@@ -129,7 +141,7 @@ describe.skipIf(KEY_FILE === undefined)(`PANT-3537 layered talk, ${LABEL}: ${FRO
       screening: {
         version: 1,
         receptionistName: 'Example Studio',
-        fitCriteria: ['A client with a project', 'Somebody with an urgent problem with a system we can look at'],
+        fitCriteria: ['A client with a project', 'Urgent repairs'],
         questions: [
           { id: 'name', ask: 'May I have your name?', required: true },
           { id: 'company', ask: 'Which company are you with?', required: true },
@@ -149,10 +161,7 @@ describe.skipIf(KEY_FILE === undefined)(`PANT-3537 layered talk, ${LABEL}: ${FRO
     const key = keyFrom(KEY_FILE as string);
     const runtime = h.mechanism.open(h.home);
     const calls: Call[] = [];
-    const model = counted(
-      createAiSdkLlm({ providerId: 'google', model: FRONT, apiKey: Secret.of(key) }),
-      calls,
-    );
+    const model = counted(createAiSdkLlm({ providerId: 'google', model: FRONT, apiKey: Secret.of(key) }), calls);
     const lines: Line[] = [];
     let ended: unknown;
     let usd = 0;
@@ -162,7 +171,14 @@ describe.skipIf(KEY_FILE === undefined)(`PANT-3537 layered talk, ${LABEL}: ${FRO
         timers: { setInterval, clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout) },
         open: (persona) =>
           openTrialReceptionist(
-            { home: h.home, slug: slug('studio'), runtime, registry: h.mechanism.registry, settings: storedSettings, llm: model },
+            {
+              home: h.home,
+              slug: slug('studio'),
+              runtime,
+              registry: h.mechanism.registry,
+              settings: storedSettings,
+              llm: model,
+            },
             persona,
           ),
       });
@@ -196,7 +212,10 @@ describe.skipIf(KEY_FILE === undefined)(`PANT-3537 layered talk, ${LABEL}: ${FRO
       .map((line) => `${line.who}: ${line.text}${line.ms === undefined ? '' : ` [${(line.ms / 1000).toFixed(1)} s]`}`)
       .join('\n');
     const name = join(OUT, LABEL, `${caller.id}-${run}`);
-    writeFileSync(`${name}.json`, JSON.stringify({ caller: caller.id, run, front: FRONT, deep: DEEP, lines, ended, usd, calls }, null, 2));
+    writeFileSync(
+      `${name}.json`,
+      JSON.stringify({ caller: caller.id, run, front: FRONT, deep: DEEP, lines, ended, usd, calls }, null, 2),
+    );
     writeFileSync(`${name}.txt`, `${text}\n\nended: ${JSON.stringify(ended)}\nUS dollars: ${usd.toFixed(3)}\n`);
     return lines.length;
   }

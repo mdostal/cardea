@@ -264,7 +264,8 @@ export function gaveReply(said: string, reply: string): boolean {
   return shared >= 5 && shared / wanted.size >= 0.3;
 }
 
-const FIGURE = /\d|%|\b(?:per ?cent|percentage|commission|half|quarter|price|budget|rate|fee|dollars?|euros?|pounds?)\b/i;
+const FIGURE =
+  /\d|%|\b(?:per ?cent|percentage|commission|half|quarter|price|budget|rate|fee|dollars?|euros?|pounds?)\b/i;
 const OFFER =
   /\b(?:offer(?:ing)?|deal|partner(?:s|ship)?|proposal|propose|quote|contract|invest(?:ment|or)?|collaborat\w*|refer(?:ral|rals)?|resell\w*|opportunity|discount|cut of|share of|work together)\b/i;
 const HARD =

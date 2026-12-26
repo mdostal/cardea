@@ -32,12 +32,12 @@ const QUESTION = 'What was agreed about the brochure reprint on the last call?';
 const ANSWER = 'A reprint of 4,200 brochures, delivered by 28 March.';
 
 describe('PANT-2904 settings: brain', () => {
-  it('brain.model is a protected key; off by default; the numbers are checked', async () => {
+  it('brain.model is a protected key; left to the default until chosen; the numbers are checked', async () => {
     expect(protectedBlockOf('brain.model')).toBe('brain');
     expect(protectedBlockOf('brain.timeout_ms')).toBeUndefined();
     const h = await settingsHome();
     const shown = (await h.run(['settings', 'show', 'studio'])).out;
-    expect(shown).toMatch(/^brain\.model\s+off$/m);
+    expect(shown).toMatch(/^brain\.model\s+default$/m);
     expect(shown).toMatch(/^brain\.timeout_ms\s+20000$/m);
     expect(shown).toMatch(/^brain\.max_thoughts\s+4$/m);
 
@@ -75,6 +75,7 @@ describe('PANT-2904 settings: brain', () => {
     expect((await h.run(['settings', 'set', 'studio', 'brain.max_thoughts', '2'], person)).code).toBe(0);
     expect((await h.run(['settings', 'set', 'studio', 'brain.model', 'off'], person)).code).toBe(0);
     expect(brainOf((await h.stored('studio')).document as object)).toEqual({
+      mode: 'quick',
       model: undefined,
       timeout_ms: 8000,
       max_thoughts: 2,
@@ -162,7 +163,11 @@ describe('PANT-2904 the brain through the receptionist', () => {
       const session = await app.host.begin({ channelSessionRef: 'two-speed', contact });
       const out = await runTurn(
         session.handler,
-        partyTurn(session.sessionId, contact, 'What did we agree about the reprint? I have to run.'),
+        partyTurn(
+          session.sessionId,
+          contact,
+          'What did we agree about the reprint? I have to run. Call me back on this number.',
+        ),
       );
       await session.finish({ by: 'engine' });
       return out
@@ -182,15 +187,18 @@ describe('PANT-2904 the brain through the receptionist', () => {
     // The front was offered the thought field and told it can think; the brain got the same rules and the question.
     const turn = r.front[0] as LlmRequest<unknown>;
     expect(turn.input.context.some((part) => part.type === 'text' && part.text.includes('thought.ask'))).toBe(true);
-    const thought = r.brain[0] as LlmRequest<unknown>;
+    // Notes for the talk were started too (PANT-3537); this is the question.
+    const thought = r.brain.find((req) =>
+      req.input.context.some((part) => part.type === 'text' && part.text.startsWith('Question: ')),
+    ) as LlmRequest<unknown>;
     expect(thought.input.rules.text).toBe(turn.input.rules.text);
     expect(thought.input.context).toContainEqual({ type: 'text', text: `Question: ${QUESTION}`, origin: 'brain' });
 
     // The live view hears when it was asked and when it answered; the text is untrusted, the data holds codes.
-    const changes = r.events.filter((event) => event.type === 'thought.changed');
+    const changes = r.events.filter((event) => event.type === 'thought.changed' && event.data.kind === 'answer');
     expect(changes.map((event) => event.data)).toEqual([
-      { thoughtId: 't1', change: 'asked', status: 'thinking' },
-      { thoughtId: 't1', change: 'answered', status: 'answered', found: true, ms: 0 },
+      { thoughtId: 't2', change: 'asked', kind: 'answer', status: 'thinking' },
+      { thoughtId: 't2', change: 'answered', kind: 'answer', status: 'answered', found: true, ms: 0 },
     ]);
     expect(changes[0]?.untrusted).toEqual({ question: { text: QUESTION, source: 'assistant', truncated: false } });
     expect(changes[1]?.untrusted?.answer).toEqual({ text: ANSWER, source: 'brain', truncated: false });
@@ -202,7 +210,7 @@ describe('PANT-2904 the brain through the receptionist', () => {
     expect(summary).toContain(`Open questions to get back on: "${QUESTION}" (found: "${ANSWER}").`);
   });
 
-  it('with brain.model off, the front is offered no thought and no second model is made', async () => {
+  it('with no stronger model of the company and none chosen, the front is offered no thought and no second model is made', async () => {
     const r = await receptionist(undefined);
     await r.call();
     expect(r.models).toEqual([]);
@@ -216,6 +224,7 @@ describe('PANT-2904 the brain through the receptionist', () => {
 describe('PANT-2904 the notes of a call with open questions', () => {
   const thought = (patch: Partial<ThoughtRecord>): ThoughtRecord => ({
     id: 't1',
+    kind: 'answer',
     question: QUESTION,
     status: 'answered',
     found: true,

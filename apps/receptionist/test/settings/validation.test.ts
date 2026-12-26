@@ -19,7 +19,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'retention.card_follows_transcripts, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
-        'brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, screen.spend_cents, improve.auto.examples, improve.auto.offer_wording, ' +
+        'brain.mode, brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, screen.spend_cents, improve.auto.examples, improve.auto.offer_wording, ' +
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
         'improve.budget_cents, judge.model, ' +
         'text.idle_minutes, ' +

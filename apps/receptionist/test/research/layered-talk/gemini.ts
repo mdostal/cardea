@@ -29,20 +29,23 @@ export async function askGemini<T>(opts: {
   level: 'minimal' | 'low' | 'medium' | 'high';
 }): Promise<{ value: T; usd: number }> {
   for (let attempt = 0; ; attempt += 1) {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${opts.model}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': opts.key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: opts.system }] },
-        contents: [{ role: 'user', parts: [{ text: opts.prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseJsonSchema: opts.schema,
-          maxOutputTokens: 8000,
-          thinkingConfig: { thinkingLevel: opts.level },
-        },
-      }),
-    });
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${opts.model}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': opts.key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: opts.system }] },
+          contents: [{ role: 'user', parts: [{ text: opts.prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: opts.schema,
+            maxOutputTokens: 8000,
+            thinkingConfig: { thinkingLevel: opts.level },
+          },
+        }),
+      },
+    );
     if (response.ok) {
       const body = (await response.json()) as {
         candidates?: { content?: { parts?: { text?: string }[] } }[];

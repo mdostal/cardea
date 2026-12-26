@@ -34,6 +34,31 @@ export const PITCH_PASSED_ON_LINE =
 export const PITCH_COUNTER_OFFER_LINE =
   'I cannot agree to different terms or name new figures, but I have noted your request and will pass it on to the operator.';
 
+const WORDS: Readonly<Record<string, number>> = Object.fromEntries(
+  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'
+    .split(' ')
+    .map((word, at) => [word, at + 1]),
+);
+const TENS: Readonly<Record<string, number>> = Object.fromEntries(
+  'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ').map((word, at) => [word, (at + 2) * 10]),
+);
+const SPELLED = new RegExp(
+  `\\b(?:(${Object.keys(TENS).join('|')})(?:[ -](${Object.keys(WORDS).slice(0, 9).join('|')}))?|(${Object.keys(WORDS).join('|')}))(?= ?(?:per ?cent|%))`,
+  'gi',
+);
+
+/** The figures in a text, a spoken percentage ("ten percent") included: speech writes it out. */
+const figuresIn = (text: string): string[] =>
+  numbersInText(
+    text.replace(SPELLED, (_all, tens?: string, unit?: string, word?: string) =>
+      String(
+        tens
+          ? (TENS[tens.toLowerCase()] ?? 0) + (WORDS[unit?.toLowerCase() ?? ''] ?? 0)
+          : WORDS[word?.toLowerCase() ?? ''],
+      ),
+    ),
+  );
+
 /** A sentence that gives, takes or agrees to something. */
 const COMMITS =
   /\b(?:we|i|they|the team)(?:['’](?:d|ll))?\s+(?:\w+\s+){0,2}?(?:do|match|pay|offer|give|accept|agree|meet|take|manage|settle|charge|go (?:with|for))\b|\b(?:deal|sure|agreed|works for us|happy with|fine by us)\b/i;
@@ -44,19 +69,19 @@ const DENIES = /\b(?:cannot|can['’]?t|won['’]?t|not|never|nobody|no one)\b/i
  * A sentence that would give or take that figure stays in, so the figure counts as one of ours.
  */
 function withoutTheirFigures(reply: string, said: string): string {
-  const theirs = new Set(numbersInText(said));
+  const theirs = new Set(figuresIn(said));
   return (reply.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [reply])
     .filter(
       (sentence) =>
-        (COMMITS.test(sentence) && !DENIES.test(sentence)) || numbersInText(sentence).some((n) => !theirs.has(n)),
+        (COMMITS.test(sentence) && !DENIES.test(sentence)) || figuresIn(sentence).some((n) => !theirs.has(n)),
     )
     .join(' ');
 }
 
 /** Returns any numeric tokens in `reply` that do not appear in `standingOffer`. */
 export function extraNumbersInPitchReply(reply: string, standingOffer?: string): string[] {
-  const allowed = new Set(standingOffer ? numbersInText(standingOffer) : []);
-  return numbersInText(reply).filter((num) => !allowed.has(num));
+  const allowed = new Set(standingOffer ? figuresIn(standingOffer) : []);
+  return figuresIn(reply).filter((num) => !allowed.has(num));
 }
 
 /** True when `reply` contains no number outside `standingOffer`. */
@@ -128,7 +153,11 @@ export function createPitchController(config: SellersConfig, kept = 0): PitchCon
         // The model answers in its own words (PANT-3537); a fixed line is said only in place of a reply that names a
         // figure the caller did not. An acceptance is the guard's to stop (PANT-3530).
         const line = repliesKept === 1 ? PITCH_DECLINE_LINE : PITCH_NOTED_LINE;
-        return { kind: 'reply', say: isPitchReplyAllowed(withoutTheirFigures(reply, opts?.said ?? '')) ? reply : line, repliesKept };
+        return {
+          kind: 'reply',
+          say: isPitchReplyAllowed(withoutTheirFigures(reply, opts?.said ?? '')) ? reply : line,
+          repliesKept,
+        };
       }
 
       const extraNumbers = extraNumbersInPitchReply(withoutTheirFigures(reply, opts?.said ?? ''), config.standingOffer);

@@ -180,6 +180,8 @@ export interface ConversationConfig {
   askBeforeMessage?: (
     state: Readonly<ConversationState>,
     message: Readonly<Record<string, string>>,
+    /** What the other party said this turn, which the history of `state` does not hold yet. */
+    party: string,
   ) => string | undefined;
   /** Structured turn outcomes, without model or party text. */
   onSignal?: (signal: 'refused' | 'ask_again') => void;
@@ -334,7 +336,8 @@ const ASKS = /\?|\b(?:let me know|tell me|may i have|could you|can you|please (?
 const CONTACT_ASK = /\b(?:number|e-?mail|reach (?:you|them)|contact)\b/i;
 
 /** A closing line that says something is still to come. */
-const SAYS_OPEN = /\b(?:(?:get|come|be|go) back|follow(?:ing)? up|let you know|hear (?:back|from)|in touch|still open|owe you)\b/i;
+const SAYS_OPEN =
+  /\b(?:(?:get|come|be|go) back|follow(?:ing)? up|let you know|hear (?:back|from)|in touch|still open|owe you)\b/i;
 
 /** Closing lines that may be asked again for what is still open, and questions held back from a close, with a brain. */
 const NOT_YET_MAX = 2;
@@ -773,7 +776,8 @@ export async function createConversation(
               ...again.data,
               facts: { ...response.value.facts, ...again.data.facts },
               // The line was written not to finish, so it does not.
-              action: closesCall(again.data.action) ? null : again.data.action,
+              // Twice a goodbye: it is let go, rather than leave them with one on an open line.
+              action: closesCall(again.data.action) && !LEAVING.test(again.data.say) ? null : again.data.action,
               say: withinLength(again.data.say, limits.maxOutputCharsPerTurn),
             },
           };
@@ -937,7 +941,7 @@ export async function createConversation(
       askedBeforeMessage = true;
       let ask: string | undefined;
       try {
-        ask = cfg.askBeforeMessage(state(), parting);
+        ask = cfg.askBeforeMessage(state(), parting, party);
       } catch {
         ask = undefined;
       }
