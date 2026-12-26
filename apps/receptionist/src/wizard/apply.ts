@@ -52,6 +52,7 @@ import { defaultCharacterDir } from '../character/default.js';
 import { receptionistCharacterId } from '../character/library.js';
 import { importCharacterFromFolder } from '../character/store.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
+import { SELLER_HANDLING_DEFAULT, SELLER_HANDLINGS } from '../contracts/index.js';
 import {
   addProblem,
   createReceptionist,
@@ -154,7 +155,7 @@ import {
   wallRefusal,
 } from './steps/roles.js';
 import { roomSoundFromAnswers } from './steps/room-sound.js';
-import { BRAIN_MODEL_KEY, screeningBlock } from './steps/screening.js';
+import { BRAIN_MODEL_KEY, SELLERS_HANDLING_KEY, screeningBlock, sellersHandlingOf } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
@@ -474,6 +475,17 @@ export function planSetup(
     );
   }
 
+  // Sellers and would-be partners (PANT-3540): heard out by default, which stores nothing; another way is the
+  // protected `sellers.handling` (D41), taken from the terminal only.
+  const sellersHandling = sellersHandlingOf(answers);
+  if (sellersHandling === undefined)
+    return refused(`${SELLERS_HANDLING_KEY} must be one of ${SELLER_HANDLINGS.join(', ')}.`);
+  if (sellersHandling !== SELLER_HANDLING_DEFAULT && by?.via !== 'cli') {
+    return refused(
+      `what to do with sellers is confirmed at the terminal: leave ${SELLERS_HANDLING_KEY} out here and run cardea settings set ${slug.slug} ${SELLERS_HANDLING_KEY} ${sellersHandling} afterwards.`,
+    );
+  }
+
   // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
   // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
   const contextAsks = contextAsksOfAnswers(answers);
@@ -684,6 +696,7 @@ export function planSetup(
             }),
         ...(sound.choice.chattiness === undefined ? {} : { chattiness: sound.choice.chattiness }),
         ...(Object.keys(contextAsks.asks).length === 0 ? {} : { contextAsks: contextAsks.asks }),
+        ...(sellersHandling === SELLER_HANDLING_DEFAULT ? {} : { sellers: { handling: sellersHandling } }),
         role: {
           audience: role.audience,
           ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }),

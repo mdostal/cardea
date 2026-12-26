@@ -383,6 +383,8 @@ export interface SeedChoices {
   chattiness?: Chattiness;
   /** Asking for context first (PANT-2946): the `context_asks` lines the wizard's step wrote; left out, none. */
   contextAsks?: ContextAsks;
+  /** What to do with sellers and would-be partners (PANT-3540); left out, they are heard out. */
+  sellers?: { handling: SellerHandling };
   /**
    * The role the wizard set up (PANT-3336, D108): its audience and, unless it keeps the owner default (the
    * receptionist's own entries only), the knowledge levels it is granted. Both are protected (D41).
@@ -541,6 +543,12 @@ export function withChoices(
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: `response_rules.${name}` });
+  }
+  const handling = choices.sellers?.handling;
+  const heardBefore = sellersOf(preset).handling;
+  if (handling !== undefined && handling !== heardBefore) {
+    document = { ...document, sellers: { ...document.sellers, handling } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'sellers.handling', from: heardBefore, to: handling });
   }
   const defaults = roomSoundOf(preset);
   for (const field of ['choice', 'kinds', 'level_dbfs'] as const) {
