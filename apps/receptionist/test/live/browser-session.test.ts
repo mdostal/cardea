@@ -338,8 +338,6 @@ describe('a browser signed in with a pairing code', () => {
       'numbers.existing.verify',
       'numbers.release',
       'numbers.search',
-      'operator_address.get',
-      'operator_address.set',
       'outcomes.add',
       'outcomes.list',
       'outreach.mark',

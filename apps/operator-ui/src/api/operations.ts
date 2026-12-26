@@ -2325,6 +2325,12 @@ export interface Operations {
     input: { slug: string; host: string };
     output: { receptionist: string; host: string; lines: string[] };
   };
+  // The private https address of your own devices (D92, PANT-3606). Setting it asks, and is approved in place.
+  'operator_address.get': { input: Record<string, never>; output: OperatorAddressView };
+  'operator_address.set': {
+    input: { provider: 'none' | 'tailscale' | 'own_url'; url?: string };
+    output: { provider: string; url: string | null; lines: string[] };
+  };
   // PANT-2886: the public https address the phone company sends calls to. Naming it asks, and is approved in place.
   'public_address.show': { input: Record<string, never>; output: PublicAddressView };
   'public_address.check': { input: Record<string, never>; output: PublicAddressView };
@@ -2387,6 +2393,15 @@ export interface WhereShown {
   server: { tunnel: string; open: string } | null;
   next?: string;
 }
+/** The address your own phone and computers open this page on; `url` is null when only this computer can. */
+export interface OperatorAddressView {
+  provider: 'none' | 'tailscale' | 'own_url';
+  url: string | null;
+  host: string | null;
+  override_hosts: string[];
+  planned: { id: string; label: string; ticket: string }[];
+}
+
 export interface PublicAddressView {
   url: string | null;
   wanted: string | null;

@@ -12,6 +12,7 @@ import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
+import { PrivateAddressHere } from './PrivateAddress';
 import { PublicAddressHere } from './PublicAddress';
 import { SETTINGS_PATH, VOICES_PATH } from './Settings';
 
@@ -422,8 +423,7 @@ function Address() {
       <h3>For calls</h3>
       <PublicAddressHere />
       <h3>For this page</h3>
-      <p>This page, from your phone too (Tailscale supplies the certificate; keep Funnel off):</p>
-      <Command>cardea operator-address set --provider tailscale</Command>
+      <PrivateAddressHere />
     </section>
   );
 }

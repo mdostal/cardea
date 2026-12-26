@@ -321,9 +321,11 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   Cardea checks a one-time response through the address before accepting its host.
   `CARDEA_UI_HOSTS` still adds extra trusted hosts. Never publish this listener to the internet.
   Run `cardea operator-address show` for the address and `cardea doctor` to check it again.
-  Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
+  On the page, **Add a device** and Settings, "Where it runs" ask for it with **Use Tailscale** or an address of your
+  own, approved in place (`src/screens/PrivateAddress.tsx`, PANT-3606).
+  At a terminal, change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
   https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
-  and `operator_address.set`. Changes require approval at the terminal. Once an address is set,
+  and `operator_address.set`. A change needs approval, by a signed-in person or at the terminal. Once an address is set,
   `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays on the
   computer Cardea runs on and is never offered over the API or MCP.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the

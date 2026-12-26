@@ -14,8 +14,8 @@ export function PendingNotice() {
         <div key={notice.id} className="status info pending-notice" role="status" data-approval-id={notice.id}>
           <InfoIcon />
           <span>
-            A change waits for your approval{notice.summary ? `: ${notice.summary}` : null}. Nothing has changed yet.{' '}
-            <Link href={APPROVALS_PATH}>See approvals</Link>
+            A change waits for your approval{notice.summary ? `: ${notice.summary.replace(/\.$/, '')}` : null}. Nothing
+            has changed yet. <Link href={APPROVALS_PATH}>See approvals</Link>
           </span>
           <Button variant="secondary" onClick={() => dismiss(notice.id)}>
             Dismiss

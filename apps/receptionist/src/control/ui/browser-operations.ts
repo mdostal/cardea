@@ -312,6 +312,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'public_address.show': 'run',
   'public_address.check': 'run',
   'public_address.set': 'request',
+  // The private address of the person's own devices (D92, PANT-3606), under Add a device and "Where it runs": asked for and
+  // approved in place, and kept only once it answers.
+  'operator_address.get': 'run',
+  'operator_address.set': 'request',
   'update.check': 'run',
   'update.apply': 'request',
   'host.quote': 'run',

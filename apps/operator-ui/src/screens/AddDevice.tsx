@@ -1,11 +1,11 @@
 // "Add a device" on the Devices page (PANT-3603, D135): a one-time code for a phone or another computer, with the
 // address to open and its QR code, which holds the address only. The code is kept in this component and nowhere else.
 import { useState } from 'react';
-import { Link } from 'wouter';
 import type { NewDevice } from '../api/person';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { PrivateAddress } from './PrivateAddress';
 import { useStep } from './step';
 
 /** The QR code: one square for each dark module. Black on white in every theme, so a camera reads it. */
@@ -51,6 +51,7 @@ export function AddDevice({ onClose }: { onClose(): void }) {
   return (
     <section className="card" aria-labelledby="add-device">
       <h2 id="add-device">Add a device</h2>
+      {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {device.state === 'ready' ? (
         <>
           <ol>
@@ -70,10 +71,10 @@ export function AddDevice({ onClose }: { onClose(): void }) {
           </p>
         </>
       ) : device.state === 'no_address' ? (
-        <p>
-          Only this computer can open Cardea so far. A phone or another computer first needs a private address to reach
-          it. <Link href="/settings/where">Set that up under Where it runs</Link>, then come back here.
-        </p>
+        <>
+          <p>Only this computer can open Cardea so far. Your other devices need a private address first.</p>
+          <PrivateAddress onSet={() => void add()} />
+        </>
       ) : (
         <p>
           Add devices in the browser on the computer that runs Cardea, or run <code>cardea ui pair</code> there. A
