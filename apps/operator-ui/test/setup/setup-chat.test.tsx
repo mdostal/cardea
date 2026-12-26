@@ -3,11 +3,12 @@
 // same page. Invented names and text only.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createOperationsClient } from '../../src/api/client';
 import type { SetupChat as Answer } from '../../src/api/operations';
 import type { PersonClient } from '../../src/api/person';
 import { createMemorySession } from '../../src/api/session';
+import { SPEAK } from '../../src/components/DictationButton';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { JUST_DO_IT, LOOK_AGAIN_MS } from '../../src/setup/SetupChat';
 import { Start } from '../../src/setup/Start';
@@ -107,6 +108,24 @@ describe('the setup chat', () => {
     const [nova] = within(screen.getByRole('list', { name: 'Assistants' })).getAllByRole('listitem');
     expect((within(nova as HTMLElement).getByLabelText('Name') as HTMLInputElement).value).toBe('Nova');
     expect(within(nova as HTMLElement).getByText(/my guess/)).toBeTruthy();
+  });
+
+  it('has the Speak button beside the box, saying who hears the voice (PANT-3517)', async () => {
+    Object.defineProperty(window.navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(window.navigator, 'mediaDevices');
+    });
+    open({
+      'setup.chat.start': () => envelope(base),
+      'talk.voice': () => ({ status: 200, body: { data: { configured: true, heard_by: 'openai' }, untrusted: {} } }),
+    });
+    const box = await screen.findByLabelText(/What you want/);
+    const speak = await screen.findByRole('button', { name: SPEAK });
+    expect(speak.closest('form')).toBe(box.closest('form'));
+    expect(screen.getByText(/goes to OpenAI to be written down/)).toBeTruthy();
   });
 
   it('every part is changed by hand, and an emptied name comes back', async () => {
@@ -237,7 +256,10 @@ describe('the setup chat', () => {
     expect(within(card).getByRole('button', { name: 'Talk by typing' }).className).toContain('btn-quiet');
     // Nothing stored about the company yet: said plainly before the first call.
     expect(await within(card).findByText(knowsNothingLine('Nova'))).toBeTruthy();
-    expect(seen.find((call) => call.name === 'talk.voice')?.body).toEqual({ slug: 'studio' });
+    // The chat's own Speak button (PANT-3517) reads its receptionist's voice too; the card reads the new one.
+    expect(seen.filter((call) => call.name === 'talk.voice').map((call) => call.body)).toContainEqual({
+      slug: 'studio',
+    });
     expect(seen.find((call) => call.name === 'knowledge.list')?.body).toEqual({ slug: 'studio' });
     expect(seen.some((call) => call.name === 'try.start')).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS));

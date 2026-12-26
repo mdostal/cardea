@@ -68,6 +68,7 @@ export function registerCommands(program: Command): void {
       { flags: '--id <id>', field: 'id', description: 'the entry id (default: from the title)' },
       tagsOption,
       { flags: '--public', field: 'public', description: 'callers may hear it; needs approval at the terminal' },
+      { flags: '--answering', field: 'answering', description: 'also switch on answering from public entries' },
     ],
   });
   registerOperationCommand(knowledge, knowledgeDraftOperation, {

@@ -5,8 +5,9 @@ import { type FormEvent, useCallback, useEffect, useReducer, useRef, useState } 
 import { Link } from 'wouter';
 import { type CallResult, OperationError } from '../api/client';
 import type { SetupChat as ChatAnswer } from '../api/operations';
-import { useServices } from '../app/services';
+import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { DictationButton, withWords } from '../components/DictationButton';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { SETUP_PATH } from '../screens/Settings';
@@ -35,6 +36,7 @@ interface Hooks {
 
 export function SetupChat() {
   const { client } = useServices();
+  const { slug } = useSelection();
   // The latest answer drawn; `chat` below is that answer with the plan changes not yet saved laid over it.
   const [server, setServer] = useState<ChatView | null>(null);
   const [text, setText] = useState('');
@@ -276,6 +278,10 @@ export function SetupChat() {
                   <Button type="submit" disabled={sending !== null || !text.trim()}>
                     Send
                   </Button>
+                  <DictationButton
+                    slug={slug}
+                    onWords={(heard) => setText((now) => withWords(now, heard).slice(0, 2000))}
+                  />
                   {chat.ready ? null : (
                     <Button variant="secondary" disabled={sending !== null} onClick={() => void say(JUST_DO_IT)}>
                       {JUST_DO_IT}

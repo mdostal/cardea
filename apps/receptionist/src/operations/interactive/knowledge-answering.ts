@@ -3,7 +3,7 @@
 import { parseSlug } from '../../store/slug.js';
 import type { CommandSpec } from '../commander.js';
 import { createOperationContext } from '../context.js';
-import { answeringText, switchOnAnswering } from '../ops/knowledge-draft.js';
+import { answeringText, switchOnAnswering } from '../ops/knowledge-answering.js';
 
 export const offerAnswering: NonNullable<CommandSpec['after']> = async ({ runtime, home, output }) => {
   const { receptionist, answering } = output as { receptionist: string; answering: boolean };

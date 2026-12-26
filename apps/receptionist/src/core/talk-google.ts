@@ -49,6 +49,8 @@ export interface TalkGoogle {
   ready(slug: Slug): Promise<boolean>;
   /** A voice conversation, or with `interview` the setup interview of that name (PANT-3461). */
   leg(slug: Slug, interview?: string): TalkLeg;
+  /** Google's speech-to-text alone on the same key, for speaking into a text box (PANT-3517); undefined without a key. */
+  listening(slug: Slug): Promise<StreamingStt | undefined>;
   /** Ends every conversation and waits for its record to be written. */
   close(): Promise<void>;
 }
@@ -215,6 +217,15 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
       }
     },
     leg,
+    async listening(slug) {
+      if (closed) return undefined;
+      const key = await keyOf(slug);
+      if (key === undefined) return undefined;
+      const row = await deps.runtime().access.receptionist(slug);
+      const names = [row?.brand].filter((name): name is string => Boolean(name));
+      // Somebody dictating stops to think, as in a setup interview.
+      return deps.listening?.(key, names) ?? googleListening(key, names, undefined, THINKING_PAUSE_MS);
+    },
     async close() {
       closed = true;
       for (const stop of stops) stop();
