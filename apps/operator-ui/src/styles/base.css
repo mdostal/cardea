@@ -3238,3 +3238,28 @@ h1 + .btn,
 .talk-start .talk-typing {
   text-decoration: underline;
 }
+
+/* An assistant as somebody you call (PANT-3518): one card each, the large call button under the look. */
+.call-cards {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.call-card h3 {
+  margin: 0;
+}
+
+.call-card .call-does {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.call-knows {
+  margin-bottom: var(--space-3);
+}
+
+@media (min-width: 900px) {
+  .call-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
