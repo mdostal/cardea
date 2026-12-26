@@ -44,7 +44,7 @@ function text(max: number) {
     .string()
     .transform((value) =>
       stripControl(value)
-        .replace(/[ -‮⁦-⁩]/g, '')
+        .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
         .replace(/\s+/g, ' ')
         .trim(),
     )

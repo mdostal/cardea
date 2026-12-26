@@ -71,6 +71,7 @@
   { "method": "POST", "url": "/api/v1/operations/character.remove" },
   { "method": "POST", "url": "/api/v1/operations/character.sample" },
   { "method": "POST", "url": "/api/v1/operations/character.show" },
+  { "method": "POST", "url": "/api/v1/operations/character.starters" },
   { "method": "POST", "url": "/api/v1/operations/character.validate" },
   { "method": "POST", "url": "/api/v1/operations/character.voices" },
   { "method": "POST", "url": "/api/v1/operations/contacts.add" },
