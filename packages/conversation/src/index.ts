@@ -168,6 +168,7 @@ export {
   type OutputMatcher,
   type StreamingMatcher,
 } from './safety/guard.js';
+export { agreesToTerms } from './safety/agreement.js';
 export { claimsHuman } from './safety/human-claim.js';
 export { createDeterministicMonitor, type DeterministicMonitorOptions, MONITOR_VERSION } from './safety/monitor.js';
 export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
