@@ -2,6 +2,8 @@
 // starts a voice conversation right there. The live view under it says who is speaking, shows the transcript and
 // has End. Typing is a small link. When voice cannot run, the button says what is missing and leads to it.
 // Above the call button it says plainly when the assistant has been told nothing about the company yet.
+import { Link } from 'wouter';
+import { customizeRolePath } from '../customize/paths';
 import { TalkWith } from '../screens/Talk';
 import { useAssistantName } from './assistant-name';
 import { KnowsNothing } from './knows';
@@ -25,6 +27,9 @@ export function CallCard({ slug, name, does, company }: CallCardProps) {
       {does ? <p className="call-does">{does}</p> : null}
       <KnowsNothing slug={slug} name={name} company={company} />
       <TalkWith key={slug} slug={slug} name={name} embedded />
+      <p className="small call-customize">
+        <Link href={customizeRolePath(slug)}>Customize {name}</Link>
+      </p>
     </article>
   );
 }

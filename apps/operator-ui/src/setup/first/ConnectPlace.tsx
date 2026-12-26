@@ -7,6 +7,7 @@ import type { SetupRoleKind } from '../../api/operations';
 import { useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
+import { CustomizeParts } from '../../customize/CustomizeIt';
 import { CALENDAR_PATH } from '../../screens/Calendar';
 import { PHONE_PATH } from '../../screens/Settings';
 import { viewOf } from '../view';
@@ -47,6 +48,14 @@ export function ConnectPlace() {
         </p>
       )}
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
+      {state.slug ? (
+        <details className="card first-customize">
+          <summary>
+            <strong>Customize it</strong> <span className="small muted">Optional: its voice, persona and face</span>
+          </summary>
+          <CustomizeParts slug={state.slug} />
+        </details>
+      ) : null}
       <div className="card first-offer" aria-live="polite">
         <p className="small muted">
           {at + 1} of {OFFERS.length}

@@ -109,7 +109,7 @@ export const sections: readonly Section[] = [
     path: '/roles',
     label: 'Assistants',
     screens: [
-      { path: '/roles', label: 'Assistants', screen: <Roles /> },
+      { path: '/roles', pattern: '/roles/:assistant?/:part?', label: 'Assistants', screen: <Roles /> },
       { path: '/characters', pattern: '/characters/:id?', label: 'Characters', screen: <Characters /> },
       { path: '/assistants', label: 'Compare assistants', screen: <AssistantsCompare /> },
       { path: '/interviews', label: 'Interviews', screen: <Interviews /> },

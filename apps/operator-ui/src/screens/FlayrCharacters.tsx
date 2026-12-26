@@ -104,7 +104,7 @@ export function AddFromFlayr() {
 }
 
 /** A Flayr character's hero picture, as the receptionist checked and sent it. */
-function FlayrStill({ id, name }: { id: string; name: string }) {
+export function FlayrStill({ id, name }: { id: string; name: string }) {
   const { client } = useServices();
   const [src, setSrc] = useState<string | null>();
   useEffect(() => {

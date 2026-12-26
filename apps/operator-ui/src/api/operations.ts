@@ -380,7 +380,8 @@ export interface SettingChange {
  * is simulated: `target_label` is the configured target's label, never a number.
  */
 /** What a receptionist lacks for voice on the Talk page (PANT-3415). */
-export type VoiceMissing = 'voice_runtime' | 'receptionist' | 'speech_key' | 'speech_server' | 'not_running';
+export type VoiceMissing =
+  'voice_runtime' | 'receptionist' | 'speech_key' | 'speech_server' | 'not_running' | 'this_voice';
 
 export type TalkOutcome =
   | {
@@ -1167,7 +1168,8 @@ export interface RolePairing {
   allowed: string[];
   derived: boolean;
   pick: 'one' | 'mix';
-  mix: { weights: Record<string, number>; keep_per_contact: boolean } | null;
+  /** `turn` week: each assistant has its week in turn (PANT-3532); absent from a listener that predates it. */
+  mix: { weights: Record<string, number>; keep_per_contact: boolean; turn?: 'call' | 'week' } | null;
 }
 
 /** An assistant; the name and manner come back under `untrusted` (`assistants[0].name`). */
@@ -1205,6 +1207,32 @@ export interface RoleAssignInput {
   pick: 'one' | 'mix';
   weights?: Record<string, number>;
   keep_per_contact: boolean;
+  turn?: 'call' | 'week';
+}
+
+/** An assistant as the Customize page has it, not saved: a talk or a typed test answers as it (PANT-3532). */
+export interface TriedAssistant {
+  name: string;
+  tone?: string;
+  bio?: string;
+  character?: string;
+  voice_provider?: string;
+  voice_model?: string;
+  voice?: string;
+  voice_instructions?: string;
+}
+
+/** One speech provider an assistant can speak with (`voices.providers`). */
+export interface VoiceProvider {
+  id: string;
+  title: string;
+  summary: string;
+  ready: boolean;
+  needs: string[];
+  lists_voices: boolean;
+  models: string[];
+  takes_style: boolean;
+  usd_per_minute: number | null;
 }
 
 /** Whether private notes also go to a Slack direct message: none, a code waiting, or verified (PANT-3505). */
@@ -1222,7 +1250,8 @@ export interface Operations {
   'setup.chat.edit': { input: SetupChatEdit & { chat_id?: string }; output: SetupChat };
   'setup.chat.finish': { input: { chat_id?: string }; output: SetupChat };
   'character.gallery': {
-    input: { slug: string; image?: string };
+    /** One receptionist's own character, or with `id` one of the library. */
+    input: { slug: string; image?: string } | { id: string; image?: string };
     output: {
       backgrounds: string[];
       background: string | null;
@@ -1271,8 +1300,8 @@ export interface Operations {
     output: { unlinked: boolean; revoked: boolean; next: string };
   };
   'character.import': {
-    /** From a browser only a Flayr character into the library; anything else is refused. */
-    input: { flayr: string };
+    /** Into the library only: a Flayr character, the bundled one, or a folder on Cardea's machine, which asks. */
+    input: { flayr: string } | { folder: string } | { default: true };
     output: {
       receptionist: string | null;
       id: string;
@@ -1299,7 +1328,16 @@ export interface Operations {
     };
   };
   'character.sample': {
-    input: { slug: string; voice: string; provider?: string; text?: string; audio?: boolean };
+    input: {
+      slug: string;
+      voice: string;
+      provider?: string;
+      model?: string;
+      /** How it speaks, for a style not saved yet; '' for none. */
+      instructions?: string;
+      text?: string;
+      audio?: boolean;
+    };
     output: {
       receptionist: string;
       provider: string;
@@ -1313,6 +1351,31 @@ export interface Operations {
       /** A `data:audio/...;base64,` URL when the call asked for `audio`. */
       audio: string | null;
       next: string;
+    };
+  };
+  // What the Customize page chooses from (PANT-3532).
+  'character.list': {
+    input: Record<string, never>;
+    /** Names are the character's own text, under `untrusted`. */
+    output: { characters: { id: string; name?: string; adapter: string; worn_by: string[] }[] };
+  };
+  'voices.providers': { input: { slug: string }; output: { receptionist: string; providers: VoiceProvider[] } };
+  'assistants.starters': {
+    input: Record<string, never>;
+    /** The words of a starter are operator text, under `untrusted` (`starters[0].tone`). */
+    output: {
+      starters: {
+        id: string;
+        title?: string;
+        name?: string;
+        suits?: string;
+        tone?: string;
+        bio?: string;
+        line?: string;
+        speaking_style?: string | null;
+        voice_words: string[];
+      }[];
+      skipped?: string[];
     };
   };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
@@ -1852,7 +1915,7 @@ export interface Operations {
     output: { setting: string; changed: boolean; next: string };
   };
   'talk.start': {
-    input: { slug: string; caller_label?: string; interview?: string };
+    input: { slug: string; caller_label?: string; interview?: string; trying?: TriedAssistant };
     output: { session_id: string };
   };
   'talk.say': {
@@ -1861,7 +1924,8 @@ export interface Operations {
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
   'talk.voice': {
-    input: { slug: string };
+    /** With a voice: whether a talk can be heard in that one, before it is saved. */
+    input: { slug: string; voice_provider?: string; voice_model?: string; voice?: string };
     output: { configured: boolean; heard_by?: 'openai' | 'own_server' | 'google'; missing?: VoiceMissing };
   };
   // Whether an assistant knows anything before its first call (PANT-3518). The call card only counts the entries;
