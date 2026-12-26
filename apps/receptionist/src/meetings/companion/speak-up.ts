@@ -210,7 +210,7 @@ export function createSpeakUp(deps: SpeakUpDeps): SpeakUp {
       else schedule(limits.pauseMs - (timers.now() - lastHeard));
     },
     decline() {
-      if (!line || line.state !== 'pending' || stopped) return false;
+      if (line?.state !== 'pending' || stopped) return false;
       const held = line;
       clear(held);
       drop('declined', held);

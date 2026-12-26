@@ -292,9 +292,16 @@ export function CallDetail({ id }: { id: string }) {
                 .join(' · ')
                 .replaceAll('_', ' ');
               return (
-                <li key={`${entry.at}-${i}`}>
+                <li key={entry.seq}>
                   <time dateTime={entry.at}>{new Date(entry.at).toLocaleTimeString()}</time> {label}
-                  {words ? <p>{words}</p> : null}
+                  {words ? (
+                    <UntrustedText
+                      text={words.text}
+                      source={words.source}
+                      truncated={words.truncated}
+                      label="Assistant"
+                    />
+                  ) : null}
                 </li>
               );
             })}

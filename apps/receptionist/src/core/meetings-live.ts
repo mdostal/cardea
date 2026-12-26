@@ -821,6 +821,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         held = await conversation;
         const begun = await held.host.begin(intake === undefined ? init : { ...init, intake });
         sessionId = begun.sessionId;
+        history?.close();
         history = collectCompanion(live.bus, slug, id, () => held?.recording.kept(id)?.notes === true);
         return begun;
       },

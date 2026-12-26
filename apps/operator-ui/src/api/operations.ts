@@ -174,6 +174,7 @@ export interface CallSummary {
  */
 export interface CallRecord extends CallSummary {
   companion?: {
+    seq: number;
     at: string;
     state: string;
     note_id?: string;

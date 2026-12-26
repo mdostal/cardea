@@ -157,6 +157,7 @@ const showOutput = z.strictObject({
     companion: z
       .array(
         z.strictObject({
+          seq: z.number(),
           at: z.string(),
           state: z.string(),
           note_id: z.string().optional(),

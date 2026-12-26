@@ -34,6 +34,7 @@ export async function writeCompanion(tx: Store, callId: string, events: readonly
 }
 
 export interface CompanionEntry {
+  seq: number;
   at: string;
   state: string;
   note_id?: string;
@@ -51,11 +52,12 @@ export async function readCompanion(store: Store, callId: string): Promise<Compa
     "select at,type,data_json,untrusted_json from call_events where call_id = ? and seq < 0 and type glob 'companion.*' order by seq desc",
     [callId],
   );
-  return rows.map(({ at, type, data_json, untrusted_json }) => {
+  return rows.map(({ at, type, data_json, untrusted_json }, index) => {
     const data = JSON.parse(data_json);
     const words: Record<string, UntrustedText> = JSON.parse(untrusted_json ?? '{}');
     const state = type === 'companion.note' ? 'written' : (data.state ?? data.result ?? data.step);
     return {
+      seq: index + 1,
       at,
       state,
       note_id: data.noteId,
