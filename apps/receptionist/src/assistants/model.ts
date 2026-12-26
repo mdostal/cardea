@@ -117,6 +117,11 @@ export interface RoleMix {
   weights: Record<string, number>;
   /** True (the default): a person who calls again meets the assistant they met before. False varies it. */
   keepPerContact: boolean;
+  /**
+   * How often the mix picks (PANT-3532): for each call, by chance and weight (absent), or once a week, each in turn
+   * for as many weeks as its weight.
+   */
+  turn?: 'week';
 }
 
 /** How a call's assistant was picked, as the call record keeps it (PANT-3359). */
@@ -231,6 +236,21 @@ export function pickByWeight(weights: Record<string, number>, random: () => numb
   return entries[entries.length - 1]?.[0];
 }
 
+/** The number of the week `now` is in, Monday first, in this computer's time zone. */
+export function weekNumber(now: number): number {
+  const at = new Date(now);
+  // 1 January 1970 was a Thursday, so the Monday before it is day -3.
+  return Math.floor((Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 86_400_000 + 3) / 7);
+}
+
+/** The assistant whose week it is: in slug order, each for as many weeks as its weight (PANT-3532). */
+export function pickByWeek(weights: Record<string, number>, now: number): string | undefined {
+  const total = Object.values(weights).reduce((sum, weight) => sum + Math.max(0, weight), 0);
+  if (total <= 0) return undefined;
+  const turn = ((weekNumber(now) % total) + total) % total;
+  return pickByWeight(weights, () => (turn + 0.5) / total);
+}
+
 export interface CallPick {
   assistant: string;
   from: AssistantFrom;
@@ -246,7 +266,7 @@ export interface CallPick {
  */
 export function pickAssistant(
   pairing: RolePairing,
-  opts: { requested?: string; kept?: string; random: () => number },
+  opts: { requested?: string; kept?: string; random: () => number; now?: number },
 ): CallPick {
   const resolved = resolvePairing(pairing, opts.requested);
   // A pairing outside the role's list is refused and the default answers, mix or not (D108).
@@ -258,7 +278,9 @@ export function pickAssistant(
   if (mix.keepPerContact && opts.kept !== undefined && (mix.weights[opts.kept] ?? 0) > 0) {
     return { assistant: opts.kept, from: 'returning' };
   }
-  return { assistant: pickByWeight(mix.weights, opts.random) ?? pairing.defaultAssistant, from: 'mix' };
+  const picked =
+    mix.turn === 'week' ? pickByWeek(mix.weights, opts.now ?? Date.now()) : pickByWeight(mix.weights, opts.random);
+  return { assistant: picked ?? pairing.defaultAssistant, from: 'mix' };
 }
 
 /**

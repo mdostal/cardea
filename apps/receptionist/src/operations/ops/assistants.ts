@@ -336,7 +336,14 @@ const pairingOut = z.strictObject({
   /** `one`: the default answers. `mix`: picked by weight for each call (PANT-3359). */
   pick: z.enum(['one', 'mix']),
   /** The mix: each assistant's weight, and whether a person meets the same one again. Null with `one`. */
-  mix: z.strictObject({ weights: z.record(z.string(), z.number().int()), keep_per_contact: z.boolean() }).nullable(),
+  mix: z
+    .strictObject({
+      weights: z.record(z.string(), z.number().int()),
+      keep_per_contact: z.boolean(),
+      /** `call`: picked by chance for each call. `week`: each has its week, in turn (PANT-3532). */
+      turn: z.enum(['call', 'week']),
+    })
+    .nullable(),
 });
 
 function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
@@ -347,7 +354,10 @@ function pairingView(p: RolePairing): z.infer<typeof pairingOut> {
     allowed: p.allowed,
     derived: p.derived,
     pick: p.mix === undefined ? 'one' : 'mix',
-    mix: p.mix === undefined ? null : { weights: p.mix.weights, keep_per_contact: p.mix.keepPerContact },
+    mix:
+      p.mix === undefined
+        ? null
+        : { weights: p.mix.weights, keep_per_contact: p.mix.keepPerContact, turn: p.mix.turn ?? 'call' },
   };
 }
 
@@ -385,6 +395,8 @@ const pairInput = z.strictObject({
   weights: z.record(assistantSlugField, z.number().int().min(1).max(ASSISTANT_CAPS.weight)).optional(),
   /** With `mix`, whether a person meets the same assistant again (default true); false picks anew each call. */
   keep_per_contact: z.boolean().default(true),
+  /** With `mix`: `call` picks for each call; `week` gives each its week in turn, as many weeks as its weight. */
+  turn: z.enum(['call', 'week']).default('call'),
 });
 const pairOutput = z.strictObject({
   status: z.literal('stored'),
@@ -399,7 +411,7 @@ function mixOf(input: PairInput): RoleMix | undefined {
   if (input.pick !== 'mix') return undefined;
   const everyone = [input.default_assistant, ...input.allowed.filter((a) => a !== input.default_assistant)];
   const weights = input.weights ?? Object.fromEntries(everyone.map((a) => [a, 1]));
-  return { weights, keepPerContact: input.keep_per_contact };
+  return { weights, keepPerContact: input.keep_per_contact, ...(input.turn === 'week' ? { turn: 'week' } : {}) };
 }
 
 function nextPairing(input: PairInput): Omit<RolePairing, 'derived'> {
@@ -443,14 +455,14 @@ function assignSummary(input: PairInput): string {
           .map(([a, w]) => `${a} ${w}`)
           .join(
             ', ',
-          )}), ${mix.keepPerContact ? 'the same person meets the same assistant again' : 'picked anew each call'}.`;
+          )})${mix.turn === 'week' ? ', a week each in turn' : ''}, ${mix.keepPerContact ? 'the same person meets the same assistant again' : 'picked anew each call'}.`;
   return `Pair role ${input.role} (${input.audience}) with assistant ${input.default_assistant}${others.length === 0 ? '' : `, also allowing ${others.join(', ')}`}.${mixed}`;
 }
 
 export const rolesAssignOperation: Operation<typeof pairInput, typeof pairOutput> = {
   name: ROLES_ASSIGN,
   description:
-    "Set one role's audience (outside or inside), its default assistant, the other assistants it allows and how it picks: `one` (the default answers) or `mix` (each call is given one of them by weight, 1 to 100, before the first word; with keep_per_contact the same person meets the same assistant again). An assistant named by the line, invitation or desk rule still wins. The role's knowledge, rules and permissions are the same whoever answers. The role and assistant of a call are fixed by what brought it, never by what a caller says. A change that puts one assistant on both an outside and an inside role returns a warning and needs a person: confirmed at the terminal (--yes does not apply), and over the API and MCP only stored as a pending approval.",
+    "Set one role's audience (outside or inside), its default assistant, the other assistants it allows and how it picks: `one` (the default answers) or `mix` (each call is given one of them by weight, 1 to 100, before the first word; with keep_per_contact the same person meets the same assistant again; with turn week each has its week in turn). An assistant named by the line, invitation or desk rule still wins. The role's knowledge, rules and permissions are the same whoever answers. The role and assistant of a call are fixed by what brought it, never by what a caller says. A change that puts one assistant on both an outside and an inside role returns a warning and needs a person: confirmed at the terminal (--yes does not apply), and over the API and MCP only stored as a pending approval.",
   input: pairInput,
   output: pairOutput,
   surfaces: { cli: true, api: true, mcp: true },

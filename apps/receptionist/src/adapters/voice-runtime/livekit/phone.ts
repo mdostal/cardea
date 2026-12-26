@@ -1,3 +1,4 @@
+import type { TriedAssistant } from '../../../contracts/channel.js';
 import type { VoiceRuntimeAdapter } from '../../../contracts/index.js';
 import { handoffFor } from '../carrier-speech/session.js';
 import type { LiveMedia } from '../gemini-live/runtime.js';
@@ -13,7 +14,7 @@ export interface PhoneServer {
   /** The join for a meeting bot page (`meet-` rooms, s1-livekit-meetings). */
   page?(room: string): Promise<TalkJoin>;
   /** A new `talk-` room for the operator's voice on the Talk page (PANT-3415). */
-  talk?(): TalkLeg;
+  talk?(trying?: TriedAssistant): TalkLeg;
 }
 
 /** The operator's voice leg into a new `talk-` room: agent audio at 16 kHz, the operator's at 16 kHz. */

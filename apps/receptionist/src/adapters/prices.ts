@@ -42,6 +42,15 @@ export const DEEPGRAM_PRICE = Object.freeze({
   speakMinute: 0.0108,
 });
 
+/** About what a minute of finished speech costs with each provider's default speech model (PANT-3532). */
+export const SPEECH_MINUTE = Object.freeze({
+  // ai.google.dev/gemini-api/docs/pricing (2026-12-25): Gemini 3.8 Flash TTS, $18 per million audio tokens from
+  // 1 January 2027 ($9 until then), 25 tokens a second.
+  google: 0.027,
+  // developers.openai.com/api/docs/pricing (2026-12-25): gpt-4o-mini-tts, OpenAI's own estimate.
+  openai: 0.015,
+});
+
 /** What Google typically charges a minute of a Gemini Live call, audio in and out. */
 export const GEMINI_LIVE_PRICE = Object.freeze({
   name: 'Google',

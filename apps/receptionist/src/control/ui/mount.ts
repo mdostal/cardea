@@ -93,7 +93,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
           const session = await readSession(presented);
           return session && { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
         },
-        leg: (slug, interview) => opts.voice?.(slug, interview),
+        leg: (slug, how) => opts.voice?.(slug, how),
       });
       if (opts.openSignIn) registerSignInRoute(app, opts.home, policy, opts.openSignIn);
       registerSessionRoute(app, {

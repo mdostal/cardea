@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { GOOGLE_SPEECH_MODELS, googleSpeech, TTS_GOOGLE_ID } from '../../adapters/tts/google.js';
 import { openaiSpeech, TTS_OPENAI_ID } from '../../adapters/tts/openai.js';
 import { voicesOf } from '../../adapters/tts/voices.js';
+import { CHARACTER_CAPS } from '../../character/format.js';
 import { meetingSpeakingName } from '../../character/meeting-name.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../character/store.js';
 import { formatVoiceInstructions, ttsAdapterIdForProvider } from '../../character/voice.js';
@@ -37,8 +38,8 @@ const providerField = z
   .string()
   .trim()
   .min(1)
-  .max(32)
-  .regex(/^[a-z][a-z0-9.-]*$/i, 'provider must be google or openai');
+  .max(48)
+  .regex(/^[a-z][a-z0-9.-]*$/i, 'provider must be a speech adapter id such as tts.google');
 const voiceField = z
   .string()
   .trim()
@@ -68,7 +69,9 @@ function listingProviders(ctx: OperationContext): string[] {
 function adapterFor(provider: string | undefined, characterProvider: string | undefined): string {
   if (provider !== undefined) {
     const id = ttsAdapterIdForProvider(provider);
-    if (id === undefined) throw new RefusedOperationError('Unknown speech provider. Use google or openai.');
+    if (id === undefined) {
+      throw new RefusedOperationError('Unknown speech provider. voices.providers lists the ones of this build.');
+    }
     return id;
   }
   return ttsAdapterIdForProvider(characterProvider) ?? TTS_GOOGLE_ID;
@@ -130,6 +133,8 @@ const sampleInput = z.strictObject({
   voice: voiceField,
   provider: providerField.optional(),
   model: modelField.optional(),
+  /** How the voice speaks, for a style not saved yet; '' for none. Absent uses the character's own. */
+  instructions: z.string().trim().max(CHARACTER_CAPS.voiceInstructions).optional(),
   /** What to say; the receptionist's opening line when left out. A longer one is refused. */
   text: z
     .string()
@@ -196,14 +201,14 @@ export const characterSampleOperation: Operation<typeof sampleInput, typeof samp
   scopes: ['write'],
   mutates: true,
   outputByteCap: SAMPLE_OUTPUT_BYTE_CAP,
-  async handler(ctx, { slug, voice, provider, model, text, audio }) {
+  async handler(ctx, { slug, voice, provider, model, instructions: style, text, audio }) {
     const installed = readInstalledCharacter(ctx.home, slug);
     const character = installed?.manifest.voice;
     const adapterId = adapterFor(provider, character?.provider);
     const descriptor = registryOf(ctx)(adapterId);
     if (descriptor === undefined) throw new RefusedOperationError('This build has no such speech adapter.');
     const own = (ttsAdapterIdForProvider(character?.provider) ?? TTS_GOOGLE_ID) === adapterId;
-    const instructions = own ? formatVoiceInstructions(character?.instructions) : undefined;
+    const instructions = formatVoiceInstructions(style ?? (own ? character?.instructions : undefined));
     const wanted = model ?? (own ? character?.model : undefined);
     const parsed = descriptor.settingsSchema.safeParse({
       voice,

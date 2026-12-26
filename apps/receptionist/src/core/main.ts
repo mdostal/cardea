@@ -54,11 +54,13 @@ import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phon
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import { readFace } from '../assistants/store.js';
+import { triedVoice } from '../assistants/tried.js';
 import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import type { CharacterVoice } from '../character/format.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { followCharacterState } from '../character/states.js';
@@ -73,6 +75,7 @@ import {
   withCharacterVoice,
   writeMeetingBotEnvFile,
 } from '../character/voice.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import type { Crm } from '../contracts/crm.js';
 import type { StreamingStt } from '../contracts/meeting.js';
 import type { NotesSource } from '../contracts/notes-source.js';
@@ -223,16 +226,18 @@ import { createStoredTalk } from './stored-talk.js';
 import { createStoredTry } from './stored-try.js';
 import {
   openStoredVoice,
+  storedPairSpeech,
   storedVoiceHeardBy,
   storedVoiceHook,
   type VoiceOptions,
   voiceMissing,
 } from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
+import { talkVoiceRoute } from './talk-route.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
 import { version } from './version.js';
-import { openSampleSpeaker } from './voice-sample.js';
+import { openSampleSpeaker, openTalkVoice } from './voice-sample.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -270,7 +275,7 @@ export interface StartServiceOptions {
 /** A stand-in for the local voice pair the Talk page talks to: which receptionists have it, and a new leg. */
 export interface TalkVoiceSeam {
   ready: readonly string[];
-  leg(slug: string): TalkLeg | undefined;
+  leg(slug: string, trying?: TriedAssistant): TalkLeg | undefined;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -719,14 +724,37 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           registry: mechanism.registry,
           settings: mechanism.stored,
           live,
+          openVoice: (slug, voice) => openTalkVoice(mechanism, home, slug, voice),
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
           ...opts.talkGoogle,
         });
+  // Which of the two holds a conversation, so the voice chosen for the assistant is the one heard (PANT-3532).
+  const voiceRoute = (slug: Slug, voice?: CharacterVoice) =>
+    talkVoiceRoute(
+      {
+        pairRuns: (one) => voiceReady.has(one),
+        pairSpeech: async (one) =>
+          mechanism.stored === undefined
+            ? undefined
+            : storedPairSpeech({
+                home,
+                slug: one,
+                runtime: openedHome(),
+                registry: mechanism.registry,
+                settings: mechanism.stored,
+              }),
+        ...(talkGoogle === undefined ? {} : { google: talkGoogle }),
+        storedVoice: async (one) => (await pairedPresence(home, one))?.voice,
+      },
+      slug,
+      voice,
+    );
   const talk =
     mechanism.stored === undefined
       ? undefined
       : createStoredTalk({
           voiceReady,
+          voiceRoute,
           ...(talkGoogle === undefined ? {} : { googleReady: talkGoogle.ready }),
           voiceMissing: (slug) =>
             voiceMissing({
@@ -1140,10 +1168,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair, else
           // one on its Google key (PANT-3420).
           // A setup interview is held on the Google key (PANT-3461).
-          voice: (slug, interview) =>
-            interview !== undefined || !voiceReady.has(slug)
-              ? talkGoogle?.leg(slug as Slug, interview)
-              : (opts.talkVoice?.leg(slug) ?? phoneRooms(openedHome(), slug).server?.talk?.()),
+          voice: async (name, how) => {
+            const slug = name as Slug;
+            if (how.interview !== undefined) return talkGoogle?.leg(slug, how);
+            const { trying } = how;
+            const voice = trying === undefined ? undefined : triedVoice(home, trying);
+            const route = await voiceRoute(slug, voice);
+            if (route === 'pair')
+              return opts.talkVoice?.leg(slug, trying) ?? phoneRooms(openedHome(), slug).server?.talk?.(trying);
+            return route === 'google' ? talkGoogle?.leg(slug, how) : undefined;
+          },
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),
         events: streams,

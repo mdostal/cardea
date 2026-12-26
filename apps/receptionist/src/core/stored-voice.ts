@@ -23,9 +23,12 @@ import {
 } from '../adapters/voice-runtime/livekit/speech-server.js';
 import { assistantPresence } from '../assistants/presence.js';
 import { readLineAssistant } from '../assistants/store.js';
+import { triedVoice } from '../assistants/tried.js';
 import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
 import { LIVEKIT_START_HOOK, livekitStartHook, type VoiceReceptionist } from '../channels/local/voice-start-hook.js';
+import type { CharacterVoice } from '../character/format.js';
 import { ttsAdapterIdForProvider } from '../character/voice.js';
+import type { TriedAssistant } from '../contracts/channel.js';
 import { TALK_LIMITS } from '../operations/interactive/talk.js';
 import { voiceServerBinary } from '../operations/interactive/talk-voice.js';
 import { forwardTargetsFrom } from '../phone/forward-targets.js';
@@ -91,21 +94,39 @@ function ownSpeechServer(raw: unknown): string | undefined {
   return parsed.success ? speechServerOf(parsed.data) : undefined;
 }
 
-export function browserRoomVoice(home: VoiceDeps['home'], slug: string, provider: LiveKitSettings['tts']['provider']) {
-  return async (assistant: string) => {
-    const spec = (await assistantPresence(home, slug, assistant))?.voice;
-    if (!spec?.voice) return undefined;
-    // Never redirect a private speech server to a cloud provider or send it another provider's voice.
+/** The voice the local pair speaks for `spec`, or undefined when its speech provider does not have it. */
+export function pairVoiceOf(spec: CharacterVoice | undefined, provider: LiveKitSettings['tts']['provider']) {
+  if (!spec?.voice) return undefined;
+  // Never redirect a private speech server to a cloud provider or send it another provider's voice.
+  if (
+    spec.provider !== undefined &&
+    spec.provider !== provider &&
+    !(provider === 'openai' && ttsAdapterIdForProvider(spec.provider) === TTS_OPENAI_ID)
+  )
+    return undefined;
+  if (provider === 'openai' && !OPENAI_VOICES.some((v) => v === spec.voice)) return undefined;
+  return { voice: spec.voice, ...(spec.model && { model: spec.model }) };
+}
 
-    if (
-      spec.provider !== undefined &&
-      spec.provider !== provider &&
-      !(provider === 'openai' && ttsAdapterIdForProvider(spec.provider) === TTS_OPENAI_ID)
-    )
-      return undefined;
-    if (provider === 'openai' && !OPENAI_VOICES.some((v) => v === spec.voice)) return undefined;
-    return { voice: spec.voice, ...(spec.model && { model: spec.model }) };
-  };
+/** The room voice of a stored assistant by its slug, or of one being tried and not saved (PANT-3532). */
+export function browserRoomVoice(home: VoiceDeps['home'], slug: string, provider: LiveKitSettings['tts']['provider']) {
+  return async (assistant: string | TriedAssistant) =>
+    pairVoiceOf(
+      typeof assistant === 'string'
+        ? (await assistantPresence(home, slug, assistant))?.voice
+        : triedVoice(home, assistant),
+      provider,
+    );
+}
+
+/** What the local pair of a receptionist speaks with, for choosing where a conversation is held (PANT-3532). */
+export async function storedPairSpeech(
+  deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'>,
+): Promise<{ provider: LiveKitSettings['tts']['provider']; ownServer: boolean } | undefined> {
+  const raw = await storedVoiceSettings(deps);
+  const parsed = raw === undefined ? undefined : LiveKitSettingsSchema.safeParse(raw.settings ?? {});
+  if (parsed?.success !== true) return undefined;
+  return { provider: parsed.data.tts.provider, ownServer: speechServerOf(parsed.data) !== undefined };
 }
 
 function speechServerOf(settings: LiveKitSettings): string | undefined {

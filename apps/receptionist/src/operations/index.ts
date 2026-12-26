@@ -59,6 +59,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsListOperation } from './ops/contacts-list.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
+import { CUSTOMIZE_OPERATIONS } from './ops/customize.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { DESK_OPERATIONS } from './ops/desk.js';
 import { doctorFixOperation, doctorRunOperation, setupChromeOperation } from './ops/doctor.js';
@@ -304,6 +305,7 @@ export const ALL_OPERATIONS = [
   ...OPERATOR_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
+  ...CUSTOMIZE_OPERATIONS,
   meetingsResearchOperation,
 ] as const;
 

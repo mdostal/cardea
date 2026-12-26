@@ -10,9 +10,10 @@ import type {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
+import { SPEECH_MINUTE } from '../prices.js';
 import { openaiKeyGuide } from '../provider-guides.js';
 import { createOpenAiSpeech } from './ai-sdk-speech.js';
-import type { TtsVoice, TtsVoiceList } from './voices.js';
+import type { TtsCost, TtsVoice, TtsVoiceList } from './voices.js';
 
 export const TTS_OPENAI_ID = 'tts.openai';
 
@@ -68,7 +69,7 @@ const STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
-export const openaiSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.freeze({
+export const openaiSpeech: AdapterDescriptor<'tts'> & TtsVoiceList & TtsCost = Object.freeze({
   descriptorVersion: 1,
   id: TTS_OPENAI_ID,
   capability: 'tts',
@@ -76,6 +77,7 @@ export const openaiSpeech: AdapterDescriptor<'tts'> & TtsVoiceList = Object.free
   summary: 'Speaks replies with an OpenAI voice and your own key, where a channel plays finished audio.',
   firstParty: true,
   settingsVersion: 1,
+  usdPerMinute: SPEECH_MINUTE.openai,
   settingsSchema: OpenAiSpeechSettingsSchema,
   secrets: Object.freeze([
     { name: LLM_KEY_SECRET, purpose: 'OpenAI API key used to speak this receptionist’s replies', required: true },

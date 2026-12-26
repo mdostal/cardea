@@ -7,6 +7,7 @@ import type { Registry } from '@cardea/conversation';
 import { LOCAL_CHANNEL_ID, LOCAL_TALK_LIMITS, LocalTalkError } from '../channels/local/adapter.js';
 import { createLocalTalk, type LocalReceptionist, type LocalTalk } from '../channels/local/service.js';
 import type { VoiceHeardBy, VoiceMissing } from '../channels/local/types.js';
+import type { CharacterVoice } from '../character/format.js';
 import type { HomePath } from '../home/resolve.js';
 import { RecordingNotChosenError } from '../recording/index.js';
 import type { Slug } from '../store/slug.js';
@@ -17,6 +18,7 @@ import {
   ReceptionistNotReadyError,
   type StoredSettingsAccess,
 } from './receptionist-runtime.js';
+import type { TalkVoiceRoute } from './talk-route.js';
 
 export interface StoredTalkDeps {
   /** The service's open home, opened on first use. */
@@ -25,6 +27,8 @@ export interface StoredTalkDeps {
   settings: Pick<StoredSettingsAccess, 'document'>;
   live: LiveSide;
   voiceReady?: ReadonlySet<string>;
+  /** Where a voice conversation is held: the local pair or the Google key, in `voice` when one is tried (PANT-3532). */
+  voiceRoute?(slug: Slug, voice?: CharacterVoice): Promise<TalkVoiceRoute | undefined>;
   /** What local voice still needs for a receptionist whose voice does not run (PANT-3415). */
   voiceMissing?(slug: Slug): Promise<VoiceMissing>;
   /** Whether the receptionist can talk by voice on its Google key while no local pair runs (PANT-3420). */
@@ -100,13 +104,16 @@ export function createStoredTalk(deps: StoredTalkDeps): LocalTalk {
       };
     },
   });
-  const heardBy = async (slug: Slug): Promise<VoiceHeardBy | undefined> => {
+  const heardBy = async (slug: Slug, voice?: CharacterVoice): Promise<VoiceHeardBy | undefined> => {
+    const route = deps.voiceRoute === undefined ? undefined : await deps.voiceRoute(slug, voice);
+    if (deps.voiceRoute !== undefined && route !== 'pair') return route;
     if (deps.voiceReady?.has(slug)) return (await deps.localHeardBy?.(slug)) ?? 'openai';
     return (await deps.googleReady?.(slug)) ? 'google' : undefined;
   };
   return Object.assign(talk, {
-    voiceConfigured: async (_home: HomePath, slug: Slug): Promise<boolean> => (await heardBy(slug)) !== undefined,
-    voiceHeardBy: (_home: HomePath, slug: Slug) => heardBy(slug),
+    voiceConfigured: async (_home: HomePath, slug: Slug, voice?: CharacterVoice): Promise<boolean> =>
+      (await heardBy(slug, voice)) !== undefined,
+    voiceHeardBy: (_home: HomePath, slug: Slug, voice?: CharacterVoice) => heardBy(slug, voice),
     async voiceMissing(_home: HomePath, slug: Slug): Promise<VoiceMissing | undefined> {
       if (deps.voiceReady?.has(slug)) return undefined;
       try {

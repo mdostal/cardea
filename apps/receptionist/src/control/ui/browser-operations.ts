@@ -26,6 +26,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // credits on one capped line and changes no setting.
   'character.voices': 'run',
   'character.sample': 'run',
+  // The Customize page (PANT-3532): the speech providers and the starter personas to choose from, and the library
+  // characters as pictures. Reading only; keeping a choice is `assistants.set`, which asks.
+  'voices.providers': 'run',
+  'assistants.starters': 'run',
+  'character.list': 'run',
   // The Characters screen (PANT-3379): each assistant with the character it wears, and the library with
   // where each character came from, its licence and likeness consent. Reading only; a session sees the
   // assistants of its own receptionists' roles.
@@ -291,15 +296,16 @@ export function browserAsksOnly(op: AnyOperation): boolean {
 }
 
 /**
- * A fixed refusal of what a browser may not send to an operation it may call: `character.import` from a folder
- * on this machine or the bundled character, or onto a receptionist's assistant. The browser imports a Flayr
- * character into the library; giving it to an assistant is `assistants.set`, which asks.
+ * A fixed refusal of what a browser may not send to an operation it may call: `character.import` of the bundled
+ * character, through another adapter or onto a receptionist's assistant. The browser imports into the library: a
+ * Flayr character, or a folder on this machine, which only asks and shows the path to whoever approves (PANT-3532).
+ * Giving a character to an assistant is `assistants.set`, which asks.
  */
 export function browserRefusal(op: AnyOperation, input: unknown): string | undefined {
   if (op.name !== 'character.import') return undefined;
   const fields = input !== null && typeof input === 'object' ? Object.keys(input) : [];
-  if (fields.includes('flayr') && fields.every((field) => field === 'flayr')) return undefined;
-  return 'From the browser, a character is imported from Flayr into the library only.';
+  if (fields.length === 1 && (fields[0] === 'flayr' || fields[0] === 'folder')) return undefined;
+  return 'From the browser, a character is imported from Flayr or a folder into the library only.';
 }
 
 /** The fixed refusal of a protected value; it never repeats the value or the key. */
