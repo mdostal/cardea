@@ -23,6 +23,7 @@ A capability is one kind of outside service. The engine (`packages/conversation/
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 | `room_sound` | application | A quiet looping room sound under the voice (see [room-sound.md](room-sound.md)). | `room_sound.clips` |
+| `lookup` | application | Public facts about a company heard in a meeting, for the [call screen](operator-ui.md#call-screen)'s Research panel. Only the host leaves the install. When none is chosen the receptionist uses `lookup.homepage` (proposed D125 (5)). | `lookup.homepage` (the company's own HTTPS homepage: one request, no redirect, its description quoted, no model), `lookup.none` (looks nothing up); `lookup.search` is planned (PANT-3341) |
 | `host` | application | Install-level server rental and release with terminal approval. | `host.ovh-us`, `host.hetzner`, `host.ionos`, `host.vultr`, `host.digitalocean` (see [Where it runs](where-it-runs.md)) |
 | `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder`, `storage.restic` (encrypted off-site backups, see [restore-drill.md](restore-drill.md)) |
 | `contacts_sink` | application | Where the people a receptionist meets are offered (a contact book). Skipping this step selects `contacts_sink.none`, which keeps nothing. See [Contacts sink](#contacts-sink-contacts_sink). | `contacts_sink.none`, `contacts_sink.rolodex`, `contacts_sink.gigradar` |

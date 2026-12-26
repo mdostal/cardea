@@ -94,6 +94,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.companion.role_spend_cents': 'meetings',
   // What the call screen's model steps may spend in one call (s24-points, proposed D125 (4)).
   'screen.spend_cents': 'meetings',
+  // Looks up every company host heard without a press: hosts leave the install (s24-research, proposed D125 (5)).
+  'screen.lookup.auto': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.hold_in_meetings': 'booking_settings',
   'booking.event_type': 'booking_settings',

@@ -3,7 +3,13 @@
 // and the screen's spend in the call. Pure: no React. The words are outside text, only ever shown through
 // `UntrustedText`; ids, line numbers, kinds and cents come from the events' data.
 import type { StreamEvent } from '../api/events';
-import { type ScreenShow, type Untrusted, type UntrustedText, untrustedAt } from '../api/operations';
+import {
+  type ScreenLookupRow,
+  type ScreenShow,
+  type Untrusted,
+  type UntrustedText,
+  untrustedAt,
+} from '../api/operations';
 
 type Shown = { data: ScreenShow; untrusted: Untrusted } | null;
 
@@ -26,6 +32,21 @@ export interface ScreenCandidate {
   id: string;
   text: UntrustedText | undefined;
   lines: number[];
+}
+
+export interface ScreenLookupShown {
+  id: string;
+  state: ScreenLookupRow['state'];
+  reason: string | null;
+  candidateId: string | null;
+  host: UntrustedText | undefined;
+  description: UntrustedText | undefined;
+  at: string;
+}
+
+export interface ScreenClaim {
+  claim: UntrustedText | undefined;
+  source: UntrustedText | undefined;
 }
 
 export interface ScreenSpendShown {
@@ -123,6 +144,93 @@ export function candidatesOf(events: readonly StreamEvent[], meetingId: string, 
   }
   return [...candidates.values()];
 }
+
+const LOOKUP_STATES: readonly ScreenLookupRow['state'][] = ['pending', 'found', 'nothing', 'refused', 'failed'];
+const lookupId = (value: unknown): string | undefined =>
+  typeof value === 'string' && /^l[0-9a-z]{1,16}-[1-9][0-9]{0,6}$/.test(value) ? value : undefined;
+const word = (value: unknown): string | null =>
+  typeof value === 'string' && /^[a-z_]{1,32}$/.test(value) ? value : null;
+
+/**
+ * The lookups of the call (s24-research), oldest first, each at its latest state: what `screen.show` saw, then the
+ * stream's `screen.lookup` events, and `answered`, what this screen's own presses were answered, until the stream
+ * brings them. The host and the description are the page's own words, never instructions.
+ */
+export function lookupsOf(
+  events: readonly StreamEvent[],
+  meetingId: string,
+  shown: Shown,
+  answered: readonly ScreenLookupShown[] = [],
+): ScreenLookupShown[] {
+  const lookups = new Map<string, ScreenLookupShown>();
+  (shown?.data.lookups ?? []).forEach((lookup, index) => {
+    lookups.set(lookup.id, {
+      id: lookup.id,
+      state: lookup.state,
+      reason: lookup.reason,
+      candidateId: lookup.candidate,
+      host: shown ? untrustedAt(shown.untrusted, `lookups[${index}].host`) : undefined,
+      description: shown ? untrustedAt(shown.untrusted, `lookups[${index}].description`) : undefined,
+      at: lookup.at,
+    });
+  });
+  for (const lookup of answered) if (!lookups.has(lookup.id)) lookups.set(lookup.id, lookup);
+  for (const event of mine(events, meetingId, 'screen.lookup')) {
+    const id = lookupId(event.data.lookupId);
+    const state = LOOKUP_STATES.find((s) => s === event.data.state);
+    if (id === undefined || state === undefined) continue;
+    const was = lookups.get(id);
+    lookups.set(id, {
+      id,
+      state,
+      reason: word(event.data.reason),
+      candidateId: typeof event.data.candidateId === 'string' ? event.data.candidateId : (was?.candidateId ?? null),
+      host: untrustedAt(event.untrusted, 'host') ?? was?.host,
+      description: untrustedAt(event.untrusted, 'description'),
+      at: event.at,
+    });
+  }
+  return [...lookups.values()];
+}
+
+/**
+ * The site a lookup read, `https:` only, to open in a new tab: none for a refused lookup, whose host was never a
+ * company website, or for a host that is not a plain lower-case host name.
+ */
+export function siteOf(lookup: ScreenLookupShown): string | undefined {
+  const host = lookup.host?.text;
+  if (lookup.state === 'refused' || host === undefined || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return undefined;
+  const url = new URL(`https://${host}/`);
+  return url.protocol === 'https:' && url.hostname === host ? url.href : undefined;
+}
+
+/** The booking's research brief: its claims, each with its source; null when the meeting has none. */
+export function briefOf(shown: Shown): ScreenClaim[] | null {
+  const brief = shown?.data.brief;
+  if (!shown || brief === undefined || brief === null || brief.claims.length === 0) return null;
+  return brief.claims.map((_claim, index) => ({
+    claim: untrustedAt(shown.untrusted, `brief.claims[${index}].claim`),
+    source: untrustedAt(shown.untrusted, `brief.claims[${index}].source`),
+  }));
+}
+
+/** What one lookup says, in words: "Looking up", "Nothing found on its homepage", or why it was refused. */
+export function lookupText(lookup: ScreenLookupShown): string {
+  if (lookup.state === 'pending') return 'Looking up…';
+  if (lookup.state === 'found') return `Read from its homepage at ${lookup.at.slice(11, 16)} UTC`;
+  if (lookup.state === 'nothing') return 'Nothing found on its homepage';
+  if (lookup.state === 'failed') return 'The homepage did not answer';
+  return LOOKUP_REFUSED[lookup.reason ?? ''] ?? 'Not looked up';
+}
+
+const LOOKUP_REFUSED: Record<string, string> = {
+  not_a_company: 'Not looked up: not a company website',
+  switched_off: 'Not looked up: lookups are switched off',
+  limit: 'Not looked up: this call reached its 10 lookups',
+  not_in_call: 'Not looked up: Cardea is not in this call',
+  listening_stopped: 'Not looked up: listening was stopped',
+  ended: 'Not looked up: the call ended',
+};
 
 /**
  * The screen's spend: the figure of the latest `screen.state` that carries one, else what `screen.show` saw. Once

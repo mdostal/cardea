@@ -152,6 +152,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'screen.note.edit': 'run',
   'screen.note.delete': 'run',
   'screen.note.pin': 'run',
+  // A lookup on the call screen (s24-research): only a host goes out, on the operator's press.
+  'screen.lookup': 'run',
   // Asking Cardea a question in the Cardea panel (s24-ask-cardea): the operator's own question, answered privately.
   'screen.ask': 'run',
   'meetings.companion.slack.clear': 'run',

@@ -541,8 +541,14 @@ screen, on the operator listener only; the guest listener answers 404.
   pinned first, each naming its lines ("line 3", "lines 2 and 6"), with Hide and Pin buttons that call
   `screen.point.hide` and `.pin` (and their undo). A hidden point reads "Hidden point"; a change from another screen
   on the stream wins. The Overview lists "Agreed and still open" from `screen.agenda`: an item that moves keeps one
-  row. Research lists the names and sites heard (`screen.candidate`) until the brief and lookups arrive. All their
-  words go through `UntrustedText`.
+  row. All their words go through `UntrustedText`.
+- **Research** (s24-research): the booking's brief from `screen.show`'s `brief`, each claim with its source, or "No
+  brief for this meeting"; the names and sites heard (`screen.candidate`), each with Look up, which calls
+  `screen.lookup`; and what each lookup came to (`screen.lookup`): the host, then the homepage's own description
+  quoted with the time it was read, "Nothing found on its homepage", "The homepage did not answer" or why it was not
+  looked up (not a company website, switched off, the call's 10 lookups). Open site opens the host's `https:` page in
+  a new tab with no opener and no referrer; a refused lookup has none. The host, the description, the claims and the
+  sources are outside text, shown through `UntrustedText` only; the description and the sources are never links.
 - **Spend**: the band shows "Notes and answers: 12¢ of 40¢ so far" from `screen.show`'s `spend` and the stream's
   `screen.state`, with ", limit reached" at `screen.spend_cents`. Notes then says Cardea's notes and answers stopped
   for this call and that your own notes still work, and the own notes keep adding, editing, pinning and deleting;

@@ -1272,6 +1272,16 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => screenOf(document).ask_after_stop,
     write: (document, value) => ({ ...document, screen: { ...document.screen, ask_after_stop: value } }),
   } satisfies Settable<boolean>,
+  // Every company host heard looked up without a press (s24-research). Protected: hosts leave the install (D41).
+  'screen.lookup.auto': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => screenOf(document).lookup_auto,
+    write: (document, value) => ({
+      ...document,
+      screen: { ...document.screen, lookup: { ...document.screen?.lookup, auto: value } },
+    }),
+  } satisfies Settable<boolean>,
   // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
   // The improvement loop (PANT-3316, D106): which kinds apply by themselves, the bar and the money limit of a run.
   ...Object.fromEntries(AUTO_KINDS.map((kind) => [`improve.auto.${kind}`, improveAuto(kind)])),
@@ -2021,6 +2031,7 @@ function view(
     ...Object.entries(researchOf(document)).map(([key, value]) => ({ setting: `research.${key}`, value })),
     { setting: 'screen.spend_cents', value: screenOf(document).spend_cents },
     { setting: 'screen.ask_after_stop', value: screenOf(document).ask_after_stop },
+    { setting: 'screen.lookup.auto', value: screenOf(document).lookup_auto },
     ...improveRows(document),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.

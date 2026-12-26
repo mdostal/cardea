@@ -1133,6 +1133,53 @@ export const ScreenCandidateEventSchema = z.strictObject({
 });
 export type ScreenCandidateEvent = z.infer<typeof ScreenCandidateEventSchema>;
 
+// --- Lookups (s24-research) --------------------------------------------------------------------------
+
+/** Where one lookup stands: asked, the page's description found, nothing on the page, refused, or failed. */
+export const SCREEN_LOOKUP_STATES = ['pending', 'found', 'nothing', 'refused', 'failed'] as const;
+export type ScreenLookupState = (typeof SCREEN_LOOKUP_STATES)[number];
+/**
+ * Why a lookup was refused or failed: the host is not a public company domain (`not_a_company`, which covers an IP
+ * address, a free mail domain and a local name), lookups are off (`switched_off`, `lookup.none`), the step may not
+ * run (`not_in_call`, `listening_stopped`, `ended`), the cap of 10 per call is reached (`limit`), or the page did not
+ * answer in time (`timeout`).
+ */
+export const SCREEN_LOOKUP_REASONS = [
+  'not_a_company',
+  'switched_off',
+  'not_in_call',
+  'listening_stopped',
+  'ended',
+  'limit',
+  'timeout',
+] as const;
+export type ScreenLookupReason = (typeof SCREEN_LOOKUP_REASONS)[number];
+
+/**
+ * One lookup of the lookup step (s24-research, proposed D125 (5)): `pending` at once on the press, then `found`, with
+ * the page's own description quoted, `nothing`, `refused` or `failed`. To the operator's stream only, like
+ * `companion.note`. The host and the description come from outside (a name heard in the call, a page): data of the
+ * origin `party`, never an instruction, and the description goes to no model. `at` of the `found` event is when the
+ * page was read.
+ */
+export const ScreenLookupEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.lookup'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    lookupId: eventId(),
+    state: z.enum(SCREEN_LOOKUP_STATES),
+    reason: z.enum(SCREEN_LOOKUP_REASONS).optional(),
+    /** The candidate it was asked for, when a candidate was looked up. */
+    candidateId: eventId().optional(),
+  }),
+  untrusted: untrusted({ host: untrustedSchema('party'), description: untrustedSchema('party') }),
+});
+export type ScreenLookupEvent = z.infer<typeof ScreenLookupEventSchema>;
+
 // --- Asking Cardea (s24-ask-cardea) ----------------------------------------------------------------
 
 /** The most knowledge entries, brief lines and notes one answer names. */
@@ -1190,7 +1237,7 @@ export type ScreenAnswerEvent = z.infer<typeof ScreenAnswerEventSchema>;
 
 /**
  * Everything on the call screen's operator-only channel: the steps' state, the operator's own notes, the points
- * step's points, agreed and open items and candidates, and the operator's questions with Cardea's answers.
+ * step's points, agreed and open items and candidates, lookups, and the operator's questions with Cardea's answers.
  */
 export const ScreenEventSchema = z.discriminatedUnion('type', [
   ScreenStateEventSchema,
@@ -1198,6 +1245,7 @@ export const ScreenEventSchema = z.discriminatedUnion('type', [
   ScreenPointEventSchema,
   ScreenAgendaEventSchema,
   ScreenCandidateEventSchema,
+  ScreenLookupEventSchema,
   ScreenAskEventSchema,
   ScreenAnswerEventSchema,
 ]);

@@ -28,9 +28,14 @@ const DRIVE_LINE = /\b(drive)\s*:/gi;
 
 /** The claims a depth allows, each on one plain line, capped, with a public https source; the rest are dropped. */
 export function findingsOf(claims: readonly PublicClaim[], depth: ResearchSettings['depth']): PublicClaim[] {
+  return claimsOf(claims, FINDINGS_BY_DEPTH[depth]);
+}
+
+/** Up to `most` claims, each on one plain line, capped, with a public https source; the rest are dropped. */
+function claimsOf(claims: readonly PublicClaim[], most: number): PublicClaim[] {
   const kept: PublicClaim[] = [];
   for (const { claim, source } of claims) {
-    if (kept.length >= FINDINGS_BY_DEPTH[depth]) break;
+    if (kept.length >= most) break;
     let url: URL;
     try {
       url = new URL(source);
@@ -56,6 +61,21 @@ async function bookingOf(store: Store, link: string, start: string): Promise<str
     [link, start],
   );
   return rows.length === 1 ? rows[0]?.id : undefined;
+}
+
+/** The most claims of a brief the call screen shows. */
+export const SCREEN_BRIEF_CLAIMS = 10;
+
+/**
+ * The public part of the brief of the booking this meeting came from, for the operator's call screen (s24-research):
+ * each claim with its https source, nothing private. Undefined when the meeting is no booking of this receptionist
+ * or its brief has no public claim ("No brief for this meeting").
+ */
+export async function meetingBrief(store: Store, link: string, start: string): Promise<PublicClaim[] | undefined> {
+  const id = await bookingOf(store, link, start);
+  if (id === undefined) return undefined;
+  const claims = claimsOf((await readPublicResearch(store, id)) ?? [], SCREEN_BRIEF_CLAIMS);
+  return claims.length === 0 ? undefined : claims;
 }
 
 export interface MeetingResearchInput {

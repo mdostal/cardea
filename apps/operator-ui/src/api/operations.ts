@@ -513,8 +513,23 @@ export interface ScreenShow {
   candidates?: { id: string; text?: string | null; lines: number[]; at: string }[];
   /** The screen's spend in the call against `screen.spend_cents`; null before its first model call. */
   spend?: { spent_cents: number; limit_cents: number; stopped: boolean } | null;
+  /** The lookups of the call (s24-research), the latest state of each; absent from a server of an older version. */
+  lookups?: ScreenLookupRow[];
+  /** The booking's public research brief, its claims with sources under `untrusted`; null when it has none. */
+  brief?: { claims: { claim?: string | null; source?: string | null }[] } | null;
   /** The operator's questions to Cardea and its answers (s24-ask-cardea); absent from a server of an older version. */
   asks?: ScreenAskRow[];
+}
+
+/** One lookup on the call screen (s24-research); its host and description are under `untrusted`. */
+export interface ScreenLookupRow {
+  id: string;
+  state: 'pending' | 'found' | 'nothing' | 'refused' | 'failed';
+  reason: string | null;
+  candidate: string | null;
+  host?: string | null;
+  description?: string | null;
+  at: string;
 }
 
 /** One question to Cardea; the question and the answer are under `untrusted`. */
@@ -1634,6 +1649,8 @@ export interface Operations {
   'screen.show': { input: MeetingRef; output: ScreenShow };
   'screen.point.hide': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
   'screen.point.pin': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
+  // The lookup step (s24-research): one host heard or typed, or a candidate; refused over MCP.
+  'screen.lookup': { input: MeetingRef & { host?: string; candidate?: string }; output: { lookup: ScreenLookupRow } };
   // A question to Cardea (s24-ask-cardea); the answer is under `untrusted` (`answer`). Not on MCP.
   'screen.ask': {
     input: MeetingRef & { question: string; wait?: boolean };
