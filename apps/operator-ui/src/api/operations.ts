@@ -463,8 +463,8 @@ export interface MeetingRow {
 }
 
 /**
- * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]` and
- * `notes[<i>].note`.
+ * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]`,
+ * `notes[<i>].note`, `points[<i>].text`, `agenda[<i>].text` and `candidates[<i>].text`.
  */
 export interface ScreenShow {
   meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
@@ -479,6 +479,19 @@ export interface ScreenShow {
    */
   listening?: ScreenListening | null;
   notes: { id: string; kind: string; note?: string | null; at: string }[];
+  /** The points step (s24-points); absent from a server of an older version. */
+  points?: { id: string; text?: string | null; lines: number[]; hidden: boolean; pinned: boolean; at: string }[];
+  agenda?: { id: string; kind: 'agreed' | 'open'; text?: string | null; lines: number[]; at: string }[];
+  candidates?: { id: string; text?: string | null; lines: number[]; at: string }[];
+  /** The screen's spend in the call against `screen.spend_cents`; null before its first model call. */
+  spend?: { spent_cents: number; limit_cents: number; stopped: boolean } | null;
+}
+
+/** `screen.point.hide` and `.pin`: the point's flags after the change. */
+export interface ScreenPointFlags {
+  point: string;
+  hidden: boolean;
+  pinned: boolean;
 }
 
 export interface ScreenListening {
@@ -1562,6 +1575,8 @@ export interface Operations {
   };
   // The call screen's one read (s24-screen-shell); the purpose, the names and the notes are under `untrusted`.
   'screen.show': { input: MeetingRef; output: ScreenShow };
+  'screen.point.hide': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
+  'screen.point.pin': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
   // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
   'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
   'meetings.companion.slack.set': {

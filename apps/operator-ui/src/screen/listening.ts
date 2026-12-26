@@ -23,8 +23,11 @@ export function screenListening(
     const event = events[index];
     if (event?.type !== 'screen.state' || event.meetingId !== id) continue;
     if (event.data.state === 'running') {
+      // A step's own running figure or drop (s24-points) says nothing about the gate; only the gate names `via`.
+      if (event.data.via === undefined) continue;
       return { state: 'listening', via: oneOf(VIA, event.data.via), reason: null, cause: null };
     }
+    // A step stopped at the spend limit (s24-points) is not the gate stopping: it reads as no word on listening.
     const reason = oneOf(STOPS, event.data.reason);
     if (reason === null) continue;
     return { state: 'stopped', via: null, reason, cause: oneOf(CAUSES, event.data.cause) };
