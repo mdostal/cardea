@@ -371,6 +371,12 @@ export function createScreenRoom(
                   ?.candidates.find((c) => c.id === request.candidateId)
               : undefined;
           lookups += 1;
+          // Resolves with what the room kept, so a read of the meeting and the answer agree (the event's time).
+          const keptOf = (last: ScreenLookup) =>
+            kept
+              .get(slug)
+              ?.get(meetingId)
+              ?.lookups.find((l) => l.id === last.id) ?? last;
           return runLookup(
             { bus, gate, wall: wallOf(slug, meetingId), spend: spendOf(slug, meetingId, limitCents), lookup },
             {
@@ -381,7 +387,7 @@ export function createScreenRoom(
               text: request.text ?? candidate?.text?.text ?? '',
               ...(request.candidateId === undefined ? {} : { candidateId: request.candidateId }),
             },
-          );
+          ).then(keptOf);
         },
       };
     },
