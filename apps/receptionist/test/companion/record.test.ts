@@ -7,7 +7,18 @@ import { collectCompanion, readCompanion } from '../../src/meetings/companion/re
 import { callsShowOperation } from '../../src/operations/ops/calls.js';
 import { callWithMessage, context, facts, invoke } from '../calls-store/fixtures.js';
 import { BY, PHONE, retentionSettings, rig } from '../data-handling/support.js';
-import { fixture, memorySink } from '../events-stream/support.js';
+import {
+  ANNEX_TOKEN,
+  bearer,
+  fixture,
+  memorySink,
+  OTHER_SLUG,
+  openStream,
+  started,
+  streamPath,
+  streamServer,
+  until,
+} from '../events-stream/support.js';
 
 async function scripted() {
   const r = await rig();
@@ -113,5 +124,27 @@ it.each(['forget', 'expiry'])('S18.72 removes the private events on %s', async (
     expect(await readCompanion(r.store, id)).toEqual([]);
   } finally {
     await data.close();
+  }
+});
+
+it('S18.71 a sensitive bearer limited to this receptionist gets the live conversation only', async () => {
+  const f = fixture();
+  const { port } = await streamServer(f);
+  const reader = await openStream(port, streamPath(OTHER_SLUG), bearer(ANNEX_TOKEN));
+  try {
+    await until(() => f.streams.count() === 1, 'stream open');
+    f.bus.publishCompanion({
+      type: 'companion.note',
+      scopeId: OTHER_SLUG,
+      meetingId: 'meeting-1',
+      audience: 'operator_only',
+      data: { noteId: 'n1', kind: 'fact', sources: [{ kind: 'brief', ref: 'b1' }] },
+      untrusted: { note: untrustedText('private', 'companion_note') },
+    });
+    f.bus.publish(started('session-1', OTHER_SLUG));
+    const [frame] = await reader.waitForFrames(1);
+    expect(frame?.event).toBe('session.started');
+  } finally {
+    reader.close();
   }
 });

@@ -27,6 +27,7 @@ export interface StreamPrincipal {
   tokenId: string;
   scopes: readonly OperationScope[];
   receptionists: 'all' | readonly string[];
+  browserOperator?: boolean;
 }
 
 /** Resolves the bearer of a request to its token record; `undefined` is a 401. */
@@ -59,7 +60,8 @@ export function bearerAuthorizer(tokens: BearerResolvers, list?: () => Promise<{
       : {
           tokenId: caller.id,
           scopes: OPERATION_SCOPES.filter((scope) => (caller.scopes as readonly string[]).includes(scope)),
-          receptionists: browserOperator ? 'all' : caller.receptionists,
+          receptionists: caller.receptionists,
+          browserOperator,
         };
   };
 }
@@ -67,6 +69,8 @@ export function bearerAuthorizer(tokens: BearerResolvers, list?: () => Promise<{
 /** How often the token of an open stream is looked up again; a revoked browser stops seeing the call within it. */
 export const STREAM_RECHECK_MS = 5_000;
 
+// Install reach grants the private feed only. The slug check still uses the actual pairing.
+const restricted = (principal: StreamPrincipal) => principal.receptionists !== 'all' && !principal.browserOperator;
 const mayStream = (principal: StreamPrincipal, slug: string): boolean =>
   principal.scopes.includes('read_sensitive') &&
   (principal.receptionists === 'all' || principal.receptionists.includes(slug));
@@ -121,7 +125,7 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     const opened = deps.streams.open(
       {
         tokenId: principal.tokenId,
-        restricted: principal.receptionists !== 'all',
+        restricted: restricted(principal),
         scopeId: slug.slug,
         ...(session === undefined ? {} : { sessionId: session }),
         ...(afterSeq === undefined ? {} : { afterSeq }),
@@ -136,11 +140,7 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     // A stream outlives the request that opened it, so the token is checked again while it is open.
     const recheck = setInterval(async () => {
       const current = await deps.authorize(request).catch(() => undefined);
-      if (
-        current === undefined ||
-        !mayStream(current, slug.slug) ||
-        (principal.receptionists === 'all' && current.receptionists !== 'all')
-      )
+      if (current === undefined || !mayStream(current, slug.slug) || (!restricted(principal) && restricted(current)))
         opened.stream.close();
     }, deps.recheckMs ?? STREAM_RECHECK_MS);
     recheck.unref();

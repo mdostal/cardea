@@ -11,10 +11,20 @@ export function collectCompanion(
   recording: () => boolean,
 ) {
   const events: CompanionEvent[] = [];
-  const close = bus.subscribeCompanion({ scopeId }, (event) => {
+  const unsubscribe = bus.subscribeCompanion({ scopeId }, (event) => {
     if (event.meetingId === meetingId && recording()) events.push(event);
   });
-  return { close, events };
+  // Once the operator takes over, the seat hears stop requests outside the conversation.
+  const stop = bus.subscribeMeetings({ scopeId }, (event) => {
+    if (event.meetingId === meetingId && event.data.state === 'listening_stopped') unsubscribe();
+  });
+  return {
+    close() {
+      unsubscribe();
+      stop();
+    },
+    events,
+  };
 }
 
 export async function writeCompanion(tx: Store, callId: string, events: readonly CompanionEvent[]) {
