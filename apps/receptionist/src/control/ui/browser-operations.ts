@@ -152,6 +152,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'screen.note.edit': 'run',
   'screen.note.delete': 'run',
   'screen.note.pin': 'run',
+  // Asking Cardea a question in the Cardea panel (s24-ask-cardea): the operator's own question, answered privately.
+  'screen.ask': 'run',
   'meetings.companion.slack.clear': 'run',
   // The operator's private replies in the live view (s18-operator-replies): its own words, so they run.
   'meetings.companion.reply': 'run',
