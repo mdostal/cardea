@@ -260,7 +260,6 @@ describe('a browser signed in with a pairing code', () => {
       'handover.out',
       'handover.show',
       'host.inspect',
-      'host.quote',
       'host.release',
       'host.rent',
       // The pre-call cheatsheet (PANT-2946) is on the CLI, API and MCP; the Inbox cards show it later (S13.12).
@@ -326,7 +325,6 @@ describe('a browser signed in with a pairing code', () => {
       'policy.show',
       'quarantine.list',
       'quarantine.show',
-      'receptionist.backup',
       'receptionist.release',
       'receptionist.remove',
       'receptionist.restore',
@@ -350,9 +348,7 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate',
       'trust.promote',
       'tunnel.status',
-      'update.apply',
       'update.auto',
-      'update.check',
       'update.migrate',
       'update.mode',
       'update.quiet',
@@ -360,12 +356,8 @@ describe('a browser signed in with a pairing code', () => {
       'update.window',
       'usage.list',
       'value.rating.get',
-      'where.model.check',
-      'where.move',
       'where.receive',
-      'where.service.install',
       'where.service.remove',
-      'where.show',
       'wizard.stack',
     ]);
     // The exclusion list now fills a 120-request token bucket. Use two equally scoped sessions.

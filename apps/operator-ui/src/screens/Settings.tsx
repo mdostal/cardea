@@ -38,11 +38,17 @@ import { Answering } from './Answering';
 import { ConnectionList } from './ConnectionList';
 import { JoinerSignIn } from './JoinerSignIn';
 import { PhoneLine } from './PhoneLine';
+import { VoicesAndModels } from './VoicesAndModels';
+import { WhereItRuns } from './WhereItRuns';
 
 export const SETTINGS_PATH = '/settings';
 export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
 /** Getting a phone number: company, keys, number, restart (PANT-3453). */
 export const PHONE_PATH = `${SETTINGS_PATH}/phone`;
+/** From this computer to a server, the steps of docs/deploy.md (PANT-3529). */
+export const WHERE_PATH = `${SETTINGS_PATH}/where`;
+/** What each voice and model changes, with samples (PANT-3529). */
+export const VOICES_PATH = `${SETTINGS_PATH}/voices`;
 export const DEVICES_PATH = '/devices';
 export const reconfigurePath = (capability: string) => `${SETTINGS_PATH}/reconfigure/${encodeURIComponent(capability)}`;
 
@@ -330,6 +336,8 @@ export function Settings() {
 
   if (params.page === 'setup') return <Wizard />;
   if (params.page === 'phone' && slug) return <PhoneLine key={slug} slug={slug} />;
+  if (params.page === 'where' && slug) return <WhereItRuns key={slug} slug={slug} />;
+  if (params.page === 'voices' && slug) return <VoicesAndModels key={slug} slug={slug} />;
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
   }
@@ -341,6 +349,8 @@ export function Settings() {
           wizard sat about ten thousand pixels down (PANT-2703, Ariadne's map). */}
       <nav className="actions" aria-label="More settings">
         <Link href={SETUP_PATH}>Set up another receptionist</Link>
+        <Link href={WHERE_PATH}>Where it runs</Link>
+        <Link href={VOICES_PATH}>Voices and models</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}

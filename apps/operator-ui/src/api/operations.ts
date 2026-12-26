@@ -2011,6 +2011,22 @@ export interface Operations {
     input: { repository?: string; clear?: boolean };
     output: { repository: string | null; changed: boolean; next: string };
   };
+  // PANT-3529: Settings, "Where it runs". Moving, an update and a backup only ask; each waits for the terminal.
+  'where.show': { input: Record<string, never>; output: WhereShown };
+  'where.service.install': {
+    input: { kind?: ServiceKind };
+    output: { service: ServiceState; lines: string[]; next: string };
+  };
+  'where.move': {
+    input: { slug: string; host: string };
+    output: { receptionist: string; host: string; lines: string[] };
+  };
+  'update.check': { input: { host?: string }; output: UpdateCheck };
+  'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
+  'host.quote': { input: { provider?: string; region?: string }; output: HostOffer | { offers: HostOffer[] } };
+  'receptionist.backup': { input: { slug: string; to: string }; output: { slug: string; backupDir: string } };
+  // PANT-3529: Settings, "Voices and models": one timed call to a model that runs on this machine.
+  'where.model.check': { input: { slug: string }; output: ModelCheck };
 }
 
 /** The four kinds of general lesson a share may hold (PANT-3499). */
@@ -2038,6 +2054,46 @@ export interface ShareRow {
 export function untrustedAt(untrusted: Untrusted, path: string): UntrustedText | undefined {
   const value = untrusted[path] ?? untrusted[`$.${path}`];
   return value && typeof value.text === 'string' ? value : undefined;
+}
+
+/** How this machine starts Cardea (PANT-3529, `where.show`). */
+export type ServiceKind = 'systemd' | 'podman';
+export interface ServiceState {
+  kind: ServiceKind;
+  installed: boolean;
+  enabled: boolean;
+  active: boolean;
+  /** False while the user's services wait for a login; null when that could not be read. */
+  starts_at_boot: boolean | null;
+}
+export interface WhereShown {
+  place: 'this machine';
+  service: ServiceState | null;
+  next?: string;
+}
+export interface UpdateCheck {
+  where: string;
+  running: string;
+  latest: string | null;
+  newer: boolean;
+  source: string;
+  mode: 'off' | 'notify' | 'auto';
+  next?: string;
+}
+/** One rentable server and its monthly price in USD, as the provider says it now. */
+export interface HostOffer {
+  provider: string;
+  region: string;
+  plan: string;
+  monthlyUsd: string;
+}
+export interface ModelCheck {
+  receptionist: string;
+  adapter: string | null;
+  result: 'ok' | 'slow' | 'hosted' | 'none' | 'failed';
+  latency_ms?: number;
+  limit_ms: number;
+  lines: string[];
 }
 
 export type OperationName = keyof Operations;

@@ -1,5 +1,7 @@
 # Where it runs
 
+The whole path from this computer to a server, step by step, with sizes, costs, addresses, updates, backups and how to stop paying, is in [deploy.md](deploy.md). This page is the reference behind it.
+
 Cardea runs on the machine where you set it up. The setup wizard asks where it should run and what runs its model, and `cardea where` changes both later. Every command below is also an operation on the operator API and the MCP server (see [control-surfaces.md](control-surfaces.md)).
 
 ## This machine (the default)

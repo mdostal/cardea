@@ -36,7 +36,7 @@ The routes are `POST /api/v1/ui/approval`, `POST /api/v1/ui/model`, `POST /api/v
 - A change that asks for a code there (the desk's rules) or is confirmed part by part (`cardea setup apply`).
 - A change that needs a key of its own typed with it and is not an adapter key above: a rented server, remote backup and a meeting joiner added with `meetings.joiners.add`.
 - The setup helper alone can be removed on the finished setup page (PANT-3463). A same-origin browser session reaching every receptionist must confirm this separately. No API token or MCP tool can use this shortcut.
-- Admin changes outside setup: tokens, updates, backup and restore, removing a receptionist, letting another agent in, sharing or moving an install.
+- Admin changes outside setup: tokens, updates, backup and restore, removing a receptionist, letting another agent in, sharing or moving an install. Settings, "Where it runs" (PANT-3529, [deploy.md](deploy.md)) can ask for an update, a backup or a move from the browser; each one waits for `cardea approve <id>` at a terminal. Renting and releasing a server are only shown there as commands.
 - Keys of the host, storage, money and the model's own key for another provider keep their present rules (the model key has its own form). A Flayr key is linked instead (above) or pasted in the setup wizard.
 
 A new admin operation stays at the terminal until it is named in `person-route.ts`.
