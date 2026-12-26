@@ -152,7 +152,7 @@ function renderBox(
 }
 
 const frame = { inputBuffer: { getChannelData: () => new Float32Array(1024).fill(0.1) } };
-const ready = { 'talk.voice': () => ({ configured: true, heard_by: 'google' }) };
+const ready: Handlers = { 'talk.voice': () => ({ configured: true, heard_by: 'google' }) };
 
 it('says who hears the voice first, then Speak, words in the box, Stop; nothing is sent by itself', async () => {
   const { sent } = renderBox(ready);
