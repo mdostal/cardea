@@ -101,6 +101,19 @@ import {
   parseContextAskLine,
 } from './context-asks.js';
 import {
+  callerKey,
+  DELIVERY_MODES,
+  DELIVERY_SCORE,
+  type DeliveryMode,
+  HOUSE_RULES_LIST_MAX,
+  houseRulesOf,
+  type StoredHouseRules,
+  URGENT_HOURS,
+  URGENT_HOURS_DEFAULT,
+  URGENT_SIGN_MAX_CHARS,
+  URGENT_SIGNS_MAX,
+} from './house-rules.js';
+import {
   AUTO_KINDS,
   type AutoKind,
   IMPROVE_BUDGET_MAX_CENTS,
@@ -623,6 +636,50 @@ const oneOf =
 
 const bool = (value: string): boolean | typeof INVALID =>
   value === 'true' ? true : value === 'false' ? false : INVALID;
+
+/** The document with some `house_rules` keys replaced (PANT-3530). */
+const withHouseRules = (document: SettingsDocument, change: Partial<StoredHouseRules>): SettingsDocument => ({
+  ...document,
+  house_rules: { ...document.house_rules, ...change },
+});
+
+type HouseRulesFlag = 'prices_from_knowledge' | 'ask_one_pager' | 'one_pager_auto_send' | 'partner_direction';
+
+const houseRulesFlag = (name: HouseRulesFlag): Record<string, Settable<boolean>> => ({
+  [`house_rules.${name}`]: {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: value }),
+  },
+});
+
+/** `house_rules.<list>.add` and `.remove`: a phone number in international form or an email address. */
+const houseRulesCallerList = (
+  name: 'always_through' | 'never_through',
+): Record<string, Settable<readonly string[]>> => ({
+  [`house_rules.${name}.add`]: {
+    allowed: 'a phone number like +15550100, or an email address',
+    parse: (value, document) => {
+      const key = callerKey(value);
+      if (key === undefined) return INVALID;
+      const current = houseRulesOf(document)[name];
+      if (current.includes(key)) return current;
+      return current.length >= HOUSE_RULES_LIST_MAX ? INVALID : [...current, key];
+    },
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: [...value] }),
+  },
+  [`house_rules.${name}.remove`]: {
+    allowed: 'a phone number or email address on the list',
+    parse: (value, document) => {
+      const key = callerKey(value) ?? value.trim();
+      return houseRulesOf(document)[name].filter((entry) => entry !== key);
+    },
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: [...value] }),
+  },
+});
 
 /**
  * `autonomy.<connection>` (PANT-2940, D88): what one connected message channel may do on its own.
@@ -1628,6 +1685,53 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => sellersOf(document).keep_limit,
     write: (document, value) => ({ ...document, sellers: { ...document.sellers, keep_limit: value } }),
   } satisfies Settable<number>,
+  // The operator's own rules for calls (PANT-3530). Defaults are filled in by houseRulesOf, never stored.
+  ...houseRulesFlag('prices_from_knowledge'),
+  ...houseRulesFlag('ask_one_pager'),
+  ...houseRulesFlag('one_pager_auto_send'),
+  ...houseRulesFlag('partner_direction'),
+  ...houseRulesCallerList('always_through'),
+  ...houseRulesCallerList('never_through'),
+  'house_rules.urgent_signs.add': {
+    allowed: `what an urgent caller says, 1 to ${URGENT_SIGN_MAX_CHARS} characters on one line`,
+    parse: (value, document) => {
+      const trimmed = value.trim();
+      if (trimmed.length < 1 || trimmed.length > URGENT_SIGN_MAX_CHARS || /[\p{Cc}]/u.test(trimmed)) return INVALID;
+      const current = houseRulesOf(document).urgent_signs;
+      if (current.includes(trimmed)) return current;
+      return current.length >= URGENT_SIGNS_MAX ? INVALID : [...current, trimmed];
+    },
+    read: (document) => houseRulesOf(document).urgent_signs,
+    write: (document, value) => withHouseRules(document, { urgent_signs: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'house_rules.urgent_signs.remove': {
+    allowed: 'an existing urgent sign',
+    parse: (value, document) => houseRulesOf(document).urgent_signs.filter((s) => s !== value.trim()),
+    read: (document) => houseRulesOf(document).urgent_signs,
+    write: (document, value) => withHouseRules(document, { urgent_signs: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'house_rules.urgent_hours': {
+    allowed: `hours like ${URGENT_HOURS_DEFAULT}, in the booking time zone`,
+    parse: (value) => (URGENT_HOURS.test(value.trim()) ? value.trim() : INVALID),
+    read: (document) => houseRulesOf(document).urgent_hours,
+    write: (document, value) => withHouseRules(document, { urgent_hours: value }),
+  } satisfies Settable<string>,
+  'house_rules.delivery': {
+    allowed: DELIVERY_MODES.join(', '),
+    parse: oneOf(DELIVERY_MODES),
+    read: (document) => houseRulesOf(document).delivery,
+    write: (document, value) => withHouseRules(document, { delivery: value }),
+  } satisfies Settable<DeliveryMode>,
+  'house_rules.delivery_score': {
+    allowed: `a whole number from ${DELIVERY_SCORE.min} to ${DELIVERY_SCORE.max}`,
+    parse: (value) => {
+      if (!/^\d{1,3}$/.test(value.trim())) return INVALID;
+      const n = Number(value.trim());
+      return n >= DELIVERY_SCORE.min && n <= DELIVERY_SCORE.max ? n : INVALID;
+    },
+    read: (document) => houseRulesOf(document).delivery_score,
+    write: (document, value) => withHouseRules(document, { delivery_score: value }),
+  } satisfies Settable<number>,
   // Not protected: it only moves when the model is asked, and every call it makes counts in the turn's budget.
   'speech.early_answer': {
     allowed: 'true or false',
@@ -1838,6 +1942,23 @@ function sellersRows(document: SettingsDocument): SettingsView['settings'] {
   ];
 }
 
+function houseRulesRows(document: SettingsDocument): SettingsView['settings'] {
+  const h = houseRulesOf(document);
+  const list = (items: readonly string[]) => (items.length === 0 ? 'none' : items.join('; '));
+  return [
+    { setting: 'house_rules.prices_from_knowledge', value: h.prices_from_knowledge },
+    { setting: 'house_rules.ask_one_pager', value: h.ask_one_pager },
+    { setting: 'house_rules.one_pager_auto_send', value: h.one_pager_auto_send },
+    { setting: 'house_rules.partner_direction', value: h.partner_direction },
+    { setting: 'house_rules.always_through', value: list(h.always_through) },
+    { setting: 'house_rules.never_through', value: list(h.never_through) },
+    { setting: 'house_rules.urgent_signs', value: list(h.urgent_signs) },
+    { setting: 'house_rules.urgent_hours', value: h.urgent_hours },
+    { setting: 'house_rules.delivery', value: h.delivery },
+    { setting: 'house_rules.delivery_score', value: h.delivery_score },
+  ];
+}
+
 function bookingRows(document: SettingsDocument): SettingsView['settings'] {
   const b = bookingOf(document);
   return [
@@ -2037,6 +2158,7 @@ function view(
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),
+    ...houseRulesRows(document),
     ...speechRows(document),
     ...roomSoundRows(document),
     { setting: 'chattiness', value: chattinessShown(document, character) },

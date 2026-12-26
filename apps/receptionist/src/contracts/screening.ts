@@ -129,6 +129,10 @@ export interface SellersConfig {
 export interface HouseRules {
   /** A price in a reply must come from the rules or the knowledge (on by default). */
   pricesFromKnowledge: boolean;
+  /** A seller is asked for a one-page summary by email (on by default). */
+  askOnePager: boolean;
+  /** A partner is asked which way the work goes before any referral terms are said (on by default). */
+  partnerDirection: boolean;
 }
 
 /**

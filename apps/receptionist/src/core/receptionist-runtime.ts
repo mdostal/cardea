@@ -82,6 +82,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { houseRulesOf } from '../settings/house-rules.js';
 import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
 import {
@@ -875,8 +876,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             const config = await screening(ctx === undefined ? undefined : { contactId: ctx.contact.contactId });
             // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
             if (meeting !== undefined) return config;
-            const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
-            return { ...config, sellers };
+            const document = await deps.settings.document(store);
+            const sellers = deps.sellers ?? storedSellers(document);
+            return { ...config, sellers, houseRules: storedHouseRules(document) };
           },
           async llm() {
             const stored = await storedModel();
@@ -1257,6 +1259,16 @@ function randomSuffix(): string {
   return Math.floor(Math.random() * 36 ** 4)
     .toString(36)
     .padStart(4, '0');
+}
+
+/** The stored `house_rules.*` settings a call runs under (PANT-3530), every default filled in. */
+function storedHouseRules(document: ScreeningSettingsDocument): import('../contracts/index.js').HouseRules {
+  const stored = houseRulesOf(document as Parameters<typeof houseRulesOf>[0]);
+  return {
+    pricesFromKnowledge: stored.prices_from_knowledge,
+    askOnePager: stored.ask_one_pager,
+    partnerDirection: stored.partner_direction,
+  };
 }
 
 /** The stored `sellers.*` settings as the seller limits read them (screening/seller-turn.ts). */

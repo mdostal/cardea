@@ -16,6 +16,7 @@ export type ProtectedBlock =
   | 'meetings'
   | 'booking_settings'
   | 'sellers'
+  | 'house_rules'
   | 'speech'
   | 'manner'
   | 'persona'
@@ -108,6 +109,14 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'sellers.signs.remove': 'sellers',
   'sellers.standing_offer': 'sellers',
   'sellers.keep_limit': 'sellers',
+  // The operator's own rules (PANT-3530) that widen what a caller hears or gets, or what is sent on the
+  // operator's behalf: prices beyond the knowledge, what sellers and partners are asked, an email that goes by
+  // itself, a caller put through whatever they say. Blocking a caller, urgency and delivery are not protected.
+  'house_rules.prices_from_knowledge': 'house_rules',
+  'house_rules.ask_one_pager': 'house_rules',
+  'house_rules.one_pager_auto_send': 'house_rules',
+  'house_rules.partner_direction': 'house_rules',
+  'house_rules.always_through.add': 'house_rules',
   'speech.pronunciations.set': 'speech',
   'speech.pronunciations.remove': 'speech',
   // Picks the small-talk line of the fixed rules text, so the rules hash changes (D41, PANT-2720).
