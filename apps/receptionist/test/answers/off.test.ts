@@ -12,8 +12,8 @@ const OFF: [string, Switches][] = [
   ['the rules name no source', { answers: { sources: [] } }],
 ];
 
-/** The shipped text of rules version 9 without answering, with the fixture's settings. It changes only with that version. */
-const PLAIN_RULES_HASH = '5bae536d5aab6c109145d79f5e02dd4e94dcae9f3a32b0fad4b6a93ccc702754';
+/** The shipped text of rules version 10 without answering, with the fixture's settings. It changes only with that version. */
+const PLAIN_RULES_HASH = '0d029ea41408cc5d5f9b24959fecef03b4ca58487392cb1d2f510f95195ef08d';
 
 describe('M5.40 answering off', () => {
   it('three switches, all in code', async () => {
