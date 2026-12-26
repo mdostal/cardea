@@ -20,6 +20,7 @@ import {
   NEVER_SILENT_LINES,
   type RuntimeEvent,
   WAIT_LINE_AFTER_MS,
+  waitLines,
 } from '../../../contracts/index.js';
 import {
   decodeInbound,
@@ -204,6 +205,7 @@ export function createRelaySession(
     );
   };
 
+  const waits = waitLines();
   const runTurn = async (turn: Turn): Promise<void> => {
     if (ended) return;
     const abort = new AbortController();
@@ -211,11 +213,14 @@ export function createRelaySession(
     const lines: string[] = [];
     let engineEnded = false;
     let blank = false;
-    // A slow model is not silence (PANT-2780): past the wait, the caller hears one fixed line, once.
-    const waiting = opts.timers.setInterval(() => {
-      opts.timers.clearInterval(waiting);
-      if (!ended && !abort.signal.aborted) say(NEVER_SILENT_LINES.wait, true);
-    }, opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS);
+    // A slow model is not silence (PANT-2780): past the wait, the caller hears one wait line, once.
+    const waiting = opts.timers.setInterval(
+      () => {
+        opts.timers.clearInterval(waiting);
+        if (!ended && !abort.signal.aborted) say(waits.next(), true);
+      },
+      waits.after(conversation.waitLineAfterMs ?? opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS),
+    );
     try {
       for await (const event of runTurnWithSession(conversation.handler, turn, ctx, abort.signal)) {
         if (event.type === 'reply') {

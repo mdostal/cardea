@@ -22,6 +22,17 @@ Install-wide, not per receptionist: `share.improve_for_others`, set with `cardea
 
 Install-wide, not per receptionist: `sign_up.referrals` (`on` or `off`) and `sign_up.links` (the install's own sign-up page per provider), set with `cardea settings install set` ([sign-up-links.md](sign-up-links.md)).
 
+## First words
+
+What it says first (PANT-3609, D136), chosen on the page under **Customize**, **First words**, where each line can be heard before it is used.
+
+| Key | Default | What it may be | Protected | What it does |
+|---|---|---|---|---|
+| `calls.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The first words on a call; `{name}` and `{answers_for}` are filled in. The default says who answers and for whom, and asks who is calling; a role for your own team offers help instead. |
+| `meetings.opening_line` | `default` | 1 to 300 characters on one line, or `default` | yes | The same in a meeting ([meetings.md](meetings.md#settings)). |
+
+Neither says "automated assistant" unless you turn it on. Asked sincerely, it always answers that it is not a person, and a recording is always announced. A receptionist that still had the old standard greeting ("Hello, this is the automated assistant for ...") gets the new one by itself; a line you wrote stays. An outbound call that Cardea places still says that it is automated, because the law of many places asks for it on such calls.
+
 ## Cover for me
 
 What a meeting does when you are late to it: take notes until you come, or cover for you (s19, [meetings.md](meetings.md#cover-for-me)). One meeting can follow these, take notes only, or set its own N with `meetings.cover`; it can never ask for cover its role does not allow.

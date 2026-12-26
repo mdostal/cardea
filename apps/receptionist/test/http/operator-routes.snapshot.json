@@ -132,6 +132,7 @@
   { "method": "POST", "url": "/api/v1/operations/intake.apply" },
   { "method": "POST", "url": "/api/v1/operations/intake.draft" },
   { "method": "POST", "url": "/api/v1/operations/intake.list" },
+  { "method": "POST", "url": "/api/v1/operations/intake.note" },
   { "method": "POST", "url": "/api/v1/operations/intake.rehearse" },
   { "method": "POST", "url": "/api/v1/operations/intake.remove" },
   { "method": "POST", "url": "/api/v1/operations/intake.review" },

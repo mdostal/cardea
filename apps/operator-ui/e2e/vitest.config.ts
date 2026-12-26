@@ -28,6 +28,7 @@ export default defineConfig({
       'e2e/thinking.e2e.ts',
       'e2e/gmail-connect.e2e.ts',
       'e2e/google-calendar-connect.e2e.ts',
+      'e2e/calendar-connect.e2e.ts',
       'e2e/talk-voice.e2e.ts',
       'e2e/spoken-setup.e2e.ts',
       'e2e/customize.e2e.ts',

@@ -11,6 +11,7 @@
 // existing operations: `receptionist.add` with the whole answers document for a new receptionist
 // (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'wouter';
 import type { CallResult, Confirm } from '../api/client';
 import type { MadeRole, WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { useNameOf } from '../app/receptionists';
@@ -44,6 +45,10 @@ export interface WizardProps {
   slug?: string;
   /** Reconfigure only this capability (needs `slug`). */
   capability?: string;
+  /** Answers given already on the page the wizard sits in: their questions are not asked. */
+  start?: WizardAnswers;
+  /** True inside another page, which has the title already. */
+  inside?: boolean;
   /** The business a new receptionist answers for, already known: it is not asked again (PANT-3519). */
   company?: string;
 }
@@ -109,10 +114,33 @@ const MAX_SKIPPED_STEPS = 60;
 
 const text = (value: string | boolean | undefined) => (typeof value === 'string' ? value : '');
 
-export function Wizard({ slug, capability, company }: WizardProps) {
+/**
+ * What a change under Settings ends with. A run that kept everything as it was says so: it used to read "Applied",
+ * and the page before it offered the same step again (PANT-3608).
+ */
+function SettingApplied({ changed, notes }: { changed: boolean; notes: readonly string[] }) {
+  return (
+    <>
+      {changed ? (
+        <StatusLine tone="ok">Saved. It is in use now.</StatusLine>
+      ) : (
+        <StatusLine tone="info">Nothing changed: what you chose is how it is set up already.</StatusLine>
+      )}
+      {notes.map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+      <p className="links">
+        <Link href="/home">Home</Link> <Link href="/settings">All settings</Link>
+      </p>
+    </>
+  );
+}
+
+export function Wizard({ slug, capability, company, start, inside = false }: WizardProps) {
   const { client } = useServices();
   const nameOf = useNameOf();
-  const [answers, setAnswers] = useState<WizardAnswers>({});
+  const [begin] = useState<WizardAnswers>(start ?? {});
+  const [answers, setAnswers] = useState<WizardAnswers>(begin);
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
   /** What `receptionist.add` said about the calendar, for the finished page (PANT-3321). */
@@ -168,9 +196,9 @@ export function Wizard({ slug, capability, company }: WizardProps) {
 
   useEffect(() => {
     let live = true;
-    ask({}).then(
+    ask(begin).then(
       (data) => {
-        if (live) show(data, {});
+        if (live) show(data, begin);
       },
       (error: unknown) => {
         if (live) setFailed(error instanceof Error ? error.message : 'The wizard is unavailable.');
@@ -179,7 +207,7 @@ export function Wizard({ slug, capability, company }: WizardProps) {
     return () => {
       live = false;
     };
-  }, [ask, show]);
+  }, [ask, show, begin]);
 
   useEffect(() => () => clearTimeout(suggestTimer.current), []);
 
@@ -357,7 +385,6 @@ export function Wizard({ slug, capability, company }: WizardProps) {
     const next = data.next ?? '';
     if (data.roles) setMade(data.roles);
     if (!data.calendar_notes?.length) return next;
-    if (slug) return [next, ...data.calendar_notes].join(' ');
     setCalendarNotes(data.calendar_notes);
     return next;
   };
@@ -422,9 +449,13 @@ export function Wizard({ slug, capability, company }: WizardProps) {
       : 'Set up your assistants';
 
   return (
-    <section aria-labelledby="screen-title" className="wizard">
-      <h1 id="screen-title">{title}</h1>
-      {slug ? <p className="small muted">{nameOf(slug)}</p> : null}
+    <section
+      aria-label={inside ? title : undefined}
+      aria-labelledby={inside ? undefined : 'screen-title'}
+      className="wizard"
+    >
+      {inside ? null : <h1 id="screen-title">{title}</h1>}
+      {slug && !inside ? <p className="small muted">{nameOf(slug)}</p> : null}
       {company ? <p className="small muted">For {company}, the business you already set up.</p> : null}
       {plan ? (
         <>
@@ -482,7 +513,7 @@ export function Wizard({ slug, capability, company }: WizardProps) {
           onBack={history.length > 0 ? back : undefined}
           // A new receptionist gets a finished page with its commands and a way to talk to it (PANT-3007, PANT-3321).
           {...(slug
-            ? {}
+            ? { after: (changed: boolean) => <SettingApplied changed={changed} notes={calendarNotes} /> }
             : {
                 finished: (next: string | null) => (
                   <Finished

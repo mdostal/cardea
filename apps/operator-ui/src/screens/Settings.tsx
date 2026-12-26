@@ -40,7 +40,9 @@ import { WhoTakesABooking } from '../value/BookingPolicy';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
 import { Wizard } from '../wizard/Wizard';
 import { Answering } from './Answering';
+import { ConnectCalendar } from './ConnectCalendar';
 import { ConnectionList } from './ConnectionList';
+import { isCalendarToBook } from './connect-next';
 import { JoinerSignIn } from './JoinerSignIn';
 import { SHARED_BEFORE } from './Knowledge';
 import { PhoneLine } from './PhoneLine';
@@ -372,6 +374,9 @@ export function Settings() {
   if (params.page === 'where' && slug) return <WhereItRuns key={slug} slug={slug} />;
   if (params.page === 'voices' && slug) return <VoicesAndModels key={slug} slug={slug} />;
   if (params.page === 'rules') return <YourRules />;
+  if (params.page === 'reconfigure' && params.capability && isCalendarToBook(params.capability) && slug) {
+    return <ConnectCalendar key={slug} slug={slug} />;
+  }
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
   }

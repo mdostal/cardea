@@ -908,7 +908,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             const line =
               welcoming || sitting !== undefined || (silent && fetching !== 'waiting')
                 ? undefined
-                : meetingLeavingLine(receptionistName, behaviour.names.openingLine !== undefined);
+                : meetingLeavingLine(receptionistName);
             if (session !== undefined) {
               await session.end(endHow(reason), isMeetingEnd(reason) ? undefined : line).catch(() => undefined);
             } else {

@@ -1137,6 +1137,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               resumed,
               clock,
               save: (held, finished) => drafts.save(name, held, finished),
+              typed: () => drafts.typed(name),
               warn,
             });
             interviews.set(sessionId, session);

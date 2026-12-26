@@ -59,7 +59,7 @@ import {
 import { BookingError } from '../../contracts/booking.js';
 import { CALENDAR_GRANT_FIELD, CalendarReadError } from '../../contracts/calendar.js';
 import type { HomePath } from '../../home/resolve.js';
-import { extendUiSession } from '../../home/token.js';
+import { extendWholeSessions } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
 import { slugField } from '../../operations/ops/fields.js';
 import {
@@ -71,6 +71,7 @@ import {
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
 import { connectionKey, meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
+import { SETUP_HELPER_SLUG } from '../../setup-chat/helper.js';
 import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
 import type { Slug } from '../../store/slug.js';
@@ -583,7 +584,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       if (!result.ok) return apiError(reply, 'invalid_input', result.message);
       // Somebody who reached the whole install goes on to what they just made.
       if (reachesAll(caller.receptionists, slugs)) {
-        for (const row of await services.listReceptionists(home)) extendUiSession(home, caller.id, row.slug);
+        const now = (await services.listReceptionists(home)).map(({ slug }) => slug);
+        extendWholeSessions(home, caller.id, now, SETUP_HELPER_SLUG);
       }
       return buildUntrustedEnvelope(op.output, result.output, {
         ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),

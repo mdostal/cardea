@@ -25,10 +25,10 @@ export interface MeetingNames {
 }
 
 /** The default opening line template, shown as the suggestion in the wizard. */
-export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name}, the AI assistant for {answers_for}.';
+export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name} with {answers_for}.';
 
 /** The default line of a receptionist that has no name but the company's: the company is said once (PANT-3285). */
-const NAMELESS_OPENING_LINE = 'Hello, this is the AI assistant for {answers_for}.';
+const NAMELESS_OPENING_LINE = 'Hello, this is the assistant for {answers_for}.';
 
 /** The longest meeting title, in words, that the short opening asks about (PANT-3285). */
 const TITLE_ASKED_WORDS = 4;
@@ -72,7 +72,7 @@ export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: t
 
 /**
  * What follows the announcement. With `asks`, it opens the conversation; without, it says how to speak to it.
- * Taking part or hosting, that is one short question (PANT-3285): the announcement already said what it is and
+ * Taking part or hosting, that is one short question (PANT-3285): the announcement already said who it is and
  * that it takes notes. A short title goes into the question; a long one is left out.
  */
 export function meetingPurposeLine(
@@ -211,11 +211,8 @@ export function meetingCannotHearLine(answersFor: string): string {
 }
 
 /** Said before leaving, where the receptionist can still speak. */
-export function meetingLeavingLine(receptionistName: string, customOpeningLine = false): string {
-  return customOpeningLine
-    ? `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`
-    : `This is ${receptionistName}, the AI assistant. I am leaving the meeting now. Goodbye.`;
-}
+export const meetingLeavingLine = (receptionistName: string): string =>
+  `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`;
 
 /** The recap when the model has none. */
 export const MEETING_RECAP_LINE = 'Everything you told me is in my notes for the team.';
@@ -236,15 +233,12 @@ export const MEETING_ENDING_LINE = 'Thank you. Goodbye.';
 export const MEETING_STILL_HERE_LINE = "I'm still here. Go ahead.";
 
 /** Said when the operator takes the conversation over, and when they hand it back. */
-export function meetingTakeoverLines({ receptionistName, answersFor, openingLine }: MeetingNames): {
+export function meetingTakeoverLines({ receptionistName, answersFor }: MeetingNames): {
   taken: string;
   released: string;
 } {
   return {
     taken: `A person from ${answersFor} is speaking through me now.`,
-    released:
-      openingLine !== undefined
-        ? `This is ${receptionistName} again.`
-        : `This is ${receptionistName}, the AI assistant, again.`,
+    released: `This is ${receptionistName} again.`,
   };
 }

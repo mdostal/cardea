@@ -7,6 +7,8 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useSelection } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { customizeRolePath } from '../customize/paths';
+import { connectHref } from '../screens/connect-next';
 import { ApartList } from '../screens/WhatItDoes';
 import { RULES_PATH } from '../screens/YourRules';
 import { CallCard } from '../talk/CallCard';
@@ -83,10 +85,18 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
       {left || waiting ? null : (
         // The end of the setup leads on: the calendar, the phone line and the switch are on Home (PANT-3425).
         <p className="created-next">
-          <Link href="/home" className="btn btn-primary">
+          <Link href={connectHref('integrations')} className="btn btn-primary" onClick={() => slug && select(slug)}>
             Next: connect your calendar
           </Link>{' '}
-          <span className="small muted">Home lists what is left, one step at a time.</span>{' '}
+          <span className="small muted">
+            Cal.com, Calendly or Google. <Link href="/home">Home</Link> lists what is left after that.
+          </span>{' '}
+          {slug ? (
+            <>
+              <Link href={customizeRolePath(slug, 'words')}>Voice and first words</Link>{' '}
+              <span className="small muted">How it sounds, and what it says when it answers.</span>{' '}
+            </>
+          ) : null}
           {/* Who gets through, sellers, partners and how things reach you, on one screen (PANT-3530). */}
           <Link href={RULES_PATH} onClick={() => slug && select(slug)}>
             Your rules

@@ -177,3 +177,23 @@ describe('one capability', () => {
     expect(settingsWizardOperation.input.safeParse(sent).success).toBe(true);
   });
 });
+
+it('a settings change says that it is saved, or that nothing changed, with a way on (PANT-3608)', async () => {
+  const user = userEvent.setup();
+  for (const changed of [true, false]) {
+    const { client } = clientOver({ 'settings.wizard': () => ok({ receptionist: 'front-desk', changed }) });
+    const rendered = renderScreen(
+      <Review
+        cards={[{ title: 'Model', lines: LINES }]}
+        label="Apply"
+        apply={(confirm) => client.call('settings.wizard', { slug: 'front-desk', capability: 'llm' }, { confirm })}
+        after={(is) => <p>{is ? 'Saved. It is in use now.' : 'Nothing changed.'}</p>}
+      />,
+      { services: fakeServices({ client }) },
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText(changed ? 'Saved. It is in use now.' : 'Nothing changed.')).toBeTruthy();
+    expect(screen.queryByText(/Applied\./)).toBeNull();
+    rendered.unmount();
+  }
+});

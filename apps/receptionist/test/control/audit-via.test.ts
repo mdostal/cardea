@@ -292,6 +292,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea meetings test-call studio',
     },
   },
+  'intake.note': {
+    input: { slug: 'studio', name: 'first-interview', item: 'business', value: 'A bicycle repair shop' },
+    output: { item: 'business', about: null, written: true },
+  },
   'intake.remove': {
     input: { slug: 'studio', name: 'first-interview' },
     output: { name: 'first-interview', removed: true },

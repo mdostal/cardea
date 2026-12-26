@@ -18,6 +18,7 @@ export const CalendlyRawEventTypeSchema = z.object({
   slug: z.string().min(1),
   duration: z.number().int().positive(),
   active: z.boolean().optional(),
+  scheduling_url: z.string().optional(),
   custom_questions: z.array(CalendlyCustomQuestionSchema).optional(),
   payment: z.unknown().optional(),
   requires_payment: z.boolean().optional(),

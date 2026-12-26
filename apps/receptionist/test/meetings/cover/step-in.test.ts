@@ -181,7 +181,7 @@ describe('s19-step-in: it hosts as the role', () => {
     const lines = await room.stepIn();
     expect(lines).toEqual([OPENING, meetingRecordingNotice(KEPT)]);
     expect(room.media.spoken.slice(before)).toEqual(lines);
-    expect(OPENING).toBe("Hi, I'm Robin, Sam's AI assistant. Sam is running late, so we can go ahead and get started.");
+    expect(OPENING).toBe("Hi, I'm Robin, Sam's assistant. Sam is running late, so we can go ahead and get started.");
     // No reason for the lateness, and no promise that the operator comes.
     expect(OPENING).not.toMatch(/\b(?:because|traffic|stuck|will be here|soon|minutes|promise)\b/i);
     // It steps in once.

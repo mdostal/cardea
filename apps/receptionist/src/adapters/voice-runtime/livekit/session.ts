@@ -13,6 +13,7 @@ import {
   NEVER_SILENT_LINES,
   type RuntimeEvent,
   WAIT_LINE_AFTER_MS,
+  waitLines,
 } from '../../../contracts/index.js';
 import { createEngineLlmNode } from './bridge.js';
 import type { CardeaLink, WorkerMessage } from './link.js';
@@ -130,6 +131,7 @@ export function createVoiceSession(
     finish({ by: 'engine', reasonCode: reason, how: { by: 'engine' } }, finalLine ? [finalLine] : []);
   };
 
+  const waits = waitLines();
   const runTurn = async (id: number, text: string): Promise<void> => {
     if (ended) {
       send({ t: 'turn_done', id });
@@ -138,12 +140,15 @@ export function createVoiceSession(
     const abort = new AbortController();
     inFlight = abort;
     let end: VoiceEnd | undefined;
-    // A slow model is not silence (PANT-2780): past the wait, the caller hears one fixed line, once. It
+    // A slow model is not silence (PANT-2780): past the wait, the caller hears one wait line, once. It
     // goes out as the start of this turn's reply stream, so the reply follows it in the same breath.
-    const waiting = opts.timers.setInterval(() => {
-      opts.timers.clearInterval(waiting);
-      if (!ended && !abort.signal.aborted) send({ t: 'chunk', id, text: `${NEVER_SILENT_LINES.wait} ` });
-    }, opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS);
+    const waiting = opts.timers.setInterval(
+      () => {
+        opts.timers.clearInterval(waiting);
+        if (!ended && !abort.signal.aborted) send({ t: 'chunk', id, text: `${waits.next()} ` });
+      },
+      waits.after(conversation.waitLineAfterMs ?? opts.waitLineAfterMs ?? WAIT_LINE_AFTER_MS),
+    );
     try {
       for await (const chunk of node(text, abort.signal)) {
         if (chunk.type === 'text') send({ t: 'chunk', id, text: chunk.text });

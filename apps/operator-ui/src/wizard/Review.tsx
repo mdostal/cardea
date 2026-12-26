@@ -15,7 +15,7 @@ export const APPROVALS_PATH = '/approvals';
 
 type Outcome =
   | { kind: 'idle' }
-  | { kind: 'applied'; next: string | null }
+  | { kind: 'applied'; next: string | null; changed: boolean }
   | { kind: 'pending'; approval: PendingApproval }
   | { kind: 'failed'; message: string };
 
@@ -32,6 +32,8 @@ export interface ReviewProps {
   /** Runs the existing operations that apply the answers; the last result is shown. */
   apply(confirm: Confirm): Promise<CallResult<{ next?: string }>>;
   onBack?: () => void;
+  /** Said once a settings change was applied, in place of the terminal command that comes next. */
+  after?: (changed: boolean) => ReactNode;
   /** Reads what an approved change answered, as `apply` does for one that needed no approval. */
   taken?: (data: { next?: string }) => string | null;
   /**
@@ -41,9 +43,12 @@ export interface ReviewProps {
   finished?: (next: string | null) => ReactNode;
 }
 
+/** False only when the operation says nothing is different now. */
+const changedBy = (data: unknown) => (data as { changed?: unknown } | undefined)?.changed !== false;
+
 const nextOf = (data: { next?: string }) => (typeof data.next === 'string' ? data.next : null);
 
-export function Review({ cards, label, apply, onBack, taken, finished: finishedPage }: ReviewProps) {
+export function Review({ cards, label, apply, onBack, after, taken, finished: finishedPage }: ReviewProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
 
   const run = async (confirm: Confirm) => {
@@ -52,7 +57,7 @@ export function Review({ cards, label, apply, onBack, taken, finished: finishedP
       setOutcome(
         result.kind === 'pending_approval'
           ? { kind: 'pending', approval: result.approval }
-          : { kind: 'applied', next: nextOf(result.data) },
+          : { kind: 'applied', next: nextOf(result.data), changed: changedBy(result.data) },
       );
     } catch (error) {
       setOutcome({
@@ -64,7 +69,7 @@ export function Review({ cards, label, apply, onBack, taken, finished: finishedP
 
   const approved = (answer: unknown) => {
     const data = (answer ?? {}) as { next?: string };
-    setOutcome({ kind: 'applied', next: taken ? taken(data) : nextOf(data) });
+    setOutcome({ kind: 'applied', next: taken ? taken(data) : nextOf(data), changed: changedBy(data) });
   };
 
   const finished = outcome.kind === 'applied' || outcome.kind === 'pending';
@@ -87,7 +92,11 @@ export function Review({ cards, label, apply, onBack, taken, finished: finishedP
         ))}
       </section>
       {outcome.kind === 'applied' ? (
-        <StatusLine tone="ok">Applied.{outcome.next ? ` Next: ${outcome.next}` : null}</StatusLine>
+        after ? (
+          <div className="review-after">{after(outcome.changed)}</div>
+        ) : (
+          <StatusLine tone="ok">Applied.{outcome.next ? ` Next: ${outcome.next}` : null}</StatusLine>
+        )
       ) : null}
       {outcome.kind === 'pending' ? (
         <div className="pending-approval" data-approval={outcome.approval.id}>

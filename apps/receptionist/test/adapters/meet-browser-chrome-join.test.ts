@@ -107,7 +107,7 @@ it.each(['Join now', 'Ask to join'])('S10.02 handles %s through the real meeting
     expect.objectContaining({ displayName: `${target.displayName} (AI assistant)` }),
   );
   expect(h.page.goto.mock.calls[0]?.[0]).toBe(target.link.split('?')[0]);
-  expect(h.spoken[0]).toMatch(/AI assistant/);
+  expect(h.spoken[0]).toMatch(/Hello, this is /);
   for (let n = 0; n < 6; n++) {
     h.clock.elapse(200);
     await settle();

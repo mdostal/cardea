@@ -177,6 +177,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   knowledge: 'Change which levels this receptionist can read across the install.',
   remembered:
     'Change whether the receptionist may bring up the last conversation before the caller does. Whoever calls from a shared number would hear it.',
+  calls: 'Change the first words a caller hears when this receptionist answers.',
   meetings:
     'Change which meetings this receptionist joins, the ways it joins them, what they may cost, whether their audio is recorded, which fixed rules it follows, or whether its opening names the meeting.',
   booking_settings:

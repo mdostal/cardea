@@ -188,7 +188,7 @@ describe('PANT-2918 voice sample', () => {
     expect(google.captured).toHaveLength(1);
     const sent = google.captured[0];
     expect(sent?.body).toContain('Achernar');
-    expect(sent?.body).toContain('Hello, this is the AI assistant for Example Desk.');
+    expect(sent?.body).toContain('Hello, this is the assistant for Example Desk.');
     expect(sent?.headers.get('x-goog-api-key')).toBe(KEY);
     expect(built).toEqual([{ adapterId: TTS_GOOGLE_ID, settings: expect.objectContaining({ voice: 'Achernar' }) }]);
     expect(out).toMatchObject({
@@ -215,7 +215,7 @@ describe('PANT-2918 voice sample', () => {
     })) as Record<string, unknown>;
     expect(google.captured[0]?.url).toContain('gemini-2.5-flash-preview-tts');
     expect(google.captured[0]?.body).toContain(VOICE_STYLE_BEGIN);
-    expect(google.captured[0]?.body).toContain('Hello, this is Willow, the AI assistant for Example Desk.');
+    expect(google.captured[0]?.body).toContain('Hello, this is Willow with Example Desk.');
     expect(out.model).toBe('gemini-2.5-flash-preview-tts');
     expect(String(out.audio)).toMatch(/^data:audio\/wav;base64,UklGR/);
     expect(String(out.next)).toContain('character.yaml');

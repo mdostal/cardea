@@ -4,7 +4,14 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { memoryLocation } from 'wouter/memory-location';
 import type { OperationsClient } from '../../src/api/client';
-import type { PersonClient, PhoneLine, PhoneNumbers, PhoneOffer } from '../../src/api/person';
+import type {
+  BookingAccountTried,
+  BookingState,
+  PersonClient,
+  PhoneLine,
+  PhoneNumbers,
+  PhoneOffer,
+} from '../../src/api/person';
 import { createMemorySession, type Session } from '../../src/api/session';
 import { App } from '../../src/app/App';
 import { type Services, ServicesProvider } from '../../src/app/services';
@@ -119,6 +126,11 @@ export function fakePerson(): PersonClient {
     giveKeys: async () => ({ stored: true, checked: true }),
     removeSetupHelper: async () => ({ removed: true }),
     setupFollowUp: async () => ({ available: false }),
+    booking: async () => fakeBooking(),
+    tryBookingAccount: async (_receptionist, { provider }) => fakeTried({ provider }),
+    sameBookingAccount: async () => fakeTried(),
+    bookingTimes: async () => ['2030-01-07T15:00:00.000Z', '2030-01-07T16:00:00.000Z'],
+    connectBooking: async (receptionist, _tried, { also }) => [receptionist, ...also],
     phoneLine: async () => fakePhoneLine(),
     connectPhone: async () => fakePhoneLine({ company: 'Example Phone', connected: true }),
     phoneNumbers: async () => fakePhoneNumbers(),
@@ -128,6 +140,40 @@ export function fakePerson(): PersonClient {
     letPhoneNumberGo: async () => {},
     reconnectPhoneNumber: async () => {},
     restart: async () => true,
+  };
+}
+
+/** The calendar page's first answer: nothing connected, both accounts on offer. */
+export function fakeBooking(more: Partial<BookingState> = {}): BookingState {
+  const provider = (id: 'calcom' | 'calendly', title: string) => ({
+    id,
+    title,
+    key: { name: 'API_KEY', label: `${title} key`, required: true, about: `Your ${title} key.` },
+    steps: [{ text: `Make a key at ${title}`, url: 'https://booking.example/keys' }, { text: 'Paste it below' }],
+    cost: null,
+  });
+  return {
+    connected: null,
+    providers: [provider('calcom', 'Cal.com'), provider('calendly', 'Calendly')],
+    accounts: [],
+    time_zone: 'Europe/Paris',
+    ...more,
+  };
+}
+
+export function fakeTried(more: Partial<BookingAccountTried> = {}): BookingAccountTried {
+  return {
+    tried: 'tried-account-0001',
+    provider: 'calcom',
+    time_zone: 'America/Chicago',
+    untrusted: {
+      events: [
+        { id: '101', title: 'Intro call', minutes: 30, page: 'https://book.example.com/intro' },
+        { id: '102', title: 'Deep dive', minutes: 60, page: null },
+      ],
+      hours: [{ days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], from: '09:00', to: '17:00' }],
+    },
+    ...more,
   };
 }
 

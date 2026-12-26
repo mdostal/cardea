@@ -128,18 +128,41 @@ const SellersConfigSchema = z.strictObject({
   askOnePager: z.boolean().optional(),
 });
 
-/** The greeting used when the operator wrote none: whom it answers for, and the assistant answering when one has a name. */
+const ASKS_WHO = 'Who am I speaking with?';
+const OFFERS_HELP = 'What can I do for you?';
+
+/**
+ * The greeting used when the operator wrote none: the assistant's name when it has one, and whom it answers for.
+ * It does not open with being automated (D136): the operator turns that on in their own line, and the fixed rules
+ * still answer the question truthfully whenever somebody asks (D52).
+ */
 export function defaultGreeting(receptionistName: string, assistantName?: string): string {
-  const who = assistantName === undefined ? 'the' : `${assistantName}, the`;
-  return `Hello, this is ${who} automated assistant for ${receptionistName}. Who am I speaking with?`;
+  return assistantName === undefined
+    ? `Hello, you have reached ${receptionistName}. Who am I speaking with?`
+    : `Hello, this is ${assistantName} with ${receptionistName}. Who am I speaking with?`;
 }
+
+/** The default before D136, which installs stored as if somebody had written it. It counts as not written. */
+const oldDefault = (receptionistName: string, ask: string): string =>
+  `Hello, this is the automated assistant for ${receptionistName}. ${ask}`;
+
+/** The greeting the operator wrote, or `undefined` for the default. */
+export function writtenGreeting(greeting: string | undefined, receptionistName: string): string | undefined {
+  if (greeting === undefined) return undefined;
+  if (greeting === oldDefault(receptionistName, ASKS_WHO)) return undefined;
+  return greeting === oldDefault(receptionistName, OFFERS_HELP) ? teamGreeting(receptionistName) : greeting;
+}
+
+/**
+ * A greeting as callers hear it: `{name}` is the assistant that answers and `{answers_for}` whom it answers for,
+ * as in a meeting's opening line. Without a name of its own the assistant goes by whom it answers for.
+ */
+export const renderGreeting = (greeting: string, receptionistName: string, assistantName?: string): string =>
+  greeting.replaceAll('{name}', assistantName ?? receptionistName).replaceAll('{answers_for}', receptionistName);
 
 /** The greeting of a role for the team: it offers help and does not ask who is there. */
 export function teamGreeting(receptionistName: string, assistantName?: string): string {
-  return defaultGreeting(receptionistName, assistantName).replace(
-    /Who am I speaking with\?$/,
-    'What can I do for you?',
-  );
+  return defaultGreeting(receptionistName, assistantName).replace(ASKS_WHO, OFFERS_HELP);
 }
 
 /** Strict schema for the operator's screening configuration; parses to a `ScreeningSetup`. */
@@ -169,7 +192,7 @@ export const ScreeningConfigSchema = z
   .transform(
     (config): ScreeningSetup => ({
       ...config,
-      greeting: config.greeting ?? defaultGreeting(config.receptionistName),
+      greeting: writtenGreeting(config.greeting, config.receptionistName) ?? defaultGreeting(config.receptionistName),
     }),
   );
 

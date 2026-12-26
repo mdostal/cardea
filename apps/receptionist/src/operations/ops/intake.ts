@@ -23,8 +23,10 @@ import {
   settingsOf,
 } from '../../intake/apply.js';
 import { BROWSER_VOICE_RUNTIME, INTAKE_WAYS, waysIn } from '../../intake/channels.js';
+import { COMPANY, VALUE_MAX } from '../../intake/checklist.js';
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
 import { rememberFollowUp } from '../../intake/follow-up.js';
+import { ITEM_IDS } from '../../intake/items.js';
 import type { Interview } from '../../intake/store.js';
 import { ENTRY_BODY_MAX, ENTRY_TITLE_MAX } from '../../knowledge/service.js';
 import { PERSONA_CAPS } from '../../settings/persona.js';
@@ -176,6 +178,40 @@ export const intakeShowOperation: Operation<typeof oneInput, typeof showOutput> 
       also_said: held.unfiled,
       open_questions: openQuestionsOf(held),
     };
+  },
+};
+
+const noteInput = z.strictObject({
+  slug: slugField,
+  name: intakeNameField,
+  item: z.enum(ITEM_IDS),
+  /** A receptionist of the interview by its id, for its job, its calls or who it is for; the company when left out. */
+  about: z
+    .string()
+    .regex(/^r[0-9]{1,2}$/, 'about is an id from intake.show, such as r1')
+    .optional(),
+  value: z.string().trim().min(1).max(VALUE_MAX),
+});
+const noteOutput = z.strictObject({ item: z.string(), about: z.string().nullable(), written: z.boolean() });
+
+export const intakeNoteOperation: Operation<typeof noteInput, typeof noteOutput> = {
+  name: 'intake.note',
+  description:
+    'Type over one note of a setup interview, also while the talk goes on: it takes the new words from the next turn, and a name spelled right here is put right in every note. Nothing is created or switched on.',
+  input: noteInput,
+  output: noteOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, name, item, about, value }) {
+    const intakes = await interviews(ctx, slug);
+    if (!(await intakes.type(name, { item, about: about ?? COMPANY, value }))) {
+      throw new OperationError(
+        `That interview has no such note; run cardea intake show ${slug} ${name} for the ones it has.`,
+      );
+    }
+    return { item, about: about ?? null, written: true };
   },
 };
 

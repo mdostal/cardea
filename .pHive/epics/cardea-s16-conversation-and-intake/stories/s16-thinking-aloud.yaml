@@ -1,0 +1,13 @@
+id: s16-thinking-aloud
+epic: cardea-s16-conversation-and-intake
+title: "No \"one moment, please\": a natural line only when a turn is really long"
+status: done
+ticket: PANT-3610
+proof:
+- apps/receptionist/test/wizard-e2e/never-silent.test.ts
+description: |
+  The fixed waiting line came after a moment and was cut off by the answer nearly every time. It is gone. Only a turn
+  that is really long gets a line, in varied words, and never twice in a row.
+acceptance_criteria:
+- "A turn under six seconds has no waiting line; a longer one gets a natural line (never-silent.test.ts)."
+- "The answer waits for the line to end, the same words never come twice in a row, and after a turn with a line the next one waits longer (never-silent.test.ts)."

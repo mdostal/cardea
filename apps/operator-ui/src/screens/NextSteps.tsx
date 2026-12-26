@@ -39,7 +39,7 @@ function stepsOf(connections: Connections, talked: boolean, phone: boolean): Ste
     {
       done: connections.has('booking'),
       title: 'Connect your calendar',
-      about: 'It offers your free times. A picked time waits for your yes.',
+      about: 'Cal.com, Calendly or Google. It offers your free times; a picked time waits for your yes.',
       go: { action: 'Connect', href: reconfigurePath('booking') },
     },
     {

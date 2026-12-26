@@ -2,7 +2,7 @@
 // setup interview with a helper receptionist it makes for that (`setup.talk.start`); the notes fill in beside the
 // talk, and at the end the same page shows what was drafted, to change, create and approve. Nothing is made before
 // that. The talk can be left and gone on with later: everything said is kept in the interview.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { type IntakeSoFar, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
@@ -59,15 +59,109 @@ function useNotes(talk: Talk | null, round: number): Noted | null {
   return notes;
 }
 
-/** The notes so far: each answer beside what it answers, the guessed ones marked. */
-function Notes({ notes }: { notes: Noted | null }) {
+/** One note: its words as a button that opens them for typing over, without stopping the talk. */
+function Note({
+  label,
+  value,
+  save,
+}: {
+  label: string;
+  value: { text: string; truncated: boolean };
+  save(text: string): Promise<void>;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const shown = saved ?? value.text;
+  // Once the notes say something new, that is what is shown.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a changed note ends the saved words
+  useEffect(() => setSaved(null), [value.text]);
+  useEffect(() => {
+    if (open) box.current?.focus();
+  }, [open]);
+  const close = () => {
+    setOpen(false);
+    setError(null);
+    requestAnimationFrame(() => opener.current?.focus());
+  };
+  const keep = async () => {
+    const text = box.current?.value.trim() ?? '';
+    if (text === '' || text === shown) return close();
+    setBusy(true);
+    try {
+      await save(text);
+      setSaved(text);
+      close();
+    } catch (caught) {
+      setError(failure(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open) {
+    return (
+      <button
+        ref={opener}
+        type="button"
+        className="note-words"
+        aria-label={`Correct "${label}"`}
+        onClick={() => setOpen(true)}
+      >
+        <UntrustedText text={shown} source="party" truncated={value.truncated} bare />
+        <span className="note-pen" aria-hidden="true">
+          Edit
+        </span>
+      </button>
+    );
+  }
+  return (
+    <div className="stack">
+      <label className="visually-hidden" htmlFor={id}>
+        {label}
+      </label>
+      <textarea
+        id={id}
+        ref={box}
+        className="field"
+        rows={Math.min(6, Math.ceil(shown.length / 40) + 1)}
+        maxLength={1000}
+        defaultValue={value.truncated ? '' : shown}
+        placeholder={value.truncated ? 'Type the whole note again' : undefined}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') close();
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            void keep();
+          }
+        }}
+      />
+      {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
+      <div className="actions">
+        <Button disabled={busy} onClick={() => void keep()}>
+          Save
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={close}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The notes so far: each answer beside what it answers, the guessed ones marked, every one open to correction. */
+function Notes({ notes, talk }: { notes: Noted | null; talk: Talk }) {
+  const { client } = useServices();
   const rows =
     notes === null
       ? []
       : [
-          ...notes.data.answers.map((one, i) => ({ ...one, at: `answers[${i}].value` })),
+          ...notes.data.answers.map((one, i) => ({ ...one, about: undefined, at: `answers[${i}].value` })),
           ...notes.data.drafts.flatMap((draft, j) =>
-            draft.answers.map((one, i) => ({ ...one, at: `drafts[${j}].answers[${i}].value` })),
+            draft.answers.map((one, i) => ({ ...one, about: draft.id, at: `drafts[${j}].answers[${i}].value` })),
           ),
         ];
   return (
@@ -76,24 +170,43 @@ function Notes({ notes }: { notes: Noted | null }) {
       {rows.length === 0 ? (
         <p className="small muted">What you say fills in here. You can change all of it before anything is made.</p>
       ) : (
-        <UntrustedCard mark="From your words">
-          <dl className="talk-notes">
-            {rows.map(({ item, state, at }) => {
-              const value = notes === null ? undefined : untrustedAt(notes.untrusted, at);
-              return value === undefined ? null : (
-                <div key={at} data-note={item}>
-                  <dt className="small muted">
-                    {itemLabel(item)}
-                    {state === 'assumed' ? ' (a guess)' : ''}
-                  </dt>
-                  <dd>
-                    <UntrustedText text={value.text} source="party" truncated={value.truncated} bare />
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </UntrustedCard>
+        <>
+          <p className="small">
+            Something spelled wrong? Click it and type. The talk just goes on, and a name you correct is corrected
+            everywhere.
+          </p>
+          <UntrustedCard mark="From your words">
+            <dl className="talk-notes">
+              {rows.map(({ item, state, at, about }) => {
+                const value = notes === null ? undefined : untrustedAt(notes.untrusted, at);
+                const label = itemLabel(item);
+                return value === undefined ? null : (
+                  <div key={`${about ?? ''}.${item}`} data-note={item}>
+                    <dt className="small muted">
+                      {label}
+                      {state === 'assumed' ? ' (a guess)' : ''}
+                    </dt>
+                    <dd>
+                      <Note
+                        label={label}
+                        value={value}
+                        save={async (text) => {
+                          await client.call('intake.note', {
+                            slug: talk.slug,
+                            name: talk.interview,
+                            item,
+                            ...(about === undefined ? {} : { about }),
+                            value: text,
+                          });
+                        }}
+                      />
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </UntrustedCard>
+        </>
       )}
     </section>
   );
@@ -207,7 +320,7 @@ export function TalkSetup() {
                 </p>
               ) : null}
             </div>
-            <Notes notes={notes} />
+            <Notes notes={notes} talk={talk} />
           </div>
         </>
       )}

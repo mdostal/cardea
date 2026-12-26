@@ -43,6 +43,7 @@ import {
   NEVER_SILENT_LINES,
   type OutcomeSink,
   type ScreeningConfig,
+  WAIT_LINES,
 } from '../contracts/index.js';
 import type { InboundRoute } from '../contracts/recipient.js';
 import { beginIntake, type IntakeRun } from '../intake/host.js';
@@ -254,6 +255,8 @@ export interface HostedConversation extends LiveConversation {
   readonly contact: ContactRef;
   readonly mode: HostMode;
   readonly openingLine: string;
+  /** In a setup interview: names spelled right, for the speech recognition to expect. */
+  readonly names?: readonly string[];
   /** True while the session has unlocked the contact's own records (D94). */
   isElevated?(): boolean;
   /** A speech-to-speech session's instructions: the session's rules text. */
@@ -340,6 +343,7 @@ export const fixedLinesOf = (config: ScreeningConfig): readonly string[] => [
   ...Object.values(hostScriptedLines(config)).filter((line): line is string => typeof line === 'string'),
   ...Object.values(config.closingLines),
   ...Object.values(NEVER_SILENT_LINES),
+  ...WAIT_LINES,
 ];
 
 /** A summary model that always fails, so the summary is the deterministic template. */

@@ -129,7 +129,7 @@ describe('wearing an assistant', () => {
     const role = { ...baseConfig(), greeting: defaultGreeting(baseConfig().receptionistName) };
     const brand = role.receptionistName;
     expect(wearAssistant(role, { name: 'Ada', personality: {} }).greeting).toBe(
-      `Hello, this is Ada, the automated assistant for ${brand}. Who am I speaking with?`,
+      `Hello, this is Ada with ${brand}. Who am I speaking with?`,
     );
     // An assistant named like the business adds nothing.
     expect(wearAssistant(role, { name: brand, personality: {} })).toEqual(role);

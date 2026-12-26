@@ -13,6 +13,7 @@ export type ProtectedBlock =
   | 'notices'
   | 'identity'
   | 'remembered'
+  | 'calls'
   | 'meetings'
   | 'booking_settings'
   | 'sellers'
@@ -43,6 +44,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'knowledge.elevation.passphrase': 'knowledge',
   'knowledge.elevation.internal_call': 'knowledge',
   'memory.mention_first': 'remembered',
+  // The first words a caller hears (PANT-3609), like a meeting's own.
+  'calls.opening_line': 'calls',
   'meetings.auto_join': 'meetings',
   'meetings.trusted_organisers.add': 'meetings',
   'meetings.trusted_organisers.remove': 'meetings',

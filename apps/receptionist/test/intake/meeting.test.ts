@@ -76,7 +76,7 @@ describe('a setup interview in a meeting', () => {
     const room = h.link.media[0] as ScriptedTextMedia;
     const said = () => room.spoken.join('\n');
     await expect.poll(said).toContain('what does your company do?');
-    expect(said()).toContain('AI assistant');
+    expect(said()).toContain('Hello, this is ');
     expect(said()).toContain('I take notes.');
     expect(said()).toContain('This is the setup call');
 

@@ -518,6 +518,7 @@ export function instanceServices(
       line: (home, slug) => phone.line(home, slug),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
+    chooseBooking: (home, request) => setup.settingsWizard(home, request),
     phoneLine: {
       additional: (home, slug, e164, offer) => phone.additional(home, slug, e164, offer),
       point: (home, e164) => phone.point(home, e164),

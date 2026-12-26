@@ -1645,6 +1645,10 @@ export interface Operations {
   'knowledge.remove': { input: { slug: string; id: string }; output: { id: string; removed: boolean } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
+  'intake.note': {
+    input: { slug: string; name: string; item: string; about?: string; value: string };
+    output: { item: string; about: string | null; written: boolean };
+  };
   /** Makes the setup helper once and names the interview to hold with it (PANT-3461). */
   'setup.talk.start': {
     input: { fresh?: boolean };

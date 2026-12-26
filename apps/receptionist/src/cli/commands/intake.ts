@@ -7,6 +7,7 @@ import {
   intakeApplyOperation,
   intakeDraftOperation,
   intakeListOperation,
+  intakeNoteOperation,
   intakeRemoveOperation,
   intakeReviewOperation,
   intakeShowOperation,
@@ -57,6 +58,20 @@ export function registerCommands(program: Command): void {
     options: [edits],
   });
   registerOperationCommand(intake, intakeApplyOperation, { name: 'apply', arguments: [slug, name], options: [edits] });
+  registerOperationCommand(intake, intakeNoteOperation, {
+    name: 'note',
+    arguments: [
+      slug,
+      name,
+      {
+        name: 'item',
+        field: 'item',
+        description: 'the note to type over, as intake show names it, such as company_name',
+      },
+      { name: 'value', field: 'value', description: 'the new words' },
+    ],
+    options: [{ flags: '--about <id>', field: 'about', description: 'the receptionist it is about, such as r1' }],
+  });
   registerOperationCommand(intake, intakeRemoveOperation, { name: 'remove', arguments: [slug, name] });
   registerOperationCommand(intake, intakeWaysOperation, { name: 'ways', arguments: [slug] });
   const made = { name: 'slug', field: 'slug', description: 'a receptionist the interview made' } as const;

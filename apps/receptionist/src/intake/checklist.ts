@@ -63,6 +63,12 @@ export interface Checklist {
   unfiled: string[];
   /** Passwords, codes or keys taken out of what was said. */
   secretsRemoved: number;
+  /** Names that were heard wrong, in lower case, with the right spelling (spelling.ts). */
+  respelled: Record<string, string>;
+  /** The last note typed by hand that is in here (typed.ts). */
+  typedSeen: number;
+  /** What this install knew before the first question (known.ts). */
+  known?: { facts: string[]; names: string[] };
 }
 
 export const emptyChecklist = (): Checklist => ({
@@ -77,6 +83,8 @@ export const emptyChecklist = (): Checklist => ({
   tries: {},
   unfiled: [],
   secretsRemoved: 0,
+  respelled: {},
+  typedSeen: 0,
 });
 
 /** What an item is asked about: the company, or one receptionist by its id. */
@@ -159,7 +167,7 @@ const tidy = (text: string, max: number): string => {
 };
 /** Working hours may look like a phone number ("0900 1700"); nothing else with that many digits is kept. */
 const quoteOf = (item: ItemId, text: string): string => tidy(item === 'hours' ? text : withoutNumbers(text), QUOTE_MAX);
-const heldAs = (item: ItemId, text: string): string => {
+export const heldAs = (item: ItemId, text: string): string => {
   const value = tidy(text, VALUE_MAX);
   if (item === 'hours') return value;
   const masked = withoutNumbers(value);

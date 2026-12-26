@@ -423,7 +423,7 @@ export async function headline(h: AcceptanceHome, calendar: CalendarId, kind: Jo
 /** The people in the meeting say what they came for; the receptionist takes the message and leaves. */
 export async function throughTheMeeting(h: AcceptanceHome, meeting: Attendance): Promise<Attendance> {
   const opening = await h.hears(meeting, 0);
-  expect(opening).toMatch(/AI assistant/);
+  expect(opening).toMatch(/Hello, this is /);
   expect(opening).toContain('Example Studio');
   await meeting.say('Hello, this is Riley Sample.');
   expect(await h.hears(meeting, 1)).toBe('Thank you. What should I pass on?');

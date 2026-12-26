@@ -16,6 +16,7 @@ import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   type BookedAppointment,
+  type BookingAccount,
   type BookingAdapter,
   BookingBusyError,
   BookingError,
@@ -66,6 +67,7 @@ const DAY_MS = 86_400_000;
 const UserMeResponseSchema = z.object({
   resource: z.object({
     uri: z.string().min(1),
+    timezone: z.string().optional(),
   }),
 });
 
@@ -121,6 +123,7 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
   const baseUrl = (options.baseUrl ?? BOOKING_CALENDLY_DEFAULT_BASE_URL).replace(/\/+$/, '');
   const nowFn = options.now ?? (() => Date.now());
   let cachedUserUri: string | undefined;
+  let timeZone: string | undefined;
 
   async function requireToken(): Promise<Secret> {
     const key = await options.token();
@@ -196,6 +199,7 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
     const parsed = UserMeResponseSchema.safeParse(json);
     if (!parsed.success) throw new BookingError('provider_error');
     cachedUserUri = parsed.data.resource.uri;
+    timeZone = parsed.data.resource.timezone;
     return cachedUserUri;
   }
 
@@ -223,7 +227,13 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
         title: item.name,
         lengthMinutes: item.duration,
         requiresEmail: true,
+        ...(item.scheduling_url?.startsWith('https://') ? { url: item.scheduling_url } : {}),
       }));
+    },
+
+    async account(signal: AbortSignal): Promise<BookingAccount> {
+      await resolveUserUri(signal);
+      return timeZone === undefined ? {} : { timeZone };
     },
 
     async checkEventType(eventTypeId: string, signal: AbortSignal): Promise<EventTypeSetupCheck> {

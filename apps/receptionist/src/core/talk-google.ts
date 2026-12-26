@@ -233,7 +233,7 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
         sessionId,
         listening:
           deps.listening?.(key) ??
-          googleListening(key, undefined, interview === undefined ? undefined : THINKING_PAUSE_MS),
+          googleListening(key, undefined, interview === undefined ? undefined : THINKING_PAUSE_MS, conversation.names),
         speech,
         ...page,
         clock,

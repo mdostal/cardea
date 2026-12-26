@@ -169,10 +169,12 @@ describe('the name is for the operator only', () => {
       )
       .map((file) => relative('.', file).replaceAll('\\', '/'))
       .sort();
-    // wizard/steps/roles.ts reads only the short-name endings; the share index keeps the name out of shared lessons.
+    // wizard/steps/roles.ts reads only the short-name endings; the share index keeps the name out of shared lessons;
+    // a packed install takes the names along (PANT-2886).
     expect(readers).toEqual([
       'assistants/names.ts',
       'assistants/store.ts',
+      'lifecycle/install-pack.ts',
       'operations/ops/receptionist.ts',
       'share/install-index.ts',
       'wizard/steps/roles.ts',

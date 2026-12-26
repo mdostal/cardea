@@ -31,6 +31,7 @@ import {
   NEVER_SILENT_LINES,
   type RuntimeEvent,
   WAIT_LINE_AFTER_MS,
+  waitLines,
 } from '../../../contracts/index.js';
 import { type HandoffData, HandoffDataSchema } from '../carrier-speech/codec.js';
 import {
@@ -223,6 +224,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   const history: LiveHistoryLine[] = [];
   const queue: Item[] = [];
   let playheadAt = clock.now();
+  const waits = waitLines();
   let waitLineAt: number | undefined;
 
   const emit = (event: RuntimeEvent): void => {
@@ -424,8 +426,9 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     // is longer than the limit (one pump step early, so a late step cannot stretch it); after a longer
     // quiet (the caller was talking), it comes the limit from now.
     const now = clock.now();
-    const afterAudio = playheadAt + WAIT_LINE_AFTER_MS - PUMP_MS;
-    waitLineAt = afterAudio > now ? afterAudio : now + WAIT_LINE_AFTER_MS;
+    const quiet = waits.after(WAIT_LINE_AFTER_MS);
+    const afterAudio = playheadAt + quiet - PUMP_MS;
+    waitLineAt = afterAudio > now ? afterAudio : now + quiet;
     void (async () => {
       let wire: LiveWire;
       try {
@@ -909,7 +912,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     }
     if (!ended && waitLineAt !== undefined && now >= waitLineAt) {
       waitLineAt = undefined;
-      sayFixed(NEVER_SILENT_LINES.wait);
+      sayFixed(waits.next());
     }
     pump();
     closeWhenPlayed();

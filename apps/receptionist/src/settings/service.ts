@@ -82,6 +82,7 @@ import {
   type RoomSoundKind,
   type RoomSoundSettings,
 } from '../room-sound/kinds.js';
+import { defaultGreeting, SCREENING_CAPS, teamGreeting, writtenGreeting } from '../screening/config.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -903,6 +904,28 @@ const withCompanion = (document: SettingsDocument, change: Partial<MeetingSettin
   };
 };
 
+/** What is stored for a first line: the line, or for the default nothing, except on a team role, which offers help. */
+const greetingFor = (document: SettingsDocument, line: string | null): { greeting?: string } => {
+  if (line !== null) return { greeting: line };
+  const { receptionistName } = screeningOf(document);
+  return personaOf(document).audience === 'inside' && typeof receptionistName === 'string'
+    ? { greeting: teamGreeting(receptionistName) }
+    : {};
+};
+
+type StoredScreening = Readonly<Record<string, unknown>>;
+const screeningOf = (document: SettingsDocument): StoredScreening =>
+  ((document.response_rules as Record<string, unknown>).screening as StoredScreening | undefined) ?? {};
+
+/** The operator's own first words on a call; null for the default line. */
+function openingOf(document: SettingsDocument): string | null {
+  const { greeting, receptionistName } = screeningOf(document);
+  if (typeof greeting !== 'string') return null;
+  const name = typeof receptionistName === 'string' ? receptionistName : '';
+  const written = writtenGreeting(greeting, name);
+  return written === undefined || [defaultGreeting(name), teamGreeting(name)].includes(written) ? null : written;
+}
+
 /** One of the companion's own lines (s18-sit-in): operator text, or default for the built-in one. */
 const companionLine = (key: 'announcement' | 'not_person_line'): Settable<string | null> => ({
   allowed: `1 to ${COMPANION_LINE_MAX} characters on one line, or default`,
@@ -1409,6 +1432,26 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
   'text.sessions_per_day': textLimit('sessions_per_day'),
+  // The first words on a call (PANT-3609, D136): kept with the screening rules, where the phone reads them.
+  'calls.opening_line': {
+    allowed: `1 to ${SCREENING_CAPS.greeting} characters on one line, with {name} and {answers_for} filled in, or default`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === '' || trimmed === 'default' || trimmed === 'none') return null;
+      return trimmed.length <= SCREENING_CAPS.greeting && SEGMENT.test(trimmed) ? trimmed : INVALID;
+    },
+    read: openingOf,
+    write: (document, value) => {
+      const { greeting: _before, ...screening } = screeningOf(document);
+      return {
+        ...document,
+        response_rules: {
+          ...document.response_rules,
+          screening: { ...screening, ...greetingFor(document, value) },
+        },
+      } as SettingsDocument;
+    },
+  } satisfies Settable<string | null>,
   'meetings.auto_join': meetingWord('auto_join', AUTO_JOIN.join(', '), oneOf(AUTO_JOIN)),
   'meetings.trusted_organisers.add': {
     allowed: (document) =>
@@ -2227,6 +2270,7 @@ function view(
               })`,
       };
     }),
+    { setting: 'calls.opening_line', value: openingOf(document) ?? 'default' },
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),

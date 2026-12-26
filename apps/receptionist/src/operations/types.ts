@@ -571,6 +571,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   existingNumbers?: ExistingNumberServices;
   /** Getting a number in the signed-in browser (PANT-3453); no operation calls it. */
   phoneLine?: PhoneLineServices;
+  /** Stores the calendar people book on, as the signed-in person confirmed it (PANT-3608); no operation calls it. */
+  chooseBooking?(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */

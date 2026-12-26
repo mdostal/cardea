@@ -23,6 +23,7 @@ import {
   storedOf,
   triedOf,
 } from '../customize/draft';
+import { FirstWordsPart } from '../customize/FirstWordsPart';
 import { PersonaPart, type Starter, useStarters } from '../customize/PersonaPart';
 import { PlayButton } from '../customize/PlayButton';
 import { customizePath } from '../customize/paths';
@@ -41,6 +42,7 @@ interface Loaded {
 const PARTS = [
   ['voice', 'Voice'],
   ['persona', 'Persona'],
+  ['words', 'First words'],
   ['character', 'Character'],
   ['who', 'Who answers'],
 ] as const;
@@ -268,7 +270,7 @@ function Page({
         <h1>{copying ? `A copy of ${stored.name}` : `Customize ${stored.name}`}</h1>
         <p className="muted">Change it, hear it, talk to it. Nothing changes for callers until you save.</p>
         <nav aria-label="On this page" className="custom-nav">
-          {PARTS.filter(([id]) => id !== 'who' || !copying).map(([id, title]) => (
+          {PARTS.filter(([id]) => (id !== 'who' && id !== 'words') || !copying).map(([id, title]) => (
             <a key={id} href={`#${id}`} className="chip">
               {title}
             </a>
@@ -305,6 +307,31 @@ function Page({
           hear={hearStarter}
           sampler={sampler}
         />
+        {copying ? null : (
+          <FirstWordsPart
+            key={`words-${slug}`}
+            slug={slug}
+            name={name === 'it' ? 'your assistant' : name}
+            inside={role.audience === 'inside'}
+            hear={
+              provider?.ready && voiceForLines
+                ? {
+                    at: sampler.at,
+                    state: sampler.state,
+                    play: (key, text) =>
+                      sampler.play(key, {
+                        slug,
+                        provider: provider.id,
+                        voice: voiceForLines,
+                        ...(voiceNow && shown.model ? { model: shown.model } : {}),
+                        ...(provider.takes_style && shown.style.trim() ? { instructions: shown.style.trim() } : {}),
+                        text,
+                      }),
+                  }
+                : undefined
+            }
+          />
+        )}
         <CharacterPart
           name={draft.name}
           character={draft.character}

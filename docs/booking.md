@@ -4,7 +4,9 @@ A caller who wants an appointment is offered free times from your booking page, 
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
-Choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
+**On the page (PANT-3608).** Open **Calendar** and press **Connect your calendar**; Home and the finished setup lead there too. Pick Cal.com or Calendly, open the link to make a key, paste it and press **Connect**. Cardea shows the event types and hours of that account. Pick what callers can book, look at the next free times it would really offer, and press **Use this for bookings**. You can use it for your other receptionists in the same step, and a receptionist added later can take the same account without the key. Hours, breaks and days off stay in Cal.com or Calendly. A Cal.com booking page on your own web address needs nothing extra: it is still a Cal.com account. Only a Cal.com that runs on a server of your own needs its address, under "I run my own Cal.com server". Every request a caller makes waits for your yes.
+
+In a terminal, choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
 
 For scripted setup, include these answers alongside the other receptionist settings. Replace the example event ID with one from your account.
 

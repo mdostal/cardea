@@ -88,6 +88,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'intake.list': 'run',
   // What was noted so far, beside the setup talk (PANT-3461).
   'intake.show': 'run',
+  // Typing over one note beside the talk (PANT-3611): it changes a draft and nothing else.
+  'intake.note': 'run',
   'intake.review': 'run',
   'intake.apply': 'request',
   'intake.test_calls': 'run',

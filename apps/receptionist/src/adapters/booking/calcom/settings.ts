@@ -10,6 +10,7 @@ export const BOOKING_CALCOM_BASE_URL_FIELD = 'baseUrl';
 export const BOOKING_CALCOM_PRIVATE_FIELD = 'allowPrivate';
 export const BOOKING_CALCOM_DEFAULT_BASE_URL = 'https://api.cal.com';
 
+export const CALCOM_SCHEDULES_VERSION = '2024-06-11';
 export const CALCOM_SLOTS_VERSION = '2024-09-04';
 export const CALCOM_BOOKINGS_CREATE_VERSION = '2026-02-25';
 export const CALCOM_PRIVATE_LINKS_VERSION = '2024-09-04';

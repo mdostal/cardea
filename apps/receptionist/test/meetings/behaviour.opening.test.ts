@@ -1,4 +1,4 @@
-// J3.79: what a meeting hears first. The receptionist says that it is an AI assistant, whom it answers
+// J3.79: what a meeting hears first. The receptionist says who it is, whom it answers
 // for, what is kept and why it is there, before anybody is heard and before any model is asked. No
 // setting and nothing in a prompt changes a word of it.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -27,10 +27,10 @@ describe('the first words in a meeting (J3.79)', () => {
     expect(h.spoken()).toHaveLength(1);
     expect(h.modelRequests()).toHaveLength(0);
     for (const line of [meetingAnnouncement(INVITED, NOTES_ONLY), meetingOpening(INVITED, NOTES_ONLY, false)]) {
-      expect(line).toContain('the AI assistant for Example Studio');
+      expect(line).toContain('Example Studio');
     }
-    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('How can I help with Example planning?'));
-    expect(opening.indexOf('AI assistant')).toBeLessThan(opening.indexOf('I take notes'));
+    expect(opening.indexOf('Example Studio')).toBeLessThan(opening.indexOf('How can I help with Example planning?'));
+    expect(opening.indexOf('Example Studio')).toBeLessThan(opening.indexOf('I take notes'));
     // Hosting or taking part, it asks nobody who they are.
     expect(opening).not.toContain('Who is here');
     // Neither the operator's words nor the lines of a call are in it.

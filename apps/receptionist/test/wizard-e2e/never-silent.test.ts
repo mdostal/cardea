@@ -24,6 +24,8 @@ import {
   NEVER_SILENT_LINES,
   type PublicSocket,
   WAIT_LINE_AFTER_MS,
+  WAIT_LINES,
+  waitLines,
 } from '../../src/contracts/index.js';
 import { phoneRig } from '../adapters/phone/helpers.js';
 import { baseConfig } from '../screening/fixtures.js';
@@ -361,11 +363,11 @@ describe.each(RUNTIMES)('never silent on %s', (_name, ring) => {
       expect(line.heard()).toEqual([]);
       await line.elapse(1);
       await waitFor(() => line.heard().length >= 1);
-      expect(line.heard()).toEqual([NEVER_SILENT_LINES.wait]);
+      expect(line.heard()).toEqual([WAIT_LINES[0]]);
       await line.elapse(3 * WAIT_LINE_AFTER_MS);
       slow.release();
       await waitFor(() => line.heard().length >= 2);
-      expect(line.heard()).toEqual([NEVER_SILENT_LINES.wait, REPLY]);
+      expect(line.heard()).toEqual([WAIT_LINES[0], REPLY]);
       expect(line.over()).toBe(false);
     } finally {
       slow.release();
@@ -430,5 +432,18 @@ describe('never silent on Plivo when speech fails', () => {
     } finally {
       await line.close();
     }
+  });
+});
+
+describe('the wait lines (PANT-3610)', () => {
+  it('never repeat, and leave the turn after one twice as long', () => {
+    const waits = waitLines();
+    expect(waits.after(1000)).toBe(1000);
+    const first = waits.next();
+    expect(waits.after(1000)).toBe(2000);
+    expect(waits.next()).not.toBe(first);
+    waits.after(1000);
+    expect(waits.after(1000)).toBe(1000);
+    expect(WAIT_LINES.join(' ')).not.toMatch(/one moment/i);
   });
 });

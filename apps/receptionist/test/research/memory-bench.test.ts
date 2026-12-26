@@ -136,7 +136,8 @@ describe('the memory bench (M6.40)', () => {
       reply_ms: expect.any(Number),
       brain_ms: expect.any(Number),
       delegated: count,
-      tokens: { brain: { calls: count }, questions: { calls: 2 * count } },
+      // Each question: the answer handed over, and notes for the talk before and after it (D134).
+      tokens: { brain: { calls: 3 * count }, questions: { calls: 2 * count } },
     });
     expect(readFileSync(join(out, 'results.md'), 'utf8')).toContain('Front + brain');
   });

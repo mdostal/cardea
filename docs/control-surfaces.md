@@ -97,10 +97,10 @@ A browser signed in with a code from `cardea ui pair`, or opened on the computer
 | Settings, Improve for others ([improve-for-others.md](improve-for-others.md)) | `share.list`, `share.set`, `share.prepare`, `share.edit`, `share.drop`, `share.export`, `share.repository`; `share.approve` as a request only, one per share |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
 | Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
-| Setting up by talking ([intake.md](intake.md)) | `setup.talk.start`, `intake.show`, and `talk.start` with the interview |
+| Setting up by talking ([intake.md](intake.md)) | `setup.talk.start`, `intake.show`, `intake.note`, and `talk.start` with the interview |
 | Try it now (after setup) | `try.start`, `try.say`, `try.end` |
 
-What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`), link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link) and get, move or let go of a phone number (`POST /api/v1/ui/phone`, PANT-3453, PANT-3521). They all take a `ui` token from the listener's own origin only.
+What the signed-in person does with a session, and no operation does (D110, [browser-approvals.md](browser-approvals.md)): decide a pending approval (`POST /api/v1/ui/approval`), give the install's model its key (`POST /api/v1/ui/model`), link the install's Flayr account with a device code (`POST /api/v1/ui/flayr`, s20-flayr-link), connect the calendar people book on (`POST /api/v1/ui/booking`, PANT-3608) and get, move or let go of a phone number (`POST /api/v1/ui/phone`, PANT-3453, PANT-3521). They all take a `ui` token from the listener's own origin only.
 
 What a browser session can never do:
 
@@ -129,6 +129,7 @@ Each operation reads only the named receptionist's own file (D10).
 | `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters and `recording_mode`; with `read_sensitive`, also its summary, transcript, the carrier's audio recording ids and `audio_lead_ms` |
 | `intake.list` | `cardea intake list <slug>` | `read` | The setup interviews this receptionist held ([intake.md](intake.md)): name, state, times, how many calls and how many receptionists it drafts |
 | `intake.show` | `cardea intake show <slug> <name>` | `read_sensitive` | What one interview learned, with quotes, in `untrusted`; what is assumed and what is still open |
+| `intake.note` | `cardea intake note <slug> <name> <item> <value> [--about <r1>]` | `write` | Types over one note, also while the talk goes on; a name spelled right here is put right in every note |
 | `intake.draft` | `cardea intake draft <slug> <name> <r1> [--to <file>]` | `read_sensitive` | The draft setup file of one receptionist, in `untrusted`. Not applied. `to` writes a new file and is refused over the API and MCP |
 | `intake.remove` | `cardea intake remove <slug> <name>` | `write`, with a confirmation (`--yes` on the CLI) | Deletes the interview and its drafts |
 | `setup.talk.start` | `cardea setup talk [--fresh]` | `write` | Gets the setup talk ready ([intake.md](intake.md)): makes the setup helper once, with answering and recording off, and names the interview to hold with it. `needs_model` means no model was chosen yet and nothing was made. It creates none of the receptionists somebody asks for |

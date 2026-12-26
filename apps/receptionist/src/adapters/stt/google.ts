@@ -43,7 +43,12 @@ const messageSchema = z.object({
 
 // One receiver per connection. Only what Google wrote down crosses the meeting boundary, one turn at a
 // time: a sentence can arrive in several messages, and it is whole when Google hears the voice stop.
-export function googleListening(key: Secret, url = endpoint, pauseMs = PAUSE_MS): StreamingStt {
+export function googleListening(
+  key: Secret,
+  url = endpoint,
+  pauseMs = PAUSE_MS,
+  names: readonly string[] = [],
+): StreamingStt {
   return (final, failed, heard, quiet) => {
     const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
@@ -91,8 +96,9 @@ export function googleListening(key: Secret, url = endpoint, pauseMs = PAUSE_MS)
         JSON.stringify({
           setup: {
             model: 'models/gemini-3.5-transcribe-live',
-            // A local name can pull a similar caller name toward our own company (PANT-3522).
-            inputAudioTranscription: { customVocabulary: [] },
+            // A local name can pull a similar caller name toward our own company (PANT-3522), so a call has none. A
+            // setup interview is about those names, and is given them.
+            inputAudioTranscription: { customVocabulary: [...names] },
             realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: pauseMs } },
           },
         }),
