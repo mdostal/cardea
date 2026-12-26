@@ -208,7 +208,7 @@ describe('PANT-2739 the navigation from 900 px', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(sections.map((section) => section.label));
-    expect(sections.length).toBeLessThanOrEqual(7);
+    expect(sections.length).toBeLessThanOrEqual(8);
     expect(within(nav).queryByRole('button')).toBeNull();
   });
 });

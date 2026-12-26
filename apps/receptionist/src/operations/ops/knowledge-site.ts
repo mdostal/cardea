@@ -116,7 +116,7 @@ export const publishOperation: Operation<typeof publish, typeof result> = {
             id,
             title,
             body,
-            kind: topic === 'question' ? 'faq' : topic === 'offer' ? 'offer' : topic === 'policies' ? 'policy' : 'info',
+            kind: topic === 'question' ? 'faq' : topic === 'offer' ? 'offer' : 'info',
             public: true,
           });
           taken.add(id);
