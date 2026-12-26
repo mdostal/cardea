@@ -183,7 +183,7 @@ describe('the parts left for later (point 3, f58)', () => {
       expect.stringMatching(
         /^Phone: gives you a number people can call\. Press Connect beside Phone line and messages\.$/,
       ),
-      expect.stringMatching(/^Where it runs: .*More connections.*Memory\.$/),
+      expect.stringMatching(/^Where it runs: .*Press Change beside Memory\.$/),
       expect.stringMatching(/^Calendar and other tools: .*Meeting invitations or Booking calendar\.$/),
       expect.stringMatching(/^Character: .*Press Connect beside Character\.$/),
     ]);
