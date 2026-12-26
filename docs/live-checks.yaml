@@ -598,6 +598,29 @@ checks:
     claims:
       - operator replies
       - stay quiet
+  - id: companion-speak-up
+    tickets: [PANT-3352]
+    where: docs/meetings.md (Speaking up in the room); apps/receptionist/test/companion/speak-up.test.ts and speak-up-settings.test.ts (stand-ins only)
+    title: The assistant sitting in speaks up in a pause, within limits, only as far as the role allows
+    criterion: >-
+      After companion-room-writer and companion-operator-replies pass, and once the s14 real-meeting proof
+      has passed, on the operator's own Google Meet with one tester and the assistant sitting in: with
+      meetings.companion.room_voice approved at the terminal as ask and the meeting on voice, the tester
+      leaves a promise open ("we will come back to pricing"); the candidate reaches the live view and the
+      verified Slack direct message, the operator approves it while the tester is still talking, and the
+      line is said once, in the next pause. A second candidate left unanswered for a minute is never said.
+      With the meeting on chat the next line is posted in the meeting chat and not spoken; with the role
+      off nothing is said or posted. Past room_lines_per_call nothing more is said and the audit records
+      the drops. Record the tested commit, date and a link to redacted evidence.
+    status: not_run
+    date: null
+    evidence: null
+    commit: null
+    measurements: null
+    claims:
+      - speaks up
+      - room voice
+      - room line
   - id: crm-gigradar-suggestion
     tickets: [PANT-3406]
     where: docs/adapters.md (CRM); apps/receptionist/test/adapters/crm/gigradar.test.ts (stand-in only)

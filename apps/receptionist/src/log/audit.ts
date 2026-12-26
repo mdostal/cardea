@@ -197,6 +197,10 @@ export const MEETING_ACTIONS = [
   // The internal assistant sitting in (s18-sit-in): one meeting's switch, or the rule for its series.
   'companion_on',
   'companion_off',
+  // On, with where a room line may go in the meeting (s18-speak-up).
+  'companion_private',
+  'companion_voice',
+  'companion_chat',
   'companion_series_on',
   'companion_series_off',
   /** It stayed in the meeting as the internal assistant when the operator came in (s18-sit-in). */
@@ -215,6 +219,14 @@ export const MEETING_ACTIONS = [
   'companion_reply_refused',
   /** A reply-like message from anybody but the verified operator, from a channel, or from the meeting chat. */
   'companion_reply_ignored',
+  // The room voice (s18-speak-up, proposed D127): one line of the outside step, never its text.
+  /** The operator said yes to a line in time. */
+  'companion_room_line_approved',
+  /** A line was said aloud, or posted to the meeting chat. */
+  'companion_room_line_said',
+  'companion_room_line_posted',
+  /** A line was dropped: no yes in time, a limit, a repeat, the room voice off, or "stay quiet". */
+  'companion_room_line_dropped',
 ] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
@@ -386,7 +398,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
   // The companion's choices (s18-sit-in); its two lines are operator wording and never recorded.
-  [/^meetings\.companion\.room_voice$/, z.enum(['ask_first', 'within_limits'])],
+  // `ask_first` and `within_limits` are rows from before the room voice existed (s18-speak-up).
+  [/^meetings\.companion\.room_voice$/, z.enum(['off', 'ask', 'auto', 'ask_first', 'within_limits'])],
   [/^meetings\.companion\.ask_about$/, z.enum(['own_line', 'word_for_word'])],
   [/^meetings\.companion\.sit_in$/, z.enum(['switched_on', 'every_attended'])],
   [/^meetings\.companion\.slack$/, z.enum(['full_note', 'link_only'])],

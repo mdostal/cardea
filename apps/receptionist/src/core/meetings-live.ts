@@ -27,14 +27,18 @@ import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { meetingLanguages } from '../meetings/behaviour/languages.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
 import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
+import { plain } from '../meetings/behaviour/text.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
 import type { PrivateNoteMode } from '../meetings/companion/delivery.js';
 import { type InsideAssistant, insideAssistant } from '../meetings/companion/inside.js';
 import { createInsideStep, type InsideStep, type KeptNote, noticeEvents } from '../meetings/companion/notice.js';
 import { noticeLimitsFor, noticeSources } from '../meetings/companion/notice-sources.js';
+import { createOutsideStep, outsideReader } from '../meetings/companion/outside.js';
 import { type CompanionReplies, createCompanionReplies } from '../meetings/companion/replies.js';
-import { companionOf, createMeetingCompanionStore } from '../meetings/companion/store.js';
+import { createSpeakUp, type RoomLineEvent, type RoomLineVia, type SpeakUp } from '../meetings/companion/speak-up.js';
+import { companionOf, createMeetingCompanionStore, roomOutputOf } from '../meetings/companion/store.js';
+import { createCallWall, type InsideOutput, recordWallRefusal } from '../meetings/companion/wall.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import type { CoverAsk, CoverReply, CoverSay } from '../meetings/cover/ask.js';
 import { handBackMeeting } from '../meetings/cover/hand-back.js';
@@ -69,6 +73,7 @@ import type {
   IntroAnswer,
   MeetingActionResult,
   MeetingCompanionReplyResult,
+  MeetingCompanionRoomLineResult,
   MeetingCoverReplyResult,
   MeetingIntroResult,
 } from '../operations/types.js';
@@ -87,7 +92,7 @@ import type { LiveSide } from './live-side.js';
 import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-readiness.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
-import { openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
+import { heldSecretsOf, openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
 import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRefusal } from './seat-memory.js';
 
 import { joinFollowUp } from './setup-follow-up.js';
@@ -128,6 +133,11 @@ export interface LiveMeetingsDeps {
    * Slack DM and a push of kind `companion`, nowhere else. `mode` is `meetings.companion.private_note`.
    */
   privateNote?(slug: Slug, meetingId: string, note: KeptNote, mode: PrivateNoteMode): void;
+  /**
+   * A room line waiting for the operator's yes (s18-speak-up), after it is on the operator's stream: to the verified
+   * Slack DM, with how to approve it, nowhere else. The line is the outside step's words.
+   */
+  roomLine?(slug: Slug, meetingId: string, line: { lineId: string; text: string }): void;
 }
 
 /** A join refused because the install is full: by its meeting limit, or by the memory a browser needs. */
@@ -166,6 +176,15 @@ export interface LiveMeetings {
    * and the attempt is recorded in every meeting `slug` sits in now.
    */
   companionIgnored(slug: Slug, reason: 'other_user' | 'not_dm'): Promise<void>;
+  /**
+   * The operator's yes to a room line waiting in a meeting `slug` sits in (s18-speak-up): it may be said in the next
+   * pause. Refused when no line of that id waits, or its minute is over. Audited with who and from where.
+   */
+  companionRoomLineApprove(
+    slug: Slug,
+    line: { id: string; lineId: string },
+    by: ChangeBy,
+  ): Promise<MeetingCompanionRoomLineResult>;
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
   /**
@@ -238,6 +257,8 @@ interface Live {
   inside?: InsideStep;
   /** The operator's private replies, while the assistant sits in (s18-operator-replies). */
   replies?: CompanionReplies;
+  /** Speaking up, while the assistant sits in and the role and the meeting allow a room line (s18-speak-up). */
+  speakUp?: SpeakUp;
 }
 
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
@@ -1095,6 +1116,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     id: string,
     settings: MeetingSettings,
     inside: InsideAssistant | undefined,
+    wall?: InsideOutput,
   ): Promise<InsideStep | undefined> => {
     const limits = await noticeLimitsFor(home, { slug, store, companion: settings.companion }, inside);
     if (limits.notesPerCall === 0) return undefined;
@@ -1109,6 +1131,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       limits,
       ...events,
       onNote(note) {
+        // Every string the inside step writes goes to the call's wall first: the outside step can never carry it.
+        wall?.register(note.text);
+        for (const source of note.sources) wall?.register(source.text);
         events.onNote(note);
         deps.privateNote?.(slug, id, note, settings.companion.private_note);
       },
@@ -1123,7 +1148,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const stored = await createMeetingStore(held.store).get(id);
     if (stored === undefined) return false;
     const settings = meetingsOf((await readSettings(held.store)).document);
-    const { companion } = await companionOf(
+    const { companion, room } = await companionOf(
       createMeetingCompanionStore(held.store, () => clock.now()),
       {
         id,
@@ -1138,11 +1163,32 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       listeningStopped(held.slug, id, 'no_inside_role');
       return false;
     }
-    const step = await insideStepFor({ ...held, brief: held.brief() }, id, settings, inside).catch((error: unknown) => {
-      deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
+    // The call's wall (s18-room-writer): only when a line may reach the room is there an outside step to keep apart.
+    const output = roomOutputOf(settings.companion.room_voice, room);
+    const wall = output === undefined ? undefined : createCallWall();
+    const step = await insideStepFor({ ...held, brief: held.brief() }, id, settings, inside, wall).catch(
+      (error: unknown) => {
+        deps.warn(held.slug, error, 'the inside step could not start; the assistant sits in without it');
+        return undefined;
+      },
+    );
+    // What a "say: …" line may not carry: the values `calls.live.say` checks, read once as it sits in.
+    const held_ = await heldSecretsOf(deps.runtime(), deps.registry, held.slug).catch((error: unknown) => {
+      deps.warn(
+        held.slug,
+        error,
+        'the held values could not be read; "say:" lines are checked for secret-shaped text only',
+      );
       return undefined;
     });
-    const replies = repliesFor(held, id);
+    const speakUp =
+      output === undefined || wall === undefined
+        ? undefined
+        : await speakUpFor(held, id, settings, output, wall, inside.name).catch((error: unknown) => {
+            deps.warn(held.slug, error, 'speaking up could not start; nothing is said in the room');
+            return undefined;
+          });
+    const replies = repliesFor(held, id, held_?.secrets, speakUp?.speakUp);
     const sat = await held.run.sitIn({
       name: inside.name,
       // A guest typing a reply in the meeting chat changes nothing; the attempt is recorded.
@@ -1151,6 +1197,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         void recordIgnored(held, id);
       },
       ...(step === undefined ? {} : { inside: { hear: (line) => step.hear(line), stop: () => step.stop() } }),
+      ...(speakUp === undefined ? {} : { room: speakUp.room }),
       ...(settings.companion.announcement === undefined ? {} : { announcement: settings.companion.announcement }),
       ...(settings.companion.not_person_line === undefined
         ? {}
@@ -1167,15 +1214,124 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       replies.attachInside(step);
       void held.finished.then(() => step.stop());
     }
+    if (speakUp !== undefined) {
+      held.speakUp = speakUp.speakUp;
+      // Held asks reach the outside step; "stay quiet" stops it and drops what waits.
+      replies.attachOutside(speakUp.outside);
+      void held.finished.then(() => speakUp.speakUp.stop());
+    }
     held.replies = replies;
     return true;
   };
 
+  /**
+   * Speaking up in one meeting (s18-speak-up): the outside step reads the call and the outside levels behind the
+   * wall, and a line it writes reaches the room in a pause, within the role's limits, after the operator's yes in
+   * ask mode. Every step goes to the operator's stream and the audit; the line's words to the operator only.
+   */
+  const speakUpFor = async (
+    held: Live,
+    id: string,
+    settings: MeetingSettings,
+    output: { mode: 'ask' | 'auto'; via: RoomLineVia },
+    wall: ReturnType<typeof createCallWall>,
+    name: string,
+  ) => {
+    const model = await deps.runtime().resolver.get(held.slug, 'llm');
+    if (!model.ok) return undefined;
+    const { store } = held;
+    const outside = createOutsideStep({
+      llm: model.instance as LlmAdapter,
+      reader: outsideReader(store),
+      wall,
+      now: () => clock.now(),
+      onRefused: recordWallRefusal(store, store.receptionistId, id),
+    });
+    const operators = new Set(settings.cover.operator_names.map(plain).filter(Boolean));
+    let lines = 0;
+    const speakUp = createSpeakUp({
+      ...output,
+      limits: {
+        linesPerCall: settings.companion.room_lines_per_call,
+        gapMs: settings.companion.room_line_gap_minutes * MINUTE,
+        pauseMs: settings.companion.room_pause_seconds * 1000,
+      },
+      timers: clock,
+      name,
+      outside,
+      deliver: (text, via) => held.run.companionRoomLine?.(text, via) ?? Promise.resolve(false),
+      record: (event) => recordRoomLine(held, id, output.via, event),
+      newId: () => `r${++lines}`,
+    });
+    return {
+      speakUp,
+      outside: { askAbout: outside.askAbout, stop: () => speakUp.stop() },
+      room: {
+        heard(line: { text: string; speaker?: string }) {
+          // What somebody really said is never inside text, even when a note quotes it.
+          wall.heard(line.text);
+          const operator = line.speaker !== undefined && operators.has(plain(line.speaker));
+          outside.hear({ who: operator ? 'Host' : (line.speaker ?? 'Somebody'), operator, text: line.text });
+          speakUp.heard(line);
+        },
+        speaking: (othersSpeaking: boolean) => speakUp.speaking(othersSpeaking),
+        stop: () => speakUp.stop(),
+      },
+    };
+  };
+
+  /** One step of a room line: to the operator's stream, the line's words marked untrusted, and the audit. */
+  const recordRoomLine = (held: Live, id: string, via: RoomLineVia, event: RoomLineEvent) => {
+    const at = clock.now();
+    try {
+      live.bus.publishCompanion({
+        scopeId: held.slug,
+        meetingId: id,
+        type: 'companion.room_line',
+        audience: 'operator_only',
+        data: {
+          lineId: event.lineId,
+          state: event.state,
+          via,
+          ...('by' in event ? { by: event.by } : {}),
+          ...(event.state === 'dropped' ? { reason: event.reason } : {}),
+          ...(event.state === 'pending' ? { until: new Date(event.until).toISOString() } : {}),
+        },
+        untrusted: 'text' in event ? { line: untrustedText(event.text, 'assistant') } : {},
+      });
+    } catch {
+      // An invalid event is counted by the bus and dropped; it never fails a meeting.
+    }
+    if (event.state === 'pending') deps.roomLine?.(held.slug, id, { lineId: event.lineId, text: event.text });
+    // The yes is audited where it is given, with who and from where.
+    if (event.state === 'pending' || event.state === 'approved') return;
+    void writeAudit(held.store, {
+      kind: MEETING_ACTION,
+      actor: 'system',
+      receptionistId: held.store.receptionistId,
+      subjectId: id,
+      action: `companion_room_line_${event.state}`,
+      at: new Date(at).toISOString(),
+    }).catch((error: unknown) => deps.warn(held.slug, error, 'a room line could not be recorded'));
+  };
+
   /** The replies of one meeting the assistant sits in: every one goes to the operator's stream, never its text. */
-  const repliesFor = (held: Live, id: string): CompanionReplies =>
+  const repliesFor = (
+    held: Live,
+    id: string,
+    secrets: readonly string[] | undefined,
+    speakUp: SpeakUp | undefined,
+  ): CompanionReplies =>
     createCompanionReplies({
       clock,
-      say: (line) => held.run.companionSay?.(line) ?? Promise.resolve(false),
+      // Unread, only secret-shaped text is refused, as the warning at sit-in says.
+      secrets: () => secrets ?? [],
+      async say(line) {
+        const said = (await held.run.companionSay?.(line)) ?? false;
+        // A line the operator had said is never said again by speaking up.
+        if (said) speakUp?.said(line);
+        return said;
+      },
       publish(event) {
         live.bus.publishCompanion({
           scopeId: held.slug,
@@ -1515,6 +1671,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         held.replies.ignored(reason);
         await recordIgnored(held, meetingId);
       }
+    },
+    async companionRoomLineApprove(slug, { id, lineId }, by) {
+      const held = runs.get(id);
+      if (held?.slug !== slug || held.speakUp === undefined) {
+        return { ok: false, reason: 'No room line waits in that meeting: nothing may be said in its room now.' };
+      }
+      if (!held.speakUp.approve(lineId)) {
+        return { ok: false, reason: 'That room line is not waiting any more: its minute is over, or it was dropped.' };
+      }
+      await auditMeeting(held.store, held.store.receptionistId, 'companion_room_line_approved', id, by);
+      return { ok: true, id, lineId };
     },
 
     joiner(slug, adapterId) {
