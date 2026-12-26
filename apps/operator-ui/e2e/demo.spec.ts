@@ -4,6 +4,7 @@
 // example calls and messages. The demo must say it is a demo, stay on its script, keep to its own
 // address and break no rule of the content security policy. Without an installed Chromium it prints
 // `skipped: no browser installed` and exits 0, like `npm run ui:e2e`.
+import { deepStrictEqual } from 'node:assert';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,8 +93,23 @@ try {
   await banner.getByText('Demo: example data and scripted replies').waitFor();
   // A new visitor has no receptionist, so the demo opens the step-by-step wizard.
   const titles = await walkSetup(page);
-  if (titles.length !== 9) fail(`the walk took only ${titles.length} steps: ${titles.join(', ')}`);
+  // The recording asks for the short name in a second identity turn. The browser fills it on the first.
+  deepStrictEqual(titles, [
+    'Who answers?',
+    'What should they do?',
+    'Who do they answer for?',
+    'What may each one know?',
+    'The AI model',
+    'Choose the conversation model',
+    'Talk to it first?',
+    'Call recording',
+  ]);
   if ((await banner.textContent())?.includes('follows one set of choices')) fail('the walk left the script');
+  const card = page.locator('article.call-card').first();
+  const voice = card.getByRole('button', { name: 'Voice is off', exact: true });
+  await voice.waitFor();
+  if (!(await voice.isDisabled()) || (await card.getByRole('textbox').isVisible()))
+    fail('expected voice off before choosing typing');
   const replies = await tryIt(page, ['I would like a quote for a new website', 'Thanks, bye']);
   if (!replies[0]?.includes(EXAMPLE.brand)) fail(`the opening line does not use the typed name: ${replies[0]}`);
   if (!replies.at(-1)?.includes('Goodbye')) fail(`the conversation did not end: ${replies.join(' | ')}`);

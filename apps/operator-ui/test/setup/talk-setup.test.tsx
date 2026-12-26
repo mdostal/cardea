@@ -142,7 +142,16 @@ it('offers a follow-up on the finished setup page for the receptionist just made
         next: 'calendar',
       }),
       'assistants.list': () => ({
-        assistants: [{ slug: 'emily', name: 'Emily', roles: [{ role: 'studio', default: true }] }],
+        assistants: [
+          {
+            slug: 'emily',
+            name: 'Emily',
+            character: null,
+            voice: null,
+            derived: false,
+            roles: [{ role: 'studio', audience: 'outside', default: true }],
+          },
+        ],
       }),
       'knowledge.list': () => ({ entries: [{ id: 'k1', public: true }] }),
     },
@@ -162,6 +171,7 @@ it('offers a follow-up on the finished setup page for the receptionist just made
   expect(screen.getByText('cardea meetings joiners add setup-helper channel.meet-browser')).toBeTruthy();
   // What was made is somebody to call right here, by name (PANT-3518).
   const cards = screen.getByRole('region', { name: 'Call your assistants' });
+  expect(within(cards).getByText('Front desk')).toBeTruthy();
   expect(await within(cards).findByRole('button', { name: 'Call Emily' })).toBeTruthy();
 
   expect((screen.getByRole('radio', { name: /Keep it/ }) as HTMLInputElement).checked).toBe(true);
