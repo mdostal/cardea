@@ -48,10 +48,11 @@ async function talkPage(type?: 'full') {
   const { token } = await signIn(app, home);
   const post = poster(app, token);
   const listed = async () =>
-    (await post('operations/knowledge.list', { slug: 'studio' })).json().data.entries as {
-      id: string;
-      public: boolean;
-    }[];
+    (
+      JSON.parse((await cardea({ CARDEA_HOME: home }, 'knowledge', 'list', 'studio', '--json')).out) as {
+        entries: { id: string; public: boolean }[];
+      }
+    ).entries;
   return { home, post, listed };
 }
 
