@@ -57,7 +57,7 @@ describe('UI.34 sign in', () => {
       const { location } = renderSignedOut(storage, fetch);
 
       await user.type(screen.getByLabelText('Pairing code'), CODE);
-      await user.type(screen.getByLabelText('Name this device (optional)'), 'Phone');
+      await user.type(screen.getByLabelText('A name for this browser (optional)'), 'Phone');
       if (remember) await user.click(screen.getByRole('checkbox', { name: /stay signed in on this device/i }));
       await user.click(screen.getByRole('button', { name: 'Sign in' }));
       await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live'));
@@ -111,7 +111,8 @@ describe('UI.34 sign in', () => {
   it('a wrong code shows the server message and stays signed out', async () => {
     const user = userEvent.setup();
     const { session, local, storage } = storages();
-    const message = 'That code did not work. Run `cardea ui pair` for a new one.';
+    const message =
+      'That code did not work: it was used, it ran out, or a newer one replaced it. Run `cardea ui pair` for a new one.';
     const fetch = vi.fn(async () => Response.json({ error: { code: 'unauthorized', message } }, { status: 401 }));
     renderSignedOut(storage, fetch);
     await user.type(screen.getByLabelText('Pairing code'), 'WXYZ-2345');

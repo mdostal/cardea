@@ -110,6 +110,26 @@ describe('S23.29 share.prepare', () => {
     await s.close();
   });
 
+  it('stores nothing when the setting is switched off while the lessons are being worded', async () => {
+    const s = await shareHome();
+    await s.switchOn();
+    s.fake.lessons = CLEAN.map((lesson, i) => ({ from: `v${i + 1}`, lesson }));
+    s.fake.meanwhile = async () => {
+      const off = await s.h.run(['share', 'set', 'off', '--yes'], { isTerminal: false });
+      expect(off.err).toBe('');
+    };
+    const res = await s.api('share.prepare', { slug: 'studio' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toContain('Improve for others is off');
+    expect(s.fake.skips).toHaveLength(1);
+    expect(await s.registry('select count(*) as n from shares')).toEqual([{ n: 0 }]);
+    expect(await s.registry('select action from share_audit order by id')).toEqual([
+      { action: 'on' },
+      { action: 'off' },
+    ]);
+    await s.close();
+  });
+
   it('is the same operation at the CLI, over the API and over MCP', async () => {
     const s = await shareHome();
     await s.switchOn();
