@@ -50,7 +50,7 @@
     "commander": "15.1.0",
     "fastify": "5.12.9",
     "fastify-type-provider-zod": "7.0.0",
-    "htmlparser2": "10.0.0",
+    "htmlparser2": "12.0.0",
     "ical.js": "2.2.1",
     "imapflow": "2.15.0",
     "ipaddr.js": "2.5.0",
