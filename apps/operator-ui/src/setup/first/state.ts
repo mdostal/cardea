@@ -38,6 +38,8 @@ export interface FirstState {
   slug: string;
   published: boolean;
   rules: boolean;
+  /** The approvals the Talk place asked for and that may still wait, so a reload does not ask twice. */
+  waits: { publish?: string; rules?: string };
   talked: boolean;
   /** Which offer of the Connect place is showing. */
   next: number;
@@ -53,6 +55,7 @@ export const EMPTY: FirstState = {
   slug: '',
   published: false,
   rules: false,
+  waits: {},
   talked: false,
   next: 0,
 };

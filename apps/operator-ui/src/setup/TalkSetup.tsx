@@ -18,7 +18,7 @@ import { ModelKeyForm } from './ModelKeyForm';
 import { MODEL_TITLE } from './ModelKeyStep';
 import { SetupFollowUp } from './SetupFollowUp';
 
-export const TALK_SETUP_PATH = '/start/talk';
+export { TALK_SETUP_PATH } from './paths';
 /** How often the notes are read again while the talk goes on. */
 export const NOTES_EVERY_MS = 4000;
 
