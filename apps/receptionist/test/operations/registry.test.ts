@@ -232,12 +232,12 @@ describe('invoking an operation through the registry', () => {
     await expect(call).rejects.toThrow('the home is not writable; fix X');
   });
 
-  it('lists slug, brand and state only', async () => {
+  it('lists slug, brand, name and state only', async () => {
     const ctx = createOperationContext({ home, via: 'mcp', services: stubServices() });
     expect(await operations.invoke(ctx, 'receptionist.list', {})).toEqual({
       receptionists: [
-        { slug: 'studio', brand: 'Example Studio', state: 'ready' },
-        { slug: 'personal', brand: 'Example Studio', state: 'blocked' },
+        { slug: 'studio', brand: 'Example Studio', name: 'studio', label: null, job: null, state: 'ready' },
+        { slug: 'personal', brand: 'Example Studio', name: 'personal', label: null, job: null, state: 'blocked' },
       ],
     });
   });

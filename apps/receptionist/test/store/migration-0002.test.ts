@@ -371,6 +371,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'install_settings',
       'line_assistants',
       'meta',
+      'receptionist_names',
       'receptionists',
       'role_assistants',
       'route_bindings',
