@@ -2,6 +2,8 @@
 
 Cardea ships three receptionist types. A type decides both the initial defaults (`TYPE_PRESETS` in `apps/receptionist/src/settings/presets.ts`) and the runtime knowledge behaviour (`TYPE_BEHAVIOUR` in `apps/receptionist/src/types/behaviour.ts`). Settings cannot widen what a type is allowed to receive.
 
+The setup wizard makes a `full` receptionist, which answers nobody until answering is switched on. The approval on the [Knowledge screen](knowledge.md#the-knowledge-screen) turns an `incoming-calls` receptionist into a `full` one when answering is ticked, and says so.
+
 ## Behaviour table
 
 | Type | Knowledge behaviour | What it can say | What it cannot say |

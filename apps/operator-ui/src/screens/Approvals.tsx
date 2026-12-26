@@ -98,15 +98,17 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
           {left}
         </time>
       </p>
-      <ApproveHere id={item.id} brief label={item.operation ?? item.id} />
-      <details>
-        <summary className="small">{TERMINAL_HINT}</summary>
-        <p className="small muted">
-          <code className="approval-id">{item.id}</code>
-          {item.operation ? ` ${item.operation}` : null}
-        </p>
-        <CopyCommand command={approveCommand(item.id)} />
-      </details>
+      <ApproveHere key={item.outdated ?? ''} id={item.id} brief label={item.operation ?? item.id} />
+      {item.outdated ? null : (
+        <details>
+          <summary className="small">{TERMINAL_HINT}</summary>
+          <p className="small muted">
+            <code className="approval-id">{item.id}</code>
+            {item.operation ? ` ${item.operation}` : null}
+          </p>
+          <CopyCommand command={approveCommand(item.id)} />
+        </details>
+      )}
     </li>
   );
 }

@@ -1501,7 +1501,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea knowledge facts list studio',
     },
   },
-  'knowledge.facts.decide': {
+  'knowledge.facts.choose': {
     input: { slug: 'studio', keep: [1] },
     output: {
       receptionist: 'studio',
@@ -1513,7 +1513,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea knowledge facts list studio',
     },
   },
-  'knowledge.look.decide': {
+  'knowledge.look.choose': {
     input: { slug: 'studio', keep: [1] },
     output: { receptionist: 'studio', kept: 1, next: 'cardea knowledge facts list studio' },
   },

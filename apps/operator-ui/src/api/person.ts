@@ -74,6 +74,8 @@ export interface WaitingChange {
   details: string[];
   /** Decided at a terminal only, whoever asks. */
   terminal_only: boolean;
+  /** Why it can no longer be approved, in Cardea's words; it can only be removed. */
+  outdated?: string;
   /** The keys the person approving types with it (PANT-3412); absent or empty when it takes none. */
   keys?: KeyField[];
   /** Connecting Gmail (PANT-3413): where Google sends the person back after its consent page. */

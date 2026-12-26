@@ -52,6 +52,10 @@ If somebody says "stop recording", the transcript stops and the interview ends t
 
 It never asks for a password, code or key. When somebody reads one out, code takes it out before the transcript, the live view, the model and the draft see it, and they are told to enter it themselves in the setup wizard. This recognises the usual ways of saying one ("the password is …", "the alarm code is …", card numbers, keys); it cannot recognise a secret that is not called one. The sound of a meeting is never recorded during an interview, whatever the setting for meetings is. The speech service that turns the voice into text does hear it, as it hears every call.
 
+## The short interview about what is missing
+
+**Answer by talking** on the [Knowledge screen](knowledge.md#the-knowledge-screen) holds an interview named `gaps-<letters>-<number>`. The letters say what it asks: `s` what you offer, `r` who may be put through, `p` prices, `h` hours, `n` what never to say. It asks only those, one at a time, in fixed words, and keeps your answer as you said it. Say "skip" to leave one out. The answers go into the checked list, where you check them before anybody hears them. It makes no draft of a receptionist and is not shown under Interviews.
+
 ## Read the draft
 
 ```sh

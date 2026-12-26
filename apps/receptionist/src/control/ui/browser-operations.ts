@@ -91,10 +91,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'knowledge.facts.talk': 'run',
   'knowledge.facts.add': 'run',
   'knowledge.facts.edit': 'run',
-  'knowledge.facts.decide': 'run',
+  'knowledge.facts.choose': 'run',
   'knowledge.scan': 'run',
   'knowledge.publish': 'request',
-  'knowledge.look.decide': 'run',
+  'knowledge.look.choose': 'run',
   'knowledge.facts.share': 'request',
   // "Stop sharing" on the same screen: confirmed, and it only narrows what callers hear.
   'knowledge.remove': 'run',

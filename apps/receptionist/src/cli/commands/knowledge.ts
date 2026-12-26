@@ -219,7 +219,7 @@ function registerSiteAndFacts(knowledge: Command): void {
     options: [title, body, group],
   });
   registerOperationCommand(facts, knowledgeFactsDecideOperation, {
-    name: 'decide',
+    name: 'choose',
     arguments: [slugArg],
     options: [
       { flags: '--keep <ids>', field: 'keep', description: 'keep these facts, by number: 2,5' },

@@ -128,7 +128,7 @@ it('shows only what changed when a site is read again, and never overwrites a pe
   h = await calendarHome();
   const first = await read();
   const id = (title: string, from = first) => from.facts.find((fact) => fact.title === title).id;
-  await call('knowledge.facts.decide', {
+  await call('knowledge.facts.choose', {
     keep: [id('Do you deliver?'), id('Price: Shop sign')],
     drop: [id('Robin Sample')],
   });
@@ -153,12 +153,12 @@ it('shows only what changed when a site is read again, and never overwrites a pe
   const [, price] = byTitle(changed, 'Price: Shop sign');
   const [, deliver] = byTitle(changed, 'Do you deliver?');
   // Kept, the new words take the place of the old ones; dropped, the old ones stay and are not asked about again.
-  await call('knowledge.facts.decide', { keep: [price.id], drop: [deliver.id] });
+  await call('knowledge.facts.choose', { keep: [price.id], drop: [deliver.id] });
   const settled = await list();
   expect(byTitle(settled, 'Price: Shop sign')).toMatchObject([{ body: 'Shop sign: from $450', state: 'kept' }]);
   expect(byTitle(settled, 'Do you deliver?')).toMatchObject([{ body: 'Yes, within the city.', state: 'kept' }]);
   // An id names the words that were shown, so the old one keeps nothing.
-  expect(await call('knowledge.facts.decide', { keep: [id('Price: Shop sign')] }, 400)).toBeDefined();
+  expect(await call('knowledge.facts.choose', { keep: [id('Price: Shop sign')] }, 400)).toBeDefined();
 });
 
 it('offers the name, logo, colour and links apart from the facts, and asks about each once', async () => {
@@ -180,8 +180,8 @@ it('offers the name, logo, colour and links apart from the facts, and asks about
     { field: 'logo', image: expect.stringMatching(/^data:image\/png;base64,/) },
   ]);
   const [name, colour] = found;
-  await call('knowledge.look.decide', { keep: [name.id], drop: [colour.id] });
-  await call('knowledge.look.decide', { keep: [9999] }, 400);
+  await call('knowledge.look.choose', { keep: [name.id], drop: [colour.id] });
+  await call('knowledge.look.choose', { keep: [9999] }, 400);
   await read();
   expect((await looks()).map(({ field, state }: Answer) => [field, state])).toEqual([
     ['name', 'kept'],
@@ -222,7 +222,7 @@ it('one approval shares the facts with every chosen receptionist and makes each 
   await ownFactsOnly('desk');
   const { facts } = await read();
   const keep = facts.filter(({ group }) => group !== 'people').map(({ id }) => id);
-  await call('knowledge.facts.decide', { keep });
+  await call('knowledge.facts.choose', { keep });
   await call('knowledge.facts.add', { use: 'never_say', body: 'our suppliers' });
   const before = await list();
   expect(before.data.receptionists).toMatchObject([
@@ -360,7 +360,7 @@ it('scan reads one page and stores nothing, and publish asks once for exactly th
   const waiting = await publish({});
   expect(waiting.status).toBe(202);
   expect(await heard(SLUG)).toEqual([]);
-  const shown = await approveAt(waiting.body.pending_approval.id);
+  const shown = await approveAt((waiting.body.data ?? waiting.body).pending_approval.id);
   expect(shown).toContain('"Price: Shop sign": "Shop sign: from $400"');
   expect(await heard(SLUG)).toEqual(prices.facts.map(({ title }: Answer) => title));
   expect(await heard('second-desk')).toEqual(await heard(SLUG));

@@ -4,7 +4,7 @@
 //   knowledge.site.read       reads the important pages of a site into the list; .stop ends it
 //   knowledge.facts.list      the list, the pages read, what is missing, and who could use the facts
 //   knowledge.facts.text      a file or pasted text, through the same list; .talk does it for a spoken interview
-//   knowledge.facts.add       a fact written by hand; .edit and .decide change and choose
+//   knowledge.facts.add       a fact written by hand; .edit and .choose change it
 //   knowledge.facts.share     the one approval (D41, D110): the only way from the list to a caller
 //
 // What a page says is outside text (source `party`) wherever it is returned, also after a person kept it. It is never
@@ -267,7 +267,7 @@ async function listed(ctx: OperationContext, slug: Slug): Promise<z.infer<typeof
       kept.facts.length > 0
         ? `cardea knowledge facts share ${slug} ${kept.id}`
         : open > 0
-          ? `cardea knowledge facts decide ${slug} --keep <ids>`
+          ? `cardea knowledge facts choose ${slug} --keep <ids>`
           : `cardea knowledge site read ${slug} <address>`,
   };
 }
@@ -553,7 +553,7 @@ const decideInput = z
   .refine(({ keep, drop, undo }) => keep.length + drop.length + undo.length > 0, 'name a fact to keep, drop or undo');
 
 export const knowledgeFactsDecideOperation: Operation<typeof decideInput, typeof changedOutput> = {
-  name: 'knowledge.facts.decide',
+  name: 'knowledge.facts.choose',
   description:
     'Keep, drop or take back facts of the checked list by number. A number names exactly the words that were shown: a fact that changed has another one. There is no "keep everything", so a price or an opening time is never kept unseen. Nothing becomes public.',
   input: decideInput,
@@ -575,7 +575,7 @@ const lookInput = z
 const lookOutput = z.strictObject({ receptionist: z.string(), kept: z.number().int(), next: z.string() });
 
 export const knowledgeLookDecideOperation: Operation<typeof lookInput, typeof lookOutput> = {
-  name: 'knowledge.look.decide',
+  name: 'knowledge.look.choose',
   description:
     'Keep or drop the name, logo, colour and social links a website shows, by their numbers in knowledge.facts.list. Kept ones are remembered for the look of the screens; nothing is applied and no caller hears them.',
   input: lookInput,

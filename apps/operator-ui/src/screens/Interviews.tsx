@@ -30,7 +30,9 @@ export function Interviews() {
     client
       .call('intake.list', { slug })
       .then((res) => {
-        if (live && res.kind === 'done') setInterviews(res.data.interviews);
+        if (!live || res.kind !== 'done') return;
+        // The short talks about missing facts belong to the Knowledge screen (PANT-3520).
+        setInterviews(res.data.interviews.filter(({ name }) => !name.startsWith('gaps-')));
       })
       .catch((err: unknown) => live && setError(messageOf(err, 'Could not list the interviews.')));
     return () => {

@@ -21,6 +21,8 @@ const ASKED_ONLY = 'meetings.joiners.add';
  * Listed although no screen calls it: "Who takes a booking" saves with `value.policy.propose`, which from a browser
  * stores this one as the pending approval (PANT-3506). Asked for directly, it only waits too.
  */
+/** The start page of PANT-3527 calls these; its branch is built on them. */
+const START_PAGE = ['knowledge.scan', 'knowledge.publish'];
 const ASKED_AS = 'value.policy.apply';
 
 const SOURCES = import.meta.glob<string>('../../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
@@ -33,7 +35,9 @@ describe('what a signed-in browser may call', () => {
     }
     expect(called.has(ASKED_ONLY)).toBe(false);
     expect(called.has(ASKED_AS)).toBe(false);
-    expect([...called, ASKED_ONLY, ASKED_AS].sort()).toEqual(Object.keys(BROWSER_OPERATIONS).sort());
+    expect([...new Set([...called, ASKED_ONLY, ASKED_AS, ...START_PAGE])].sort()).toEqual(
+      Object.keys(BROWSER_OPERATIONS).sort(),
+    );
   });
 
   it('only asks for a character for an assistant (PANT-3380)', () => {
