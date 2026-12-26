@@ -120,12 +120,16 @@ export function parseSignUpLinks(value: string): string {
     parsed = undefined;
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`${SIGN_UP_LINKS_KEY} must be a JSON object from provider to an https address, like {"twilio":"https://..."}`);
+    throw new Error(
+      `${SIGN_UP_LINKS_KEY} must be a JSON object from provider to an https address, like {"twilio":"https://..."}`,
+    );
   }
   const out: Partial<Record<SignUpProvider, string>> = {};
   for (const [provider, page] of Object.entries(parsed)) {
     if (!isSignUpProvider(provider)) {
-      throw new Error(`${SIGN_UP_LINKS_KEY}: ${JSON.stringify(provider.slice(0, 40))} is not a provider; choose from ${SIGN_UP_PROVIDERS.join(', ')}`);
+      throw new Error(
+        `${SIGN_UP_LINKS_KEY}: ${JSON.stringify(provider.slice(0, 40))} is not a provider; choose from ${SIGN_UP_PROVIDERS.join(', ')}`,
+      );
     }
     let url: URL | undefined;
     try {
@@ -134,7 +138,9 @@ export function parseSignUpLinks(value: string): string {
       url = undefined;
     }
     if (url === undefined || !isPublicHttps(url) || url.href.length > 500) {
-      throw new Error(`${SIGN_UP_LINKS_KEY}: the page for ${provider} must be a public https address with no credentials`);
+      throw new Error(
+        `${SIGN_UP_LINKS_KEY}: the page for ${provider} must be a public https address with no credentials`,
+      );
     }
     out[provider] = url.href;
   }

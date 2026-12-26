@@ -203,7 +203,10 @@ export const signalwireGuide: AdapterGuide = {
   provider: 'SignalWire',
   cost: `${carrierPriceLine('signalwire')} Add credit to the Space before buying.`,
   steps: [
-    signUpStep('signalwire', 'Make a SignalWire account, or sign in. Your Space is the address you sign in at, like yourname.signalwire.com'),
+    signUpStep(
+      'signalwire',
+      'Make a SignalWire account, or sign in. Your Space is the address you sign in at, like yourname.signalwire.com',
+    ),
     { text: 'In your Space open Billing and add credit, so a number can be bought and calls are paid' },
     {
       text: 'In your Space open API Credentials. Copy the Project ID, and create a token with Management and Numbers access and copy it',
@@ -314,7 +317,10 @@ export const bandwidthGuide: AdapterGuide = {
   provider: 'Bandwidth',
   cost: 'Bandwidth has no free trial and sets prices per contract: inbound calls are about $0.0055 a minute and number prices are on request (December 2026). Billed by Bandwidth, not Cardea.',
   steps: [
-    signUpStep('bandwidth', 'Bandwidth opens accounts through its sales team. Ask for one here, or sign in if you have one'),
+    signUpStep(
+      'bandwidth',
+      'Bandwidth opens accounts through its sales team. Ask for one here, or sign in if you have one',
+    ),
     {
       text: 'In the Bandwidth App create API credentials with the Numbers and Voice roles, and copy the client ID and secret',
       url: 'https://app.bandwidth.com/',
