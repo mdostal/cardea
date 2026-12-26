@@ -152,6 +152,13 @@ export function readBundledCatalogue(): CatalogueIndex {
   return parseCatalogueIndex(readFileSync(bundledCatalogueFile(), 'utf8'));
 }
 
+/** The index the starter gallery and `character.import --catalogue` read: the bundled one (replaceable in tests). */
+export const starterCatalogue = {
+  read(): CatalogueIndex {
+    return readBundledCatalogue();
+  },
+};
+
 /**
  * The address to show for an entry, and the disclosure beside it when it is a referral. The install's
  * `sign_up.referrals off` (PANT-3528) always shows the plain address.

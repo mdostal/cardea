@@ -14,7 +14,7 @@ import {
   type CatalogueEntry,
   entryAddress,
   licenceSummary,
-  readBundledCatalogue,
+  starterCatalogue,
 } from '../../adapters/character/catalogue.js';
 import { FLAYR, listFlayr } from '../../adapters/character/flayr.js';
 import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
@@ -221,7 +221,7 @@ export const characterStartersOperation: Operation<typeof input, typeof output> 
       sources.push({ adapter: CHARACTER_LOCAL_ID, available: local.entries.length > 0, note: local.note });
     }
 
-    const catalogue = readBundledCatalogue();
+    const catalogue = starterCatalogue.read();
     const choice = await signUpChoice(ctx.home);
     // The index's own order: a referral address never moves an entry up.
     entries.push(...catalogue.entries.map((entry) => catalogueEntry(entry, choice)));

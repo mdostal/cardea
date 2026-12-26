@@ -12,7 +12,7 @@ import {
   CatalogueError,
   createCatalogueAdapter,
   licenceSummary,
-  readBundledCatalogue,
+  starterCatalogue,
 } from '../../adapters/character/catalogue.js';
 import { createFlayrAdapter, FLAYR, FLAYR_PICK } from '../../adapters/character/flayr.js';
 import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
@@ -269,7 +269,7 @@ const importInput = z.strictObject({
 
 /** The starter catalogue entry `id`, or a refusal naming `character.starters`. */
 function catalogueEntryOf(id: string) {
-  const entry = readBundledCatalogue().entries.find((e) => e.id === id);
+  const entry = starterCatalogue.read().entries.find((e) => e.id === id);
   if (entry === undefined) {
     throw new RefusedOperationError(`No starter catalogue entry ${id}. See: cardea character starters`);
   }
@@ -278,7 +278,7 @@ function catalogueEntryOf(id: string) {
 
 /** What the confirmation shows before a catalogue character is taken: its licence and the credit kept with it. */
 function describeCatalogue(id: string, into: string): string {
-  const entry = readBundledCatalogue().entries.find((e) => e.id === id);
+  const entry = starterCatalogue.read().entries.find((e) => e.id === id);
   if (entry === undefined) return `Import the starter catalogue entry ${id} into ${into}.`;
   return `Import "${entry.name}" from ${entry.address} into ${into}. Licence: ${licenceSummary(entry.licence)} (${entry.licence.url}). Credit, kept with it: ${entry.credit}.`;
 }
