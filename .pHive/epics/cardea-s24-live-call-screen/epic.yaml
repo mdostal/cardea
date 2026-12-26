@@ -1,6 +1,6 @@
 name: cardea-s24-live-call-screen
 title: 'The live call screen: quick notes, overview, research and a private back and forth with Cardea'
-status: in_progress   # s24-screen-shell done (PANT-3507); s24-listening-gate done (PANT-3508); s24-own-notes done (PANT-3509); s24-points done (PANT-3510); s24-ask-cardea done (PANT-3511); s24-research done (PANT-3512); planned 2026-12-25 by one author, grilled by the author; the operator has not reviewed it; open questions in docs/plan.md section 10
+status: in_progress   # s24-screen-shell done (PANT-3507); s24-listening-gate done (PANT-3508); s24-own-notes done (PANT-3509); s24-points done (PANT-3510); s24-ask-cardea done (PANT-3511); s24-research done (PANT-3512); s24-rehearsal done (PANT-3513, stand-ins only: the live-screen checks are not_run); planned 2026-12-25 by one author, grilled by the author; the operator has not reviewed it; open questions in docs/plan.md section 10
 ticket: PANT-3341
 target_codebase: .
 methodology: bdd

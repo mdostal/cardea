@@ -1,7 +1,13 @@
 id: s24-rehearsal
 epic: cardea-s24-live-call-screen
 title: 'The scripted meeting on both window sizes, speed and spend measured with stand-ins, live checks written'
-status: pending
+status: done
+ticket: PANT-3513
+proof:
+- apps/receptionist/test/e2e/screen-rehearsal.test.ts
+- apps/receptionist/test/safety/screen-wall-canary.test.ts
+- apps/receptionist/test/docs/live-checks.test.ts
+- apps/receptionist/test/events-stream/screen-channel.test.ts
 complexity: medium
 methodology: bdd
 depends_on:
