@@ -71,6 +71,7 @@ export function fakePerson(): PersonClient {
       expires_at: new Date(Date.now() + 600_000).toISOString(),
     }),
     flayrLinkState: async () => 'linked',
+    giveFlayrKey: async () => ({ stored: true, characters: 7 }),
     adapterKeys: async (_receptionist, adapter) => ({
       adapter,
       title: 'Example carrier',

@@ -1,6 +1,8 @@
 // The install's linked Flayr account on the Characters screen (s20-flayr-link, D112). "Link Flayr" asks Cardea
 // for a device code, shows it and opens Flayr's link page; Cardea polls Flayr and stores the key itself, so the
 // key never reaches this page. Unlinking deletes the key and, asked from a browser, waits for approval (D41).
+// While Flayr cannot start links, a signed-in person pastes a read key instead (PANT-3536, D110): it goes out once,
+// to Cardea's key route, which tries it with one read and keeps it; the page forgets it once it is kept.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { FlayrLinkStarted, FlayrLinkState } from '../api/person';
@@ -17,6 +19,14 @@ const ENDED: Record<Exclude<FlayrLinkState, 'waiting' | 'linked'>, string> = {
   failed: 'Flayr ended the link. Nothing was stored. Start again, or use a key instead.',
 };
 
+/** Where Flayr makes keys. */
+export const FLAYR_KEYS_PAGE = 'https://flayr.social/developers';
+
+/** Cardea's words for a Flayr that has no device link yet; the key field opens with them. */
+const CANNOT_LINK = 'Flayr cannot start links yet. Paste a read key instead.';
+
+const connected = (characters: number) => `Connected, ${characters} character${characters === 1 ? '' : 's'}`;
+
 const messageOf = (error: unknown) =>
   error instanceof OperationError ? error.message : 'That did not work. Try again.';
 
@@ -29,6 +39,12 @@ export function FlayrAccount() {
   const [link, setLink] = useState<FlayrLinkStarted>();
   const [note, setNote] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [key, setKey] = useState('');
+  /** Flayr's scopes for a pasted key that can do more than read, while the person decides. */
+  const [wide, setWide] = useState<string[]>();
+  /** The character list opens by itself right after a key was kept. */
+  const [listOpen, setListOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -86,9 +102,44 @@ export function FlayrAccount() {
       }
     } catch (error) {
       setNote(messageOf(error));
+      if (error instanceof OperationError && error.message === CANNOT_LINK) setKeyOpen(true);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function giveKey(goOn = false) {
+    const typed = key.trim();
+    if (typed === '') {
+      setNote('Paste the key first.');
+      return;
+    }
+    setBusy(true);
+    setNote(undefined);
+    try {
+      const given = await person.giveFlayrKey(typed, goOn);
+      if (!given.stored) {
+        setWide(given.scopes);
+        return;
+      }
+      setKey('');
+      setWide(undefined);
+      setKeyOpen(false);
+      setLinked(true);
+      setListOpen(true);
+      setNote(connected(given.characters));
+    } catch (error) {
+      setWide(undefined);
+      setNote(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function narrower() {
+    setKey('');
+    setWide(undefined);
+    setNote(`Make a key that can only read at ${FLAYR_KEYS_PAGE}, then paste it here.`);
   }
 
   async function unlink() {
@@ -135,7 +186,7 @@ export function FlayrAccount() {
         </div>
       ) : linked ? (
         <>
-          <AddFromFlayr />
+          <AddFromFlayr opened={listOpen} />
           <Button variant="secondary" disabled={busy} onClick={unlink}>
             Unlink Flayr
           </Button>
@@ -145,12 +196,56 @@ export function FlayrAccount() {
           <Button disabled={busy} onClick={start}>
             Link Flayr
           </Button>
-          <details>
+          <details open={keyOpen} onToggle={(event) => setKeyOpen(event.currentTarget.open)}>
             <summary>Use a key instead</summary>
-            <p className="muted">
-              Paste a Flayr read key at a terminal on the machine that runs Cardea: run <code>cardea setup</code> and
-              choose <code>character.flayr</code>. A key is never typed into this page.
-            </p>
+            <form
+              className="stack"
+              aria-label="Flayr key"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void giveKey();
+              }}
+            >
+              <p className="muted">
+                Make a key that can only read on{' '}
+                <a href={FLAYR_KEYS_PAGE} target="_blank" rel="noopener noreferrer">
+                  Flayr's developer page
+                </a>{' '}
+                ({FLAYR_KEYS_PAGE}), then paste it here. Cardea tries it with one read and keeps it on the machine that
+                runs Cardea; it is never shown again.
+              </p>
+              <label className="stack">
+                <span>Flayr read key</span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={key}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setKey(event.target.value);
+                    setWide(undefined);
+                  }}
+                />
+              </label>
+              {wide ? (
+                <div className="stack" role="alert">
+                  <p>
+                    Flayr says this key can do more than read ({wide.join(', ')}). Cardea only reads characters with it.
+                  </p>
+                  <Button disabled={busy} onClick={() => void giveKey(true)}>
+                    Use this key anyway
+                  </Button>
+                  <Button variant="secondary" disabled={busy} onClick={narrower}>
+                    Make a narrower key
+                  </Button>
+                </div>
+              ) : (
+                <Button type="submit" disabled={busy}>
+                  Connect
+                </Button>
+              )}
+            </form>
           </details>
         </>
       )}
