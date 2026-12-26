@@ -11,7 +11,7 @@ export function knowsNothingLine(name: string, company?: string): string {
 }
 
 /** The website or a text about the company drafts entries for the person to check (docs/knowledge.md). */
-export const knowledgeCommand = (slug: string) => `cardea knowledge draft ${slug} --from https://www.example.com/`;
+export const knowledgeCommand = (slug: string) => `cardea knowledge draft ${slug} --from "<url or file>"`;
 
 export type Knows = 'unknown' | 'nothing' | 'something';
 
