@@ -228,3 +228,66 @@ export async function fileHeardOut(
     return { status: 'queued', id };
   });
 }
+
+/** The heard-out record that holds `email`, newest first; dropped records are not on file. */
+async function heardOutRowFor(db: Store, receptionistId: string, email: string) {
+  const address = email.trim().toLowerCase();
+  const rows = await db.all<Found>(
+    `select id, state, proposal_json from contacts_outbox
+       where receptionist_id = ? and state != 'dropped' order by updated_at desc, id`,
+    [receptionistId],
+  );
+  for (const row of rows) {
+    const held = parse(row.proposal_json);
+    if (held === undefined || !HEARD_OUT_OUTCOMES.includes(held.trusted.outcome as HeardKind)) continue;
+    if ((held.untrusted.emails ?? []).some((e) => e.toLowerCase() === address)) {
+      return { id: row.id, held, kind: held.trusted.outcome as HeardKind };
+    }
+  }
+  return undefined;
+}
+
+/** Whether `email` belongs to a seller or would-be partner on file, and which. */
+export async function heardOutKindFor(db: Store, receptionistId: string, email: string): Promise<HeardKind | undefined> {
+  return (await heardOutRowFor(db, receptionistId, email))?.kind;
+}
+
+/**
+ * Files an arriving one-pager onto the record of the heard-out person who sent it: the three summary lines are
+ * added to the summary, what it says about them to the networking fields, and the record waits again for the
+ * operator. Undefined when no seller or would-be partner on file has that address.
+ */
+export async function fileOnePager(
+  db: Store,
+  input: {
+    receptionistId: string;
+    email: string;
+    lines: string;
+    networking?: ContactProposal['untrusted']['networking'];
+    at: string;
+  },
+): Promise<{ id: string; kind: HeardKind; proposal: ContactProposal } | undefined> {
+  return db.transaction(async (tx) => {
+    const found = await heardOutRowFor(tx, input.receptionistId, input.email);
+    if (found === undefined) return undefined;
+    const summary = [found.held.untrusted.summary, `One page received:\n${input.lines}`]
+      .filter((s) => s !== undefined && s !== '')
+      .join('\n\n');
+    const networking = { ...found.held.untrusted.networking, ...input.networking };
+    const proposal = contactProposalSchema.parse({
+      ...found.held,
+      untrusted: {
+        ...found.held.untrusted,
+        // The newest page is the one that counts: an older summary is cut first.
+        summary: summary.length <= MAX_SUMMARY ? summary : summary.slice(summary.length - MAX_SUMMARY),
+        ...(Object.keys(networking).length === 0 ? {} : { networking }),
+      },
+    });
+    await tx.run(
+      `update contacts_outbox set proposal_json = ?, state = 'waiting', last_error = null,
+         sent_at = null, updated_at = ? where id = ?`,
+      [JSON.stringify(proposal), input.at, found.id],
+    );
+    return { id: found.id, kind: found.kind, proposal };
+  });
+}
