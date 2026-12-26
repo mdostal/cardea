@@ -210,7 +210,10 @@ describe('s24-rehearsal: the call screen in a scripted meeting (S24.60)', () => 
       await page.getByLabel('Pairing code').fill(await pairingCode(h?.home ?? ''));
       await page.getByRole('button', { name: 'Sign in' }).click();
       await page.getByLabel('Pairing code').waitFor({ state: 'detached', timeout: 20_000 });
+      // Meeting states are live only, never replayed: the screen's stream is open before the seat says anything.
+      const streaming = page.waitForResponse((r) => r.url().includes('/api/v1/events/stream') && r.status() === 200);
       await page.goto(`${origin}/ui/screen/${id}?receptionist=${SLUG}`);
+      await streaming;
       await visible(page, 'header.screen-band', 'Private: do not share');
       return page;
     };
@@ -325,7 +328,7 @@ describe('s24-rehearsal: the call screen in a scripted meeting (S24.60)', () => 
       meetingId: id,
       type: 'companion.note',
       audience: 'operator_only',
-      data: { noteId: 'note-1', kind: 'question', sources: [{ kind: 'line', ref: '3' }] },
+      data: { noteId: 'note-1', kind: 'question', sources: [{ kind: 'transcript', ref: '3' }] },
       untrusted: { note: untrustedText(S18_NOTE, 'companion_note') },
     });
     timings.s18 = await until(noted, visible(desktop, 'section[data-panel="cardea"] li[data-note]', S18_NOTE));
