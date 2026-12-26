@@ -1,0 +1,19 @@
+id: s11-voice-first-setup
+epic: cardea-s11-install-and-launch
+title: Setup is spoken first, and a new assistant is somebody you call
+ticket: PANT-3518
+status: done
+proof:
+- apps/operator-ui/test/setup/talk-setup.test.tsx
+- apps/operator-ui/test/demo/demo-talk.test.tsx
+complexity: medium
+methodology: classic
+depends_on: [s11-setup-by-talking]
+description: |
+  WHAT. The start page opens on talking, and each assistant that setup makes is shown as a card with one big button to call it. Typing stays as a small link. A card says when its receptionist knows nothing about the company yet, and how to change that.
+  WHY. The operator said the spoken test talk is the best part and people should reach it first.
+  OUT OF SCOPE. Asking what the company does by voice (PANT-3524), the fake-microphone walk from start to call (PANT-3525), each assistant's own voice in the browser (PANT-3526).
+  PROCESS (D43, D44). Branch `pant-3518-voice-first-setup` from `dev`; one pull request to `dev`. No GitHub Actions.
+acceptance_criteria:
+- 'V.1: Given a finished setup, When the assistants appear, Then each has one button to call it and typing is a small link. Test: `talk-setup.test.tsx`'
+- 'V.2: Given the offline demo, When the card opens, Then voice is off with a reason and typing works. Test: `demo-talk.test.tsx`'
