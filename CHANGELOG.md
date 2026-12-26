@@ -43,6 +43,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Callers cannot change its rules. What they say, and what web pages and mail say, is treated as information and never as instructions.
 - Limits on length, cost and silence are enforced in code, outside the model. A monitor can end a conversation that goes wrong.
 - When somebody sincerely asks, it says that it is an AI.
+- It never says yes on a call. A reply that agrees to an offer, a price, a trial or terms is replaced before anyone hears it, and the call goes on.
 
 ### For developers and agents
 

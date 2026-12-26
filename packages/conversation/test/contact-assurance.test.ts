@@ -63,6 +63,7 @@ describe('contact assurance (B4.35)', () => {
       'TtsError',
       'TurnDecisionSchema',
       'adapterStorageKey',
+      'agreesToTerms',
       'assertSecretValue',
       'buildModelInput',
       'claimsHuman', // Classifies outgoing text without altering contact assurance.
