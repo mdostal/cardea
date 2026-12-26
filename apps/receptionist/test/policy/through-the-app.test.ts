@@ -70,7 +70,14 @@ async function receptionist(opts: { kind: 'message' | 'live'; import?: boolean }
       asked.push(JSON.stringify({ input: req.input, history: req.history }));
       const after = [{ summary: 'They wrote.' }, { changes: [] }].find((one) => req.schema.safeParse(one).success);
       const decision: TurnDecision = { say, action: null, facts: {} };
-      const value = req.schema.parse(after ?? { ...decision, pitch: false });
+      const value = req.schema.parse(
+        after ??
+          // With sellers heard out (PANT-3540) the turn asks what the caller brings instead.
+          [
+            { ...decision, pitch: false },
+            { ...decision, brings: 'work' },
+          ].find((one) => req.schema.safeParse(one).success) ?? { ...decision, pitch: false },
+      );
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
   };

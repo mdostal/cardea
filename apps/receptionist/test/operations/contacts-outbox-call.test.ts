@@ -53,7 +53,11 @@ async function receptionist(options: { chosen?: boolean } = {}) {
       };
       // A turn also says whether the caller is pitching (the seller limits, PANT-2800): never here.
       const value = req.schema.parse(
-        after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }),
+        after ??
+          [decided, { ...decided, pitch: false }, { ...decided, brings: 'work' }].find(
+            (one) => req.schema.safeParse(one).success,
+          ) ??
+          decided,
       );
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
