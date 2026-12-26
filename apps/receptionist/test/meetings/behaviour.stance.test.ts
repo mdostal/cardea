@@ -14,6 +14,7 @@ import {
 import { STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
 import {
   FILLERS_RULES_SUFFIX,
+  HEAR_OUT_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
   RULES_VERSION,
@@ -70,8 +71,9 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     expect(h.spoken()[0]).toContain('Who is here');
     await h.say('Hello, we are here to go over the cover together.');
     const screened = h.modelRequests().at(-1)?.input.rules.text ?? '';
+    // Screening a meeting hears a seller or a would-be partner out, as a call does (PANT-3540).
     expect(screened.split('\n')[0]).toBe(
-      `Rules version: ${RULES_VERSION}${MEETING_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`,
+      `Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}${MEETING_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`,
     );
     expect(screened).toContain('Ask the screening questions listed in the operator settings one at a time');
   });
