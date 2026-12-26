@@ -22,17 +22,27 @@ export async function noticeSources(input: {
   /** The receptionist's level search for the operator alone; the agenda's words are what it looks for. */
   search?: LevelSearch;
 }): Promise<NoticeSources> {
-  const words = input.agenda.join(' ').trim();
-  const entries =
-    input.search === undefined || words === '' ? [] : await input.search(words, NO_CONTACT).catch(() => []);
   return {
     brief: input.brief,
     agenda: input.agenda,
-    knowledge: entries.slice(0, NOTICE_KNOWLEDGE_ENTRIES).map((entry) => ({
-      id: entry.id,
-      text: `${entry.title}: ${entry.body}`.slice(0, NOTICE_KNOWLEDGE_CHARS),
-    })),
+    knowledge: await insideKnowledge(input.search, input.agenda.join(' ')),
   };
+}
+
+/**
+ * The inside knowledge entries for `words` (the agenda's, or the operator's question on the call screen,
+ * s24-ask-cardea): at most 8, 600 characters each. A failed search finds nothing.
+ */
+export async function insideKnowledge(
+  search: LevelSearch | undefined,
+  words: string,
+): Promise<{ id: string; text: string }[]> {
+  const wanted = words.trim();
+  const entries = search === undefined || wanted === '' ? [] : await search(wanted, NO_CONTACT).catch(() => []);
+  return entries.slice(0, NOTICE_KNOWLEDGE_ENTRIES).map((entry) => ({
+    id: entry.id,
+    text: `${entry.title}: ${entry.body}`.slice(0, NOTICE_KNOWLEDGE_CHARS),
+  }));
 }
 
 /**
