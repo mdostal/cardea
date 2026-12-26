@@ -136,11 +136,13 @@ export function sellerTurn(
           if (first && config.standingOffer === undefined && action.success && action.data.type === 'take_message') {
             answer.action = null;
           }
-          // Turning them down is no reason to hang up before anybody knows how to reach them. Their answer keeps
-          // the conversation open; only a first reply that is nothing but a goodbye gets the fixed line.
-          if (live && action.success && action.data.type === 'end' && !waysToReach(request)) {
+          // Turning them down, or having their message, is no reason to hang up before anybody knows how to reach
+          // them. The model's answer stays; only a first reply that is nothing but a goodbye gets the fixed line.
+          const closes = action.success && (action.data.type === 'end' || action.data.type === 'take_message');
+          if (live && closes && !waysToReach(request) && !(answer.say as string).includes('?')) {
             const answered = beforeParting(answer.say as string);
-            answer.say = answered === '' ? PITCH_DECLINE_LINE : `${answered} ${PITCH_KEEP_OPEN_LINE}`;
+            const ask = action.data.type === 'end' || first ? PITCH_KEEP_OPEN_LINE : PITCH_LAST_ASK_LINE;
+            answer.say = answered === '' && first ? PITCH_DECLINE_LINE : `${answered} ${ask}`.trim();
             answer.action = null;
           }
           if (countedAt !== request.history.length) {

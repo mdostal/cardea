@@ -20,10 +20,10 @@ const model: LlmAdapter = {
   },
 };
 /** A model that turns an offer down and hangs up in the same breath. */
-const hangsUp = (say: string): LlmAdapter => ({
+const hangsUp = (say: string, action: object = { type: 'end', reason: 'no_fit' }): LlmAdapter => ({
   id: 'llm.test',
   async generate<T>() {
-    const value = { say, action: { type: 'end', reason: 'no_fit' }, pitch: true } as T;
+    const value = { say, action, pitch: true } as T;
     return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop' as const, model: 'test' };
   },
 });
@@ -71,6 +71,15 @@ describe('PANT-3537 the last ask', () => {
     expect((await known.generate(request(`${offer} I am dana@fernway.example.`))).value).toMatchObject({
       say: says,
       action: { type: 'end' },
+    });
+  });
+
+  it('does not take the message and leave without a way to reach them', async () => {
+    const takes = hangsUp('Thank you, I have noted that. Goodbye.', { type: 'take_message', message: {} });
+    const seller = sellerTurn(takes, { signs: [], keepLimit: 6 } as never, newSellerTurnState(1), true);
+    expect((await seller.generate(request('Go ahead and ask.'))).value).toMatchObject({
+      say: `Thank you, I have noted that. ${PITCH_LAST_ASK_LINE}`,
+      action: null,
     });
   });
 });
