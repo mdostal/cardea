@@ -86,6 +86,26 @@ describe('a browser signed in with a pairing code', () => {
     expect((await browser.call('ui.sessions.list')).body.data.sessions[0].id).toBe(browser.id);
   });
 
+  it('only counts knowledge for the paired receptionist without disclosing entries (PANT-3518)', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p, '--receptionist', SLUG);
+    const input = { slug: SLUG };
+    expect((await browser.call('knowledge.list', input)).body.data).toEqual({ count: 0 });
+    const added = await p.confirmed('knowledge.add', {
+      ...input,
+      kind: 'info',
+      title: 'Workshop hours',
+      body: 'We open at nine.',
+    });
+    expect(added.status).toBe(200);
+    const listed = await browser.call('knowledge.list', input);
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({ data: { count: 1 }, untrusted: {} });
+    expect((await browser.call('knowledge.list', { ...input, public: false })).status).toBe(400);
+    expect((await browser.call('knowledge.list', { slug: OTHER_SLUG })).status).toBe(403);
+    expect((await p.api('knowledge.list', input)).body.data.entries).toHaveLength(1);
+  });
+
   it('follows the event stream of a live call and steers the call', async () => {
     const p = await service();
     const { call, relay, id, input } = await liveCall(p);
@@ -276,7 +296,6 @@ describe('a browser signed in with a pairing code', () => {
       'knowledge.draft',
       'knowledge.drafts',
       'knowledge.import',
-      'knowledge.list',
       'knowledge.public',
       'knowledge.remove',
       'knowledge.search',

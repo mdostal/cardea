@@ -11,7 +11,8 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { TalkWith } from '../screens/Talk';
-import { InterviewReview } from './InterviewReview';
+import { NamedCallCard } from '../talk/CallCard';
+import { type CreatedRole, InterviewReview } from './InterviewReview';
 import { itemLabel } from './interview-items';
 import { ModelKeyForm } from './ModelKeyForm';
 import { MODEL_TITLE } from './ModelKeyStep';
@@ -104,7 +105,7 @@ export function TalkSetup() {
   const [talk, setTalk] = useState<Talk | null>(null);
   const [round, setRound] = useState(0);
   const [reading, setReading] = useState(false);
-  const [made, setMade] = useState<string[] | null>(null);
+  const [made, setMade] = useState<CreatedRole[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const start = useCallback(
@@ -158,9 +159,9 @@ export function TalkSetup() {
             key={talk.interview}
             slug={talk.slug}
             name={talk.interview}
-            onCreated={(slugs) => {
-              setMade(slugs);
-              if (slugs[0] !== undefined) select(slugs[0]);
+            onCreated={(roles) => {
+              setMade(roles);
+              if (roles[0]) select(roles[0].slug);
             }}
           />
           {made === null ? (
@@ -176,13 +177,18 @@ export function TalkSetup() {
             </div>
           ) : (
             <>
+              {/* Each assistant made is somebody to call right here (PANT-3518). */}
+              <section className="call-cards" aria-label="Call your assistants">
+                {made.map((one) => (
+                  <NamedCallCard key={one.slug} slug={one.slug} does={one.label} />
+                ))}
+              </section>
               <p className="created-next">
-                <Link href="/talk" className="btn btn-primary">
-                  Try it: play the caller
-                </Link>{' '}
                 <Link href="/home">Connect your calendar and a phone number</Link>
               </p>
-              {made[0] ? <HelperChoice created={made[0]} slugs={made} interview={talk.interview} /> : null}
+              {made[0] ? (
+                <HelperChoice created={made[0].slug} slugs={made.map((one) => one.slug)} interview={talk.interview} />
+              ) : null}
             </>
           )}
         </>

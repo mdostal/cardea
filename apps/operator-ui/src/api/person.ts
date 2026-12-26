@@ -78,6 +78,33 @@ export interface WaitingChange {
   keys?: KeyField[];
   /** Connecting Gmail (PANT-3413): where Google sends the person back after its consent page. */
   google_consent?: GoogleConsent;
+  /** Which helper asked; null when it is not known (PANT-3542). */
+  asked_by?: string | null;
+  /** What it would change was changed since it was asked (PANT-3542): both values, seen before Approve. */
+  changed?: TargetChanged;
+}
+
+/** A value changed since the request was made: what it was then and is now; null when it was not set. */
+export interface TargetChanged {
+  name: string;
+  before: string | null;
+  now: string | null;
+  /** Both values in plain words. */
+  text: string;
+}
+
+/** How each approval of one Approve-all went; each was applied and recorded on its own (PANT-3542). */
+export interface ApprovedAll {
+  approved: number;
+  results: { id: string; ok: boolean; message?: string }[];
+}
+
+/** The new request made by Ask again; it still needs approving. */
+export interface AskedAgain {
+  asked_again: true;
+  id: string;
+  summary: string;
+  expires_at: string;
 }
 
 /** Google's consent for a Gmail or Google Calendar connection, approved in this browser (PANT-3413, PANT-3414). */
@@ -122,6 +149,9 @@ export interface FlayrLinkStarted {
 
 export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'failed';
 
+/** A pasted Flayr key (PANT-3536): kept, with how many characters it read; or not kept, as it can do more than read. */
+export type FlayrKeyGiven = { stored: true; characters: number } | { stored: false; wide: true; scopes: string[] };
+
 export interface FollowUpOffer {
   host?: string;
   available: boolean;
@@ -137,14 +167,27 @@ export interface PersonClient {
    * Applies it; what the operation answered. Connecting Gmail answers Google's consent page instead, and the change
    * is applied once Google sends the person back; `registered` says the person listed a non-127.0.0.1 return address.
    */
-  approve(id: string, keys?: Record<string, string>, options?: { registered?: boolean }): Promise<Approved>;
+  approve(
+    id: string,
+    keys?: Record<string, string>,
+    options?: { registered?: boolean; changedSeen?: boolean },
+  ): Promise<Approved>;
   refuse(id: string): Promise<void>;
+  /** Approves several waiting changes one helper asked for; each is applied and recorded on its own. */
+  approveAll(ids: readonly string[]): Promise<ApprovedAll>;
+  /** Asks again for a change whose request ran out: a new request that still needs approving. */
+  askAgain(id: string): Promise<AskedAgain>;
   providers(): Promise<ModelProvider[]>;
   /** Stores the model and its key, then asks the model one short thing; why it did not answer, if it did not. */
   giveModel(given: ModelGiven): Promise<{ answers: boolean; problem?: string }>;
   /** Asks Flayr for a link code; Cardea polls Flayr and stores the key itself. */
   startFlayrLink(): Promise<FlayrLinkStarted>;
   flayrLinkState(id: string): Promise<FlayrLinkState>;
+  /**
+   * Tries a pasted Flayr read key with one read and keeps it as the install's Flayr key; a refused key is not kept.
+   * A key Flayr says can do more than read is kept only with `wide`.
+   */
+  giveFlayrKey(key: string, wide?: boolean): Promise<FlayrKeyGiven>;
   phoneLine(receptionist: string): Promise<PhoneLine>;
   /** Checks the company's keys and connects it. Buys nothing. */
   connectPhone(receptionist: string, company: string, keys: Record<string, string>): Promise<PhoneLine>;
@@ -217,14 +260,23 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
         decision: 'approve',
         ...(keys === undefined || Object.keys(keys).length === 0 ? {} : { keys }),
         ...(options?.registered === true ? { registered: true } : {}),
+        ...(options?.changedSeen === true ? { changed_seen: true } : {}),
       }),
     refuse: async (id) => {
       await post(APPROVAL_ROUTE, { id, decision: 'refuse' });
     },
+    approveAll: (ids) => post<ApprovedAll>(APPROVAL_ROUTE, { ids, decision: 'approve_all' }),
+    askAgain: (id) => post<AskedAgain>(APPROVAL_ROUTE, { id, decision: 'ask_again' }),
     providers: async () => (await post<{ providers: ModelProvider[] }>(MODEL_ROUTE, {})).providers,
     giveModel: (given) => post(MODEL_ROUTE, given),
     startFlayrLink: () => post<FlayrLinkStarted>(FLAYR_ROUTE, {}),
     flayrLinkState: async (id) => (await post<{ state: FlayrLinkState }>(FLAYR_ROUTE, { id })).state,
+    giveFlayrKey: (key, wide) =>
+      post<FlayrKeyGiven>(KEY_ROUTE, {
+        adapter: 'character.flayr',
+        keys: { API_KEY: key },
+        ...(wide === true ? { wide: true } : {}),
+      }),
     removeSetupHelper: (created, interview) =>
       post<{ removed: true }>('/api/v1/ui/remove-setup-helper', { created, interview, confirm: 'remove' }),
     setupFollowUp: (slug, choice) => post<FollowUpOffer>('/api/v1/ui/setup-follow-up', { slug, choice }),

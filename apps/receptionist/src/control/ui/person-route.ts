@@ -5,6 +5,10 @@
 // - only a browser session (`ui` token, made with a one-time code from the terminal) gets past the door, from a
 //   page of this listener; an API token, the operator token and MCP are refused;
 // - an approval is applied through the same port as `cardea approve`, with the session as the approver;
+// - several approvals one helper asked for may be approved together, each applied and recorded on its own, and a
+//   request that ran out may be asked again, which only makes a new pending approval (PANT-3542);
+// - a change whose target was changed since it was asked shows both values and is applied only once the person
+//   has seen them (PANT-3542);
 // - what `terminalOnly` names still waits for the terminal, whoever asks;
 // - a key arrives in the request body, goes to the secret store, and is in no answer, log line or audit row;
 // - Gmail's grant (PANT-3413) is Google's consent in this same browser: the person is sent to Google, Google sends
@@ -39,10 +43,11 @@ import {
   GMAIL_SCOPES,
   GmailSettings,
 } from '../../adapters/channel/gmail/settings.js';
-import { FLAYR } from '../../adapters/character/flayr.js';
+import { FLAYR, FLAYR_KEY } from '../../adapters/character/flayr.js';
 import { SPEECH_SERVER_KEY_SECRET, speechKeyOf } from '../../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../../adapters/voice-runtime/livekit/runtime.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
+import { connectFlayrKey, FlayrKeyError } from '../../character/flayr-key.js';
 import {
   type FlayrLinkClock,
   type FlayrLinkEnd,
@@ -70,6 +75,7 @@ import { type KeyField, keyFieldsOf } from '../../wizard/secret-fields.js';
 import { CALENDAR_CAPABILITY } from '../../wizard/steps/core.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from '../../wizard/steps/reach.js';
 import { apiError } from '../api/errors.js';
+import { describeTargetChange, targetChangedSince } from '../approvals/gate.js';
 import type { PendingApproval } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
 import { isSameOrigin, type OriginPolicy, validatedHost } from '../guards.js';
@@ -88,12 +94,15 @@ export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
 /** Links the install's Flayr account with a device code (s20-flayr-link, D112). */
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
-/** The keys of one adapter one receptionist uses: its carrier, calendar, joiner or a channel (PANT-3412). */
+/**
+ * The keys of one adapter one receptionist uses: its carrier, calendar, joiner or a channel (PANT-3412); and the
+ * install's one Flayr read key, pasted when Flayr cannot start a link (PANT-3536).
+ */
 export const KEY_ROUTE = '/api/v1/ui/key';
 
 /**
  * Capabilities whose keys this route never takes: the model has its own route, a rented host and remote backup
- * keep their terminal rules (money, D110), and the Flayr account is linked, not typed.
+ * keep their terminal rules (money, D110), and the Flayr key is the install's, not a receptionist's (its own body).
  */
 const NOT_HERE = new Set(['llm', 'host', 'storage']);
 
@@ -224,17 +233,30 @@ const CONSENT_WORDS: Record<
 /** The keys an approval may carry, typed by the person who approves it; each name as the operation expects it. */
 const approvalKeysField = z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/), keyValue);
 
+const approvalId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/** The most approvals one Approve button applies together (PANT-3542). */
+export const APPROVE_ALL_MAX = 50;
+
 const approvalBody = z.union([
   z.strictObject({
-    id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
-    decision: z.enum(['show', 'refuse']),
+    id: approvalId,
+    // `ask_again`: a request that ran out becomes a new pending approval with the same change (PANT-3542).
+    decision: z.enum(['show', 'refuse', 'ask_again']),
   }),
   z.strictObject({
-    id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    id: approvalId,
     decision: z.literal('approve'),
     keys: approvalKeysField.optional(),
     /** Gmail from an address that is not 127.0.0.1: the person says they registered the return address. */
     registered: z.literal(true).optional(),
+    /** The person saw both values of a target changed since the request was made (PANT-3542). */
+    changed_seen: z.literal(true).optional(),
+  }),
+  z.strictObject({
+    // Several pending approvals the same helper asked for, approved with one button; each is applied on its own.
+    ids: z.array(approvalId).min(1).max(APPROVE_ALL_MAX),
+    decision: z.literal('approve_all'),
   }),
 ]);
 
@@ -255,6 +277,16 @@ const keyBody = z.strictObject({
     .regex(/^[a-z][a-z0-9_-]*\.[a-z0-9][a-z0-9.-]*$/)
     .max(100),
   keys: z.record(z.string().regex(/^[A-Za-z0-9_]{1,64}$/), keyValue).optional(),
+});
+
+/**
+ * The install's Flayr read key (PANT-3536): no receptionist, since one key serves the install. `wide` keeps a key
+ * Flayr says can do more than read, once the person chose to go on.
+ */
+const flayrKeyBody = z.strictObject({
+  adapter: z.literal(FLAYR),
+  keys: z.strictObject({ [FLAYR_KEY]: keyValue }),
+  wide: z.literal(true).optional(),
 });
 
 /** `{}` starts a link, `{ id }` reads how the started one stands. */
@@ -436,7 +468,9 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (caller === undefined) return reply;
     const body = approvalBody.safeParse(request.body);
     if (!body.success) return apiError(reply, 'invalid_input');
+    if (body.data.decision === 'approve_all') return approveAll(reply, caller, body.data.ids);
     const { id, decision } = body.data;
+    if (decision === 'ask_again') return askAgain(reply, caller, id);
     const pending = (await port.list()).find((one) => one.id === id);
     if (pending === undefined)
       return apiError(reply, 'invalid_input', 'It was already decided, or it ran out of time.');
@@ -445,6 +479,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
     if (op !== undefined && !mayDecide(caller, pending, op, input, slugs)) return apiError(reply, 'forbidden');
     if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
+    const changed = await targetChangedSince(op, pending, { home, services });
     if (decision === 'show') {
       const only = terminalOnly(op, input, services);
       const calendar = only ? undefined : await calendarConsent(op, input);
@@ -462,6 +497,18 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         // Boxes only, never a value: a key typed here goes with Approve and is not kept with the request.
         keys: only ? [] : await approvalKeys(op, input),
         ...(consent === undefined ? {} : { google_consent: consent }),
+        asked_by: pending.requester ?? null,
+        // Both values, shown before Approve; Approve then says they were seen (PANT-3542).
+        ...(changed === undefined
+          ? {}
+          : {
+              changed: {
+                name: changed.name,
+                before: changed.before,
+                now: changed.now,
+                text: describeTargetChange(changed),
+              },
+            }),
       };
     }
     if (deciding.has(id)) return apiError(reply, 'invalid_input', 'This is being applied now.');
@@ -472,6 +519,13 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         return refused.ok ? { refused: true } : apiError(reply, 'invalid_input', refused.message);
       }
       if (terminalOnly(op, input, services)) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
+      if (changed !== undefined && !(body.data.decision === 'approve' && body.data.changed_seen === true)) {
+        return apiError(
+          reply,
+          'invalid_input',
+          `${describeTargetChange(changed)} Look at both values, then approve again; nothing changed.`,
+        );
+      }
       const typed = Object.entries(body.data.decision === 'approve' ? (body.data.keys ?? {}) : {});
       const asked = await approvalKeys(op, input);
       const unknown = typed.find(([name]) => !asked.some((field) => field.name === name));
@@ -515,6 +569,108 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       deciding.delete(id);
     }
   });
+
+  /**
+   * Asks again for a change whose request ran out (PANT-3542): checked against today's settings, it becomes a
+   * new pending approval that still needs approving. The old one is never applied.
+   */
+  async function askAgain(reply: FastifyReply, caller: { id: string; receptionists: readonly string[] }, id: string) {
+    const ranOut = (await port.ranOut()).find((one) => one.id === id);
+    if (ranOut === undefined)
+      return apiError(reply, 'invalid_input', 'It is not in Ran out: it was asked again already, or it is gone.');
+    const op = ops.get(ranOut.operation);
+    if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
+    const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
+    if (!mayDecide(caller, ranOut, op, JSON.parse(ranOut.inputJson), slugs)) return apiError(reply, 'forbidden');
+    if (deciding.has(id)) return apiError(reply, 'invalid_input', 'This is being asked again now.');
+    deciding.add(id);
+    try {
+      const asked = await port.askAgain(id, caller.id);
+      if (!asked.ok) return apiError(reply, 'invalid_input', asked.message);
+      return {
+        asked_again: true,
+        id: asked.approval.id,
+        summary: asked.approval.summary,
+        expires_at: new Date(asked.approval.expiresAt).toISOString(),
+      };
+    } finally {
+      deciding.delete(id);
+    }
+  }
+
+  /**
+   * Approves several pending approvals the same helper asked for with one button (PANT-3542). Each one must be
+   * one the page could approve on its own with nothing more to type, see or consent to; otherwise nothing is
+   * applied. Each is then applied and recorded on its own, and the answer says how each went.
+   */
+  async function approveAll(
+    reply: FastifyReply,
+    caller: { id: string; receptionists: readonly string[] },
+    ids: readonly string[],
+  ) {
+    if (new Set(ids).size !== ids.length) return apiError(reply, 'invalid_input', 'An approval is ticked twice.');
+    const open = await port.list();
+    const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
+    const chosen: { pending: PendingApproval; op: AnyOperation }[] = [];
+    for (const id of ids) {
+      const pending = open.find((one) => one.id === id);
+      if (pending === undefined)
+        return apiError(reply, 'invalid_input', `${id} was already decided, or it ran out of time; nothing changed.`);
+      const op = ops.get(pending.operation);
+      const input: unknown = JSON.parse(pending.inputJson);
+      if (op === undefined || terminalOnly(op, input, services))
+        return apiError(reply, 'forbidden', `${id}: ${ONLY_AT_THE_TERMINAL} Nothing changed.`);
+      if (!mayDecide(caller, pending, op, input, slugs)) return apiError(reply, 'forbidden');
+      if (
+        (await approvalKeys(op, input)).length > 0 ||
+        isGmailConnect(op, input) ||
+        (await calendarConsent(op, input)) !== undefined
+      ) {
+        return apiError(
+          reply,
+          'invalid_input',
+          `${id} needs more than a tick; approve it on its own. Nothing changed.`,
+        );
+      }
+      const changed = await targetChangedSince(op, pending, { home, services });
+      if (changed !== undefined) {
+        return apiError(
+          reply,
+          'invalid_input',
+          `${id}: ${describeTargetChange(changed)} Approve it on its own. Nothing changed.`,
+        );
+      }
+      chosen.push({ pending, op });
+    }
+    const helpers = new Set(chosen.map(({ pending }) => pending.requester ?? null));
+    if (helpers.size !== 1 || helpers.has(null)) {
+      return apiError(
+        reply,
+        'invalid_input',
+        'Only requests the same helper asked for are approved together; nothing changed.',
+      );
+    }
+    const busy = ids.find((id) => deciding.has(id));
+    if (busy !== undefined) return apiError(reply, 'invalid_input', `${busy} is being applied now; nothing changed.`);
+    for (const id of ids) deciding.add(id);
+    const results: { id: string; ok: boolean; message?: string }[] = [];
+    try {
+      for (const { pending } of chosen) {
+        try {
+          const result = await port.approve(pending.id, caller.id);
+          results.push(
+            result.ok ? { id: pending.id, ok: true } : { id: pending.id, ok: false, message: result.message },
+          );
+        } catch (error) {
+          if (!(error instanceof OperationError)) throw error;
+          results.push({ id: pending.id, ok: false, message: error.message });
+        }
+      }
+    } finally {
+      for (const id of ids) deciding.delete(id);
+    }
+    return { approved: results.filter((one) => one.ok).length, results };
+  }
 
   /** True when the receptionist already has this Gmail connection: approving it then asks Google nothing. */
   async function connected(input: { slug: string; adapter: string; account?: string }): Promise<boolean> {
@@ -799,6 +955,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   app.post(KEY_ROUTE, { bodyLimit: 16 * 1024 }, async (request, reply) => {
     const caller = person(request, reply);
     if (caller === undefined) return reply;
+    const flayrKey = flayrKeyBody.safeParse(request.body);
+    if (flayrKey.success) return giveFlayrKey(caller, flayrKey.data, reply);
     const registry: Registry | undefined = services.wizard?.registry;
     if (registry === undefined) return apiError(reply, 'unsupported_surface');
     const body = keyBody.safeParse(request.body);
@@ -844,6 +1002,31 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     }
     return note === undefined ? { stored: true, checked } : { stored: true, checked, note };
   });
+
+  // A pasted Flayr key is tried with one read and stored as the install's one Flayr key; a refused key stores
+  // nothing. No answer holds it.
+  async function giveFlayrKey(
+    caller: { receptionists: readonly string[] },
+    body: z.infer<typeof flayrKeyBody>,
+    reply: FastifyReply,
+  ) {
+    // One account for the whole install: only for somebody who reaches all of it.
+    const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
+    if (!reachesAll(caller.receptionists, slugs)) return apiError(reply, 'forbidden');
+    try {
+      const result = await connectFlayrKey(home, body.keys[FLAYR_KEY], { wide: body.wide === true });
+      if (result.stored) {
+        // A link in progress would store its own key over this one.
+        flayrLink?.stop.abort();
+        flayrLink = undefined;
+      }
+      return result;
+    } catch (error) {
+      if (error instanceof FlayrKeyError) return apiError(reply, 'invalid_input', error.message);
+      // The store's own message is not passed on: it is about the value.
+      return apiError(reply, 'invalid_input', 'That key cannot be kept: it holds a character a key never has.');
+    }
+  }
 
   // The key goes from Flayr to the install's secret store inside the poll; no answer here holds it.
   app.post(FLAYR_ROUTE, { bodyLimit: 1024 }, async (request, reply) => {

@@ -23,6 +23,8 @@ curl -s -X POST -H @"$CARDEA_HOME/read.hdr" -H 'content-type: application/json' 
 curl -s -X POST -H @"$CARDEA_HOME/auth.hdr" -H 'content-type: application/json' -d '{"slug":"studio","key":"level","value":"responding"}' http://127.0.0.1:8752/api/v1/operations/settings.set   # 202 pending_approval with an id; nothing changed
 cardea approvals list                                     # the pending change, with the full description
 cardea approve <id>                                       # needs a terminal; this is the only way it takes effect
+cardea approvals ran-out                                  # requests not decided in time, kept 30 days
+cardea ask-again <id>                                     # a person asks again; the new request still needs approving
 curl -s -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/openapi.json
 curl -s -H 'Host: evil.example' -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/status     # 403
 cardea mcp                                                # stdio server; point an MCP client at this command
@@ -87,7 +89,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 
 | Screen | Operations |
 | --- | --- |
-| Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
+| Shell, approvals, devices | `receptionist.list`, `approvals.list`, `approvals.ran_out`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
 | Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`; `character.place` and `character.flayr.unlink` as requests only |
@@ -164,7 +166,7 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 | --- | --- | --- | --- |
 | `knowledge.add` | `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id] [--tags] [--public]` | `write`; approval-required with `--public` | The entry written, stamped provenance `operator`. Refused when the id is taken |
 | `knowledge.update` | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | `write`; approval-required with `--public` (which needs `--kind`, `--title` and `--body`), confirmed with `--private` | The entry as changed |
-| `knowledge.list` | `cardea knowledge list <slug> [--kind] [--tag] [--public]` | `read_sensitive` | The entries, with id, kind, tags, `public`, provenance, import file and dates |
+| `knowledge.list` | `cardea knowledge list <slug> [--kind] [--tag] [--public]` | `read_sensitive` | The entries, with id, kind, tags, `public`, provenance, import file and dates. A paired browser may supply only the receptionist slug and receives only the entry count in `data.count`. |
 | `knowledge.show` | `cardea knowledge show <slug> <id>` | `read_sensitive` | One entry |
 | `knowledge.search` | `cardea knowledge search <slug> <words> [--limit n]` | `read_sensitive` | Entries whose title or text holds the words, matched as plain words (default 10, at most 20) |
 | `knowledge.remove` | `cardea knowledge remove <slug> <id>` | `write`, with a confirmation | `removed`; a public entry stops being heard |
@@ -478,6 +480,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
 - List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY, displays a fresh short code with the pending request, and requires the operator to type that code back before the change takes effect — D93). Wrong or missing input and non-terminal use leave the change unapplied. A script controlling the terminal (such as through a pseudo-terminal) can read and return the code too, so this check cannot prove a human is present. `cardea refuse <id>` refuses one at the terminal: nothing it asked for happens.
+- A pending approval waits a day by default (`approvals.wait_minutes`, 15 minutes to 7 days; PANT-3542). One that ran out is listed for 30 days by `cardea approvals ran-out` (the operation `approvals.ran_out`, `read`, only reads). `cardea ask-again <id>` at an interactive terminal, or Ask again in a signed-in browser, makes a new pending approval with the same change after checking it again against today's settings; it is never an operation, so an API token or MCP cannot ask again. When what a request would change was changed since it was asked, `cardea approve` shows both values before its code.
 - A pending approval may hold protected values given with the request (today only a new receptionist's calendar link from the browser setup). They are kept apart from the approval's input and summary, handed to the operation when it is approved, and deleted when it is approved, refused or expires; no answer, log or event shows them.
 - Approval storage and decision handling sit behind `ApprovalsPort` (`apps/receptionist/src/control/approvals/port.ts`): standalone mode uses the terminal implementation, and Pantheon mode can plug in Consus later.
 
@@ -495,6 +498,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
 | `approve` | A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route, D110); a client with an API token never does. | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
 | `refuse` | Turning a pending approval down is the same human decision, made at the same interactive TTY (D41). | An LLM or MCP client must never decide its own pending safety-critical change (D41). |
+| `ask-again` | Asking again for a change whose request ran out is a person's decision, made at an interactive TTY or in a signed-in browser session (PANT-3542). | A helper must never lengthen or renew its own request's life (D41). |
 | `talk --vouched` (a flag of `cardea talk`, not an operation) | Vouching for a typed caller opens that caller's memory card; only the operator at the terminal may, as for an approval (D41). No operation input takes a vouched identity, so `talk.start` refuses one. | A model client must never claim a verified identity for a caller: caller text could mislead it into reading or writing someone's memory (D38). |
 | `receptionist.release` (no CLI command, no MCP tool) | Not excluded there. It is the step `cardea receptionist remove` asks of the running service, which holds the live calls; it does nothing for a receptionist that is not already being removed. | It ends live calls; only an approved removal calls it, never an AI client. |
 | `calls.live.say`, `calls.live.take`, `calls.live.forward` (MCP only) | Not excluded there. | A live call is steered by a person; an AI client can be misled by caller text. |

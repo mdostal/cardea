@@ -248,6 +248,21 @@ export function Plan({ chat, save }: { chat: ChatView; save: Save }) {
       <Button variant="secondary" onClick={() => save({ what: 'role' })}>
         Add something to do
       </Button>
+      {chat.later.length === 0 ? null : (
+        <>
+          <h3>For later</h3>
+          <p className="small muted">
+            You asked for these, but this install does not do them yet. Create leaves them out.
+          </p>
+          <ul aria-label="For later">
+            {chat.later.map((text) => (
+              <li key={text} className="small">
+                {text}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

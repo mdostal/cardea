@@ -51,6 +51,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'character.refresh': 'request',
   'receptionist.list': 'run',
   'approvals.list': 'run',
+  // PANT-3542: what ran out, on the Approvals page; asking again is the person route, never an operation.
+  'approvals.ran_out': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
   // create; what needs a person at the terminal is only asked for.
   'setup.chat.start': 'run',
@@ -232,6 +234,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'settings.wizard': 'request',
   'wizard.next': 'run',
   'receptionist.add': 'run',
+  // Setup and Talk call cards receive only the count for a permitted receptionist (PANT-3518).
+  'knowledge.list': 'run',
   // The talk page.
   'talk.start': 'run',
   'talk.say': 'run',
@@ -293,8 +297,10 @@ export function browserAsksOnly(op: AnyOperation): boolean {
  * character into the library; giving it to an assistant is `assistants.set`, which asks.
  */
 export function browserRefusal(op: AnyOperation, input: unknown): string | undefined {
-  if (op.name !== 'character.import') return undefined;
   const fields = input !== null && typeof input === 'object' ? Object.keys(input) : [];
+  if (op.name === 'knowledge.list' && fields.some((key) => key !== 'slug'))
+    return 'The browser can only count all entries for a receptionist.';
+  if (op.name !== 'character.import') return undefined;
   if (fields.includes('flayr') && fields.every((field) => field === 'flayr')) return undefined;
   return 'From the browser, a character is imported from Flayr into the library only.';
 }

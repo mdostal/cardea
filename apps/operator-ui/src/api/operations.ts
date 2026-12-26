@@ -130,6 +130,20 @@ export interface PendingApprovalEntry {
   expires_at: string | number;
   operation?: string;
   receptionist_slug?: string | null;
+  /** Which helper asked (`token:<id>`, `mcp:<id>`, `ui`); null when it is not known (PANT-3542). */
+  asked_by?: string | null;
+}
+
+/** One entry of `approvals.ran_out` (PANT-3542): a request that ran out, kept 30 days to ask again. */
+export interface RanOutApprovalEntry {
+  id: string;
+  operation: string;
+  summary: string;
+  surface: string;
+  asked_by: string | null;
+  /** ISO 8601 times. */
+  ran_out_at: string;
+  kept_until: string;
 }
 
 /** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
@@ -1145,6 +1159,8 @@ export interface SetupChat {
       job: SetupValue;
       assistants: string[];
     }[];
+    /** What was asked for that the install does not do yet; each is marked text at `draft.later[i]` (PANT-3516). */
+    later?: string[];
   };
   missing: string[];
   ready: boolean;
@@ -1414,6 +1430,7 @@ export interface Operations {
     output: { slug: string; status: 'stored' | 'removed' };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'approvals.ran_out': { input: Record<string, never>; output: { approvals: RanOutApprovalEntry[] } };
   'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
@@ -1856,6 +1873,7 @@ export interface Operations {
     output: {
       public_base_url: string | null;
       knowledge_levels?: { id: string; name: string; kind: string; per_contact: boolean }[];
+      approvals_wait_minutes?: number;
     };
   };
   'settings.install.set': {
@@ -1875,6 +1893,9 @@ export interface Operations {
     input: { slug: string };
     output: { configured: boolean; heard_by?: 'openai' | 'own_server' | 'google'; missing?: VoiceMissing };
   };
+  // Whether an assistant knows anything before its first call (PANT-3518). The call card only counts the entries;
+  // what they say is the operator's own text in `untrusted` and is not drawn there.
+  'knowledge.list': { input: { slug: string }; output: { count: number } };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };
