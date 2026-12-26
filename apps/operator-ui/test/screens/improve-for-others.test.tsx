@@ -1,7 +1,8 @@
 // S23.37 (s23-setting-and-approval, PANT-3499, D110): Settings, Improve for others. The help is shown before switching
 // on; switching on waits for Approve here; each waiting share is shown in a monospaced block under the line of section
 // 4.2 with its own Approve (which sends that share's id and hash) and Drop; there is no approve-all. Invented slugs,
-// ids and lessons only.
+// ids and lessons only. S23.44 (s23-export, PANT-3500): the repository address waits for Approve here, and each approved
+// share has its own Export, which shows the issue link (a new tab, no opener) and a download of the exact bytes.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -33,12 +34,36 @@ const share = (id: string, hash: string, text: string): ShareRow => ({
   file: fileOf(id, text),
 });
 
-function stand(opts: { on?: boolean; shares?: ShareRow[]; list?: () => Reply } = {}) {
+const REPO = 'example-org/lessons';
+const linkOf = (file: string) =>
+  `https://github.com/${REPO}/issues/new?template=lesson.yml&labels=lesson&title=Lesson&lesson=${encodeURIComponent(file)}`;
+
+function stand(opts: { on?: boolean; shares?: ShareRow[]; repository?: string | null; list?: () => Reply } = {}) {
   let on = opts.on ?? false;
   let shares = opts.shares ?? [];
+  let repository = opts.repository ?? null;
   const asked: Record<string, string> = {};
   const { client, seen } = clientOver({
-    'share.list': opts.list ?? (() => ok({ on, notice: NOTICE, help: HELP, shares, next: '' })),
+    'share.list': opts.list ?? (() => ok({ on, repository, notice: NOTICE, help: HELP, shares, next: '' })),
+    'share.repository': (body) => {
+      if (body.clear === true) {
+        repository = null;
+        return ok({ repository, changed: true, next: '' });
+      }
+      asked['approval-repository'] = body.repository as string;
+      return pending('approval-repository');
+    },
+    'share.export': (body) => {
+      const found = shares.find((s) => s.id === body.id) as ShareRow;
+      return ok({
+        id: found.id,
+        path: `/home/exports/lesson-${found.id}.yaml`,
+        file: found.file,
+        hash: found.hash,
+        links: repository === null ? [] : [linkOf(found.file as string)],
+        next: repository === null ? 'Set the repository address first: cardea share repository <owner/name>.' : '',
+      });
+    },
     'share.set': (body) => {
       if (body.on === true) return pending('approval-share-on');
       if (body.confirm !== OFF) return needsConfirm(OFF);
@@ -64,14 +89,15 @@ function stand(opts: { on?: boolean; shares?: ShareRow[]; list?: () => Reply } =
       look: async (id) => ({ summary: `Change ${id}.`, details: [], terminal_only: false }),
       approve: async (id) => {
         if (id === 'approval-share-on') on = true;
+        if (id === 'approval-repository') repository = asked[id] ?? null;
         const sid = asked[id];
-        if (sid !== undefined) shares = shares.map((s) => (s.id === sid ? { ...s, state: 'approved' } : s));
+        if (sid !== undefined && id !== 'approval-repository') shares = shares.map((s) => (s.id === sid ? { ...s, state: 'approved' } : s));
         return { data: {}, untrusted: {} };
       },
     },
   });
   const rendered = renderWithServices(<ImproveForOthers slug="studio" />, services);
-  return { seen, ...rendered, now: () => ({ on, shares }) };
+  return { seen, ...rendered, now: () => ({ on, shares, repository }) };
 }
 
 describe('S23.37 Settings, Improve for others', () => {
@@ -155,5 +181,71 @@ describe('S23.37 Settings, Improve for others', () => {
     });
     await waitFor(() => expect(container.querySelector('.improve-for-others')).toBeNull());
     expect(screen.queryByText('Could not read improve for others.')).toBeNull();
+  });
+});
+
+const approvedShare = (id: string, hash: string, text: string): ShareRow => ({
+  ...share(id, hash, text),
+  state: 'approved',
+  decided_at: '2026-12-25T11:00:00.000Z',
+});
+
+describe('S23.44 Settings, Improve for others: export', () => {
+  it('the repository address waits for Approve here, and clearing it takes effect at once', async () => {
+    const user = userEvent.setup();
+    const { seen, now } = stand({ on: true });
+    expect(await screen.findByText('No repository address yet: Export writes the file and makes no link.')).toBeTruthy();
+    await user.type(screen.getByLabelText('Repository address'), REPO);
+    await user.click(screen.getByRole('button', { name: 'Set address' }));
+    expect(seen.find((r) => r.name === 'share.repository')?.body).toEqual({ repository: REPO });
+    expect(await screen.findByText(/Nothing changed yet/)).toBeTruthy();
+    expect(now().repository).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Approve: repository address' }));
+    expect(await screen.findByText(REPO)).toBeTruthy();
+    expect(now().repository).toBe(REPO);
+
+    await user.click(screen.getByRole('button', { name: 'Clear address' }));
+    expect(seen.filter((r) => r.name === 'share.repository').map((r) => r.body)).toEqual([
+      { repository: REPO },
+      { clear: true },
+    ]);
+    expect(await screen.findByText('No repository address yet: Export writes the file and makes no link.')).toBeTruthy();
+    expect(now().repository).toBeNull();
+  });
+
+  it('each approved share has its own Export: the link opens in a new tab with no opener, and the download holds the exact bytes', async () => {
+    const user = userEvent.setup();
+    const one = approvedShare('00000000000000c1', 'a'.repeat(64), 'Keep it short, then wait quietly.');
+    const two = approvedShare('00000000000000c2', 'c'.repeat(64), 'Ask one clear question at a time.');
+    const { seen } = stand({ on: true, shares: [one, two], repository: REPO });
+
+    const exports = await screen.findAllByRole('button', { name: /^Export share/ });
+    expect(exports.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Export share 00000000000000c1',
+      'Export share 00000000000000c2',
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Export share 00000000000000c1' }));
+    expect(seen.filter((r) => r.name === 'share.export').map((r) => r.body)).toEqual([{ id: '00000000000000c1' }]);
+
+    const link = await screen.findByRole('link', { name: 'Open the issue form for share 00000000000000c1' });
+    expect(link.getAttribute('href')).toBe(linkOf(one.file as string));
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')?.split(' ')).toEqual(expect.arrayContaining(['noopener', 'noreferrer']));
+    const download = screen.getByRole('link', { name: 'Download lesson-00000000000000c1.yaml' });
+    expect(download.getAttribute('download')).toBe('lesson-00000000000000c1.yaml');
+    const href = download.getAttribute('href') as string;
+    expect(decodeURIComponent(href.slice(href.indexOf(',') + 1))).toBe(one.file);
+    // Only the share exported shows its link.
+    expect(screen.queryByRole('link', { name: 'Open the issue form for share 00000000000000c2' })).toBeNull();
+  });
+
+  it('with no repository address Export offers the download and says to set the address', async () => {
+    const user = userEvent.setup();
+    const one = approvedShare('00000000000000c3', 'a'.repeat(64), 'Keep it short, then wait quietly.');
+    stand({ on: true, shares: [one] });
+    await user.click(await screen.findByRole('button', { name: 'Export share 00000000000000c3' }));
+    expect(await screen.findByRole('link', { name: 'Download lesson-00000000000000c3.yaml' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Open the issue form/ })).toBeNull();
+    expect(screen.getByText(/Set the repository address first/)).toBeTruthy();
   });
 });
