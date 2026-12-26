@@ -106,9 +106,12 @@ it('applies the protected seller rules and declines a pitch without a standing o
 });
 
 it('hears a seller out by default (PANT-3540): the draft names no figure and agrees to nothing', async () => {
-  h.script([
-    { say: 'So you sell lead lists for 9000 a year. Which company are you with?', action: null, brings: 'sell' },
-  ]);
+  const seller = {
+    say: 'So you sell lead lists for 9000 a year. Which company are you with?',
+    action: null,
+    brings: 'sell',
+  };
+  h.script([seller]);
   const reply = await linkedin.paste(h.home, studio, { profile, name, text: 'Please buy our lead lists.' });
   expect(reply.draftText).toBe('Thank you, I have noted that.');
   expect(JSON.stringify(h.asked[0]?.input.rules)).toContain('would-be partner');
