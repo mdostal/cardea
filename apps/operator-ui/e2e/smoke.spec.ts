@@ -197,7 +197,35 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
 
     // Signed in, the switcher lists the receptionists with the session's token.
-    await page.getByRole('combobox').waitFor();
+    const summary = page.locator('.who > summary');
+    await summary.press('Enter');
+    const menu = page.getByRole('region', { name: 'Receptionists' });
+    await menu.waitFor();
+    if (
+      await menu.evaluate(
+        (el) =>
+          el.scrollWidth > el.clientWidth ||
+          el.getBoundingClientRect().right > innerWidth ||
+          el.getBoundingClientRect().left < 0,
+      )
+    )
+      problems.push('Receptionists menu overflows phone width');
+    await page.keyboard.press('Tab');
+    if (
+      !(await menu
+        .locator('.who-pick')
+        .first()
+        .evaluate((el) => el === document.activeElement))
+    )
+      problems.push('Tab did not focus the first receptionist');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await menu.getByRole('textbox').waitFor();
+    await page.keyboard.press('Escape');
+    await menu.getByRole('textbox').waitFor({ state: 'hidden' });
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    if (!(await summary.evaluate((el) => el === document.activeElement))) problems.push('Escape did not restore focus');
 
     await steerTheCall(page, server.live, problems);
 

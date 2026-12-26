@@ -32,7 +32,13 @@ function Row({ one, current, onPick }: { one: Receptionist; current: boolean; on
     );
   return (
     <li className="who-row">
-      <button type="button" className="who-pick" aria-current={current ? 'true' : undefined} onClick={onPick}>
+      <button
+        type="button"
+        className="who-pick"
+        data-receptionist={one.slug}
+        aria-current={current ? 'true' : undefined}
+        onClick={onPick}
+      >
         <span className="who-tick" aria-hidden="true">
           {current ? '✓' : ''}
         </span>
