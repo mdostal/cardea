@@ -332,6 +332,7 @@ async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
     sellers: {
       signs: settings.signs,
       keepLimit: settings.keep_limit,
+      handling: settings.handling,
       ...(settings.standing_offer ? { standingOffer: settings.standing_offer } : {}),
     },
   };

@@ -27,6 +27,9 @@ import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
   CHATTINESS,
   type Chattiness,
+  SELLER_HANDLING_DEFAULT,
+  SELLER_HANDLINGS,
+  type SellerHandling,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
@@ -61,6 +64,8 @@ export {
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
+  SELLER_HANDLINGS,
+  type SellerHandling,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
@@ -784,6 +789,9 @@ const sellers = z.strictObject({
       `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
     )
     .optional(),
+  handling: z
+    .enum(SELLER_HANDLINGS, { error: () => `sellers.handling must be one of ${SELLER_HANDLINGS.join(', ')}` })
+    .optional(),
 });
 
 const speech = z.strictObject({
@@ -1232,6 +1240,8 @@ export interface SellersSettings {
   signs: readonly string[];
   standing_offer?: string;
   keep_limit: number;
+  /** Hear them out and ask for one page by default (PANT-3540). */
+  handling: SellerHandling;
 }
 
 /** The seller-handling settings of a document, each stored value or its default. */
@@ -1242,6 +1252,7 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
     signs: stored.signs ?? SELLERS_DEFAULT_SIGNS,
     ...(offer ? { standing_offer: offer } : {}),
     keep_limit: stored.keep_limit ?? SELLERS_KEEP_LIMIT.default,
+    handling: stored.handling ?? SELLER_HANDLING_DEFAULT,
   };
 }
 

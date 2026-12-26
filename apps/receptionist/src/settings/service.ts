@@ -233,6 +233,8 @@ import {
   retentionOf,
   roomSoundOf,
   type ScriptedChoices,
+  SELLER_HANDLINGS,
+  type SellerHandling,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
@@ -1628,6 +1630,13 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => sellersOf(document).keep_limit,
     write: (document, value) => ({ ...document, sellers: { ...document.sellers, keep_limit: value } }),
   } satisfies Settable<number>,
+  // `send_through` lets a seller reach a forward target, so every value waits for a person (D41, PANT-3540).
+  'sellers.handling': {
+    allowed: SELLER_HANDLINGS.join(', '),
+    parse: oneOf(SELLER_HANDLINGS),
+    read: (document) => sellersOf(document).handling,
+    write: (document, value) => ({ ...document, sellers: { ...document.sellers, handling: value } }),
+  } satisfies Settable<SellerHandling>,
   // Not protected: it only moves when the model is asked, and every call it makes counts in the turn's budget.
   'speech.early_answer': {
     allowed: 'true or false',
@@ -1835,6 +1844,7 @@ function sellersRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'sellers.signs', value: s.signs.length === 0 ? 'none' : s.signs.join('; ') },
     { setting: 'sellers.standing_offer', value: s.standing_offer ?? 'none' },
     { setting: 'sellers.keep_limit', value: s.keep_limit },
+    { setting: 'sellers.handling', value: s.handling },
   ];
 }
 

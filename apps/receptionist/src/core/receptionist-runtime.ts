@@ -1265,6 +1265,7 @@ function storedSellers(document: ScreeningSettingsDocument): import('../contract
   return {
     signs: stored.signs,
     keepLimit: stored.keep_limit,
+    handling: stored.handling,
     ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
   };
 }

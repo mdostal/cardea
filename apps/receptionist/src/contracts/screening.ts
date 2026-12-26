@@ -115,6 +115,17 @@ export const SELLERS_SIGNS_MAX = 20;
 export const SELLERS_SIGN_MAX = 200;
 export const SELLERS_KEEP_LIMIT = { default: 6, min: 1, max: 20 } as const;
 
+/**
+ * What happens to a seller or a would-be partner (PANT-3540): `hear_out` lets them pitch once, takes their
+ * details and asks for a one-page summary to put on file; `decline` declines politely (or states the standing
+ * offer); `send_through` screens them like any other caller.
+ */
+export const SELLER_HANDLINGS = ['hear_out', 'decline', 'send_through'] as const;
+export type SellerHandling = (typeof SELLER_HANDLINGS)[number];
+export const SELLER_HANDLING_DEFAULT: SellerHandling = 'hear_out';
+/** Hearing someone out takes a few replies: name, company, email, the offer, its cost and how it works. */
+export const HEAR_OUT_KEEP_MIN = 10;
+
 /** Seller-handling configuration derived from operator settings (`sellers.*`, D62). */
 export interface SellersConfig {
   /** Editable list of pitch signs. */
@@ -123,6 +134,8 @@ export interface SellersConfig {
   standingOffer?: string;
   /** Maximum replies kept in a pitch conversation before closing politely (default 6). */
   keepLimit: number;
+  /** What happens to a seller or a would-be partner; absent declines, as before PANT-3540. */
+  handling?: SellerHandling;
 }
 
 /**

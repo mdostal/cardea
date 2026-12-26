@@ -108,6 +108,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'sellers.signs.remove': 'sellers',
   'sellers.standing_offer': 'sellers',
   'sellers.keep_limit': 'sellers',
+  'sellers.handling': 'sellers',
   'speech.pronunciations.set': 'speech',
   'speech.pronunciations.remove': 'speech',
   // Picks the small-talk line of the fixed rules text, so the rules hash changes (D41, PANT-2720).
