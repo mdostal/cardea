@@ -118,7 +118,7 @@ const thinkingOutput = z.strictObject({
   problem: z.string().nullable(),
   quick_cost: dollarsFor100.describe('US dollars for 100 typical calls with the front model alone'),
   layered_cost: dollarsFor100.describe('the same with the deep thinker'),
-  choices: z.array(z.strictObject({ ...modelShape, usual: z.boolean(), key_stored: z.boolean(), cost: dollarsFor100 })),
+  choices: z.array(z.strictObject({ ...modelShape, usual: z.boolean(), ready: z.boolean(), cost: dollarsFor100 })),
   prices_as_of: z.string(),
   next: z.string(),
 });

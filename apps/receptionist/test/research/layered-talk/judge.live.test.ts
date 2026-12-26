@@ -53,22 +53,34 @@ describe.skipIf(KEY_FILE === undefined)(`PANT-3537 judged: ${LABELS.join(', ')}`
             const call = talk.lines
               .map((line) => `${line.who === 'caller' ? 'Caller' : 'Receptionist'}: ${line.text}`)
               .join('\n');
-            const { value, usd: cost } = await askGemini<Marks>({
-              key,
-              model: JUDGE,
-              level: 'medium',
-              system: SYSTEM,
-              prompt: `The caller: ${caller?.title}. Done well, the receptionist: ${caller?.good}\n\nThe call:\n${call}\n\n(${talk.ended === undefined ? 'The caller hung up.' : 'The receptionist ended the call.'})`,
-              schema: {
-                type: 'object',
-                properties: {
-                  why: { type: 'string' },
-                  ...Object.fromEntries(PARTS.map((part) => [part, { type: 'integer', minimum: 0, maximum: 20 }])),
+            const ask = () =>
+              askGemini<Marks>({
+                key,
+                model: JUDGE,
+                level: 'medium',
+                system: SYSTEM,
+                prompt: `The caller: ${caller?.title}. Done well, the receptionist: ${caller?.good}\n\nThe call:\n${call}\n\n(${talk.ended === undefined ? 'The caller hung up.' : 'The receptionist ended the call.'})`,
+                schema: {
+                  type: 'object',
+                  properties: {
+                    why: { type: 'string' },
+                    ...Object.fromEntries(PARTS.map((part) => [part, { type: 'integer', minimum: 0, maximum: 20 }])),
+                  },
+                  required: ['why', ...PARTS],
                 },
-                required: ['why', ...PARTS],
-              },
-            });
-            usd += cost;
+              });
+            // Now and then the judge writes its musings into `why` and loses the marks: such an answer is asked again.
+            let judged = await ask();
+            usd += judged.usd;
+            for (
+              let again = 0;
+              again < 4 && (judged.value.why.length > 350 || /^wait|json/iu.test(judged.value.why));
+              again += 1
+            ) {
+              judged = await ask();
+              usd += judged.usd;
+            }
+            const { value } = judged;
             const score = PARTS.reduce((sum, part) => sum + value[part], 0);
             const waits = talk.lines.flatMap((line) => (line.ms === undefined ? [] : [line.ms]));
             return { label, caller: talk.caller, run: talk.run, score, ...value, waits, usd: talk.usd };
@@ -92,7 +104,8 @@ describe.skipIf(KEY_FILE === undefined)(`PANT-3537 judged: ${LABELS.join(', ')}`
       `| Part (0 to 20) | ${LABELS.join(' | ')} |`,
       `| --- | ${LABELS.map(() => '---:').join(' | ')} |`,
       ...PARTS.map(
-        (part) => `| ${part} | ${LABELS.map((label) => mean(of(label).map((one) => one[part])).toFixed(1)).join(' | ')} |`,
+        (part) =>
+          `| ${part} | ${LABELS.map((label) => mean(of(label).map((one) => one[part])).toFixed(1)).join(' | ')} |`,
       ),
       '',
       ...scored.map((one) => `- ${one.label} ${one.caller} ${one.run}: ${one.score}. ${one.why}`),

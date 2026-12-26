@@ -3,11 +3,12 @@
 // capability or adapter: the level and whether it may respond, the recording defaults, the fixed
 // conversation rules and safety limits, every adapter choice and every install setting. `type` is in
 // the class too, because choosing a type sets the level.
+import { THINKING_SETTINGS } from '../thinking/keys';
+
 export const PROTECTED_NOTE = 'takes effect only after you approve it';
 
-const PROTECTED_SETTINGS = new Set([
-  'brain.mode',
-  'brain.model',
+const PROTECTED_SETTINGS = new Set<string>([
+  ...THINKING_SETTINGS,
   'knowledge.levels',
   'type',
   'level',

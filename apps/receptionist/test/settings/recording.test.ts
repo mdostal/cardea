@@ -237,6 +237,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'storage-services.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
+      // Reads the `brain` block, to show which models a receptionist thinks with (PANT-3537).
+      join('core', 'thinking.ts'),
       join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),

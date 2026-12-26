@@ -1,7 +1,6 @@
 // The deep thinker behind the quick front model (PANT-3537, D129): which model it is when nobody chose one,
 // and what a call costs with it. Its default is the strongest model of the front model's own company, so no
 // second key is needed; a model of another company is `llm.<adapter>/<model>`, as `judge.model` has it.
-import { brainOf } from '../../settings/schema.js';
 import { modelsOf, type StudyProvider } from './model-study/ranking.js';
 import { STUDY_SNAPSHOT } from './model-study/snapshot.js';
 import type { LlmProviderId } from './models.js';
@@ -11,6 +10,11 @@ const STRONG: Readonly<Partial<Record<LlmProviderId, readonly string[]>>> = Obje
   google: ['gemini-4-carbon', 'gemini-4-argon'],
   anthropic: ['claude-opus-5-5', 'claude-fable-5-2'],
   openai: ['gpt-6.1-terra'],
+});
+
+/** Offered beside them, never the default: in the comparison of PANT-3537 it scored as well for about half the price. */
+const ALSO: Readonly<Partial<Record<LlmProviderId, readonly string[]>>> = Object.freeze({
+  google: ['gemini-4-helium'],
 });
 
 export interface NamedModel {
@@ -38,33 +42,42 @@ export function defaultDeepModel(front: NamedModel): string | undefined {
 }
 
 /**
- * The deep thinker of a receptionist whose front model is `front`, or undefined when it talks with the quick
+ * The deep thinker, given the `brain` settings, of a receptionist whose front model is `front`, or undefined when it talks with the quick
  * model only: `quick` was chosen, or nothing was and its company has no stronger model.
  */
-export function deepModelOf(document: object, front: NamedModel): NamedModel | undefined {
-  const { mode, model } = brainOf(document);
+export function deepModelOf(
+  { mode, model }: { mode?: 'quick' | 'layered' | undefined; model?: string | undefined },
+  front: NamedModel,
+): NamedModel | undefined {
   if (mode === 'quick') return undefined;
   const chosen = model ?? defaultDeepModel(front);
   return chosen === undefined ? undefined : namedModel(chosen, front.adapter);
 }
 
 /** The deep models offered for a company, the default first. */
-export const deepModelsOf = (adapter: string): readonly string[] => STRONG[providerOf(adapter)] ?? [];
+export const deepModelsOf = (adapter: string): readonly string[] => [
+  ...(STRONG[providerOf(adapter)] ?? []),
+  ...(ALSO[providerOf(adapter)] ?? []),
+];
 
 /** The companies whose models can think behind the front. */
 export const DEEP_ADAPTERS: readonly string[] = Object.keys(STRONG).map((provider) => `llm.${provider}`);
 
-/** Jobs of the deep thinker in one typical call of a dozen replies: as many as the comparison of PANT-3537 saw. */
-export const DEEP_JOBS_PER_CALL = 4;
-/** A job against one reply of the study: it reads as much, and thinks and writes about twice as much. */
-const JOB_WEIGHT = 2;
+/** Jobs of the deep thinker in the study's call of a dozen replies: the most notes one call prepares. */
+export const DEEP_JOBS_PER_CALL = 8;
+/** US dollars for one job, as the comparison of PANT-3537 measured it. */
+const MEASURED_JOB: Readonly<Record<string, number>> = { 'gemini-4-carbon': 0.0167, 'gemini-4-helium': 0.0067 };
+/** For the others: what a measured job cost against one reply of the study by the same model. */
+const JOB_AGAINST_REPLY = 0.7;
 
 /** US dollars for one typical call by this model, as front or as deep thinker; null when the study never ran it. */
 export function costOfCall(named: NamedModel, as: 'front' | 'deep'): number | null {
   const provider = providerOf(named.adapter);
   if (provider === 'openai-compatible') return 0;
+  const measured = as === 'deep' ? MEASURED_JOB[named.model] : undefined;
+  if (measured !== undefined) return measured * DEEP_JOBS_PER_CALL;
   const row = modelsOf(STUDY_SNAPSHOT, provider as StudyProvider).find((model) => model.id === named.model);
   if (row === undefined) return null;
   if (as === 'front') return row.costCall;
-  return row.costReply === null ? null : row.costReply * DEEP_JOBS_PER_CALL * JOB_WEIGHT;
+  return row.costReply === null ? null : row.costReply * JOB_AGAINST_REPLY * DEEP_JOBS_PER_CALL;
 }

@@ -1845,7 +1845,7 @@ export interface Operations {
         company: string;
         model: string;
         usual: boolean;
-        key_stored: boolean;
+        ready: boolean;
         cost: number | null;
       }[];
       prices_as_of: string;

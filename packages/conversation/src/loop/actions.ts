@@ -152,12 +152,10 @@ const about = capped(THOUGHT_CAPS.about).nullable().meta({
     'Only when the company or the subject turned out to be another one than your notes are for: the new one in a few words. Otherwise null.',
 });
 const thoughtFields = {
-  ask: capped(THOUGHT_CAPS.question)
-    .nullable()
-    .meta({
-      description:
-        'Something they asked that you cannot answer now, as a short question to think about in the background; never a question for them. Otherwise null.',
-    }),
+  ask: capped(THOUGHT_CAPS.question).nullable().meta({
+    description:
+      'Something they asked that you cannot answer now, as a short question to think about in the background; never a question for them. Otherwise null.',
+  }),
   add: thoughtIds.optional(),
   drop: thoughtIds.optional(),
   told: thoughtIds.optional(),

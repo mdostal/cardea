@@ -3,7 +3,13 @@
 import type { LlmAdapter, LlmRequest } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { PITCH_CLOSING_LINE, PITCH_LAST_ASK_LINE, PITCH_PASSED_ON_LINE } from '../../src/screening/pitch.js';
+import {
+  PITCH_CLOSING_LINE,
+  PITCH_DECLINE_LINE,
+  PITCH_KEEP_OPEN_LINE,
+  PITCH_LAST_ASK_LINE,
+  PITCH_PASSED_ON_LINE,
+} from '../../src/screening/pitch.js';
 import { newSellerTurnState, sellerTurn } from '../../src/screening/seller-turn.js';
 
 const model: LlmAdapter = {
@@ -13,6 +19,14 @@ const model: LlmAdapter = {
     return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop' as const, model: 'test' };
   },
 };
+/** A model that turns an offer down and hangs up in the same breath. */
+const hangsUp = (say: string): LlmAdapter => ({
+  id: 'llm.test',
+  async generate<T>() {
+    const value = { say, action: { type: 'end', reason: 'no_fit' }, pitch: true } as T;
+    return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop' as const, model: 'test' };
+  },
+});
 const request = (party: string, history: LlmRequest<unknown>['history'] = []) =>
   ({
     input: { context: [{ type: 'text', text: party, origin: 'party' }] },
@@ -41,6 +55,21 @@ describe('PANT-3537 the last ask', () => {
     const seller = sellerTurn(model, config, newSellerTurnState(1), live);
     expect((await seller.generate(request(party))).value).toMatchObject({
       say: PITCH_CLOSING_LINE,
+      action: { type: 'end' },
+    });
+  });
+
+  it.each([
+    ['No, we cannot say yes to that. Have a good day.', `No, we cannot say yes to that. ${PITCH_KEEP_OPEN_LINE}`],
+    ['Thank you for calling, goodbye.', PITCH_DECLINE_LINE],
+  ])('does not hang up on an offer before anybody knows how to reach them: %s', async (says, expected) => {
+    const roomy = { signs: [], keepLimit: 6 } as never;
+    const offer = 'Would you take ten percent on every client?';
+    const seller = sellerTurn(hangsUp(says), roomy, newSellerTurnState(), true);
+    expect((await seller.generate(request(offer))).value).toMatchObject({ say: expected, action: null });
+    const known = sellerTurn(hangsUp(says), roomy, newSellerTurnState(), true);
+    expect((await known.generate(request(`${offer} I am dana@fernway.example.`))).value).toMatchObject({
+      say: says,
       action: { type: 'end' },
     });
   });

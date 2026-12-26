@@ -31,6 +31,10 @@ export const PITCH_LAST_ASK_LINE =
 export const PITCH_PASSED_ON_LINE =
   'Thank you, I will pass that on. Somebody here decides, and will get back to you if it is of interest. Goodbye.';
 
+/** Said after the model's own answer to an offer when it was about to hang up without knowing how to reach them. */
+export const PITCH_KEEP_OPEN_LINE =
+  'I can still note it for the team. What should they know about it, and what is the best number or email to reach you?';
+
 export const PITCH_COUNTER_OFFER_LINE =
   'I cannot agree to different terms or name new figures, but I have noted your request and will pass it on to the operator.';
 

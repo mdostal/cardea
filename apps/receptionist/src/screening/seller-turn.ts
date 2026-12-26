@@ -7,10 +7,24 @@
 // - no number is said that is not in `sellers.standing_offer` nor one the sender said (a fixed line instead);
 // - once `sellers.keep_limit` replies were kept, the closing line is said and the conversation ends,
 //   stored as `ended`, why `pitch_kept`.
-import { ActionSchema, type EarlyCall, type LlmAdapter, type LlmRequest, startsEarly } from '@cardea/conversation';
+import {
+  ActionSchema,
+  beforeParting,
+  type EarlyCall,
+  type LlmAdapter,
+  type LlmRequest,
+  startsEarly,
+} from '@cardea/conversation';
 import { z } from 'zod';
 import type { SellersConfig } from '../contracts/index.js';
-import { createPitchController, PITCH_CLOSING_LINE, PITCH_LAST_ASK_LINE, PITCH_PASSED_ON_LINE } from './pitch.js';
+import {
+  createPitchController,
+  PITCH_CLOSING_LINE,
+  PITCH_DECLINE_LINE,
+  PITCH_KEEP_OPEN_LINE,
+  PITCH_LAST_ASK_LINE,
+  PITCH_PASSED_ON_LINE,
+} from './pitch.js';
 
 /** One conversation's seller state; a channel that spans sessions (a LinkedIn thread) seeds `kept`. */
 export interface SellerTurnState {
@@ -120,6 +134,13 @@ export function sellerTurn(
           }
           // They were just asked what to pass on: the conversation is not closed over their answer.
           if (first && config.standingOffer === undefined && action.success && action.data.type === 'take_message') {
+            answer.action = null;
+          }
+          // Turning them down is no reason to hang up before anybody knows how to reach them. Their answer keeps
+          // the conversation open; only a first reply that is nothing but a goodbye gets the fixed line.
+          if (live && action.success && action.data.type === 'end' && !waysToReach(request)) {
+            const answered = beforeParting(answer.say as string);
+            answer.say = answered === '' ? PITCH_DECLINE_LINE : `${answered} ${PITCH_KEEP_OPEN_LINE}`;
             answer.action = null;
           }
           if (countedAt !== request.history.length) {

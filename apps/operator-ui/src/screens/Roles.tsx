@@ -21,7 +21,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { ThinksWith } from '../settings/ThinkingPart';
+import { ThinksWith } from '../thinking/ThinkingPart';
 
 export const MAX_WEIGHT = 100;
 

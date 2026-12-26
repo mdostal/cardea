@@ -49,7 +49,7 @@ export interface Thinking {
   quick_cost: number | null;
   /** With the deep thinker in use, or the usual one when it is off. */
   layered_cost: number | null;
-  choices: (ThinkingModel & { usual: boolean; key_stored: boolean; cost: number | null })[];
+  choices: (ThinkingModel & { usual: boolean; ready: boolean; cost: number | null })[];
   prices_as_of: string;
 }
 
@@ -61,7 +61,8 @@ export async function readThinking(
   slug: Slug,
 ): Promise<Thinking> {
   const document = await readReceptionistFile(home, slug, async (db) => (await readSettings(db)).document);
-  const mode = brainOf(document).mode ?? 'default';
+  const brain = brainOf(document);
+  const mode = brain.mode ?? 'default';
   const runtime = mechanism.open(home);
   try {
     const choice = await runtime.choose(slug, 'llm');
@@ -86,7 +87,7 @@ export async function readThinking(
       if (descriptor === undefined) return false;
       return (await runtime.access.secretsFor(slug, descriptor).get(LLM_KEY_SECRET)) !== undefined;
     };
-    const deep = deepModelOf(document, front);
+    const deep = deepModelOf(brain, front);
     const problem =
       deep !== undefined && !(await keyStored(deep.adapter))
         ? `There is no key for ${companyOf(deep.adapter)}, so the quick model works alone.`
@@ -106,7 +107,7 @@ export async function readThinking(
         choices.push({
           ...shown(candidate),
           usual: adapter === front.adapter && name === usual,
-          key_stored: stored,
+          ready: stored,
           cost: hundred(quick, costOfCall(candidate, 'deep')),
         });
       }

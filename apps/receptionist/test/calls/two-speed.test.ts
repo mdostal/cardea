@@ -201,7 +201,7 @@ describe('PANT-2904 the brain through the receptionist', () => {
       { thoughtId: 't2', change: 'answered', kind: 'answer', status: 'answered', found: true, ms: 0 },
     ]);
     expect(changes[0]?.untrusted).toEqual({ question: { text: QUESTION, source: 'assistant', truncated: false } });
-    expect(changes[1]?.untrusted?.answer).toEqual({ text: ANSWER, source: 'brain', truncated: false });
+    expect(changes[1]?.untrusted).toMatchObject({ answer: { text: ANSWER, source: 'brain', truncated: false } });
 
     // The caller left before the answer was brought in: the operator's message lists it.
     const taken = r.events.find((event) => event.type === 'message.taken');

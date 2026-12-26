@@ -553,7 +553,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
       if (base === undefined) return undefined;
       const front = base;
-      const named = deepModelOf(document, { adapter: front.id, model: front.model ?? '' });
+      const named = deepModelOf(settings, { adapter: front.id, model: front.model ?? '' });
       if (named === undefined) return undefined;
       const llm = await openNamedModel({ runtime, registry }, slug, named, async () => front, front.id);
       if (llm === undefined) return undefined;

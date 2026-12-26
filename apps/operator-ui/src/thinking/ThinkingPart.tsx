@@ -87,7 +87,7 @@ function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; cha
   const typed = view.deep !== null && stored !== undefined && !view.choices.some((choice) => idOf(choice) === stored);
   const layeredCost = picked?.cost ?? (deep === stored ? view.layered_cost : null);
   const same = mode === (view.deep === null ? 'quick' : 'layered') && (mode === 'quick' || deep === stored);
-  const noKey = mode === 'layered' && picked !== undefined && !picked.key_stored;
+  const noKey = mode === 'layered' && picked !== undefined && !picked.ready;
 
   const change = (update: () => void) => {
     update();
@@ -172,7 +172,7 @@ function Choice({ view, slug, changed }: { view: ThinkingView; slug: string; cha
                 {view.choices.map((choice) => (
                   <option key={idOf(choice)} value={idOf(choice)}>
                     {choice.model} ({choice.company}){choice.usual ? ', the usual one' : ''}
-                    {choice.key_stored ? '' : ', needs a key'}
+                    {choice.ready ? '' : ', needs a key'}
                   </option>
                 ))}
               </select>

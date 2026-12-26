@@ -109,7 +109,7 @@ export function screeningWithBrain(): CoreWizardStep {
     ...SCREENING_STEP,
     help:
       SCREENING_STEP.help +
-      '\nThe deep thinker behind the quick model can be another model, also of another company you have a key for (llm.anthropic/its-name). It gets the conversation. Leave it empty for the usual one.',
+      '\nThe deep thinker behind the quick model can be another model. It gets the conversation. Leave it empty for the usual one; a model of another company is chosen in the settings.',
     fields: [
       ...SCREENING_STEP.fields,
       { name: BRAIN_MODEL_KEY, label: 'Name of the deep thinker (optional)', kind: 'text', required: false },
