@@ -418,7 +418,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
   page.setDefaultTimeout(15000);
   const links = async (selector: string) =>
     page.locator(selector).evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).pathname));
-  // The eight menu entries; each entry's other screens are its tabs, added as each entry opens (PANT-3419).
+  // The menu entries; each entry's other screens are its tabs, added as each entry opens (PANT-3419).
   const paths = new Set(await links('nav[aria-label="Main"] a, .account-menu a'));
   expect(paths.size).toBeGreaterThanOrEqual(8);
   const origin = new URL(phone.operatorUrl).origin;
@@ -477,7 +477,9 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
       await detail.waitFor();
       paths.add(new URL((await detail.getAttribute('href')) ?? '', origin).pathname);
     }
-    if (path.startsWith('/ui/settings/')) await page.locator('#step-title, #review-title').waitFor();
+    // A step of the setup assistant, or a settings page of its own, which has a heading at once.
+    if (/^\/ui\/settings\/(setup|reconfigure)/.test(path))
+      await page.locator('#step-title, #review-title').waitFor();
     await page
       .getByText(/^Loading/)
       .first()
