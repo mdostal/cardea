@@ -1857,6 +1857,19 @@ export interface Operations {
   // Whether an assistant knows anything before its first call (PANT-3518). The call card only counts the entries;
   // what they say is the operator's own text in `untrusted` and is not drawn there.
   'knowledge.list': { input: { slug: string }; output: { entries: { id: string; public: boolean }[] } };
+  // What the company does, said before the first call (PANT-3524): one public entry, and answering from it switched
+  // on. From the browser it waits for the signed-in person's approval (D41, D110).
+  'knowledge.add': {
+    input: {
+      slug: string;
+      kind: 'offer' | 'faq' | 'info' | 'policy';
+      title: string;
+      body: string;
+      public?: boolean;
+      answering?: boolean;
+    };
+    output: { entry: { id: string; public: boolean }; answering?: boolean };
+  };
   // Try it now (PANT-3007): a receptionist with no memory; replies and greetings are in `untrusted`.
   'try.start': {
     input: { slug: string };
