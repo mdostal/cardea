@@ -123,6 +123,8 @@ export interface SellersConfig {
   standingOffer?: string;
   /** Maximum replies kept in a pitch conversation before closing politely (default 6). */
   keepLimit: number;
+  /** Ask a seller for a one-page summary by email, with their name and address (`house_rules.ask_one_pager`, PANT-3530). */
+  askOnePager?: boolean;
 }
 
 /** The operator's own rules for calls (PANT-3530, "Your rules"), with every default filled in. */

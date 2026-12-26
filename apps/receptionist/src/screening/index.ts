@@ -50,6 +50,7 @@ export {
   PITCH_COUNTER_OFFER_LINE,
   PITCH_DECLINE_LINE,
   PITCH_NOTED_LINE,
+  PITCH_ONE_PAGER_LINE,
   type PitchController,
   type PitchReplyDecision,
 } from './pitch.js';
@@ -74,6 +75,7 @@ export {
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
   mannerText,
+  ONE_PAGER_LINE,
   OPERATOR_BLOCK_START,
   RULES_VERSION,
   referralTermsText,

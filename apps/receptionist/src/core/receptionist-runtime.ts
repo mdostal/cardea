@@ -1277,6 +1277,7 @@ function storedSellers(document: ScreeningSettingsDocument): import('../contract
   return {
     signs: stored.signs,
     keepLimit: stored.keep_limit,
+    askOnePager: houseRulesOf(document as Parameters<typeof houseRulesOf>[0]).ask_one_pager,
     ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
   };
 }

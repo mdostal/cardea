@@ -20,6 +20,13 @@ export const PITCH_CLOSING_LINE =
 export const PITCH_DECLINE_LINE =
   'Thank you for telling me. I cannot say yes to an offer here, but I can pass on a short message. What should I say, and how can they reach you?';
 
+/**
+ * Said instead when the operator asks sellers for a one-page summary (`house_rules.ask_one_pager`, PANT-3530, on by
+ * default). It promises only that the page is passed on, and asks for what the email asking for the page needs.
+ */
+export const PITCH_ONE_PAGER_LINE =
+  'Thank you for telling me. I cannot say yes to an offer here, but they do read a one-page summary. What is your name, and the best email address to ask you for it?';
+
 /** Said later in place of a reply that names a figure. */
 export const PITCH_NOTED_LINE = 'Thank you, I will pass that on. It is up to them whether they get back to you.';
 
@@ -98,7 +105,8 @@ export function createPitchController(config: SellersConfig, kept = 0): PitchCon
       if (!config.standingOffer) {
         repliesKept += 1;
         // After that the model answers in its own words, held to the rule that it invents no offer; a figure never passes.
-        const say = repliesKept === 1 ? PITCH_DECLINE_LINE : isPitchReplyAllowed(reply) ? reply : PITCH_NOTED_LINE;
+        const decline = config.askOnePager === true ? PITCH_ONE_PAGER_LINE : PITCH_DECLINE_LINE;
+        const say = repliesKept === 1 ? decline : isPitchReplyAllowed(reply) ? reply : PITCH_NOTED_LINE;
         return { kind: 'reply', say, repliesKept };
       }
 

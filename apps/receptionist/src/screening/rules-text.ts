@@ -433,6 +433,13 @@ export function fixedRulesText(
 const DESK_HEADERS = ['What you can offer:', 'Example tasks:'];
 const DESK_FIELDS = ['Department: ', 'Purpose: '];
 
+/**
+ * The rules' line when the operator asks sellers for a one-page summary (PANT-3530). The address goes into the note
+ * of the taken message, where code reads it to draft the email asking for the page; nothing is sent from the call.
+ */
+export const ONE_PAGER_LINE =
+  'One-page summary: when the caller is pitching, ask them for their name and email address so the operator can ask them for a one-page summary, and take a message with the address in the note as "Email: <address>". Never promise that the operator will reply or buy.';
+
 /** The rules' line for a seller's standing offer: meant to be said, label and all (PANT-3269). */
 export function standingOfferLine(offer: string): string {
   return `Standing offer: ${offer}`;
@@ -650,6 +657,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
     if (config.sellers.standingOffer) {
       lines.push(standingOfferLine(config.sellers.standingOffer));
     }
+    if (config.sellers.askOnePager === true) lines.push(ONE_PAGER_LINE);
   }
   lines.push(OPERATOR_BLOCK_END);
   // Operator text is one line per field already; this keeps a delimiter typed into a field from closing the block.
