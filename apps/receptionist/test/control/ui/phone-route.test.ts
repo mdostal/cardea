@@ -9,6 +9,8 @@ import { PHONE_ROUTE } from '../../../src/control/ui/phone-route.js';
 import type { LiveCallsAccess } from '../../../src/events/live-calls.js';
 import type { PhoneLineServices } from '../../../src/operations/types.js';
 import { changeLine, importLines, lines } from '../../../src/phone/lines.js';
+import { newRouteId } from '../../../src/public/route-id.js';
+import { openSystemStore } from '../../../src/store/system-store.js';
 import { selfRestart } from '../../../src/where/self-restart.js';
 import { FakeCarrier, TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
 import { loopbackTransport } from '../../support/fake-carrier-net.js';
@@ -261,10 +263,18 @@ it('imports a wizard number exactly once and preserves its original webhook', as
   const fake = fakeInstall();
   install = fake;
   expect((await fake.run(['init', '--answers', fake.answersFile()])).exitCode).toBe(0);
-  const before = String(fake.twilio.calls('incoming.update').at(-1)?.data.VoiceUrl);
+  const system = await openSystemStore(fake.home);
+  const row = (await system.listReceptionists())[0];
+  if (!row) throw new Error('Expected legacy receptionist');
+  const before = await system.ensureRouteBinding({
+    receptionistId: row.id,
+    adapterId: 'channel.phone-twilio',
+    routeId: newRouteId(),
+  });
+  await system.close();
   await importLines(fake.home);
   await importLines(fake.home);
   const entries = await lines(fake.home);
   expect(entries).toHaveLength(1);
-  expect(before).toContain(entries[0]?.route);
+  expect(entries[0]?.route).toBe(before.routeId);
 });

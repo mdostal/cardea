@@ -2,6 +2,22 @@
 
 The setup wizard offers Plivo (the default for new lines) and Twilio. Both use the same screening rules and configured forwarding targets.
 
+## Phone numbers
+
+Open **Phone numbers** in the main menu (under **More** on a phone). Home links there before your first number. Choose **Get a number**, then a connected company or a receptionist to connect. The account belongs to this install. You can reuse its keys without seeing them. Choose an owned number or look by country and area code. Check the monthly price before pressing **Buy**. If the connection drops, check the company's owned list before trying again.
+
+Choose the outside receptionist and default assistant. A team-only receptionist cannot answer a public line. For a role that mixes assistants, select the ones eligible on this number. Its weights apply within that selection. Save a label such as Sales. **Move number** sends subsequent calls to the new receptionist. Keep the original account connected because it still verifies the company's signatures. Restart when prompted to bind the webhook. **Live** means the public listener is running and binding succeeded. Use **Call it now** to check the greeting and leave a test message. **Last call** shows when a conversation started.
+
+Cardea imports a setup wizard number with its existing webhook. Each additional number gets its own opaque address. **Let this number go** stops Cardea answering. The company keeps charging until you cancel the rental there.
+
+The same operations are available through the operator API and MCP as `numbers.list`, `numbers.assign` and `numbers.release`. A scoped session needs access to the account, current destination and new destination. Purchase stays with the signed-in browser or confirmed terminal command. For example, with an outside role called studio and its own assistant, run
+
+```sh
+cardea numbers list
+cardea numbers assign +14155550100 studio studio --label Sales
+cardea numbers release +14155550100
+```
+
 ## Plivo setup and acceptance
 
 1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. This path keeps transcripts only.
