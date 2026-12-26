@@ -215,7 +215,6 @@ async function autonomyRaised(slug: Slug, key: string, value: string, check?: Ap
   return from === undefined || autonomyRank(to) > autonomyRank(from);
 }
 
-/** A value as it is shown next to another before approval (PANT-3542): text, cut at 200 characters. */
 /** The install settings `settings install show` gives back, by key: what a request to change one is compared with. */
 const INSTALL_SHOWN: Readonly<Record<string, 'public_base_url' | 'knowledge_levels' | 'approvals_wait_minutes'>> = {
   public_base_url: 'public_base_url',
@@ -223,6 +222,7 @@ const INSTALL_SHOWN: Readonly<Record<string, 'public_base_url' | 'knowledge_leve
   'approvals.wait_minutes': 'approvals_wait_minutes',
 };
 
+/** A value as it is shown next to another before approval (PANT-3542): text, cut at 200 characters. */
 const shownValue = (value: string): string => (value.length > 200 ? `${value.slice(0, 200)}...` : value);
 
 /** Sets one setting of one receptionist. */
