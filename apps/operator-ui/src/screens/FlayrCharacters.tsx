@@ -24,9 +24,10 @@ function outside(untrusted: Record<string, UntrustedValue>, path: string, value:
 }
 
 /** The linked account's characters with their stills; picking one imports it into the library. */
-export function AddFromFlayr() {
+/** `opened` shows the list at once, as right after a key was pasted (PANT-3536). */
+export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
   const { client } = useServices();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(opened);
   const [characters, setCharacters] = useState<{ id: string; name: UntrustedValue }[]>();
   const [busy, setBusy] = useState<string>();
   const [problem, setProblem] = useState<string>();
