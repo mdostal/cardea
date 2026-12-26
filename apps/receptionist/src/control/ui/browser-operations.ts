@@ -240,6 +240,12 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'try.start': 'run',
   'try.say': 'run',
   'try.end': 'run',
+  // The Your rules screen (PANT-3530). The never-say list is read and changed with the answer rules; a change that
+  // lets callers hear more (dropping a phrase, the first answer rules) is a pending approval. Trying a scripted
+  // caller is a try-it conversation: no memory is read or written and nothing is stored.
+  'settings.rules.show': 'run',
+  'settings.rules.set': 'run',
+  'rules.try': 'run',
   // The contacts page: the people a receptionist has talked to, and one person's card.
   'contacts.list': 'run',
   'contacts.card.show': 'run',

@@ -367,6 +367,15 @@ export interface SettingsView {
   }[];
 }
 
+/** The answer rules of `settings.rules.show`; `answers` is null until they are set. */
+export interface AnswerRulesView {
+  receptionist: string;
+  answers: { version: number; sources: string[]; max_entries_per_turn: number; when_unknown: string } | null;
+}
+
+/** The callers the Your rules screen can try (PANT-3530), as `tryit/scenarios.ts` names them. */
+export type RuleScenario = 'pushy_seller' | 'real_client' | 'urgent_client' | 'recruiter' | 'wrong_number';
+
 /** What a settings change returns. */
 export interface SettingChange {
   receptionist: string;
@@ -1871,6 +1880,23 @@ export interface Operations {
     };
   };
   'try.end': { input: { session_id: string }; output: { session_id: string; to_keep: TryChange[] } };
+  // Your rules (PANT-3530): the never-say list sits in `untrusted` as `answers.never_say[<i>]`.
+  'settings.rules.show': { input: { slug: string }; output: AnswerRulesView };
+  'settings.rules.set': {
+    input: { slug: string; block: 'answers'; never_say_add?: string; never_say_remove?: string };
+    output: { receptionist: string; setting: string; changed: boolean; revision: number; next: string };
+  };
+  // A scripted caller under the stored rules; the opening line and each reply sit in `untrusted`
+  // (`opening_line`, `turns[<i>].replies[<j>]`).
+  'rules.try': {
+    input: { slug: string; scenario: RuleScenario };
+    output: {
+      scenario: RuleScenario;
+      words: string;
+      turns: { caller: string }[];
+      outcome: 'forwarded' | 'message_taken' | 'ended' | null;
+    };
+  };
   'contacts.list': {
     input: { slug: string; search?: string; limit?: number; offset?: number };
     output: { people: PersonRow[]; total: number };

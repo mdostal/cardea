@@ -38,6 +38,7 @@ import { Answering } from './Answering';
 import { ConnectionList } from './ConnectionList';
 import { JoinerSignIn } from './JoinerSignIn';
 import { PhoneLine } from './PhoneLine';
+import { RULES_PATH, YourRules } from './YourRules';
 
 export const SETTINGS_PATH = '/settings';
 export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
@@ -330,6 +331,7 @@ export function Settings() {
 
   if (params.page === 'setup') return <Wizard />;
   if (params.page === 'phone' && slug) return <PhoneLine key={slug} slug={slug} />;
+  if (params.page === 'rules') return <YourRules />;
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
   }
@@ -340,6 +342,7 @@ export function Settings() {
       {/* Above the settings list, which runs to dozens of rows: at the end of it, the way into the
           wizard sat about ten thousand pixels down (PANT-2703, Ariadne's map). */}
       <nav className="actions" aria-label="More settings">
+        <Link href={RULES_PATH}>Your rules</Link>
         <Link href={SETUP_PATH}>Set up another receptionist</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
