@@ -52,6 +52,7 @@ import {
   withShareStore,
 } from '../../share/store.js';
 import type { Slug } from '../../store/slug.js';
+import type { Store } from '../../store/sqlite.js';
 import { ForbiddenOperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { surfaceOf } from '../types.js';
@@ -232,6 +233,11 @@ const prepareOutput = z.strictObject({
   next: z.string(),
 });
 
+async function requireOn(store: Store): Promise<void> {
+  if (!(await readShareOn(store)))
+    throw new RefusedOperationError('Improve for others is off; nothing was prepared. Run cardea share set on first.');
+}
+
 /** The receptionist's lessons: a test's own service, else its judge model. */
 async function lessonsOf(ctx: OperationContext, slug: Slug, skip: ReadonlySet<string>): Promise<RestateResult> {
   if (ctx.services.shareLessons !== undefined) return ctx.services.shareLessons(ctx.home, slug, skip);
@@ -261,10 +267,7 @@ export const sharePrepareOperation: Operation<typeof prepareInput, typeof prepar
   async handler(ctx, { slug }) {
     requireInstallAuthority(ctx, 'share.prepare');
     const skip = await withShareStore(ctx.home, async (store) => {
-      if (!(await readShareOn(store)))
-        throw new RefusedOperationError(
-          'Improve for others is off; nothing was prepared. Run cardea share set on first.',
-        );
+      await requireOn(store);
       return usedSources(store);
     });
     const restated = await lessonsOf(ctx, slug, skip);
@@ -286,22 +289,27 @@ export const sharePrepareOperation: Operation<typeof prepareInput, typeof prepar
         else refused += 1;
       }
     }
-    const prepared = await withShareStore(ctx.home, async (store) => {
-      const out: z.infer<typeof prepareOutput>['prepared'] = [];
-      for (const file of files) {
-        const id = newShareId();
-        const lessons = file.lessons.map((l) => l.lesson);
-        const body = lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons });
-        const kinds = kindsOf(lessons);
-        const hash = await addShare(
-          store,
-          { id, receptionist: slug, body, kinds, sources: [...new Set(file.lessons.map((l) => l.from))] },
-          { at: at(), via: surfaceOf(ctx) },
-        );
-        out.push({ id, kinds, hash });
-      }
-      return out;
-    });
+    // Switching off while the model worded the lessons deletes what waits, so nothing may be stored after it. The check
+    // and the writes are one transaction: another process switches off wholly before or wholly after them.
+    const prepared = await withShareStore(ctx.home, (store) =>
+      store.transaction(async (tx) => {
+        await requireOn(tx);
+        const out: z.infer<typeof prepareOutput>['prepared'] = [];
+        for (const file of files) {
+          const id = newShareId();
+          const lessons = file.lessons.map((l) => l.lesson);
+          const body = lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons });
+          const kinds = kindsOf(lessons);
+          const hash = await addShare(
+            tx,
+            { id, receptionist: slug, body, kinds, sources: [...new Set(file.lessons.map((l) => l.from))] },
+            { at: at(), via: surfaceOf(ctx) },
+          );
+          out.push({ id, kinds, hash });
+        }
+        return out;
+      }),
+    );
     return {
       prepared,
       refused,

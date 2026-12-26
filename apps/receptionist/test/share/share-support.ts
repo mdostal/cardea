@@ -22,6 +22,8 @@ export interface FakeLessons {
   refused: number;
   /** The `skip` set of every call, in order. */
   skips: string[][];
+  /** Runs while the fake restater works, before it answers. */
+  meanwhile?: () => Promise<unknown>;
 }
 
 /** The person at a terminal who types yes; `seen` keeps what they were shown. */
@@ -43,6 +45,7 @@ export async function shareHome() {
   const fake: FakeLessons = { lessons: [], refused: 0, skips: [] };
   const shareLessons = async (_home: string, _slug: string, skip: ReadonlySet<string>): Promise<RestateResult> => {
     fake.skips.push([...skip].sort());
+    await fake.meanwhile?.();
     return {
       lessons: fake.lessons.filter((l) => !skip.has(l.from)),
       refused: Array.from({ length: fake.refused }, (_, i) => ({
