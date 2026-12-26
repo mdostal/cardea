@@ -4,8 +4,10 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
+import { useSelection } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { RULES_PATH } from '../screens/YourRules';
 import { TryIt } from '../wizard/TryIt';
 import { KIND_LABELS } from './Plan';
 import type { ChatView } from './view';
@@ -25,6 +27,7 @@ export const approvalId = (command: string) => command.split(' ').at(-1) ?? '';
 
 export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
   const [talkTo, setTalkTo] = useState<string | null>(null);
+  const { select } = useSelection();
   const role = (id: string) => chat.roles.find((one) => one.id === id);
   const nameOf = (id: string | undefined) =>
     chat.assistants.find((one) => one.id === id)?.name?.text ?? 'your assistant';
@@ -79,7 +82,12 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
           <Link href="/home" className="btn btn-primary">
             Next: connect your calendar
           </Link>{' '}
-          <span className="small muted">Home lists what is left, one step at a time.</span>
+          <span className="small muted">Home lists what is left, one step at a time.</span>{' '}
+          {/* Who gets through, sellers, partners and how things reach you, on one screen (PANT-3530). */}
+          <Link href={RULES_PATH} onClick={() => slug !== null && select(slug)}>
+            Your rules
+          </Link>{' '}
+          <span className="small muted">Who gets through, what sellers hear and how calls reach you.</span>
         </p>
       )}
       {talks.length > 1 ? (

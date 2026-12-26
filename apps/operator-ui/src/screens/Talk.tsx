@@ -28,6 +28,7 @@ import { targetLabel, words } from '../live/text';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { microphoneAllowedHere, startVoice, type VoiceHandle, type VoiceNotice } from '../talk/voice';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
+import { RulesOffer, wantsRules } from './YourRules';
 
 export const CALLER_NOTE = 'You are the caller in this test.';
 /** What a caller might say, so the first test is not a blank page. */
@@ -343,6 +344,11 @@ export function TalkWith({ slug, interview, onEnded }: TalkWithProps) {
               <CharacterPanel key={slug} slug={slug} state="idle" />
             </div>
           )}
+          {/* In the setup talk the operator is the party: asking how calls come through leads to Your rules (PANT-3530). */}
+          {interview !== undefined &&
+          (view?.lines ?? []).some((line) => line.kind === 'party' && wantsRules(line.text.text)) ? (
+            <RulesOffer />
+          ) : null}
           {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}
           {stopped ? <StatusLine tone="info">{stopped}</StatusLine> : null}
           {error ? <StatusLine tone="bad">{error}</StatusLine> : null}

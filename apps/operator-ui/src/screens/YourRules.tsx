@@ -9,6 +9,7 @@
 // plays to the receptionist under the rules as stored (`rules.try`). Its replies are model text and are drawn only
 // from the envelope's `untrusted` part.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { OperationOutput, RuleScenario, SettingsView, Untrusted } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
@@ -23,6 +24,27 @@ import { UntrustedText } from '../components/UntrustedText';
 export const RULES_PATH = '/settings/rules';
 /** What the setup chat and the end of setup say to reach this screen by voice or by typing. */
 export const RULES_ASK = 'Tell me how you want calls to come through';
+
+/**
+ * Whether the operator's own words ask for this screen: "tell me how you want calls to come through", "my rules",
+ * "who gets through". Matched on the page, on what the operator typed or said; nothing is sent anywhere for it.
+ */
+export const wantsRules = (words: string): boolean =>
+  /\b(?:how\b.*\bcalls?\b.*\bcome\s+through|(?:your|my|the)\s+(?:call\s+)?rules|who\s+(?:always\s+)?gets\s+through)\b/i.test(
+    words,
+  );
+
+/** The way to this screen, offered when the operator asked for it in their own words. */
+export function RulesOffer({ onOpen }: { onOpen?: () => void }) {
+  return (
+    <p className="rules-offer" role="status">
+      <Link href={RULES_PATH} className="btn btn-primary" {...(onOpen ? { onClick: onOpen } : {})}>
+        Open Your rules
+      </Link>{' '}
+      <span className="small muted">Who gets through, what sellers hear and how calls reach you, on one screen.</span>
+    </p>
+  );
+}
 
 /** The callers the operator can try, in the order the screen offers them (`tryit/scenarios.ts`). */
 export const RULE_SCENARIO_LABELS: Readonly<Record<RuleScenario, string>> = {
