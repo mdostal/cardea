@@ -46,7 +46,7 @@ export class AssistantsError extends Error {
   }
 }
 
-async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
+export async function withRegistry<T>(home: HomePath, fn: (store: Store) => Promise<T>): Promise<T> {
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   try {
     await migrate(store, REGISTRY_MIGRATIONS);

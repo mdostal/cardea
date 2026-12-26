@@ -132,6 +132,9 @@ export interface SystemStore {
    */
   setInstallSetting(key: string, value: string, by: { surface?: AuditSurface; osUser?: string }): Promise<boolean>;
   /** The binding stored under exactly this route id, or `undefined`. Never matches a slug or a receptionist id. */
+  phoneRoute?(
+    route: string,
+  ): Promise<{ account: Slug; target: Slug | null; channel: string; number: string } | undefined>;
   findRouteBinding(routeId: string): Promise<RouteBindingRow | undefined>;
   /**
    * The binding of one receptionist and adapter: the existing one, or a new one under `routeId`.
@@ -405,6 +408,13 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
         });
         return true;
       }),
+    phoneRoute: async (route) =>
+      store.get(
+        `select a.slug account,t.slug target,l.channel,l.number from phone_lines l
+ join receptionists a on a.id=l.account_id left join receptionists t on t.id=l.target_id and t.state='ready' and a.state='ready'
+ where l.route=?`,
+        [route],
+      ),
     findRouteBinding: async (routeId) => {
       const raw = await store.get<RawBinding>(`${SELECT_BINDING} where b.route_id = ?`, [routeId]);
       return raw === undefined ? undefined : toBinding(raw);
