@@ -428,7 +428,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
-          ? { ...answering, mentionFirst, booking: bookingSession !== undefined, sellers: config.sellers !== undefined }
+          ? {
+              ...answering,
+              mentionFirst,
+              booking: bookingSession !== undefined,
+              sellers: config.sellers !== undefined,
+              hearOut: config.sellers?.handling === 'hear_out',
+            }
           : answering,
       );
       const rules = policy.rules();

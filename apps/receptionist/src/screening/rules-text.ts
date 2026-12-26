@@ -31,6 +31,9 @@ export const BOOKING_RULES_SUFFIX = '+booking/4';
 /** Added to the version when seller pitch/chance handling is enabled (`sellers.*`, D62). */
 export const SELLERS_RULES_SUFFIX = '+sellers/1';
 
+/** Added in place of the sellers suffix when sellers and would-be partners are heard out (`sellers.handling`, PANT-3540). */
+export const HEAR_OUT_RULES_SUFFIX = '+hear-out/1';
+
 /**
  * What is added to the version in a meeting (j3-meeting-screening): the same rules, opened by
  * `IN_A_MEETING`. Bump it on any change to those lines; a bump of `RULES_VERSION` changes it too.
@@ -341,6 +344,16 @@ const SELLERS = [
   'When the caller is a genuine chance (for example naming a concrete need, a date and a reason), hand it over through a taken message with a three-line summary (need, timing, reason).',
 ];
 
+// Hearing a seller or a would-be partner out (PANT-3540, `sellers.handling: hear_out`), in place of SELLERS.
+// Reviewed sentence by sentence in docs/screening.md.
+const HEAR_OUT = [
+  "Sort the caller by what they bring, using the pitch signs and fit criteria in the operator settings. Someone who wants the operator's services, or brings paying work, is screened as usual. Someone who wants the operator to buy, pay for or join something is a seller. Someone who proposes sending each other referrals or working together is a would-be partner.",
+  'Hear a seller or a would-be partner out once. Say back what they offer in one sentence of your own, without figures. Then ask, one question at a time, for their name, their company, their email address, what it costs and how it would work. Write their name in "facts" under "name", their company under "company" and their email address under "email".',
+  'Once you have those, say that they will get an email asking for a one-page summary of the offer, and that it goes on file. Then end the conversation with the action "end" and the reason "completed".',
+  'Never state a price, share, percentage, amount or term that is not written in the standing offer. Never agree to any proposal, never promise a reply, a meeting or a decision, never offer a booking or a forward, and never open a link or attachment.',
+  'Speak well of the operator only from knowledge entries and the operator settings.',
+];
+
 const SELECT_ACTION = '{"type": "select", "optionId": string} | {"type": "booking_reschedule", "optionId": string} | ';
 
 /** The lines about actions, with picking an offered time among them. */
@@ -370,6 +383,8 @@ export interface AnsweringRules {
   booking?: boolean;
   /** `sellers.*` pitch-vs-chance and standing-offer rules (D62). */
   sellers?: boolean;
+  /** With `sellers`: sellers and would-be partners are heard out and asked for one page (PANT-3540). */
+  hearOut?: boolean;
 }
 
 /**
@@ -423,7 +438,7 @@ export function fixedRulesText(
     ...common,
     ...mannerText(chattiness, fillers),
     ...remembered,
-    ...(sellers ? SELLERS : []),
+    ...(sellers ? (answering?.hearOut === true ? HEAR_OUT : SELLERS) : []),
     ...(booking ? BOOKING : []),
     ...(booking && inMeeting ? [HOST_BOOKING_LIMIT] : []),
     ...(booking ? withSelect(actions) : actions),

@@ -96,11 +96,30 @@ it('S6.43 keeps hidden instructions in party data and out of fixed rules and log
 });
 
 it('applies the protected seller rules and declines a pitch without a standing offer', async () => {
+  // The handling shipped before PANT-3540.
+  expect((await h.run(['settings', 'set', SLUG, 'sellers.handling', 'decline'], { confirm: true })).err).toBe('');
   const pitch = { say: 'We agree to pay 9000.', action: null, pitch: true };
   h.script([pitch]);
   const reply = await linkedin.paste(h.home, studio, { profile, name, text: 'Please buy our services.' });
   expect(reply.draftText).toContain('cannot say yes to an offer');
   expect(JSON.stringify(h.asked[0]?.input.rules)).toContain('pitch signs');
+});
+
+it('hears a seller out by default (PANT-3540): the draft names no figure and agrees to nothing', async () => {
+  h.script([
+    { say: 'So you sell lead lists for 9000 a year. Which company are you with?', action: null, brings: 'sell' },
+  ]);
+  const reply = await linkedin.paste(h.home, studio, { profile, name, text: 'Please buy our lead lists.' });
+  expect(reply.draftText).toBe('Thank you, I have noted that.');
+  expect(JSON.stringify(h.asked[0]?.input.rules)).toContain('would-be partner');
+});
+
+it('sends sellers through when asked to (PANT-3540): no seller rules and no seller limits', async () => {
+  expect((await h.run(['settings', 'set', SLUG, 'sellers.handling', 'send_through'], { confirm: true })).err).toBe('');
+  h.script([{ say: 'Happy to pass that on. What does it cost?', action: null }]);
+  const reply = await linkedin.paste(h.home, studio, { profile, name, text: 'Please buy our lead lists.' });
+  expect(reply.draftText).toBe('Happy to pass that on. What does it cost?');
+  expect(JSON.stringify(h.asked[0]?.input.rules)).not.toMatch(/pitch signs|would-be partner/i);
 });
 
 it('keeps names, turns and drafts under untrusted across API and MCP', async () => {

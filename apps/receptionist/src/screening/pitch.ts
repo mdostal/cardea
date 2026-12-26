@@ -20,6 +20,18 @@ export const PITCH_CLOSING_LINE =
 export const PITCH_DECLINE_LINE =
   'Thank you for telling me. I cannot say yes to an offer here, but I can pass on a short message. What should I say, and how can they reach you?';
 
+/**
+ * Hearing out (PANT-3540): asked once when it is unclear whether the caller brings work or something to buy or join.
+ */
+export const HEAR_OUT_WHICH_QUESTION = 'Would this bring us work, or is it something for us to buy or join?';
+
+/** Said in place of a hear-out reply that names a figure not in the standing offer. */
+export const HEAR_OUT_NOTED_LINE = 'Thank you, I have noted that.';
+
+/** Said when a hear-out reaches its limit: it asks for one page and promises nothing else. */
+export const HEAR_OUT_CLOSING_LINE =
+  'Thank you, I have what I need. You will get an email asking for a one-page summary of the offer, and it goes on file. Goodbye.';
+
 /** Said later in place of a reply that names a figure. */
 export const PITCH_NOTED_LINE = 'Thank you, I will pass that on. It is up to them whether they get back to you.';
 

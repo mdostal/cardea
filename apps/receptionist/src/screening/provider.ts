@@ -13,6 +13,7 @@ import {
   CHATTINESS_RULES_SUFFIX,
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
+  HEAR_OUT_RULES_SUFFIX,
   MEETING_HOST_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
@@ -83,7 +84,12 @@ function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'ca
   const accounts = answering.accounts === true ? ACCOUNT_RULES_SUFFIX : '';
   const mention = answering.mentionFirst === true && place === 'call' ? MENTION_FIRST_RULES_SUFFIX : '';
   const booking = answering.booking === true ? BOOKING_RULES_SUFFIX : '';
-  const sellers = answering.sellers === true && place === 'call' ? SELLERS_RULES_SUFFIX : '';
+  const sellers =
+    answering.sellers === true && place === 'call'
+      ? answering.hearOut === true
+        ? HEAR_OUT_RULES_SUFFIX
+        : SELLERS_RULES_SUFFIX
+      : '';
   return `${base}${accounts}${mention}${booking}${sellers}`;
 }
 

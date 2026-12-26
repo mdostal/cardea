@@ -29,12 +29,12 @@ import {
   type Chattiness,
   SELLER_HANDLING_DEFAULT,
   SELLER_HANDLINGS,
-  type SellerHandling,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
+  type SellerHandling,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
 import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
@@ -65,12 +65,12 @@ export {
   PRONUNCIATIONS_MAX,
   type PronunciationMap,
   SELLER_HANDLINGS,
-  type SellerHandling,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
+  type SellerHandling,
 };
 
 export const SETTINGS_VERSION = 1;

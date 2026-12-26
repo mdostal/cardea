@@ -876,6 +876,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
             if (meeting !== undefined) return config;
             const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
+            // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
+            if (sellers.handling === 'send_through') return config;
             return { ...config, sellers };
           },
           async llm() {
