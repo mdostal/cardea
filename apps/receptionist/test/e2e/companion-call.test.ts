@@ -99,10 +99,19 @@ async function rehearse(roomVoice: RoomVoice, room: Room, { approve = false, pro
   const home = await meetingsHome({ meetingsClock: clock });
   const posted: string[] = [];
   home.link.textExtras = () => ({ sendChat: async (text: string) => void posted.push(text) });
+  // What the service has visibly done so far; set once the model, events and meeting exist.
+  let progress = () => '';
+  // Waits until the service stops visibly moving (at least four rounds, three unchanged in a row), so a
+  // loaded machine cannot let the fake clock run past a model reply or an event still on its way.
   const quiet = async () => {
-    for (let i = 0; i < 4; i += 1) {
+    let last = progress();
+    let still = 0;
+    for (let i = 0; i < 200 && (i < 4 || still < 3); i += 1) {
       await settle(10);
       await new Promise((resolve) => setTimeout(resolve, 5));
+      const now = progress();
+      still = now === last ? still + 1 : 0;
+      last = now;
     }
   };
   const pass = async (ms: number) => {
@@ -143,6 +152,8 @@ async function rehearse(roomVoice: RoomVoice, room: Room, { approve = false, pro
     expect(handover.body.data.state).toBe('in_meeting');
     await quiet();
     const announced = media.spoken.length;
+    progress = () =>
+      [events.length, model.inside.length, model.outside.length, media.spoken.length, posted.length].join(',');
 
     // The planted omission, then talk about something else, then the pause.
     media.hear(PROMISE, 'Guest One');
