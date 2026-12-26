@@ -1,5 +1,5 @@
 // The store of "improve for others" (s23-setting-and-approval, docs/plan.md sections 4.1 to 4.3 of
-// cardea-s23-improve-for-others), in instance.db (migration 0027): the install-wide setting, the shares a person
+// cardea-s23-improve-for-others), in instance.db (migrations 0027 and 0028): the install-wide setting, the shares a person
 // reviews and the audit of every change. A share holds the exact bytes of its lesson file and their sha256; a person
 // approves those bytes, and an approval applies only while the stored bytes still have the hash that was shown. The
 // audit holds ids, kinds, hashes and surfaces only, never a lesson's text.
@@ -17,7 +17,16 @@ export const SHARE_TABLES: readonly string[] = ['share_config', 'shares', 'share
 export const SHARE_STATES = ['waiting', 'approved', 'dropped'] as const;
 export type ShareState = (typeof SHARE_STATES)[number];
 
-export const SHARE_ACTIONS = ['on', 'off', 'prepared', 'approved', 'edited', 'dropped'] as const;
+export const SHARE_ACTIONS = [
+  'on',
+  'off',
+  'prepared',
+  'approved',
+  'edited',
+  'dropped',
+  'exported',
+  'repository',
+] as const;
 export type ShareAction = (typeof SHARE_ACTIONS)[number];
 
 export interface Share {
@@ -91,6 +100,36 @@ export async function readShareOn(store: Store): Promise<boolean> {
     'select improve_for_others from share_config where id = 1',
   );
   return row?.improve_for_others === 1;
+}
+
+/** The public repository a link is made for, as owner/name; null when no person has set one (s23-export). */
+export async function readShareRepository(store: Store): Promise<string | null> {
+  const row = await store.get<{ repository: string | null }>('select repository from share_config where id = 1');
+  return row?.repository ?? null;
+}
+
+/** Sets or clears the repository address. The audit row holds the surface only, never the address. */
+export async function setShareRepository(
+  store: Store,
+  repository: string | null,
+  by: { at: number; via: string; approvalId?: string },
+): Promise<{ changed: boolean }> {
+  return store.transaction(async (tx) => {
+    const before = await readShareRepository(tx);
+    await tx.run(
+      `insert into share_config (id, improve_for_others, changed_at, repository) values (1, 0, ?, ?)
+        on conflict (id) do update set repository = excluded.repository`,
+      [by.at, repository],
+    );
+    if (before !== repository)
+      await writeAudit(tx, {
+        at: by.at,
+        action: 'repository',
+        via: by.via,
+        ...(by.approvalId === undefined ? {} : { approval_id: by.approvalId }),
+      });
+    return { changed: before !== repository };
+  });
 }
 
 export async function writeAudit(

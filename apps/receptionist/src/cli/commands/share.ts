@@ -10,6 +10,7 @@ import {
   sharePrepareOperation,
   shareSetOperation,
 } from '../../operations/ops/share.js';
+import { shareExportOperation, shareRepositoryOperation } from '../../operations/ops/share-export.js';
 import { inert } from '../output.js';
 
 interface ListedShare {
@@ -23,8 +24,21 @@ interface ListedShare {
 
 /** The list as a person reads it: the setting, the help, then each share with its file line by line. */
 export function printShareList(output: unknown): string {
-  const list = output as { on: boolean; notice: string; help: string[]; shares: ListedShare[]; next: string };
-  const lines = [`Improve for others is ${list.on ? 'on' : 'off'}.`, '', ...list.help.map(inert), ''];
+  const list = output as {
+    on: boolean;
+    repository: string | null;
+    notice: string;
+    help: string[];
+    shares: ListedShare[];
+    next: string;
+  };
+  const lines = [
+    `Improve for others is ${list.on ? 'on' : 'off'}.`,
+    `Repository address: ${list.repository === null ? 'none' : inert(list.repository)}.`,
+    '',
+    ...list.help.map(inert),
+    '',
+  ];
   const shown = list.shares.filter((share) => share.state !== 'dropped');
   if (shown.length === 0) lines.push('No shares.', '');
   for (const share of shown) {
@@ -70,4 +84,23 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(share, shareDropOperation, { name: 'drop', arguments: [id] });
+  registerOperationCommand(share, shareExportOperation, {
+    name: 'export',
+    arguments: [id],
+    options: [
+      { flags: '--to <folder>', field: 'to', description: 'the folder to write into (default: exports in the home)' },
+    ],
+  });
+  registerOperationCommand(share, shareRepositoryOperation, {
+    name: 'repository',
+    arguments: [
+      {
+        name: 'address',
+        field: 'repository',
+        description: 'owner/name of the public repository; setting it asks a person at this terminal',
+        optional: true,
+      },
+    ],
+    options: [{ flags: '--clear', field: 'clear', description: 'remove the address: Export then makes no link' }],
+  });
 }
