@@ -15,7 +15,7 @@ async function seedShare(home: string, id: string, lessons: readonly Lesson[]) {
       {
         id,
         receptionist: 'studio',
-        body: lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons }),
+        body: lessonFileText({ format: LESSON_FORMAT, share_id: id, lessons: [...lessons] }),
         kinds: [...new Set(lessons.map((l) => l.kind))],
         sources: [`src-${id}`],
       },
