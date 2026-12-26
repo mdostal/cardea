@@ -70,6 +70,7 @@ export {
   type DeskOffer,
   type FrontDesk,
   HEAR_OUT_KEEP_MIN,
+  type HeardKind,
   OFFER_KINDS,
   type OfferKind,
   type PercentRange,

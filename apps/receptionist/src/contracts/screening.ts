@@ -126,6 +126,9 @@ export const SELLER_HANDLING_DEFAULT: SellerHandling = 'hear_out';
 /** Hearing someone out takes a few replies: name, company, email, the offer, its cost and how it works. */
 export const HEAR_OUT_KEEP_MIN = 10;
 
+/** Who a hear-out heard (PANT-3540): someone selling to the operator, or proposing to work together. */
+export type HeardKind = 'seller' | 'partner';
+
 /** Seller-handling configuration derived from operator settings (`sellers.*`, D62). */
 export interface SellersConfig {
   /** Editable list of pitch signs. */

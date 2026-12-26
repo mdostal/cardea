@@ -13,7 +13,7 @@
 // the fixed question is asked once. The kind first heard sticks, so a seller cannot talk their way to a forward.
 import { ActionSchema, type EarlyCall, type LlmAdapter, type LlmRequest, startsEarly } from '@cardea/conversation';
 import { z } from 'zod';
-import { HEAR_OUT_KEEP_MIN, type SellersConfig } from '../contracts/index.js';
+import { HEAR_OUT_KEEP_MIN, type HeardKind, type SellersConfig } from '../contracts/index.js';
 import {
   createPitchController,
   extraNumbersInPitchReply,
@@ -23,8 +23,7 @@ import {
   PITCH_CLOSING_LINE,
 } from './pitch.js';
 
-/** Who was heard out (PANT-3540). */
-export type HeardKind = 'seller' | 'partner';
+export type { HeardKind };
 
 /** One conversation's seller state; a channel that spans sessions (a LinkedIn thread) seeds `kept`. */
 export interface SellerTurnState {

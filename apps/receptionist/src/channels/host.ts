@@ -216,6 +216,11 @@ export interface ConversationHostDeps {
    */
   sellerState?(): SellerTurnState;
   /**
+   * Files what a heard-out seller or would-be partner left (PANT-3540): a draft contact and a held ask for one
+   * page. Called once the conversation is written, only when one was heard out.
+   */
+  heardOut?: NonNullable<import('../calls/finish.js').FinishDeps['heardOut']>['file'];
+  /**
    * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
    * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
    * a speech-to-speech path: there the model hears the phrase before any filter could.
@@ -645,6 +650,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ...(sellers === undefined
               ? {}
               : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
+            ...(sellers === undefined || deps.heardOut === undefined || config.sellers?.handling !== 'hear_out'
+              ? {}
+              : { heardOut: { kind: () => sellers.kind, file: deps.heardOut } }),
           },
           newSessionId: () => sessionId,
           ...(deps.realtime === undefined
