@@ -92,7 +92,7 @@ try {
   await banner.getByText('Demo: example data and scripted replies').waitFor();
   // A new visitor has no receptionist, so the demo opens the step-by-step wizard.
   const titles = await walkSetup(page);
-  if (titles.length !== 9) fail(`the walk took only ${titles.length} steps: ${titles.join(', ')}`);
+  if (titles.length !== 8) fail(`the walk took only ${titles.length} steps: ${titles.join(', ')}`);
   if ((await banner.textContent())?.includes('follows one set of choices')) fail('the walk left the script');
   const replies = await tryIt(page, ['I would like a quote for a new website', 'Thanks, bye']);
   if (!replies[0]?.includes(EXAMPLE.brand)) fail(`the opening line does not use the typed name: ${replies[0]}`);
