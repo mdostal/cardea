@@ -21,9 +21,9 @@ const ASKED_ONLY = 'meetings.joiners.add';
  * Listed although no screen calls it: "Who takes a booking" saves with `value.policy.propose`, which from a browser
  * stores this one as the pending approval (PANT-3506). Asked for directly, it only waits too.
  */
+const ASKED_AS = 'value.policy.apply';
 /** The start page of PANT-3527 calls these; its branch is built on them. */
 const START_PAGE = ['knowledge.scan', 'knowledge.publish'];
-const ASKED_AS = 'value.policy.apply';
 
 const SOURCES = import.meta.glob<string>('../../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
 

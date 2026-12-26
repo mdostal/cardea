@@ -51,7 +51,7 @@ it('takes no redirect off the site, to a private address, to http or past robots
     'https://other.example.org/',
     'https://127.0.0.1/',
     'https://localhost/',
-    'https://10.0.0.4/',
+    'https://[::1]/',
     'http://www.example.com/',
     'https://www.example.com:8443/',
   ]) {
