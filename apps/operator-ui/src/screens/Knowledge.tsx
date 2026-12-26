@@ -28,15 +28,15 @@ export function Knowledge() {
 }
 function Review({ slug }: { slug: string }) {
   const { client } = useServices();
-  const prefix = 'knowledge-' + slug;
+  const prefix = `knowledge-${slug}`;
   const [address, setAddress] = useState('');
   const [open, setOpen] = useState(false);
   const [paste, setPaste] = useState('');
   const [rows, setRows] = useState<Fact[]>([]);
   const [brand, setBrand] = useState<Brand[]>([]);
-  const [saved, setSaved] = useState<Brand[]>(() => JSON.parse(localStorage.getItem(prefix + '-look') ?? '[]'));
+  const [saved, setSaved] = useState<Brand[]>(() => JSON.parse(localStorage.getItem(`${prefix}-look`) ?? '[]'));
   const [seen, setSeen] = useState<Record<string, string>>(() =>
-    JSON.parse(localStorage.getItem(prefix + '-seen') ?? '{}'),
+    JSON.parse(localStorage.getItem(`${prefix}-seen`) ?? '{}'),
   );
   const [pages, setPages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -81,6 +81,7 @@ function Review({ slug }: { slug: string }) {
           if (res.kind !== 'done' || controller.signal.aborted) break;
           const read = (key: string) => res.untrusted[key]?.text ?? '';
           const source = read('source');
+          if (typeof input === 'string') visited.add(source);
           setPages((old) => [...old, source]);
           for (const key of Object.keys(res.untrusted)) {
             if (
@@ -92,8 +93,8 @@ function Review({ slug }: { slug: string }) {
           }
           const additions = await Promise.all(
             res.data.facts.map(async ({ topic }, i) => {
-              const title = read('facts[' + i + '].title'),
-                body = read('facts[' + i + '].body');
+              const title = read(`facts[${i}].title`),
+                body = read(`facts[${i}].body`);
               return {
                 key: await fingerprint(JSON.stringify([source, title, body])),
                 topic,
@@ -109,8 +110,8 @@ function Review({ slug }: { slug: string }) {
             ...additions.filter((f) => !seen[f.key] && !old.some((prev) => prev.key === f.key)),
           ]);
           const choices = res.data.brand.map((_, i) => ({
-            field: read('brand[' + i + '].field'),
-            value: read('brand[' + i + '].value'),
+            field: read(`brand[${i}].field`),
+            value: read(`brand[${i}].value`),
           }));
           setBrand((old) => [
             ...old,
@@ -126,7 +127,7 @@ function Review({ slug }: { slug: string }) {
         controller.signal.aborted
           ? 'Stopped.'
           : failed
-            ? failed + ' pages could not be read.'
+            ? `${failed} pages could not be read.`
             : 'Review new or changed facts below.',
       );
     } catch (error) {
@@ -155,7 +156,7 @@ function Review({ slug }: { slug: string }) {
   function finish() {
     const history = { ...seen };
     for (const f of rows) history[f.key] = f.keep ? f.topic : 'dropped';
-    localStorage.setItem(prefix + '-seen', JSON.stringify(history));
+    localStorage.setItem(`${prefix}-seen`, JSON.stringify(history));
     setSeen(history);
     setRows([]);
     setPending('');
@@ -175,7 +176,7 @@ function Review({ slug }: { slug: string }) {
       if (res.kind !== 'done') return;
       res.data.answers.forEach(({ item }, i) => {
         if (item !== 'hours' && item !== 'may_say') return;
-        const body = res.untrusted['answers[' + i + '].value']?.text;
+        const body = res.untrusted[`answers[${i}].value`]?.text;
         if (body)
           setRows((old) => [
             ...old,
@@ -196,7 +197,7 @@ function Review({ slug }: { slug: string }) {
   const colour = saved.find((b) => b.field === 'Colour')?.value;
   return (
     <section className="stack">
-      <h1 style={colour && /^#[a-f0-9]{6}$/i.test(colour) ? { borderBottom: '4px solid ' + colour } : {}}>Knowledge</h1>
+      <h1 style={colour && /^#[a-f0-9]{6}$/i.test(colour) ? { borderBottom: `4px solid ${colour}` } : {}}>Knowledge</h1>
       {saved.map((b) => (
         <UntrustedText key={b.field} source="operator" label={b.field} text={b.value} />
       ))}
@@ -209,7 +210,7 @@ function Review({ slug }: { slug: string }) {
             className="row wrap"
             onSubmit={(e) => {
               e.preventDefault();
-              void scan(/^https?:/i.test(address) ? address : 'https://' + address);
+              void scan(/^https?:/i.test(address) ? address : `https://${address}`);
             }}
           >
             <label>
@@ -252,6 +253,10 @@ function Review({ slug }: { slug: string }) {
                   disabled={busy}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
+                    if (file && file.size > 2000000) {
+                      setMessage('Choose a text file up to 2 MB.');
+                      return;
+                    }
                     if (file) await scan({ name: file.name, text: await file.text() });
                   }}
                 />
@@ -281,7 +286,7 @@ function Review({ slug }: { slug: string }) {
                         variant="secondary"
                         onClick={() => {
                           const next = [...saved.filter((one) => one.field !== b.field), b];
-                          localStorage.setItem(prefix + '-look', JSON.stringify(next));
+                          localStorage.setItem(`${prefix}-look`, JSON.stringify(next));
                           setSaved(next);
                           setBrand(brand.filter((one) => one !== b));
                         }}
@@ -301,6 +306,18 @@ function Review({ slug }: { slug: string }) {
                       {list.map((f) => (
                         <fieldset className="stack" key={f.key}>
                           <UntrustedText label="Source" text={f.source} source="party" />
+                          <label>
+                            Group{' '}
+                            <select value={f.topic} onChange={(event) => edit(f.key, { topic: event.target.value })}>
+                              {Object.entries(groups).flatMap(([group, values]) =>
+                                values.map((topic) => (
+                                  <option key={topic} value={topic}>
+                                    {values.length === 1 ? group : `${group} / ${topic}`}
+                                  </option>
+                                )),
+                              )}
+                            </select>
+                          </label>
                           <label>
                             Title{' '}
                             <input
@@ -325,6 +342,17 @@ function Review({ slug }: { slug: string }) {
                             />{' '}
                             Keep for callers
                           </label>
+                          <Button
+                            variant="quiet"
+                            onClick={() => {
+                              const history = { ...seen, [f.key]: 'dropped' };
+                              localStorage.setItem(`${prefix}-seen`, JSON.stringify(history));
+                              setSeen(history);
+                              setRows((old) => old.filter((row) => row.key !== f.key));
+                            }}
+                          >
+                            Drop
+                          </Button>
                         </fieldset>
                       ))}
                     </section>
@@ -373,7 +401,7 @@ function Review({ slug }: { slug: string }) {
                 ) : (
                   <Button
                     disabled={busy}
-                    onClick={() => setTalk('gaps-' + gaps.map((g) => g[0]).join('') + '-' + Date.now())}
+                    onClick={() => setTalk(`gaps-${gaps.map((g) => g[0]).join('')}-${Date.now()}`)}
                   >
                     Talk through the gaps
                   </Button>
