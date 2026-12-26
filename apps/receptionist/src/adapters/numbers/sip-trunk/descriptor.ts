@@ -24,6 +24,14 @@ export function sipTrunkNumbers(): NumbersAdapter {
     async connect() {
       return { accountLabel: 'SIP trunk', trial: false };
     },
+    filters: () => ({
+      areaCode: false,
+      town: false,
+      region: false,
+      townNeedsRegion: false,
+      digits: false,
+      tollFree: false,
+    }),
     search: async () => planned(),
     buy: async () => planned(),
     async list() {

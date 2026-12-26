@@ -38,8 +38,38 @@ export interface PhoneLine {
 
 export interface PhoneOffer {
   number: string;
+  /** The number as people write it. */
+  written: string;
+  /** Town and state, as far as the company says. */
   place: string | null;
   price: { amount: string; currency: string } | null;
+  /** What the company asks once, when the number is bought. */
+  one_off: { amount: string; currency: string } | null;
+  calls: boolean;
+  /** Null when the company does not say. */
+  texts: boolean | null;
+  /** What the company demands before the number can be used. */
+  needs: 'address' | 'address_in_country' | 'address_in_town' | 'address_abroad' | 'papers' | 'terms' | null;
+}
+
+/** How to look for numbers. With nothing set, the look starts near the company. */
+export interface PhoneAsk {
+  country?: string;
+  area_code?: string;
+  town?: string;
+  region?: string;
+  /** Digits, or a word whose letters stand for the digits on the phone keys. */
+  contains?: string;
+  toll_free?: boolean;
+  /** `more` of the answer before, with the rest the same. */
+  more?: string;
+}
+
+/** A place that has numbers, near one that has none. */
+export interface PhoneNearby {
+  area_code: string | null;
+  town: string | null;
+  region: string | null;
 }
 
 /** The numbers a person picks from. Names of places come from the phone company and are shown as text. */
@@ -49,6 +79,30 @@ export interface PhoneNumbers {
   owned: string[];
   offers: PhoneOffer[];
   prices_on_request: boolean;
+  /** Set when the company may have more. */
+  more: string | null;
+  /** What was searched, in one spelling. */
+  asked: {
+    country: string;
+    area_code: string | null;
+    town: string | null;
+    region: string | null;
+    contains: string | null;
+    toll_free: boolean;
+  };
+  /** Set when the search started near the company by itself: what that was read from. */
+  near: { from: 'phone' | 'address' | null; town: string | null } | null;
+  /** The ways this phone company can search in this country. */
+  filters: {
+    area_code: boolean;
+    town: boolean;
+    region: boolean;
+    town_needs_region: boolean;
+    contains: boolean;
+    toll_free: boolean;
+  };
+  /** Only when nothing was found. */
+  nearby: PhoneNearby[];
 }
 
 /** One key an adapter takes (PANT-3412): what it is in one sentence and where to get it, from the adapter. */
@@ -202,7 +256,7 @@ export interface PersonClient {
   /** Checks the company's keys and connects it. Buys nothing. */
   connectPhone(receptionist: string, company: string, keys: Record<string, string>): Promise<PhoneLine>;
   /** The numbers the account has and the ones on offer. Buys nothing. */
-  phoneNumbers(receptionist: string, look: { country?: string; area_code?: string }): Promise<PhoneNumbers>;
+  phoneNumbers(receptionist: string, look: PhoneAsk): Promise<PhoneNumbers>;
   /** Takes a number the account already has. */
   takePhoneNumber(receptionist: string, number: string): Promise<PhoneLine>;
   /** Buys exactly this number: the phone company charges for it each month. */

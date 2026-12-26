@@ -1,12 +1,24 @@
 // Bandwidth's Numbers API (PANT-3026). Checked on 2026-12-21 against https://dev.bandwidth.com/docs/:
 //   account/credentials (OAuth2 client credentials; Basic API users ended 2 Dec 2026)
-//   numbers/guides/searchingForNumbers (GET availableNumbers, SearchResult)
+//   numbers/guides/searchingForNumbers and spec/numbers.yml (GET availableNumbers, read again on 25 December 2026):
+//     areaCode, state (two letters), city ("state becomes a required parameter"), npaNxx, zip, rateCenter,
+//     localVanity (4 to 7 characters "anywhere in last 7 number digits", with state or areaCode but not city),
+//     tollFreeWildCardPattern (8**), quantity (at most 5000), enableTNDetail (town and state) and LCA, which adds
+//     numbers near the ones asked for unless it is false. No page, and no word on text messages.
 //   numbers/guides/orderingNumbers (POST orders, Order with SiteId and PeerId; GET orders/{id})
 //   account/applications (Voice-V2 applications: CallInitiatedCallbackUrl, CallbackCreds)
 //   account/programmatic-setup (a location's origination settings name its Voice-V2 application)
 // Every body is XML. Bandwidth sells US numbers and publishes no prices, so no offer carries one.
-import { NUMBERS_SEARCH_CAP, type NumbersAdapter, NumbersError, type OwnedNumber } from '../../../contracts/numbers.js';
+import {
+  type NumberFilters,
+  type NumberOffer,
+  type NumbersAdapter,
+  NumbersError,
+  type OwnedNumber,
+} from '../../../contracts/numbers.js';
+import { regionOfNumber } from '../../../phone/area-codes.js';
 import { CALLBACK_USER, callbackPassword } from '../../channel/phone-bandwidth/protocol.js';
+import { checkedQuery, pageBySize } from '../search.js';
 
 export const BANDWIDTH_API = 'https://api.bandwidth.com/api';
 export interface BandwidthAccount {
@@ -40,6 +52,11 @@ const international = (number: string) => {
 };
 const failed = () =>
   new NumbersError('unavailable', 'Bandwidth could not confirm this operation. Check the account before retrying.');
+
+export const bandwidthFilters = (country: string): NumberFilters => {
+  const us = country === 'US';
+  return { areaCode: us, town: us, region: us, townNeedsRegion: true, digits: us, tollFree: us };
+};
 
 /** Bandwidth's account API with OAuth2 client credentials; numbers are ordered into one location. */
 export function bandwidthNumbers(account: BandwidthAccount): NumbersAdapter {
@@ -133,25 +150,60 @@ export function bandwidthNumbers(account: BandwidthAccount): NumbersAdapter {
       // Bandwidth has no trial accounts; a new account is set up with its sales team.
       return { accountLabel: 'Bandwidth', trial: false };
     },
-    async search(q) {
-      const country = q.country.toUpperCase();
-      const contains = q.contains?.replace(/^\+1?/, '');
-      if (
-        country !== 'US' ||
-        (q.areaCode !== undefined && !/^[2-9]\d{2}$/.test(q.areaCode)) ||
-        (contains !== undefined && !/^\d{1,10}$/.test(contains))
-      )
-        throw new NumbersError('invalid', 'Bandwidth numbers are searched in the US by a three-digit area code.');
-      const limit = Math.min(NUMBERS_SEARCH_CAP, Math.max(1, Math.floor(q.limit) || 1));
-      const query = new URLSearchParams({ quantity: String(contains ? NUMBERS_SEARCH_CAP : limit) });
-      if (contains && contains.length >= 6) query.set('npaNxx', contains.slice(0, 6));
-      else if (q.areaCode ?? (contains && contains.length >= 3 ? contains.slice(0, 3) : undefined))
-        query.set('areaCode', q.areaCode ?? contains?.slice(0, 3) ?? '');
-      const found = all(await request(`availableNumbers?${query}`), 'TelephoneNumber');
-      return [...new Set(found.flatMap((n) => international(n) ?? []))]
-        .filter((n) => !contains || n.slice(2).includes(contains))
-        .slice(0, limit)
-        .map((number) => ({ offerId: number, e164: number, capabilities: { voice: true } }));
+    filters: bandwidthFilters,
+    async search(query) {
+      if (query.country.toUpperCase() !== 'US')
+        throw new NumbersError('invalid', 'Bandwidth sells numbers in the US only.');
+      const q = checkedQuery('Bandwidth', bandwidthFilters, query);
+      if (q.areaCode !== undefined && !/^[2-9]\d{2}$/.test(q.areaCode))
+        throw new NumbersError('invalid', 'A US area code has three digits.');
+      const exact = q.exact?.replace(/^\+1?/, '');
+      const { digits } = q;
+      const params = new URLSearchParams({ enableTNDetail: 'true' });
+      const vanity = digits !== undefined && /^\d{4,7}$/.test(digits) && !q.town && !q.tollFree;
+      if (exact !== undefined && q.tollFree) params.set('tollFreeVanity', exact.slice(3));
+      else if (exact !== undefined && exact.length >= 6) params.set('npaNxx', exact.slice(0, 6));
+      else if (exact !== undefined && exact.length >= 3) params.set('areaCode', exact.slice(0, 3));
+      else if (q.tollFree) params.set('tollFreeWildCardPattern', '8**');
+      else {
+        if (q.areaCode) params.set('areaCode', q.areaCode);
+        if (q.region) params.set('state', q.region);
+        if (q.town) params.set('city', q.town);
+        if (vanity) params.set('localVanity', digits);
+      }
+      if (!q.tollFree) params.set('LCA', 'false');
+      const keep =
+        exact !== undefined
+          ? (offer: NumberOffer) => offer.e164.slice(2).startsWith(exact)
+          : digits !== undefined && !vanity
+            ? (offer: NumberOffer) => offer.e164.slice(1).includes(digits)
+            : undefined;
+      return pageBySize(
+        q,
+        async (size) => {
+          params.set('quantity', String(size));
+          const xml = await request(`availableNumbers?${params}`);
+          const details = xml.match(/<TelephoneNumberDetail>[\s\S]*?<\/TelephoneNumberDetail>/g);
+          const rows = details
+            ? details.map((d) => ({ number: one(d, 'FullNumber') ?? '', town: one(d, 'City'), state: one(d, 'State') }))
+            : all(xml, 'TelephoneNumber').map((number) => ({ number, town: undefined, state: undefined }));
+          const found = new Map<string, NumberOffer>();
+          for (const { number, town, state } of rows) {
+            const e164 = international(number);
+            if (e164 === undefined) continue;
+            const region = state && /^[A-Z]{2}$/.test(state) ? state : regionOfNumber(e164);
+            found.set(e164, {
+              offerId: e164,
+              e164,
+              capabilities: { voice: true },
+              ...(town ? { locality: town } : {}),
+              ...(region ? { region } : {}),
+            });
+          }
+          return [...found.values()];
+        },
+        { keep },
+      );
     },
     async list() {
       const app = await application();

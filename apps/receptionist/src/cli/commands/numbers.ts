@@ -47,9 +47,13 @@ export function registerCommands(program: Command): void {
     name: 'search',
     arguments: [slugArg],
     options: [
-      country,
+      { ...country, description: 'two-letter country code (default: near the company, else US)' },
       { flags: '--area-code <digits>', field: 'area_code', description: 'only numbers in this area code' },
-      { flags: '--contains <pattern>', field: 'contains', description: 'only numbers containing these digits' },
+      { flags: '--town <name>', field: 'town', description: 'only numbers of this town' },
+      { flags: '--state <state>', field: 'region', description: 'only numbers of this state or province, such as IL' },
+      { flags: '--contains <digits>', field: 'contains', description: 'only numbers with these digits, or a word' },
+      { flags: '--toll-free', field: 'toll_free', description: 'only toll free numbers' },
+      { flags: '--more <value>', field: 'more', description: 'the next ones: the value "more" of the answer before' },
     ],
   });
   registerOperationCommand(numbers, numbersBuyOperation, {

@@ -2,13 +2,8 @@
 // suite runs against, so the suite is proven against two adapters before a second carrier exists.
 // Numbers use the reserved fictional 555-01xx range.
 
-import {
-  NUMBERS_SEARCH_CAP,
-  type NumberOffer,
-  type NumbersAdapter,
-  NumbersError,
-  type OwnedNumber,
-} from '../../src/contracts/numbers.js';
+import { checkedQuery, pageBySize } from '../../src/adapters/numbers/search.js';
+import { type NumberOffer, type NumbersAdapter, NumbersError, type OwnedNumber } from '../../src/contracts/numbers.js';
 
 export interface FakeNumbersOptions {
   trial?: boolean;
@@ -32,21 +27,32 @@ export function createFakeNumbers(opts: FakeNumbersOptions = {}): FakeNumbers {
     async connect() {
       return { accountLabel: `In-memory carrier (${opts.trial ? 'trial' : 'full'})`, trial: opts.trial === true };
     },
-    async search(q) {
-      if (!/^[A-Za-z]{2}$/.test(q.country))
-        throw new NumbersError('invalid', 'The country must be a two-letter ISO code.');
-      const limit = Math.max(1, Math.min(Math.floor(q.limit) || 1, NUMBERS_SEARCH_CAP));
-      return offers
-        .filter((e164) => q.contains === undefined || e164.includes(q.contains))
-        .slice(0, limit)
-        .map(
+    filters: () => ({
+      areaCode: true,
+      town: false,
+      region: false,
+      townNeedsRegion: false,
+      digits: true,
+      tollFree: false,
+    }),
+    async search(query) {
+      const q = checkedQuery('The fake company', this.filters, query);
+      const fits = offers.filter(
+        (e164) =>
+          (q.exact === undefined || e164.startsWith(q.exact)) &&
+          (q.digits === undefined || e164.includes(q.digits)) &&
+          (q.areaCode === undefined || e164.slice(2).startsWith(q.areaCode)),
+      );
+      return pageBySize(q, async (size) =>
+        fits.slice(0, size).map(
           (e164): NumberOffer => ({
             offerId: `offer-${e164.slice(1)}`,
             e164,
             capabilities: { voice: true },
             ...(opts.monthlyPrice ? { monthlyPrice: { ...opts.monthlyPrice } } : {}),
           }),
-        );
+        ),
+      );
     },
     async buy(offerId, confirm) {
       const e164 = `+${offerId.replace(/^offer-/, '')}`;

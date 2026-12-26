@@ -6,7 +6,6 @@ import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import type { PhoneEntry, RolePairing } from '../../src/api/operations';
 import type { PersonClient, PhoneAnswer } from '../../src/api/person';
-import { LOOK_FOR_NUMBERS } from '../../src/screens/PhoneLine';
 import { GET_A_NUMBER, PhoneCard, PhoneNumbersScreen } from '../../src/screens/PhoneNumbers';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakePhoneLine, fakeServices, renderWithServices } from '../support/render';
@@ -92,9 +91,8 @@ it('gets a number with the company that is connected already, then asks who answ
   });
   await user.click(await screen.findByRole('button', { name: GET_A_NUMBER }));
   await user.click(screen.getByRole('button', { name: /^Use it: Example Phone/ }));
-  await user.click(screen.getByRole('button', { name: LOOK_FOR_NUMBERS }));
-  await user.click(await screen.findByRole('button', { name: `Choose ${OTHER}` }));
-  await user.click(screen.getByRole('button', { name: `Buy ${OTHER}` }));
+  await user.click(await screen.findByRole('button', { name: 'Choose (415) 555-0101' }));
+  await user.click(screen.getByRole('button', { name: 'Buy (415) 555-0101' }));
 
   expect(await screen.findByRole('heading', { name: `3. Who answers ${OTHER}?` })).toBeTruthy();
   const to = screen.getByLabelText('Receptionist');

@@ -146,7 +146,7 @@ it('orders only on exact confirmation, links one voice application and lists the
   expect(() => bandwidthNumbers({ ...ACCOUNT, accountId: '../x' })).toThrow();
   await expect(bandwidthNumbers({ ...ACCOUNT, clientSecret: 'wrong' }).list()).rejects.toMatchObject({ kind: 'auth' });
   // No price on any offer: Bandwidth quotes them on request.
-  const offers = await numbers.search({ country: 'US', areaCode: '415', limit: 2 });
+  const { offers } = await numbers.search({ country: 'US', areaCode: '415', limit: 2 });
   expect(offers.map((offer) => offer.e164)).toEqual([number, '+14155550104']);
   expect(offers.every((offer) => offer.monthlyPrice === undefined)).toBe(true);
   await expect(numbers.search({ country: 'GB', limit: 2 })).rejects.toMatchObject({ kind: 'invalid' });

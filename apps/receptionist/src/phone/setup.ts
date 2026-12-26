@@ -14,13 +14,17 @@ import { openSystemStore } from '../store/system-store.js';
 import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
+import { type CompanyFact, companyArea } from './company-area.js';
 import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
 import { addLine, byNumber, importLines, markBound } from './lines.js';
+import { lookForNumbers, type NumberLook, type NumberSearch, offerNow } from './look.js';
 import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { TUNNEL_PROVIDER_KEY, tunnelAddress } from './start-hook.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
 export interface PhoneSetupCore {
+  /** The public entries of a receptionist's knowledge: where the company is, for the first look at numbers. */
+  facts?(home: HomePath, slug: Slug): Promise<readonly CompanyFact[]>;
   /** Opens a home with its resolver over stored settings; supplied by the composition root. */
   open(home: HomePath): HomeRuntime;
   /** Merges `patch` into the settings of the adapter a receptionist has for `capability`. */
@@ -39,6 +43,8 @@ export interface PhoneSetupOutcome {
   lines: string[];
   /** Why it is pending. */
   reason?: string;
+  /** The number is not on sale any more. Nothing was bought. */
+  gone?: boolean;
 }
 
 export interface PhoneSetup {
@@ -54,7 +60,7 @@ export interface PhoneSetup {
   /** Runs the effects for `intent`, or for the intent kept from an earlier run when none is given. */
   finish(home: HomePath, slug: Slug, by: ChangeBy, intent?: PhoneIntent): Promise<PhoneSetupOutcome>;
   /** Lists numbers on offer to the receptionist's carrier account. Read-only at the carrier. */
-  search(home: HomePath, slug: Slug, query: NumberSearch): Promise<NumberOffer[]>;
+  search(home: HomePath, slug: Slug, query: NumberSearch): Promise<NumberLook>;
   /**
    * Gives the receptionist the number `e164`: the one it already has, one the account owns, or a
    * purchase of it. The number is stored at once, so a repeat never buys it again.
@@ -68,15 +74,10 @@ export interface PhoneSetup {
   asked(home: HomePath, slug: Slug): Promise<PhoneSetupState | undefined>;
   /** The carrier account, the numbers it owns and, with a query, the numbers on offer. Read-only at the carrier. */
   look(home: HomePath, slug: Slug, query?: NumberSearch): Promise<PhoneLook>;
+  /** The offer of exactly `e164` now, or undefined when it is not on sale (any more). Read-only at the carrier. */
+  offer(home: HomePath, slug: Slug, country: string, e164: string): Promise<NumberOffer | undefined>;
   /** Whether the receptionist's carrier account owns `e164`. */
   carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
-}
-
-export interface NumberSearch {
-  country: string;
-  areaCode?: string;
-  contains?: string;
-  limit: number;
 }
 
 /** What a person picks a number from (PANT-3453). */
@@ -84,7 +85,8 @@ export interface PhoneLook {
   account: string;
   trial: boolean;
   owned: string[];
-  offers: NumberOffer[];
+  /** The numbers on offer, when a search was asked for. */
+  found?: NumberLook;
   /** The carrier publishes no prices, so an offer without one is not a free number. */
   pricesOnRequest: boolean;
 }
@@ -189,6 +191,10 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     }
   };
 
+  // An entry that cannot be read costs the head start, not the search.
+  const area = (home: HomePath, slug: Slug) => async () =>
+    companyArea((await core.facts?.(home, slug).catch(() => [])) ?? []);
+
   return {
     async additional(home, slug, e164, offer) {
       await importLines(home);
@@ -218,7 +224,10 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     },
     point,
     async search(home, slug, query) {
-      return withNumbers(home, slug, ({ numbers }) => numbers.search(query));
+      return withNumbers(home, slug, ({ numbers }) => lookForNumbers(numbers, query, area(home, slug)));
+    },
+    async offer(home, slug, country, e164) {
+      return withNumbers(home, slug, ({ numbers }) => offerNow(numbers, country, e164));
     },
     async buy(home, slug, { e164, country }, by) {
       await refuseTaken(home, slug, e164);
@@ -235,8 +244,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         const owned = (await numbers.list()).find((number) => number.e164 === e164);
         if (owned !== undefined) return { number: owned, result: { e164, how: 'owned' } as NumberBought, save: true };
         // Bought only when it is on offer under exactly this number; the number itself is the confirmation.
-        const offers = await numbers.search({ country, contains: e164, limit: 10 });
-        const offer = offers.find((candidate) => candidate.e164 === e164);
+        const offer = await offerNow(numbers, country, e164);
         if (offer === undefined) {
           throw new NumbersError('not_found', 'That number is not on offer; search again and choose another.');
         }
@@ -302,7 +310,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
           account: account.accountLabel,
           trial: account.trial,
           owned,
-          offers: query === undefined ? [] : await numbers.search(query),
+          ...(query === undefined ? {} : { found: await lookForNumbers(numbers, query, area(home, slug)) }),
           pricesOnRequest: numbers.pricesOnRequest === true,
         };
       });
@@ -392,7 +400,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         );
         return result.ok
           ? { state: 'ready', lines: result.lines }
-          : { state: 'pending', lines: result.lines, reason: result.reason };
+          : { state: 'pending', lines: result.lines, reason: result.reason, ...(result.gone ? { gone: true } : {}) };
       } finally {
         await runtime.close();
         await stores.closeAll();

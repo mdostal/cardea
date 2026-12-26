@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { memoryLocation } from 'wouter/memory-location';
 import type { OperationsClient } from '../../src/api/client';
-import type { PersonClient, PhoneLine } from '../../src/api/person';
+import type { PersonClient, PhoneLine, PhoneNumbers, PhoneOffer } from '../../src/api/person';
 import { createMemorySession, type Session } from '../../src/api/session';
 import { App } from '../../src/app/App';
 import { type Services, ServicesProvider } from '../../src/app/services';
@@ -14,6 +14,36 @@ import { mockViewport } from './viewport';
 
 export interface FakeServices extends Services {
   stream: FakeOpenStream;
+}
+
+export function fakeOffer(over: Partial<PhoneOffer> = {}): PhoneOffer {
+  return {
+    number: '+14155550101',
+    written: '(415) 555-0101',
+    place: 'Example City, CA',
+    price: { amount: '0.50', currency: 'USD' },
+    one_off: null,
+    calls: true,
+    texts: true,
+    needs: null,
+    ...over,
+  };
+}
+
+export function fakePhoneNumbers(over: Partial<PhoneNumbers> = {}): PhoneNumbers {
+  return {
+    account: 'Example Phone',
+    trial: false,
+    owned: [],
+    offers: [fakeOffer()],
+    prices_on_request: false,
+    more: null,
+    asked: { country: 'US', area_code: null, town: null, region: null, contains: null, toll_free: false },
+    near: null,
+    filters: { area_code: true, town: true, region: true, town_needs_region: false, contains: true, toll_free: true },
+    nearby: [],
+    ...over,
+  };
 }
 
 /** A receptionist with no phone line yet; one invented company to connect. */
@@ -90,13 +120,7 @@ export function fakePerson(): PersonClient {
     setupFollowUp: async () => ({ available: false }),
     phoneLine: async () => fakePhoneLine(),
     connectPhone: async () => fakePhoneLine({ company: 'Example Phone', connected: true }),
-    phoneNumbers: async () => ({
-      account: 'Example Phone',
-      trial: false,
-      owned: [],
-      offers: [{ number: '+14155550101', place: 'Example City', price: { amount: '0.50', currency: 'USD' } }],
-      prices_on_request: false,
-    }),
+    phoneNumbers: async () => fakePhoneNumbers(),
     takePhoneNumber: async (_receptionist, number) => fakePhoneLine({ number, connected: true, restart_needed: true }),
     buyPhoneNumber: async (_receptionist, number) => fakePhoneLine({ number, connected: true, restart_needed: true }),
     answerPhoneNumber: async () => {},

@@ -1,21 +1,78 @@
 import { createHash } from 'node:crypto';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { z } from 'zod';
-import { NUMBERS_SEARCH_CAP, type NumbersAdapter, NumbersError, type OwnedNumber } from '../../../contracts/numbers.js';
+import {
+  type NumberFilters,
+  type NumberNeed,
+  type NumberOffer,
+  type NumbersAdapter,
+  NumbersError,
+  type OwnedNumber,
+} from '../../../contracts/numbers.js';
+import { areaCodesOf, hasAreaCodes, regionOfNumber } from '../../../phone/area-codes.js';
+import { checkedQuery } from '../search.js';
 
 const digits = /^[1-9]\d{1,14}$/;
+const rate = z.string().regex(/^\d+(\.\d+)?$/);
 const row = z.object({
   number: z.string().regex(digits),
   voice_enabled: z.boolean().optional(),
   city: z.string().nullable().optional(),
-  monthly_rental_rate: z
-    .string()
-    .regex(/^\d+(\.\d+)?$/)
-    .optional(),
+  type: z.string().nullish(),
+  sms_enabled: z.boolean().nullish(),
+  monthly_rental_rate: rate.optional(),
+  setup_rate: rate.nullish(),
+  restriction: z.string().nullish(),
 });
 const page = z.object({ objects: z.array(row), meta: z.object({ next: z.string().nullish() }).optional() });
 const failed = () =>
   new NumbersError('unavailable', 'Plivo could not confirm this operation. Check the account before retrying.');
+
+// How numbers are searched: GET /v1/Account/{auth_id}/PhoneNumber/, read on 25 December 2026 at
+// https://www.plivo.com/docs/numbers/phone-numbers. What it takes, and where:
+//   country_iso      required
+//   pattern          the START of the number after the country code ("415 returns numbers starting with 1415")
+//   type             tollfree, local, mobile, national or fixed
+//   city             "for local type only"
+//   region           a region's name, such as Frankfurt, "for fixed type only"
+//   npanxx, lata, rate_center, local_calling_area   the United States and Canada only
+//   services, limit (at most 20), offset
+// It has no filter for a US state or for digits in the middle of a number. A state is asked through its area codes
+// one after the other, and digits are looked for right after the area code first and then in the pages themselves.
+const PAGE = 20;
+/** How many pages one search reads before it answers; "show more" goes on from there. */
+const PAGES_AT_ONCE = 5;
+const NEEDS: Readonly<Record<string, NumberNeed>> = {
+  'city-address': 'address_in_town',
+  'country-address': 'address_in_country',
+  'terms-and-conditions': 'terms',
+};
+export const plivoFilters = (country: string): NumberFilters => ({
+  areaCode: true,
+  town: true,
+  region: hasAreaCodes(country),
+  townNeedsRegion: false,
+  digits: true,
+  tollFree: true,
+});
+
+function offerOf(r: z.infer<typeof row>): NumberOffer {
+  const e164 = `+${r.number}`;
+  const region = regionOfNumber(e164);
+  const oneOff = r.setup_rate && Number(r.setup_rate) > 0 ? r.setup_rate : undefined;
+  return {
+    offerId: e164,
+    e164,
+    capabilities: { voice: true, ...(typeof r.sms_enabled === 'boolean' ? { sms: r.sms_enabled } : {}) },
+    ...(r.city ? { locality: r.city } : {}),
+    ...(region === undefined ? {} : { region }),
+    ...(r.monthly_rental_rate ? { monthlyPrice: { currency: 'USD', amount: r.monthly_rental_rate } } : {}),
+    ...(oneOff === undefined ? {} : { oneOffPrice: { currency: 'USD', amount: oneOff } }),
+    // A demand this list does not know is still a demand.
+    ...(r.restriction ? { needs: NEEDS[r.restriction] ?? 'papers' } : {}),
+  };
+}
+
 export type PlivoNumbers = NumbersAdapter & {
   dial(from: string, to: string, answer: string): Promise<string>;
 };
@@ -69,36 +126,71 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
       const a = await request('', z.object({ account_type: z.string() }));
       return { accountLabel: 'Plivo', trial: /trial/i.test(a.account_type) };
     },
-    async search(q) {
-      const country = q.country.toUpperCase();
-      if (
-        !/^[A-Z]{2}$/.test(country) ||
-        (q.areaCode !== undefined && !/^\d{2,5}$/.test(q.areaCode)) ||
-        (q.contains !== undefined && !/^\+?\d{1,15}$/.test(q.contains))
-      )
-        throw new NumbersError('invalid', 'Use a country code and numeric search pattern.');
-      const limit = Math.min(NUMBERS_SEARCH_CAP, Math.max(1, Math.floor(q.limit) || 1));
-      const pattern =
-        (q.contains?.startsWith('+') ? parsePhoneNumberFromString(q.contains)?.nationalNumber : undefined) ??
-        q.contains?.replace(/^\+/, '') ??
-        q.areaCode;
-      const params = new URLSearchParams({
-        country_iso: country,
-        services: 'voice',
-        limit: String(limit),
-        ...(pattern ? { pattern } : {}),
-      });
-      const result = await request(`PhoneNumber/?${params}`, page);
-      return result.objects
-        .filter((r) => r.voice_enabled === true)
-        .slice(0, limit)
-        .map((r) => ({
-          offerId: `+${r.number}`,
-          e164: `+${r.number}`,
-          capabilities: { voice: true },
-          ...(r.city ? { locality: r.city } : {}),
-          ...(r.monthly_rental_rate ? { monthlyPrice: { currency: 'USD', amount: r.monthly_rental_rate } } : {}),
-        }));
+    filters: plivoFilters,
+    async search(query) {
+      const q = checkedQuery('Plivo', plivoFilters, query);
+      const nanp = hasAreaCodes(q.country);
+      const ask = async (pattern: string | undefined, offset: number, limit: number) => {
+        const type: Record<string, string> = q.tollFree
+          ? { type: 'tollfree' }
+          : q.exact
+            ? {}
+            : nanp
+              ? { type: 'local', ...(q.town ? { city: q.town.toUpperCase() } : {}) }
+              : q.town
+                ? { type: 'fixed', region: q.town }
+                : {};
+        const params = new URLSearchParams({
+          country_iso: q.country,
+          services: 'voice',
+          limit: String(limit),
+          offset: String(offset),
+          ...type,
+          ...(pattern ? { pattern } : {}),
+        });
+        return request(`PhoneNumber/?${params}`, page);
+      };
+      if (q.exact) {
+        const national = parsePhoneNumberFromString(q.exact)?.nationalNumber ?? q.exact.slice(1);
+        const { objects } = await ask(national, 0, q.limit);
+        return { offers: objects.filter((r) => r.voice_enabled === true).map(offerOf) };
+      }
+      const offers = new Map<string, NumberOffer>();
+      const add = (r: z.infer<typeof row>) => {
+        const offer = offerOf(r);
+        const fits =
+          r.voice_enabled === true &&
+          (q.tollFree || r.type !== 'tollfree') &&
+          (q.region === undefined || offer.region === q.region) &&
+          (q.digits === undefined || offer.e164.slice(1).includes(q.digits));
+        if (fits) offers.set(offer.e164, offer);
+      };
+      // A state on its own is its area codes in turn; anything else is one list.
+      const codes: (string | undefined)[] =
+        q.region !== undefined && q.areaCode === undefined && q.town === undefined
+          ? areaCodesOf(q.region)
+          : [q.areaCode];
+      let [at = 0, offset = 0] = (q.from ?? '').split('.').map(Number);
+      if (q.digits !== undefined && q.from === undefined) {
+        const { objects } = await ask(`${q.areaCode ?? ''}${q.digits}`, 0, q.limit);
+        for (const r of objects) add(r);
+      }
+      const narrowed = q.digits !== undefined || q.region !== undefined;
+      for (let asked = 0; asked < PAGES_AT_ONCE && at < codes.length && offers.size < q.limit; asked += 1) {
+        const result = await ask(codes[at], offset, narrowed ? PAGE : q.limit);
+        let read = 0;
+        for (const r of result.objects) {
+          if (offers.size === q.limit) break;
+          add(r);
+          read += 1;
+        }
+        offset += read;
+        if (read === result.objects.length && !result.meta?.next) {
+          at += 1;
+          offset = 0;
+        }
+      }
+      return { offers: [...offers.values()], ...(at < codes.length ? { next: `${at}.${offset}` } : {}) };
     },
     async list() {
       const owned: OwnedNumber[] = [];
@@ -114,7 +206,16 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
       if (!/^\+[1-9]\d{1,14}$/.test(offer) || confirmation?.e164 !== offer)
         throw new NumbersError('confirmation', 'Type the exact Plivo offer number to confirm.');
       const numberId = offer.slice(1);
-      await request(`PhoneNumber/${numberId}/`, z.object({ status: z.literal('fulfilled') }), {});
+      await request(`PhoneNumber/${numberId}/`, z.object({ status: z.literal('fulfilled') }), {}).catch(
+        (error: unknown) => {
+          // Plivo answers 404 for a number that is taken, and for the keys of a subaccount.
+          if (!(error instanceof NumbersError) || error.kind !== 'not_found') throw error;
+          throw new NumbersError(
+            'not_found',
+            'That number is gone: Plivo does not sell it any more. Nothing was bought. If every number says this, use the keys of your main Plivo account, not of a subaccount.',
+          );
+        },
+      );
       return { numberId, e164: offer };
     },
     async bind(numberId, b) {
