@@ -205,7 +205,9 @@ function TimeModel({ slug }: { slug: string }) {
       </Button>
       {problem ? <p role="alert">{problem}</p> : null}
       {check ? (
-        <StatusLine tone={check.result === 'ok' ? 'ok' : check.result === 'slow' || check.result === 'failed' ? 'bad' : 'info'}>
+        <StatusLine
+          tone={check.result === 'ok' ? 'ok' : check.result === 'slow' || check.result === 'failed' ? 'bad' : 'info'}
+        >
           {check.lines.join(' ')}
         </StatusLine>
       ) : null}
@@ -235,10 +237,10 @@ export function VoicesAndModels({ slug }: { slug: string }) {
     <section aria-labelledby="screen-title" className="settings-screen">
       <h1 id="screen-title">{VOICES_TITLE}</h1>
       <p>
-        What each choice changes for {slug}: how it sounds, how fast it answers, what it costs and who hears the
-        call. Each provider bills your own key, wherever Cardea runs (<Link href={WHERE_PATH}>Where it runs</Link>).
-        Nothing leaves your machines only when the model, the voice and every other part run there. A phone company or
-        an online calendar always sees its part.
+        What each choice changes for {slug}: how it sounds, how fast it answers, what it costs and who hears the call.
+        Each provider bills your own key, wherever Cardea runs (<Link href={WHERE_PATH}>Where it runs</Link>). Nothing
+        leaves your machines only when the model, the voice and every other part run there. A phone company or an online
+        calendar always sees its part.
       </p>
       {PIECES.map((piece) => {
         const current = inUse(piece.capability);
@@ -256,7 +258,11 @@ export function VoicesAndModels({ slug }: { slug: string }) {
             <p>
               <Link href={reconfigurePath(piece.capability)}>Switch</Link>{' '}
               <span className="small muted">
-                (or <code>cardea settings wizard {slug} {piece.capability}</code>)
+                (or{' '}
+                <code>
+                  cardea settings wizard {slug} {piece.capability}
+                </code>
+                )
               </span>
             </p>
           </section>

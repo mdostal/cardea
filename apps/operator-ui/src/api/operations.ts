@@ -1997,7 +1997,10 @@ export interface Operations {
     input: { kind?: ServiceKind };
     output: { service: ServiceState; lines: string[]; next: string };
   };
-  'where.move': { input: { slug: string; host: string }; output: { receptionist: string; host: string; lines: string[] } };
+  'where.move': {
+    input: { slug: string; host: string };
+    output: { receptionist: string; host: string; lines: string[] };
+  };
   'update.check': { input: { host?: string }; output: UpdateCheck };
   'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
   'host.quote': { input: { provider?: string; region?: string }; output: HostOffer | { offers: HostOffer[] } };

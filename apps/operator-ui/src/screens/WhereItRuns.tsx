@@ -32,7 +32,12 @@ const OPEN_PRICES = [
 
 /** The rough monthly ranges of docs/deploy.md, checked 2026-12-25; the quote is the number to trust. */
 const PLACES: readonly { where: string; good: string; size: string; cost: string }[] = [
-  { where: 'This computer', good: 'trying it, or a computer that is always on', size: 'what you have', cost: 'nothing extra' },
+  {
+    where: 'This computer',
+    good: 'trying it, or a computer that is always on',
+    size: 'what you have',
+    cost: 'nothing extra',
+  },
   {
     where: 'A server you have',
     good: 'you already pay for a Linux server',
@@ -192,32 +197,32 @@ function Choose() {
     <section className="card" aria-labelledby="where-choose">
       <h2 id="where-choose">2. Choose where it runs</h2>
       <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Where</th>
-            <th scope="col">Good for</th>
-            <th scope="col">Size</th>
-            <th scope="col">Monthly cost of the server</th>
-          </tr>
-        </thead>
-        <tbody>
-          {PLACES.map((place) => (
-            <tr key={place.where}>
-              <th scope="row">{place.where}</th>
-              <td>{place.good}</td>
-              <td>{place.size}</td>
-              <td>{place.cost}</td>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Where</th>
+              <th scope="col">Good for</th>
+              <th scope="col">Size</th>
+              <th scope="col">Monthly cost of the server</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {PLACES.map((place) => (
+              <tr key={place.where}>
+                <th scope="row">{place.where}</th>
+                <td>{place.good}</td>
+                <td>{place.size}</td>
+                <td>{place.cost}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <p className="small muted">
         Rough ranges from the providers' public price pages, checked 2026-12-25. Cardea reads the live price when it
         quotes and again before it orders, and stops if it changed. Phone calls fit in 2 GB; each meeting in a browser
-        needs about 1.3 GB more. The model, the voice and the phone number are billed to your own keys wherever
-        Cardea runs: see <Link href={VOICES_PATH}>Voices and models</Link>.
+        needs about 1.3 GB more. The model, the voice and the phone number are billed to your own keys wherever Cardea
+        runs: see <Link href={VOICES_PATH}>Voices and models</Link>.
       </p>
     </section>
   );
@@ -276,7 +281,9 @@ function Prices() {
         logs in and installs for you:
       </p>
       <Command>
-        {'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price>\ncardea approve <id>'}
+        {
+          'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price>\ncardea approve <id>'
+        }
       </Command>
       <p>For Hetzner, Vultr, DigitalOcean or IONOS, rent it, then move the receptionist to it (step 4):</p>
       <Command>
@@ -330,9 +337,9 @@ function Move({ slug }: { slug: string }) {
       {problem ? <p role="alert">{problem}</p> : null}
       {approval ? <Waiting approval={approval} /> : null}
       <p className="small muted">
-        It does not take the install's shared caller memory. To bring that too, back up here and restore on the
-        server (step 7). Once the server answers, remove the copy here with{' '}
-        <code>cardea receptionist remove {slug}</code> so the two never answer the same number.
+        It does not take the install's shared caller memory. To bring that too, back up here and restore on the server
+        (step 7). Once the server answers, remove the copy here with <code>cardea receptionist remove {slug}</code> so
+        the two never answer the same number.
       </p>
     </section>
   );
@@ -343,8 +350,8 @@ function Address() {
     <section className="card" aria-labelledby="where-address">
       <h2 id="where-address">5. The address and its certificate</h2>
       <p>
-        Callers reach the public address; this page lives on the operator address, which only you reach. Both are set
-        at the terminal, and each change is approved there.
+        Callers reach the public address; this page lives on the operator address, which only you reach. Both are set at
+        the terminal, and each change is approved there.
       </p>
       <p>This page, from your phone too (Tailscale supplies the certificate; keep Funnel off):</p>
       <Command>cardea operator-address set --provider tailscale</Command>
@@ -379,8 +386,8 @@ function Updates({ slug }: { slug: string }) {
     <section className="card" aria-labelledby="where-updates">
       <h2 id="where-updates">6. Updates</h2>
       <p>
-        Only a release signed by a trusted key is installed. The databases are backed up first, and any failed step
-        puts the old version back. It never restarts during a call or a meeting.
+        Only a release signed by a trusted key is installed. The databases are backed up first, and any failed step puts
+        the old version back. It never restarts during a call or a meeting.
       </p>
       <div className="actions">
         <input
@@ -412,8 +419,8 @@ function Updates({ slug }: { slug: string }) {
       {approval ? <Waiting approval={approval} /> : null}
       <p className="small muted">
         To have a server check every hour, or install by itself outside calls and meetings, run on that server{' '}
-        <code>cardea update mode notify</code> or <code>cardea update mode auto</code>. {slug} is updated with the
-        rest of the install.
+        <code>cardea update mode notify</code> or <code>cardea update mode auto</code>. {slug} is updated with the rest
+        of the install.
       </p>
     </section>
   );
@@ -456,7 +463,9 @@ function Backup({ slug }: { slug: string }) {
       {problem ? <p role="alert">{problem}</p> : null}
       {approval ? <Waiting approval={approval} /> : null}
       <p>Every night, encrypted, off the server (needs restic there), then restore into an empty home:</p>
-      <Command>{'cardea storage connect <repository>\ncardea storage backups\ncardea receptionist restore --from <dir>'}</Command>
+      <Command>
+        {'cardea storage connect <repository>\ncardea storage backups\ncardea receptionist restore --from <dir>'}
+      </Command>
     </section>
   );
 }
@@ -468,7 +477,8 @@ function StopPaying({ slug }: { slug: string }) {
       <ol>
         <li>Keep a copy if you may want it back (step 7), and copy the folder home.</li>
         <li>
-          Stop the receptionist; it finishes live calls first: <code>cardea receptionist remove {slug} --backup-to &lt;dir&gt;</code>
+          Stop the receptionist; it finishes live calls first:{' '}
+          <code>cardea receptionist remove {slug} --backup-to &lt;dir&gt;</code>
         </li>
         <li>
           Give back a rented server, approved at the terminal: <code>cardea host release &lt;id&gt;</code> (add{' '}
