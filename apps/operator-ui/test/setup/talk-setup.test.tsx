@@ -149,7 +149,7 @@ it('offers a follow-up on the finished setup page for the receptionist just made
             character: null,
             voice: null,
             derived: false,
-            roles: [{ role: 'studio', default: true }],
+            roles: [{ role: 'studio', audience: 'outside', default: true }],
           },
         ],
       }),
