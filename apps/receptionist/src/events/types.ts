@@ -1144,9 +1144,64 @@ export const ScreenCandidateEventSchema = z.strictObject({
 });
 export type ScreenCandidateEvent = z.infer<typeof ScreenCandidateEventSchema>;
 
+// --- Asking Cardea (s24-ask-cardea) ----------------------------------------------------------------
+
+/** The most knowledge entries, brief lines and notes one answer names. */
+export const SCREEN_ENTRIES_MAX = 12;
 /**
- * Everything on the call screen's operator-only channel: the steps' state, the operator's own notes, and the points
- * step's points, agreed and open items and candidates.
+ * How an answer ended: Cardea `answered`, naming lines or entries; it found `not_found` anything it was given that
+ * answers ("I could not find that in the call"); or the model call `failed`.
+ */
+export const SCREEN_ANSWER_STATES = ['answered', 'not_found', 'failed'] as const;
+export type ScreenAnswerState = (typeof SCREEN_ANSWER_STATES)[number];
+
+/**
+ * A question the operator typed to Cardea on the call screen (s24-ask-cardea, proposed D125 (3)): to the operator's
+ * stream only, never to `subscribe` or `subscribeAll`. It is published the moment the question is taken, so the
+ * screen shows "Thinking" at once; its `screen.answer` follows with the same `askId`. The question is the operator's
+ * own words, carried under `untrusted` with the origin `operator` (the frame rule: `data` carries no text).
+ */
+export const ScreenAskEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.ask'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    askId: eventId(),
+    by: z.literal('operator'),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('operator') }),
+});
+export type ScreenAskEvent = z.infer<typeof ScreenAskEventSchema>;
+
+/**
+ * Cardea's answer to one question (s24-ask-cardea): the call lines (turn numbers) and the entries it names (`b<n>`
+ * a brief line, `n:<id>` an s18 note, `o:<id>` an own note, `k:<id>` a knowledge entry), only ones it was given.
+ * At most 600 characters, outside text of the origin `companion_note`; it went to the call's wall before it was
+ * published, so the outside step can never carry it into the room.
+ */
+export const ScreenAnswerEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('screen.answer'),
+  audience: z.literal('operator_only'),
+  data: z.strictObject({
+    askId: eventId(),
+    state: z.enum(SCREEN_ANSWER_STATES),
+    lines: z.array(z.number().int().positive()).max(SCREEN_LINES_MAX),
+    entries: z.array(eventId()).max(SCREEN_ENTRIES_MAX),
+  }),
+  untrusted: untrusted({ text: untrustedSchema('companion_note') }),
+});
+export type ScreenAnswerEvent = z.infer<typeof ScreenAnswerEventSchema>;
+
+/**
+ * Everything on the call screen's operator-only channel: the steps' state, the operator's own notes, the points
+ * step's points, agreed and open items and candidates, and the operator's questions with Cardea's answers.
  */
 export const ScreenEventSchema = z.discriminatedUnion('type', [
   ScreenStateEventSchema,
@@ -1154,5 +1209,7 @@ export const ScreenEventSchema = z.discriminatedUnion('type', [
   ScreenPointEventSchema,
   ScreenAgendaEventSchema,
   ScreenCandidateEventSchema,
+  ScreenAskEventSchema,
+  ScreenAnswerEventSchema,
 ]);
 export type ScreenEvent = z.infer<typeof ScreenEventSchema>;

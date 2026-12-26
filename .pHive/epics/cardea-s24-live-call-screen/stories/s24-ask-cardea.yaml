@@ -1,7 +1,13 @@
 id: s24-ask-cardea
 epic: cardea-s24-live-call-screen
 title: 'Back and forth: s18 notes as suggestions, typed questions, answers that name their sources'
-status: pending
+status: done
+ticket: PANT-3511
+proof:
+- apps/receptionist/test/screen/ask.test.ts
+- apps/receptionist/test/screen/ask-wall.test.ts
+- apps/receptionist/test/operations/screen-surfaces.test.ts
+- apps/operator-ui/test/screen/cardea-panel.test.tsx
 complexity: medium
 methodology: bdd
 depends_on:
