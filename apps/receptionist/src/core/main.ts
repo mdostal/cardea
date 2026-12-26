@@ -134,6 +134,7 @@ import { createRepliesService } from '../replies/service.js';
 import { writeWav } from '../room-sound/pcm.js';
 import { saveAdapterKeys } from '../settings/adapter-keys.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
+import { loadSignUpChoice } from './sign-up-choice.js';
 import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
@@ -635,6 +636,8 @@ export function routedAdapters(registry: Registry): RoutedAdapter[] {
 export async function startService(opts: StartServiceOptions): Promise<StartedService> {
   const { home } = opts;
   if (!isInitialised(home)) throw new Error(notInitialised(home));
+  // The setup guides the browser shows link to the install's own sign-up pages, if it chose any (PANT-3528).
+  await loadSignUpChoice(home);
   const env = opts.env ?? process.env;
   const requested = opts.config ?? resolveListenConfig(env);
   const logger = opts.logger ?? createLogger();

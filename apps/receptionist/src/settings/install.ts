@@ -5,6 +5,12 @@ import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
 import { DEFAULT_FLAYR_BASE_URL } from '../adapters/character/flayr-http.js';
+import {
+  parseSignUpLinks,
+  parseSignUpReferrals,
+  SIGN_UP_LINKS_KEY,
+  SIGN_UP_REFERRALS_KEY,
+} from '../adapters/sign-up-links.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import { checkResticRepository } from '../adapters/storage/restic.js';
 import type { HomePath } from '../home/resolve.js';
@@ -27,6 +33,9 @@ export const INSTALL_KEYS = [
   'concierge.google.client_id',
   'concierge.google.poll_seconds',
   'flayr.base_url',
+  // Whether setup's sign-up links may be referral links, and the install's own pages (PANT-3528).
+  'sign_up.referrals',
+  'sign_up.links',
 ] as const;
 export type InstallKey = (typeof INSTALL_KEYS)[number];
 
@@ -173,6 +182,13 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
       throw new SettingsError('flayr.base_url must be a public https address with no path, port, query or credentials');
     }
     return { key, value: url.origin };
+  }
+  if (key === SIGN_UP_REFERRALS_KEY || key === SIGN_UP_LINKS_KEY) {
+    try {
+      return { key, value: key === SIGN_UP_REFERRALS_KEY ? parseSignUpReferrals(value) : parseSignUpLinks(value) };
+    } catch (error) {
+      throw new SettingsError((error as Error).message);
+    }
   }
   throw new SettingsError(`that is not an install-level setting; choose one of: ${INSTALL_KEYS.join(', ')}`);
 }

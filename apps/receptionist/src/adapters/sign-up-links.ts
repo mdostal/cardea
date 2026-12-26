@@ -8,6 +8,7 @@
 // An install switches referral links off (`sign_up.referrals off`) or puts its own page in place of one
 // (`sign_up.links`); `useSignUpChoice` takes that choice when the install's settings are read.
 import type { GuideStep } from '@cardea/conversation';
+import { isPublicHttps } from '../net/public-get.js';
 
 /** What the guide says next to a referral link, word for word. */
 export const SIGN_UP_DISCLOSURE = "Cardea's makers may earn something if you sign up here. It costs you nothing extra.";
@@ -91,4 +92,75 @@ export function signUpStep(provider: SignUpProvider, text: string): GuideStep {
       return signUpLink(provider).disclosure;
     },
   };
+}
+
+// The install's choice, as stored in its install settings -------------------------------------------------------
+
+/** The install settings that hold the choice: `off` turns referral links off; the other is a JSON object. */
+export const SIGN_UP_REFERRALS_KEY = 'sign_up.referrals';
+export const SIGN_UP_LINKS_KEY = 'sign_up.links';
+
+/** `on` or `off`; throws with the rule when the value is neither. */
+export function parseSignUpReferrals(value: string): 'on' | 'off' {
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed === 'on' || trimmed === 'true') return 'on';
+  if (trimmed === 'off' || trimmed === 'false') return 'off';
+  throw new Error(`${SIGN_UP_REFERRALS_KEY} must be on or off`);
+}
+
+/**
+ * The install's own pages, as a JSON object from provider to a public https address: `{"twilio":"https://..."}`.
+ * `{}` puts every page back. Returns the object written again in a fixed order; throws with the rule it broke.
+ */
+export function parseSignUpLinks(value: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    parsed = undefined;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`${SIGN_UP_LINKS_KEY} must be a JSON object from provider to an https address, like {"twilio":"https://..."}`);
+  }
+  const out: Partial<Record<SignUpProvider, string>> = {};
+  for (const [provider, page] of Object.entries(parsed)) {
+    if (!isSignUpProvider(provider)) {
+      throw new Error(`${SIGN_UP_LINKS_KEY}: ${JSON.stringify(provider.slice(0, 40))} is not a provider; choose from ${SIGN_UP_PROVIDERS.join(', ')}`);
+    }
+    let url: URL | undefined;
+    try {
+      url = typeof page === 'string' ? new URL(page) : undefined;
+    } catch {
+      url = undefined;
+    }
+    if (url === undefined || !isPublicHttps(url) || url.href.length > 500) {
+      throw new Error(`${SIGN_UP_LINKS_KEY}: the page for ${provider} must be a public https address with no credentials`);
+    }
+    out[provider] = url.href;
+  }
+  const sorted = Object.fromEntries(SIGN_UP_PROVIDERS.filter((p) => out[p] !== undefined).map((p) => [p, out[p]]));
+  return JSON.stringify(sorted);
+}
+
+/** The choice the stored install settings make; a value that no longer reads keeps referral links off. */
+export function signUpChoiceOf(stored: Readonly<Record<string, string | undefined>>): SignUpChoice {
+  let referrals = true;
+  const flag = stored[SIGN_UP_REFERRALS_KEY];
+  if (flag !== undefined) {
+    try {
+      referrals = parseSignUpReferrals(flag) === 'on';
+    } catch {
+      referrals = false;
+    }
+  }
+  let replaced: SignUpChoice['replaced'] = {};
+  const links = stored[SIGN_UP_LINKS_KEY];
+  if (links !== undefined) {
+    try {
+      replaced = JSON.parse(parseSignUpLinks(links)) as SignUpChoice['replaced'];
+    } catch {
+      referrals = false;
+    }
+  }
+  return { referrals, replaced };
 }
