@@ -463,7 +463,7 @@ const askOutput = z.strictObject({
 export const screenAskOperation: Operation<typeof askInput, typeof askOutput> = {
   name: 'screen.ask',
   description:
-    "Ask Cardea a question about a meeting it is in, for you alone: one question at a time per call, one answer of at most 600 characters naming the call lines and entries it came from, or \"I could not find that in the call\". Nothing is said in the meeting. The answer comes back under untrusted and counts in the screen's spend.",
+    'Ask Cardea a question about a meeting it is in, for you alone: one question at a time per call, one answer of at most 600 characters naming the call lines and entries it came from, or "I could not find that in the call". Nothing is said in the meeting. The answer comes back under untrusted and counts in the screen\'s spend.',
   input: askInput,
   output: askOutput,
   surfaces: EXCLUDED,

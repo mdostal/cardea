@@ -24,12 +24,7 @@ import {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import type { ConversationEventBus } from '../events/bus.js';
-import {
-  SCREEN_ENTRIES_MAX,
-  SCREEN_LINES_MAX,
-  type ScreenAnswerState,
-  untrustedText,
-} from '../events/types.js';
+import { SCREEN_ENTRIES_MAX, SCREEN_LINES_MAX, type ScreenAnswerState, untrustedText } from '../events/types.js';
 import type { InsideOutput } from '../meetings/companion/wall.js';
 import type { ScreenRoom } from './room.js';
 
@@ -184,7 +179,9 @@ export function createAskStep(cfg: AskConfig): AskStep {
     const notes = await safely(async () => sources.notes?.() ?? [], [] as readonly { id: string; text: string }[]);
     const own = await safely(sources.ownNotes, [] as readonly { id: string; text: string }[]);
     const knowledge = await safely(
-      sources.knowledge === undefined ? undefined : () => (sources.knowledge as NonNullable<AskSources['knowledge']>)(question),
+      sources.knowledge === undefined
+        ? undefined
+        : () => (sources.knowledge as NonNullable<AskSources['knowledge']>)(question),
       [] as readonly { id: string; text: string }[],
     );
     return [

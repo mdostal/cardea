@@ -79,9 +79,9 @@ import type {
   MeetingIntroResult,
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import { type AskStep, roomAskStep } from '../screen/ask.js';
 import { createScreenNoteStore } from '../screen/notes.js';
 import { ownNotesToWall } from '../screen/notes-wall.js';
-import { type AskStep, roomAskStep } from '../screen/ask.js';
 import { type PointsStep, roomPointsStep } from '../screen/points.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
