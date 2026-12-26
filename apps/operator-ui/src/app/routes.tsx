@@ -23,6 +23,7 @@ import { Roles } from '../screens/Roles';
 import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
 import { WaitingReplies } from '../screens/WaitingReplies';
+import { AI_PATH, WithYourAi } from '../screens/WithYourAi';
 import { ApprovalsBadge } from './approvals';
 
 export interface ScreenRoute {
@@ -118,7 +119,10 @@ export const sections: readonly Section[] = [
   {
     path: '/settings',
     label: 'Settings',
-    screens: [{ path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> }],
+    screens: [
+      { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
+      { path: AI_PATH, label: 'Works with your AI', screen: <WithYourAi /> },
+    ],
   },
 ];
 

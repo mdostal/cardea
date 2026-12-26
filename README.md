@@ -2,6 +2,15 @@
 
 Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
 
+## What sets it apart
+
+- **Remembers callers.** It knows who called before and what about, and that memory stays in your install.
+- **Answers from what you checked.** It learns from a page or a file you give it (`cardea knowledge draft`), and you check the list before it uses any of it.
+- **Sits in your meetings.** It joins the meetings it is invited to, with its own face and voice, and takes notes.
+- **Follows your rules.** You decide who gets through, whether it books on its own or asks you first, and what sellers hear.
+- **Run by you.** It runs on your own computer or server. Switching answering on, keys and other important changes wait for your yes.
+- **Works with your AI.** Claude or another assistant can work with it over MCP (`cardea mcp`, read-only by default) or the operator API; an important change it asks for waits for a person. In the app: Settings, Works with your AI. Details in [`docs/control-surfaces.md`](docs/control-surfaces.md#mcp-server).
+
 ## Install in five minutes
 
 You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the line of step 1 into its window.
@@ -15,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
 2. Wait a few minutes. It brings everything Cardea needs, asks for no administrator password and buys nothing.
 3. Leave the window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to make your assistant.
 
-You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. To update, paste the same line again: your assistants and keys are kept.
+You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, paste the same line again: your assistants and keys are kept.
 
 Want to see it first? Each release carries a video of the set-up, and [`docs/demo.md`](docs/demo.md) shows a demo with example data.
 

@@ -441,8 +441,7 @@ export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required
 const browserConnect: Record<SetupChoice, string> = {
   model: 'lets your assistants think and talk. Press Connect beside AI model',
   phone: 'gives you a number people can call. Press Connect beside Phone line and messages',
-  where:
-    'runs it on this computer and keeps its memory here until you change it. Open More connections and press Change beside Memory',
+  where: 'runs it on this computer and keeps its memory here until you change it. Press Change beside Memory',
   integrations:
     'lets it read your meeting invitations and book times. Press Connect beside Meeting invitations or Booking calendar',
   character: 'gives it a picture for video meetings and a voice of its own. Press Connect beside Character',

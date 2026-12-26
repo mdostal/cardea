@@ -266,6 +266,7 @@ cardea mcp --scope full      # read + read_sensitive + write + admin
 - **An empty home is served too (PANT-3396).** Starting creates nothing. Only `setup.overview`, `wizard.next`, `wizard.stack` and, with write scope, `setup.prepare` are listed until the home is prepared; then the server sends `notifications/tools/list_changed` and every other tool of the scope works in the same session. A home that can never hold an instance (it is a file or a link) is refused before stdin is read, with the reason on stderr and nothing on stdout.
 - Test talks (`try.*`) run inside the `cardea mcp` process and need no service. `talk.*` keeps its conversation like a call and needs the running service.
 - Stdout carries only MCP protocol frames; all logging goes to stderr.
+- **When an assistant last used it (PANT-3534).** A tool call writes the time and the scope to `mcp-last-use.json` in the home, at most once a minute and never in a home with no instance; no client name, tool or argument is kept. `status.get` reports it as `ai`, and the browser page "Works with your AI" (`/ai`, under Settings) shows it beside the lines that connect Claude Code or Claude Desktop read-only.
 - **Authority warning:** a stdio MCP client acts with the operator's own authority; it is the operator. `cardea doctor` prints this warning when an MCP client configuration naming `cardea mcp` or `CARDEA_MCP_HTTP=1` is present.
 
 ### The way in for an AI agent (PANT-3396)

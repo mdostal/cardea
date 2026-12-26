@@ -1,6 +1,7 @@
 // Home (PANT-3419), the first screen after sign-in: what waits for you, with the action in place (booking requests,
-// approvals, held replies, new messages), what is left to set up, today's meetings, and the last conversations with
-// who called and what about (PANT-3425), under one line that says how things stand.
+// approvals, held replies, new messages), what is left to set up, what it does for you (PANT-3534), today's
+// meetings, and the last conversations with who called and what about (PANT-3425), under one line that says how
+// things stand.
 // Summaries, titles and caller fields are outside text: they reach the screen only through `UntrustedText`, as text.
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
@@ -21,6 +22,7 @@ import { ApprovalRow } from './Approvals';
 import { CALLS_MARK, CallRow, type ListedCall, withWords } from './Calls';
 import { NextSteps } from './NextSteps';
 import { SETTINGS_PATH } from './Settings';
+import { WhatItDoes } from './WhatItDoes';
 
 export const HOME_PATH = '/home';
 
@@ -185,6 +187,7 @@ function HomeOf({ slug }: { slug: string }) {
       <Waiting slug={slug} />
       <NextSteps slug={slug} />
       <SetupFollowUp slug={slug} />
+      <WhatItDoes slug={slug} />
       <section className="card" aria-labelledby="home-today">
         <h2 id="home-today">Today's meetings</h2>
         <TodayMeetings slug={slug} />

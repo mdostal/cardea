@@ -8,6 +8,7 @@ import { ApproveHere } from '../app/ApproveHere';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { CONNECT_LABELS, type ConnectPart, connectHref } from '../screens/connect-next';
+import { ApartList } from '../screens/WhatItDoes';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
 import { CallCard } from '../talk/CallCard';
@@ -19,7 +20,7 @@ export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
 export const TALK_NEEDS_KEY = 'Enter the key first';
 
 /** The sections the page offers to connect first, right after the test talk (PANT-3459), in that order. */
-const CONNECT_FIRST: readonly ConnectPart[] = ['phone', 'integrations'];
+const CONNECT_FIRST: readonly ConnectPart[] = ['integrations', 'phone'];
 
 /**
  * The sections a setup left for later, by their skip question: skipped, or deferred by talking first (which defers
@@ -157,6 +158,7 @@ export function Finished({
           ))}
         </ul>
       ) : null}
+      <ApartList />
       {modelSkipped ? (
         <p>
           <Link href="/settings/reconfigure/llm" onClick={() => select(slug)}>

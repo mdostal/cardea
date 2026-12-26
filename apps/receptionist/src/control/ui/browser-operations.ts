@@ -250,6 +250,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'try.start': 'run',
   'try.say': 'run',
   'try.end': 'run',
+  // Works with your AI and Home (PANT-3534): when an assistant last used this install over MCP.
+  'status.get': 'run',
   // The contacts page: the people a receptionist has talked to, and one person's card.
   'contacts.list': 'run',
   'contacts.card.show': 'run',

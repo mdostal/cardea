@@ -1,11 +1,11 @@
-// What a new operator meets first (PANT-3424): Home says what is left before going live, and Settings starts with
+// What a new operator meets first (PANT-3424, order PANT-3534): Home says what is left before going live, and Settings starts with
 // answering and the connections in plain words, with the full list by technical name closed below them.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { ANSWERING } from '../../src/app/connections';
-import { NextSteps } from '../../src/screens/NextSteps';
+import { NextSteps, teachCommand } from '../../src/screens/NextSteps';
 import { PHONE_PATH, Settings } from '../../src/screens/Settings';
 import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
@@ -51,8 +51,23 @@ describe('Get it ready, on Home', () => {
     const user = userEvent.setup();
     const { client: fake } = client({ booking: 'booking.google', answering: false, calls: 1 });
     const view = renderScreen(<NextSteps slug={SLUG} />, { services: fakeServices({ client: fake }) });
-    expect(await screen.findByText('2 of 4 done')).toBeTruthy();
+    // Talked and calendar done; teach, phone and answering left; "Make it yours" is optional and not counted.
+    expect(await screen.findByText('2 of 5 done')).toBeTruthy();
+    expect(screen.getByText(/\(optional\)/)).toBeTruthy();
+    // Teaching has no screen: the next step shows the command to run.
+    const teach = screen.getByText('Teach it').closest('li') as HTMLElement;
+    expect(teach.dataset.next).toBe('yes');
+    expect(within(teach).getByText(teachCommand(SLUG))).toBeTruthy();
     expect(screen.getByRole('link', { name: /Give it a phone line/ }).getAttribute('href')).toBe(PHONE_PATH);
+    const order = [...document.querySelectorAll('.next-steps li strong')].map((node) => node.textContent);
+    expect(order).toEqual([
+      'Talk to it',
+      'Make it yours',
+      'Teach it',
+      'Connect your calendar',
+      'Give it a phone line',
+      'Switch answering on',
+    ]);
     expect(screen.queryByRole('link', { name: /Talk to it/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Hide this list' }));
     expect(screen.queryByText('Get it ready')).toBeNull();
