@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { LLM_KEY_SECRET } from '../llm/descriptor-common.js';
 import { openaiKeyGuide } from '../provider-guides.js';
 import { createOpenAiSpeech } from './ai-sdk-speech.js';
+import { WHERE_THIS_VOICE_SPEAKS } from './byo-voice.js';
 import type { TtsVoice, TtsVoiceList } from './voices.js';
 
 export const TTS_OPENAI_ID = 'tts.openai';
@@ -44,9 +45,8 @@ const STEPS: readonly WizardStep[] = Object.freeze([
     id: 'voice',
     title: 'The voice',
     help: [
-      'Only a channel whose service plays finished audio uses this voice. Phone calls and the browser',
-      `voice page have their own. ${SPEECH_MODELS[0]} is the default model. What the receptionist says is sent to`,
-      'OpenAI, which charges for it.',
+      WHERE_THIS_VOICE_SPEAKS,
+      `${SPEECH_MODELS[0]} is the default model. What the receptionist says is sent to OpenAI, which charges for it.`,
     ].join('\n'),
     fields: [
       { name: 'model', label: 'Speech model', kind: 'choice', required: true, choices: [...SPEECH_MODELS] },
