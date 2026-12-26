@@ -1523,6 +1523,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       name: 'Doorway',
       adapter: 'default',
       source: 'default',
+      credit: null,
       fallbacks: [],
       next: 'cardea character show studio',
     },

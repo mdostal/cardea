@@ -48,6 +48,8 @@ const listOutput = z.strictObject({
       name: untrusted(z.string(), { source: 'operator' }),
       adapter: z.string(),
       source: untrusted(z.string(), { source: 'operator' }),
+      /** The maker's credit kept with it (PANT-3535); null when it came with none. */
+      credit: untrusted(z.string(), { source: 'operator' }).nullable(),
       /** The assistants wearing it: stored ones, and receptionists' own by their slug. */
       worn_by: z.array(z.string()),
     }),
@@ -58,7 +60,7 @@ const listOutput = z.strictObject({
 export const characterListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'character.list',
   description:
-    "List the characters in this install's library: each id, name, adapter and source, and the assistants that wear it.",
+    "List the characters in this install's library: each id, name, adapter, source and kept credit, and the assistants that wear it.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -75,6 +77,7 @@ export const characterListOperation: Operation<typeof listInput, typeof listOutp
         name: character.manifest.name,
         adapter: character.source.adapter,
         source: character.source.source,
+        credit: character.source.credit ?? null,
         worn_by: await wearersOf(ctx.home, id),
       });
     }
@@ -94,6 +97,10 @@ const showOutput = z.strictObject({
   source: untrusted(z.string(), { source: 'operator' }).nullable(),
   /** When it was imported or last refreshed (ISO 8601); null when not installed or not recorded. */
   imported_at: z.string().nullable(),
+  /** The maker's credit kept with a character taken from the starter catalogue (PANT-3535). */
+  credit: untrusted(z.string(), { source: 'operator' }).nullable(),
+  /** The licence it was taken under, as the catalogue listed it. */
+  taken_under: z.strictObject({ name: z.string(), url: z.string() }).nullable(),
   states: z.array(z.string()),
   fallbacks: z.array(z.string()),
   defaultBackground: z.string().nullable(),
@@ -144,6 +151,8 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
         adapter: null,
         source: null,
         imported_at: null,
+        credit: null,
+        taken_under: null,
         states: [],
         fallbacks: [],
         defaultBackground: null,
@@ -182,6 +191,8 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
       adapter: installed.source.adapter,
       source: installed.source.source,
       imported_at: installed.source.imported_at || null,
+      credit: installed.source.credit ?? null,
+      taken_under: installed.source.licence ?? null,
       states: [...providedStates],
       fallbacks: [...installed.fallbacks],
       defaultBackground: installed.defaultBackground,
