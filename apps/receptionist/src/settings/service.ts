@@ -13,6 +13,7 @@ import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
 import { HOST_CAPABILITY, plannedRefusal } from '../adapters/planned.js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { signUpChoiceOf, useSignUpChoice } from '../adapters/sign-up-links.js';
 import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
   ACCOUNTS_BLOCK,
@@ -2674,6 +2675,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             }
           }
           const changed = await system.setInstallSetting(key, value, { surface: by.via, osUser: osUser() });
+          // The guides this process shows use the new sign-up links at once (PANT-3528).
+          if (key.startsWith('sign_up.')) useSignUpChoice(signUpChoiceOf(await system.installSettings()));
           return { ok: true as const, setting: key, changed };
         } finally {
           await system.close();

@@ -6,6 +6,7 @@
 import type { AdapterGuide, GuideFetch, GuideStep, GuideValue } from '@cardea/conversation';
 import { basic, probeKey } from './guide-probe.js';
 import { carrierPriceLine, deepgramPriceLine, GEMINI_LIVE_PRICE, PRICES_AS_OF, usd } from './prices.js';
+import { signUpStep } from './sign-up-links.js';
 
 const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 const at = (values: Readonly<Record<string, string>>, field: string): string => values[field] ?? '';
@@ -23,7 +24,7 @@ export function openaiKeyGuide(field: string): AdapterGuide {
     provider: 'OpenAI',
     cost: 'OpenAI has no free tier for the API: you buy credit first, and each call is paid from it by how much text or audio it uses. Billed by OpenAI, not Cardea.',
     steps: [
-      { text: 'Make an OpenAI platform account, or sign in', url: 'https://platform.openai.com/signup' },
+      signUpStep('openai', 'Make an OpenAI platform account, or sign in'),
       {
         text: 'Add a payment card and buy a little credit under Billing',
         url: 'https://platform.openai.com/settings/organization/billing/overview',
@@ -54,10 +55,7 @@ export const anthropicKeyGuide: AdapterGuide = {
   provider: 'Anthropic',
   cost: 'You buy credit before the first call (at least $5), and each call is paid from it by how much text it uses. Billed by Anthropic, not Cardea.',
   steps: [
-    {
-      text: 'Sign in to the Claude platform (or make an account) and buy credit under Billing',
-      url: 'https://platform.claude.com/spending/billing',
-    },
+    signUpStep('anthropic', 'Sign in to the Claude platform (or make an account) and buy credit under Billing'),
     { text: 'Create an API key and copy it (it is shown only once)', url: 'https://platform.claude.com/keys/api-keys' },
     PASTE,
   ],
@@ -122,10 +120,7 @@ export const geminiLiveCost = `About ${usd(GEMINI_LIVE_PRICE.minute)} a minute o
 // Speech ---------------------------------------------------------------------------------------------------------
 
 const DEEPGRAM_STEPS: readonly GuideStep[] = [
-  {
-    text: 'Make a Deepgram account (no card needed; it comes with free credit), or sign in',
-    url: 'https://console.deepgram.com/signup',
-  },
+  signUpStep('deepgram', 'Make a Deepgram account (no card needed; it comes with free credit), or sign in'),
   {
     text: 'In the console open API Keys, create a key with the Member role, and copy it (it is shown only once)',
     url: 'https://console.deepgram.com/',
@@ -168,7 +163,7 @@ export const twilioGuide: AdapterGuide = {
   provider: 'Twilio',
   cost: `${carrierPriceLine('twilio')} A new account starts with trial credit (about $15).`,
   steps: [
-    { text: 'Make a Twilio account, or sign in', url: 'https://www.twilio.com/try-twilio' },
+    signUpStep('twilio', 'Make a Twilio account, or sign in'),
     {
       text: 'Upgrade from the trial and add a payment card under Billing, so calls are not cut off',
       url: 'https://console.twilio.com/us1/billing/manage-billing/billing-overview',
@@ -208,10 +203,10 @@ export const signalwireGuide: AdapterGuide = {
   provider: 'SignalWire',
   cost: `${carrierPriceLine('signalwire')} Add credit to the Space before buying.`,
   steps: [
-    {
-      text: 'Make a SignalWire account, or sign in. Your Space is the address you sign in at, like yourname.signalwire.com',
-      url: 'https://signalwire.com/signup',
-    },
+    signUpStep(
+      'signalwire',
+      'Make a SignalWire account, or sign in. Your Space is the address you sign in at, like yourname.signalwire.com',
+    ),
     { text: 'In your Space open Billing and add credit, so a number can be bought and calls are paid' },
     {
       text: 'In your Space open API Credentials. Copy the Project ID, and create a token with Management and Numbers access and copy it',
@@ -272,7 +267,7 @@ export const telnyxGuide: AdapterGuide = {
   provider: 'Telnyx',
   cost: 'A US number is about $1.00 a month and inbound calls about $0.002 a minute plus the carrier fee (list prices read December 2026). Telnyx asks for a payment before you can buy. Billed by Telnyx, not Cardea.',
   steps: [
-    { text: 'Make a Telnyx account, or sign in', url: 'https://telnyx.com/sign-up' },
+    signUpStep('telnyx', 'Make a Telnyx account, or sign in'),
     { text: 'In the portal add a payment method and some balance under Billing', url: 'https://portal.telnyx.com/' },
     {
       text: 'In the portal open Keys & Credentials, create an API key and copy it (it is shown only once)',
@@ -322,10 +317,10 @@ export const bandwidthGuide: AdapterGuide = {
   provider: 'Bandwidth',
   cost: 'Bandwidth has no free trial and sets prices per contract: inbound calls are about $0.0055 a minute and number prices are on request (December 2026). Billed by Bandwidth, not Cardea.',
   steps: [
-    {
-      text: 'Bandwidth opens accounts through its sales team. Ask for one here, or sign in if you have one',
-      url: 'https://www.bandwidth.com/contact/',
-    },
+    signUpStep(
+      'bandwidth',
+      'Bandwidth opens accounts through its sales team. Ask for one here, or sign in if you have one',
+    ),
     {
       text: 'In the Bandwidth App create API credentials with the Numbers and Voice roles, and copy the client ID and secret',
       url: 'https://app.bandwidth.com/',
@@ -361,7 +356,7 @@ export const sinchGuide: AdapterGuide = {
   provider: 'Sinch',
   cost: 'Sinch starts with a free trial; number and call prices depend on the country and are listed at https://sinch.com/voice/pricing/. Billed by Sinch, not Cardea.',
   steps: [
-    { text: 'Make a Sinch account, or sign in', url: 'https://dashboard.sinch.com/signup' },
+    signUpStep('sinch', 'Make a Sinch account, or sign in'),
     {
       text: 'Open Access keys, create a key, and copy the project ID, the key ID and the key secret (the secret is shown only once)',
       url: 'https://dashboard.sinch.com/settings/access-keys',
@@ -418,7 +413,7 @@ export const calcomGuide: AdapterGuide = {
   provider: 'Cal.com',
   cost: 'An API key is free on every Cal.com plan, including the free one. Billed by Cal.com, not Cardea, if you pay for a plan.',
   steps: [
-    { text: 'Make a Cal.com account, or sign in', url: 'https://app.cal.com/signup' },
+    signUpStep('calcom', 'Make a Cal.com account, or sign in'),
     {
       text: 'Open Settings, Developer, API keys, create a key with no expiry, and copy it (it is shown only once)',
       url: 'https://app.cal.com/settings/developer/api-keys',
@@ -438,7 +433,7 @@ export const calendlyGuide = (field: string): AdapterGuide => ({
   provider: 'Calendly',
   cost: 'A personal access token is free; reading your calendar works on any plan. Billed by Calendly, not Cardea, if you pay for a plan.',
   steps: [
-    { text: 'Make a Calendly account, or sign in', url: 'https://calendly.com/signup' },
+    signUpStep('calendly', 'Make a Calendly account, or sign in'),
     {
       text: 'Open Integrations, API and webhooks, generate a personal access token and copy it (it is shown only once)',
       url: 'https://calendly.com/integrations/api_webhooks',
@@ -590,7 +585,7 @@ export const discordGuide: AdapterGuide = {
   provider: 'Discord',
   cost: 'A Discord bot costs nothing.',
   steps: [
-    { text: 'Make a Discord account if you have none', url: 'https://discord.com/register' },
+    signUpStep('discord', 'Make a Discord account if you have none'),
     {
       text: 'Create a New Application, open its Bot tab, turn on Message Content Intent, then Reset Token and copy it',
       url: 'https://discord.com/developers/applications',
@@ -629,7 +624,7 @@ export const circlebackGuide: AdapterGuide = {
   provider: 'Circleback',
   cost: 'Circleback is a paid notes service with plans listed at https://circleback.ai/pricing. Billed by Circleback, not Cardea.',
   steps: [
-    { text: 'Sign in to Circleback, or make an account', url: 'https://circleback.ai/' },
+    signUpStep('circleback', 'Sign in to Circleback, or make an account'),
     { text: 'Open Settings, then API keys, create a key and copy it' },
     PASTE,
   ],
@@ -640,7 +635,7 @@ export const instantlyGuide: AdapterGuide = {
   provider: 'Instantly',
   cost: 'The API is part of Instantly’s paid plans. Billed by Instantly, not Cardea.',
   steps: [
-    { text: 'Sign in to Instantly, or make an account', url: 'https://app.instantly.ai/auth/signup' },
+    signUpStep('instantly', 'Sign in to Instantly, or make an account'),
     {
       text: 'Open Settings, Integrations, API keys and create a version 2 key with the leads:read scope; copy it',
       url: 'https://app.instantly.ai/app/settings/integrations',
@@ -671,7 +666,7 @@ export const heyreachGuide: AdapterGuide = {
   provider: 'HeyReach',
   cost: 'The API is part of HeyReach’s paid plans. Billed by HeyReach, not Cardea.',
   steps: [
-    { text: 'Sign in to HeyReach, or make an account', url: 'https://app.heyreach.io/' },
+    signUpStep('heyreach', 'Sign in to HeyReach, or make an account'),
     { text: 'Open Integrations, then HeyReach API, create a key and copy it' },
     PASTE,
   ],
@@ -710,7 +705,7 @@ export const flayrGuide: AdapterGuide = {
   provider: 'flayr',
   cost: 'Importing a character costs nothing in Cardea; the flayr account is yours.',
   steps: [
-    { text: 'Sign in to flayr', url: 'https://flayr.social/' },
+    signUpStep('flayr', 'Sign in to flayr'),
     { text: 'Open API keys and create a read key for your brand; copy it' },
     { text: 'Paste the key below, then the ID of the character to import' },
   ],
@@ -734,7 +729,7 @@ export const recallGuide: AdapterGuide = {
   provider: 'Recall.ai',
   cost: 'Recall.ai charges for the time its bot spends in a meeting; its prices are at https://www.recall.ai/pricing. Billed by Recall.ai, not Cardea; meetings.max_minutes and meetings.max_joins_per_day limit it.',
   steps: [
-    { text: 'Make a Recall.ai account in the us-west-2 region, or sign in', url: 'https://us-west-2.recall.ai/' },
+    signUpStep('recall', 'Make a Recall.ai account in the us-west-2 region, or sign in'),
     { text: 'In its dashboard open Developers, API Keys & Secrets, create an API key and copy it' },
     { text: 'On the same page copy the workspace secret its requests are signed with' },
     { text: 'Paste both below. Cardea keeps them in this receptionist’s secrets' },
@@ -759,7 +754,7 @@ export const hetznerGuide: AdapterGuide = {
   provider: 'Hetzner',
   cost: HOST_COST('Hetzner'),
   steps: [
-    { text: 'Make a Hetzner account, or sign in', url: 'https://accounts.hetzner.com/signUp' },
+    signUpStep('hetzner', 'Make a Hetzner account, or sign in'),
     {
       text: 'In the Cloud Console open a project, then Security, API tokens, and generate a Read & Write token; copy it',
       url: 'https://console.hetzner.com/',
@@ -774,7 +769,7 @@ export const ionosGuide: AdapterGuide = {
   provider: 'IONOS',
   cost: HOST_COST('IONOS'),
   steps: [
-    { text: 'Make an IONOS Cloud account, or sign in', url: 'https://cloud.ionos.com/compute/sign-up' },
+    signUpStep('ionos', 'Make an IONOS Cloud account, or sign in'),
     {
       text: 'In the Data Center Designer open Management, Token Manager, and generate a token for the contract; copy it',
       url: 'https://dcd.ionos.com/',
@@ -789,7 +784,7 @@ export const vultrGuide: AdapterGuide = {
   provider: 'Vultr',
   cost: HOST_COST('Vultr'),
   steps: [
-    { text: 'Make a Vultr account, or sign in', url: 'https://www.vultr.com/register/' },
+    signUpStep('vultr', 'Make a Vultr account, or sign in'),
     { text: 'Open Account, API, turn on the API and copy the key', url: 'https://my.vultr.com/settings/#settingsapi' },
     hostTerminal('host.vultr'),
   ],
@@ -800,7 +795,7 @@ export const digitaloceanGuide: AdapterGuide = {
   provider: 'DigitalOcean',
   cost: HOST_COST('DigitalOcean'),
   steps: [
-    { text: 'Make a DigitalOcean account, or sign in', url: 'https://cloud.digitalocean.com/registrations/new' },
+    signUpStep('digitalocean', 'Make a DigitalOcean account, or sign in'),
     { text: 'Add a payment method under Billing', url: 'https://cloud.digitalocean.com/account/billing' },
     {
       text: 'Generate a personal access token with read and write scope, and copy it',

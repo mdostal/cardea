@@ -44,11 +44,15 @@ export interface KeyField {
   looks_like?: string;
 }
 
-/** The guide's page for one key: the step that names its box, else the last step with a page. */
+/**
+ * The guide's page for one key: the step that names its box, else the last step with a page. A sign-up step is
+ * never the key's page: its link may be a referral, and the box has no room for the disclosure (PANT-3528).
+ */
 function keyPage(guide: AdapterGuide | undefined, label: string): string | undefined {
   if (guide === undefined) return undefined;
-  const named = guide.steps.find((step) => step.url !== undefined && step.text.includes(label));
-  return named?.url ?? guide.steps.findLast((step) => step.url !== undefined)?.url;
+  const pages = guide.steps.filter((step) => step.url !== undefined && step.signUp === undefined);
+  const named = pages.find((step) => step.text.includes(label));
+  return named?.url ?? pages.at(-1)?.url;
 }
 
 /** Every key box the adapter's wizard steps ask for, described from its descriptor. Holds no value. */
