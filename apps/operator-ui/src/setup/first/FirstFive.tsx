@@ -61,17 +61,20 @@ export function FirstFive() {
         ) : (
           <ConnectPlace />
         )}
-        <ul className="start-other" aria-label="Other ways">
-          <li>
-            <Link href={TALK_SETUP_PATH}>{START_TALK}</Link>
-          </li>
-          <li>
-            <Link href={CHAT_PATH}>{START_TYPE}</Link>
-          </li>
-          <li>
-            <Link href={SETUP_PATH}>{START_STEPS}</Link>
-          </li>
-        </ul>
+        <div className="start-others">
+          <Link href={TALK_SETUP_PATH}>{START_TALK}</Link>
+          <details>
+            <summary>Other ways</summary>
+            <ul className="start-other" aria-label="Other ways">
+              <li>
+                <Link href={CHAT_PATH}>{START_TYPE}</Link>
+              </li>
+              <li>
+                <Link href={SETUP_PATH}>{START_STEPS}</Link>
+              </li>
+            </ul>
+          </details>
+        </div>
       </section>
     </First.Provider>
   );

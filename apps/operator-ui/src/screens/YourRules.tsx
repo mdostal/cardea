@@ -91,7 +91,7 @@ function Change({
   short?: string;
   run(confirm: Confirm): Promise<CallResult<unknown>>;
   changed(): void;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'quiet';
   disabled?: boolean;
 }) {
   const [result, setResult] = useState<Result>({ kind: 'idle' });
@@ -195,6 +195,7 @@ function ListRule({
               <Change
                 label={`Remove ${entry}`}
                 short="Remove"
+                variant="quiet"
                 run={(confirm) => remove(entry, confirm)}
                 changed={changed}
               />
@@ -767,6 +768,9 @@ export function YourRules() {
       <p>
         How calls come through: who gets through, what is urgent, what sellers and partners hear, and how things reach
         you.
+      </p>
+      <p className="small">
+        <Link href="/settings">Back to Settings</Link>
       </p>
       {slug ? <RulesOf key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
     </section>

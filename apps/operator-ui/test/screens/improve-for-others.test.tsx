@@ -105,7 +105,7 @@ describe('S23.37 Settings, Improve for others', () => {
   it('shows the help before switching on, and switching on waits for Approve here', async () => {
     const user = userEvent.setup();
     const { seen, now } = stand();
-    expect(await screen.findByRole('heading', { name: 'Improve for others' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Share what your receptionist learned' })).toBeTruthy();
     const help = screen.getByRole('list', { name: 'What improve for others does' });
     for (const line of HELP) expect(within(help).getByText(line)).toBeTruthy();
 

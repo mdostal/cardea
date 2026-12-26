@@ -27,7 +27,7 @@ export const DICTATION_MISSING_LINE: Record<VoiceMissing, string> = {
   speech_server:
     'Your speech server cannot be reached, so speaking is off. Start it, or choose another speech provider in Settings. Cardea does not send the audio anywhere else.',
   this_voice: 'Speaking instead of typing needs a Google key, or a running speech server. Add one in Settings.',
-  not_running: 'Voice is set up but not running, so speaking is off. Restart Cardea on the machine that runs it.',
+  not_running: 'Speaking is off until voice runs. Restart Cardea on the Talk page to turn it on.',
 };
 
 /** What a stop for a reason says. */

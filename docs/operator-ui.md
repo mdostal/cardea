@@ -73,7 +73,8 @@ An entry with more than one screen shows them as tabs under the top bar (`nav` n
 address that worked before still opens its screen (`/live`, `/messages`, `/meetings`, `/approvals`, `/inbox`,
 `/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
 what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
-meetings, and the last conversations with a one-line summary. Its entry carries the approvals and bookings
+meetings, and the last conversations with a one-line summary. One line above says whether it answers, today's conversations, what is
+booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries the approvals and bookings
 counts; Conversations carries the unread messages.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
@@ -448,7 +449,8 @@ They show only what the operations return.
 - **Call list** (`calls.list`): newest first, one row per call: who called and what about, then the time,
   the channel, the outcome in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
   ended amber) and the duration. A search box finds a loaded call by name or words; filters narrow by
-  outcome and to today. `calls.list` has no cursor, so
+  outcome and by time (today, 7 or 30 days), and the order is newest, oldest or longest first. The filters live in the
+  address (`/calls?outcome=message_taken&when=week&sort=longest`), so a view can be kept as a bookmark. `calls.list` has no cursor, so
   "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
   the event stream: it is pinned on top with the accent dot and the caller through `UntrustedText`, and
   opens the live panel. The name and the summary's first sentence are marked fields, so the list carries one
@@ -611,7 +613,15 @@ to about 28¢ of 40¢, under the plan's 32¢; the lookup has no model and costs 
 installed Chromium the browser test skips and says why; the hour test always runs. These are Cardea's own times on
 one machine, not a real meeting's: the live checks above are still `not_run`.
 
+"Find a page" (`src/app/GoTo.tsx`, Ctrl K or the button in the top bar) goes to any screen or settings page by name.
+
 ## Setup wizard and settings
+
+Settings is a short first page with a page for each area (PANT-3612): Bookings (`/settings/bookings`), How it thinks
+(`/settings/thinking`), Connections (`/settings/connections`), Improve for others (`/settings/share`) and Every setting
+(`/settings/all`), beside Your rules, Voices and models, Phone line and Where it runs. Connections opens with "How it
+fits together": the way a call travels and what each outside service is given, from the adapters chosen. An approval
+shows what it does in one line; where it came from, its id and the terminal command are under Details.
 
 `/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`
 (`src/wizard/`) are the browser front end of the setup wizard and the settings of the selected

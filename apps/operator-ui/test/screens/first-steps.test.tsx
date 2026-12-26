@@ -140,7 +140,9 @@ describe('the front of Settings', () => {
     );
     const list = await screen.findByRole('region', { name: 'Connections' });
     expect(within(list).getByRole('link', { name: /Connect.*Phone line/ })).toBeTruthy();
-    expect(within(list).getByText('Booking calendar in use')).toBeTruthy();
+    // Once in the picture of how it fits together, once in the list.
+    expect(within(list).getAllByText('Booking calendar in use')).toHaveLength(2);
+    expect(within(list).getByRole('heading', { name: 'How it fits together' })).toBeTruthy();
     const more = within(list).getByText('Search by meaning').closest('details');
     expect(more?.open).toBe(false);
   });

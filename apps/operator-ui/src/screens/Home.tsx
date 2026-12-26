@@ -87,7 +87,19 @@ function Waiting({ slug }: { slug: string }) {
 /** How many calls are read for today's count; more than that shows as "50+". */
 const COUNTED = 50;
 
-type Recent = { rows: readonly ListedCall[]; today: number } | null;
+/** The last seven days, oldest first, with how many conversations each had. */
+type Day = { day: string; count: number };
+type Recent = { rows: readonly ListedCall[]; today: number; week: readonly Day[] } | null;
+
+function weekOf(rows: readonly ListedCall[], now = new Date()): Day[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
+    return {
+      day: date.toLocaleDateString([], { weekday: 'short' }),
+      count: rows.filter(({ call }) => isToday(call.started_at, date)).length,
+    };
+  });
+}
 
 function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): void } {
   const { client } = useServices();
@@ -105,6 +117,7 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
         setRecent({
           rows: rows.slice(0, LAST_CALLS),
           today: rows.filter(({ call }) => isToday(call.started_at)).length,
+          week: weekOf(rows),
         });
       },
       () => live && setFailed(true),
@@ -117,7 +130,8 @@ function useRecent(slug: string): { recent: Recent; failed: boolean; retry(): vo
 }
 
 /** The state in one line: is it answering, what today brought, what is booked. Only what could be read is said. */
-function StateStrip({ slug, today }: { slug: string; today: number | null }) {
+function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
+  const today = recent?.today ?? null;
   const connections = useConnections(slug);
   const { ahead, loaded } = useHeldRequests(slug);
   if (!connections && today === null) return null;
@@ -146,7 +160,31 @@ function StateStrip({ slug, today }: { slug: string; today: number | null }) {
           </Link>
         </li>
       ) : null}
+      {recent && recent.week.some(({ count }) => count > 0) ? <Week week={recent.week} /> : null}
     </ul>
+  );
+}
+
+/** The week as seven small bars; the words say the same for whoever does not see them. */
+function Week({ week }: { week: readonly Day[] }) {
+  const total = week.reduce((sum, { count }) => sum + count, 0);
+  const most = Math.max(...week.map(({ count }) => count));
+  const all = `${total >= COUNTED ? `${COUNTED}+` : total} in the last 7 days`;
+  return (
+    <li className="week">
+      <Link href="/calls?when=week">
+        <span>{all}</span>
+        <span className="week-bars" aria-hidden="true">
+          {week.map(({ day, count }, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: seven days in order
+            <span key={i} title={`${day}: ${count}`}>
+              <i style={{ height: `${Math.round((count / most) * 100)}%` }} />
+              {day.slice(0, 1)}
+            </span>
+          ))}
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -184,7 +222,7 @@ function HomeOf({ slug }: { slug: string }) {
   const calls = useRecent(slug);
   return (
     <>
-      <StateStrip slug={slug} today={calls.recent?.today ?? null} />
+      <StateStrip slug={slug} recent={calls.recent} />
       <div className="home-columns">
         <div>
           <Waiting slug={slug} />

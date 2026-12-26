@@ -46,6 +46,7 @@ import { Answering } from './Answering';
 import { ConnectCalendar } from './ConnectCalendar';
 import { ConnectionList } from './ConnectionList';
 import { isCalendarToBook } from './connect-next';
+import { HowItFits } from './HowItFits';
 import { JoinerSignIn } from './JoinerSignIn';
 import { SHARED_BEFORE } from './Knowledge';
 import { PhoneLine } from './PhoneLine';
@@ -269,7 +270,14 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
   }
   if (area === 'thinking') return <ThinkingPart key={`thinking-${slug}`} slug={slug} />;
   if (area === 'share') return <ImproveForOthers key={`share-${slug}`} slug={slug} />;
-  if (area === 'connections') return <ConnectionList adapters={settings.adapters} />;
+  if (area === 'connections') {
+    return (
+      <>
+        <HowItFits adapters={settings.adapters} />
+        <ConnectionList adapters={settings.adapters} />
+      </>
+    );
+  }
   if (area === 'all') {
     return (
       <div className="every-setting">
