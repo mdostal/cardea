@@ -41,6 +41,17 @@ export interface HeardOutFilerDeps {
   ask?(list: ReturnType<typeof onePagerList>): Promise<{ ok: boolean; reason?: string }>;
 }
 
+/** The conversation kind a person was heard in: a meeting, a call, a Gmail thread or another typed chat. */
+export function heardInKind(path: {
+  meeting: boolean;
+  channelKind: 'message' | 'live' | undefined;
+  channelId: string;
+}): HeardOutFilerDeps['kind'] {
+  if (path.meeting) return 'meeting';
+  if (path.channelKind !== 'message') return 'call';
+  return path.channelId.startsWith('channel.gmail') ? 'mail' : 'chat';
+}
+
 /** Files one heard-out person. Never throws. */
 export async function fileHeardOutCaller(
   deps: HeardOutFilerDeps,

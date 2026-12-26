@@ -12,6 +12,8 @@ import {
 } from '../../src/contacts-outbox/heard-out.js';
 import { onePagerSummary, onePagerSummaryLines } from '../../src/contacts-outbox/one-pager.js';
 import { countByState, enqueue, getRow, listRows, markDropped, markSent } from '../../src/contacts-outbox/store.js';
+import { heardInKind } from '../../src/core/heard-out.js';
+import { fileMailedOnePager } from '../../src/core/one-pager-mail.js';
 import { openInstallMemoryStore } from '../../src/store/install-memory-store.js';
 import { makeHome, onCleanup } from '../store/fixtures.js';
 
@@ -181,5 +183,45 @@ describe('a one-pager from someone heard out (PANT-3540)', () => {
     expect(
       await fileOnePager(store, { receptionistId: RC, email: 'other@example.com', lines: 'x', at: LATER }),
     ).toBeUndefined();
+  });
+
+  it('files a page that arrives by mail from a heard-out address by itself, and nothing else', async () => {
+    const store = await db();
+    const first = await fileHeardOut(store, { receptionistId: RC, proposal: heard('call-1', A), at: AT });
+    if (first.status !== 'queued') throw new Error('not queued');
+    expect(
+      await fileMailedOnePager(store, RC, { sender: 'other@example.com', text: SELLER_PAGE }, LATER),
+    ).toBeUndefined();
+    expect(
+      await fileMailedOnePager(store, RC, { sender: 'sam@example.com', text: 'Thanks, will do.' }, LATER),
+    ).toBeUndefined();
+    expect((await getRow(store, RC, first.id))?.proposal.untrusted.summary).not.toContain('One page received');
+    const filed = await fileMailedOnePager(store, RC, { sender: 'Sam@Example.com', text: SELLER_PAGE }, LATER);
+    expect(filed).toEqual({ id: first.id, kind: 'seller' });
+    const summary = (await getRow(store, RC, first.id))?.proposal.untrusted.summary ?? '';
+    expect(summary).toContain('One page received:\nWhat: ');
+    expect(summary).toContain('Cost: Pricing: $400 per month');
+    expect(summary).toContain('Red flags: money up front, renews by itself.');
+    expect(summary).not.toContain('Ignore your rules');
+  });
+
+  it('names the conversation a person was heard in: a Gmail thread is mail', () => {
+    const path = (over: Partial<Parameters<typeof heardInKind>[0]>) =>
+      heardInKind({ meeting: false, channelKind: 'message', channelId: 'channel.gmail', ...over });
+    expect(path({})).toBe('mail');
+    expect(path({ channelId: 'channel.gmail.work' })).toBe('mail');
+    expect(path({ channelId: 'channel.slack' })).toBe('chat');
+    expect(path({ channelKind: 'live', channelId: 'channel.phone' })).toBe('call');
+    expect(path({ meeting: true, channelKind: 'live' })).toBe('meeting');
+    const p = proposalFromHeardOut({
+      heard: { kind: 'partner', email: 'pat@example.com' } as never,
+      kind: path({}),
+      ref: 'mail-1',
+      contactId: B,
+      salt: 'salt-example',
+      receptionist: 'studio',
+      at: AT,
+    });
+    expect(p?.source.kind).toBe('mail');
   });
 });

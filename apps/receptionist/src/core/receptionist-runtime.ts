@@ -109,7 +109,7 @@ import { createTakeoverService, type OperatorOutput, type TakeoverService } from
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import { offerCallContact } from './call-contacts.js';
-import { fileHeardOutCaller } from './heard-out.js';
+import { fileHeardOutCaller, heardInKind } from './heard-out.js';
 import type { LiveSide } from './live-side.js';
 import { hedgedModel, reportingModel } from './model-failures.js';
 
@@ -910,14 +910,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 home,
                 store,
                 slug,
-                kind:
-                  meeting !== undefined
-                    ? 'meeting'
-                    : deps.path.channelKind !== 'message'
-                      ? 'call'
-                      : deps.path.channelId.startsWith('channel.gmail')
-                        ? 'mail'
-                        : 'chat',
+                kind: heardInKind({
+                  meeting: meeting !== undefined,
+                  channelKind: deps.path.channelKind,
+                  channelId: deps.path.channelId,
+                }),
                 now,
                 warn,
                 before: async (sessionId) => offering.get(sessionId),
