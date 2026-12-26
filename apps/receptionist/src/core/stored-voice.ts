@@ -6,10 +6,11 @@ import {
   SipSettingsSchema,
   sipChannel,
 } from '../adapters/channel/phone-sip/descriptor.js';
-import { SPEECH_VOICES, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 import {
   type LiveKitSettings,
   LiveKitSettingsSchema,
+  OPENAI_VOICES,
   speechKeyOf,
 } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
@@ -90,6 +91,23 @@ function ownSpeechServer(raw: unknown): string | undefined {
   return parsed.success ? speechServerOf(parsed.data) : undefined;
 }
 
+export function browserRoomVoice(home: VoiceDeps['home'], slug: string, provider: LiveKitSettings['tts']['provider']) {
+  return async (assistant: string) => {
+    const spec = (await assistantPresence(home, slug, assistant))?.voice;
+    if (!spec?.voice) return undefined;
+    // Never redirect a private speech server to a cloud provider or send it another provider's voice.
+
+    if (
+      spec.provider !== undefined &&
+      spec.provider !== provider &&
+      !(provider === 'openai' && ttsAdapterIdForProvider(spec.provider) === TTS_OPENAI_ID)
+    )
+      return undefined;
+    if (provider === 'openai' && !OPENAI_VOICES.some((v) => v === spec.voice)) return undefined;
+    return { voice: spec.voice, ...(spec.model && { model: spec.model }) };
+  };
+}
+
 function speechServerOf(settings: LiveKitSettings): string | undefined {
   return settings.stt.provider === LOCAL_SPEECH ? (settings.speechServer?.baseUrl ?? undefined) : undefined;
 }
@@ -157,20 +175,7 @@ export async function openStoredVoice(
     serverBinary,
     speechKey,
     salt: opened.salt,
-    async roomVoice(assistant) {
-      const spec = (await assistantPresence(home, slug, assistant))?.voice;
-      if (!spec?.voice) return undefined;
-      // Never redirect a private speech server to a cloud provider or send it another provider's voice.
-      const provider = settings.tts.provider;
-      if (
-        spec.provider !== undefined &&
-        spec.provider !== provider &&
-        !(provider === 'openai' && ttsAdapterIdForProvider(spec.provider) === TTS_OPENAI_ID)
-      )
-        return undefined;
-      if (provider === 'openai' && !SPEECH_VOICES.some((v) => v === spec.voice)) return undefined;
-      return { voice: spec.voice, ...(spec.model && { model: spec.model }) };
-    },
+    roomVoice: browserRoomVoice(home, slug, settings.tts.provider),
     host: {
       async begin(init) {
         const current = await runtime.access.receptionist(slug);

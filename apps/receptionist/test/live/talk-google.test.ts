@@ -4,8 +4,9 @@
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TtsAdapter } from '@cardea/conversation';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
+import * as googleStream from '../../src/adapters/tts/google-stream.js';
 import type { StreamingStt } from '../../src/contracts/meeting.js';
 import { signInBrowser } from '../support/browser-session.js';
 import { SLUG } from '../support/fake-providers.js';
@@ -103,4 +104,46 @@ it('without a Google key it still says what voice needs', async () => {
   phone = await livePhone({ talkGoogle: google().seam });
   const browser = await signInBrowser(phone);
   expect((await browser.call('talk.voice', { slug: SLUG })).body.data).toMatchObject({ configured: false });
+});
+
+it('speaks each answering assistant on one Google listening key and falls back without an OpenAI key', async () => {
+  const voices: string[] = [];
+  const samples = vi.spyOn(googleStream, 'googleSpeechSamples').mockImplementation(async function* (opts) {
+    voices.push(opts.voice);
+    yield Buffer.alloc(4800, 1);
+  });
+  try {
+    phone = await livePhone({ talkGoogle: { listening: google().seam.listening }, afterInit: withKey });
+    const browser = await signInBrowser(phone);
+    const origin = new URL(phone.operatorUrl).origin;
+    for (const [name, provider, voice, expected] of [
+      ['ada', 'google', 'Puck', 'Puck'],
+      ['bo', 'google', 'Charon', 'Charon'],
+      ['cy', 'openai', 'nova', 'Kore'],
+    ] as const) {
+      for (const argv of [
+        ['assistants', 'set', name, '--name', name, '--voice-provider', provider, '--voice', voice],
+        ['roles', 'assign', SLUG, '--audience', 'outside', '--default', name],
+      ]) {
+        const result = await phone.h.run(argv, { confirm: true });
+        expect(result.exitCode, result.err).toBe(0);
+      }
+      voices.length = 0;
+      const socket = new WebSocket(`${origin.replace('http', 'ws')}/api/v1/ui/voice`, {
+        headers: { origin, 'sec-fetch-site': 'same-origin' },
+      });
+      try {
+        await new Promise((resolve) => socket.once('open', resolve));
+        socket.send(JSON.stringify({ t: 'start', token: browser.token, receptionist: SLUG }));
+        await until(async () => voices.length > 0);
+        expect(voices[0]).toBe(expected);
+        socket.send(JSON.stringify({ t: 'end' }));
+        await new Promise((resolve) => socket.once('close', resolve));
+      } finally {
+        socket.terminate();
+      }
+    }
+  } finally {
+    samples.mockRestore();
+  }
 });
