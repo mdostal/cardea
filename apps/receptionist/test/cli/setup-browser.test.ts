@@ -3,7 +3,7 @@
 // real composition root on 127.0.0.1 and an ephemeral port, and prints the wizard address and a
 // pairing code; the browser signs in with the code and creates the first receptionist.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,12 @@ import { isInitialised } from '../../src/core/init.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { secretsPath } from '../../src/home/token.js';
 import { operations } from '../../src/operations/index.js';
-import { runSetupBrowser, SETUP_BROWSER_LOG, wizardAddress } from '../../src/operations/interactive/setup-browser.js';
+import {
+  hasDesktop,
+  runSetupBrowser,
+  SETUP_BROWSER_LOG,
+  wizardAddress,
+} from '../../src/operations/interactive/setup-browser.js';
 import { freePort } from '../support/free-port.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { cardea, cardeaWith, startedServices } from './helpers.js';
@@ -275,5 +280,45 @@ describe('wizardAddress', () => {
       url: 'http://127.0.0.1:8752/ui/start',
       everyAddress: true,
     });
+  });
+});
+
+describe('cardea setup browser --open (PANT-3603)', () => {
+  const at = async (env: NodeJS.ProcessEnv, open: boolean) => {
+    const out: string[] = [];
+    const opened: string[] = [];
+    const home = freshHome();
+    mkdirSync(home, { recursive: true });
+    await runSetupBrowser(
+      { home, open },
+      {
+        env,
+        isTerminal: true,
+        services: { listReceptionists: async () => [] },
+        ownService: async () => 'http://127.0.0.1:8752',
+        openPage: (url) => opened.push(url),
+        write: (text) => out.push(text),
+      },
+    );
+    return { out: out.join(''), opened };
+  };
+
+  it('opens the start page and shows no code; asked without --open it opens nothing', async () => {
+    const opened = await at({ DISPLAY: ':9' }, true);
+    expect(opened.opened).toEqual(['http://127.0.0.1:8752/ui/start']);
+    expect(opened.out).toContain('http://127.0.0.1:8752/ui/start');
+    expect(opened.out).not.toMatch(CODE);
+    expect((await at({ DISPLAY: ':9' }, false)).opened).toEqual([]);
+  });
+
+  it('prints the address and the code where there is no desktop', async () => {
+    const run = await at({ DISPLAY: ':9', SSH_CONNECTION: '192.0.2.1 1 192.0.2.2 22' }, true);
+    expect(run.opened).toEqual([]);
+    expect(run.out).toMatch(CODE);
+    expect(hasDesktop({}, 'linux')).toBe(false);
+    expect(hasDesktop({ WAYLAND_DISPLAY: 'wayland-1' }, 'linux')).toBe(true);
+    expect(hasDesktop({}, 'darwin')).toBe(true);
+    expect(hasDesktop({ CARDEA_TEST: '1' }, 'darwin')).toBe(false);
+    expect(hasDesktop({ CARDEA_UI_SIGN_IN: 'code' }, 'darwin')).toBe(false);
   });
 });

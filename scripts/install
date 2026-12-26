@@ -6,13 +6,12 @@
 # It needs no Node, no git and no npm on the machine: it downloads Node 24 from nodejs.org (checked
 # against the release's SHASUMS256.txt) unless a Node 24.15 or newer is already there, downloads the
 # Cardea source as an archive, builds it in its own folder, puts a `cardea` command in $HOME/.local/bin and
-# starts the setup wizard (with --browser: starts Cardea and prints the sign-in code of the setup wizard
-# in the browser, PANT-3320). Run it again to update; your receptionists and keys are kept, because they
+# opens the setup in your browser (PANT-3603; with --terminal: runs the setup wizard in the terminal). Run it again to update; your receptionists and keys are kept, because they
 # live in the instance home, never in the program folder. Nothing is installed system-wide and no
 # administrator password is asked for. macOS and Linux; on Windows, run it inside WSL.
 #
-# Options: --ref <branch or tag> (default main), --dir <program folder>, --browser, --no-setup, --no-path,
-# --help.
+# Options: --ref <branch or tag> (default main), --dir <program folder>, --terminal, --no-setup, --no-path,
+# --help. --browser, once needed for the setup in the browser, still works and changes nothing.
 # Environment: CARDEA_INSTALL_DIR, CARDEA_INSTALL_REF, CARDEA_INSTALL_BIN (where the `cardea` command
 # goes), CARDEA_INSTALL_SOURCE (a local folder or archive URL instead of the GitHub archive).
 #
@@ -34,7 +33,7 @@ fail() {
 usage() {
   sed -n '2,18p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//' ||
     true
-  printf 'usage: install [--ref <branch or tag>] [--dir <folder>] [--browser] [--no-setup] [--no-path]\n'
+  printf 'usage: install [--ref <branch or tag>] [--dir <folder>] [--terminal] [--no-setup] [--no-path]\n'
 }
 
 node_is_new_enough() {
@@ -156,12 +155,13 @@ main() {
   local ref=${CARDEA_INSTALL_REF:-main}
   local dir=${CARDEA_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/cardea-app}
   local bin=${CARDEA_INSTALL_BIN:-$HOME/.local/bin}
-  local setup=1 path=1
+  local setup=browser path=1
   while [ $# -gt 0 ]; do
     case "$1" in
     --ref) [ $# -ge 2 ] || fail '--ref needs a branch or tag'; ref=$2; shift 2 ;;
     --dir) [ $# -ge 2 ] || fail '--dir needs a folder'; dir=$2; shift 2 ;;
     --browser) setup=browser; shift ;;
+    --terminal) setup=terminal; shift ;;
     --no-setup) setup=0; shift ;;
     --no-path) path=0; shift ;;
     -h | --help) usage; return 0 ;;
@@ -205,14 +205,14 @@ main() {
   say "the cardea command is $bin/cardea"
 
   if [ "$setup" = browser ] && (: </dev/tty) 2>/dev/null; then
-    say 'starting Cardea for the setup wizard in your browser'
-    "$bin/cardea" setup browser </dev/tty || fail "setup stopped; run \"$bin/cardea setup browser\" to go on"
-  elif [ "$setup" = 1 ] && (: </dev/tty) 2>/dev/null; then
+    say 'starting Cardea and opening it in your browser'
+    "$bin/cardea" setup browser --open </dev/tty || fail "setup stopped; run \"$bin/cardea setup browser\" to go on"
+  elif [ "$setup" = terminal ] && (: </dev/tty) 2>/dev/null; then
     say 'starting the setup wizard'
     "$bin/cardea" setup </dev/tty || fail "setup stopped; run \"$bin/cardea setup\" to go on"
     say "done. Start Cardea with: $bin/cardea start"
   else
-    say "next: run \"$bin/cardea setup\" to set up your receptionist, or \"$bin/cardea setup browser\" to set it up in your browser"
+    say "next: run \"$bin/cardea setup browser\" to set it up in your browser, or \"$bin/cardea setup\" to set it up in the terminal"
   fi
 }
 

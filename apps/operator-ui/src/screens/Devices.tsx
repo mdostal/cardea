@@ -17,6 +17,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { askPermission } from '../notify/permission';
 import { keyBytes, pushUnavailable, subscriptionInput } from '../notify/push';
+import { AddDevice } from './AddDevice';
 
 export const DEVICES_PATH = '/devices';
 
@@ -104,9 +105,9 @@ export function Devices() {
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Devices</h1>
       <p className="muted">
-        The browsers and phones signed in to this Cardea. Sign one out and it is refused on its next request. Add one
-        with <code>cardea ui pair</code> at the terminal.
+        The browsers and phones signed in to this Cardea. Sign one out and it is refused on its next request.
       </p>
+      <AddDevice onClose={() => void load()} />
       {failure ? <StatusLine tone="bad">{failure}</StatusLine> : null}
       {sessions === null ? null : sessions.length === 0 ? (
         <EmptyState title="No browsers signed in" />

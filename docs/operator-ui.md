@@ -275,7 +275,10 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   own runs under your account and rewrites the Host header, because the account check does not help there.
   A program running as you on the same computer can open the page as well, as it already could run
   `cardea ui pair`.
-- **Signing in from another device.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
+- **Signing in from another device.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). In the
+  browser on the computer that runs Cardea, press **Add a device** on the Devices page (`src/screens/AddDevice.tsx`,
+  PANT-3603): it shows the address, a QR code of the address only, and the code. It answers only there, never to a
+  session on another device, and makes no code until an operator address is set. Or run
   `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
   limits the receptionists; `--name <label>` names the device); it prints the address and an
   eight-character code once. When an operator address is set (see "A phone on the network" below),
@@ -321,8 +324,8 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
   https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
   and `operator_address.set`. Changes require approval at the terminal. Once an address is set,
-  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays at the terminal and
-  is never offered over the API or MCP.
+  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays on the
+  computer Cardea runs on and is never offered over the API or MCP.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another

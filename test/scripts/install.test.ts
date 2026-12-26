@@ -60,8 +60,8 @@ describe('scripts/install', () => {
     const help = install({ HOME: tmpdir() }, '--help');
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('usage: install');
-    // PANT-3320: --browser starts the setup wizard in the browser instead of the terminal.
-    expect(help.stdout).toContain('[--browser]');
+    // PANT-3603: the setup opens in the browser unless the terminal is asked for.
+    expect(help.stdout).toContain('[--terminal]');
     expect(help.stdout).toContain('CARDEA_INSTALL_SOURCE');
     const bad = install({ HOME: tmpdir() }, '--nope');
     expect(bad.status).toBe(2);

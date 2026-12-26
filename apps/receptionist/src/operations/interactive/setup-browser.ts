@@ -15,6 +15,10 @@
 // that service with a code, as `cardea ui pair` does. A port held by anything else is not taken for
 // this home's service, so starting still fails with the reason. When it does start the service, the
 // service's log goes to a file in the home, so no log line lands above the address.
+//
+// PANT-3603: with `--open`, which `scripts/install` passes, it opens the page in the person's own browser, where it
+// comes up signed in (D133), and shows no code. Without a desktop to open it on (a server, an SSH session) it prints
+// the address and the code as before. Nothing else opens a browser.
 
 import { join } from 'node:path';
 import { formatStarted } from '../../cli/output.js';
@@ -46,6 +50,8 @@ export interface SetupBrowserIo {
   prepare?(home: HomePath): Promise<PrepareResult>;
   /** The operator address of this home's service when it runs and answers with this home's token; tests replace it. */
   ownService?(home: HomePath): Promise<string | undefined>;
+  /** Opens the page in the person's browser; used with `--open` only. */
+  openPage?(url: string): void;
   write(text: string): void;
 }
 
@@ -79,6 +85,28 @@ export async function ownRunningService(home: HomePath): Promise<string | undefi
   }
 }
 
+/** Whether this terminal has a desktop whose browser is on this same computer. */
+export function hasDesktop(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): boolean {
+  if (env.CARDEA_TEST || env.CARDEA_UI_SIGN_IN === 'code' || env.SSH_CONNECTION || env.SSH_TTY) return false;
+  return platform === 'darwin' || Boolean(env.DISPLAY || env.WAYLAND_DISPLAY);
+}
+
+/** Opens the start page when asked to and it can; otherwise prints its address and a one-time code. */
+async function showPage(
+  home: HomePath,
+  operatorUrl: string,
+  opts: { open?: boolean },
+  io: SetupBrowserIo,
+  howToStop: string,
+): Promise<void> {
+  if (opts.open !== true || io.openPage === undefined || !hasDesktop(io.env)) {
+    return await printPairing(home, operatorUrl, io, howToStop);
+  }
+  const { url } = wizardAddress(operatorUrl);
+  io.write(`\nOpening Cardea in your browser. If nothing opens, go to:\n\n    ${url}\n\n${howToStop}`);
+  io.openPage(url);
+}
+
 /** The start page address and a one-time code, for the receptionists there are now. */
 async function printPairing(home: HomePath, operatorUrl: string, io: SetupBrowserIo, howToStop: string): Promise<void> {
   const receptionists = (await io.services.listReceptionists(home)).map((r) => String(r.slug));
@@ -90,12 +118,11 @@ async function printPairing(home: HomePath, operatorUrl: string, io: SetupBrowse
       (everyAddress
         ? "The operator listener answers on every address: from another device, use this machine's network address instead of 127.0.0.1.\n"
         : '') +
-      'Where the page needs a key, it shows the command to type; run it in another terminal window.\n' +
       howToStop,
   );
 }
 
-export async function runSetupBrowser(opts: { home?: string }, io: SetupBrowserIo): Promise<void> {
+export async function runSetupBrowser(opts: { home?: string; open?: boolean }, io: SetupBrowserIo): Promise<void> {
   if (!io.isTerminal) {
     throw new Error(
       'Refusing to print a pairing code: standard output is not a terminal, so the code could end up in a file or a log. ' +
@@ -108,7 +135,7 @@ export async function runSetupBrowser(opts: { home?: string }, io: SetupBrowserI
   const running = await (io.ownService ?? ownRunningService)(home);
   if (running !== undefined) {
     io.write(`Cardea is already running at ${running}.\n`);
-    await printPairing(home, running, io, 'Cardea keeps running in the background; nothing was started here.\n');
+    await showPage(home, running, opts, io, 'Cardea keeps running in the background; nothing was started here.\n');
     return;
   }
 
@@ -124,9 +151,10 @@ export async function runSetupBrowser(opts: { home?: string }, io: SetupBrowserI
       : formatStarted(service),
   );
   // Read after the start, so the session reaches exactly the receptionists there are now.
-  await printPairing(
+  await showPage(
     home,
     service.operatorUrl,
+    opts,
     io,
     `Keep this window open while you use Cardea: it runs here, and its log is in ${logFile}. Ctrl-C stops it; \`cardea start\` runs it again.\n`,
   );

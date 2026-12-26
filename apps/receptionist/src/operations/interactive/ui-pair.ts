@@ -11,6 +11,7 @@
 
 import { renderUnicodeCompact } from 'uqr';
 import { createPairing, formatCode, PAIRING_TTL_MS } from '../../control/ui/pairing.js';
+import { phonePage } from '../../control/ui/phone-page.js';
 import { approveView } from '../../control/ui/view-approval.js';
 import { resolveListenConfig } from '../../core/listen-config.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
@@ -35,25 +36,9 @@ export function uiAddress(env: NodeJS.ProcessEnv): { url: string; everyAddress: 
   return { url: `http://${name}:${port}/ui/`, everyAddress };
 }
 
-/** The address a phone opens: the operator address's `/ui/`. */
-export function phoneAddress(origin: string): string {
-  return `${origin.replace(/\/+$/, '')}/ui/`;
-}
-
 /** The QR code of `payload`, in terminal block characters. Its only input is the address. */
 export function addressQr(payload: string): string {
   return renderUnicodeCompact(payload, { border: 2 });
-}
-
-/** The operator address's https origin, or undefined when none is set or it cannot be read. */
-async function operatorOrigin(home: HomePath, services: UiPairIo['services']): Promise<string | undefined> {
-  if (services.operatorAddress === undefined) return undefined;
-  try {
-    const view = await services.operatorAddress.get(home);
-    return view.provider === 'none' ? undefined : view.url;
-  } catch {
-    return undefined;
-  }
 }
 
 export async function runUiPair(
@@ -87,8 +72,7 @@ export async function runUiPair(
     throw new Error(`No receptionist ${unknown.join(', ')}. Run \`cardea receptionist list\` to see them.`);
   }
   const { url, everyAddress } = uiAddress(io.env);
-  const origin = await operatorOrigin(home, io.services);
-  const phone = origin === undefined ? undefined : phoneAddress(origin);
+  const phone = await phonePage(home, io.services);
   // Built before the code exists, from the address alone.
   const qr = phone === undefined ? undefined : addressQr(phone);
   const code = createPairing(home, { receptionists: chosen, name: opts.name ?? null });

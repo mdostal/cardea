@@ -11,6 +11,12 @@ export const MODEL_ROUTE = '/api/v1/ui/model';
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 export const KEY_ROUTE = '/api/v1/ui/key';
 export const PHONE_ROUTE = '/api/v1/ui/phone';
+export const DEVICE_ROUTE = '/api/v1/ui/device';
+
+/** What "Add a device" answers (PANT-3603). `elsewhere`: this browser is not on the computer Cardea runs on. */
+export type NewDevice =
+  | { state: 'elsewhere' | 'no_address' }
+  | { state: 'ready'; code: string; minutes: number; address: string; qr: string[] };
 
 /** A phone company this page can connect, with the keys it asks for. */
 export interface PhoneCompany {
@@ -225,6 +231,8 @@ export interface PhoneAnswer {
   label?: string;
 }
 export interface PersonClient {
+  /** A one-time code for another device, with the page it opens. */
+  addDevice(): Promise<NewDevice>;
   removeSetupHelper(created: string, interview: string): Promise<{ removed: true }>;
   setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
   look(id: string): Promise<WaitingChange>;
@@ -324,6 +332,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
   }
 
   return {
+    addDevice: () => post<NewDevice>(DEVICE_ROUTE, {}),
     look: (id) => post<WaitingChange>(APPROVAL_ROUTE, { id, decision: 'show' }),
     approve: (id, keys, options) =>
       post<Approved>(APPROVAL_ROUTE, {

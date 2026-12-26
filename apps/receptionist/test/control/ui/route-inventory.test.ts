@@ -42,6 +42,7 @@ describe('UI.30 route inventory', () => {
         .sort((a, b) => a.url.localeCompare(b.url)),
       { method: 'GET', url: '/api/v1/status' },
       { method: 'POST', url: '/api/v1/ui/approval' },
+      { method: 'POST', url: '/api/v1/ui/device' },
       { method: 'GET', url: '/api/v1/ui/dictation' },
       { method: 'POST', url: '/api/v1/ui/flayr' },
       { method: 'GET', url: '/api/v1/ui/google/return' },

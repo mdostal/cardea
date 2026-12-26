@@ -235,7 +235,7 @@ export function SetupChat() {
       <div className="setup-chat">
         <div className="setup-talk">
           {begun ? <Created chat={chat} busy={busy} onFinish={finish} onDecided={check} /> : null}
-          {chat.model.ready || begun ? null : <ModelKeyStep model={chat.model} busy={busy} onCheck={check} />}
+          {chat.model.ready || begun ? null : <ModelKeyStep planBelow model={chat.model} busy={busy} onCheck={check} />}
           <section className="card" aria-label="Setup chat">
             <div className="setup-lines" role="log" aria-label="Conversation">
               {chat.lines.map((line, index) => (

@@ -41,7 +41,7 @@ The routes are `POST /api/v1/ui/approval`, `POST /api/v1/ui/model`, `POST /api/v
 
 ## What stays at a terminal
 
-- Pairing another device (`cardea ui pair`).
+- Pairing another device from anywhere but the computer Cardea runs on. There, **Add a device** on the Devices page gives the same one-time code as `cardea ui pair` (`POST /api/v1/ui/device`, `device-route.ts`, PANT-3603); a session on another device never can.
 - A change that asks for a code there (the desk's rules) or is confirmed part by part (`cardea setup apply`).
 - A change that needs a key of its own typed with it and is not an adapter key above: a rented server, remote backup and a meeting joiner added with `meetings.joiners.add`.
 - The setup helper alone can be removed on the finished setup page (PANT-3463). A same-origin browser session reaching every receptionist must confirm this separately. No API token or MCP tool can use this shortcut.
@@ -52,4 +52,4 @@ A new admin operation stays at the terminal until it is named in `person-route.t
 
 ## What this does not protect against
 
-The session token is what proves the person. A script or browser extension that can read the page, or a program that drives the signed-in browser, could press Approve as the person could. The listener is reachable on the machine itself or the operator's private network only, a session can be revoked under Devices, and pairing needs the terminal. A device check such as a passkey could be added per approval later; it needs `localhost` or https addresses.
+The session token is what proves the person. A script or browser extension that can read the page, or a program that drives the signed-in browser, could press Approve as the person could. The listener is reachable on the machine itself or the operator's private network only, a session can be revoked under Devices, and pairing needs the computer Cardea runs on. A device check such as a passkey could be added per approval later; it needs `localhost` or https addresses.

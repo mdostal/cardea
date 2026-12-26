@@ -90,7 +90,8 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
         <h1 id="screen-title">Sign in</h1>
         <p className="muted">
           This browser is not on the computer that runs Cardea, or Cardea was set to ask for a code everywhere. On that
-          computer, run <code>cardea ui pair</code> and type the code it prints. A code works once, for thirty minutes.
+          computer, open Cardea, go to Devices and press Add a device, or run <code>cardea ui pair</code>. Type the code
+          it shows here. A code works once, for thirty minutes.
         </p>
         <form onSubmit={submit} noValidate>
           <label className="lbl" htmlFor="pairing-code">
