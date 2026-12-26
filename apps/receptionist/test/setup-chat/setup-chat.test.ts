@@ -12,7 +12,13 @@ import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { saveInstallModel } from '../../src/settings/install-model.js';
 import { DEFAULT_NAME } from '../../src/setup-chat/draft.js';
-import { FAILED_LINES, GUESSED_LINE, NOTHING_CHANGED_LINE, READY_LINE, SETUP_SECRET_LINE } from '../../src/setup-chat/lines.js';
+import {
+  FAILED_LINES,
+  GUESSED_LINE,
+  NOTHING_CHANGED_LINE,
+  READY_LINE,
+  SETUP_SECRET_LINE,
+} from '../../src/setup-chat/lines.js';
 import {
   claimsDone,
   type SetupDecision,
@@ -202,7 +208,9 @@ describe('the setup chat', () => {
       ]),
     );
     await call('start');
-    expect(last(await call('say', { text: 'Nova' }))).toBe('Changed in the plan: a new assistant, Nova. How should she sound?');
+    expect(last(await call('say', { text: 'Nova' }))).toBe(
+      'Changed in the plan: a new assistant, Nova. How should she sound?',
+    );
     for (const claim of ['Nova is live.', "I've set up your receptionist.", 'Everything is done.', 'All set.']) {
       expect(claimsDone(claim), claim).toBe(true);
     }
@@ -234,7 +242,12 @@ describe('the setup chat', () => {
       await call('edit', { what: 'role', kind: 'external-receptionist', assistants: ['Nova'] });
       await call('edit', { what: 'role', kind: 'general-screener', assistants: ['Nova'] });
       await call('edit', { what: 'role', kind: 'sales', assistants: ['Otto'] });
-      const ready = await call('edit', { what: 'role', kind: 'internal-assistant', job: 'my own words', assistants: ['Otto'] });
+      const ready = await call('edit', {
+        what: 'role',
+        kind: 'internal-assistant',
+        job: 'my own words',
+        assistants: ['Otto'],
+      });
       expect(ready.draft.roles.map((role: Out) => role.job?.value ?? null)).toEqual([null, null, null, 'my own words']);
       return made;
     };
@@ -250,7 +263,9 @@ describe('the setup chat', () => {
       expect(jobs[2].value).toContain('book meetings with clients');
       // Typed by hand: never replaced.
       expect(jobs[3]).toEqual({ value: 'my own words', source: 'edited' });
-      expect(out.draft.later).toEqual(['Later I would also like outreach campaigns to new prospects from my other product']);
+      expect(out.draft.later).toEqual([
+        'Later I would also like outreach campaigns to new prospects from my other product',
+      ]);
       expect(JSON.stringify(jobs)).not.toContain('outreach');
       const reply = last(out);
       expect(reply).not.toContain('already captured');

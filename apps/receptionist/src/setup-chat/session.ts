@@ -41,6 +41,7 @@ import {
   type SetupDraft,
   settle,
 } from './draft.js';
+import { changedLine, changedParts, fillJobs, hear, laterLine, noteLater, snapshot } from './heard.js';
 import {
   FAILED_LINES,
   GUESSED_LINE,
@@ -52,7 +53,6 @@ import {
   SETUP_LINES,
   SETUP_SECRET_LINE,
 } from './lines.js';
-import { changedLine, changedParts, fillJobs, hear, laterLine, noteLater, snapshot } from './heard.js';
 import { SETUP_FACTS, setupRules } from './rules-text.js';
 
 const SAY_MAX = 600;
