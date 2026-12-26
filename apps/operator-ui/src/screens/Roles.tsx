@@ -24,6 +24,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { customizePath } from '../customize/paths';
+import { ThinksWith } from '../thinking/ThinkingPart';
 import { Customize } from './Customize';
 
 export const MAX_WEIGHT = 100;
@@ -215,6 +216,8 @@ function WhoAnswers() {
         Which assistants answer here. Knowledge, rules and permissions stay the role's, whichever assistant answers. A
         change takes effect once you approve it.
       </p>
+
+      <ThinksWith key={slug} slug={slug} />
 
       {error ? <StatusLine tone="warn">{error}</StatusLine> : null}
 

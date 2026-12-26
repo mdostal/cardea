@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listRows } from '../../src/contacts-outbox/store.js';
 import { fileHeardOutCaller } from '../../src/core/heard-out.js';
-import { ONE_PAGER_SELLER_SUBJECT, ONE_PAGER_SUBJECT } from '../../src/dispatch/one-pager.js';
+import { ONE_PAGER_SUBJECT, SELLER_ONE_PAGER_SUBJECT } from '../../src/dispatch/one-pager.js';
 import { listHeldReplies } from '../../src/replies/store.js';
 import { SLUG, storeConnections, withStore } from '../dispatch/support.js';
 import { slug } from '../store/fixtures.js';
@@ -23,7 +23,7 @@ afterEach(async () => {
 const AT = '2026-12-18T10:00:00.000Z';
 const CONTACT = 'ct_aaaaaaaaaaaaaaaaaaaaaaaa';
 
-async function file(heard: Parameters<typeof fileHeardOutCaller>[1], connected = true) {
+async function file(heard: Parameters<typeof fileHeardOutCaller>[1], connected = true, onePager = true) {
   const warned: string[] = [];
   await withStore(h.home, async (store) => {
     if (connected) await storeConnections(store, [{ autonomy: 'approve_before_send' }]);
@@ -41,7 +41,7 @@ async function file(heard: Parameters<typeof fileHeardOutCaller>[1], connected =
         warn: (_e, message) => warned.push(message),
       },
       heard,
-      { sessionId: 'call-1', contactId: CONTACT, endedAt: AT },
+      { sessionId: 'call-1', contactId: CONTACT, endedAt: AT, onePager },
     );
     const rows = opened.store.installMemory
       ? await listRows(opened.store.installMemory, opened.store.receptionistId)
@@ -73,7 +73,7 @@ describe('after hearing someone out (PANT-3540)', () => {
       ),
     );
     expect(dispatches).toEqual([
-      { source: 'partner_intake', subject: ONE_PAGER_SELLER_SUBJECT, submitted_via: 'receptionist' },
+      { source: 'seller_intake', subject: SELLER_ONE_PAGER_SUBJECT, submitted_via: 'receptionist' },
     ]);
   });
 

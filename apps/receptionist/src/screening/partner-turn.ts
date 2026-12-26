@@ -3,14 +3,24 @@
 // pay us. The two are never mixed, and that is held in code around the turn model, not only in the rules:
 // - the model says in the same turn which way this party's work goes (`brings_work`, `wants_work` or `unknown`);
 //   the first direction it names holds for the rest of the conversation;
-// - while the direction is unknown, a reply that names a referral figure is replaced with the question;
+// - while the direction is unknown, a reply that names a referral figure is replaced with the question, once;
 // - once it is known, a reply that names a figure of the other direction only is replaced with this direction's
 //   terms, as the operator set them.
 // The routing field is stripped before the engine validates the answer.
-import { type EarlyCall, type LlmAdapter, type LlmRequest, numbersInText, startsEarly } from '@cardea/conversation';
+import {
+  type EarlyCall,
+  type LlmAdapter,
+  type LlmRequest,
+  numbersInText,
+  sentencesIn,
+  spelledToDigits,
+  startsEarly,
+} from '@cardea/conversation';
 import { z } from 'zod';
 import type { FrontDesk, PercentRange } from '../contracts/index.js';
+import { withoutTheirFigures } from './pitch.js';
 import { PARTNER_DIRECTION_LINE, referralTermsText } from './rules-text.js';
+import { saidIn } from './said.js';
 
 export { PARTNER_DIRECTION_LINE };
 
@@ -21,10 +31,29 @@ export type PartnerDirection = (typeof PARTNER_DIRECTIONS)[number];
 export const PARTNER_DIRECTION_QUESTION =
   'Before I go into terms: would you like to bring work to us, or are you looking for work from us?';
 
+/** Said in place of a referral figure when they were asked which way the work goes and it is still not known. */
+export const PARTNER_TERMS_LATER_LINE = 'The terms depend on which way the work goes, so I leave those to the team.';
+
 /** One conversation's partner state. */
 export interface PartnerTurnState {
   direction?: PartnerDirection;
+  /** The history length of the turn they were asked which way the work goes; they are asked once. */
+  askedAt?: number;
 }
+
+/** Asks both ways, in the model's own words: "would you bring work to us, or are you looking for work from us?" */
+const ASKS_DIRECTION =
+  /\b(?:bring|send|refer)\b[^.!?]*\b(?:work|clients?|customers?|referrals?|business)\b[^.!?]*\bor\b[^.!?]*\?/i;
+export const asksDirection = (reply: string): boolean => ASKS_DIRECTION.test(reply);
+
+/** The referral terms of one direction, as the operator set them. */
+export function directionTerms(referral: NonNullable<FrontDesk['referral']>, direction: PartnerDirection): string {
+  const [, wePayLine, theyPayLine] = referralTermsText(referral);
+  return (direction === 'brings_work' ? wePayLine : theyPayLine) as string;
+}
+
+/** A sentence about who pays whom: it is a term, also when the figure in it is the caller's own. */
+const PAYS = /\b(?:pays?|paid|gets?|receives?|earns?|keeps?|gives?)\b/i;
 
 const DIRECTION_FIELD = z
   .enum([...PARTNER_DIRECTIONS, 'unknown'])
@@ -53,18 +82,21 @@ export function partnerReply(
   reply: string,
   referral: NonNullable<FrontDesk['referral']>,
   direction: PartnerDirection | undefined,
+  /** What they said so far: their own figure may be said back, outside a sentence about who pays whom. */
+  theySaid = '',
 ): string | undefined {
   const wePay = figures(referral.wePay);
   const theyPay = figures(referral.theyPay);
-  if (!PERCENT.test(reply.normalize('NFKC'))) return undefined;
-  const said = numbersInText(reply);
+  const text = sentencesIn(spelledToDigits(reply.normalize('NFKC')))
+    .filter((sentence) => PAYS.test(sentence) || withoutTheirFigures(sentence, theySaid) !== '')
+    .join(' ');
+  if (!PERCENT.test(text)) return undefined;
+  const said = numbersInText(text);
   if (direction === undefined)
     return said.some((n) => wePay.has(n) || theyPay.has(n)) ? PARTNER_DIRECTION_QUESTION : undefined;
   const [own, other] = direction === 'brings_work' ? [wePay, theyPay] : [theyPay, wePay];
   if (!said.some((n) => other.has(n) && !own.has(n))) return undefined;
-  const [, wePayLine, theyPayLine] = referralTermsText(referral);
-  const line = (direction === 'brings_work' ? wePayLine : theyPayLine) as string;
-  return line
+  return directionTerms(referral, direction)
     .replace(/^- /, '')
     .replace(/; say the operator will discuss them\.$/, '. The operator will discuss them.');
 }
@@ -104,8 +136,13 @@ export function partnerTurn(
       if (state.direction === undefined && (partner_direction === 'brings_work' || partner_direction === 'wants_work'))
         state.direction = partner_direction;
       if (typeof answer.say === 'string') {
-        const instead = partnerReply(answer.say, referral, state.direction);
-        if (instead !== undefined) answer.say = instead;
+        const turn = request.history.length;
+        const instead = partnerReply(answer.say, referral, state.direction, saidIn(request));
+        // Asked once, by the model or by this line; a rephrase inside the same turn may ask it again.
+        const asked = state.askedAt !== undefined && state.askedAt !== turn;
+        if (instead !== undefined)
+          answer.say = instead === PARTNER_DIRECTION_QUESTION && asked ? PARTNER_TERMS_LATER_LINE : instead;
+        if (state.askedAt === undefined && asksDirection(answer.say as string)) state.askedAt = turn;
       }
       return { ...response, value: answer as T };
     },

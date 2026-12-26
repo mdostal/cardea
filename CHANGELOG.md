@@ -18,6 +18,11 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
 - Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
 
+### Conversation
+
+- Two models work together: a quick one talks, a stronger one thinks behind it. It is on by default, and you can choose either model or turn the second off (on a phone call or in a meeting: not proven live).
+- An offer gets a few questions and a view with a reason, never a yes. The call does not end before the assistant asked how to reach the caller.
+
 ### Phone
 
 - Get a phone number in the browser, with the price shown before anything is bought (not proven live).

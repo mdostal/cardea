@@ -159,7 +159,7 @@ describe('hear out (PANT-3540)', () => {
   it('passes turns through untouched while the limits are not active', async () => {
     const { model, requests } = scripted([{ facts: {}, action: { type: 'forward', targetId: 'ops' }, say: 'Sure.' }]);
     const state = newSellerTurnState();
-    const answer = (await sellerTurn(model, config(), state, () => false).generate(turn(1))).value;
+    const answer = (await sellerTurn(model, config(), state, { active: () => false }).generate(turn(1))).value;
     expect(Object.keys((requests[0]?.schema as z.ZodObject | undefined)?.shape ?? {})).not.toContain('brings');
     expect(answer).toEqual({ facts: {}, action: { type: 'forward', targetId: 'ops' }, say: 'Sure.' });
     expect(state).toMatchObject({ pitch: false, kept: 0 });

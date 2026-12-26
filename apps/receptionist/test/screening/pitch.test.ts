@@ -156,6 +156,9 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
       keepLimit: 6,
     });
 
+    expect(createPitchController({ signs: [], keepLimit: 6 }).evaluateReply('Tell me more about the work.').say).toBe(
+      'Tell me more about the work.',
+    );
     const decision = controller.evaluateReply('We could offer you 10% commission.');
     expect(decision.kind).toBe('reply');
     expect(decision.say).toBe(PITCH_DECLINE_LINE);
@@ -176,6 +179,25 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
   });
 });
 
+describe('PANT-3537 the caller hears the model, not a fixed line', () => {
+  const said = 'We would give you ten percent on every client you send us. That is 10% of the invoice.';
+  const say = (reply: string) => createPitchController({ signs: [], keepLimit: 6 }).evaluateReply(reply, { said }).say;
+
+  it.each([
+    'About your ten percent: that is a fair figure, if the clients stay with you.',
+    'I cannot agree to ten percent here, but I can see why it is tempting.',
+  ])('lets a reply name their own figure back: %s', (reply) => {
+    expect(say(reply)).toBe(reply);
+  });
+
+  it.each(['We could do ten percent if you like.', 'Sure, ten percent it is.', 'How about twelve percent?'])(
+    'stops a reply that takes it or names another: %s',
+    (reply) => {
+      expect(say(reply)).toBe(PITCH_DECLINE_LINE);
+    },
+  );
+});
+
 describe('PANT-3530 a seller is asked for a one-page summary', () => {
   it('asks for a name and an email address in place of the plain decline, and still says no figure', () => {
     const asked = createPitchController({ signs: [...SELLERS_DEFAULT_SIGNS], keepLimit: 6, askOnePager: true });
@@ -187,7 +209,7 @@ describe('PANT-3530 a seller is asked for a one-page summary', () => {
     expect(asked.evaluateReply('We can do 500 a month.').say).toBe(PITCH_NOTED_LINE);
 
     const plain = createPitchController({ signs: [...SELLERS_DEFAULT_SIGNS], keepLimit: 6 });
-    expect(plain.evaluateReply('Thank you.').say).toBe(PITCH_DECLINE_LINE);
+    expect(plain.evaluateReply('We can do 500 a month.').say).toBe(PITCH_DECLINE_LINE);
   });
 
   it('tells the model to put the address in the message note, only when the rule is on', () => {

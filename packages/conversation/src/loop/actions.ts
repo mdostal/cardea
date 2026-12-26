@@ -47,7 +47,16 @@ export const THOUGHT_CAPS = Object.freeze({
   question: 300,
   /** Thought ids in one of `add`, `drop` or `told`. */
   ids: 4,
+  /** The name of a new company or subject, in characters. */
+  about: 120,
 });
+
+/**
+ * What this reply does with what the other party said (PANT-3537): answer it now; hold (say so, and ask
+ * something useful on the same topic); park it for later; or return to something parked or prepared.
+ */
+export const FRONT_MOVES = ['answer', 'hold', 'park', 'return'] as const;
+export type FrontMove = (typeof FRONT_MOVES)[number];
 
 /**
  * What the front model does with its background thoughts this turn (PANT-2904), only when the
@@ -55,8 +64,12 @@ export const THOUGHT_CAPS = Object.freeze({
  * other party's, so untrusted), `add` appends what the other party just said to open ones, `drop`
  * lets go of ones the other party made moot, and `told` names the ready ones this reply brings in.
  * Ids are the engine's own (`t1`, `t2`, ...); an id the engine did not offer is ignored.
+ * `about` names the company or subject only when it turned out to be another one than the notes are for:
+ * the old notes are then set aside and new ones are made (PANT-3537).
  */
 export interface ThoughtDecision {
+  move?: FrontMove;
+  about?: string | null;
   ask: string | null;
   add?: string[];
   drop?: string[];
@@ -130,15 +143,38 @@ const thoughtIds = z
   .array(z.string().regex(/^t[0-9]{1,3}$/))
   .meta({ description: 'Ids of open thoughts, for example t1.' });
 
-/** The strict schema for `ThoughtDecision`. */
-export const ThoughtDecisionSchema: z.ZodType<ThoughtDecision> = z.strictObject({
-  ask: capped(THOUGHT_CAPS.question)
-    .nullable()
-    .meta({ description: 'A short question to think about in the background, or null.' }),
+const move = z.enum(FRONT_MOVES).meta({
+  description:
+    'answer: you can answer now. hold: say you are thinking and ask something useful on the same topic. park: say you will come back to it. return: bring back something parked or prepared.',
+});
+const about = capped(THOUGHT_CAPS.about).nullable().meta({
+  description:
+    'Only when the company or the subject turned out to be another one than your notes are for: the new one in a few words. Otherwise null.',
+});
+const thoughtFields = {
+  ask: capped(THOUGHT_CAPS.question).nullable().meta({
+    description:
+      'Something they asked that you cannot answer now, as a short question to think about in the background; never a question for them. Otherwise null.',
+  }),
   add: thoughtIds.optional(),
   drop: thoughtIds.optional(),
   told: thoughtIds.optional(),
+};
+
+/** The strict schema for `ThoughtDecision`: what the engine accepts. */
+export const ThoughtDecisionSchema: z.ZodType<ThoughtDecision> = z.strictObject({
+  move: move.optional(),
+  about: about.optional(),
+  ...thoughtFields,
 });
+
+/**
+ * What a model is asked for: it must pick a move, and the field may not be null, because a quick model that may
+ * say null for the whole of it does. An answer that leaves the move out is still accepted.
+ */
+const ModelThoughtSchema: z.ZodType<ThoughtDecision> = z
+  .strictObject({ move: move.optional(), about: about.optional(), ...thoughtFields })
+  .meta({ required: ['move', 'about', 'ask'] });
 
 /** `TurnDecisionSchema` with the `thought` field: what the engine accepts when the conversation has a brain. */
 export const ThoughtfulDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({
@@ -172,7 +208,7 @@ export function modelDecisionSchema(
   // decides what to think about, then acts and speaks (PANT-2904).
   const withFacts = (facts: z.ZodType<ModelDecision['facts']>): z.ZodType<ModelDecision> =>
     opts.thought === true
-      ? z.strictObject({ facts, thought: ThoughtDecisionSchema.nullable(), ...decisionFields })
+      ? z.strictObject({ facts, thought: ModelThoughtSchema, ...decisionFields })
       : z.strictObject({ facts, ...decisionFields });
   if (factKeys.length === 0) return opts.thought === true ? withFacts(FactsSchema) : anyFacts;
   const value = capped(DECISION_CAPS.factValue).nullish();

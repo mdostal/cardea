@@ -35,6 +35,7 @@ import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
 import { ImproveForOthers } from '../share/ImproveForOthers';
+import { ThinkingPart } from '../thinking/ThinkingPart';
 import { WhoTakesABooking } from '../value/BookingPolicy';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
 import { Wizard } from '../wizard/Wizard';
@@ -238,6 +239,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     <>
       <NameSetting slug={slug} />
       <Answering settings={settings.settings} set={setOne} changed={reload} />
+      <ThinkingPart key={`thinking-${slug}`} slug={slug} />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
       <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
       <ImproveForOthers key={`share-${slug}`} slug={slug} />

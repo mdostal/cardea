@@ -29,6 +29,7 @@ import { customizePath } from '../customize/paths';
 import { useSampler } from '../customize/sampler';
 import { useVoices, VoicePart } from '../customize/VoicePart';
 import { WhoPart } from '../customize/WhoPart';
+import { ThinkingPart } from '../thinking/ThinkingPart';
 import { type AssistantRow, assistantRows } from './Characters';
 import { TalkWith } from './Talk';
 
@@ -311,6 +312,8 @@ function Page({
           library={library}
           reload={reloadLibrary}
         />
+        {/* The job it is tried in: which model talks and whether a stronger one thinks behind it (PANT-3537). */}
+        {copying ? null : <ThinkingPart key={`thinking-${slug}`} slug={slug} />}
         {copying ? null : (
           <WhoPart
             key={role.role}

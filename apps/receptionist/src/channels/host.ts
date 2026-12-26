@@ -87,6 +87,8 @@ export interface HostSessionInfo {
   readonly judgement?: ReadonlySet<string>;
   /** The public knowledge the current turn was given, which a reply may repeat even where the rules hold it too. */
   readonly sayable?: () => readonly string[];
+  /** What the caller said so far; a figure of theirs may be said back as theirs (PANT-3530). */
+  readonly partySaid?: () => readonly string[];
   sessionId: string;
   contact: ContactRef;
   mode: HostMode;
@@ -289,11 +291,19 @@ function askedHowToReach(history: readonly { role: string; text: string }[]): bo
   const last = history.findLast((line) => line.role === 'assistant');
   return last !== undefined && CONTACT_QUESTION.test(last.text);
 }
+/** Whether nobody has asked them so far, which a message waits for (PANT-3537). */
+const neverAskedHowToReach = (history: readonly { role: string; text: string }[]): boolean =>
+  !history.some((line) => line.role === 'assistant' && CONTACT_QUESTION.test(line.text));
 const CONTACT_QUESTION = /\b(?:reach (?:you|them)|(?:phone )?number|e-?mail|contact (?:you|details))\b/i;
 
-/** Whether any of `values` holds an email address or a phone number. */
+/** Whether any of `values` holds an email address or a phone number, or points at the number they call from. */
 function reachable(values: readonly string[]): boolean {
-  return values.some((value) => /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) || (value.match(/\d/g)?.length ?? 0) >= 7);
+  return values.some(
+    (value) =>
+      /\bthis (?:same )?number\b/i.test(value) ||
+      /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value) ||
+      (value.match(/\d/g)?.length ?? 0) >= 7,
+  );
 }
 
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
@@ -405,6 +415,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const judgement = new Set<string>();
       const protect = (text: string) => judgement.add(text);
       let publicTexts: readonly string[] = [];
+      const partySaid: string[] = [];
+      /** What they brought is being thought about, and no considered reply was given yet. */
+      let weighing = false;
+      /** Public entries the deep thinker was given: the front may repeat what its notes take from them. */
+      const brainTexts = new Set<string>();
       const contextHook:
         | ((turn: Turn, release: (text: string) => void) => Promise<readonly ContentPart[]>)
         | undefined =
@@ -469,6 +484,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               booking: bookingSession !== undefined,
               sellers: config.sellers !== undefined,
               hearOut: config.sellers?.handling === 'hear_out',
+              onePager: config.sellers?.askOnePager !== false,
             }
           : answering,
       );
@@ -489,14 +505,18 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const earlyAnswer = deps.realtime === undefined && (await deps.earlyAnswer?.().catch(() => false)) === true;
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
-      const withSellers =
-        config.sellers === undefined || sellers === undefined
-          ? model
-          : sellerTurn(model, config.sellers, sellers, deps.sellersActive);
       // A partner is asked which way the work goes, and the two directions' terms are never mixed (PANT-3530).
       const referral = config.desk?.referral;
       const partner: PartnerTurnState | undefined =
         referral === undefined || config.houseRules?.partnerDirection !== true ? undefined : {};
+      const withSellers =
+        config.sellers === undefined || sellers === undefined
+          ? model
+          : sellerTurn(model, config.sellers, sellers, {
+              active: deps.sellersActive,
+              live: deps.threadHistory === undefined && identity === undefined,
+              ...(partner === undefined || referral === undefined ? {} : { partner: { state: partner, referral } }),
+            });
       const llm =
         partner === undefined || referral === undefined ? withSellers : partnerTurn(withSellers, referral, partner);
       const hearsOut = config.sellers?.handling === 'hear_out';
@@ -512,7 +532,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         ...(otherRulesTexts.length === 0 ? {} : { otherRulesTexts }),
         config,
         judgement,
-        sayable: () => publicTexts,
+        sayable: () => (brainTexts.size === 0 ? publicTexts : [...publicTexts, ...brainTexts]),
+        partySaid: () => partySaid,
         neverSay: started?.neverSay ?? [],
       });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
@@ -530,6 +551,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let nextNotice: string | undefined;
       let nextData: string | undefined;
       const combinedContextHook = async (turn: Turn, early?: EarlyAsk): Promise<readonly ContentPart[]> => {
+        if (early === undefined) partySaid.push(partyText(turn));
         const parts: ContentPart[] = [];
         if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
         if (nextData !== undefined) parts.push({ type: 'text', text: nextData, origin: 'memory' });
@@ -539,7 +561,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           nextNotice = undefined;
         }
         // The caller asks what it can do: the answer's shape and its one bridge question, by id only.
-        if (!policy.takingPart && asksWhatYouDo(partyText(turn))) {
+        if (!policy.takingPart && !weighing && asksWhatYouDo(partyText(turn))) {
           // Only what this reply may ask: not answered (here or on their card), not let go, not held (PANT-3001).
           const left = asked.askable(early === undefined ? progressFacts : earlyFacts, partyText(turn));
           parts.push({ type: 'text', text: deskNotice(left), origin: 'system_notice' });
@@ -598,14 +620,35 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ? undefined
           : {
               ...brainModel,
-              // Searched with the thought's question: the front model's words over the caller's, data either way.
-              ...(brainRecall === undefined
-                ? {}
-                : {
-                    context: (question: string, turn: Turn) =>
-                      brainRecall({ ...turn, parts: [{ type: 'text', text: question, origin: 'party' }] }),
-                  }),
-              onThought: (event) => deps.onThought?.(sessionId, event),
+              // Notes for the talk are made before anybody asks, on a screening; a call that only takes a message
+              // has nothing to weigh (PANT-3537).
+              prepare: mode === 'screen',
+              // Everything it may read (D58): what this receptionist knows, by the same switches, levels and leak
+              // protection as the front's own look-up, and the same caller's earlier conversations. Searched with
+              // the question of the job: the front model's words over the caller's, data either way.
+              context: async (question: string, turn: Turn) => {
+                const asking: Turn = {
+                  ...turn,
+                  contact: recordsContact(),
+                  parts: [{ type: 'text', text: question, origin: 'party' }],
+                };
+                const [known, remembered] = await Promise.all([
+                  publicAnswering === undefined
+                    ? []
+                    : (deps.answers?.everything?.(asking, protect, {
+                        practice,
+                        release: (text) => brainTexts.add(text),
+                      }) ?? []),
+                  brainRecall?.({ ...asking, contact: turn.contact }) ?? [],
+                ]);
+                return [...remembered, ...known];
+              },
+              onThought: (event) => {
+                if (event.thought.kind === 'prepare') {
+                  weighing = event.thought.closed === undefined && event.type !== 'failed';
+                }
+                deps.onThought?.(sessionId, event);
+              },
             };
 
       const summaryLlm = deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel;
@@ -654,22 +697,35 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
             // Counted when it is said: the engine passes the line through `shapeReply`.
             askBeforeForward: (state) => (policy.takingPart ? undefined : asked.nextRequiredQuestion(state.facts)),
-            // After "how can they reach you?", a message with no way back gets one more ask (PANT-3423); then a no stands.
-            askBeforeMessage: (state, message) =>
+            // A message with no way back gets one ask, also when they were asked just before (PANT-3423); then a no
+            // stands. A caller whose number the line vouches for, or who writes in a thread, can be reached (PANT-3537).
+            askBeforeMessage: (state, message, party) =>
               policy.takingPart ||
               identity !== undefined ||
-              !askedHowToReach(state.history) ||
-              reachable([...Object.values(message), ...Object.values(state.facts)])
+              !(
+                askedHowToReach(state.history) ||
+                (brain !== undefined &&
+                  contact.assurance === 'claimed' &&
+                  deps.threadHistory === undefined &&
+                  neverAskedHowToReach(state.history))
+              ) ||
+              reachable([
+                ...Object.values(message),
+                ...Object.values(state.facts),
+                party,
+                ...state.history.filter((line) => line.role === 'party').map((line) => line.text),
+              ])
                 ? undefined
                 : ASK_FOR_CONTACT,
             progressNotice: (state, party, early) => {
               if (early === undefined) progressFacts = state.facts;
               else earlyFacts = state.facts;
               const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
-              const progress = policy.progressNotice(state.facts, known);
+              const progress = policy.progressNotice(state.facts, known, weighing);
               return turn === undefined ? progress : `${progress} ${turn}`;
             },
-            shapeReply: (text, state, party) => (policy.takingPart ? text : asked.shape(text, state.facts, party)),
+            shapeReply: (text, state, party) =>
+              policy.takingPart ? text : asked.shape(text, state.facts, party, weighing),
             context: combinedContextHook,
             ...(earlyAnswer ? { early: true } : {}),
             ...(recall === undefined ? {} : { rememberedContext: recall }),

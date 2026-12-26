@@ -82,6 +82,8 @@ function sentenceAgrees(sentence: string, complete: boolean): boolean {
     for (const match of sentence.matchAll(pattern)) {
       // Only the clause the agreement sits in counts: "I cannot promise anything, but we accept" still agrees.
       const clause = sentence.slice(0, match.index).split(CLAUSE_BREAK).pop() ?? '';
+      // "how your partnership works" asks about it; it takes nothing (PANT-3537).
+      if (/\bhow $/.test(clause)) continue;
       if (!NEGATED.test(clause)) return true;
     }
   }

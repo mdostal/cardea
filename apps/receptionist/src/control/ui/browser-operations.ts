@@ -253,6 +253,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.joiners.add': 'request',
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.
   'settings.show': 'run',
+  // How it thinks (PANT-3537): both models and what they cost, on the Settings and assistants' pages. Reading only.
+  'settings.thinking': 'run',
   'settings.set': 'run',
   'settings.install.show': 'run',
   'settings.install.set': 'request',

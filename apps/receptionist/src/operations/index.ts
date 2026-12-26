@@ -133,6 +133,7 @@ import {
   settingsInstallShowOperation,
   settingsSetOperation,
   settingsShowOperation,
+  settingsThinkingOperation,
   settingsWizardOperation,
 } from './ops/settings.js';
 import { SETUP_CHAT_OPERATIONS } from './ops/setup-chat.js';
@@ -172,6 +173,7 @@ export const ALL_OPERATIONS = [
   adaptersShowOperation,
   adaptersCheckOperation,
   settingsShowOperation,
+  settingsThinkingOperation,
   settingsSetOperation,
   settingsAdapterOperation,
   settingsWizardOperation,

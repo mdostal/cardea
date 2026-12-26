@@ -139,6 +139,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         ),
         refuseAgreement: true,
         ...pricesFrom(info.config, rulesTextsOf(info)),
+        ...(info.partySaid ? { partySaid: info.partySaid } : {}),
         ...(info.refusal === undefined ? {} : { lines: { refusal: info.refusal } }),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),

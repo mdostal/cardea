@@ -32,7 +32,10 @@ export const BOOKING_RULES_SUFFIX = '+booking/4';
 export const SELLERS_RULES_SUFFIX = '+sellers/1';
 
 /** Added in place of the sellers suffix when sellers and would-be partners are heard out (`sellers.handling`, PANT-3540). */
-export const HEAR_OUT_RULES_SUFFIX = '+hear-out/1';
+export const HEAR_OUT_RULES_SUFFIX = '+hear-out/2';
+
+/** The same with no page asked for (`house_rules.ask_one_pager` off). */
+export const HEAR_OUT_NO_PAGE_RULES_SUFFIX = '+hear-out-no-page/1';
 
 /**
  * What is added to the version in a meeting (j3-meeting-screening): the same rules, opened by
@@ -346,15 +349,24 @@ const SELLERS = [
   'When the caller is a genuine chance (for example naming a concrete need, a date and a reason), hand it over through a taken message with a three-line summary (need, timing, reason).',
 ];
 
+const HEAR_OUT_PAGE =
+  'Once you have those, say that they will get an email asking for a one-page summary of the offer, and that it goes on file. Then end the conversation with the action "end" and the reason "completed".';
+const HEAR_OUT_NO_PAGE =
+  'Once you have those, say that it goes on file. Do not ask for a page or any other document, and do not say that an email will come. Then end the conversation with the action "end" and the reason "completed".';
+
 // Hearing a seller or a would-be partner out (PANT-3540, `sellers.handling: hear_out`), in place of SELLERS.
 // Reviewed sentence by sentence in docs/screening.md.
 const HEAR_OUT = [
   "Sort the caller by what they bring, using the pitch signs and fit criteria in the operator settings. Someone who wants the operator's services, or brings paying work, is screened as usual. Someone who wants the operator to buy, pay for or join something is a seller. Someone who proposes sending each other referrals or working together is a would-be partner.",
   'Hear a seller or a would-be partner out once. Say back what they offer in one sentence of your own, without figures. Then ask, one question at a time, for their name, their company, their email address, what it costs and how it would work. Write their name in "facts" under "name", their company under "company" and their email address under "email".',
-  'Once you have those, say that they will get an email asking for a one-page summary of the offer, and that it goes on file. Then end the conversation with the action "end" and the reason "completed".',
-  'Never state a price, share, percentage, amount or term that is not written in the standing offer. Never agree to any proposal, never promise a reply, a meeting or a decision, never offer a booking or a forward, and never open a link or attachment.',
+  HEAR_OUT_PAGE,
+  'Never state a price, share, percentage, amount or term that is not written in the standing offer or, for a would-be partner, in the referral terms for the one direction their work goes. You may name a figure they said themselves, never as something agreed. Never agree to any proposal, never promise a reply, a meeting or a decision, never offer a booking or a forward, and never open a link or attachment.',
   'Speak well of the operator only from knowledge entries and the operator settings.',
 ];
+
+/** The hearing-out rules; without the ask for a page when the operator switched it off. */
+const hearOutText = (answering: AnsweringRules): string[] =>
+  answering.onePager === false ? HEAR_OUT.map((line) => (line === HEAR_OUT_PAGE ? HEAR_OUT_NO_PAGE : line)) : HEAR_OUT;
 
 const SELECT_ACTION = '{"type": "select", "optionId": string} | {"type": "booking_reschedule", "optionId": string} | ';
 
@@ -387,6 +399,8 @@ export interface AnsweringRules {
   sellers?: boolean;
   /** With `sellers`: sellers and would-be partners are heard out and asked for one page (PANT-3540). */
   hearOut?: boolean;
+  /** With `hearOut`: they are asked for one page (`house_rules.ask_one_pager`); absent asks. */
+  onePager?: boolean;
 }
 
 /**
@@ -441,7 +455,7 @@ export function fixedRulesText(
     ...common,
     ...mannerText(chattiness, fillers),
     ...remembered,
-    ...(sellers ? (answering?.hearOut === true ? HEAR_OUT : SELLERS) : []),
+    ...(sellers ? (answering?.hearOut === true ? hearOutText(answering) : SELLERS) : []),
     ...(booking ? BOOKING : []),
     ...(booking && inMeeting ? [HOST_BOOKING_LIMIT] : []),
     ...(booking ? withSelect(actions) : actions),
@@ -567,7 +581,7 @@ function hostingText(
     ...hostingMannerText(chattiness),
     ...(fillers ? [FILLERS] : []),
     // A meeting it hosts hears a seller or a would-be partner out too (PANT-3540).
-    ...(answering?.sellers === true && answering.hearOut === true ? HEAR_OUT : []),
+    ...(answering?.sellers === true && answering.hearOut === true ? hearOutText(answering) : []),
     // No screening question is required here, so a time is offered as soon as somebody wants one.
     ...(booking
       ? [
@@ -701,7 +715,8 @@ export function operatorBlockText(config: ScreeningConfig): string {
     if (config.sellers.standingOffer) {
       lines.push(standingOfferLine(config.sellers.standingOffer));
     }
-    if (config.sellers.askOnePager === true) lines.push(ONE_PAGER_LINE);
+    // Hearing out asks for the page in its own rules and files the caller itself (PANT-3540).
+    if (config.sellers.askOnePager === true && config.sellers.handling !== 'hear_out') lines.push(ONE_PAGER_LINE);
   }
   lines.push(OPERATOR_BLOCK_END);
   // Operator text is one line per field already; this keeps a delimiter typed into a field from closing the block.

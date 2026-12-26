@@ -29,7 +29,7 @@ import { agreesToTerms } from './agreement.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
-import { knownNumbers, pricesInText } from './prices.js';
+import { knownNumbers, pricesInText, repeatsTheirs, sentencesIn, spelledToDigits } from './prices.js';
 import type { SafetyCheck, VerdictSink } from './sink.js';
 
 export interface OutputGuardOptions {
@@ -57,6 +57,11 @@ export interface OutputGuardOptions {
    * knowledge; any other price is refused in code. Other numbers are left to `allowedNumbersFrom`.
    */
   pricesFrom?: readonly string[];
+  /**
+   * With `pricesFrom`: what the other party said so far. A figure of theirs may be said back as theirs, never as a
+   * price of ours (`repeatsTheirs` in prices.ts).
+   */
+  partySaid?: () => readonly string[];
   /** Secrets and configured numbers. Supplied by the application from its own tables, never by the model. */
   forbiddenSubstrings: readonly string[];
   maxOutputChars: number;
@@ -263,9 +268,16 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
   };
 
   const findPrices = (text: string): GuardFinding | undefined => {
-    if (pricesForTurn === undefined) return undefined;
-    for (const price of pricesInText(text)) {
-      if (!pricesForTurn.has(price)) return { check: 'price', reason: 'policy_violation' };
+    const known = pricesForTurn;
+    if (known === undefined || pricesInText(text).every((price) => known.has(price))) return undefined;
+    const theirs = knownNumbers((opts.partySaid?.() ?? []).map(spelledToDigits));
+    for (const sentence of sentencesIn(text)) {
+      const back = theirs.size > 0 && repeatsTheirs(sentence);
+      for (const price of pricesInText(sentence)) {
+        if (!known.has(price) && !(back && theirs.has(price))) {
+          return { check: 'price', reason: 'policy_violation' };
+        }
+      }
     }
     return undefined;
   };

@@ -240,6 +240,7 @@ import {
 } from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
 import { talkVoiceRoute } from './talk-route.js';
+import { readThinking } from './thinking.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
 import { version } from './version.js';
@@ -520,6 +521,7 @@ export function instanceServices(
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
+    thinking: (home, slug) => readThinking(mechanism, home, slug),
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,

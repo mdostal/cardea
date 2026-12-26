@@ -9,6 +9,7 @@ import {
   settingsInstallShowOperation,
   settingsSetOperation,
   settingsShowOperation,
+  settingsThinkingOperation,
   settingsWizardOperation,
 } from '../../operations/ops/settings.js';
 import { rulesLearnOperation } from '../../operations/ops/your-rules.js';
@@ -17,6 +18,7 @@ export function registerCommands(program: Command): void {
   const settings = program.command('settings').description('Show and change the settings of a receptionist.');
   const slug = { name: 'slug', field: 'slug', description: 'the receptionist' };
   registerOperationCommand(settings, settingsShowOperation, { name: 'show', arguments: [slug] });
+  registerOperationCommand(settings, settingsThinkingOperation, { name: 'thinking', arguments: [slug] });
   registerOperationCommand(settings, settingsSetOperation, {
     name: 'set',
     arguments: [

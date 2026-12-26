@@ -148,6 +148,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'context_asks.screener_call': 'context_asks',
   'context_asks.closing': 'context_asks',
   // Sends the conversation to a second model, with its own cost (PANT-2904): like choosing an adapter (D41).
+  'brain.mode': 'brain',
   'brain.model': 'brain',
   // Sends finished calls to another model, with its own cost (PANT-3286): like choosing an adapter (D41).
   'judge.model': 'judge',

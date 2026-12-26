@@ -798,3 +798,17 @@ checks:
     evidence: null
     claims:
       - nothing private leaves an install that switches improve for others on
+  - id: layered-talk-spoken
+    tickets: [PANT-3537]
+    where: docs/research/layered-talk.md (typed, real models); apps/receptionist/test/calls/layered.test.ts (every channel, fake models)
+    title: The ten percent call, spoken, with a deep thinker behind the quick model
+    criterion: >-
+      On a real phone call and in a real meeting, a caller offers ten percent for every client sent. The receptionist
+      says in its own words that it wants to understand a few things first, asks them one at a time, comes back to
+      the ten percent by itself with a view and its reason, accepts nothing, asks how to reach the caller and says
+      what happens next. No reply waits for the deep model.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - a stronger one thinks behind it

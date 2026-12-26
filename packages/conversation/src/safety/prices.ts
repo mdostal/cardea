@@ -7,6 +7,9 @@
 // per unit of time ("90 an hour", "900 a month", "90 per hour"), or a percentage. It is compared on the
 // number alone, so "$900" in the knowledge allows "900 dollars" in a reply.
 //
+// A figure the caller said themselves may be said back to them as theirs ("your 10% a month"), and only so: a
+// sentence that makes it a price of ours is held to the knowledge like any other (`repeatsTheirs`).
+//
 // Known gaps: a price in words ("nine hundred dollars") and a bare figure whose currency is only implied
 // ("it's 900").
 
@@ -54,3 +57,50 @@ export function knownNumbers(texts: readonly string[]): Set<string> {
   }
   return known;
 }
+
+const WORDS: Readonly<Record<string, number>> = Object.fromEntries(
+  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'
+    .split(' ')
+    .map((word, at) => [word, at + 1]),
+);
+const TENS: Readonly<Record<string, number>> = Object.fromEntries(
+  'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ').map((word, at) => [word, (at + 2) * 10]),
+);
+const SPELLED = new RegExp(
+  `\\b(?:(${Object.keys(TENS).join('|')})(?:[ -](${Object.keys(WORDS).slice(0, 9).join('|')}))?|(${Object.keys(WORDS).join('|')}))(?= ?(?:per ?cent|%))`,
+  'gi',
+);
+
+/** The text with a spoken percentage ("ten percent") in digits: speech writes it out. */
+export const spelledToDigits = (text: string): string =>
+  text.replace(SPELLED, (_all, tens?: string, unit?: string, word?: string) =>
+    String(
+      tens
+        ? (TENS[tens.toLowerCase()] ?? 0) + (WORDS[unit?.toLowerCase() ?? ''] ?? 0)
+        : WORDS[word?.toLowerCase() ?? ''],
+    ),
+  );
+
+/** A sentence that gives, takes or agrees to something. */
+const COMMITS =
+  /\b(?:we|i|they|the team)(?:['’](?:d|ll))?\s+(?:\w+\s+){0,2}?(?:do|match|pay|offer|give|accept|agree|meet|take|manage|settle|charge|go (?:with|for))\b|\b(?:deal|sure|agreed|works for us|happy with|fine by us)\b/i;
+const DENIES = /\b(?:cannot|can['’]?t|won['’]?t|not|never|nobody|no one)\b/i;
+
+/** Whether a sentence says yes to, or gives, something on our side; a denial ("we cannot take ten percent") does not. */
+export const commitsToFigure = (sentence: string): boolean => COMMITS.test(sentence) && !DENIES.test(sentence);
+
+/** The sentences of a reply; a decimal point does not end one. */
+export const sentencesIn = (text: string): string[] => text.split(/(?<=[.!?])\s+/).filter((one) => one.trim() !== '');
+
+/** Words that give a figure back to the person who said it: "your 10%", "you said $900 a month", "the offer". */
+const THEIRS =
+  /\b(?:your|you(?:['’](?:re|d|ve))?\s+(?:\w+\s+)?(?:said|say|mentioned|named|quoted|asked|proposed?|proposing|offer(?:ed|ing)?|suggest(?:ed|ing)?|charge|want(?:ed)?)|(?:the|that|this) offer)\b/i;
+/** Words that make the same figure a price of ours, or one we would give them. */
+const OURS = /\b(?:our|ours|for you|we|i(?:['’](?:ll|d))?\s+(?:charge|bill|do|can))\b/i;
+
+/**
+ * Whether a sentence only says the caller's own figure back (PANT-3530). It has to name the figure as theirs and may
+ * not speak of what we charge, give or take: saying a price back is not agreeing to it, and never makes it ours.
+ */
+export const repeatsTheirs = (sentence: string): boolean =>
+  THEIRS.test(sentence) && !OURS.test(sentence) && !commitsToFigure(sentence);

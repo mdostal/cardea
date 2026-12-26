@@ -13,6 +13,7 @@ import {
   CHATTINESS_RULES_SUFFIX,
   FILLERS_RULES_SUFFIX,
   fixedRulesText,
+  HEAR_OUT_NO_PAGE_RULES_SUFFIX,
   HEAR_OUT_RULES_SUFFIX,
   MEETING_HOST_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
@@ -91,7 +92,9 @@ function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'ca
       ? ''
       : answering.hearOut === true
         ? hearsOut
-          ? HEAR_OUT_RULES_SUFFIX
+          ? answering.onePager === false
+            ? HEAR_OUT_NO_PAGE_RULES_SUFFIX
+            : HEAR_OUT_RULES_SUFFIX
           : ''
         : place === 'call'
           ? SELLERS_RULES_SUFFIX
