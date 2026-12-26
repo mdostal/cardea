@@ -90,7 +90,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
-| Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`; `character.place` and `character.flayr.unlink` as requests only |
+| Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`, `character.list`, `voices.providers`, `assistants.starters`; `character.import` into the library, from a folder as a request; `character.place` and `character.flayr.unlink` as requests only |
 | Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Settings, Improve for others ([improve-for-others.md](improve-for-others.md)) | `share.list`, `share.set`, `share.prepare`, `share.edit`, `share.drop`, `share.export`, `share.repository`; `share.approve` as a request only, one per share |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
@@ -420,7 +420,9 @@ Hearing a voice before choosing it ([character-format.md](character-format.md#he
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
 | `character.voices` | `cardea character voices <slug> [--provider <name>]` | `read` | The speech adapter's documented voices (name, short note, whether the character uses it) and the providers that have a list |
-| `character.sample` | `cardea character sample <slug> <voice> [--provider] [--model] [--text]` | `write` | The spoken line (quoted operator text), whether it came from the cache, the format, size and cached file; with `audio: true` (the operator UI) also the audio as a `data:audio/...` URL |
+| `character.sample` | `cardea character sample <slug> <voice> [--provider] [--model] [--style] [--text]` | `write` | The spoken line (quoted operator text), whether it came from the cache, the format, size and cached file; with `audio: true` (the operator UI) also the audio as a `data:audio/...` URL |
+| `voices.providers` | `cardea character voice-providers <slug>` | `read` | Every speech adapter of this build: ready or what it still needs, its models, whether it lists voices and takes a speaking style, and about what a minute costs |
+| `assistants.starters` | `cardea assistants starters` | `read` | The starter personas to pick from (quoted operator text) and the files left out, with the reason |
 
 `character.sample` spends the operator's own provider credits on one line of at most 300 characters and changes no setting, so it is not approval-required (D41). It needs `write`: the default read-only MCP server and `read` tokens do not list it, and each call writes an `operation_executed` audit row. The key comes from the receptionist's own secrets and is never an input or an output. A browser session may call both from the Character screen; the UI plays the sample from a `data:` URL, which the UI's `media-src 'self' data: blob:` allows.
 

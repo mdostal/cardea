@@ -36,6 +36,8 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 
 ### Voice and face
 
+- Customize an assistant on one page: pick a speech provider and a voice and hear it with one press, start from one of ten personas or write your own, give it a character, and talk to it before you save (hearing the real providers there: not proven live).
+- Make a copy with another voice, swap who answers, or let several take turns, a week each.
 - Choose a still picture, a 2D face or a 3D face for each assistant. A 3D face moves its mouth with the voice.
 - An optional setting starts the answer while the caller's pause is still being judged. It is off by default, costs extra model use, and works on the Talk page only for now. The time it saves has not been measured.
 
