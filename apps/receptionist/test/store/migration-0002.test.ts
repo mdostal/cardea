@@ -339,7 +339,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0026_value_autonomy.sql',
       '0027_share.sql',
       '0028_share_export.sql',
-      '0029_receptionist_names.sql',
+      '0029_approvals_wait.sql',
+      '0030_receptionist_names.sql',
       '0031_phone_lines.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
@@ -393,7 +394,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'value_policy_revisions',
       'value_suggestions',
     ]);
-    // Registry 0029 adds the operator's own name and the job, both empty for a receptionist made before it.
+    // Registry 0030 adds the operator's own name and the job, both empty for a receptionist made before it.
     expect(upgraded.receptionists).toEqual(
       (before.receptionists as unknown[]).map((row) => ({ ...(row as object), operator_name: null, job: null })),
     );
@@ -422,6 +423,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       ok: true,
       public_base_url: 'https://cardea.example.com',
       knowledge_levels: expect.arrayContaining([expect.objectContaining({ id: 'public', kind: 'sayable' })]),
+      approvals_wait_minutes: 1440,
     });
   });
 });

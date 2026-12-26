@@ -1,6 +1,5 @@
 -- Every phone number of the install (PANT-3521). The account is the receptionist whose phone company account holds the
 -- number and its signing keys; the target answers it, and only that changes on a move. No target: it was let go.
--- Numbers 0029 and 0030 are left to work in flight.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table phone_lines (
   number text primary key,

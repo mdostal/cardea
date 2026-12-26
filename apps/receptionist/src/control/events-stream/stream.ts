@@ -166,7 +166,9 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
 
       let closed = false;
       let following = false;
-      let lastSeq = req.afterSeq ?? 0;
+      const afterSeq = req.afterSeq ?? 0;
+      // What the replay carried, while the held events are sent after it; empty once the stream follows the bus.
+      let carried = new Set<number>();
       const held: (
         | ConversationEvent
         | MeetingStateEvent
@@ -182,11 +184,16 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
 
       // Encodes and queues; never waits. Past the byte limit the consumer is reset and dropped.
-      const send = (event: FrameEvent) => {
-        if (closed || event.seq <= lastSeq) return;
-        lastSeq = event.seq;
+      const write = (event: FrameEvent) => {
+        if (closed) return;
         sink.write(formatFrame(event));
         if (sink.pendingBytes() > limits.maxPendingBytes) stop(true);
+      };
+      // Not by the highest `seq` sent: a listener that publishes while the bus fans an event out (the screen room on
+      // `sitting_in`) is heard first, and the event under it still goes out (s24-rehearsal).
+      const send = (event: FrameEvent) => {
+        if (event.seq <= afterSeq || carried.has(event.seq)) return;
+        write(event);
       };
 
       // Subscribed before the replay is read, so nothing published meanwhile is missed; events seen
@@ -286,11 +293,13 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       }
 
       open.add(entry);
-      const ready = replay(req, lastSeq).then(
+      const ready = replay(req, afterSeq).then(
         (events) => {
-          for (const event of events) send(event);
+          for (const event of events) write(event);
+          carried = new Set(events.map((event) => event.seq));
           for (const event of held.splice(0))
             send('meetingId' in event || event.type === 'value.rated' ? event : fromBus(event));
+          carried = new Set();
           following = true;
         },
         () => stop(false),

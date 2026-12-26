@@ -46,7 +46,7 @@ export function useKnows(slug: string): [Knows, () => void] {
     setKnows('unknown');
     client.call('knowledge.list', { slug }).then(
       (result) => {
-        if (live && result.kind === 'done') setKnows(result.data.entries.length > 0 ? 'something' : 'nothing');
+        if (live && result.kind === 'done') setKnows(result.data.count > 0 ? 'something' : 'nothing');
       },
       () => {
         // Not readable here: nothing is said about what it knows rather than guess.

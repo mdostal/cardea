@@ -1,0 +1,31 @@
+id: s12-approvals-wait-a-day
+epic: cardea-s12-app
+title: 'Approvals wait a day, say when they ran out, and can be approved together'
+status: done
+ticket: PANT-3542
+proof:
+- apps/receptionist/test/control/approvals-wait.test.ts
+- apps/operator-ui/test/screens/approvals.test.tsx
+- apps/receptionist/test/control/parity.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+description: |
+  WHAT. A pending approval waits a day by default instead of 15 minutes; the wait is the install setting `approvals.wait_minutes` (15 minutes to 7 days, read when a request is made). A sign-in code and a passphrase keep their short life. A request that ran out stays on the Approvals page under "Ran out" for 30 days (`approvals.ran_out`, read only) with one button, Ask again, which makes a new pending request with the same change after checking it again against today's settings; the old one is never applied. When the value a request would change was changed since it was asked, both values are shown and nothing is applied until the person confirms they saw them. Several requests from one helper can be ticked and approved with one button; each is applied and recorded on its own.
+  WHY. On 25 December 11 requests expired unnoticed after 15 minutes.
+
+  RULES. Ask again is a person's decision (D41): the signed-in browser route (`ask_again`) or `cardea ask-again <id>` at a terminal, never an operation, so an API token, MCP and the setup chat are refused; it is a written exclusion in both exclusion lists (D27). A helper cannot lengthen its own request's life. Approving together checks every request before applying any (same helper, still pending, target unchanged), at most 50 at once. Expired requests keep their redacted input for 30 days, then are forgotten.
+acceptance_criteria:
+- 'Given a request and a fake clock, When 20 hours pass, Then it can be approved; When 24 hours pass, Then it is refused as expired and listed as ran out. Test: `apps/receptionist/test/control/approvals-wait.test.ts`'
+- 'Given an expired request, When a person asks again, Then a new pending request exists that still needs approving and the old one is not applied. Test: `apps/receptionist/test/control/approvals-wait.test.ts`'
+- 'Given a request whose target was changed since, Then show returns both values and a plain approve or approve-together is refused until it is seen. Test: `apps/receptionist/test/control/approvals-wait.test.ts`'
+- 'Given eleven requests from one helper, When they are ticked and approved in one go, Then the audit holds eleven decisions. Test: `apps/receptionist/test/control/approvals-wait.test.ts`, `apps/operator-ui/test/screens/approvals.test.tsx`'
+- 'Given an operator API token or MCP, When it tries to ask again, Then it is refused (403 on the route, no operation). Test: `apps/receptionist/test/control/approvals-wait.test.ts`, `apps/receptionist/test/control/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/control/approvals/store.ts
+  - apps/receptionist/src/control/approvals/gate.ts
+  - apps/receptionist/src/control/ui/person-route.ts
+  - apps/receptionist/src/operations/interactive/approvals.ts
+  - apps/operator-ui/src/screens/Approvals.tsx
+  - docs/browser-approvals.md

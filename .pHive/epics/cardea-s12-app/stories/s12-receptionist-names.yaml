@@ -15,7 +15,7 @@ description: |
   The top of the app now shows the company once and under it the receptionist on screen by its own name: who
   answers and what it does ("Ada, screener"), or the name the operator gave it. The same menu lists them all,
   renames any of them and adds another for the same company. Setup stores the job of each role it makes
-  (registry migration 0029). `receptionist.list` returns the name as marked operator text and
+  (registry migration 0030). `receptionist.list` returns the name as marked operator text and
   `receptionist.rename` changes it, on the CLI, the API and MCP. See docs/receptionist-names.md.
 
   The name is for the operator only: no caller hears it and no prompt is built from it.

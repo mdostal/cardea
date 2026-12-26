@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { createNoneSink } from '../adapters/contacts-sink/none.js';
 import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
+import { fileOnePager, heardOutKindFor } from '../contacts-outbox/heard-out.js';
 import { sendRow } from '../contacts-outbox/send.js';
 import {
   countByState,
@@ -32,6 +33,7 @@ import {
   idempotencyKey,
   type UntrustedContact,
 } from '../contracts/contacts-sink.js';
+import type { HeardKind } from '../contracts/index.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
 import { normaliseValidPhone } from '../knowledge/contact-import/parse.js';
 import { readSettings } from '../settings/service.js';
@@ -65,6 +67,8 @@ export interface ManualContact {
   summary?: string | undefined;
   /** What their one-pager says about them (PANT-3325): their words, read by fixed rules. */
   networking?: UntrustedContact['networking'] | undefined;
+  /** The three summary lines of their one-pager (PANT-3540); filed onto their heard-out record when there is one. */
+  onePagerLines?: string | undefined;
 }
 
 /** What one `propose` did: held in the outbox, or kept nothing because no contact book is chosen. */
@@ -90,9 +94,14 @@ export interface ContactsSinkAccess {
   /**
    * Holds one contact in the outbox for the operator (it reaches the contact book only when sent).
    * The same person offered again is the same row: the details are replaced and it waits again.
-   * With no contact book chosen nothing is held.
+   * With no contact book chosen nothing is held. A one-pager from a seller or would-be partner on file is
+   * filed onto their record instead, chosen book or not (PANT-3540); `filedWith` says which kind.
    */
-  propose(contact: ManualContact): Promise<{ proposal: ContactProposal; key: string; result: ProposeOutcome }>;
+  propose(
+    contact: ManualContact,
+  ): Promise<{ proposal: ContactProposal; key: string; result: ProposeOutcome; filedWith?: HeardKind }>;
+  /** Whether this address belongs to a seller or would-be partner on file (PANT-3540). */
+  heardOut(email: string): Promise<HeardKind | undefined>;
   outbox: {
     list(opts: { state?: OutboxState | undefined; limit?: number | undefined }): Promise<{
       rows: OutboxRow[];
@@ -177,6 +186,7 @@ export async function openContactsSink(
     return {
       inUse: () => ({ ...inUse }),
       autoSend: () => autoSend,
+      heardOut: (email) => heardOutKindFor(db, receptionistId, email),
       async propose(contact) {
         const phone = contact.phone === undefined ? null : normaliseValidPhone(contact.phone);
         if (contact.phone !== undefined && phone === null) throw new ContactsSinkError('Invalid phone number.');
@@ -188,6 +198,23 @@ export async function openContactsSink(
               ? contactIdFor(salt, 'phone', phone)
               : undefined;
         if (contactId === undefined) throw new ContactsSinkError('Name the person by --email or --phone.');
+        if (email !== undefined && contact.onePagerLines !== undefined) {
+          const filed = await fileOnePager(db, {
+            receptionistId,
+            email,
+            lines: contact.onePagerLines,
+            networking: contact.networking,
+            at: clock.now(),
+          });
+          if (filed !== undefined) {
+            return {
+              proposal: filed.proposal,
+              key: idempotencyKey(filed.proposal.source, filed.proposal.cardeaContactId),
+              result: { status: 'updated', id: filed.id },
+              filedWith: filed.kind,
+            };
+          }
+        }
         const proposal = contactProposalSchema.parse({
           source: {
             system: 'cardea',

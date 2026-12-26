@@ -21,12 +21,28 @@ export const ONE_PAGER_WORDING = [
 
 export const ONE_PAGER_REASON = 'Asked for a one-pager after a partnership enquiry';
 
+/** The ask after a seller was heard out (PANT-3540): the page goes on file, and nothing is agreed or promised. */
+export const ONE_PAGER_SELLER_SUBJECT = 'Your offer: could you send a one-page summary?';
+
+export const ONE_PAGER_SELLER_WORDING = [
+  'Hi {name},',
+  '',
+  'Thank you for telling us about your offer. Could you send a one-page summary: what it is, what it costs, and how it would work?',
+  '',
+  'We keep it on file and come back to you if it fits. A reply to this email with the page attached or linked is perfect.',
+  '',
+  'Thank you!',
+].join('\n');
+
+export const ONE_PAGER_SELLER_REASON = 'Asked for a one-page summary after hearing a seller out';
+
 export interface OnePagerRequest {
   to: string;
   name?: string | undefined;
   connection?: string | undefined;
   subject?: string | undefined;
   wording?: string | undefined;
+  reason?: string | undefined;
 }
 
 /** The one-person dispatch that holds the ask as a draft. */
@@ -35,7 +51,7 @@ export function onePagerList(request: OnePagerRequest): DispatchList {
     source: ONE_PAGER_SOURCE,
     channel: 'email',
     ...(request.connection === undefined ? {} : { connection: request.connection }),
-    reason: ONE_PAGER_REASON,
+    reason: request.reason ?? ONE_PAGER_REASON,
     subject: request.subject ?? ONE_PAGER_SUBJECT,
     wording: request.wording ?? ONE_PAGER_WORDING,
     context: [],

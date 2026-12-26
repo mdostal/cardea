@@ -6,6 +6,7 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { z } from 'zod';
 import {
   type ScreeningConfig,
+  SELLER_HANDLINGS,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
@@ -123,6 +124,7 @@ const SellersConfigSchema = z.strictObject({
     .min(SELLERS_KEEP_LIMIT.min)
     .max(SELLERS_KEEP_LIMIT.max)
     .default(SELLERS_KEEP_LIMIT.default),
+  handling: z.enum(SELLER_HANDLINGS).optional(),
 });
 
 /** The greeting used when the operator wrote none: whom it answers for, and the assistant answering when one has a name. */

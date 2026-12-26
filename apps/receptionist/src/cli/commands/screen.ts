@@ -1,9 +1,11 @@
 // `cardea screen …`: thin wrappers over the call screen's read (s24-screen-shell) and the operator's own notes
-// (s24-own-notes) and its lookups (s24-research); no logic here.
+// (s24-own-notes), the points (s24-points), asking Cardea (s24-ask-cardea) and its lookups (s24-research);
+// no logic here.
 
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
+  screenAskOperation,
   screenLookupOperation,
   screenNoteAddOperation,
   screenNoteDeleteOperation,
@@ -20,6 +22,11 @@ export function registerCommands(program: Command): void {
   const id = { name: 'id', field: 'id', description: 'the meeting id, from cardea meetings list' };
   const note = { name: 'note', field: 'note', description: 'the note id, from cardea screen show' };
   registerOperationCommand(screen, screenShowOperation, { name: 'show', arguments: [slug, id] });
+  registerOperationCommand(screen, screenAskOperation, {
+    name: 'ask',
+    arguments: [slug, id, { name: 'question', field: 'question', description: 'your question about the call' }],
+    options: [{ flags: '--no-wait', field: 'wait', description: 'return at once; the answer follows on the stream' }],
+  });
   const notes = screen.command('note').description('Your own notes on a meeting, marked as yours on its screen.');
   registerOperationCommand(notes, screenNoteAddOperation, {
     name: 'add',

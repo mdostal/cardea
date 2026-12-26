@@ -136,6 +136,8 @@ export interface PendingApprovalEntry {
   receptionist_slug?: string | null;
   /** Why it can no longer be approved (PANT-3520), in fixed words: what it was asked for changed since. */
   outdated?: string | null;
+  /** Which helper asked (`token:<id>`, `mcp:<id>`, `ui`); null when it is not known (PANT-3542). */
+  asked_by?: string | null;
 }
 
 export type FactGroup = 'company' | 'services' | 'prices' | 'questions' | 'contact' | 'people' | 'policies';
@@ -194,6 +196,18 @@ export interface KnowledgeChanged {
   left_out: number;
   open: number;
   kept: number;
+}
+
+/** One entry of `approvals.ran_out` (PANT-3542): a request that ran out, kept 30 days to ask again. */
+export interface RanOutApprovalEntry {
+  id: string;
+  operation: string;
+  summary: string;
+  surface: string;
+  asked_by: string | null;
+  /** ISO 8601 times. */
+  ran_out_at: string;
+  kept_until: string;
 }
 
 /** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
@@ -540,7 +554,8 @@ export interface MeetingRow {
 
 /**
  * What `screen.show` answers. The marked fields move to `untrusted`: `purpose`, `people.names[<i>]`,
- * `notes[<i>].note`, `own_notes[<i>].text`, `points[<i>].text`, `agenda[<i>].text` and `candidates[<i>].text`.
+ * `notes[<i>].note`, `own_notes[<i>].text`, `points[<i>].text`, `agenda[<i>].text`, `candidates[<i>].text`,
+ * `asks[<i>].question` and `asks[<i>].answer`.
  */
 export interface ScreenShow {
   meeting: { id: string; state: MeetingState; starts_at: string; ends_at: string | null };
@@ -567,6 +582,8 @@ export interface ScreenShow {
   lookups?: ScreenLookupRow[];
   /** The booking's public research brief, its claims with sources under `untrusted`; null when it has none. */
   brief?: { claims: { claim?: string | null; source?: string | null }[] } | null;
+  /** The operator's questions to Cardea and its answers (s24-ask-cardea); absent from a server of an older version. */
+  asks?: ScreenAskRow[];
 }
 
 /** One lookup on the call screen (s24-research); its host and description are under `untrusted`. */
@@ -579,6 +596,19 @@ export interface ScreenLookupRow {
   description?: string | null;
   at: string;
 }
+
+/** One question to Cardea; the question and the answer are under `untrusted`. */
+export interface ScreenAskRow {
+  id: string;
+  question?: string | null;
+  state: ScreenAskState;
+  answer?: string | null;
+  lines: number[];
+  entries: string[];
+  at: string;
+}
+
+export type ScreenAskState = 'thinking' | 'answered' | 'not_found' | 'failed';
 
 /** One of the operator's own notes; its text is under `untrusted` (`text`, or the path to it). */
 export interface OwnNoteRow {
@@ -1562,6 +1592,7 @@ export interface Operations {
     output: { slug: string; status: 'stored' | 'removed' };
   };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'approvals.ran_out': { input: Record<string, never>; output: { approvals: RanOutApprovalEntry[] } };
   'intake.test_calls': { input: { slug?: string }; output: { page: string } };
   /** One page or text read into facts, and nothing stored: the start page reads with it (PANT-3527). */
   'knowledge.scan': {
@@ -1807,6 +1838,11 @@ export interface Operations {
   'screen.point.pin': { input: MeetingRef & { point: string; undo?: boolean }; output: ScreenPointFlags };
   // The lookup step (s24-research): one host heard or typed, or a candidate; refused over MCP.
   'screen.lookup': { input: MeetingRef & { host?: string; candidate?: string }; output: { lookup: ScreenLookupRow } };
+  // A question to Cardea (s24-ask-cardea); the answer is under `untrusted` (`answer`). Not on MCP.
+  'screen.ask': {
+    input: MeetingRef & { question: string; wait?: boolean };
+    output: { ask_id: string; state: ScreenAskState; answer?: string | null; lines: number[]; entries: string[] };
+  };
   // The operator's own notes (s24-own-notes); the note's text is under `untrusted` (`note.text`).
   'screen.note.add': { input: MeetingRef & { text: string }; output: { note: OwnNoteRow; live: boolean } };
   'screen.note.edit': {
@@ -2041,6 +2077,7 @@ export interface Operations {
     output: {
       public_base_url: string | null;
       knowledge_levels?: { id: string; name: string; kind: string; per_contact: boolean }[];
+      approvals_wait_minutes?: number;
     };
   };
   'settings.install.set': {
@@ -2063,7 +2100,7 @@ export interface Operations {
   };
   // Whether an assistant knows anything before its first call (PANT-3518). The call card only counts the entries;
   // what they say is the operator's own text in `untrusted` and is not drawn there.
-  'knowledge.list': { input: { slug: string }; output: { entries: { id: string; public: boolean }[] } };
+  'knowledge.list': { input: { slug: string }; output: { count: number } };
   // What the company does, said before the first call (PANT-3524): one public entry, and answering from it switched
   // on. From the browser it waits for the signed-in person's approval (D41, D110).
   'knowledge.add': {

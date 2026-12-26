@@ -103,9 +103,15 @@ export async function stubModelServer(
       if (!answer && queue.length === 0)
         return sendJson(res, 503, { error: { message: 'the script has no more answers' } });
       const reply = answer ? answer(body) : queue.shift();
-      // Ordinary scripted callers are not sellers. Explicit pitch decisions take precedence.
+      // Ordinary scripted callers are not sellers, and bring work when sellers are heard out (PANT-3540).
+      // Explicit pitch decisions take precedence.
+      const plain = reply !== null && typeof reply === 'object';
       content = JSON.stringify(
-        fields?.pitch !== undefined && reply !== null && typeof reply === 'object' ? { pitch: false, ...reply } : reply,
+        fields?.pitch !== undefined && plain
+          ? { pitch: false, ...reply }
+          : fields?.brings !== undefined && plain
+            ? { brings: 'work', ...Object.fromEntries(Object.entries(reply).filter(([key]) => key !== 'pitch')) }
+            : reply,
       );
     }
     id += 1;

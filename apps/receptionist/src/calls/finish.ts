@@ -26,7 +26,8 @@ import {
   isFollowUp,
   type ThoughtRecord,
 } from '@cardea/conversation';
-import type { CallMemoryNote, CallOutcome, EndHow, MessageRecord, OutcomeSink } from '../contracts/index.js';
+import type { CallMemoryNote, CallOutcome, EndHow, HeardKind, MessageRecord, OutcomeSink } from '../contracts/index.js';
+import { type HeardOut, hearOutIntake } from './hear-out-intake.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { rememberCall } from './memory-writer.js';
 import { buildMessageRecord, type MessageFields } from './message.js';
@@ -48,6 +49,14 @@ export interface FinishDeps {
   messageOnly?: boolean;
   /** Why the engine's own end ended the call, when a limit outside the model decided it (a seller kept: `pitch_kept`). */
   endedWhy?: () => 'pitch_kept' | undefined;
+  /**
+   * A seller or a would-be partner was heard out (PANT-3540): once the call is written, what they left is read
+   * from the transcript and filed. A failure here is the filer's to report; it never touches the call's record.
+   */
+  heardOut?: {
+    kind(): HeardKind | undefined;
+    file(heard: HeardOut, call: { sessionId: string; contactId: string; endedAt: string }): Promise<void>;
+  };
 }
 
 /** What `finishCall` needs from a conversation. The engine's `Conversation` has all of it but `contact`. */
@@ -210,5 +219,18 @@ export async function finishCall(
     summary,
     ...(memory ? { memory } : {}),
   });
+  const heardKind = deps.heardOut?.kind();
+  if (deps.heardOut !== undefined && heardKind !== undefined) {
+    try {
+      const heard = await hearOutIntake(deps.summary, heardKind, conversation.state().history);
+      await deps.heardOut.file(heard, {
+        sessionId: conversation.sessionId,
+        contactId: conversation.contact.contactId,
+        endedAt,
+      });
+    } catch {
+      // The call is already written; filing is best effort.
+    }
+  }
   return outcome;
 }

@@ -46,6 +46,13 @@ export function fakePerson(): PersonClient {
     look: async () => ({ summary: 'A change that waits', details: [], terminal_only: false }),
     approve: async () => ({ data: {}, untrusted: {} }),
     refuse: async () => {},
+    approveAll: async (ids) => ({ approved: ids.length, results: ids.map((id) => ({ id, ok: true })) }),
+    askAgain: async () => ({
+      asked_again: true,
+      id: 'apr-asked-again-0001',
+      summary: 'A change that waits',
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    }),
     providers: async () => [
       {
         adapter: 'llm.example',

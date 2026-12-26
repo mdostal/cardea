@@ -216,6 +216,13 @@ export interface ConversationHostDeps {
    * replies already kept.
    */
   sellerState?(): SellerTurnState;
+  /** Whether the seller limits hold right now (a meeting where it is a guest: no); always, by default. */
+  sellersActive?(): boolean;
+  /**
+   * Files what a heard-out seller or would-be partner left (PANT-3540): a draft contact and a held ask for one
+   * page. Called once the conversation is written, only when one was heard out.
+   */
+  heardOut?: NonNullable<import('../calls/finish.js').FinishDeps['heardOut']>['file'];
   /**
    * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
    * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
@@ -432,7 +439,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
-          ? { ...answering, mentionFirst, booking: bookingSession !== undefined, sellers: config.sellers !== undefined }
+          ? {
+              ...answering,
+              mentionFirst,
+              booking: bookingSession !== undefined,
+              sellers: config.sellers !== undefined,
+              hearOut: config.sellers?.handling === 'hear_out',
+            }
           : answering,
       );
       const rules = policy.rules();
@@ -453,7 +466,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
       const llm =
-        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
+        config.sellers === undefined || sellers === undefined
+          ? model
+          : sellerTurn(model, config.sellers, sellers, deps.sellersActive ?? (() => true));
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -643,6 +658,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ...(sellers === undefined
               ? {}
               : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
+            ...(sellers === undefined || deps.heardOut === undefined || config.sellers?.handling !== 'hear_out'
+              ? {}
+              : { heardOut: { kind: () => sellers.kind, file: deps.heardOut } }),
           },
           newSessionId: () => sessionId,
           ...(deps.realtime === undefined

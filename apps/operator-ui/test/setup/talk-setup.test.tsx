@@ -157,7 +157,7 @@ it('offers a follow-up on the finished setup page for the receptionist just made
           },
         ],
       }),
-      'knowledge.list': () => ({ entries: [{ id: 'k1', public: true }] }),
+      'knowledge.list': () => ({ count: 1 }),
     },
     {
       person: {

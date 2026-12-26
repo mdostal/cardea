@@ -18,6 +18,7 @@ import { catalogue } from '../knowledge/catalogue.js';
 import { isPublicHttps } from '../net/public-get.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
+import { INSTALL_APPROVAL_WAIT_MINUTES } from './approval-wait.js';
 import { SettingsError } from './schema.js';
 
 export const INSTALL_KEYS = [
@@ -33,6 +34,7 @@ export const INSTALL_KEYS = [
   'concierge.google.client_id',
   'concierge.google.poll_seconds',
   'flayr.base_url',
+  'approvals.wait_minutes',
   // Whether setup's sign-up links may be referral links, and the install's own pages (PANT-3528).
   'sign_up.referrals',
   'sign_up.links',
@@ -113,8 +115,13 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
   if (key === 'public_base_url') {
     return { key, value: checkedPublicBaseUrl(value) };
   }
-  if (key === 'max_concurrent_meetings' || key === 'meeting_seat_mb') {
-    const { min, max } = key === 'max_concurrent_meetings' ? INSTALL_MAX_CONCURRENT_MEETINGS : INSTALL_MEETING_SEAT_MB;
+  if (key === 'max_concurrent_meetings' || key === 'meeting_seat_mb' || key === 'approvals.wait_minutes') {
+    const { min, max } =
+      key === 'max_concurrent_meetings'
+        ? INSTALL_MAX_CONCURRENT_MEETINGS
+        : key === 'meeting_seat_mb'
+          ? INSTALL_MEETING_SEAT_MB
+          : INSTALL_APPROVAL_WAIT_MINUTES;
     const trimmed = value.trim();
     const n = Number(trimmed);
     if (!/^\d+$/.test(trimmed) || !Number.isInteger(n) || n < min || n > max) {

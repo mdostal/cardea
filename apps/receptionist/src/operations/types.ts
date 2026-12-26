@@ -391,6 +391,8 @@ export type InstallShowResult =
       ok: true;
       public_base_url: string | null;
       knowledge_levels?: import('../knowledge/catalogue.js').KnowledgeLevel[];
+      /** How long a change a helper asks for waits for a person, in minutes (PANT-3542). */
+      approvals_wait_minutes?: number;
     }
   | Refused;
 
@@ -1392,6 +1394,15 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * fixed text. It is then shown as outdated, with no way to approve it. Changes nothing.
    */
   outdated?: (check: ApprovalCheck, input: z.infer<I>) => Promise<string | undefined>;
+  /**
+   * The one value this call changes and what it holds now (PANT-3542), read without changing anything. Taken when
+   * an API or MCP call becomes a pending approval and again when a person looks at it, so a change made in between
+   * is shown with both values before it is approved. Never a protected value; undefined when it cannot say.
+   */
+  approvalTarget?: (
+    check: ApprovalCheck,
+    input: z.infer<I>,
+  ) => Promise<import('../control/approvals/port.js').ApprovalTarget | undefined>;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   /**

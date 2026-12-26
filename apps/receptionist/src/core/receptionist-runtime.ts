@@ -110,6 +110,7 @@ import { createTakeoverService, type OperatorOutput, type TakeoverService } from
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import { offerCallContact } from './call-contacts.js';
+import { fileHeardOutCaller, heardInKind } from './heard-out.js';
 import type { LiveSide } from './live-side.js';
 import { hedgedModel, reportingModel } from './model-failures.js';
 
@@ -359,6 +360,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       readSettings: () => deps.settings.document(store),
     });
     const meeting = deps.path.meeting;
+    // A meeting's stance: taking part as a guest unless it says otherwise.
+    const meetingStance = meeting?.stance ?? 'meeting';
     const audience = deps.path.audience ?? 'guests';
     // An inside role is verified as inside only on a path only the operator talks to (PANT-3339): anywhere else it
     // reads what a guest may hear, as an outside persona does. A role whose audience cannot be read is walled too.
@@ -714,6 +717,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       signal: closing.signal,
     });
     const updates = new Set<Promise<void>>();
+    /** The call's own contact proposal while it is being held, so a heard-out filing lands in the same row. */
+    const offering = new Map<string, Promise<void>>();
     // A call that learned who the person is offers them to the contact book, held for the operator unless
     // `contacts_sink.auto_send` is on (PANT-2881). A meeting offers its people itself, a typed chat is not a call.
     const offersContacts =
@@ -740,25 +745,27 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
       const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
       if (offersContacts && entry.contactId !== undefined && entry.outcome !== undefined) {
-        tasks.push(
-          offerCallContact(
-            {
-              store,
-              slug,
-              registry,
-              resolver: runtime.resolver as never,
-              now,
-              warn,
-            },
-            {
-              sessionId: entry.sessionId,
-              contactId: entry.contactId,
-              outcome: entry.outcome,
-              message: entry.message,
-              summary: entry.summary,
-            },
-          ),
+        const offer = offerCallContact(
+          {
+            store,
+            slug,
+            registry,
+            resolver: runtime.resolver as never,
+            now,
+            warn,
+          },
+          {
+            sessionId: entry.sessionId,
+            contactId: entry.contactId,
+            outcome: entry.outcome,
+            message: entry.message,
+            summary: entry.summary,
+          },
         );
+        const sessionId = entry.sessionId;
+        offering.set(sessionId, offer);
+        void offer.finally(() => offering.delete(sessionId));
+        tasks.push(offer);
       }
       if (
         store.installMemory !== undefined &&
@@ -894,9 +901,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                     ...(ctx.trying === undefined ? {} : { trying: ctx.trying }),
                   },
             );
-            // Nobody in a meeting is held to the seller limits: several may speak, and none is vouched for.
-            if (meeting !== undefined) return config;
             const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
+            // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
+            if (sellers.handling === 'send_through') return config;
+            // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
+            // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
+            if (meeting !== undefined && (sellers.handling !== 'hear_out' || meetingStance === 'meeting')) {
+              return config;
+            }
             return { ...config, sellers };
           },
           async llm() {
@@ -910,6 +922,27 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             return deps.turnModel?.(model) ?? model;
           },
           ...(deps.sellerState === undefined ? {} : { sellerState: deps.sellerState }),
+          // `meetings.stance` `auto` moves between host and guest while the meeting runs: only a host hears out.
+          ...(typeof meetingStance === 'function' ? { sellersActive: () => meetingStance() === 'host' } : {}),
+          // A heard-out seller or would-be partner is filed as a draft contact, with a held ask for one page (PANT-3540).
+          heardOut: (heard, call) =>
+            fileHeardOutCaller(
+              {
+                home,
+                store,
+                slug,
+                kind: heardInKind({
+                  meeting: meeting !== undefined,
+                  channelKind: deps.path.channelKind,
+                  channelId: deps.path.channelId,
+                }),
+                now,
+                warn,
+                before: async (sessionId) => offering.get(sessionId),
+              },
+              heard,
+              call,
+            ),
           summaryLlm: storedModel,
           ...(meeting?.recordSummary && { recordSummary: meeting.recordSummary }),
           brain: brainModel,
@@ -1116,7 +1149,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             : {
                 policy: meetingScreeningPolicy(
                   (mode) => meeting.openingLine(mode),
-                  meeting.stance ?? 'meeting',
+                  meetingStance,
                   meeting.proposeEnd,
                   meeting.allowed,
                 ),
@@ -1264,6 +1297,7 @@ function withoutCallers(options: ConversationHostDeps): ConversationHostDeps {
     intake: _intake,
     // The summary of a call is for its record, and a try keeps none: no model call is spent on it.
     summaryLlm: _summaryLlm,
+    heardOut: _heardOut,
     ...kept
   } = options;
   return kept;
@@ -1287,6 +1321,7 @@ function storedSellers(document: ScreeningSettingsDocument): import('../contract
   return {
     signs: stored.signs,
     keepLimit: stored.keep_limit,
+    handling: stored.handling,
     ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
   };
 }

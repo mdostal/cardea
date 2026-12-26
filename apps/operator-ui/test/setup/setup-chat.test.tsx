@@ -242,9 +242,11 @@ describe('the setup chat', () => {
       'setup.chat.finish': () => envelope(finished.shift() ?? done),
       'setup.chat.show': () => envelope(done),
       'talk.voice': () => ({ status: 200, body: { data: { configured: true } } }),
-      'knowledge.list': () => ({ status: 200, body: { data: { entries: [] } } }),
+      'knowledge.list': () => ({ status: 200, body: { data: { count: 0 } } }),
     });
-    await user.click(await screen.findByRole('button', { name: 'Create' }));
+    const create = await screen.findByRole('button', { name: 'Create' });
+    const beforeCreate = seen.length;
+    await user.click(create);
     const list = await screen.findByRole('list', { name: 'What was made' });
     expect(await within(list).findByRole('button', { name: 'Approve: Nova' })).toBeTruthy();
     expect(within(list).getByText(/Talks with possible customers, with Nova: made/)).toBeTruthy();
@@ -256,10 +258,10 @@ describe('the setup chat', () => {
     expect(within(card).getByRole('button', { name: 'Talk by typing' }).className).toContain('btn-quiet');
     // Nothing stored about the company yet: said plainly before the first call.
     expect(await within(card).findByText(knowsNothingLine('Nova'))).toBeTruthy();
-    // The chat's own Speak button (PANT-3517) reads its receptionist's voice too; the card reads the new one.
-    expect(seen.filter((call) => call.name === 'talk.voice').map((call) => call.body)).toContainEqual({
-      slug: 'studio',
-    });
+    // Dictation also checks the existing receptionist. The card must check the newly created role.
+    expect(seen.slice(beforeCreate)).toContainEqual(
+      expect.objectContaining({ name: 'talk.voice', body: { slug: 'studio' } }),
+    );
     expect(seen.find((call) => call.name === 'knowledge.list')?.body).toEqual({ slug: 'studio' });
     expect(seen.some((call) => call.name === 'try.start')).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS));
@@ -272,13 +274,15 @@ describe('the setup chat', () => {
 
 /**
  * A slow server for the plan (PANT-3515): every call takes `ms`, and `setup.chat.edit` changes its own draft the way
- * the real one does for the parts the plan sends. `refuse` makes the next edit fail.
+ * the real one does for the parts the plan sends. `refuse` makes the next edit fail. `hold`, when set, keeps every
+ * edit's reply back until that promise settles, so a test can look at the page before the answer arrives whatever
+ * the machine's load.
  */
 function slowServer(start: Answer, ms = 800) {
   const draft = structuredClone(start);
   let counter = 10;
   const seen: { name: string; body: Record<string, unknown> }[] = [];
-  const state = { refuse: false };
+  const state: { refuse: boolean; hold?: Promise<void> } = { refuse: false };
   const edit = (body: Record<string, unknown>) => {
     const { what, id, name, assistants, remove } = body as {
       what: string;
@@ -315,6 +319,7 @@ function slowServer(start: Answer, ms = 800) {
     }
     seen.push({ name, body });
     await new Promise((done) => setTimeout(done, ms));
+    if (name === 'setup.chat.edit' && state.hold !== undefined) await state.hold;
     let reply = envelope(draft);
     if (name === 'setup.chat.edit') {
       if (state.refuse) {
@@ -399,11 +404,19 @@ describe('the plan on a slow server (PANT-3515)', () => {
 
   it('a change that could not be saved goes back, with a message', async () => {
     const user = userEvent.setup();
-    const { state } = slowServer(four, 50);
+    const { state, seen } = slowServer(four, 50);
     const nova = await screen.findByRole('checkbox', { name: 'Nova' }, { timeout: 3000 });
+    // The refusal waits until the tick has been seen on the page, so the check cannot lose a race with the answer.
+    let release = () => {};
+    state.hold = new Promise<void>((done) => {
+      release = done;
+    });
     state.refuse = true;
     await user.click(nova);
     expect((nova as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect(seen.some((call) => call.name === 'setup.chat.edit')).toBe(true));
+    expect((screen.getByRole('checkbox', { name: 'Nova' }) as HTMLInputElement).checked).toBe(true);
+    release();
     expect(await screen.findByText('Not saved: That assistant is not in the draft.')).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: 'Nova' }) as HTMLInputElement).checked).toBe(false);
   });

@@ -278,8 +278,10 @@ it('start page, spoken setup, Create, then "Call Robin": all by voice and clicks
   for (const { line, decision } of SPOKEN) {
     const samples = listener.state.samples;
     await expect.poll(() => listener.state.samples, { timeout: 10_000 }).toBeGreaterThan(samples);
+    // The voice can stream each sentence separately. Only count speech from this turn.
+    const first = listener.state.spoken.length;
     listener.say(line);
-    await expect.poll(() => listener.state.spoken.includes(decision.say as string), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => listener.state.spoken.slice(first).join(' '), { timeout: 15_000 }).toContain(decision.say);
   }
   expect(model.asked).toBeGreaterThanOrEqual(SPOKEN.length);
   step(`spoke ${SPOKEN.length} lines; the intake model noted each and the helper answered`);

@@ -61,7 +61,7 @@ const fake = {
       { say: `I noted ${known.filter(Boolean).slice(0, 8).join(', ')}.`, action: null, facts: {} },
     ]
       // A turn on a receptionist with seller limits also says whether the caller is pitching.
-      .flatMap((one) => [one, { ...one, pitch: false }])
+      .flatMap((one) => [one, { ...one, pitch: false }, { ...one, brings: 'work' }])
       .find((one) => req.schema.safeParse(one).success);
     return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
   },

@@ -51,7 +51,7 @@ export interface SummaryInput {
 }
 
 /** The transcript as data parts: caller lines as `party`, the receptionist's own lines as `system_notice`. */
-function transcriptParts(history: readonly HistoryMessage[]): ContentPart[] {
+export function transcriptParts(history: readonly HistoryMessage[]): ContentPart[] {
   const parts: ContentPart[] = [];
   let budget = TRANSCRIPT_MAX_CHARS;
   for (const line of history) {

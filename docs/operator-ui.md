@@ -220,9 +220,16 @@ then decides it in the browser, or at a terminal with `cardea approve <id>`. Wha
   operation behind `cardea approvals list`: the id, the described change, which surface asked and a
   countdown to its expiry. It fetches on load, every ten seconds while the page is visible, when the
   page becomes visible again and on window focus; an entry leaves the list when its expiry passes.
+- When one helper asked for several changes, the screen lists them again with a tick box each and one
+  **Approve** button (`ApproveTogether`, `POST /api/v1/ui/approval` with `approve_all`); each is applied and
+  recorded on its own (PANT-3542).
+- Requests that ran out in the last 30 days (`approvals.ran_out`) sit under **Ran out**, each with one button,
+  **Ask again** (`ask_again` on the same route), which makes a new request that still needs approving.
+- When what a change would touch was changed since it was asked, `ApproveHere` shows both values and asks the
+  person to confirm they saw them before Approve applies it.
 - Wherever a change waits (Approvals, the setup chat, the wizard's review, Settings, a character's images, the
   contacts outbox, an inbox card, the try) `src/app/ApproveHere.tsx` shows what it changes with **Approve** and
-  **Turn it down**, through `src/api/person.ts`. Each change takes its own click. A change for the terminal
+  **Turn it down**, through `src/api/person.ts`. Each change takes its own click, apart from approving together below. A change for the terminal
   shows the exact command `cardea approve <id>` instead; the Approvals screen keeps it for every entry, with a
   Copy button.
 - The navigation item carries a badge with the count (`ApprovalsBadge` in `src/app/approvals.tsx`).
@@ -548,15 +555,47 @@ screen, on the operator listener only; the guest listener answers 404.
   `screen.state`, with ", limit reached" at `screen.spend_cents`. Notes then says Cardea's notes and answers stopped
   for this call and that your own notes still work, and the own notes keep adding, editing, pinning and deleting;
   this is not the gate, so nothing says Cardea stopped listening.
+- **Ask Cardea** (s24-ask-cardea): the Cardea panel has a question box above its notes ("Ask Cardea about this
+  call", at most 500 characters). Ask calls `screen.ask` without waiting; "Thinking…" shows from the stream's
+  `screen.ask` and the answer from `screen.answer`, naming where it came from ("From line 2; brief 1"), or "I could
+  not find that in the call". A second question while one runs shows the service's refusal ("Cardea is answering a
+  question; ask again when it has answered.") and keeps the draft. Questions asked before the window opened come
+  from `screen.show`'s `asks`. Each of s18's notes shows its kind, sources and delivery state ("Sent to your Slack
+  direct message."). The panel has no "say this" button: s18's "Ask about" and "Say" replies stay on the live
+  panel's meeting bar, since they speak to the meeting, not about one note.
 - **Layout**: three columns from 1280 px; from 768 px Notes and Cardea side by side with Overview and Research
   in tabs under the band; under 768 px the band and four tabs with counts of what is new since each was open.
 
 Not proven live: `live-screen-meet`, `live-screen-phone`, `live-screen-stop`, `live-screen-own-notes`,
-`live-screen-points` and `live-screen-cost` in [live-checks.yaml](live-checks.yaml). Names come
+`live-screen-points`, `live-screen-cost`, `live-screen-ask` and `live-screen-lookup` in
+[live-checks.yaml](live-checks.yaml). Names come
 from the joiner's participant list; the operator's own name is among them, unmarked. The hosted joiner reports no
 recorders. Tests: S24.01 to S24.05, the gate's S24.10 and S24.11, and S24.20 in `test/screen/`; S24.10 to S24.13 in
 `apps/receptionist/test/screen/gate.test.ts`; the points, the list, candidates and spend in
-`test/screen/points.test.tsx`.
+`test/screen/points.test.tsx`; asking Cardea and S24.45 in `test/screen/cardea-panel.test.tsx`.
+
+### The call screen rehearsal
+
+`apps/receptionist/test/e2e/screen-rehearsal.test.ts` (s24-rehearsal, S24.60) runs one scripted meeting on the real
+service, with stand-ins only: the assistant sitting in is a published `sitting_in`, the model is a scripted one, and
+the lookup reads a fake homepage through the `lookupGet` seam of the test service (nothing leaves the machine). Two
+headless Chromium windows sign in with a pairing code and open the call screen, one at 1920 x 1080 (three columns)
+and one at 390 x 844 (tabs). The meeting shows, on both:
+
+- from the start, the band, the purpose, the time and the brief; then "AI, listening" and who is on;
+- a quick point, an agreed item and an open item, each with its lines;
+- one of s18's notes, a typed question ("Thinking…", then the answer from line 3), a lookup from Look up
+  ("Looking up…", then the homepage's description) and an own note added on the phone;
+- a guest's "stop recording": both windows say Cardea stopped listening, the points, ask and lookup steps each
+  publish their stop, and a further line reaches no model.
+
+It prints how long each part of plan 9.3 took from what triggered it to what the screen shows, against its target,
+and fails when one is over. A second test runs an hour of meeting on fake timers (one line a second, a question every
+6 minutes) and prints the spend of plan 9.4: each run's cost from its stated tokens, and the total against
+`screen.spend_cents`. With the plan's token sizes the points runs (every fourth with the list) and 10 answers come
+to about 28¢ of 40¢, under the plan's 32¢; the lookup has no model and costs nothing. Without a built UI or an
+installed Chromium the browser test skips and says why; the hour test always runs. These are Cardea's own times on
+one machine, not a real meeting's: the live checks above are still `not_run`.
 
 ## Setup wizard and settings
 

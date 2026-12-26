@@ -23,6 +23,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Get a phone number in the browser, with the price shown before anything is bought (not proven live).
 - It answers phone calls, asks who is calling and why, then forwards, books or takes a message (not proven live).
 - Recording is your choice during setup. When it is on, the caller is told.
+- Sellers and would-be partners are heard out once by default: it takes their name, company and email, asks what it costs and how it works, and asks for one page, promising nothing. You find them in the daily list as draft contacts, with a held mail asking for the page; when the page arrives in the body of a mail it is filed with them by itself in three lines (what, cost, red flags); a page sent as a file or a link you file with `cardea contacts sink propose --one-pager`. It works on calls, chat, mail and the meetings it screens or hosts; as a guest in someone else's meeting it hears nobody out. Setup lets you decline them politely or have them sent to you instead (phone and meetings: not proven live).
 
 ### Calendar and meetings (not proven live)
 
@@ -56,6 +57,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 
 - Every setting and operation is available on the command line, through the operator API and through an MCP server. The API and the MCP server are never on the public address.
 - Phone carriers, models, voices, calendars, memory and characters are adapters you can swap.
+- Upgrading an install made from `dev` before PANT-3540: one with no `sellers.handling` stored now hears sellers and would-be partners out instead of declining them, and its fixed rules version gains `+hear-out/1` (calls, and meetings it screens or hosts; in meetings: not proven live). To keep declining, choose `decline` in setup or set `sellers.handling` to `decline` and approve it at the terminal.
 
 ### Known limits
 

@@ -310,6 +310,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         else names.delete(input.slug);
         return { data: { slug: input.slug, named: names.has(input.slug) } };
       case 'approvals.list':
+      case 'approvals.ran_out':
         return { data: { approvals: [] } };
       case 'calls.list':
         if (receptionists.length === 0) return { data: { calls: [] } };
@@ -357,7 +358,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'talk.voice':
         return { data: { configured: false } };
       case 'knowledge.list':
-        return { data: { entries: [{ id: 'demo-knowledge', public: true }] } };
+        return { data: { count: 1 } };
       case 'knowledge.add':
         return { data: { entry: { id: 'demo-knowledge', public: true }, answering: true } };
       case 'talk.start': {
@@ -446,6 +447,8 @@ export function createDemoPerson(): PersonClient {
     look: refuse,
     approve: refuse,
     refuse,
+    approveAll: refuse,
+    askAgain: refuse,
     providers: refuse,
     giveModel: refuse,
     startFlayrLink: refuse,

@@ -29,7 +29,7 @@ const withUntrusted = (data: unknown, untrusted: Record<string, string>): Reply 
 const callClient = () =>
   clientOver({
     'talk.voice': () => ok({ configured: true }),
-    'knowledge.list': () => ok({ entries: [{ id: 'k1', public: true }] }),
+    'knowledge.list': () => ok({ count: 1 }),
   });
 
 it('offers the call only once the model key is given', async () => {

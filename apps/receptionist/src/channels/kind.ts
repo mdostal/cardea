@@ -74,6 +74,11 @@ export interface ChannelContext
   triage?: import('../triage/mail.js').MailTriage;
   /** Lets a dispatch note a reply to a thread it started (PANT-2939), for a mail channel. */
   dispatch?: { inbound(event: { thread: string; ref: string; scam: boolean }): Promise<void> };
+  /**
+   * Files the one-page summary a heard-out seller or would-be partner mailed (PANT-3540), for a mail channel:
+   * told each arriving message's sender and text, it files the page onto their record or does nothing.
+   */
+  onePager?: { inbound(mail: { sender: string; text: string }): Promise<void> };
   /** The connection's account label (PANT-2937); absent for the adapter's default account. */
   account?: string;
   /**

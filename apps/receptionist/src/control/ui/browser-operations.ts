@@ -58,6 +58,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The operator's own name for a receptionist (PANT-3519): shown in the app, never heard by a caller.
   'receptionist.rename': 'run',
   'approvals.list': 'run',
+  // PANT-3542: what ran out, on the Approvals page; asking again is the person route, never an operation.
+  'approvals.ran_out': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
   // create; what needs a person at the terminal is only asked for.
   'setup.chat.start': 'run',
@@ -175,6 +177,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'screen.note.pin': 'run',
   // A lookup on the call screen (s24-research): only a host goes out, on the operator's press.
   'screen.lookup': 'run',
+  // Asking Cardea a question in the Cardea panel (s24-ask-cardea): the operator's own question, answered privately.
+  'screen.ask': 'run',
   'meetings.companion.slack.clear': 'run',
   // The operator's private replies in the live view (s18-operator-replies): its own words, so they run.
   'meetings.companion.reply': 'run',
@@ -255,14 +259,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'settings.wizard': 'request',
   'wizard.next': 'run',
   'receptionist.add': 'run',
+  // Setup and Talk call cards receive only the count for a permitted receptionist (PANT-3518).
+  'knowledge.list': 'run',
   // The talk page.
   'talk.start': 'run',
   'talk.say': 'run',
   'talk.end': 'run',
   'talk.voice': 'run',
-  // The call card after Create and on the talk page (PANT-3518) says plainly when the assistant knows nothing
-  // about the company yet. Reading only, behind the session's read_sensitive, for its own receptionists.
-  'knowledge.list': 'run',
   // Asked there, by voice, what the company does (PANT-3524): the answer is a public entry with answering
   // switched on, so the browser only asks; the signed-in person approves it in place (D41, D110).
   'knowledge.add': 'request',
@@ -340,8 +343,10 @@ export function browserAsksOnly(op: AnyOperation): boolean {
  * Giving a character to an assistant is `assistants.set`, which asks.
  */
 export function browserRefusal(op: AnyOperation, input: unknown): string | undefined {
-  if (op.name !== 'character.import') return undefined;
   const fields = input !== null && typeof input === 'object' ? Object.keys(input) : [];
+  if (op.name === 'knowledge.list' && fields.some((key) => key !== 'slug'))
+    return 'The browser can only count all entries for a receptionist.';
+  if (op.name !== 'character.import') return undefined;
   if (fields.length === 1 && ['flayr', 'folder', 'default'].includes(fields[0] ?? '')) return undefined;
   return 'From the browser, a character is imported into the library only.';
 }

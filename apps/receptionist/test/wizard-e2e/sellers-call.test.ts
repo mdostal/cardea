@@ -27,6 +27,8 @@ it('a fake-carrier seller is never offered a time and is ended politely at keep_
   for (const [key, value] of [
     ['sellers.standing_offer', STANDING_OFFER],
     ['sellers.keep_limit', String(KEEP_LIMIT)],
+    // The handling shipped before PANT-3540: decline a pitch.
+    ['sellers.handling', 'decline'],
   ] as const) {
     expect((await h.run(['settings', 'set', SLUG, key, value], { confirm: true })).err).toBe('');
   }

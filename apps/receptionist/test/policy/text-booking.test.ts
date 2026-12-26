@@ -125,7 +125,13 @@ async function receptionist(opts: {
     async generate<T>(req: LlmRequest<T>) {
       prompts.push(JSON.stringify(req.input));
       const after = [{ summary: 'They wrote.' }, { changes: [] }].find((one) => req.schema.safeParse(one).success);
-      const value = req.schema.parse(after ?? { ...decide(), pitch: false });
+      const decided = decide();
+      // With sellers heard out (PANT-3540) the turn asks what the caller brings instead.
+      const turn = [
+        { ...decided, pitch: false },
+        { ...decided, brings: 'work' },
+      ].find((one) => req.schema.safeParse(one).success);
+      const value = req.schema.parse(after ?? turn ?? { ...decided, pitch: false });
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
   };

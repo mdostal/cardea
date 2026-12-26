@@ -334,6 +334,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'numbers.alpha.plan': 'national',
         'screening.fit_criteria': '',
         'screening.greeting': '',
+        'sellers.handling': 'hear_out',
         'forward.number': '',
         'forward.label': 'the owner',
         'persona.sound': 'casual',

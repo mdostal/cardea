@@ -27,7 +27,8 @@ const TEXT_ONLY = [
   /^\/\/i\.test/,
   // The example address a page shows for reading a company's website (PANT-3518).
   /^https:\/\/www\.example\.com\/$/,
-  // Where a person makes a Flayr read key: a link they press on the Characters screen (PANT-3536).
+  // PANT-3536: the link to Flayr's key page on the Characters screen. The person clicks it to open Flayr in a new
+  // tab; the page never loads anything from it.
   /^https:\/\/flayr\.social\/developers$/,
 ];
 

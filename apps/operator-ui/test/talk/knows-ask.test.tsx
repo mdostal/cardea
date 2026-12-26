@@ -23,7 +23,7 @@ vi.mock('../../src/components/DictationButton', async (actual) => ({
 function ask(add: () => unknown, approve = vi.fn(async (_id: string) => ({ data: {}, untrusted: {} }))) {
   const stored: { id: string; public: boolean }[] = [];
   const { client, calls } = createFakeClient({
-    'knowledge.list': () => ({ entries: [...stored] }),
+    'knowledge.list': () => ({ count: stored.length }),
     'knowledge.add': (() => add()) as never,
   });
   renderScreen(<KnowsNothing slug="desk" name="Emily" company="Example Studio" />, {

@@ -19,7 +19,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'retention.card_follows_transcripts, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
-        'brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, screen.spend_cents, screen.lookup.auto, improve.auto.examples, improve.auto.offer_wording, ' +
+        'brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, screen.spend_cents, screen.ask_after_stop, screen.lookup.auto, improve.auto.examples, improve.auto.offer_wording, ' +
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
         'improve.budget_cents, judge.model, ' +
         'text.idle_minutes, ' +
@@ -41,7 +41,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +
         'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, booking.hold_in_meetings, booking.meet_link, booking.create_mode, booking.reschedule_mode, ' +
-        'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, ' +
+        'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, sellers.handling, ' +
         'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
         'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, persona.playbook, persona.audience, ' +

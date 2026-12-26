@@ -1,6 +1,5 @@
-// PANT-3524: the Talk page asks, by voice, what the company does before the first call. The answer is
-// stored through `knowledge.add` as a public entry with answering switched on; from a browser that is
-// only a pending approval, which the signed-in person approves in place (D41, D110). Invented text only.
+// PANT-3545: an operator API request waits for a signed-in person to approve the public
+// entry and enable answering (D41, D110). Invented text only.
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { createAnswersProvider, knowledgeText } from '../../src/answers/provider.js';
@@ -10,7 +9,7 @@ import { readSettings } from '../../src/settings/service.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { HomePath } from '../../src/store/slug.js';
 import { cardea } from '../cli/helpers.js';
-import { initialised, SAME_ORIGIN, signIn, uiServer } from '../control/ui/support.js';
+import { initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from '../control/ui/support.js';
 import { slug } from '../store/fixtures.js';
 import { APPROVED, knowledgeHome } from './ops-support.js';
 
@@ -36,8 +35,8 @@ describe('knowledge.add --answering', () => {
   });
 });
 
-/** The browser on `studio`'s Talk page, signed in; `full` makes it a receptionist that can answer. */
-async function talkPage(type?: 'full') {
+/** An operator client and a signed-in approver; `full` makes it a receptionist that can answer. */
+async function approvalFixture(type?: 'full') {
   const home = await initialised();
   if (type) {
     const by = { actor: 'operator', via: 'cli', confirmedVia: 'prompt' } as const;
@@ -48,11 +47,13 @@ async function talkPage(type?: 'full') {
   const { token } = await signIn(app, home);
   const post = poster(app, token);
   const listed = async () =>
-    (await post('operations/knowledge.list', { slug: 'studio' })).json().data.entries as {
-      id: string;
-      public: boolean;
-    }[];
-  return { home, post, listed };
+    (
+      JSON.parse((await cardea({ CARDEA_HOME: home }, 'knowledge', 'list', 'studio', '--json')).out) as {
+        entries: { id: string; public: boolean }[];
+      }
+    ).entries;
+  const request = () => poster(app, operatorTokenOf(home))('operations/knowledge.add', ASKED);
+  return { home, post, request, listed };
 }
 
 const answering = async (home: HomePath) =>
@@ -62,12 +63,12 @@ const answering = async (home: HomePath) =>
     }
   ).answering;
 
-describe('what the company does, said on the Talk page', () => {
+describe('company knowledge requested through the operator API', () => {
   it('waits for the person, then is public and answering is on', async () => {
-    const { home, post, listed } = await talkPage('full');
+    const { home, post, request, listed } = await approvalFixture('full');
     expect(await listed()).toEqual([]);
 
-    const asked = await post('operations/knowledge.add', ASKED);
+    const asked = await request();
     expect(asked.statusCode, asked.body).toBe(202);
     const id = asked.json().data.pending_approval.id as string;
     expect(await listed()).toEqual([]);
@@ -104,8 +105,8 @@ describe('what the company does, said on the Talk page', () => {
   });
 
   it('one approval also makes a receptionist that only took messages one that can answer (PANT-3520)', async () => {
-    const { home, post, listed } = await talkPage();
-    const asked = await post('operations/knowledge.add', ASKED);
+    const { home, post, request, listed } = await approvalFixture();
+    const asked = await request();
     const pending = asked.json().data.pending_approval as { id: string };
     expect(await listed()).toEqual([]);
     const approved = await post('ui/approval', { id: pending.id, decision: 'approve' });

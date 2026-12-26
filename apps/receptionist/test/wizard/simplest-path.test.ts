@@ -61,6 +61,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'stack.recommended',
       'screening.fit_criteria',
       'screening.greeting',
+      'sellers.handling',
       'forward.number',
       'forward.label',
       'persona.sound',

@@ -6,6 +6,7 @@
 // secret here, then sends the person to Google's consent page in this browser; Cardea applies the change when Google
 // sends them back. Away from http://127.0.0.1 the page says what
 // to register with Google first, and offers the terminal command as the other way.
+// A change whose target was changed since it was asked (PANT-3542) shows both values; Approve then says they were seen.
 import { type FormEvent, useContext, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { WaitingChange } from '../api/person';
@@ -69,7 +70,11 @@ export function ApproveHere({
     try {
       let data: unknown;
       if (yes) {
-        const approved = await person.approve(id, typed, registered ? { registered: true } : undefined);
+        const options = {
+          ...(registered ? { registered: true } : {}),
+          ...(change?.changed === undefined ? {} : { changedSeen: true }),
+        };
+        const approved = await person.approve(id, typed, Object.keys(options).length > 0 ? options : undefined);
         if (approved.consent_url !== undefined) {
           // Nothing is applied yet: Google asks the person, then sends them back to Cardea, which applies it.
           goTo(approved.consent_url);
@@ -87,6 +92,8 @@ export function ApproveHere({
     } catch (error) {
       setState('open');
       setProblem(error instanceof OperationError ? error.message : 'That did not work. Try again.');
+      // It may have changed meanwhile: read it again, so both values show before the next Approve.
+      if (yes) person.look(id).then(setChange, () => {});
     }
   };
 
@@ -108,6 +115,21 @@ export function ApproveHere({
             <li key={line}>{line}</li>
           ))}
         </ul>
+      ) : null}
+      {change?.changed ? (
+        <div className="approval-changed" data-testid="approval-changed">
+          <StatusLine tone="warn">Changed since this was asked. Look at both values before you approve.</StatusLine>
+          <dl className="small">
+            <dt>{change.changed.name} when asked</dt>
+            <dd>
+              <code>{change.changed.before ?? 'not set'}</code>
+            </dd>
+            <dt>{change.changed.name} now</dt>
+            <dd>
+              <code>{change.changed.now ?? 'not set'}</code>
+            </dd>
+          </dl>
+        </div>
       ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {change?.outdated !== undefined ? (

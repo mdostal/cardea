@@ -105,6 +105,8 @@ export function operationToMcpTool(
           surface: 'mcp',
           approvals,
           check: { home: deps.home, services: deps.services },
+          // Who asked, so a person can approve several from one helper together (PANT-3542).
+          requester: `mcp:${tokenId ?? client ?? 'stdio'}`,
         });
         if (gated.gated) {
           return {
