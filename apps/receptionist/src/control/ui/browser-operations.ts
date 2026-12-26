@@ -77,6 +77,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.recording.start': 'run',
   // The Interviews screen (S16-10). Creating receptionists from the cards waits for the terminal.
   'intake.list': 'run',
+  'knowledge.scan': 'run',
+  'knowledge.publish': 'request',
   // What was noted so far, beside the setup talk (PANT-3461).
   'intake.show': 'run',
   'intake.review': 'run',

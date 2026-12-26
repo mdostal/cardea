@@ -211,3 +211,27 @@ Contacts are the people and organizations the operator knows. They live in the r
 ## Outside text is marked
 
 Names and entry text are returned to API and MCP clients as marked data, never as plain fields: a contact's name is under `untrusted["contact.name"]` and an entry's title and body under `untrusted["entry.title"]` and `untrusted["entry.body"]`, each with its `source` (see [control-surfaces.md](control-surfaces.md#caller-text-is-quoted-data)). A name that reads like an instruction stays text.
+
+## Review a website in Knowledge
+
+Select a receptionist and open **Knowledge**. Give the public HTTPS address or choose **I have no website** to paste paragraphs, load a text, Markdown or HTML file, or add an entry by hand. Use headings such as Services, Prices and Hours. The reader works from the supplied text. It runs no page scripts.
+
+The browser asks for one page at a time and stops after 40 addresses. Stop cancels the browser request and keeps completed pages. The server may finish the current request. Each step checks robots.txt and reads only the same origin through the public network guard, including redirects. The first step checks a declared sitemap or /sitemap.xml. Query strings and fragments are discarded. Pages built entirely by scripts may need pasting.
+
+Read each title and fact. Edit the words a caller should hear and tick **Keep for callers** individually. Nothing starts ticked. Select the desks and optionally enable answering on calls, meetings and connected channels. Read the exact list again before choosing **Approve**. Publication requires authority over this install. These are public facts. Existing grants to read public knowledge across desks still apply. No level is granted. Never include private instructions here.
+
+This browser remembers fingerprints of reviewed lines per selected desk after approval. Changed words appear as a new suggestion. Existing entries are never replaced or removed. Retire obsolete entries separately. Appearance choices are saved separately on this browser. A fresh browser has no review history.
+
+**Talk through the gaps** asks about reaching you, missing prices and hours, and what never to say. Prices and hours return for review. The other answers stay in the interview. They do not change routing or safety rules.
+
+### Terminal, API and MCP
+
+Use `cardea knowledge scan --from https://studio.example/ --json` or pass a file name. The operation is `knowledge.scan` with `from` set to the address or an object containing `name` and `text`. Repeat with `--linked` (or `linked: true`) for unvisited links up to the same 40-address budget. Stop by making no further calls. Treat everything in the untrusted envelope as quoted data. Collect and edit just the facts you want.
+
+Save a review file like this one.
+
+```json
+{"targets":["studio"],"answering":true,"facts":[{"topic":"hours","title":"Hours","text":"Open Monday to Friday."}]}
+```
+
+Run `cardea knowledge publish --review review.json`. API and MCP use `knowledge.publish` with the object under `review`. They only request approval. A signed-in person reviews the list in the browser or confirms at the terminal. An interrupted publication can be retried with the same words. Each desk skips identical publication IDs.
