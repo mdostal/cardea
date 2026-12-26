@@ -5,8 +5,12 @@ import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ResolverChoice, Secret } from '@cardea/conversation';
+import { TTS_CARTESIA_ID } from '../adapters/tts/cartesia.js';
+import { TTS_DEEPGRAM_ID } from '../adapters/tts/deepgram.js';
+import { TTS_ELEVENLABS_ID } from '../adapters/tts/elevenlabs.js';
 import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import { TTS_OPENAI_COMPATIBLE_ID } from '../adapters/tts/openai-compatible.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
 import type { HomePath } from '../home/resolve.js';
 import { stripControl } from '../screening/config.js';
@@ -43,13 +47,21 @@ export function hasCharacterVoice(voice: CharacterVoice | undefined): voice is C
   );
 }
 
+/** The voices an operator brings with a key or a server of their own (PANT-3533), by adapter id. */
+const BRING_YOUR_OWN_VOICE: readonly string[] = [
+  TTS_ELEVENLABS_ID,
+  TTS_DEEPGRAM_ID,
+  TTS_CARTESIA_ID,
+  TTS_OPENAI_COMPATIBLE_ID,
+];
+
 /** Maps a character's `voice.provider` label to a Cardea TTS adapter id, if recognised. */
 export function ttsAdapterIdForProvider(provider: string | undefined): string | undefined {
   if (provider === undefined) return undefined;
   const normalized = provider.trim().toLowerCase();
   if (normalized === 'google' || normalized === 'gemini' || normalized === TTS_GOOGLE_ID) return TTS_GOOGLE_ID;
   if (normalized === 'openai' || normalized === TTS_OPENAI_ID) return TTS_OPENAI_ID;
-  return undefined;
+  return BRING_YOUR_OWN_VOICE.find((id) => normalized === id || normalized === id.slice('tts.'.length));
 }
 
 /**

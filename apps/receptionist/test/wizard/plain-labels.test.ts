@@ -51,6 +51,8 @@ const STARTS: readonly Answers[] = [
   { 'phone.skip': false, 'reach.phone': true, 'reach.browser_voice': false, 'reach.carrier': 'plivo' },
   { 'phone.skip': false, 'reach.phone': false, 'reach.browser_voice': true },
   { 'stack.recommended': false },
+  // The voice choices grew (PANT-3533), which moved the random picks; memory over MCP is walked on purpose.
+  { 'stack.recommended': false, 'adapters.memory': 'memory.mcp' },
   { 'where.skip': false, 'where.place': 'own-server' },
   { 'where.skip': false, 'where.place': 'this-machine', 'where.start_at_boot': true },
   { 'integrations.more': true, 'integrations.translation': true },

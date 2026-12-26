@@ -1294,6 +1294,11 @@ export interface Operations {
       receptionist: string;
       provider: string;
       providers: string[];
+      /** `account`: the provider's list for the receptionist's own key; `documented`: from its pages. */
+      from: 'account' | 'documented';
+      /** Why the account's list could not be read, in Cardea's words. */
+      account: string | null;
+      /** An account voice's label, description, language, tags and preview are under `untrusted` (PANT-3533). */
       voices: { name: string; note: string | null; current: boolean }[];
       next: string;
     };

@@ -232,7 +232,7 @@ import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
 import { version } from './version.js';
-import { openSampleSpeaker } from './voice-sample.js';
+import { openAccountVoices, openSampleSpeaker } from './voice-sample.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -477,6 +477,7 @@ export function instanceServices(
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
+    speechVoices: (home, slug, adapterId) => openAccountVoices(mechanism, home, slug, adapterId),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,

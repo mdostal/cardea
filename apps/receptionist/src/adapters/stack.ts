@@ -155,9 +155,18 @@ export const ADAPTER_NOTES: Readonly<Record<string, string>> = Object.freeze({
   'llm.anthropic': 'Cost: higher per call. Speed: fast with the smallest model.',
   'llm.openai-compatible':
     'Cost: nothing per call on your own server. Speed: depends on its hardware; a slow one makes callers wait.',
-  'stt.deepgram': 'Cost: billed per minute heard.',
+  'stt.deepgram':
+    'Cost: billed per minute heard. Good at: quick, accurate listening on phone audio, many languages; Plivo lines.',
   'tts.openai': 'Cost: billed per character spoken.',
   'tts.google': 'Cost: billed per character spoken.',
+  'tts.elevenlabs':
+    'Cost: about $0.04 per 1,000 characters with Flash (elevenlabs.io/pricing/api, read 2026-12-25). Good at: lifelike voices, your cloned ones, many languages.',
+  'tts.deepgram':
+    'Cost: about $0.03 per 1,000 characters (deepgram.com/pricing, read 2026-12-25). Good at: quick to start, low price, the same key as Deepgram listening; English first.',
+  'tts.cartesia':
+    'Cost: about $0.05 per 1,000 characters on the Pro plan (cartesia.ai/pricing, read 2026-12-25). Good at: very quick first sound, your cloned voices.',
+  'tts.openai-compatible':
+    'Cost: nothing per character on your own server. Speed: depends on its hardware; a server on this computer keeps the replies here.',
   'memory.builtin': 'Cost: none; runs inside Cardea.',
   'memory.mcp': 'Cost: whatever your memory program costs. Speed: one call to it per lookup.',
   'memory.mnemosyne': 'Cost: none beyond your Mnemosyne server. Speed: one call to it per lookup.',

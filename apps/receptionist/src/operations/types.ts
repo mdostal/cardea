@@ -4,6 +4,7 @@
 import type { Answers, DoctorFinding, Registry, Secret, TtsAdapter } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
+import type { TtsVoice } from '../adapters/tts/voices.js';
 import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallScore } from '../calls/judge.js';
@@ -613,6 +614,12 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * refused. Absent in a process built without the adapter mechanism.
    */
   speech?(home: HomePath, slug: Slug, adapterId: string, settings: Record<string, unknown>): Promise<TtsAdapter>;
+  /**
+   * The voices a speech adapter lists for the receptionist's own account, cloned ones included (PANT-3533),
+   * read with its own key; undefined when the adapter asks no provider. Outside text: the caller marks it as
+   * data. Absent in a stub.
+   */
+  speechVoices?(home: HomePath, slug: Slug, adapterId: string): Promise<readonly TtsVoice[] | undefined>;
   /**
    * The model that scores finished calls (`judge.model`, PANT-3286). The caller closes it. Fails with a
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.

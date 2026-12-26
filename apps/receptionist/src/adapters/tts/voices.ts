@@ -49,7 +49,9 @@ export function voicesOf(descriptor: AdapterDescriptor<string> | undefined): rea
 }
 
 /** True when a `tts` adapter can ask its provider for the account's own voices. */
-export function listsAccountVoices(descriptor: AdapterDescriptor<string> | undefined): boolean {
+export function listsAccountVoices(
+  descriptor: AdapterDescriptor<string> | undefined,
+): descriptor is AdapterDescriptor<string> & Required<Pick<TtsVoiceList, 'accountVoices'>> {
   return descriptor?.capability === 'tts' && typeof (descriptor as Partial<TtsVoiceList>).accountVoices === 'function';
 }
 

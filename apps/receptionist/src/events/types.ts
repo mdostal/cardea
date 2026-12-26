@@ -49,6 +49,8 @@ export const UNTRUSTED_SOURCES = [
   'brain',
   /** A note of the inside step (s18-notice): its own origin, which never enters the conversation. */
   'companion_note',
+  /** What a speech provider says about the voices of an account (PANT-3533): names, descriptions, tags. */
+  'provider',
 ] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
