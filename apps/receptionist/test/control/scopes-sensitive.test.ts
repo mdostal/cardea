@@ -16,9 +16,9 @@ import {
   readOperatorToken,
 } from '../../src/home/token.js';
 import { createOperatorServer } from '../../src/http/operator.js';
-import { createOperationRegistry } from '../../src/operations/registry.js';
 import { settingsRulesShowOperation } from '../../src/operations/ops/rules.js';
 import { rulesLearnOperation } from '../../src/operations/ops/your-rules.js';
+import { createOperationRegistry } from '../../src/operations/registry.js';
 import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
 import { bearer, captureLogger, RECEPTIONISTS, track } from '../http/support.js';
 
