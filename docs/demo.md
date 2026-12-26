@@ -75,3 +75,9 @@ instead of the built one, for example `node_modules/.bin/tsx apps/receptionist/s
 
 Make the videos again for each release and attach them to it (see
 [updates.md](updates.md#verified-releases)).
+
+## Interview videos
+
+Short unscripted interviews with the receptionists (meet each one, a pushy seller, setting up by
+talking) are planned in [launch-videos.md](launch-videos.md), with the rules that keep them to what
+the release really does.
