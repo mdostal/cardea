@@ -3,11 +3,12 @@
 // same page. Invented names and text only.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createOperationsClient } from '../../src/api/client';
 import type { SetupChat as Answer } from '../../src/api/operations';
 import type { PersonClient } from '../../src/api/person';
 import { createMemorySession } from '../../src/api/session';
+import { SPEAK } from '../../src/components/DictationButton';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { JUST_DO_IT, LOOK_AGAIN_MS } from '../../src/setup/SetupChat';
 import { Start } from '../../src/setup/Start';
@@ -102,6 +103,24 @@ describe('the setup chat', () => {
     const [nova] = within(screen.getByRole('list', { name: 'Assistants' })).getAllByRole('listitem');
     expect((within(nova as HTMLElement).getByLabelText('Name') as HTMLInputElement).value).toBe('Nova');
     expect(within(nova as HTMLElement).getByText(/my guess/)).toBeTruthy();
+  });
+
+  it('has the Speak button beside the box, saying who hears the voice (PANT-3517)', async () => {
+    Object.defineProperty(window.navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(window.navigator, 'mediaDevices');
+    });
+    open({
+      'setup.chat.start': () => envelope(base),
+      'talk.voice': () => ({ status: 200, body: { data: { configured: true, heard_by: 'openai' }, untrusted: {} } }),
+    });
+    const box = await screen.findByLabelText(/What you want/);
+    const speak = await screen.findByRole('button', { name: SPEAK });
+    expect(speak.closest('form')).toBe(box.closest('form'));
+    expect(screen.getByText(/goes to OpenAI to be written down/)).toBeTruthy();
   });
 
   it('every part is changed by hand, and an emptied name comes back', async () => {
@@ -244,13 +263,15 @@ describe('the setup chat', () => {
 
 /**
  * A slow server for the plan (PANT-3515): every call takes `ms`, and `setup.chat.edit` changes its own draft the way
- * the real one does for the parts the plan sends. `refuse` makes the next edit fail.
+ * the real one does for the parts the plan sends. `refuse` makes the next edit fail. `hold`, when set, keeps every
+ * edit's reply back until that promise settles, so a test can look at the page before the answer arrives whatever
+ * the machine's load.
  */
 function slowServer(start: Answer, ms = 800) {
   const draft = structuredClone(start);
   let counter = 10;
   const seen: { name: string; body: Record<string, unknown> }[] = [];
-  const state = { refuse: false };
+  const state: { refuse: boolean; hold?: Promise<void> } = { refuse: false };
   const edit = (body: Record<string, unknown>) => {
     const { what, id, name, assistants, remove } = body as {
       what: string;
@@ -287,6 +308,7 @@ function slowServer(start: Answer, ms = 800) {
     }
     seen.push({ name, body });
     await new Promise((done) => setTimeout(done, ms));
+    if (name === 'setup.chat.edit' && state.hold !== undefined) await state.hold;
     let reply = envelope(draft);
     if (name === 'setup.chat.edit') {
       if (state.refuse) {
@@ -371,11 +393,19 @@ describe('the plan on a slow server (PANT-3515)', () => {
 
   it('a change that could not be saved goes back, with a message', async () => {
     const user = userEvent.setup();
-    const { state } = slowServer(four, 50);
+    const { state, seen } = slowServer(four, 50);
     const nova = await screen.findByRole('checkbox', { name: 'Nova' }, { timeout: 3000 });
+    // The refusal waits until the tick has been seen on the page, so the check cannot lose a race with the answer.
+    let release = () => {};
+    state.hold = new Promise<void>((done) => {
+      release = done;
+    });
     state.refuse = true;
     await user.click(nova);
     expect((nova as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect(seen.some((call) => call.name === 'setup.chat.edit')).toBe(true));
+    expect((screen.getByRole('checkbox', { name: 'Nova' }) as HTMLInputElement).checked).toBe(true);
+    release();
     expect(await screen.findByText('Not saved: That assistant is not in the draft.')).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: 'Nova' }) as HTMLInputElement).checked).toBe(false);
   });
