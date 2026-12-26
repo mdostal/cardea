@@ -31,10 +31,18 @@ describe('the points step writes a point after a pause (S24.30)', () => {
     expect(point?.audience).toBe('operator_only');
     expect(point?.meetingId).toBe(SCREEN_MEETING);
     expect(point?.data).toEqual({ pointId: 'p1', lines: [1] });
-    expect(point?.untrusted.text).toMatchObject({ text: 'They want the pilot to start in March', source: 'companion_note' });
+    expect(point?.untrusted.text).toMatchObject({
+      text: 'They want the pilot to start in March',
+      source: 'companion_note',
+    });
     expect(Date.parse(point?.at ?? '')).toBeLessThanOrEqual(pauseEnd + 20_000);
     // The room keeps it for the screen and `screen.show`.
-    expect(r.room.access('studio').meeting(SCREEN_MEETING)?.points.map((p) => p.id)).toEqual(['p1']);
+    expect(
+      r.room
+        .access('studio')
+        .meeting(SCREEN_MEETING)
+        ?.points.map((p) => p.id),
+    ).toEqual(['p1']);
   });
 
   it('makes one model call with no tools and fixed rules, the lines as marked call text', async () => {
