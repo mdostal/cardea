@@ -15,8 +15,7 @@ export const NUMBERS_TWILIO_ID = 'numbers.twilio';
 
 export const TWILIO_SECRET_NAMES = Object.freeze({ accountSid: 'ACCOUNT_SID', authToken: 'AUTH_TOKEN' } as const);
 
-/** Where an operator with no account signs up, and where an existing account shows its credentials. */
-export const TWILIO_SIGN_UP_URL = 'https://www.twilio.com/try-twilio';
+/** Where an existing account shows its credentials; the sign-up page is in the guide (sign-up-links.ts). */
 export const TWILIO_CREDENTIALS_URL = 'https://console.twilio.com/';
 
 export const NUMBER_CHOICES = Object.freeze(['search_and_buy', 'use_existing', 'skip'] as const);
@@ -42,7 +41,7 @@ const ACCOUNT_STEP: WizardStep = {
   title: 'Twilio account',
   help: [
     'Cardea buys or uses a phone number on your own Twilio account.',
-    `No account yet? Sign up at ${TWILIO_SIGN_UP_URL} (a trial account works to start).`,
+    'No account yet? The steps below start with making one (a trial account works to start).',
     `Your Account SID and Auth Token are on the dashboard of ${TWILIO_CREDENTIALS_URL}.`,
     'Both are kept as secrets of this receptionist only and never printed.',
     'A trial account calls only verified numbers, plays a trial notice to callers and may own one number.',

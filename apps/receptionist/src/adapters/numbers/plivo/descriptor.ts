@@ -1,6 +1,7 @@
 import type { AdapterDescriptor, AdapterGuide } from '@cardea/conversation';
 import { basic, probeKey } from '../../guide-probe.js';
 import { carrierPriceLine } from '../../prices.js';
+import { signUpStep } from '../../sign-up-links.js';
 import { numberStep, TwilioNumbersSettingsSchema } from '../twilio/descriptor.js';
 import { plivoNumbers } from './adapter.js';
 
@@ -13,10 +14,7 @@ export const plivoGuide: AdapterGuide = {
   provider: 'Plivo',
   cost: `${carrierPriceLine('plivo')} Signing up is free and comes with trial credit. A number and its calls are paid from credit; Cardea shows the monthly price of each number before it buys one.`,
   steps: [
-    {
-      text: 'Make a Plivo account, or sign in (Plivo refuses to sign up through a VPN or proxy; turn it off for this step)',
-      url: 'https://cx.plivo.com/signup',
-    },
+    signUpStep('plivo', 'Make a Plivo account, or sign in (Plivo refuses to sign up through a VPN or proxy; turn it off for this step)'),
     {
       text: 'Free credit is enough to try it. Add a payment card under Billing before the credit runs out, so calls do not stop',
       url: 'https://console.plivo.com/',
