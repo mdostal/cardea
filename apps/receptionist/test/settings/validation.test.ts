@@ -42,6 +42,10 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +
         'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, booking.hold_in_meetings, booking.meet_link, booking.create_mode, booking.reschedule_mode, ' +
         'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, ' +
+        'house_rules.prices_from_knowledge, house_rules.ask_one_pager, house_rules.one_pager_auto_send, ' +
+        'house_rules.partner_direction, house_rules.always_through.add, house_rules.always_through.remove, ' +
+        'house_rules.never_through.add, house_rules.never_through.remove, house_rules.urgent_signs.add, ' +
+        'house_rules.urgent_signs.remove, house_rules.urgent_hours, house_rules.delivery, house_rules.delivery_score, ' +
         'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
         'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, persona.playbook, persona.audience, ' +

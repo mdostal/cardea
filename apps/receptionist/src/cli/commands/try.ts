@@ -4,11 +4,12 @@
 //
 // `cardea try-session …`: thin wrappers over the try operations the API and MCP reach. The sessions live in the
 // operator service, so in a one-shot CLI process they fail naming the fix; they are here so every operation has
-// its CLI form.
+// its CLI form. `cardea try-session scenario` plays a scripted caller (PANT-3530).
 import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runTryCommand } from '../../operations/interactive/try-it.js';
 import { tryEndOperation, trySayOperation, tryStartOperation } from '../../operations/ops/try.js';
+import { RULE_SCENARIOS, rulesTryOperation } from '../../operations/ops/your-rules.js';
 import { formatError } from '../output.js';
 
 export function registerCommands(program: Command): void {
@@ -50,4 +51,12 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(session, tryEndOperation, { name: 'end', arguments: [sessionArg] });
+  // PANT-3530: try a rule with a scripted caller, in one call.
+  registerOperationCommand(session, rulesTryOperation, {
+    name: 'scenario',
+    arguments: [
+      { name: 'slug', field: 'slug', description: 'the receptionist' },
+      { name: 'scenario', field: 'scenario', description: `the caller to play: ${RULE_SCENARIOS.join(', ')}` },
+    ],
+  });
 }

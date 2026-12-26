@@ -433,6 +433,29 @@ export function fixedRulesText(
 const DESK_HEADERS = ['What you can offer:', 'Example tasks:'];
 const DESK_FIELDS = ['Department: ', 'Purpose: '];
 
+/**
+ * The rules' line when the operator asks sellers for a one-page summary (PANT-3530). The address goes into the note
+ * of the taken message, where code reads it to draft the email asking for the page; nothing is sent from the call.
+ */
+export const ONE_PAGER_LINE =
+  'One-page summary: when the caller is pitching, ask them for their name and email address so the operator can ask them for a one-page summary, and take a message with the address in the note as "Email: <address>". Never promise that the operator will reply or buy.';
+
+/** The rules' line for a caller on the operator's always-through list, vouched for by the channel (PANT-3530). */
+export const ALWAYS_THROUGH_LINE =
+  'Always through: the operator asked for this caller to always be put through, and the phone line confirmed who they are. Skip the screening questions and put them through to the first target.';
+
+/** The rules' lines for urgent callers (PANT-3530): the operator's signs, and what to do at this hour. */
+export function urgentLines(
+  urgent: { signs: readonly string[]; hours: string; now: boolean },
+  forward: boolean,
+): string[] {
+  const act =
+    urgent.now && forward
+      ? `It is now inside the operator's urgent hours (${urgent.hours}): when the caller shows one of these signs, put them through to the first target at once.`
+      : `${urgent.now ? 'Nobody can be put through now' : `It is now outside the operator's urgent hours (${urgent.hours})`}: when the caller shows one of these signs, do not put them through; take a message and start the note with "URGENT:".`;
+  return ['Urgent signs:', ...urgent.signs.map((sign) => `- ${sign}`), `Urgent: ${act}`];
+}
+
 /** The rules' line for a seller's standing offer: meant to be said, label and all (PANT-3269). */
 export function standingOfferLine(offer: string): string {
   return `Standing offer: ${offer}`;
@@ -538,6 +561,10 @@ function hostingText(
   ].join('\n');
 }
 
+/** The rules' line that asks the model to find out a partner's direction first (PANT-3530, screening/partner-turn.ts). */
+export const PARTNER_DIRECTION_LINE =
+  'Partner direction: before you say any referral terms, ask whether the other party wants to bring work to us or wants work from us. Then say only the terms of that one direction, never both.';
+
 const percentText = (range: PercentRange): string =>
   range.min === range.max ? `${range.min} percent` : `${range.min} to ${range.max} percent`;
 
@@ -636,6 +663,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
       ? ['Private notes (facts you may use, in your own words):', ...list(desk.knowledgeDrafts)]
       : []),
     ...(desk?.referral === undefined ? [] : referralTermsText(desk.referral)),
+    ...(desk?.referral !== undefined && config.houseRules?.partnerDirection === true ? [PARTNER_DIRECTION_LINE] : []),
     ...(desk?.audience === undefined ? [] : [audienceText(desk.audience)]),
     ...(desk?.playbook === undefined
       ? []
@@ -644,12 +672,16 @@ export function operatorBlockText(config: ScreeningConfig): string {
   ];
   if (config.forwardTargets.length > 0) {
     lines.push('Targets (id: label):', ...config.forwardTargets.map((t) => `- ${t.id}: ${t.label}`));
+    if (config.houseRules?.caller === 'always') lines.push(ALWAYS_THROUGH_LINE);
   }
+  if (config.houseRules?.urgent !== undefined)
+    lines.push(...urgentLines(config.houseRules.urgent, config.forwardTargets.length > 0));
   if (config.sellers) {
     lines.push('Pitch signs:', ...list(config.sellers.signs));
     if (config.sellers.standingOffer) {
       lines.push(standingOfferLine(config.sellers.standingOffer));
     }
+    if (config.sellers.askOnePager === true) lines.push(ONE_PAGER_LINE);
   }
   lines.push(OPERATOR_BLOCK_END);
   // Operator text is one line per field already; this keeps a delimiter typed into a field from closing the block.

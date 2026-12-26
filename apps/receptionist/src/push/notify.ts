@@ -29,6 +29,11 @@ export interface PushNotifierDeps {
    * item (an approval that names no receptionist).
    */
   kindOn(slug: string | null, kind: PushKind): Promise<boolean>;
+  /**
+   * Whether the item goes out now under `house_rules.delivery` (PANT-3530, push/delivery.ts); absent: always. A
+   * held item reaches the operator in the daily list and the app instead.
+   */
+  deliversNow?(slug: string | null, kind: PushKind, id: string): Promise<boolean>;
   /** Receives failures; never given anything a party wrote. */
   warn(fields: { receptionist: string | null; kind: PushKind; error?: unknown }, message: string): void;
 }
@@ -58,6 +63,7 @@ export function createPushNotifier(deps: PushNotifierDeps): PushNotifier {
   const send = async (kind: PushKind, id: string, slug: string | null, urgent: boolean): Promise<void> => {
     try {
       if (!(await deps.kindOn(slug, kind))) return;
+      if (deps.deliversNow !== undefined && !(await deps.deliversNow(slug, kind, id))) return;
       const targets = uiPushSubscriptions(deps.home).filter((s) => slug === null || s.receptionists.includes(slug));
       await Promise.all(
         targets.map(async (target) => {

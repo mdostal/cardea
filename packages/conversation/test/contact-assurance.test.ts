@@ -102,6 +102,7 @@ describe('contact assurance (B4.35)', () => {
       'normaliseText',
       'numbersInText',
       'parseSecretKey',
+      'pricesInText',
       'realtimeCostUnits',
       'routesViolation',
       'rulesHash',

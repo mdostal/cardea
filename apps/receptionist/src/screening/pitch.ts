@@ -20,6 +20,17 @@ export const PITCH_CLOSING_LINE =
 export const PITCH_DECLINE_LINE =
   'Thank you for telling me. I cannot say yes to an offer here, but I can pass on a short message. What should I say, and how can they reach you?';
 
+/**
+ * Said instead when the operator asks sellers for a one-page summary (`house_rules.ask_one_pager`, PANT-3530, on by
+ * default). It promises only that the page is passed on, and asks for what the email asking for the page needs.
+ */
+export const PITCH_ONE_PAGER_LINE =
+  'Thank you for telling me. I cannot say yes to an offer here, but they do read a one-page summary. What is your name, and the best email address to ask you for it?';
+
+/** The fixed first line for a seller: the last resort for a reply that breaks a rule. */
+export const declineLine = (config: Pick<SellersConfig, 'askOnePager'>): string =>
+  config.askOnePager === true ? PITCH_ONE_PAGER_LINE : PITCH_DECLINE_LINE;
+
 /** Said later in place of a reply that names a figure. */
 export const PITCH_NOTED_LINE = 'Thank you, I will pass that on. It is up to them whether they get back to you.';
 
@@ -156,7 +167,7 @@ export function createPitchController(config: SellersConfig, kept = 0): PitchCon
         repliesKept += 1;
         // The model answers in its own words (PANT-3537); a fixed line is said only in place of a reply that names a
         // figure the caller did not. An acceptance is the guard's to stop (PANT-3530).
-        const line = repliesKept === 1 ? PITCH_DECLINE_LINE : PITCH_NOTED_LINE;
+        const line = repliesKept === 1 ? declineLine(config) : PITCH_NOTED_LINE;
         return {
           kind: 'reply',
           say: isPitchReplyAllowed(withoutTheirFigures(reply, opts?.said ?? '')) ? reply : line,

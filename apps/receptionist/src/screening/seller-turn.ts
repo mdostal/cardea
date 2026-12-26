@@ -19,8 +19,8 @@ import { z } from 'zod';
 import type { SellersConfig } from '../contracts/index.js';
 import {
   createPitchController,
+  declineLine,
   PITCH_CLOSING_LINE,
-  PITCH_DECLINE_LINE,
   PITCH_KEEP_OPEN_LINE,
   PITCH_LAST_ASK_LINE,
   PITCH_PASSED_ON_LINE,
@@ -142,7 +142,7 @@ export function sellerTurn(
           if (live && closes && !waysToReach(request) && !(answer.say as string).includes('?')) {
             const answered = beforeParting(answer.say as string);
             const ask = action.data.type === 'end' || first ? PITCH_KEEP_OPEN_LINE : PITCH_LAST_ASK_LINE;
-            answer.say = answered === '' && first ? PITCH_DECLINE_LINE : `${answered} ${ask}`.trim();
+            answer.say = answered === '' && first ? declineLine(config) : `${answered} ${ask}`.trim();
             answer.action = null;
           }
           if (countedAt !== request.history.length) {

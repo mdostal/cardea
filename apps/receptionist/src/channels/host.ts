@@ -61,6 +61,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -216,6 +217,11 @@ export interface ConversationHostDeps {
    */
   sellerState?(): SellerTurnState;
   /**
+   * Hears the seller and partner state of each session as it starts; the objects change as the conversation goes
+   * on, so what they hold when it ends says who it was with (the one-pager after a call, PANT-3530).
+   */
+  turnStates?(sessionId: string, states: { seller?: SellerTurnState; partner?: PartnerTurnState }): void;
+  /**
    * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
    * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
    * a speech-to-speech path: there the model hears the phrase before any filter could.
@@ -333,7 +339,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
     async begin({
       channelSessionRef,
       contact,
-      mode = 'screen',
+      mode: requestedMode = 'screen',
       internalCall,
       identity,
       inbound,
@@ -341,8 +347,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       practice = false,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
-      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode });
+      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
       const config = await deps.loadConfig({ contact });
+      // A caller on the operator's never list only leaves a message: no forward and no booking (PANT-3530).
+      const neverThrough = config.houseRules?.caller === 'never';
+      const mode: HostMode = neverThrough ? 'message_only' : requestedMode;
       const sessionId = deps.newId();
       const elevation =
         deps.realtime === undefined
@@ -425,7 +434,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
       // quarantined, deflected or context-first thread never is. A call carries no route.
-      const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
+      const mayBook = !neverThrough && (inbound === undefined || inbound.route === 'escalate_or_book');
       // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
       const bookingSession = mayBook
         ? await deps.booking?.({
@@ -460,10 +469,20 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const earlyAnswer = deps.realtime === undefined && (await deps.earlyAnswer?.().catch(() => false)) === true;
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
-      const llm =
+      const withSellers =
         config.sellers === undefined || sellers === undefined
           ? model
           : sellerTurn(model, config.sellers, sellers, deps.threadHistory === undefined && identity === undefined);
+      // A partner is asked which way the work goes, and the two directions' terms are never mixed (PANT-3530).
+      const referral = config.desk?.referral;
+      const partner: PartnerTurnState | undefined =
+        referral === undefined || config.houseRules?.partnerDirection !== true ? undefined : {};
+      const llm =
+        partner === undefined || referral === undefined ? withSellers : partnerTurn(withSellers, referral, partner);
+      deps.turnStates?.(sessionId, {
+        ...(sellers === undefined ? {} : { seller: sellers }),
+        ...(partner === undefined ? {} : { partner }),
+      });
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,

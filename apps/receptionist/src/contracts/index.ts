@@ -69,6 +69,7 @@ export {
   chattinessOf,
   type DeskOffer,
   type FrontDesk,
+  type HouseRules,
   OFFER_KINDS,
   type OfferKind,
   type PercentRange,

@@ -8,11 +8,15 @@ import {
   extraNumbersInPitchReply,
   formatChanceSummary,
   isPitchReplyAllowed,
+  ONE_PAGER_LINE,
   PITCH_CLOSING_LINE,
   PITCH_DECLINE_LINE,
+  PITCH_NOTED_LINE,
+  PITCH_ONE_PAGER_LINE,
   parseScreeningConfig,
   SELLERS_RULES_SUFFIX,
 } from '../../src/screening/index.js';
+import { operatorBlockText } from '../../src/screening/rules-text.js';
 import { protectedBlockOf } from '../../src/settings/protected.js';
 import {
   SELLERS_DEFAULT_SIGNS,
@@ -192,4 +196,31 @@ describe('PANT-3537 the caller hears the model, not a fixed line', () => {
       expect(say(reply)).toBe(PITCH_DECLINE_LINE);
     },
   );
+});
+
+describe('PANT-3530 a seller is asked for a one-page summary', () => {
+  it('asks for a name and an email address in place of the plain decline, and still says no figure', () => {
+    const asked = createPitchController({ signs: [...SELLERS_DEFAULT_SIGNS], keepLimit: 6, askOnePager: true });
+    const first = asked.evaluateReply('Great, we can start at 500 a month.');
+    expect(first.say).toBe(PITCH_ONE_PAGER_LINE);
+    expect(first.say).toMatch(/one-page summary/);
+    expect(first.say).toMatch(/email/);
+    expect(numbersInText(first.say)).toEqual([]);
+    expect(asked.evaluateReply('We can do 500 a month.').say).toBe(PITCH_NOTED_LINE);
+
+    const plain = createPitchController({ signs: [...SELLERS_DEFAULT_SIGNS], keepLimit: 6 });
+    expect(plain.evaluateReply('We can do 500 a month.').say).toBe(PITCH_DECLINE_LINE);
+  });
+
+  it('tells the model to put the address in the message note, only when the rule is on', () => {
+    const config = (askOnePager: boolean) =>
+      parseScreeningConfig({
+        receptionistName: 'Northwind Studio',
+        persona: {},
+        sellers: { signs: [...SELLERS_DEFAULT_SIGNS], keepLimit: 6, askOnePager },
+      });
+    expect(operatorBlockText(config(true))).toContain(ONE_PAGER_LINE);
+    expect(ONE_PAGER_LINE).toContain('"Email: <address>"');
+    expect(operatorBlockText(config(false))).not.toContain(ONE_PAGER_LINE);
+  });
 });

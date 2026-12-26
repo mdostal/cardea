@@ -123,6 +123,25 @@ export interface SellersConfig {
   standingOffer?: string;
   /** Maximum replies kept in a pitch conversation before closing politely (default 6). */
   keepLimit: number;
+  /** Ask a seller for a one-page summary by email, with their name and address (`house_rules.ask_one_pager`, PANT-3530). */
+  askOnePager?: boolean;
+}
+
+/** The operator's own rules for calls (PANT-3530, "Your rules"), with every default filled in. */
+export interface HouseRules {
+  /** A price in a reply must come from the rules or the knowledge (on by default). */
+  pricesFromKnowledge: boolean;
+  /** A seller is asked for a one-page summary by email (on by default). */
+  askOnePager: boolean;
+  /** A partner is asked which way the work goes before any referral terms are said (on by default). */
+  partnerDirection: boolean;
+  /**
+   * This caller is on the operator's never list (the call is message-only) or always list (vouched for by the
+   * channel; put through without the screening questions). Code decides it from the contact id, never the caller.
+   */
+  caller?: 'always' | 'never';
+  /** What counts as urgent, the hours an urgent caller is put through, and whether this call is inside them. */
+  urgent?: { signs: readonly string[]; hours: string; now: boolean };
 }
 
 /**
@@ -151,6 +170,12 @@ export interface ScreeningConfig {
   greeting: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
   sellers?: SellersConfig;
+  /**
+   * The operator's own rules for calls (PANT-3530). The runtime always fills it in from settings, where every rule
+   * is on by default. Absent (a config built without settings): prices only from the knowledge stays on, and the
+   * rules that change what is said in a turn are off, so such a config behaves as before.
+   */
+  houseRules?: HouseRules;
   /** The receptionist's own `chattiness` setting; absent uses the character's, else `normal`. */
   chattiness?: Chattiness;
   /** How it answers "what can you do" (`persona.*`, PANT-3003). Absent: the defaults, no fillers. */
