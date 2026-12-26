@@ -15,7 +15,6 @@ import type { HeardKind } from '../contracts/index.js';
 import { cleanText } from './message.js';
 import { SUMMARY_TIMEOUT_MS, transcriptParts } from './summary.js';
 
-
 /** What a heard-out caller left behind; every field but `kind` is untrusted text. */
 export interface HeardOut {
   kind: HeardKind;
