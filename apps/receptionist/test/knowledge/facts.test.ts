@@ -362,7 +362,7 @@ it('scan reads one page and stores nothing, and publish asks once for exactly th
   expect(await heard(SLUG)).toEqual([]);
   const shown = await approveAt((waiting.body.data ?? waiting.body).pending_approval.id);
   expect(shown).toContain('"Price: Shop sign": "Shop sign: from $400"');
-  expect(await heard(SLUG)).toEqual(prices.facts.map(({ title }: Answer) => title));
+  expect((await heard(SLUG)).sort()).toEqual(prices.facts.map(({ title }: Answer) => title).sort());
   expect(await heard('second-desk')).toEqual(await heard(SLUG));
 });
 

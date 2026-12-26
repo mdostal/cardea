@@ -268,6 +268,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'inbound.ts'),
       // Reads only the length caps of a persona, for the playbook an interview writes (PANT-3461).
       join('operations', 'ops', 'intake.ts'),
+      // Who may use shared facts (PANT-3520): the type, the knowledge levels and the playbook.
+      join('operations', 'ops', 'knowledge-answering.ts'),
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
