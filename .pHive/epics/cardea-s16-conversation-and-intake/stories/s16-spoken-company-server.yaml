@@ -1,6 +1,6 @@
 id: s16-spoken-company-server
 epic: cardea-s16-conversation-and-intake
-title: 'What the company does, stored from the browser in one approval (server half)'
+title: 'What the company does, stored through the operator API in one approval (server half)'
 status: done
 ticket: PANT-3545
 proof:
@@ -12,13 +12,13 @@ depends_on:
 - s16-knowledge-ready
 action_id: S16-14
 description: |
-  WHAT. `knowledge add --answering` stores one public entry and switches on answering in the same approval, sharing `knowledge approve --answering`'s switch. The signed-in browser may ask for `knowledge.add`; the person approves it in place (D41, D110). Approvals keep the approved `body`: pending inputs are stored with only secrets taken out, not through the log redactor, which stored every approved public entry as "[redacted]".
+  WHAT. `knowledge add --answering` stores one public entry and switches on answering in the same approval, sharing `knowledge approve --answering`'s switch. The operator API may ask for `knowledge.add`. The person approves it in the browser (D41, D110). Approvals keep the approved `body`: pending inputs are stored with only secrets taken out, not through the log redactor, which stored every approved public entry as "[redacted]".
   WHY. The Talk page should ask what the company does before the first call (PANT-3524). This is the server half; the page's question by voice follows once PANT-3518 (#616) and PANT-3517 have merged.
-  TRUST. What a person says is data. Public knowledge still goes through approval under D41; a browser request writes nothing until approved.
+  TRUST. What a person says is data. Public knowledge still goes through approval under D41; an API request writes no knowledge until approved. Browser request access and its route tests belong with the first calling screen in PANT-3546.
   PROCESS. Branch `pant-3545-spoken-company-server` from `dev`; one pull request to `dev`. No GitHub Actions. Update with `git merge origin/dev`, never rebase.
 acceptance_criteria:
 - 'S16.132: Given `knowledge add --answering`, Then it needs `--public` and no `--level`, and one approval stores the entry and switches on answering. Test: `apps/receptionist/test/knowledge/spoken-company.test.ts`'
-- 'S16.133: Given a signed-in browser, When it asks for `knowledge.add` with a public entry and `answering`, Then nothing is stored until the person approves it in the page; after that the entry holds the exact words, answering is on, and the next call gets the words as knowledge. Test: `apps/receptionist/test/knowledge/spoken-company.test.ts`'
+- 'S16.133: Given an operator API client, When it asks for `knowledge.add` with a public entry and `answering`, Then nothing is stored until the person approves it in the page; after that the entry holds the exact words, answering is on, and the next call gets the words as knowledge. Test: `apps/receptionist/test/knowledge/spoken-company.test.ts`'
 - 'S16.134: Given a receptionist whose type cannot answer, When the request is approved, Then it is refused in plain words and nothing is stored. Test: `apps/receptionist/test/knowledge/spoken-company.test.ts`'
 - 'S16.135: Given a pending approval with a `body`, Then the stored input keeps the body and takes out only secrets. Test: `apps/receptionist/test/log/redact.test.ts`'
 context:
@@ -27,7 +27,6 @@ context:
   - apps/receptionist/src/operations/ops/knowledge-answering.ts
   - apps/receptionist/src/control/approvals/store.ts
   - apps/receptionist/src/log/redact.ts
-  - apps/receptionist/src/control/ui/browser-operations.ts
 references:
 - docs/knowledge.md
 - docs/browser-approvals.md

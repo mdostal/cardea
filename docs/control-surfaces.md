@@ -162,7 +162,7 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
-| `knowledge.add` | `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id] [--tags] [--public [--answering]]` | `write`; approval-required with `--public`; a request from the signed-in browser (PANT-3524) | The entry written, stamped provenance `operator`, and `answering` when `--answering` switched it on. Refused when the id is taken |
+| `knowledge.add` | `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id] [--tags] [--public [--answering]]` | `write`; approval-required with `--public` | The entry written, stamped provenance `operator`, and `answering` when `--answering` switched it on. Refused when the id is taken |
 | `knowledge.update` | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | `write`; approval-required with `--public` (which needs `--kind`, `--title` and `--body`), confirmed with `--private` | The entry as changed |
 | `knowledge.list` | `cardea knowledge list <slug> [--kind] [--tag] [--public]` | `read_sensitive` | The entries, with id, kind, tags, `public`, provenance, import file and dates |
 | `knowledge.show` | `cardea knowledge show <slug> <id>` | `read_sensitive` | One entry |
