@@ -41,6 +41,8 @@ export interface SetupDraft {
   asked: string[];
   /** The last number given to an id, so that a removed one is never given again. */
   counter: number;
+  /** What was asked for that this install does not do yet, in the person's words (PANT-3516). */
+  later?: string[];
 }
 
 export const DRAFT_CAPS = Object.freeze({
@@ -148,7 +150,8 @@ export function change(draft: SetupDraft, wanted: DraftChange, source: DraftSour
   }
   if (wanted.kind !== undefined) role.kind = put(role.kind, wanted.kind, source);
   const job = wanted.job === undefined ? undefined : cleanValue(wanted.job, DRAFT_CAPS.job);
-  if (job !== undefined) role.job = put(role.job, job, source);
+  // A job typed by hand is never replaced from the chat (PANT-3516); only a hand edit changes it.
+  if (job !== undefined && !(source !== 'edited' && role.job?.source === 'edited')) role.job = put(role.job, job, source);
   else if (wanted.job !== undefined && source === 'edited') delete role.job;
   if (holders !== undefined) role.assistants = [...new Set(holders)];
   return role.id;
