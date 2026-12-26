@@ -1,0 +1,181 @@
+// PANT-3530: "Your rules" is one screen. It shows the house rules from `settings.show`, the never-say list from the
+// untrusted part of `settings.rules.show`, sends each change through `settings.set` (a protected one waits for
+// approval), and tries a scripted caller with `rules.try`, drawing the replies only from the untrusted part.
+// Placeholder values only.
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { Route } from 'wouter';
+import { Settings } from '../../src/screens/Settings';
+import { RULES_PATH, wantsRules } from '../../src/screens/YourRules';
+import { fakeServices } from '../support/render';
+import { renderScreen, SLUG } from '../support/screens';
+import { clientOver, ok, pending, type Reply } from '../support/wizard';
+
+const SETTINGS: Record<string, string | number | boolean> = {
+  'house_rules.always_through': 'none',
+  'house_rules.never_through': '+15550100111',
+  'house_rules.urgent_signs': 'system down; outage',
+  'house_rules.urgent_hours': '08:00-20:00',
+  'sellers.standing_offer': 'Send a one-pager to the address on the site.',
+  'house_rules.ask_one_pager': true,
+  'house_rules.one_pager_auto_send': false,
+  'house_rules.partner_direction': true,
+  'house_rules.prices_from_knowledge': true,
+  'house_rules.delivery': 'daily',
+};
+
+const shown = (settings: Record<string, string | number | boolean>): Reply =>
+  ok({
+    receptionist: SLUG,
+    revision: 1,
+    knowledge_entries: [],
+    settings: Object.entries(settings).map(([setting, value]) => ({ setting, value })),
+    adapters: [],
+  });
+
+const untrustedOf = (data: unknown, untrusted: Record<string, string>, source: string): Reply => ({
+  status: 200,
+  body: {
+    data,
+    untrusted: Object.fromEntries(
+      Object.entries(untrusted).map(([path, text]) => [path, { text, source, truncated: false }]),
+    ),
+  },
+});
+
+function renderRules(handlers: Parameters<typeof clientOver>[0]) {
+  const { client, seen } = clientOver(handlers);
+  const rendered = renderScreen(
+    <Route path="/settings/:page?/:capability?">
+      <Settings />
+    </Route>,
+    { services: fakeServices({ client }), path: RULES_PATH },
+  );
+  const section = (name: string) => rendered.container.querySelector(`[data-rules="${name}"]`) as HTMLElement;
+  return { ...rendered, seen, section };
+}
+
+describe('PANT-3530 Your rules screen', () => {
+  it('shows every rule on one screen, each from its setting', async () => {
+    const { section } = renderRules({
+      'settings.show': () => shown(SETTINGS),
+      'settings.rules.show': () =>
+        untrustedOf({ answers: { never_say: ['x'] } }, { 'answers.never_say[0]': 'we guarantee results' }, 'operator'),
+    });
+    await waitFor(() => expect(section('always')).toBeTruthy());
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your rules');
+    expect(['always', 'never', 'urgent', 'sellers', 'partners', 'never-say', 'delivery'].map(section)).not.toContain(
+      null,
+    );
+    expect(section('always').textContent).toContain('Nobody yet.');
+    expect(section('never').querySelector('[data-entry="+15550100111"]')).toBeTruthy();
+    expect(section('urgent').querySelector('[data-entry="outage"]')).toBeTruthy();
+    expect(section('urgent').textContent).toContain('08:00-20:00');
+    expect(section('sellers').textContent).toContain('It asks a seller for a one-page summary by email.');
+    expect(section('sellers').textContent).toContain('waits for your yes');
+    expect(section('partners').textContent).toContain('which way the work goes');
+    // The hard rule has no control; the never-say list is drawn from the untrusted part only.
+    expect(section('never-say').textContent).toContain('cannot be turned off');
+    expect(section('never-say').querySelector('[data-entry="we guarantee results"]')).toBeTruthy();
+    expect(section('never-say').querySelector('[data-entry="x"]')).toBeNull();
+    expect(section('delivery').querySelector('[data-rule="house_rules.delivery"]')?.getAttribute('data-value')).toBe(
+      'daily',
+    );
+  });
+
+  it('says the terminal command when the never-say list cannot be read here', async () => {
+    const { section } = renderRules({
+      'settings.show': () => shown(SETTINGS),
+      'settings.rules.show': () => ({ status: 403, body: { error: { code: 'forbidden', message: 'no' } } }),
+    });
+    await waitFor(() => expect(section('never-say')).toBeTruthy());
+    expect(section('never-say').textContent).toContain(`cardea settings rules set ${SLUG} answers`);
+  });
+
+  it('adds someone who always gets through, which waits for approval', async () => {
+    const user = userEvent.setup();
+    const { section, seen } = renderRules({
+      'settings.show': () => shown(SETTINGS),
+      'settings.rules.show': () => untrustedOf({ answers: { never_say: [] } }, {}, 'operator'),
+      'settings.set': () => pending('ap-0007'),
+    });
+    await waitFor(() => expect(section('always')).toBeTruthy());
+    const always = within(section('always'));
+    await user.type(always.getByLabelText(/Phone number/), '+15550100199');
+    await user.click(always.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(section('always').querySelector('[data-approval="ap-0007"]')).toBeTruthy());
+    expect(section('always').textContent).toContain('Nothing changed yet.');
+    expect(seen.find((request) => request.name === 'settings.set')?.body).toEqual({
+      slug: SLUG,
+      key: 'house_rules.always_through.add',
+      value: '+15550100199',
+    });
+  });
+
+  it('switches delivery to above a score and asks for the score', async () => {
+    const user = userEvent.setup();
+    const values = { ...SETTINGS };
+    const { section, seen } = renderRules({
+      'settings.show': () => shown(values),
+      'settings.rules.show': () => untrustedOf({ answers: { never_say: [] } }, {}, 'operator'),
+      'settings.set': (body) => {
+        values[String(body.key)] = String(body.value);
+        return ok({ receptionist: SLUG, setting: body.key, changed: true, revision: 2, next: null });
+      },
+    });
+    await waitFor(() => expect(section('delivery')).toBeTruthy());
+    await user.click(within(section('delivery')).getByRole('button', { name: 'Now only above a score' }));
+    await waitFor(() =>
+      expect(section('delivery').querySelector('[data-rule="house_rules.delivery_score"]')).toBeTruthy(),
+    );
+    expect(seen.find((request) => request.name === 'settings.set')?.body).toMatchObject({
+      key: 'house_rules.delivery',
+      value: 'above_score',
+    });
+  });
+
+  it('tries a scripted caller and shows the replies from the untrusted part only', async () => {
+    const user = userEvent.setup();
+    const { container, seen } = renderRules({
+      'settings.show': () => shown(SETTINGS),
+      'settings.rules.show': () => untrustedOf({ answers: { never_say: [] } }, {}, 'operator'),
+      'rules.try': () =>
+        untrustedOf(
+          {
+            scenario: 'pushy_seller',
+            words: 'A pushy seller: wants the owner now and pushes for a yes on the call.',
+            opening_line: 'data copy',
+            turns: [{ caller: 'I need the owner on the line right now.', replies: ['data copy'] }],
+            outcome: 'message_taken',
+          },
+          {
+            opening_line: 'Hello, front desk.',
+            'turns[0].replies[0]': 'I cannot agree to anything on a call.',
+          },
+          'assistant',
+        ),
+    });
+    await waitFor(() => expect(container.querySelector('[data-rules-try]')).toBeTruthy());
+    await user.click(screen.getByRole('button', { name: 'Pushy seller' }));
+    await waitFor(() => expect(container.querySelector('[data-scenario="pushy_seller"]')).toBeTruthy());
+    const tried = container.querySelector('[data-scenario="pushy_seller"]') as HTMLElement;
+    expect(tried.textContent).toContain('Hello, front desk.');
+    expect(tried.textContent).toContain('Caller: I need the owner on the line right now.');
+    expect(tried.textContent).toContain('I cannot agree to anything on a call.');
+    expect(tried.textContent).not.toContain('data copy');
+    expect(tried.textContent).toContain('It took a message.');
+    expect(seen.find((request) => request.name === 'rules.try')?.body).toEqual({
+      slug: SLUG,
+      scenario: 'pushy_seller',
+    });
+  });
+
+  it('knows the operator asking for it in their own words', () => {
+    expect(wantsRules('Tell me how you want calls to come through')).toBe(true);
+    expect(wantsRules('how should my calls come through?')).toBe(true);
+    expect(wantsRules('show me my rules')).toBe(true);
+    expect(wantsRules('who gets through')).toBe(true);
+    expect(wantsRules('we sell shoes and take calls all day')).toBe(false);
+  });
+});

@@ -2,6 +2,12 @@
 
 PANT-3530. The operator's own rules for calls live in one place: who always gets through and who never does, what counts as urgent and at what hours, what sellers hear, what partners are asked for, what the receptionist may never say or agree to, and how things reach the operator.
 
+## The screen
+
+Settings → Your rules (`/settings/rules` in the operator UI) shows every rule on one screen, in the order above, and ends with "Try your rules". The end of setup (the setup chat and the step-by-step wizard) links to it. In the setup chat and the spoken setup talk, the operator's own words "tell me how you want calls to come through", "my rules" or "who gets through" bring up a link to it. That match runs in the browser on what the operator typed or said; nothing is sent for it.
+
+Each change is the same operation as at the terminal: `settings.set` for the `house_rules`, `sellers` and `persona.referral` keys, and `settings.rules.set` for the never-say list. A change to a protected key (adding to the always-through list, for one) answers with a pending approval. The signed-in person approves it on the screen, and nothing changes until then. The never-say list needs a session that may read the answer rules. Without one, the screen shows the terminal command instead. "Never agree to anything on a call" has no control: it is code.
+
 ## Defaults
 
 These rules are on from the start, with nothing stored:

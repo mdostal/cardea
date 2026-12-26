@@ -32,6 +32,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Follow a conversation as it happens and take it over.
 - Every new booking and mail thread gets a value rating with its reasons and where each came from. Only you see it.
 - What an AI client asks to change waits for a signed-in person when it needs approval.
+- Your rules, one screen under Settings: who always gets through, who never does, what is urgent and when, what sellers hear, what partners are asked for, what it may never say, and whether things reach you at once, in a daily list or only above a score. Try any rule on the spot with a scripted caller. It is linked from the end of setup and offered when you ask how calls should come through.
 
 ### Voice and face
 
