@@ -133,7 +133,14 @@ export const keyValue = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
  * Admin operations a screen asks for whose approval stays at the terminal all the same (docs/browser-approvals.md):
  * moving an install, an update and a backup, asked for on Settings, "Where it runs" (PANT-3529).
  */
-const STILL_AT_THE_TERMINAL = new Set(['where.move', 'update.apply', 'receptionist.backup']);
+const STILL_AT_THE_TERMINAL = new Set([
+  'where.move',
+  'where.pack',
+  'where.unpack',
+  'where.answer',
+  'update.apply',
+  'receptionist.backup',
+]);
 
 export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the machine that runs Cardea.';
 

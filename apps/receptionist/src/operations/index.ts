@@ -117,6 +117,7 @@ import {
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
+import { PUBLIC_ADDRESS_OPERATIONS } from './ops/public-address.js';
 import {
   receptionistAddOperation,
   receptionistListOperation,
@@ -318,6 +319,7 @@ export const ALL_OPERATIONS = [
   ...WHERE_OPERATIONS,
   ...UPDATE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
+  ...PUBLIC_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
   ...CUSTOMIZE_OPERATIONS,

@@ -12,6 +12,7 @@ import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
+import { PublicAddressHere } from './PublicAddress';
 import { SETTINGS_PATH, VOICES_PATH } from './Settings';
 
 export const WHERE_TITLE = 'Where it runs';
@@ -50,7 +51,7 @@ const PLACES: readonly { where: string; good: string; size: string; cost: string
     size: 'VPS-2: 4 cores, 8 GB',
     cost: 'about $8.50 to $10',
   },
-  { where: 'Hetzner Cloud', good: 'low price', size: '2 cores, 4 GB', cost: 'about $6 to $12' },
+  { where: 'Hetzner Cloud', good: 'regions in Europe and the US', size: '2 cores, 4 GB', cost: 'about $6 to $12' },
   { where: 'Vultr', good: 'many regions', size: '2 cores, 4 GB', cost: 'about $20 to $24' },
   { where: 'DigitalOcean', good: 'many regions', size: '2 cores, 4 GB', cost: 'about $24' },
   { where: 'IONOS Cloud', good: 'IONOS customers', size: '2 cores, 4 GB', cost: 'by the hour; shown to an account' },
@@ -120,6 +121,70 @@ function bootLine(shown: WhereShown): { tone: 'ok' | 'warn'; text: string } {
   return { tone: 'ok', text: `It runs as a ${service.kind} service and starts at boot.` };
 }
 
+/** Whether this copy answers, what is still to paste after a move, and the way in to a server. */
+function Standing({ shown }: { shown: WhereShown }) {
+  return (
+    <>
+      {shown.moved ? (
+        <>
+          <StatusLine tone="warn">This install moved somewhere else and answers nothing here.</StatusLine>
+          <p>To answer here again, stop the other one first, then run:</p>
+          <Command>cardea where answer</Command>
+        </>
+      ) : null}
+      {!shown.moved && shown.held.length > 0 ? (
+        <>
+          <StatusLine tone="warn">
+            This is a copy, so it leaves the phone numbers of {shown.held.join(', ')} alone.
+          </StatusLine>
+          <p>When the other copy has stopped, run:</p>
+          <Command>cardea where answer</Command>
+        </>
+      ) : null}
+      {shown.keys.length > 0 ? (
+        <div>
+          <p>Keys never travel. Paste these again, each where it is used:</p>
+          <ul aria-label="Keys to paste again">
+            {shown.keys.map((key) => (
+              <li key={`${key.receptionist}-${key.adapter}-${key.name}`}>
+                {key.receptionist}: <code>{key.name}</code> for {key.adapter}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {shown.server ? (
+        <>
+          <p>
+            This is a server, and this page is not on the internet. On your own computer, keep this running and open{' '}
+            <code>{shown.server.open}</code>:
+          </p>
+          <Command>{shown.server.tunnel}</Command>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function MoveAll() {
+  return (
+    <section className="card" aria-labelledby="where-all">
+      <h2 id="where-all">Move everything at once</h2>
+      <p>
+        All receptionists with their names, knowledge, contacts, numbers and settings, there or back again. Keys stay
+        behind: the other side lists which to paste. This install stops answering when it is packed. On this machine:
+      </p>
+      <Command>cardea where pack --to &lt;private folder&gt;</Command>
+      <p>Copy the folder it names to the other machine, and there run:</p>
+      <Command>cardea where unpack --from &lt;folder&gt;</Command>
+      <p className="small muted">
+        A server set up with <code>docs/install-server.md</code> takes it with <code>cardea-server unpack</code>. The
+        folder holds callers' data, so delete it on both sides afterwards.
+      </p>
+    </section>
+  );
+}
+
 function ThisComputer() {
   const { client } = useServices();
   const [shown, setShown] = useState<WhereShown>();
@@ -166,6 +231,7 @@ function ThisComputer() {
       ) : null}
       {!shown && !failed ? <Loading what="where Cardea runs" lines={1} /> : null}
       {line ? <StatusLine tone={line.tone}>{line.text}</StatusLine> : null}
+      {shown ? <Standing shown={shown} /> : null}
       <p>
         To answer calls while you are away, Cardea runs as a service of your user that starts with the computer. Use
         systemd for Node, or Podman for a container. On a Mac, keep it running in a terminal instead.
@@ -337,9 +403,9 @@ function Move({ slug }: { slug: string }) {
       {problem ? <p role="alert">{problem}</p> : null}
       {approval ? <Waiting approval={approval} /> : null}
       <p className="small muted">
-        It does not take the install's shared caller memory. To bring that too, back up here and restore on the server
-        (step 7). Once the server answers, remove the copy here with <code>cardea receptionist remove {slug}</code> so
-        the two never answer the same number.
+        The copy there leaves the phone number alone until you run <code>cardea where answer</code> on the server. First
+        remove the copy here with <code>cardea receptionist remove {slug}</code>, so the two never answer the same
+        number.
       </p>
     </section>
   );
@@ -350,16 +416,14 @@ function Address() {
     <section className="card" aria-labelledby="where-address">
       <h2 id="where-address">5. The address and its certificate</h2>
       <p>
-        Callers reach the public address; this page lives on the operator address, which only you reach. Both are set at
-        the terminal, and each change is approved there.
+        Two addresses, never the same one. The phone company sends calls to the public address. This page lives on the
+        operator address, which only you reach.
       </p>
+      <h3>For calls</h3>
+      <PublicAddressHere />
+      <h3>For this page</h3>
       <p>This page, from your phone too (Tailscale supplies the certificate; keep Funnel off):</p>
       <Command>cardea operator-address set --provider tailscale</Command>
-      <p>
-        The public address: a Cloudflare quick tunnel needs nothing from you. With a domain of your own, put Caddy or
-        nginx in front of port 8753 for the certificate and answer the setup's public address question with it.
-      </p>
-      <Command>{'cardea tunnel status\ncardea doctor'}</Command>
     </section>
   );
 }
@@ -497,13 +561,15 @@ export function WhereItRuns({ slug }: { slug: string }) {
     <section aria-labelledby="screen-title" className="settings-screen">
       <h1 id="screen-title">{WHERE_TITLE}</h1>
       <p>
-        From this computer to a server, in the order to do it. The same steps are in <code>docs/deploy.md</code>.
-        Anything that spends money, moves data or enters a key is approved at the terminal.
+        From this computer to a server, in the order to do it. The same steps are in <code>docs/deploy.md</code>, and
+        setting up an empty server is in <code>docs/install-server.md</code>. Anything that spends money, moves data or
+        enters a key is approved at the terminal.
       </p>
       <ThisComputer />
       <Choose />
       <Prices />
       <Move slug={slug} />
+      <MoveAll />
       <Address />
       <section className="card" aria-labelledby="where-check">
         <h2 id="where-check">Check it answers</h2>

@@ -234,6 +234,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "public_address.set",
+          "when": "always",
+        },
+        {
           "operation": "quarantine.release",
           "when": "always",
         },
@@ -354,11 +358,23 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "where.answer",
+          "when": "always",
+        },
+        {
           "operation": "where.move",
           "when": "always",
         },
         {
+          "operation": "where.pack",
+          "when": "always",
+        },
+        {
           "operation": "where.receive",
+          "when": "always",
+        },
+        {
+          "operation": "where.unpack",
           "when": "always",
         },
       ]

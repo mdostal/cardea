@@ -91,7 +91,7 @@ import {
 } from '../store/receptionist-store.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
-import type { SystemStore } from '../store/system-store.js';
+import { MOVED_AWAY, type SystemStore } from '../store/system-store.js';
 import { approvalWaitMinutes } from './approval-wait.js';
 import { channelProblem } from './channels.js';
 import {
@@ -2923,6 +2923,8 @@ export async function checkStoredSettings(home: HomePath, registry: Registry): P
   const result: SettingsCheckResult = { ready: [], blocked: [] };
   try {
     for (const row of await system.listReceptionists()) {
+      // It moved to another install: checking its settings here must not change why it does not answer.
+      if (row.lastError === MOVED_AWAY) continue;
       let problem: string | undefined;
       try {
         problem = settingsProblem((await readSettings(await stores.get(row.slug))).document, registry);

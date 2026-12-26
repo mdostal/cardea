@@ -12,11 +12,13 @@ import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
 import { Numbers } from './ChooseNumber';
+import { PublicAddress, usePublicAddress } from './PublicAddress';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
 import { useStep, words } from './step';
 
 export const PHONE_TITLE = 'Phone line';
 export const CONNECT_PHONE = 'Connect';
+export const FREE_LINK = 'Use a free link for now';
 export const RESTART_NOW = 'Restart Cardea now';
 /** How often, and how long, the page asks whether Cardea is back after a restart. */
 const BACK_EVERY_MS = 2_000;
@@ -143,8 +145,27 @@ function Retry({ slug, line, onLine }: { slug: string; line: State; onLine(line:
   );
 }
 
+/**
+ * On a server the calls get an address of the operator's own before the number is chosen, so the number is pointed at
+ * it once. Skipping it leaves the free link, whose address changes at each start.
+ */
+function AddressFirst({ onSkip, ...rest }: Parameters<typeof PublicAddress>[0] & { onSkip(): void }) {
+  return (
+    <section className="card" aria-labelledby="phone-address">
+      <h2 id="phone-address">First, an address for the calls</h2>
+      <p>The phone company sends each call to a web address. This server can have its own, under a name you own.</p>
+      <PublicAddress {...rest} />
+      <Button variant="quiet" onClick={onSkip}>
+        {FREE_LINK}
+      </Button>
+    </section>
+  );
+}
+
 export function PhoneLine({ slug }: { slug: string }) {
   const { person } = useServices();
+  const { address, setAddress } = usePublicAddress();
+  const [skipped, setSkipped] = useState(false);
   const [line, setLine] = useState<State | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const load = useCallback(() => {
@@ -157,6 +178,9 @@ export function PhoneLine({ slug }: { slug: string }) {
     if (line === null) return failed ? <Failed retry={load}>{failed}</Failed> : <Loading what="the phone line" />;
     const next = { slug, line, onLine: setLine };
     if (line.inside) return <p>This assistant works for your team only, so it gets no phone number.</p>;
+    if (address?.certificates && address.state !== 'answers' && line.number === null && !skipped) {
+      return <AddressFirst address={address} onAddress={setAddress} onSkip={() => setSkipped(true)} />;
+    }
     if (line.number !== null && line.problem !== null) return <Retry {...next} />;
     if (line.restart_needed) return <Restart {...next} />;
     if (line.number !== null) {

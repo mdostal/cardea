@@ -10,6 +10,16 @@ import { fakeServices } from '../support/render';
 import { renderScreen, SLUG } from '../support/screens';
 import { clientOver, ok, pending } from '../support/wizard';
 
+const STANDING = { moved: null, held: [], keys: [], server: null };
+const NO_ADDRESS = {
+  url: null,
+  wanted: null,
+  state: 'none',
+  records: [],
+  found: [],
+  certificates: false,
+  lines: ['No public address yet, so no call can arrive.'],
+};
 const RUNNING = { kind: 'systemd', installed: true, enabled: true, active: true, starts_at_boot: true };
 
 describe('Where it runs', () => {
@@ -17,7 +27,8 @@ describe('Where it runs', () => {
     const user = userEvent.setup();
     let service: typeof RUNNING | null = null;
     const { client, seen } = clientOver({
-      'where.show': () => ok({ place: 'this machine', service }),
+      'where.show': () => ok({ place: 'this machine', service, ...STANDING }),
+      'public_address.show': () => ok(NO_ADDRESS),
       'where.service.install': () => {
         service = RUNNING;
         return ok({ service: RUNNING, lines: ['Installed.'], next: 'cardea where show' });

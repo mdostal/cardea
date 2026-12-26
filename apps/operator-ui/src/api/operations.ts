@@ -2325,6 +2325,10 @@ export interface Operations {
     input: { slug: string; host: string };
     output: { receptionist: string; host: string; lines: string[] };
   };
+  // PANT-2886: the public https address the phone company sends calls to. Naming it asks, and is approved in place.
+  'public_address.show': { input: Record<string, never>; output: PublicAddressView };
+  'public_address.check': { input: Record<string, never>; output: PublicAddressView };
+  'public_address.set': { input: { address: string }; output: PublicAddressView };
   'update.check': { input: { host?: string }; output: UpdateCheck };
   'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
   'host.quote': { input: { provider?: string; region?: string }; output: HostOffer | { offers: HostOffer[] } };
@@ -2373,7 +2377,24 @@ export interface ServiceState {
 export interface WhereShown {
   place: 'this machine';
   service: ServiceState | null;
+  /** When this install stopped answering because it moved somewhere else (PANT-2886). */
+  moved: string | null;
+  /** Receptionists whose numbers this copy leaves alone. */
+  held: string[];
+  /** Names of the keys to paste again after a move. */
+  keys: { receptionist: string; adapter: string; name: string }[];
+  /** On a server: the command that brings this page to the operator's own computer. */
+  server: { tunnel: string; open: string } | null;
   next?: string;
+}
+export interface PublicAddressView {
+  url: string | null;
+  wanted: string | null;
+  state: 'none' | 'quick_tunnel' | 'dns_missing' | 'dns_wrong' | 'no_answer' | 'wrong_service' | 'answers';
+  records: { type: 'A' | 'AAAA'; name: string; value: string }[];
+  found: string[];
+  certificates: boolean;
+  lines: string[];
 }
 export interface UpdateCheck {
   where: string;

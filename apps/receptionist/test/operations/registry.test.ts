@@ -34,6 +34,10 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   // The names of the secrets to type in on the server (`<adapter>:<name>`), never a value.
   'where.move': ['secrets_to_enter'],
   'where.receive': ['required_secrets'],
+  // The names of the keys to paste again after a move, never a value (PANT-2886).
+  'where.show': ['keys'],
+  'where.pack': ['keys'],
+  'where.unpack': ['keys'],
   // The label of a context item the pipeline sent with its list, never a credential.
   'dispatch.show': ['key'],
   // The same context label, shown on the pre-call cheatsheet of a thread a dispatch started (PANT-2946).
