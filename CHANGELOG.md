@@ -34,6 +34,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Follow a conversation as it happens and take it over.
 - Every new booking and mail thread gets a value rating with its reasons and where each came from. Only you see it.
 - What an AI client asks to change waits for a signed-in person when it needs approval.
+- One approval in Settings turns on answering callers from public knowledge, naming every setting it changes; your own test talk answers from those entries before that, and a caller does not. A long approval scrolls in its own box.
 
 ### Voice and face
 

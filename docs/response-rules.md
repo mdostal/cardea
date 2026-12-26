@@ -17,6 +17,14 @@ With any of the first three off, no knowledge enters the conversation and the re
 
 `cardea settings rules show <slug>` shows the rules, the switches, whether it is answering, and the next command when something is still off.
 
+### One approval for all three (PANT-3553)
+
+`cardea settings answering <slug> on` turns on every one of the first three switches that is still off, in one approval, and names each change before you approve it (for example `level: basic to responding`; `may respond: off to on`; answer rules with the default `faq`, `offer` and `info` when there are none). A receptionist made by an older version, with public entries but no answer rules and a basic level, needs only this. Turning on is approved by a person at the terminal (`cardea approve`) or, under D110, a signed-in person in the browser, where the Settings switch "Answering" calls it; `--yes` is refused, and over the API or MCP it only creates a pending approval. A type that cannot answer from knowledge (`incoming-calls`) is refused. `cardea settings answering <slug> off` turns off only `may_respond`, with an ordinary confirmation. The operation is `settings.answering` on the CLI, the operator API and MCP; `settings.show` returns `answering` with the other settings.
+
+### The operator's own test talk
+
+On the Talk page the operator's own test talk answers from the public entries before the switches are on: it uses the stored answer rules, or the defaults when there are none, whatever the level and `may_respond` say. It still reads only public entries. A caller hears none of them until all three switches are on.
+
 ## The answer rules
 
 | Key | Meaning | Default |

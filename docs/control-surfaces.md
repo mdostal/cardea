@@ -93,7 +93,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
 | Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`; `character.place` and `character.flayr.unlink` as requests only |
-| Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
+| Settings and setup | `settings.show`, `settings.set`, `settings.answering` (on as a request), `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Settings, Improve for others ([improve-for-others.md](improve-for-others.md)) | `share.list`, `share.set`, `share.prepare`, `share.edit`, `share.drop`, `share.export`, `share.repository`; `share.approve` as a request only, one per share |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
 | Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
