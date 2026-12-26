@@ -38,6 +38,7 @@ import {
 } from '../events/types.js';
 import { holds, plain } from '../meetings/behaviour/text.js';
 import type { InsideOutput } from '../meetings/companion/wall.js';
+import type { ScreenRoom } from './room.js';
 
 /** Quiet after the last line heard before the room counts as paused. */
 export const POINTS_PAUSE_MS = 1_500;
@@ -527,4 +528,33 @@ export function pointsEvents(
       });
     },
   };
+}
+
+/**
+ * The points step of one meeting in the screen room: it runs only while the listening gate allows it and under the
+ * room's one spend per call, registers every string with the meeting's wall, and publishes on the operator's stream.
+ */
+export function roomPointsStep(
+  room: Pick<ScreenRoom, 'gate' | 'wall' | 'spend'>,
+  bus: Pick<ConversationEventBus, 'publishScreen'>,
+  call: {
+    slug: string;
+    meetingId: string;
+    llm: LlmAdapter;
+    timers: PointsTimers;
+    limitCents: number;
+    agenda?: () => readonly string[];
+  },
+): PointsStep {
+  const { slug, meetingId } = call;
+  const spend = room.spend(slug, meetingId, call.limitCents);
+  return createPointsStep({
+    llm: call.llm,
+    timers: call.timers,
+    ...(call.agenda === undefined ? {} : { agenda: call.agenda }),
+    may: () => room.gate.may(slug, meetingId, 'points') && spend.may('points'),
+    charge: (usage) => spend.charge('points', usage),
+    wall: room.wall(slug, meetingId),
+    ...pointsEvents(bus, slug, meetingId),
+  });
 }

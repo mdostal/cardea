@@ -73,7 +73,7 @@ import type {
   MeetingIntroResult,
 } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
-import { createPointsStep, type PointsStep, pointsEvents } from '../screen/points.js';
+import { type PointsStep, roomPointsStep } from '../screen/points.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
@@ -1137,15 +1137,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     if (room === undefined) return undefined;
     const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
-    const spend = room.spend(held.slug, id, screenOf(document).spend_cents);
-    return createPointsStep({
+    return roomPointsStep(room, live.bus, {
+      slug: held.slug,
+      meetingId: id,
       llm: model.instance as LlmAdapter,
       timers: clock,
+      limitCents: screenOf(document).spend_cents,
       agenda: () => deps.coverAgenda?.(held.slug, id) ?? [],
-      may: () => room.gate.may(held.slug, id, 'points') && spend.may('points'),
-      charge: (usage) => spend.charge('points', usage),
-      wall: room.wall(held.slug, id),
-      ...pointsEvents(live.bus, held.slug, id),
     });
   };
 
