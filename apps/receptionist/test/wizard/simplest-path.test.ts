@@ -115,9 +115,11 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
     // And the receptionist is still listed as ready.
     const list = await h.run(['receptionist', 'list']);
     expect(list.out).toBe(
-      ['slug    brand           name        named  state', 'studio  Example Studio  Front desk  no     ready', ''].join(
-        '\n',
-      ),
+      [
+        'slug    brand           name              named  state',
+        'studio  Example Studio  Nora, front desk  false  ready',
+        '',
+      ].join('\n'),
     );
   });
 

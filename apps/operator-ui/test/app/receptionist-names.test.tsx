@@ -166,6 +166,19 @@ describe('PANT-3519 the menu at the top', () => {
     expect(document.activeElement).toBe(summary());
   });
 
+  it('tabbing out of the menu closes it', async () => {
+    const user = userEvent.setup();
+    renderApp({ path: '/devices', width: 1200, services: install(copies()).services });
+    await open(user);
+    screen.getAllByRole('link', { name: 'Home' })[0]?.focus();
+    expect(document.querySelector('.who')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('an empty install opened at its bare address still ends on the start page', async () => {
+    const { location } = renderApp({ path: '/', services: install([]).services });
+    await waitFor(() => expect(location.history.at(-1)).toBe('/start'));
+  });
+
   it('one just made is chosen, not the first', async () => {
     const user = userEvent.setup();
     const rows = copies().slice(0, 1);
