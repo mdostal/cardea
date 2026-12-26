@@ -39,7 +39,7 @@ const changeOutput = z.strictObject({
   command: z.string(),
 });
 
-function sessions(ctx: OperationContext): TrySessions {
+export function sessions(ctx: OperationContext): TrySessions {
   const tried = ctx.services.tryIt;
   if (tried === undefined) {
     throw new RefusedOperationError(
@@ -61,7 +61,7 @@ function sessionsHolding(ctx: OperationContext, sessionId: string): TrySessions 
 }
 
 /** A failure Cardea wrote, shown on every surface; any other error is the registry's to report. */
-async function refusing<T>(work: () => Promise<T>): Promise<T> {
+export async function refusing<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {

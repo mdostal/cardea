@@ -62,6 +62,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
+import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
@@ -222,7 +223,18 @@ export interface ConversationHostDeps {
    * Files what a heard-out seller or would-be partner left (PANT-3540): a draft contact and a held ask for one
    * page. Called once the conversation is written, only when one was heard out.
    */
-  heardOut?: NonNullable<import('../calls/finish.js').FinishDeps['heardOut']>['file'];
+  heardOut?(
+    heard: import('../calls/hear-out-intake.js').HeardOut,
+    /** `onePager`: they were asked for a one-page summary (`house_rules.ask_one_pager`). */
+    call: { sessionId: string; contactId: string; endedAt: string; onePager: boolean },
+  ): Promise<void>;
+  /**
+   * Hears the seller and partner state of each session under `sellers.handling: decline` as it starts; the objects
+   * change as the conversation goes on, so what they hold when it ends says who it was with (the one-pager after a
+   * call, PANT-3530). Not called when sellers are heard out (`heardOut` files those) or sent through, so one call
+   * never files two contacts or holds two emails.
+   */
+  turnStates?(sessionId: string, states: { seller?: SellerTurnState; partner?: PartnerTurnState }): void;
   /**
    * In-call passphrase unlock and re-lock filter (PANT-2677, D94): checks a passphrase outside the
    * model, unlocks only the contact's own records, and re-locks when anyone else joins. Never built on
@@ -328,6 +340,13 @@ const noSummaryModel: LlmAdapter = Object.freeze({
   },
 });
 
+/** The setup for a caller who may only leave a message: a seller among them is declined, and nobody is asked for a page. */
+function onlyMessage(config: ScreeningConfig): ScreeningConfig {
+  return config.sellers === undefined
+    ? config
+    : { ...config, sellers: { ...config.sellers, handling: 'decline', askOnePager: false } };
+}
+
 export function createConversationHost(deps: ConversationHostDeps): HostedConversationHost {
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
@@ -335,7 +354,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
     async begin({
       channelSessionRef,
       contact,
-      mode = 'screen',
+      mode: requestedMode = 'screen',
       internalCall,
       identity,
       inbound,
@@ -344,8 +363,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       trying,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
-      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode });
-      const config = await deps.loadConfig({ contact, ...(trying === undefined ? {} : { trying }) });
+      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
+      const loaded = await deps.loadConfig({ contact, ...(trying === undefined ? {} : { trying }) });
+      // A caller on the operator's never list only leaves a message, before anything else is decided: no forward, no
+      // booking, and as a seller or partner nobody hears them out or asks them for a page (PANT-3530).
+      const neverThrough = loaded.houseRules?.caller === 'never';
+      const config = neverThrough ? onlyMessage(loaded) : loaded;
+      const mode: HostMode = neverThrough ? 'message_only' : requestedMode;
       const sessionId = deps.newId();
       const elevation =
         deps.realtime === undefined
@@ -424,7 +448,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // Only a message triage routed to escalate_or_book may be offered a booking (PANT-2985, G12): a
       // quarantined, deflected or context-first thread never is. A call carries no route.
-      const mayBook = inbound === undefined || inbound.route === 'escalate_or_book';
+      const mayBook = !neverThrough && (inbound === undefined || inbound.route === 'escalate_or_book');
       // On a call only a screening books; a typed conversation books in either mode (S13.6): the factory decides.
       const bookingSession = mayBook
         ? await deps.booking?.({
@@ -465,10 +489,21 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const earlyAnswer = deps.realtime === undefined && (await deps.earlyAnswer?.().catch(() => false)) === true;
       const turnModel = await deps.llm();
       const model = earlyAnswer ? createEarlyModel(turnModel) : turnModel;
-      const llm =
+      const withSellers =
         config.sellers === undefined || sellers === undefined
           ? model
-          : sellerTurn(model, config.sellers, sellers, deps.sellersActive ?? (() => true));
+          : sellerTurn(model, config.sellers, sellers, deps.sellersActive);
+      // A partner is asked which way the work goes, and the two directions' terms are never mixed (PANT-3530).
+      const referral = config.desk?.referral;
+      const partner: PartnerTurnState | undefined =
+        referral === undefined || config.houseRules?.partnerDirection !== true ? undefined : {};
+      const llm =
+        partner === undefined || referral === undefined ? withSellers : partnerTurn(withSellers, referral, partner);
+      const hearsOut = config.sellers?.handling === 'hear_out';
+      if (sellers !== undefined && !hearsOut && !neverThrough)
+        deps.turnStates?.(sessionId, { seller: sellers, ...(partner === undefined ? {} : { partner }) });
+      const { heardOut } = deps;
+      const onePager = config.sellers?.askOnePager !== false;
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
@@ -658,9 +693,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ...(sellers === undefined
               ? {}
               : { endedWhy: () => (sellers.closed ? ('pitch_kept' as const) : undefined) }),
-            ...(sellers === undefined || deps.heardOut === undefined || config.sellers?.handling !== 'hear_out'
+            ...(sellers === undefined || heardOut === undefined || !hearsOut
               ? {}
-              : { heardOut: { kind: () => sellers.kind, file: deps.heardOut } }),
+              : {
+                  heardOut: {
+                    kind: () => sellers.kind,
+                    file: (heard, call) => heardOut(heard, { ...call, onePager }),
+                  },
+                }),
           },
           newSessionId: () => sessionId,
           ...(deps.realtime === undefined

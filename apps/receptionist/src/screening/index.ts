@@ -42,6 +42,14 @@ export {
   sanitiseFacts,
 } from './gate.js';
 export {
+  PARTNER_DIRECTION_QUESTION,
+  PARTNER_DIRECTIONS,
+  type PartnerDirection,
+  type PartnerTurnState,
+  partnerReply,
+  partnerTurn,
+} from './partner-turn.js';
+export {
   createPitchController,
   extraNumbersInPitchReply,
   formatChanceSummary,
@@ -50,6 +58,7 @@ export {
   PITCH_COUNTER_OFFER_LINE,
   PITCH_DECLINE_LINE,
   PITCH_NOTED_LINE,
+  PITCH_ONE_PAGER_LINE,
   type PitchController,
   type PitchReplyDecision,
 } from './pitch.js';
@@ -62,6 +71,7 @@ export {
   type ScreeningRulesProvider,
 } from './provider.js';
 export {
+  ALWAYS_THROUGH_LINE,
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   audienceText,
@@ -75,7 +85,9 @@ export {
   MEETING_RULES_SUFFIX,
   MEETING_STANCE_RULES_SUFFIX,
   mannerText,
+  ONE_PAGER_LINE,
   OPERATOR_BLOCK_START,
+  PARTNER_DIRECTION_LINE,
   RULES_VERSION,
   referralTermsText,
   SELLERS_RULES_SUFFIX,

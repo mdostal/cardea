@@ -9,6 +9,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { CONNECT_LABELS, type ConnectPart, connectHref } from '../screens/connect-next';
 import { ApartList } from '../screens/WhatItDoes';
+import { RULES_PATH } from '../screens/YourRules';
 import { AdapterKeyForm } from '../setup/AdapterKeyForm';
 import { ModelKeyForm } from '../setup/ModelKeyForm';
 import { CallCard } from '../talk/CallCard';
@@ -250,6 +251,15 @@ export function Finished({
           </ul>
         </>
       ) : null}
+      <h3>Your rules</h3>
+      <p>
+        {/* PANT-3530: who always gets through, who never does, sellers, partners and how things reach you. */}
+        <Link href={RULES_PATH} onClick={() => select(slug)}>
+          Your rules
+        </Link>{' '}
+        sets who always gets through, who never does, what sellers hear and how calls reach you. It starts with sensible
+        defaults.
+      </p>
       <h3>Useful commands</h3>
       <p>
         For a terminal on this computer. <code>{slug}</code> is the short name to use.

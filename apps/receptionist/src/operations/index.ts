@@ -153,6 +153,7 @@ import { UPDATE_OPERATIONS } from './ops/update.js';
 import { usageListOperation } from './ops/usage.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
+import { YOUR_RULES_OPERATIONS } from './ops/your-rules.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -259,6 +260,7 @@ export const ALL_OPERATIONS = [
   tryStartOperation,
   trySayOperation,
   tryEndOperation,
+  ...YOUR_RULES_OPERATIONS,
   ...KNOWLEDGE_OPERATIONS,
   ...KNOWLEDGE_DRAFT_OPERATIONS,
   ...KNOWLEDGE_FACTS_OPERATIONS,

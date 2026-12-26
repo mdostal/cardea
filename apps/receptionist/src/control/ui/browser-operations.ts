@@ -276,6 +276,14 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'try.end': 'run',
   // Works with your AI and Home (PANT-3534): when an assistant last used this install over MCP.
   'status.get': 'run',
+  // The Your rules screen (PANT-3530). The never-say list is read and changed with the answer rules; a change that
+  // lets callers hear more (dropping a phrase, the first answer rules) is a pending approval. Trying a scripted
+  // caller is a try-it conversation: no memory is read or written and nothing is stored. Learning from calls only
+  // suggests; each yes is a settings change with its own confirmation or approval.
+  'settings.rules.show': 'run',
+  'settings.rules.set': 'run',
+  'rules.try': 'run',
+  'rules.learn': 'run',
   // The contacts page: the people a receptionist has talked to, and one person's card.
   'contacts.list': 'run',
   'contacts.card.show': 'run',

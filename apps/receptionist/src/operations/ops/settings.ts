@@ -148,6 +148,8 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     'Change whether this receptionist offers times and books appointments on its own, which event type it books, or its booking limits.',
   sellers:
     "Change how this receptionist handles sellers: pitch signs, the operator's standing offer, or the kept-pitch reply limit.",
+  house_rules:
+    'Change your rules for calls: whether prices may come from anywhere but your knowledge, whether sellers are asked for a one-page summary and partners which way the work goes, whether that email goes without your OK, or who is always put through.',
   speech: 'Change how this receptionist pronounces names in speech output.',
   manner:
     'Change how much this receptionist chats with callers (brief, normal or chatty). It changes the fixed conversation rules, never what the receptionist may do; the rules hash changes.',

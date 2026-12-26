@@ -11,6 +11,7 @@ import { DictationButton, withWords } from '../components/DictationButton';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { SETUP_PATH } from '../screens/Settings';
+import { RulesOffer, wantsRules } from '../screens/YourRules';
 import { Created } from './Created';
 import { ModelKeyStep } from './ModelKeyStep';
 import { Plan } from './Plan';
@@ -224,6 +225,8 @@ export function SetupChat() {
   };
 
   const begun = chat.made.some((one) => one.state !== 'not_made');
+  // "Tell me how you want calls to come through" leads to Your rules (PANT-3530), matched on the operator's own words.
+  const asksRules = chat.lines.some((line) => line.who === 'you' && wantsRules(line.text));
   return (
     <section aria-labelledby="setup-chat-title">
       <h1 id="setup-chat-title">Tell me what you want</h1>
@@ -256,6 +259,7 @@ export function SetupChat() {
                 {sending !== null ? 'Thinking...' : chat.waiting ? 'Take your time. Write when you are back.' : null}
               </div>
             </div>
+            {asksRules ? <RulesOffer /> : null}
             {begun ? null : (
               <form className="setup-say" onSubmit={submit}>
                 <label htmlFor="setup-text" className="small">

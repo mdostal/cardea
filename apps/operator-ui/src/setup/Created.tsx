@@ -4,9 +4,11 @@
 
 import { Link } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
+import { useSelection } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { ApartList } from '../screens/WhatItDoes';
+import { RULES_PATH } from '../screens/YourRules';
 import { CallCard } from '../talk/CallCard';
 import { KIND_LABELS } from './Plan';
 import type { ChatView } from './view';
@@ -25,6 +27,7 @@ export interface CreatedProps {
 export const approvalId = (command: string) => command.split(' ').at(-1) ?? '';
 
 export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
+  const { select } = useSelection();
   const role = (id: string) => chat.roles.find((one) => one.id === id);
   const nameOf = (id: string | undefined) =>
     chat.assistants.find((one) => one.id === id)?.name?.text ?? 'your assistant';
@@ -38,6 +41,7 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
     const one = role(id);
     return one?.job?.text || (one?.kind ? KIND_LABELS[one.kind] : undefined);
   };
+  const slug = talks.find((one) => one.slug)?.slug;
   const waiting = chat.made.some((one) => one.state === 'waiting');
   const left = chat.made.some((one) => one.state === 'partly' || one.state === 'not_made');
   return (
@@ -82,7 +86,12 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
           <Link href="/home" className="btn btn-primary">
             Next: connect your calendar
           </Link>{' '}
-          <span className="small muted">Home lists what is left, one step at a time.</span>
+          <span className="small muted">Home lists what is left, one step at a time.</span>{' '}
+          {/* Who gets through, sellers, partners and how things reach you, on one screen (PANT-3530). */}
+          <Link href={RULES_PATH} onClick={() => slug && select(slug)}>
+            Your rules
+          </Link>{' '}
+          <span className="small muted">Who gets through, what sellers hear and how calls reach you.</span>
         </p>
       )}
       {talks.length > 0 ? (

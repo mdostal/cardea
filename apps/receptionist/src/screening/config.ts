@@ -125,6 +125,7 @@ const SellersConfigSchema = z.strictObject({
     .max(SELLERS_KEEP_LIMIT.max)
     .default(SELLERS_KEEP_LIMIT.default),
   handling: z.enum(SELLER_HANDLINGS).optional(),
+  askOnePager: z.boolean().optional(),
 });
 
 /** The greeting used when the operator wrote none: whom it answers for, and the assistant answering when one has a name. */

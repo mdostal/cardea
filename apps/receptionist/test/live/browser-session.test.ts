@@ -355,8 +355,6 @@ describe('a browser signed in with a pairing code', () => {
       'room_sound.show',
       'scenario.apply',
       'settings.adapter',
-      'settings.rules.set',
-      'settings.rules.show',
       'setup.apply',
       'setup.chrome',
       'setup.overview',

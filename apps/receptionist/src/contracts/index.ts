@@ -71,6 +71,7 @@ export {
   type FrontDesk,
   HEAR_OUT_KEEP_MIN,
   type HeardKind,
+  type HouseRules,
   OFFER_KINDS,
   type OfferKind,
   type PercentRange,

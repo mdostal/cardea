@@ -552,7 +552,7 @@ export function renderDailyBrief(brief: DailyBrief): { subject: string; body: st
     );
     if (r.heardOut.sellers || r.heardOut.partners)
       lines.push(
-        `  Heard out: ${r.heardOut.sellers} seller(s) and ${r.heardOut.partners} would-be partner(s) on file as draft contacts; their asks for one page wait among the held replies.`,
+        `  Heard out: ${r.heardOut.sellers} seller(s) and ${r.heardOut.partners} would-be partner(s) on file as draft contacts; an ask for one page waits among the held replies.`,
       );
     const c = r.yesterday.calls;
     const bookings = Object.entries(r.yesterday.bookings).map(([state, n]) => `${state} ${n}`);

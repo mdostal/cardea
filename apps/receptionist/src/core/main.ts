@@ -180,6 +180,7 @@ import { startBriefs } from './briefs.js';
 import { createCalendarBusy } from './calendar-busy.js';
 import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
+import { autoSendCallOnePagers } from './call-one-pager.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -1359,8 +1360,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
     work: (slug) =>
-      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine) => {
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine, store) => {
         await engine.work();
+        // A one-pager ask a call made leaves by itself only with `house_rules.one_pager_auto_send` on (PANT-3530).
+        const { replies } = services;
+        if (replies !== undefined)
+          await autoSendCallOnePagers(store, (id) => replies.approve(home, slug as Slug, id)).catch((error: unknown) =>
+            logger.warn({ err: error }, 'a one-pager email was not sent by itself'),
+          );
       }),
     log: logger,
   });

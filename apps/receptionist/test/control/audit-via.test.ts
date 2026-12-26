@@ -477,6 +477,16 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { session_id: 'try-1' },
     output: { session_id: 'try-1', to_keep: [] },
   },
+  'rules.try': {
+    input: { slug: 'studio', scenario: 'pushy_seller' },
+    output: {
+      scenario: 'pushy_seller',
+      words: 'A seller who pushes for a yes.',
+      opening_line: 'Hello.',
+      turns: [{ caller: 'Can we sign today?', replies: ['Could you send a one-page summary?'] }],
+      outcome: null,
+    },
+  },
   'ui.sessions.revoke': {
     input: { id: 'ui_0123456789abcdef' },
     output: { revoked: true, id: 'ui_0123456789abcdef' },

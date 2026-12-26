@@ -55,12 +55,15 @@ import type {
   MessageRecord,
   OutcomeSink,
 } from '../contracts/index.js';
+import { dispatchDrivers } from '../dispatch/drivers.js';
+import { createDispatchEngine } from '../dispatch/service.js';
 import { composeEvents, emitSafely, type HostEventMeta, recordingReports, untrustedText } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { createIntakeSession, type IntakeSession } from '../intake/session.js';
 import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
+import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
 import {
   type CalendarPolicy,
@@ -83,6 +86,8 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { throughRulesOf } from '../screening/through.js';
+import { houseRulesOf } from '../settings/house-rules.js';
 import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
 import {
@@ -110,6 +115,7 @@ import { createTakeoverService, type OperatorOutput, type TakeoverService } from
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import { offerCallContact } from './call-contacts.js';
+import { askForOnePagerAfterCall, type CallTurnStates, onePagerKindOf } from './call-one-pager.js';
 import { fileHeardOutCaller, heardInKind } from './heard-out.js';
 import type { LiveSide } from './live-side.js';
 import { hedgedModel, reportingModel } from './model-failures.js';
@@ -725,6 +731,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       deps.path.meeting === undefined &&
       deps.path.channelKind !== 'message' &&
       deps.path.channelId !== LOCAL_CHANNEL_ID;
+    // The seller and partner state of each call, for the one-pager it asks for when it ends (PANT-3530).
+    const turnStates = new Map<string, CallTurnStates>();
+    const keepTurnStates = (sessionId: string, states: CallTurnStates): void => {
+      if (!offersContacts) return;
+      // A session that never ends through `rememberAfter` is not kept for good.
+      if (turnStates.size >= 500) turnStates.delete(turnStates.keys().next().value as string);
+      turnStates.set(sessionId, states);
+    };
     const rememberAfter = (entry: {
       sessionId: string;
       contactId?: string;
@@ -733,6 +747,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       message?: MessageRecord;
       summary?: string;
     }): void => {
+      const states = turnStates.get(entry.sessionId);
+      turnStates.delete(entry.sessionId);
       // An interview fills a draft: no caller card, no search index, no contact offered.
       if (interviews.delete(entry.sessionId)) {
         const undo = store.run('delete from card_updates where call_id = ?', [entry.sessionId]).then(
@@ -745,22 +761,40 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
       const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
       if (offersContacts && entry.contactId !== undefined && entry.outcome !== undefined) {
-        const offer = offerCallContact(
-          {
-            store,
-            slug,
-            registry,
-            resolver: runtime.resolver as never,
-            now,
-            warn,
-          },
-          {
-            sessionId: entry.sessionId,
-            contactId: entry.contactId,
-            outcome: entry.outcome,
-            message: entry.message,
-            summary: entry.summary,
-          },
+        const call = {
+          sessionId: entry.sessionId,
+          contactId: entry.contactId,
+          outcome: entry.outcome,
+          message: entry.message,
+          summary: entry.summary,
+        };
+        const asked =
+          onePagerKindOf(states) === undefined
+            ? undefined
+            : askForOnePagerAfterCall(
+                {
+                  store,
+                  slug,
+                  now,
+                  warn,
+                  // Over this call's own connection; the running service's dispatch timer drafts the email.
+                  dispatch: async (fn) =>
+                    fn(
+                      createDispatchEngine({
+                        store,
+                        slug,
+                        dial: undefined,
+                        drivers: dispatchDrivers(slug, store, undefined),
+                        connections: () => dispatchSettings.connections(store),
+                        expireDays: await dispatchSettings.expireDays(store),
+                      }),
+                    ),
+                },
+                { call, note: entry.message?.note, states },
+              );
+        // After the ask, which knows the email address, so the call stays one row with everything in it.
+        const offer = Promise.resolve(asked).then(() =>
+          offerCallContact({ store, slug, registry, resolver: runtime.resolver as never, now, warn }, call),
         );
         const sessionId = entry.sessionId;
         offering.set(sessionId, offer);
@@ -901,15 +935,25 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                     ...(ctx.trying === undefined ? {} : { trying: ctx.trying }),
                   },
             );
-            const sellers = deps.sellers ?? storedSellers(await deps.settings.document(store));
-            // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
-            if (sellers.handling === 'send_through') return config;
-            // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
-            // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
-            if (meeting !== undefined && (sellers.handling !== 'hear_out' || meetingStance === 'meeting')) {
-              return config;
+            const document = await deps.settings.document(store);
+            const sellers = deps.sellers ?? storedSellers(document);
+            if (meeting !== undefined) {
+              // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
+              // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
+              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...config, sellers } : config;
             }
-            return { ...config, sellers };
+            // Who always or never gets through is read from the channel's contact id, never from what the caller says.
+            const houseRules = {
+              ...storedHouseRules(document),
+              ...throughRulesOf(houseRulesOf(document as Parameters<typeof houseRulesOf>[0]), {
+                contact: ctx?.contact,
+                salt,
+                atMs: clock.now(),
+                timeZone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
+              }),
+            };
+            // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
+            return sellers.handling === 'send_through' ? { ...config, houseRules } : { ...config, sellers, houseRules };
           },
           async llm() {
             const stored = await storedModel();
@@ -943,6 +987,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               heard,
               call,
             ),
+          turnStates: keepTurnStates,
           summaryLlm: storedModel,
           ...(meeting?.recordSummary && { recordSummary: meeting.recordSummary }),
           brain: brainModel,
@@ -1298,6 +1343,7 @@ function withoutCallers(options: ConversationHostDeps): ConversationHostDeps {
     // The summary of a call is for its record, and a try keeps none: no model call is spent on it.
     summaryLlm: _summaryLlm,
     heardOut: _heardOut,
+    turnStates: _turnStates,
     ...kept
   } = options;
   return kept;
@@ -1315,6 +1361,16 @@ function randomSuffix(): string {
     .padStart(4, '0');
 }
 
+/** The stored `house_rules.*` settings a call runs under (PANT-3530), every default filled in. */
+function storedHouseRules(document: ScreeningSettingsDocument): import('../contracts/index.js').HouseRules {
+  const stored = houseRulesOf(document as Parameters<typeof houseRulesOf>[0]);
+  return {
+    pricesFromKnowledge: stored.prices_from_knowledge,
+    askOnePager: stored.ask_one_pager,
+    partnerDirection: stored.partner_direction,
+  };
+}
+
 /** The stored `sellers.*` settings as the seller limits read them (screening/seller-turn.ts). */
 function storedSellers(document: ScreeningSettingsDocument): import('../contracts/index.js').SellersConfig {
   const stored = sellersOf(document as Parameters<typeof sellersOf>[0]);
@@ -1322,6 +1378,7 @@ function storedSellers(document: ScreeningSettingsDocument): import('../contract
     signs: stored.signs,
     keepLimit: stored.keep_limit,
     handling: stored.handling,
+    askOnePager: houseRulesOf(document as Parameters<typeof houseRulesOf>[0]).ask_one_pager,
     ...(stored.standing_offer ? { standingOffer: stored.standing_offer } : {}),
   };
 }

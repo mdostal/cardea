@@ -79,6 +79,16 @@ export function createVerdictLog(max = 1000): VerdictSink & { readonly records: 
   };
 }
 
+/**
+ * Prices only from the knowledge (PANT-3530), on unless the operator switched it off: a price in a reply must
+ * be one the rules give (the operator's text, the standing offer, the referral terms) or the turn's public
+ * knowledge. Replies only: a stored field holds the caller's own words, and their figures are theirs.
+ */
+const pricesFrom = (config: ScreeningConfig, rulesTexts: readonly string[]): { pricesFrom?: readonly string[] } =>
+  config.houseRules?.pricesFromKnowledge === false
+    ? {}
+    : { pricesFrom: [...rulesTexts, createScreeningPolicy(config).rules().text] };
+
 /** Every rules text the session may run under. */
 const rulesTextsOf = (info: HostSessionInfo): string[] => [info.rulesText, ...(info.otherRulesTexts ?? [])];
 
@@ -128,6 +138,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
           info.neverSay,
         ),
         refuseAgreement: true,
+        ...pricesFrom(info.config, rulesTextsOf(info)),
         ...(info.refusal === undefined ? {} : { lines: { refusal: info.refusal } }),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
@@ -142,6 +153,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       return {
         ...options,
         refuseAgreement: true,
+        ...pricesFrom(info.config, rulesTextsOf(info)),
         // Live has no trusted pitch classification before audio release. With seller rules active, spoken
         // figures are held to the standing offer from the first delta. This is Live only (the turn path
         // classifies the pitch first), and it also holds back dates and times on those calls: the seller rules

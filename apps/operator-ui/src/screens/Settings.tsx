@@ -45,6 +45,7 @@ import { PhoneLine } from './PhoneLine';
 import { addAnotherPath, SETUP_PATH } from './setup-paths';
 import { VoicesAndModels } from './VoicesAndModels';
 import { WhereItRuns } from './WhereItRuns';
+import { RULES_PATH, YourRules } from './YourRules';
 
 export const SETTINGS_PATH = '/settings';
 export { SETUP_PATH };
@@ -353,6 +354,7 @@ export function Settings() {
   if (params.page === 'phone' && slug) return <PhoneLine key={slug} slug={slug} />;
   if (params.page === 'where' && slug) return <WhereItRuns key={slug} slug={slug} />;
   if (params.page === 'voices' && slug) return <VoicesAndModels key={slug} slug={slug} />;
+  if (params.page === 'rules') return <YourRules />;
   if (params.page === 'reconfigure' && params.capability && slug) {
     return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
   }
@@ -367,6 +369,7 @@ export function Settings() {
         <Link href={WHERE_PATH}>Where it runs</Link>
         <Link href={VOICES_PATH}>Voices and models</Link>
         {slug ? <Link href={customizeRolePath(slug)}>Voice, persona and character</Link> : null}
+        <Link href={RULES_PATH}>Your rules</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}

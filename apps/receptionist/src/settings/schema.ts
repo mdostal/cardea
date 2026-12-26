@@ -13,6 +13,7 @@ import { accountLabel, connectionKey } from '../channels/connection.js';
 import type { PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
+import { houseRulesBlock } from './house-rules.js';
 
 export {
   ACCOUNT_LABEL,
@@ -882,6 +883,8 @@ export const settingsDocument = z.strictObject({
   booking: booking.optional(),
   replies: replies.optional(),
   sellers: sellers.optional(),
+  /** The operator's own rules for calls (PANT-3530); absent means every default (`houseRulesOf`). */
+  house_rules: houseRulesBlock.optional(),
   speech: speech.optional(),
   room_sound: roomSound.optional(),
   /**
