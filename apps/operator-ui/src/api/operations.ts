@@ -1897,6 +1897,15 @@ export interface Operations {
       outcome: 'forwarded' | 'message_taken' | 'ended' | null;
     };
   };
+  // Rules suggested from a file and recent calls; each suggestion's value and sentence sit in `untrusted`
+  // (`suggestions[<i>].value`, `suggestions[<i>].sentence`). Nothing is applied.
+  'rules.learn': {
+    input: { slug: string; text?: string; calls?: number };
+    output: {
+      suggestions: { key: string; via: 'settings.set' | 'settings.rules.set'; source: string }[];
+      calls_read: number;
+    };
+  };
   'contacts.list': {
     input: { slug: string; search?: string; limit?: number; offset?: number };
     output: { people: PersonRow[]; total: number };

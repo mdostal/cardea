@@ -8,6 +8,9 @@
 // At the end, every rule can be tried: a scripted pushy seller, real client, urgent client, recruiter or wrong number
 // plays to the receptionist under the rules as stored (`rules.try`). Its replies are model text and are drawn only
 // from the envelope's `untrusted` part.
+//
+// "Learn from my calls" (`rules.learn`) reads notes, a text file or recent calls on this install and suggests rules,
+// each with the sentence it came from (both drawn from `untrusted`). "Use this" is the same change as above.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
@@ -368,6 +371,127 @@ function TryRules({ slug }: { slug: string }) {
   );
 }
 
+/** What each suggested setting changes, in plain words. */
+const LEARNED_WORDS: Record<string, string> = {
+  'house_rules.always_through.add': 'Always gets through',
+  'house_rules.never_through.add': 'Never gets through',
+  'house_rules.urgent_signs.add': 'A sign of an urgent call',
+  'house_rules.urgent_hours': 'Urgent hours',
+  'answers.never_say': 'Never say',
+  'house_rules.prices_from_knowledge': 'Names only your prices',
+  'house_rules.ask_one_pager': 'Asks sellers for a one-pager',
+  'persona.referral.we_pay': 'We pay for work they bring',
+  'persona.referral.they_pay': 'They pay for work we bring',
+  'house_rules.partner_direction': 'Asks partners which way the work goes',
+  'house_rules.delivery': 'How things reach you',
+  'house_rules.delivery_score': 'Lowest score sent at once',
+};
+
+type Learned = { data: OperationOutput<'rules.learn'>; untrusted: Untrusted };
+
+/** Learn from my calls: reads a file or recent calls on this install and suggests rules; each yes is a change. */
+function LearnRules({ slug, set, changed }: { slug: string; set: Set; changed(): void }) {
+  const { client } = useServices();
+  const [text, setText] = useState('');
+  const [calls, setCalls] = useState(0);
+  const [learned, setLearned] = useState<Learned | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const readFile = (file: File | undefined) => {
+    if (file === undefined) return;
+    void file.text().then(setText, () => setError('That file could not be read as text.'));
+  };
+  const learn = async (confirm: Confirm) => {
+    setError(null);
+    try {
+      const input = { slug, calls, ...(text.trim() === '' ? {} : { text }) };
+      const result = await client.call('rules.learn', input, { confirm });
+      if (result.kind === 'done') setLearned({ data: result.data, untrusted: result.untrusted });
+    } catch (failure) {
+      setError(failure instanceof OperationError ? failure.message : 'Nothing could be read. Try again.');
+    }
+  };
+
+  return (
+    <section className="card settings-group" aria-labelledby="rules-learn-title" data-rules-learn>
+      <h2 id="rules-learn-title">Learn from my calls</h2>
+      <p className="small">
+        Bring notes or a transcript, or read your recent calls (their Circleback notes and your own lines). They are
+        read here, on this install, for sentences that state a rule. Nothing changes until you say yes to a suggestion.
+      </p>
+      <label className="lbl">
+        Notes or a transcript
+        <textarea
+          className="field"
+          rows={4}
+          maxLength={200000}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+      <label className="lbl">
+        Or a text file
+        <input type="file" accept=".txt,.md,.vtt,.srt,text/*" onChange={(event) => readFile(event.target.files?.[0])} />
+      </label>
+      <label className="lbl">
+        Recent calls to read (0 to 50)
+        <input
+          className="field"
+          type="number"
+          min={0}
+          max={50}
+          value={calls}
+          onChange={(event) => setCalls(Math.max(0, Math.min(50, Number(event.target.value) || 0)))}
+        />
+      </label>
+      <div className="actions">
+        <ConfirmButton label="Suggest rules" disabled={text.trim() === '' && calls === 0} run={learn} />
+      </div>
+      {error !== null ? <StatusLine tone="bad">{error}</StatusLine> : null}
+      {learned !== null ? (
+        learned.data.suggestions.length === 0 ? (
+          <p className="small muted">
+            No rules found{learned.data.calls_read > 0 ? ` in ${learned.data.calls_read} calls` : ''}.
+          </p>
+        ) : (
+          <ul className="rule-list" aria-label="Suggested rules">
+            {learned.data.suggestions.map((suggestion, index) => {
+              const value = learned.untrusted[`suggestions[${index}].value`];
+              const sentence = learned.untrusted[`suggestions[${index}].sentence`];
+              if (value === undefined || sentence === undefined) return null;
+              return (
+                // A suggestion's place in the answer is its identity.
+                // biome-ignore lint/suspicious/noArrayIndexKey: suggestions of one answer, in order
+                <li key={index} data-suggestion={suggestion.key}>
+                  <strong>{LEARNED_WORDS[suggestion.key] ?? suggestion.key}:</strong>{' '}
+                  <UntrustedText text={value.text} source="operator" truncated={value.truncated} />
+                  <blockquote className="small">
+                    <UntrustedText text={sentence.text} source="operator" truncated={sentence.truncated} />
+                  </blockquote>
+                  <p className="small muted">From {suggestion.source}</p>
+                  <Change
+                    label="Use this"
+                    run={(confirm) =>
+                      suggestion.via === 'settings.rules.set'
+                        ? client.call(
+                            'settings.rules.set',
+                            { slug, block: 'answers', never_say_add: value.text },
+                            { confirm },
+                          )
+                        : set(suggestion.key, value.text, confirm)
+                    }
+                    changed={changed}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : null}
+    </section>
+  );
+}
+
 type Loaded =
   | { kind: 'loading' }
   | { kind: 'failed' }
@@ -619,6 +743,8 @@ function RulesOf({ slug }: { slug: string }) {
           </>
         ) : null}
       </section>
+
+      <LearnRules slug={slug} set={set} changed={reload} />
 
       <TryRules slug={slug} />
     </>

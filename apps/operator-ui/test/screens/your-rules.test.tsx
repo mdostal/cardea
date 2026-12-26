@@ -171,6 +171,53 @@ describe('PANT-3530 Your rules screen', () => {
     });
   });
 
+  it('suggests rules from pasted notes, each with its sentence, and applies one only on a yes', async () => {
+    const user = userEvent.setup();
+    const { container, seen } = renderRules({
+      'settings.show': () => shown(SETTINGS),
+      'settings.rules.show': () => untrustedOf({ answers: { never_say: [] } }, {}, 'operator'),
+      'rules.learn': () =>
+        untrustedOf(
+          {
+            suggestions: [
+              { key: 'house_rules.urgent_signs.add', via: 'settings.set', value: 'x', sentence: 'x', source: 'file' },
+              { key: 'answers.never_say', via: 'settings.rules.set', value: 'x', sentence: 'x', source: 'file' },
+            ],
+            calls_read: 0,
+          },
+          {
+            'suggestions[0].value': 'server outage',
+            'suggestions[0].sentence': 'A server outage is urgent.',
+            'suggestions[1].value': 'delivery date',
+            'suggestions[1].sentence': 'Never promise a delivery date.',
+          },
+          'operator',
+        ),
+      'settings.set': () => pending('ap-0008'),
+    });
+    await waitFor(() => expect(container.querySelector('[data-rules-learn]')).toBeTruthy());
+    const learn = within(container.querySelector('[data-rules-learn]') as HTMLElement);
+    await user.type(learn.getByLabelText('Notes or a transcript'), 'A server outage is urgent.');
+    await user.click(learn.getByRole('button', { name: 'Suggest rules' }));
+    await waitFor(() => expect(container.querySelector('[data-suggestion="answers.never_say"]')).toBeTruthy());
+    const urgent = container.querySelector('[data-suggestion="house_rules.urgent_signs.add"]') as HTMLElement;
+    expect(urgent.textContent).toContain('server outage');
+    expect(urgent.textContent).toContain('A server outage is urgent.');
+    expect(seen.some((request) => request.name === 'settings.set')).toBe(false);
+    expect(seen.find((request) => request.name === 'rules.learn')?.body).toEqual({
+      slug: SLUG,
+      calls: 0,
+      text: 'A server outage is urgent.',
+    });
+    await user.click(within(urgent).getByRole('button', { name: 'Use this' }));
+    await waitFor(() => expect(urgent.querySelector('[data-approval="ap-0008"]')).toBeTruthy());
+    expect(seen.find((request) => request.name === 'settings.set')?.body).toEqual({
+      slug: SLUG,
+      key: 'house_rules.urgent_signs.add',
+      value: 'server outage',
+    });
+  });
+
   it('knows the operator asking for it in their own words', () => {
     expect(wantsRules('Tell me how you want calls to come through')).toBe(true);
     expect(wantsRules('how should my calls come through?')).toBe(true);

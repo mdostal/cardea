@@ -39,6 +39,17 @@ With no mail connection the email is not held and the contact still is. The addr
 
 `rules.try` (`cardea try-session scenario <slug> <scenario>` against the running service) plays one kind of caller to the receptionist under its rules as stored. It returns each caller line, what the receptionist said back, and how the call ended (`forwarded`, `message_taken`, `ended`, or nothing when it was still going). The callers are `pushy_seller`, `real_client`, `urgent_client`, `recruiter` and `wrong_number`. Their lines are fixed text in code (`tryit/scenarios.ts`). It is a try-it conversation: no memory is read or written and nothing is stored. The replies are model text, returned as marked untrusted data. The scripted caller has no number, so the always and never lists do not apply to it. The urgent hours do.
 
+## Learn from my calls
+
+`rules.learn` (`cardea settings rules learn <slug> [--file <path>] [--calls <n>]`, or "Learn from my calls" on the screen) reads what you bring and suggests rules, each with the sentence it came from, copied as it stands. What it reads:
+
+- A text file or pasted notes, such as a Circleback export or a transcript. The screen reads a file in the browser as text and sends that.
+- With `--calls <n>` (up to 50), your most recent calls: the Circleback notes, actions and transcript of a compared meeting, and your own lines of a call. Cardea's record of what a caller said is not read. A Circleback transcript holds everyone's words, so each suggestion names its source.
+
+It all happens on this install. No model reads the text: fixed patterns in code (`rules-learn/suggest.ts`) look for plainly worded rules, such as "always put +15550100199 through", "a server outage is urgent", "urgent only between 8am and 8pm", "never promise a delivery date", "ask sellers to send a one-pager", "for a referral we pay 10%" and "send me a daily list". Rules worded some other way are not found. A recording is read only through its transcript.
+
+Nothing applies without a yes. Each suggestion is a `settings.set` key and value, or a never-say phrase for `settings.rules.set`; "Use this" makes that change, with its usual confirmation, and a protected one waits for approval. The operation needs the `read_sensitive` scope, and the values and sentences come back only as marked untrusted data.
+
 ## Settings
 
 | Key | Default | Protected (D41) |
