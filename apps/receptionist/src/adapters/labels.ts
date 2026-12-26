@@ -181,6 +181,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'GigRadar',
     about: 'Asks GigRadar for a suggested rating per booker. It moves the rating by at most your cap.',
   },
+  'lookup.homepage': {
+    label: 'Company homepage',
+    about: 'On your press, quotes the homepage of a company named in a meeting. Only the site name leaves Cardea.',
+  },
+  'lookup.none': {
+    label: 'No look-ups',
+    about: 'The call screen looks nothing up.',
+  },
   'calendar.ics-feed': {
     label: 'Private calendar link',
     about:
@@ -285,6 +293,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   room_sound: { label: 'Background sound', about: 'A quiet room sound behind its voice.' },
   memory: { label: 'Memory', about: 'What it remembers about people.' },
   embeddings: { label: 'Finding related notes', about: 'Helps memory find what is related.' },
+  lookup: { label: 'Look-ups', about: 'Reads the homepage of a company named in a meeting, when you ask.' },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },

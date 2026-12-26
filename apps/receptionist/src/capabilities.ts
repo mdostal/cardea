@@ -1,12 +1,13 @@
 // The capability ids of the application (D30 to D32, D59, B4.26). The engine declares `secrets`, `memory`,
-// `llm`, `stt` and `tts`; the application reserves sixteen more. `channel` is one capability with two
+// `llm`, `stt` and `tts`; the application reserves seventeen more. `channel` is one capability with two
 // kinds, `message` and `live`. `translation` (D48) and `room_sound` (D79) are optional and off by default. `storage` (D59)
 // is install-level: where backups, exports and recordings are kept. `crm` (s21-crm-gigradar) is read-only: a
-// pipeline's suggestion for the value rating, never a CRM Cardea keeps (D87). The earlier ids `calls` and
-// `meetings` do not exist.
+// pipeline's suggestion for the value rating, never a CRM Cardea keeps (D87). `lookup` (s24-research) reads one
+// company homepage for the call screen on the operator's press; only a host leaves the install. The earlier ids
+// `calls` and `meetings` do not exist.
 import { ENGINE_CAPABILITY_IDS, type EngineCapabilityId } from '@cardea/conversation';
 
-/** The sixteen capabilities the application reserves on top of the engine's. */
+/** The seventeen capabilities the application reserves on top of the engine's. */
 export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'channel',
   'numbers',
@@ -23,12 +24,13 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'outreach_check',
   'contacts_sink',
   'crm',
+  'lookup',
   'host',
 ] as const);
 
 export type ApplicationCapabilityId = (typeof APPLICATION_CAPABILITY_IDS)[number];
 
-/** All twenty-one capability ids: the engine's five, then the application's sixteen. */
+/** All twenty-two capability ids: the engine's five, then the application's seventeen. */
 export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
   ...ENGINE_CAPABILITY_IDS,
   ...APPLICATION_CAPABILITY_IDS,

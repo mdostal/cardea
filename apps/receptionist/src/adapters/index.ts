@@ -45,6 +45,8 @@ import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
+import { lookupHomepage } from './lookup/homepage.js';
+import { lookupNone } from './lookup/none.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
@@ -181,6 +183,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   crmNone,
   crmGigRadar,
+  lookupHomepage,
+  lookupNone,
   ovhDescriptor,
   hetznerDescriptor,
   ionosDescriptor,

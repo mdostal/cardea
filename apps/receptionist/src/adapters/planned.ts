@@ -24,10 +24,20 @@ export interface PlannedAdapter {
 }
 
 export const HOST_CAPABILITY = 'host';
+export const LOOKUP_CAPABILITY = 'lookup';
 
 export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
   // Phone carriers, from docs/research/carriers.md: all built (Plivo, Twilio, SignalWire, Telnyx,
   // Bandwidth, Sinch and the SIP trunk), so none is planned.
+  // Look-ups for the call screen (s24-research, proposed D125 (5)): a search service gets the words looked up, so it
+  // is approval-required to choose (D41) and the meeting announcement gains "and may look up names mentioned".
+  {
+    id: 'lookup.search',
+    capability: LOOKUP_CAPABILITY,
+    label: 'Search service',
+    about: 'Looks up names heard in a meeting with a search service, which then sees those words.',
+    ticket: 'PANT-3341',
+  },
   // Servers to rent, for the "rent a server for me" choice of "Where it runs". Each is approval-required
   // when it is built (D41); OVH US is first.
   {
