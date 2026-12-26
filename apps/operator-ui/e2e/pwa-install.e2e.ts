@@ -1,5 +1,10 @@
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { expect, it } from 'vitest';
+import { DEFAULT_UI_DIST } from '../../receptionist/src/control/ui/static.js';
+import { initialised, uiServer } from '../../receptionist/test/control/ui/support.js';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
 import { livePhone } from '../../receptionist/test/support/live-phone.js';
 
@@ -45,5 +50,52 @@ it('S12.01 and S12.02: Chromium accepts the app and opens only the shell offline
     }
   } finally {
     await phone.close();
+  }
+});
+
+it('PANT-3554: updates untouched and legacy windows but waits for consent in a used window', async () => {
+  const dist = mkdtempSync(join(tmpdir(), 'update-'));
+  cpSync(DEFAULT_UI_DIST, dist, { recursive: true });
+  const sw = join(dist, 'sw.js');
+  const current = readFileSync(sw);
+  writeFileSync(sw, '// previous worker');
+  const server = uiServer(await initialised(), { dist });
+  const origin = await server.listen({ host: '127.0.0.1', port: 0 });
+  const browser = await chromium.launch({
+    args: ['--disable-gpu'],
+    executablePath: process.env.CARDEA_UI_E2E_CHROMIUM || undefined,
+  });
+  try {
+    const context = await browser.newContext();
+    const active = await context.newPage();
+    await active.goto(`${origin}/ui/`);
+    await active.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await active.reload();
+    const input = active.getByLabel('Pairing code');
+    await input.fill('123');
+    const idle = await context.newPage();
+    await idle.goto(`${origin}/ui/`);
+    const legacy = await context.newPage();
+    const url = `${origin}/ui/settings/setup?from=old`;
+    await legacy.route(url, (route) => route.fulfill({ contentType: 'text/html', body: 'Old page' }), { times: 1 });
+    await legacy.goto(url);
+    expect(await legacy.textContent('body')).toBe('Old page');
+
+    writeFileSync(sw, current);
+    const refreshed = idle.waitForEvent('load', { timeout: 15000 });
+    await active.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update();
+    });
+    await refreshed;
+    await legacy.getByLabel('Pairing code').waitFor({ timeout: 15000 });
+    expect(legacy.url()).toBe(url);
+    expect(await input.inputValue()).toBe('123');
+    await Promise.all([active.waitForEvent('load'), active.getByRole('button', { name: 'Load new version' }).click()]);
+    expect(await input.inputValue()).toBe('');
+  } finally {
+    await browser.close();
+    await server.close();
   }
 });

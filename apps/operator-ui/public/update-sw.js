@@ -21,7 +21,9 @@ async function takeOver() {
   await self.clients.claim();
   await Promise.allSettled(
     previous.map(async (client) => {
-      if (!(await handlesUpdates(client))) await client.navigate(client.url);
+      // Navigation needs the activated worker to serve index.html. Waiting for that
+      // navigation inside activate would deadlock the worker.
+      if (!(await handlesUpdates(client))) void client.navigate(client.url).catch(() => {});
     }),
   );
 }
