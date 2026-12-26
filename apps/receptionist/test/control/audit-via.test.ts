@@ -1715,6 +1715,11 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       warning: null,
     },
   },
+  'numbers.assign': {
+    input: { number: '+14155550100', target: 'studio', assistant: 'studio' },
+    output: { message: 'Saved' },
+  },
+  'numbers.release': { input: { number: '+14155550100' }, output: { message: 'Saved' } },
   'numbers.assistant': {
     input: { slug: 'studio', assistant: 'front' },
     output: { receptionist: 'studio', assistant: 'front' },

@@ -510,11 +510,26 @@ async function pickFromMix(
 export async function assistantForCall(
   home: HomePath,
   role: string,
-  requested?: string,
+  requested?: string | { defaultAssistant: string; allowed: string[] },
   mix?: MixPick,
 ): Promise<CallAssistant | undefined> {
   const found = await readRole(home, role);
   if (found === undefined) return undefined;
+  // A line can narrow a mixed role but cannot confer permission to speak for it.
+  if (typeof requested === 'object') {
+    const role = found.pairing;
+    const allowed = requested.allowed.filter((a) => allowedAssistants(role).includes(a));
+    const fallback = allowed.includes(requested.defaultAssistant) ? requested.defaultAssistant : allowed[0];
+    if (!fallback) throw new Error('No assistant on this line is still allowed.');
+    const weights = Object.fromEntries(Object.entries(role.mix?.weights ?? {}).filter(([a]) => allowed.includes(a)));
+    found.pairing = {
+      ...role,
+      defaultAssistant: fallback,
+      allowed,
+      ...(role.mix ? { mix: { ...role.mix, weights } } : {}),
+    };
+    requested = undefined;
+  }
   // Without a call to pick for (the carrier's first line, the speech voice, a meeting), a mixed role gives its
   // default: the same every time, never a second draw that could differ from the call's own pick.
   const { mix: _mix, ...unmixed } = found.pairing;

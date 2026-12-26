@@ -73,7 +73,7 @@ export const assignLine: Operation<typeof assign, typeof output> = {
   input: assign,
   output,
   surfaces,
-  scopes: ['admin'],
+  scopes: ['write'],
   mutates: true,
   slugArg: 'target',
   confirm: {
@@ -94,7 +94,7 @@ export const releaseLine: Operation<typeof release, typeof output> = {
   input: release,
   output,
   surfaces,
-  scopes: ['admin'],
+  scopes: ['write'],
   mutates: true,
   confirm: { required: () => true, describe: ({ number }) => `Stop answering ${number}? ${notice}`, scriptable: true },
   async handler(ctx, input) {

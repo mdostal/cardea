@@ -52,6 +52,8 @@ function frameReader(onText: (text: string) => void, onClose: (code: number) => 
 export function loopbackTransport(localUrl: string): CarrierTransport & { close(): void } {
   const sockets = new Set<Socket>();
   return {
+    // The wizard fixture rents the first 415 number from the loopback carrier.
+    calledNumber: '+14155550100',
     post({ path, query, headers, body }) {
       return new Promise((resolve, reject) => {
         const req = httpRequest(

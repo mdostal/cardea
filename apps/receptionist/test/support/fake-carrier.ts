@@ -72,6 +72,7 @@ export interface CarrierAnswer {
 
 /** How the fake carrier reaches Cardea. */
 export interface CarrierTransport {
+  calledNumber?: string;
   post(req: {
     pathSuffix: string;
     path: string;
@@ -217,7 +218,7 @@ export class FakeCarrier {
       CallSid: callSid,
       AccountSid: 'account-fixture-0001',
       From: opts.from ?? FAKE_CALLER,
-      To: opts.to ?? FAKE_NUMBER,
+      To: opts.to ?? this.transport.calledNumber ?? FAKE_NUMBER,
       CallStatus: 'ringing',
       Direction: 'inbound',
       ApiVersion: '2010-04-01',

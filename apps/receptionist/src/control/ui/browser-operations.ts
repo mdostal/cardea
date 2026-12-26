@@ -250,6 +250,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The Roles screen (PANT-3388): each role's assistants, one or a weighted mix, and how each does. A browser
   // only asks for a pairing change, always as a pending approval, and only for its own roles. `assistants.list` is above.
   'roles.show': 'run',
+  'numbers.list': 'run',
+  'numbers.assign': 'run',
+  'numbers.release': 'run',
   'roles.assign': 'request',
   'assistants.compare': 'run',
 };

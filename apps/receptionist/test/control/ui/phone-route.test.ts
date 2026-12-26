@@ -3,12 +3,15 @@
 // not the operator token, a page of another origin, or a session for another receptionist. The fake Twilio wire
 // stands in for the phone company; the service, its settings and its tunnel hook are the real ones.
 import { afterEach, expect, it } from 'vitest';
+import { writePairing } from '../../../src/assistants/store.js';
 import { cliServices } from '../../../src/cli/services.js';
 import { PHONE_ROUTE } from '../../../src/control/ui/phone-route.js';
 import type { LiveCallsAccess } from '../../../src/events/live-calls.js';
 import type { PhoneLineServices } from '../../../src/operations/types.js';
+import { changeLine, importLines, lines } from '../../../src/phone/lines.js';
 import { selfRestart } from '../../../src/where/self-restart.js';
-import { TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
+import { FakeCarrier, TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
+import { loopbackTransport } from '../../support/fake-carrier-net.js';
 import { type FakeInstall, fakeInstall } from '../../support/fake-providers.js';
 import { fictionalNumbers, SENTINEL_SID, SENTINEL_TOKEN } from '../../support/fake-twilio-http.js';
 import { initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from './support.js';
@@ -209,4 +212,59 @@ it('restarts only when this process is the service', async () => {
   expect(ran.some((line) => line.includes(' restart '))).toBe(false);
   expect(await selfRestart(shell, 4711).restart()).toBe(true);
   expect(ran.at(-1)).toBe('systemctl --user --no-block restart cardea.service');
+});
+
+it('keeps two lines on one account, moves just one and refuses an inside role', async () => {
+  const { fake, must } = await made();
+  const post = await running(fake, must);
+  await post({ company: 'twilio', keys: KEYS });
+  await post({ look: {} });
+  expect((await post({ buy: NUMBER })).status).toBe(200);
+  const second = fictionalNumbers()[2] as string;
+  await post({ look: {} });
+  const result = await post({ buy: second, additional: true });
+  expect(result.status, result.text).toBe(200);
+  expect((await post({ buy: second, additional: true })).status).toBe(400);
+  expect(fake.twilio.calls('incoming.create')).toHaveLength(2);
+  expect((await lines(fake.home)).map((l) => l.target)).toEqual(['studio', 'studio']);
+  const next = { target: 'annex', assistant: 'annex', allowed: [], label: 'Sales' };
+  const can = () => true;
+  await writePairing(fake.home, { role: 'annex', audience: 'inside', defaultAssistant: 'annex', allowed: [] });
+  await expect(changeLine(fake.home, second, can, next)).rejects.toThrow(/inside/);
+  await writePairing(fake.home, { role: 'annex', audience: 'outside', defaultAssistant: 'annex', allowed: [] });
+  await expect(changeLine(fake.home, second, (s) => s === 'annex', next)).rejects.toThrow(/unavailable/);
+  await expect(changeLine(fake.home, second, can, { ...next, assistant: 'studio' })).rejects.toThrow(/allowed/);
+  await must('numbers', 'assign', second, 'annex', 'annex', '--label', 'Sales', '--yes');
+  await fake.started.splice(0).at(-1)?.close();
+  await running(fake, must);
+  const registered = await lines(fake.home);
+  expect(registered.map((l) => l.target)).toEqual(['studio', 'annex']);
+  expect(new Set(registered.map((l) => l.route)).size).toBe(2);
+  expect(await must('numbers', 'list')).toContain('Sales');
+  const routeId = registered[1]?.route as string;
+  expect(fake.twilio.voiceUrl(second)).toContain(routeId);
+  const transport = loopbackTransport(fake.started.at(-1)?.publicUrl ?? '');
+  try {
+    const carrier = new FakeCarrier({ transport, routeId, token: SENTINEL_TOKEN });
+    expect((await carrier.call({ to: NUMBER })).answer.status).toBe(403);
+    expect((await carrier.call({ to: second, send: { signature: null } })).answer.status).toBe(403);
+    expect((await carrier.call({ to: second })).answer.status).toBe(200);
+  } finally {
+    await transport.close();
+  }
+  await changeLine(fake.home, NUMBER, can);
+  await importLines(fake.home);
+  expect((await lines(fake.home)).map((l) => l.number)).toEqual([second]);
+}, 120000);
+
+it('imports a wizard number exactly once and preserves its original webhook', async () => {
+  const fake = fakeInstall();
+  install = fake;
+  expect((await fake.run(['init', '--answers', fake.answersFile()])).exitCode).toBe(0);
+  const before = String(fake.twilio.calls('incoming.update').at(-1)?.data.VoiceUrl);
+  await importLines(fake.home);
+  await importLines(fake.home);
+  const entries = await lines(fake.home);
+  expect(entries).toHaveLength(1);
+  expect(before).toContain(entries[0]?.route);
 });

@@ -251,7 +251,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         if (deps.line) {
           const line = await byRoute(home, deps.line.route);
           if (line?.target !== slug) throw new Error('Line reassigned');
-          if (line.assistant) return line.assistant;
+          if (line.assistant)
+            return { defaultAssistant: line.assistant, allowed: JSON.parse(line.allowed) as string[] };
         }
         return readLineAssistant(home, slug);
       },
