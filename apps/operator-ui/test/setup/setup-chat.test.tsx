@@ -258,7 +258,10 @@ describe('the setup chat', () => {
     expect(within(card).getByRole('button', { name: 'Talk by typing' }).className).toContain('btn-quiet');
     // Nothing stored about the company yet: said plainly before the first call.
     expect(await within(card).findByText(knowsNothingLine('Nova'))).toBeTruthy();
-    expect(seen.find((call) => call.name === 'talk.voice')?.body).toEqual({ slug: 'studio' });
+    // The chat's own Speak button (PANT-3517) reads its receptionist's voice too; the card reads the new one.
+    expect(seen.filter((call) => call.name === 'talk.voice').map((call) => call.body)).toContainEqual({
+      slug: 'studio',
+    });
     expect(seen.find((call) => call.name === 'knowledge.list')?.body).toEqual({ slug: 'studio' });
     expect(seen.some((call) => call.name === 'try.start')).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS));
