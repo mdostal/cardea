@@ -25,6 +25,13 @@ const UNTRUSTED: Untrusted = {
 };
 
 const EVENTS: CallEvent[] = [
+  {
+    seq: 0,
+    type: 'runtime.signal',
+    sessionId: 'c-0007',
+    at: ROW.started_at,
+    data: { signal: 'reply_delay', turn: 1, ms: 9800 },
+  },
   { seq: 1, type: 'session.started', sessionId: 'c-0007', at: ROW.started_at, data: { channelId: 'phone' } },
   {
     seq: 2,
@@ -117,6 +124,7 @@ describe('UI.63 call detail', () => {
       expect.arrayContaining(['3', '1', 'on']),
     );
 
+    expect(await screen.findByText('Turn 1 · 9800 ms')).toBeTruthy();
     // The forward attempt and its result from `calls.events`, naming the target by id.
     const events = await screen.findByRole('region', { name: 'Events' });
     expect(within(events).getAllByRole('listitem').length).toBe(2);

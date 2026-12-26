@@ -1131,6 +1131,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
+          bus,
           person: {
             ops: operations,
             services,

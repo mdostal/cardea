@@ -2,10 +2,12 @@
 // receptionist starts one, from a page of this listener, with its token in the first message: not the
 // operator token, another origin, or a session for another receptionist. Audio goes both ways, End ends
 // it, one browser session has one at a time, and the token is in no log line or answer.
+
 import type { FastifyInstance } from 'fastify';
 import { expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { TalkLeg } from '../../../src/adapters/voice-runtime/livekit/phone.js';
+import { replyDelay } from '../../../src/control/ui/reply-delay.js';
 import { VOICE_ROUTE } from '../../../src/control/ui/voice-route.js';
 import { captureLogger } from '../../http/support.js';
 import { exchange, initialised, ORIGIN, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
@@ -153,4 +155,32 @@ it('without local voice running the page is told it is unavailable', async () =>
   socket.ws.send(JSON.stringify({ t: 'start', token, receptionist: 'studio' }));
   await socket.said('unavailable');
   await socket.closing;
+});
+
+it('times only the first sound after each caller turn, including the pause before transcription', () => {
+  const delays: number[][] = [];
+  let now = 0;
+  const timer = replyDelay(
+    (turn, ms) => delays.push([turn, ms]),
+    () => now,
+  );
+  const loud = new Int16Array(320).fill(1000);
+  const silent = new Int16Array(320);
+  timer.output(loud);
+  timer.input(loud);
+  now = 500;
+  timer.input(silent);
+  timer.heard(1);
+  timer.output(silent);
+  now = 9800;
+  timer.output(loud);
+  timer.output(loud);
+  timer.input(loud);
+  timer.heard(2);
+  now = 10000;
+  timer.output(loud);
+  expect(delays).toEqual([
+    [1, 9800],
+    [2, 200],
+  ]);
 });

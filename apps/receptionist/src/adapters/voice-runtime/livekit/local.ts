@@ -161,6 +161,17 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
         if (session === undefined) return;
         if (conversation.openingLine) session.greet(conversation.openingLine);
         const end = await session.done;
+        // The worker closes its link after playing the final line. Keep the browser
+        // and event journal open through playout, bounded even if the worker stalls.
+        if (leg && end.by === 'engine' && link.isOpen()) {
+          await new Promise<void>((resolve) => {
+            const timeout = setTimeout(resolve, 16000);
+            link.onClose(() => {
+              clearTimeout(timeout);
+              resolve();
+            });
+          });
+        }
         const outcome = await conversation.finish(end.how);
         opts.onOutcome?.(outcome);
       })()

@@ -2,6 +2,7 @@ import type { Secret } from '@cardea/conversation';
 import WebSocket from 'ws';
 import { z } from 'zod';
 import type { StreamingStt } from '../../contracts/meeting.js';
+import { unfinishedClause } from '../unfinished-clause.js';
 
 export const googleStt = {
   id: 'stt.google' as const,
@@ -14,8 +15,8 @@ const endpoint =
 const PAUSE_MS = 400;
 /** Somebody answering an open question stops to think between sentences: a setup interview waits this long. */
 export const THINKING_PAUSE_MS = 1100;
-/** Somebody reading out a number pauses between its parts: words that end in a digit wait this long for more. */
-const NUMBER_PAUSE_MS = 1200;
+/** Extra silence allowed between parts of a number or an unfinished clause. */
+const CONTINUATION_MS = 1200;
 /**
  * Quiet this long after a voice, by the frames' own count, and the words heard so far are told as `quiet`
  * (PANT-3435): the model can start on them while Google waits out its pause.
@@ -48,7 +49,7 @@ export function googleListening(key: Secret, url = endpoint, pauseMs = PAUSE_MS)
     let ready = false;
     let closed = false;
     let words = '';
-    let number: ReturnType<typeof setTimeout> | undefined;
+    let continuation: ReturnType<typeof setTimeout> | undefined;
     // Whether a voice was heard since the last turn, how many samples have been quiet since, and the words last told.
     let spoke = false;
     let quietSamples = 0;
@@ -60,7 +61,7 @@ export function googleListening(key: Secret, url = endpoint, pauseMs = PAUSE_MS)
       if (closed) return;
       closed = true;
       clearTimeout(opening);
-      clearTimeout(number);
+      clearTimeout(continuation);
       waiting.length = 0;
       socket.terminate();
     }
@@ -70,7 +71,7 @@ export function googleListening(key: Secret, url = endpoint, pauseMs = PAUSE_MS)
       failed();
     }
     function finish() {
-      clearTimeout(number);
+      clearTimeout(continuation);
       const text = words.trim();
       words = '';
       spoke = false;
@@ -117,17 +118,17 @@ export function googleListening(key: Secret, url = endpoint, pauseMs = PAUSE_MS)
       // Words still being guessed at are never kept; they only say that somebody is talking.
       if (piece.trim() || message.serverContent?.interimInputTranscription?.text?.trim()) heard?.();
       const activity = message.voiceActivity?.type;
-      if (activity === 'ACTIVITY_START') clearTimeout(number);
+      if (activity === 'ACTIVITY_START') clearTimeout(continuation);
       // Words that come in after the voice went quiet are its last ones: the model starts on them instead.
       if (activity !== 'ACTIVITY_END') {
         if (piece.trim() && isQuiet()) tellQuiet();
         return;
       }
-      clearTimeout(number);
-      if (/\d\W*$/.test(words)) {
-        // A number may go on: the model starts on what is there while the pause is waited out.
+      clearTimeout(continuation);
+      if (/\d\W*$/.test(words) || unfinishedClause(words)) {
+        // A number or an unfinished clause may go on: the model starts on what is there while the pause is waited out.
         tellQuiet();
-        number = setTimeout(finish, NUMBER_PAUSE_MS);
+        continuation = setTimeout(finish, CONTINUATION_MS);
       } else finish();
     });
     return {

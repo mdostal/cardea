@@ -10,12 +10,15 @@
 // `ui` session with the write scope for that receptionist starts one. An API token, the operator
 // token and MCP cannot. One conversation per socket and one per browser session; nothing the
 // browser sent is logged or repeated.
+
 import websocket from '@fastify/websocket';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { TalkLeg } from '../../adapters/voice-runtime/livekit/phone.js';
+import { type ConversationEventBus, emitSafely } from '../../events/index.js';
 import { INTAKE_NAME } from '../../intake/store.js';
 import { isSameOrigin, type OriginPolicy } from '../guards.js';
+import { replyDelay } from './reply-delay.js';
 
 export const VOICE_ROUTE = '/api/v1/ui/voice';
 
@@ -33,7 +36,11 @@ const SEND_BUFFER_BYTES = 32_000;
 
 /** What the browser is told, as `{ t }` text messages; binary messages are audio both ways. */
 export type VoiceNotice =
-  { t: 'session'; id: string } | { t: 'ended' } | { t: 'refused' } | { t: 'busy' } | { t: 'unavailable' };
+  | { t: 'session'; id: string }
+  | { t: 'ended'; reason?: 'timeout' }
+  | { t: 'refused' }
+  | { t: 'busy' }
+  | { t: 'unavailable' };
 
 export interface VoiceSession {
   id: string;
@@ -42,6 +49,7 @@ export interface VoiceSession {
 }
 
 export interface VoiceRouteDeps {
+  bus?: ConversationEventBus;
   policy: OriginPolicy;
   /** The browser session a token belongs to; undefined for anything else. */
   readSession(presented: string): Promise<VoiceSession | undefined>;
@@ -107,6 +115,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
     const controller = new AbortController();
     const { signal } = controller;
     const timers: ReturnType<typeof setTimeout>[] = [];
+    let timing: ReturnType<typeof replyDelay> | undefined;
     let leg: TalkLeg | undefined;
     let sessionId: string | undefined;
     const notify = (notice: VoiceNotice) => {
@@ -157,6 +166,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
         if (bytes + data.byteLength > QUEUE_BYTES) return;
         const pcm = new Int16Array(data.byteLength / 2);
         Buffer.from(pcm.buffer).set(data);
+        timing?.input(pcm);
         queued.push(pcm);
         bytes += data.byteLength;
         void pump();
@@ -189,13 +199,25 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       leg = deps.leg(hello.receptionist, hello.interview);
       if (!leg) return stop({ t: 'unavailable' });
       for (const timer of timers.splice(0)) clearTimeout(timer);
-      timers.push(setTimeout(() => stop({ t: 'ended' }), maxMs));
+      timers.push(setTimeout(() => stop({ t: 'ended', reason: 'timeout' }), maxMs));
       const pickup = setTimeout(() => stop({ t: 'unavailable' }), pickupMs);
       timers.push(pickup);
       // A conversation that never started was not ended: the page is told voice is not available.
       let joined = false;
       void leg.ended.then(() => stop({ t: joined ? 'ended' : 'unavailable' }));
       void leg.session.then((id) => {
+        if (signal.aborted) return;
+        const bus = deps.bus;
+        const ref = bus?.session(id);
+        if (bus && ref && ref.scopeId === hello.receptionist) {
+          timing = replyDelay((turn, ms) =>
+            emitSafely(bus, { ...ref, type: 'runtime.signal', data: { signal: 'reply_delay', turn, ms } }),
+          );
+          const unsubscribe = bus.subscribe({ scopeId: ref.scopeId, sessionId: id }, (event) => {
+            if (event.type === 'turn.heard') timing?.heard(event.data.turn);
+          });
+          signal.addEventListener('abort', unsubscribe, { once: true });
+        }
         joined = true;
         clearTimeout(pickup);
         notify({ t: 'session', id });
@@ -206,6 +228,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
           // A slow link drops the assistant's audio rather than letting it fall behind.
           if (socket.bufferedAmount > SEND_BUFFER_BYTES) return;
           socket.send(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength), { binary: true });
+          timing?.output(pcm);
         },
         signal,
         () => stop({ t: 'ended' }),

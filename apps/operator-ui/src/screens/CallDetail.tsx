@@ -114,17 +114,29 @@ function useCall(slug: string | null, id: string): { loaded: Loaded; retry(): vo
 }
 
 /** The forward, takeover and recording lines from `calls.events`; null when the operation is not there. */
-function useEventLines(slug: string | null, id: string, enabled: boolean): EventLine[] | null {
+function useEventLines(slug: string | null, id: string, enabled: boolean) {
   const { client } = useServices();
+  const [delays, setDelays] = useState<{ turn: number; ms: number }[]>([]);
   const [lines, setLines] = useState<EventLine[] | null>(null);
   useEffect(() => {
     setLines(null);
+    setDelays([]);
     if (!slug || !enabled) return;
     let live = true;
     client.call('calls.events', { slug, call_id: id, limit: MAX_PAGE }).then(
       (result) => {
         if (!live || result.kind !== 'done') return;
         const events: StreamEvent[] = result.data.events.map((event) => ({ ...event, untrusted: {} }));
+        setDelays(
+          events.flatMap(({ type, data }) =>
+            type === 'runtime.signal' &&
+            data.signal === 'reply_delay' &&
+            typeof data.turn === 'number' &&
+            typeof data.ms === 'number'
+              ? [{ turn: data.turn, ms: data.ms }]
+              : [],
+          ),
+        );
         const found = reduceEvents(events).sessions.flatMap((view) => view.lines);
         setLines(found.filter((line): line is EventLine => line.kind === 'event' && LISTED.has(line.event)));
       },
@@ -136,7 +148,7 @@ function useEventLines(slug: string | null, id: string, enabled: boolean): Event
       live = false;
     };
   }, [client, slug, id, enabled]);
-  return lines;
+  return { lines, delays };
 }
 
 /** The caller's name and number from the message the call left, both outside text. */
@@ -204,7 +216,7 @@ export function CallDetail({ id }: { id: string }) {
   const { loaded, retry } = useCall(slug, id);
   const call = loaded.kind === 'call' ? loaded.call : null;
   const withheld = loaded.kind === 'call' && loaded.withheld;
-  const lines = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
+  const { lines, delays } = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
   const caller = useCaller(slug, withheld ? null : (call?.message_id ?? null));
   const turns = useMemo(
     () => (loaded.kind === 'call' && isRecord(loaded.call) ? turnEvents(loaded.call, loaded.untrusted) : []),
@@ -327,6 +339,19 @@ export function CallDetail({ id }: { id: string }) {
             </p>
           ) : null}
         </>
+      )}
+      {delays.length > 0 && (
+        <section aria-label="Reply times">
+          <h2>Reply times</h2>
+          <p>From your last word to the first sound sent to your browser.</p>
+          <ul>
+            {delays.map(({ turn, ms }) => (
+              <li key={turn}>
+                Turn {turn} · {ms} ms
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {lines && lines.length > 0 ? (
         <section aria-label="Events" className="call-events">
