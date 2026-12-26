@@ -248,6 +248,11 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 const parsed = await bound.invoke(ctx, op.name, confirmCheck.input, {
                   confirmed: confirmCheck.confirmed,
                 });
+                // The call card needs only the count. Keep entry metadata and marked text off the wire.
+                if (caller.kind === 'ui' && op.name === 'knowledge.list') {
+                  const { entries } = parsed as { entries: unknown[] };
+                  return { data: { count: entries.length }, untrusted: {} };
+                }
                 // Content negotiation happens after the usual scope, slug and session checks.
                 if (IMAGE_OPERATIONS.has(op.name) && request.headers.accept === 'image/*') {
                   const { preview } = parsed as { preview: string | null };

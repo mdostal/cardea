@@ -26,6 +26,10 @@ import { pairingCode } from '../../receptionist/test/support/browser-session.js'
 import { SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
 import { TALK_BY_VOICE, VOICE_LISTENING } from '../src/screens/Talk';
+
+/** The large call button: "Call <name>" once the assistant's name is known (PANT-3518), else "Talk by voice". */
+const CALL = new RegExp(`^(Call .+|${TALK_BY_VOICE})$`);
+
 import { vrmBustBytes } from './vrm-bust';
 
 /** The receptionist's voice: a long answer while asked, stopped when the operator talks over it. */
@@ -180,7 +184,7 @@ it('the character talks with the audio and stops within 150 ms of an interruptio
   const page = await signIn();
   page.setDefaultTimeout(30_000);
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
-  await page.getByRole('button', { name: TALK_BY_VOICE }).click();
+  await page.getByRole('button', { name: CALL }).click();
   await page.getByText(VOICE_LISTENING).waitFor();
 
   // The model is drawn live, from the listener's model route, with no fallback line.

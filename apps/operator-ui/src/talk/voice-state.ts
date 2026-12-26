@@ -28,7 +28,8 @@ export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
 export type VoiceState =
   | { kind: 'unknown' }
   | { kind: 'ready'; heardBy?: keyof typeof VOICE_HEARD_BY }
-  | { kind: 'missing'; missing?: VoiceMissing };
+  | { kind: 'missing'; missing?: VoiceMissing }
+  | { kind: 'unchecked' };
 
 export function useVoiceState(slug: string | null): [VoiceState, () => void] {
   const { client } = useServices();
@@ -50,7 +51,8 @@ export function useVoiceState(slug: string | null): [VoiceState, () => void] {
         );
       },
       () => {
-        // Not reachable or not allowed: say nothing about voice.
+        // Not reachable or not allowed: the button says so, it is never just gone.
+        if (asked === latest.current) setState({ kind: 'unchecked' });
       },
     );
   }, [client, slug]);

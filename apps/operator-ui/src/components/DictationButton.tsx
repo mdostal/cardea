@@ -73,7 +73,7 @@ export function DictationButton({ slug, onWords, disabled = false }: DictationBu
   }, [slug]);
 
   if (!slug) return <span className="small muted dictation-note">{DICTATION_NO_RECEPTIONIST}</span>;
-  if (voice.kind === 'unknown') return null;
+  if (voice.kind === 'unknown' || voice.kind === 'unchecked') return null;
   if (voice.kind === 'missing') {
     return voice.missing ? (
       <span className="small muted dictation-note" data-missing={voice.missing}>

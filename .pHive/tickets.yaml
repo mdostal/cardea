@@ -422,3 +422,6 @@ tickets:
   PANT-3539:
     kind: plan
     why: "Planned the library of calls and meetings (notes, one-pagers, recordings) with files destinations per kind of file, a copy ledger, and deleting that reaches every copy, in cardea-s25-library, and proposed D130."
+  PANT-3525:
+    kind: test
+    why: "apps/operator-ui/e2e/spoken-setup.e2e.ts proves the PANT-3518 journey from spoken setup through approval to a call without typing."
