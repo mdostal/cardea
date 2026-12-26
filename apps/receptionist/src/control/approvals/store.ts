@@ -17,7 +17,7 @@ import {
   type AuditSurface,
   writeSystemAudit,
 } from '../../log/audit.js';
-import { redact } from '../../log/redact.js';
+import { redactSecrets } from '../../log/redact.js';
 import type { OperationVia } from '../../operations/types.js';
 import { approvalWaitMinutes } from '../../settings/approval-wait.js';
 import { migrate } from '../../store/migrate.js';
@@ -90,7 +90,7 @@ export function canonicalJson(value: unknown): string {
 }
 
 export function hashInput(input: unknown): { inputJson: string; inputHash: string } {
-  const safe = redact(input);
+  const safe = redactSecrets(input);
   const inputJson = canonicalJson(safe);
   const inputHash = createHash('sha256').update(inputJson, 'utf8').digest('hex');
   return { inputJson, inputHash };
