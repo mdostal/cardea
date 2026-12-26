@@ -71,7 +71,7 @@ export function ConnectPlace() {
             <p>Another job, copied from this one: the same company and the same assistant, ready to change.</p>
             <label>
               Which job
-              <select value={kind} onChange={(event) => setKind(event.target.value as SetupRoleKind)}>
+              <select className="field" value={kind} onChange={(event) => setKind(event.target.value as SetupRoleKind)}>
                 {OTHER_KINDS.map((one) => (
                   <option key={one} value={one}>
                     {ROLE_WORDS[one]}

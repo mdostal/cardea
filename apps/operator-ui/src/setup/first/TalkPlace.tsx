@@ -216,7 +216,12 @@ export function TalkPlace() {
             <form onSubmit={notLikeThat} className="first-instead">
               <label>
                 {NOT_LIKE_THAT}: what should {name} do instead?
-                <textarea rows={2} value={instead} onChange={(event) => setInstead(event.target.value)} />
+                <textarea
+                  className="field"
+                  rows={2}
+                  value={instead}
+                  onChange={(event) => setInstead(event.target.value)}
+                />
               </label>
               <Button type="submit" variant="secondary" disabled={instead.trim() === ''}>
                 Change it

@@ -210,17 +210,23 @@ export function CompanyPlace() {
           <>
             <label>
               Company name
-              <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="organization" />
+              <input
+                className="field"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="organization"
+              />
             </label>
             <label>
               What you do, your hours and your prices, in a few words
-              <textarea rows={4} value={about} onChange={(event) => setAbout(event.target.value)} />
+              <textarea className="field" rows={4} value={about} onChange={(event) => setAbout(event.target.value)} />
             </label>
           </>
         ) : (
           <label>
             Your web address
             <input
+              className="field"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               inputMode="url"
@@ -288,7 +294,11 @@ export function CompanyPlace() {
         <>
           <label className="first-name">
             Company name as callers hear it
-            <input value={state.company} onChange={(event) => change({ company: event.target.value })} />
+            <input
+              className="field"
+              value={state.company}
+              onChange={(event) => change({ company: event.target.value })}
+            />
           </label>
           <h3>What I found</h3>
           <p className="small muted">

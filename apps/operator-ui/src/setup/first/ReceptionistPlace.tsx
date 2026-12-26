@@ -68,6 +68,7 @@ export function ReceptionistPlace() {
         <label>
           Name
           <input
+            className="field"
             key={`n-${name}`}
             defaultValue={name}
             maxLength={60}
@@ -78,6 +79,7 @@ export function ReceptionistPlace() {
         <label>
           How it sounds
           <input
+            className="field"
             key={`m-${manner}`}
             defaultValue={manner}
             maxLength={120}
@@ -120,15 +122,30 @@ export function ReceptionistPlace() {
       <div className="first-rules">
         <label>
           What counts as an emergency, and what should it do then?
-          <textarea rows={2} value={state.urgent} onChange={(event) => change({ urgent: event.target.value })} />
+          <textarea
+            className="field"
+            rows={2}
+            value={state.urgent}
+            onChange={(event) => change({ urgent: event.target.value })}
+          />
         </label>
         <label>
           What is private, and how should it handle a caller who asks?
-          <textarea rows={2} value={state.privately} onChange={(event) => change({ privately: event.target.value })} />
+          <textarea
+            className="field"
+            rows={2}
+            value={state.privately}
+            onChange={(event) => change({ privately: event.target.value })}
+          />
         </label>
         <label>
           What must it never say?
-          <textarea rows={2} value={state.never} onChange={(event) => change({ never: event.target.value })} />
+          <textarea
+            className="field"
+            rows={2}
+            value={state.never}
+            onChange={(event) => change({ never: event.target.value })}
+          />
         </label>
         <p className="small muted">These guide how it handles a call. It never reads them out.</p>
       </div>
