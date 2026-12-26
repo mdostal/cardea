@@ -67,11 +67,11 @@ it.each(['final', 'close', 'refuse'])('Google listening with a real loopback soc
 });
 
 it.each([
- ['My number is 555',' 0100.'],
- ['I wondered IF,',' you paint kites.'],
- ['I have paper and',' string.'],
- ['I wanted to',' fly.'],
- ['I called because',' it broke.'],
+  ['My number is 555', ' 0100.'],
+  ['I wondered IF,', ' you paint kites.'],
+  ['I have paper and', ' string.'],
+  ['I wanted to', ' fly.'],
+  ['I called because', ' it broke.'],
 ])('Google listening keeps two parts together after %s', async (first, rest) => {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(server, 'listening');
@@ -162,7 +162,7 @@ it('Google listening tells the words so far once the voice goes quiet, before th
   }
 });
 
-it.each(['Call 555','I wondered if'])('Google listening releases %s after a bounded pause', async (fragment) => {
+it.each(['Call 555', 'I wondered if'])('Google listening releases %s after a bounded pause', async (fragment) => {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(server, 'listening');
   const address = server.address();

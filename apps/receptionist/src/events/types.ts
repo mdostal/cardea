@@ -265,7 +265,16 @@ export const EVENT_SCHEMAS = {
   },
   'runtime.signal': {
     data: z.strictObject({
-      signal: z.enum(['caller_speaking', 'agent_speaking', 'first_audio', 'barge_in', 'silence', 'ended']),
+      signal: z.enum([
+        'caller_speaking',
+        'agent_speaking',
+        'first_audio',
+        'barge_in',
+        'silence',
+        'ended',
+        'reply_delay',
+      ]),
+      turn: count().optional(),
       ms: z.number().nonnegative().optional(),
       endedBy: z.enum(['caller', 'engine', 'carrier', 'error']).optional(),
     }),

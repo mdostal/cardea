@@ -2,6 +2,7 @@ import type { Secret } from '@cardea/conversation';
 import WebSocket from 'ws';
 import { z } from 'zod';
 import type { StreamingStt } from '../../contracts/meeting.js';
+import { unfinishedClause } from '../unfinished-clause.js';
 
 export const googleStt = {
   id: 'stt.google' as const,
@@ -123,7 +124,7 @@ export function googleListening(key: Secret, vocabulary: string[], url = endpoin
         return;
       }
       clearTimeout(continuation);
-      if (/(?:\d|\b(?:if|and|to|because))\W*$/i.test(words)) {
+      if (/\d\W*$/.test(words) || unfinishedClause(words)) {
         // A number or an unfinished clause may go on: the model starts on what is there while the pause is waited out.
         tellQuiet();
         continuation = setTimeout(finish, CONTINUATION_MS);

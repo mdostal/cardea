@@ -58,6 +58,7 @@ export interface OperatorUiOptions {
   extraHosts?: (request: FastifyRequest) => readonly string[];
   audit(kind: UiAuditKind): Promise<void>;
   /** A receptionist's voice leg for the Talk page (PANT-3415), while its local voice runs. */
+  bus?: VoiceRouteDeps['bus'];
   voice?: VoiceRouteDeps['leg'];
   /** Test seams. */
   dist?: string;
@@ -88,6 +89,7 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {
+        ...(opts.bus ? { bus: opts.bus } : {}),
         policy,
         readSession: async (presented) => {
           const session = await readSession(presented);

@@ -197,9 +197,9 @@ export function createTalkGoogle(deps: TalkGoogleDeps): TalkGoogle {
         bound(sessionId);
         if (conversation.openingLine) session.speak(conversation.openingLine);
         const end = await session.done;
-        await conversation.finish({ by: end.by === 'caller' ? 'caller_hung_up' : 'engine' });
-        // The last line is heard to its end before the page is told the conversation is over.
+        // Keep the journal open for the closing line's first audio.
         await voice.finished;
+        await conversation.finish({ by: end.by === 'caller' ? 'caller_hung_up' : 'engine' });
       } else await conversation.finish({ by: 'caller_hung_up' });
     } finally {
       await runtime.dispose();
