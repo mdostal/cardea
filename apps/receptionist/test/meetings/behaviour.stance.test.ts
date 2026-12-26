@@ -60,6 +60,8 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     expect(rules).toContain('Do not ask the screening questions');
     expect(rules).not.toContain('Ask the screening questions listed in the operator settings one at a time');
     expect(JSON.stringify(request?.input.context)).toContain('No name is recorded');
+    // A guest hears nobody out: the model is not asked what the caller brings (PANT-3540).
+    expect(Object.keys((request?.schema as { shape?: object } | undefined)?.shape ?? {})).not.toContain('brings');
     expect(JSON.stringify(request?.input.context)).not.toContain('The caller is asking what you can do');
 
     // `meetings.stance` `screen` screens it as a call, with the rules of a call in a meeting.
@@ -76,6 +78,8 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
       `Rules version: ${RULES_VERSION}${HEAR_OUT_RULES_SUFFIX}${MEETING_RULES_SUFFIX}${FILLERS_RULES_SUFFIX}`,
     );
     expect(screened).toContain('Ask the screening questions listed in the operator settings one at a time');
+    const schema = h.modelRequests().at(-1)?.schema as { shape?: object } | undefined;
+    expect(Object.keys(schema?.shape ?? {})).toContain('brings');
   });
 
   it('does not ask again what it asked in its last two turns, and a fragment gets no reply of its own', async () => {
