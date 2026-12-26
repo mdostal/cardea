@@ -296,6 +296,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       case 'receptionist.list':
         return { data: { receptionists: [...receptionists] } };
       case 'approvals.list':
+      case 'approvals.ran_out':
         return { data: { approvals: [] } };
       case 'calls.list':
         if (receptionists.length === 0) return { data: { calls: [] } };
@@ -430,6 +431,8 @@ export function createDemoPerson(): PersonClient {
     look: refuse,
     approve: refuse,
     refuse,
+    approveAll: refuse,
+    askAgain: refuse,
     providers: refuse,
     giveModel: refuse,
     startFlayrLink: refuse,

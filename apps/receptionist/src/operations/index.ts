@@ -16,7 +16,7 @@ import { VALUE_OPERATIONS } from './ops/value.js';
 
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
-import { approvalsListOperation } from './ops/approvals.js';
+import { approvalsListOperation, approvalsRanOutOperation } from './ops/approvals.js';
 import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { BRIEF_OPERATIONS } from './ops/brief.js';
@@ -180,6 +180,7 @@ export const ALL_OPERATIONS = [
   setupChromeOperation,
   tokenRotateOperation,
   approvalsListOperation,
+  approvalsRanOutOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,

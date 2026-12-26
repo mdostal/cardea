@@ -41,6 +41,8 @@ const EXPECTED_EXCLUSIONS = [
   'token show',
   'secret entry',
   'approve',
+  // PANT-3542: asking again for a request that ran out is for a person at the terminal only (D41).
+  'ask-again',
   // PANT-3005: a terminal flag of `cardea talk`, which vouches for a typed caller; no operation takes it.
   'talk --vouched',
   'calls.live.say',

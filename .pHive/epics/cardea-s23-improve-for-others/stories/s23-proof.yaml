@@ -1,0 +1,65 @@
+id: s23-proof
+epic: cardea-s23-improve-for-others
+title: 'The scripted walk on a seeded test home: every planted case refused, one clean share exported'
+status: done
+ticket: PANT-3501
+proof:
+- apps/receptionist/test/share/share-proof.test.ts
+- apps/receptionist/test/share/share-docs.test.ts
+complexity: medium
+methodology: bdd
+depends_on: [s23-lesson-format, s23-private-index, s23-candidates, s23-restate, s23-setting-and-approval, s23-export]
+track: P
+description: |
+  WHAT. One scripted walk through the real operations, on a test home seeded with invented private data in every
+  place an install keeps it: a person switches improve for others on at a terminal, `share.prepare` runs the real
+  candidates, the real restate step and the real private index with a fake judge model that tries to carry each
+  planted case of docs/plan.md section 4.4 out, every planted case is refused by code, one clean share is prepared,
+  the person reads its exact bytes and approves it, sets the repository address and exports it. The exported file
+  holds nothing seeded, passes `scripts/lesson-check.mjs`, and Cardea calls no network on the way. Sections 1 (done
+  when) and 4.4 of docs/plan.md.
+  WHY. The operator asked for it on 25 December 2026: an install that switches on "improve for others" shares what
+  its scored calls taught, as a reviewed change, so the product improves for everybody. This is the proof that the
+  pieces built in the earlier stories hold together end to end and that nothing private gets out.
+
+  IN SCOPE.
+  - `apps/receptionist/test/share/share-proof.test.ts`: the walk, on the `studio` receptionist of the shared share
+    test home, with only the judge model faked (`services.shareLessons` runs the real `prepareLessons`). A run of
+    `share.prepare` restates at most 8 notes (IMPROVE_CAPS.notes), so the walk prepares three times: two runs carry
+    planted drafts only and prepare nothing, the third (after the person's review) carries the clean drafts and the
+    last planted ones and prepares the one share. One transcript holds a line of ordinary words, so the split over
+    two lessons in `share.edit` is refused by the run across lessons and not by a single stored word.
+  - The seeded home: an operator name, a company name and blurb, two contacts with names, numbers and emails, a
+    meeting titled with a client name, a booking, a memory entry, a knowledge entry, a never-say phrase, persona
+    text, a forward number, a character file and two transcripts; and, for the candidates, a kept style-notes
+    change, a kept question-order change, a `persona.offers` change, the scored calls they held for and a person's
+    review that disagrees with the judge.
+  - `share-support.ts`: `shareHome` takes the `shareLessons` service of a test.
+  - `docs/live-checks.yaml`: `share-proof-real-install`, not proven live.
+
+  OUT OF SCOPE. The issue form, `lessons/` and `scripts/lesson-check.mjs` in `scripts/verify` (s23-repo-intake,
+  waits for the public repository). A real judge model, a real install and a real GitHub filing (docs/live-checks.yaml).
+  D122 stays proposed; it is not recorded as an operator decision here.
+
+  ANSWERS TAKEN FROM THE PLAN (section 9 recommended answers, per the ticket). A person merges a lesson change; issue
+  form first; one browser click per share (this walk approves at the terminal; the browser click is proven in
+  s23-setting-and-approval); `question_pattern` stays in, so the clean share carries one. "The repository check" is
+  `scripts/lesson-check.mjs` run on the exported file (layers 1, 2 and 4, no install), as it exists today; wiring it
+  into `scripts/verify` is s23-repo-intake.
+acceptance_criteria:
+- 'S23.46: Given the seeded home, Then a person at a terminal switches improve for others on and `share.prepare studio` runs the real candidates, restate step and private index with a fake judge model: the `persona.offers` change never reaches the judge, and of the drafts the judge gives, each planted case of section 4.4 (the operator name, the company, both contacts by name, number and email, the meeting title, the booking, the memory entry, the knowledge entry, the never-say phrase, the forward number, both transcripts, a name inside a brace, a spelled-out number, a host with a space before the dot, a 4-word transcript run with changed case, a name with its accent dropped) is refused by code with its layer, field and rule. Test: `apps/receptionist/test/share/share-proof.test.ts`'
+- 'S23.47: Given the refusals of the walk, Then no planted text is in the result of `share.prepare`, the stored shares, `share_audit` or `system_audit`; a lesson whose kind says `style_note` but that carries the setting key `persona.offers` is refused by the record check; and a transcript line split over two lessons of the waiting share by `share.edit` is refused (`run_across`) and changes nothing. Test: `apps/receptionist/test/share/share-proof.test.ts`'
+- 'S23.48: Given the walk, Then exactly one share is prepared, from the clean drafts only (style notes, a question pattern and a scoring correction); `share.list` shows its exact bytes; the person approves it at a terminal after being shown the full file and the line of section 4.2; the person sets the repository address; `share.export` writes `lesson-<id>.yaml` whose sha256 is the approved hash and a link that decodes to the same bytes. Test: `apps/receptionist/test/share/share-proof.test.ts`'
+- 'S23.49: Given the exported file, Then it holds no word, 4-word run or number of the seeded data (compared against the seeded values themselves, folded for case and accents, not through the checker), it passes the share check against a freshly built private index, `scripts/lesson-check.mjs` passes it (exit 0), and no `fetch` was called during the whole walk. Test: `apps/receptionist/test/share/share-proof.test.ts`'
+- 'S23.50: Given `docs/live-checks.yaml`, Then it holds `share-proof-real-install` as not run: the same walk on a real install with a real judge model and a real filing. Test: `apps/receptionist/test/share/share-docs.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/test/share/share-proof.test.ts
+  - apps/receptionist/test/share/share-support.ts
+  - docs/live-checks.yaml
+risks:
+- 'The judge model is a fake; a real model restating real candidates is not proven live (share-restate-real-model, share-proof-real-install).'
+- 'share.prepare falls back to one lesson per file when a file is refused as a whole, so a transcript line split over two drafted lessons ends up as two shares, each holding fewer words than a run. Each share alone holds no run, so the checker passes them; the person reads each one. The walk proves the across-lessons refusal through share.edit.'
+references:
+- .pHive/epics/cardea-s23-improve-for-others/docs/plan.md (sections 1, 4.4, 9, 10)
+- apps/receptionist/test/share/install-index.test.ts

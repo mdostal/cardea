@@ -51,6 +51,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'character.refresh': 'request',
   'receptionist.list': 'run',
   'approvals.list': 'run',
+  // PANT-3542: what ran out, on the Approvals page; asking again is the person route, never an operation.
+  'approvals.ran_out': 'run',
   // The start page of an install with no receptionist (PANT-3394). `finish` creates what the browser wizard may
   // create; what needs a person at the terminal is only asked for.
   'setup.chat.start': 'run',

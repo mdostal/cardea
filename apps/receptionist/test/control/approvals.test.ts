@@ -288,7 +288,7 @@ describe('R0.5, R0.15, R0.18 terminal-only approvals', () => {
       surface: 'api',
     });
 
-    // Advance past 15-minute expiry
+    // Advance past the 24-hour wait (PANT-3542)
     clock += APPROVAL_TTL_MS + 1;
     const result = await approvals.approve(pending.id, 'alice');
     expect(result.ok).toBe(false);

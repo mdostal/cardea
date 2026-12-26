@@ -88,7 +88,7 @@ const SETUP_CHAT = {
   state: 'open',
   waiting: false,
   lines: [],
-  draft: { company: null, assistants: [], roles: [] },
+  draft: { company: null, assistants: [], roles: [], later: [] },
   missing: ['an assistant'],
   ready: false,
   model: { ready: false, provider: null, name: null, command: 'cardea setup model', problem: null },

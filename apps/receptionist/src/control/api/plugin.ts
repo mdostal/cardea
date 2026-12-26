@@ -221,6 +221,8 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   check: { home: deps.home, services: deps.services },
                   ...(held !== undefined ? { held } : {}),
                   ...(caller.kind === 'ui' && browserAsksOnly(op) ? { always: true } : {}),
+                  // Who asked, so a person can approve several from one helper together (PANT-3542).
+                  requester: caller.kind === 'ui' ? 'ui' : `token:${binding.id}`,
                 });
               } catch (error) {
                 if (error instanceof RefusedOperationError) return apiError(reply, 'invalid_input', error.message);
