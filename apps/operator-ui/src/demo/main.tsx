@@ -23,7 +23,7 @@ const services: Services = {
   client,
   // Nothing here waits for approval, and no key is ever asked for.
   person: createDemoPerson(),
-  openStream: () => ({ close() {} }),
+  openStream: (options) => client.stream(options),
 };
 
 const root = document.getElementById('root');

@@ -1,6 +1,6 @@
 // Setting up by talking (PANT-3461): the page gets the talk ready, asks for a model first when there is none, shows
 // the notes as text beside the talk, and ends in the draft to change, create and approve. Invented words only.
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { OperationOutput } from '../../src/api/operations';
@@ -141,6 +141,10 @@ it('offers a follow-up on the finished setup page for the receptionist just made
         connections: [],
         next: 'calendar',
       }),
+      'assistants.list': () => ({
+        assistants: [{ slug: 'emily', name: 'Emily', roles: [{ role: 'studio', default: true }] }],
+      }),
+      'knowledge.list': () => ({ entries: [{ id: 'k1', public: true }] }),
     },
     {
       person: {
@@ -156,6 +160,9 @@ it('offers a follow-up on the finished setup page for the receptionist just made
   await userEvent.click(await screen.findByRole('button', { name: 'Create 1 receptionist' }));
   expect(await screen.findByRole('heading', { name: /Talk again on Google Meet about studio/ })).toBeTruthy();
   expect(screen.getByText('cardea meetings joiners add setup-helper channel.meet-browser')).toBeTruthy();
+  // What was made is somebody to call right here, by name (PANT-3518).
+  const cards = screen.getByRole('region', { name: 'Call your assistants' });
+  expect(await within(cards).findByRole('button', { name: 'Call Emily' })).toBeTruthy();
 
   expect((screen.getByRole('radio', { name: /Keep it/ }) as HTMLInputElement).checked).toBe(true);
   await userEvent.click(screen.getByRole('radio', { name: 'Remove it' }));

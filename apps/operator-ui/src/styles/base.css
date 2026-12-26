@@ -2013,30 +2013,35 @@ textarea.field {
   width: 100%;
 }
 
-/* The start page and the setup chat (PANT-3394): one column on a phone, the plan beside the chat when wide. */
-.start-choices {
-  list-style: none;
-  margin: var(--space-6) 0;
-  padding: 0;
+/* The start page and the setup chat (PANT-3394). Speaking is the one main way (PANT-3518): one large button, the
+   other ways as small links under it. */
+.start-main {
   display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+/* the large voice button: "Talk it through" on the start page, "Call Emily" on an assistant's card */
+.btn-call {
+  font-size: var(--role-h3);
+  min-height: calc(var(--touch) * 1.5);
+  padding-inline: var(--space-8);
+}
+
+.start-other {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
 }
 
-.start-choices a {
-  display: grid;
-  gap: var(--space-2);
+.start-other a {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--touch);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.start-choices a:hover {
-  border-color: var(--color-primary);
-}
-
-.start-choices strong {
-  font: var(--weight-semibold) var(--role-h3) / var(--lh-snug) var(--font-heading);
-  color: var(--color-primary);
 }
 
 .setup-chat {
@@ -2147,7 +2152,6 @@ textarea.field {
 }
 
 @media (min-width: 900px) {
-  .start-choices,
   .setup-chat {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3223,4 +3227,39 @@ h1 + .btn,
   background: var(--color-raised);
   padding: var(--space-2);
   margin: var(--space-2) 0;
+}
+
+/* Who is speaking in a voice conversation (PANT-3518); typing as a small link beside the large voice button. */
+.talk-speaker {
+  font: var(--weight-semibold) var(--role-h3) / var(--lh-snug) var(--font-heading);
+  margin: 0;
+}
+
+.talk-start .talk-typing {
+  text-decoration: underline;
+}
+
+/* An assistant as somebody you call (PANT-3518): one card each, the large call button under the look. */
+.call-cards {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.call-card h3 {
+  margin: 0;
+}
+
+.call-card .call-does {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.call-knows {
+  margin-bottom: var(--space-3);
+}
+
+@media (min-width: 900px) {
+  .call-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

@@ -9,6 +9,7 @@ import type { PersonClient } from '../../src/api/person';
 import { SAVE_KEY } from '../../src/setup/ModelKeyForm';
 import { JUST_DO_IT, LOOK_AGAIN_MS } from '../../src/setup/SetupChat';
 import { Start } from '../../src/setup/Start';
+import { knowsNothingLine } from '../../src/talk/knows';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 import { clientOver, type Reply } from '../support/wizard';
@@ -85,6 +86,14 @@ describe('the start page', () => {
       '/start/chat',
       '/settings/setup',
     ]);
+  });
+
+  it('makes speaking the one main way and the others small links (PANT-3518)', () => {
+    renderScreen(<Start />, { path: '/start' });
+    expect(screen.getByRole('link', { name: 'Talk it through' }).classList.contains('btn-call')).toBe(true);
+    const others = within(screen.getByRole('list', { name: 'Other ways' }));
+    expect(others.getAllByRole('link').map((link) => link.textContent)).toEqual(['Type it instead', 'Step by step']);
+    expect(others.getByRole('link', { name: 'Type it instead' }).classList.contains('btn')).toBe(false);
   });
 });
 
@@ -195,7 +204,7 @@ describe('the setup chat', () => {
     expect(screen.getByRole('button', { name: JUST_DO_IT })).toBeTruthy();
   });
 
-  it('Create shows what was made and what waits, and the test talk starts on the same page', async () => {
+  it('Create shows what was made and what waits, and each assistant is somebody to call (PANT-3518)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const made: Answer = {
@@ -215,13 +224,8 @@ describe('the setup chat', () => {
       'setup.chat.start': () => envelope(drafted),
       'setup.chat.finish': () => envelope(finished.shift() ?? done),
       'setup.chat.show': () => envelope(done),
-      'try.start': () => ({
-        status: 200,
-        body: {
-          data: { session_id: 't', opening_line: '', suggested_line: 'hello', sound: {} },
-          untrusted: { opening_line: { text: 'Hello from Nova.', source: 'assistant', truncated: false } },
-        },
-      }),
+      'talk.voice': () => ({ status: 200, body: { data: { configured: true } } }),
+      'knowledge.list': () => ({ status: 200, body: { data: { entries: [] } } }),
     });
     await user.click(await screen.findByRole('button', { name: 'Create' }));
     const list = await screen.findByRole('list', { name: 'What was made' });
@@ -229,13 +233,19 @@ describe('the setup chat', () => {
     expect(within(list).getByText(/Talks with possible customers, with Nova: made/)).toBeTruthy();
     // What was made is no longer changed here.
     expect((screen.getAllByLabelText('Name')[0] as HTMLInputElement).disabled).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Talk to Nova' }));
-    expect(await screen.findByText('Hello from Nova.')).toBeTruthy();
-    expect(seen.find((call) => call.name === 'try.start')?.body).toEqual({ slug: 'studio' });
+    const card = screen.getByRole('article', { name: 'Nova' });
+    expect(within(card).getByText('Talks with possible customers')).toBeTruthy();
+    expect(await within(card).findByRole('button', { name: 'Call Nova' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Talk by typing' }).className).toContain('btn-quiet');
+    // Nothing stored about the company yet: said plainly before the first call.
+    expect(await within(card).findByText(knowsNothingLine('Nova'))).toBeTruthy();
+    expect(seen.find((call) => call.name === 'talk.voice')?.body).toEqual({ slug: 'studio' });
+    expect(seen.find((call) => call.name === 'knowledge.list')?.body).toEqual({ slug: 'studio' });
+    expect(seen.some((call) => call.name === 'try.start')).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS));
     expect(await screen.findByText('Your setup is ready')).toBeTruthy();
-    // Create went on by itself after the approval, and the talk goes on.
+    // Create went on by itself after the approval, and the card stays.
     await waitFor(() => expect(seen.filter((call) => call.name === 'setup.chat.finish')).toHaveLength(2));
-    expect(screen.getByText('Hello from Nova.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Call Nova' })).toBeTruthy();
   });
 });

@@ -4,7 +4,8 @@ import { screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { CONNECT_LABELS } from '../../src/screens/connect-next';
 import { PHONE_PATH, reconfigurePath } from '../../src/screens/Settings';
-import { Finished, leftForLater, TALK_LABEL } from '../../src/wizard/Finished';
+import { TALK_BY_TYPING } from '../../src/screens/Talk';
+import { Finished, leftForLater } from '../../src/wizard/Finished';
 import { renderWithServices } from '../support/render';
 
 const STEPS = [
@@ -27,7 +28,7 @@ it('talking first offers the phone and the calendar first, and leaves the rest f
   });
 });
 
-it('puts "Connect your phone" and "Connect your calendar" right after the test talk', async () => {
+it('puts "Connect your phone" and "Connect your calendar" right after the call', async () => {
   renderWithServices(
     <Finished
       slug="studio"
@@ -37,7 +38,7 @@ it('puts "Connect your phone" and "Connect your calendar" right after the test t
       later={['Where it runs']}
     />,
   );
-  const talk = await screen.findByRole('button', { name: TALK_LABEL });
+  const talk = await screen.findByRole('button', { name: TALK_BY_TYPING });
   const phone = screen.getByRole('link', { name: CONNECT_LABELS.phone });
   const calendar = screen.getByRole('link', { name: CONNECT_LABELS.integrations });
   expect(CONNECT_LABELS).toEqual({ phone: 'Connect your phone', integrations: 'Connect your calendar' });

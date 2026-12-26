@@ -83,20 +83,24 @@ export async function giveKey(page: Page, key: string, options: WalkOptions = {}
   await form.waitFor({ state: 'detached', timeout: 60_000 });
 }
 
-/** Starts the try-it conversation on the finished screen, says each line and returns what came back. */
+/**
+ * Starts a typed talk on the finished screen's first call card (PANT-3518), says each line and returns what came
+ * back. Voice is the card's large button; the walk types, so it uses the small "Talk by typing" link.
+ */
 export async function tryIt(page: Page, lines: string[], options: WalkOptions = {}): Promise<string[]> {
-  const section = page.locator('section.try-it');
-  await section.getByRole('button', { name: 'Start a test talk' }).click();
-  const said = section.locator('ol.try-lines > li[data-kind="receptionist"]');
+  const card = page.locator('article.call-card').first();
+  await card.getByRole('button', { name: 'Talk by typing' }).click();
+  const replies = 'article.call-card ol.transcript > li.cardea .said';
+  const said = page.locator(replies);
   await said.first().waitFor();
   for (const line of lines) {
     const before = await said.count();
     await page.waitForTimeout(options.pauseMs ?? 0);
-    await section.locator('#try-text').pressSequentially(line, { delay: options.pauseMs ? 40 : 0 });
-    await section.getByRole('button', { name: 'Say' }).click();
+    await card.locator('#talk-text').pressSequentially(line, { delay: options.pauseMs ? 40 : 0 });
+    await card.getByRole('button', { name: 'Say' }).click();
     await page.waitForFunction(
       ([selector, count]) => document.querySelectorAll(selector as string).length > (count as number),
-      ['section.try-it ol.try-lines > li[data-kind="receptionist"]', before] as const,
+      [replies, before] as const,
     );
   }
   await page.waitForTimeout(options.pauseMs ?? 0);
