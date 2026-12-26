@@ -3,6 +3,7 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { settingsRulesSetOperation, settingsRulesShowOperation } from '../../operations/ops/rules.js';
+import { settingsAnsweringOperation } from '../../operations/ops/settings-answering.js';
 import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
@@ -23,6 +24,10 @@ export function registerCommands(program: Command): void {
       { name: 'key', field: 'key', description: 'the setting, for example level or response_rules.may_respond' },
       { name: 'value', field: 'value', description: 'the new value' },
     ],
+  });
+  registerOperationCommand(settings, settingsAnsweringOperation, {
+    name: 'answering',
+    arguments: [slug, { name: 'state', field: 'state', description: 'on, which turns on every switch it needs, or off' }],
   });
   registerOperationCommand(settings, settingsAdapterOperation, {
     name: 'adapter',

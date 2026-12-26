@@ -231,6 +231,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.
   'settings.show': 'run',
   'settings.set': 'run',
+  // The Answering card on Settings (PANT-3553): switching on is one pending approval for every switch it needs.
+  'settings.answering': 'run',
   'settings.install.show': 'run',
   'settings.install.set': 'request',
   'settings.wizard': 'request',

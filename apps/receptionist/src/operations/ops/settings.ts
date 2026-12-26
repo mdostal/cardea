@@ -44,6 +44,8 @@ const showInput = z.strictObject({ slug: slugField });
 const showOutput = z.strictObject({
   knowledge_entries: z.array(z.strictObject({ id: z.string(), level: z.string() })).optional(),
   receptionist: z.string(),
+  /** True when every switch answering needs is on (PANT-3553): the answer rules, the level and may_respond. */
+  answering: z.boolean().optional(),
   revision: z.number(),
   settings: z.array(z.strictObject({ setting: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) })),
   adapters: z.array(
@@ -91,9 +93,11 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, revision, settings, adapters } = result;
+    const rules = await ctx.services.showAnswerRules?.(ctx.home, slug);
     return {
       receptionist,
       revision,
+      ...(rules?.ok === true ? { answering: rules.answering } : {}),
       settings:
         ctx.via === 'cli' ||
         !settings.some((row) => row.setting === 'character.source' && String(row.value).startsWith('character.flayr ('))

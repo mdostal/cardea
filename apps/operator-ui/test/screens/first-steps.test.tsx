@@ -21,13 +21,14 @@ const row = (capability: string, adapter: string | null, main: boolean, label: s
   main,
 });
 
-function client(options: { booking: string | null; answering: boolean; calls: number }) {
+function client(options: { booking: string | null; answering: boolean; calls: number; mayRespond?: boolean }) {
   return createFakeClient({
     'settings.show': () => ({
       receptionist: SLUG,
       revision: 1,
+      answering: options.answering,
       knowledge_entries: [],
-      settings: [{ setting: ANSWERING, value: options.answering }],
+      settings: [{ setting: ANSWERING, value: options.mayRespond ?? options.answering }],
       adapters: [
         row('channel', null, true, 'Phone line'),
         row('booking', options.booking, true, 'Booking calendar'),
@@ -35,7 +36,7 @@ function client(options: { booking: string | null; answering: boolean; calls: nu
       ],
     }),
     'settings.install.show': () => ({}),
-    'settings.set': () => ({
+    'settings.answering': () => ({
       kind: 'pending_approval' as const,
       approval: { id: 'ap_answering', summary: 'Switch answering on', expires_at: '2026-12-25T00:00:00Z' },
       untrusted: {},
@@ -64,9 +65,10 @@ describe('Get it ready, on Home', () => {
 });
 
 describe('the front of Settings', () => {
-  it('says it answers nobody yet, asks for the switch and approves it on the page', async () => {
+  it('says it answers nobody yet, asks for every switch in one go and approves it on the page (PANT-3553)', async () => {
     const user = userEvent.setup();
-    const { client: fake, calls } = client({ booking: null, answering: false, calls: 0 });
+    // Made by an older version: may_respond is on, the level and the answer rules are not, so nobody is answered.
+    const { client: fake, calls } = client({ booking: null, answering: false, mayRespond: true, calls: 0 });
     renderScreen(
       <Route path="/settings/:page?/:capability?">
         <Settings />
@@ -77,12 +79,9 @@ describe('the front of Settings', () => {
     expect(within(answering).getByText(/Off\. It answers nobody but you/)).toBeTruthy();
     await user.click(within(answering).getByRole('button', { name: 'Switch answering on' }));
     await waitFor(() =>
-      expect(calls.find((call) => call.name === 'settings.set')?.input).toEqual({
-        slug: SLUG,
-        key: ANSWERING,
-        value: 'true',
-      }),
+      expect(calls.find((call) => call.name === 'settings.answering')?.input).toEqual({ slug: SLUG, state: 'on' }),
     );
+    expect(calls.some((call) => call.name === 'settings.set')).toBe(false);
     expect(await within(answering).findByRole('button', { name: /Approve/ })).toBeTruthy();
   });
 

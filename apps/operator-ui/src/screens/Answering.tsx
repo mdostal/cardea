@@ -1,30 +1,31 @@
 // Whether the receptionist answers people outside (PANT-3424), first on Settings, in plain words. Switching it on
 // or off is an approval-required change (D41): it is asked for here and approved here by the signed-in person (D110).
+// Switching on is `settings.answering` (PANT-3553): one approval turns on every switch answering still needs, which
+// it names, so a receptionist made by an older version, with no answer rules and a basic level, answers too.
 import { useState } from 'react';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';
-import { ANSWERING } from '../app/connections';
+import { ANSWERING, answersPeople } from '../app/connections';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 
 type Saved = { kind: 'idle' } | { kind: 'pending'; approval: PendingApproval } | { kind: 'failed'; message: string };
 
 export function Answering({
-  settings,
-  set,
+  view,
+  switchTo,
   changed,
 }: {
-  settings: readonly { setting: string; value: unknown }[];
-  set(key: string, value: string, confirm: Confirm): Promise<CallResult<unknown>>;
+  view: { answering?: boolean; settings: readonly { setting: string; value: unknown }[] };
+  switchTo(state: 'on' | 'off', confirm: Confirm): Promise<CallResult<unknown>>;
   changed(): void;
 }) {
   const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
-  const row = settings.find(({ setting }) => setting === ANSWERING);
-  if (row === undefined) return null;
-  const on = String(row.value) === 'true';
+  if (view.answering === undefined && !view.settings.some(({ setting }) => setting === ANSWERING)) return null;
+  const on = answersPeople(view);
   const run = async (confirm: Confirm) => {
     try {
-      const result = await set(ANSWERING, on ? 'false' : 'true', confirm);
+      const result = await switchTo(on ? 'off' : 'on', confirm);
       setSaved(result.kind === 'pending_approval' ? { kind: 'pending', approval: result.approval } : { kind: 'idle' });
     } catch (error) {
       setSaved({ kind: 'failed', message: error instanceof OperationError ? error.message : 'Not saved; try again.' });

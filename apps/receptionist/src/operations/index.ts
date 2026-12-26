@@ -117,6 +117,7 @@ import { receptionistAddOperation, receptionistListOperation } from './ops/recep
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
+import { settingsAnsweringOperation } from './ops/settings-answering.js';
 import { scenarioApplyOperation } from './ops/scenario.js';
 import { SCREEN_OPERATIONS } from './ops/screen.js';
 import {
@@ -258,6 +259,7 @@ export const ALL_OPERATIONS = [
   ...A2A_OPERATIONS,
   contactsImportOperation,
   ...RULES_OPERATIONS,
+  settingsAnsweringOperation,
   ...MEMORY_ACCOUNT_OPERATIONS,
   ...MEMORY_CARDS_OPERATIONS,
   ...MEMORY_MOVE_OPERATIONS,

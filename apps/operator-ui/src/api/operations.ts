@@ -368,6 +368,8 @@ export interface SettingsView {
   knowledge_entries?: { id: string; level: string }[];
   receptionist: string;
   revision: number;
+  /** True when every switch answering needs is on (PANT-3553); absent from an older server. */
+  answering?: boolean;
   settings: { setting: string; value: string | number | boolean }[];
   adapters: {
     capability: string;
@@ -1884,6 +1886,10 @@ export interface Operations {
   };
   'settings.show': { input: { slug: string }; output: SettingsView };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
+  'settings.answering': {
+    input: { slug: string; state: 'on' | 'off' };
+    output: { receptionist: string; answering: boolean; changed: string[]; next: string };
+  };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
   'settings.install.show': {
     input: Record<string, never>;

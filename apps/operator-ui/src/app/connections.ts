@@ -3,8 +3,20 @@
 import { useEffect, useState } from 'react';
 import { useServices } from './services';
 
-/** The setting that switches answering people outside on. */
+/** The setting that lets it answer people outside; answering also needs the answer rules and the level. */
 export const ANSWERING = 'response_rules.may_respond';
+
+/**
+ * Whether it answers people outside: every switch it needs, as `settings.show` says (PANT-3553), or, from a server
+ * that does not say, `may_respond` alone.
+ */
+export function answersPeople(view: {
+  answering?: boolean;
+  settings: readonly { setting: string; value: unknown }[];
+}): boolean {
+  if (view.answering !== undefined) return view.answering;
+  return view.settings.some((row) => row.setting === ANSWERING && String(row.value) === 'true');
+}
 
 export interface Connections {
   has(capability: string): boolean;
@@ -24,7 +36,7 @@ export function useConnections(slug: string): Connections | null {
         const chosen = new Set(result.data.adapters.filter((row) => row.adapter !== null).map((row) => row.capability));
         setConnections({
           has: (capability) => chosen.has(capability),
-          answering: result.data.settings.some((row) => row.setting === ANSWERING && String(row.value) === 'true'),
+          answering: answersPeople(result.data),
         });
       },
       () => undefined,

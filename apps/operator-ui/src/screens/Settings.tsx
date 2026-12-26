@@ -216,6 +216,10 @@ function ReceptionistSettings({ slug }: { slug: string }) {
   const { settings, install } = loaded;
   const setOne = (key: string, value: string, confirm: Confirm) =>
     saving((v: string, c) => client.call('settings.set', { slug, key, value: v }, { confirm: c }))(value, confirm);
+  const switchAnswering = (state: 'on' | 'off', confirm: Confirm) =>
+    saving((v: string, c) =>
+      client.call('settings.answering', { slug, state: v === 'on' ? 'on' : 'off' }, { confirm: c }),
+    )(state, confirm);
   const groups = new Map<string, SettingsView['settings']>();
   for (const row of settings.settings) {
     const group = groupOf(row.setting);
@@ -224,7 +228,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
 
   return (
     <>
-      <Answering settings={settings.settings} set={setOne} changed={reload} />
+      <Answering view={settings} switchTo={switchAnswering} changed={reload} />
       <BookingSetting settings={settings.settings} changed={reload} set={setOne} />
       <WhoTakesABooking key={`booking-policy-${slug}`} slug={slug} />
       <ImproveForOthers key={`share-${slug}`} slug={slug} />
