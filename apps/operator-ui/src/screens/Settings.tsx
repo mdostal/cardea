@@ -342,8 +342,8 @@ export function Settings() {
       {/* Above the settings list, which runs to dozens of rows: at the end of it, the way into the
           wizard sat about ten thousand pixels down (PANT-2703, Ariadne's map). */}
       <nav className="actions" aria-label="More settings">
-        <Link href={RULES_PATH}>Your rules</Link>
         <Link href={SETUP_PATH}>Set up another receptionist</Link>
+        <Link href={RULES_PATH}>Your rules</Link>
         <Link href={DEVICES_PATH}>Devices</Link>
       </nav>
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
