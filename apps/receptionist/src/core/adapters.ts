@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import {
   type AdapterDescriptor,
   createScope,
-  createScopedSecrets,
   INSTALL_SCOPE,
   type LlmAdapter,
   type MemoryCapability,
@@ -55,6 +54,7 @@ import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } 
 import { chooseAdapterCommand, chooseCapabilityCommand } from './adapter-choice.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
 import { memorySelfTest } from './memory.js';
+import { adapterSecrets } from './model-key.js';
 import { scopeFor as scopeDir } from './scopes.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -159,7 +159,7 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
   };
 
   const secretsFor: HomeAccess['secretsFor'] = (scopeId, adapter, onInstallDefaultUse) =>
-    createScopedSecrets({
+    adapterSecrets({
       scopeId,
       adapterId: adapter.id,
       specs: adapter.secrets,
@@ -405,7 +405,7 @@ export async function homeAdapterFindings(
           if (capability === 'calendar') {
             // Offline calendar checks (J3.26, J3.131): address well-formed and invite_address set when select is attendee.
             if (adapter.id === CALENDAR_ICS_FEED_ID) {
-              const scopedSecrets = createScopedSecrets({
+              const scopedSecrets = adapterSecrets({
                 scopeId: row.slug,
                 adapterId: adapter.id,
                 specs: adapter.secrets,
