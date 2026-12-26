@@ -37,7 +37,7 @@ describe('M5.40 answering off', () => {
     expect(message.model.requests[0]?.input.rules.text.toLowerCase()).not.toContain('knowledge entry');
   });
 
-  it('a practice talk answers while may_respond is off, and only then (PANT-3461)', async () => {
+  it('a practice talk answers while the switches are off, and only then (PANT-3461, PANT-3553)', async () => {
     const a = await answering();
     const turn = { parts: [{ type: 'text', text: HOURS_QUESTION, origin: 'party' }] } as never;
     const texts = async (practice: boolean) =>
@@ -47,8 +47,15 @@ describe('M5.40 answering off', () => {
     expect((await a.provider.atStart({ practice: true })).answering).toBeDefined();
     expect(await texts(false)).toEqual([]);
     expect((await a.provider.atStart()).answering).toBeUndefined();
-    // Without answer rules there is nothing to practise.
-    await a.set({ answers: null });
+    // An older receptionist (PANT-3553): level basic, no answer rules, may_respond off. The operator's own talk
+    // answers from the approved entries with the default rules; a caller still hears none of them.
+    await a.set({ level: 'basic', may_respond: false, answers: null });
+    expect(await texts(true)).toEqual([HOURS_TEXT]);
+    expect((await a.provider.atStart({ practice: true })).answering).toEqual({ whenUnknown: 'take_message' });
+    expect(await texts(false)).toEqual([]);
+    expect((await a.provider.atStart()).answering).toBeUndefined();
+    // Rules that name no kind are the operator's own "stop answering": practice keeps to it.
+    await a.set({ answers: { sources: [] } });
     expect(await texts(true)).toEqual([]);
   });
 

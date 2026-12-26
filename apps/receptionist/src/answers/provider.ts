@@ -6,13 +6,14 @@
 // Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
 // block. With one of them off no knowledge is added, whatever the rules text says. The one exception is
 // a practice conversation on the operator's own Talk page (PANT-3461): nobody outside can reach it, so it
-// answers as it will once `may_respond` is on.
+// answers from the approved public entries before any switch is on (PANT-3553), with the stored answer
+// rules or, where none were written yet (a receptionist made by an older version), the default ones.
 
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
 import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { AnswerEntry, LevelSearch } from '../knowledge/public-knowledge.js';
 import { byRelevance } from '../knowledge/relevance.js';
-import { type AnswerRules, answerRulesOf, type WhenUnknown } from './rules.js';
+import { type AnswerRules, answerRulesOf, DEFAULT_ANSWER_RULES, type WhenUnknown } from './rules.js';
 
 /** The most of a caller's turn that is looked up. */
 export const QUERY_MAX_CHARS = 300;
@@ -42,7 +43,7 @@ export interface AnswersAtStart {
 
 /** How one conversation is held. */
 export interface AnswersMode {
-  /** The signed-in operator plays the caller: answer as if `may_respond` were on. Never set for a caller. */
+  /** The signed-in operator plays the caller: answer as if the three switches were on. Never set for a caller. */
   practice?: boolean;
   /** Told each public entry the turn is given, so that the guard lets a reply repeat it (never a level's entry). */
   release?: (text: string) => void;
@@ -54,12 +55,19 @@ export interface AnswersProvider {
   context(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
 }
 
-/** The block, when all three switches are on (or this is practice) and it names a kind. */
+/**
+ * The block, when all three switches are on and it names a kind. In practice the switches are not read: the
+ * stored block, or the default one when none was written, as long as it names a kind (`--sources none` is kept).
+ */
 function activeRules(settings: AnswerSettings, { practice = false }: AnswersMode = {}): AnswerRules | undefined {
-  if (settings.level !== 'responding') return undefined;
   const { response_rules: rules } = settings;
+  if (practice) {
+    const answers = answerRulesOf(rules) ?? DEFAULT_ANSWER_RULES;
+    return answers.sources.length === 0 ? undefined : answers;
+  }
+  if (settings.level !== 'responding') return undefined;
   if (typeof rules !== 'object' || rules === null) return undefined;
-  if (!practice && (rules as Record<string, unknown>).may_respond !== true) return undefined;
+  if ((rules as Record<string, unknown>).may_respond !== true) return undefined;
   const answers = answerRulesOf(rules);
   return answers === undefined || answers.sources.length === 0 ? undefined : answers;
 }
