@@ -478,8 +478,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
       paths.add(new URL((await detail.getAttribute('href')) ?? '', origin).pathname);
     }
     // A step of the setup assistant, or a settings page of its own, which has a heading at once.
-    if (/^\/ui\/settings\/(setup|reconfigure)/.test(path))
-      await page.locator('#step-title, #review-title').waitFor();
+    if (/^\/ui\/settings\/(setup|reconfigure)/.test(path)) await page.locator('#step-title, #review-title').waitFor();
     await page
       .getByText(/^Loading/)
       .first()
