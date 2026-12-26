@@ -35,3 +35,19 @@ describe('S23.38 docs/improve-for-others.md', () => {
     expect(flat).toContain('share-approve-real-install');
   });
 });
+
+// S23.45 (s23-export, PANT-3500): the doc says how a share leaves: the file and the prefilled link, opened by a person
+// in their own browser; Cardea makes no network call and holds no GitHub credential, and the repository address has no
+// default. Not proven against the real GitHub form yet.
+describe('S23.45 exporting, in docs/improve-for-others.md', () => {
+  it('says how a share leaves, that Cardea calls nothing and holds no credential, and that the address has no default', () => {
+    expect(flat).toContain('## Exporting an approved share');
+    expect(flat).toContain('cardea share export');
+    expect(flat).toContain('cardea share repository');
+    expect(flat).toContain('lesson-<share id>.yaml');
+    expect(flat).toContain('Cardea makes no network call and holds no GitHub credential.');
+    expect(flat).toContain('The repository address has no default');
+    expect(flat).toContain('own browser');
+    expect(flat).toContain('share-export-real-github');
+  });
+});

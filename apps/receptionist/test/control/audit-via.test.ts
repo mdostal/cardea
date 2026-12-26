@@ -1816,6 +1816,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'share.drop': { input: { id: SHARE_ID }, output: { id: SHARE_ID, state: 'dropped', next: 'cardea share list' } },
+  'share.export': {
+    input: { id: SHARE_ID },
+    output: {
+      id: SHARE_ID,
+      path: '/data/cardea/exports/lesson.yaml',
+      file: 'format: cardea-lesson/1\n',
+      hash: SHARE_HASH,
+      links: [],
+      next: 'Set the repository address first.',
+    },
+  },
+  'share.repository': {
+    input: { repository: 'example-org/lessons' },
+    output: { repository: 'example-org/lessons', changed: true, next: 'cardea share export <id>' },
+  },
   'desk.rules.set': {
     input: { base_revision: 0, proposal: { rules: [], default: 'studio' } },
     output: { status: 'applied', revision: 1, pending_approval: null },

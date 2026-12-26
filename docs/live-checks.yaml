@@ -717,3 +717,18 @@ checks:
     evidence: null
     claims:
       - each share approved by a person after reading its exact bytes
+  - id: share-export-real-github
+    tickets: [PANT-3500]
+    where: docs/improve-for-others.md; apps/receptionist/test/share/share-export.test.ts and share-link.test.ts (invented data only)
+    title: An exported share is filed on the real GitHub issue form
+    criterion: >-
+      On a real install with a repository address set by a person, cardea share export writes the approved bytes
+      as lesson-<share id>.yaml, and the prefilled link opened in a person's own signed-in browser shows the
+      lesson issue form of that public repository with the label lesson and the field holding those bytes
+      exactly; a file of five lessons fits under the 8000-character link limit or falls back to parts that
+      GitHub accepts. Cardea makes no network call during the export.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - a share leaves as a file and a link a person files themselves
