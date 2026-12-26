@@ -63,8 +63,8 @@ export function createLiveSide(
   readonly services: LiveServices;
   /** The gate every step of the call screen asks before it runs (s24-listening-gate). */
   readonly screenGate: ScreenGate;
-  /** The call screen's room: its gate, each meeting's wall and its one spend per call (s24-points). */
-  readonly screenRoom: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access'>;
+  /** The call screen's room: its gate, each meeting's wall, its one spend per call (s24-points) and ask steps. */
+  readonly screenRoom: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
   /** The channels that hold calls of this receptionist, and of no other (D10). */
   channels(slug: Slug): readonly LiveChannel[];
   /** Pending waits resolve and the live list stops following the bus. */

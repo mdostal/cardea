@@ -1,12 +1,12 @@
 // What Create made (PANT-3394), part by part, exactly as the operations report it: made, waiting for the person with
-// Approve beside it, or not made yet. Below it, a short test talk with what is there.
+// Approve beside it, or not made yet. Below it, each assistant that can take a call is somebody you call (PANT-3518):
+// its name, its look, what it does and a large "Call Emily" that starts a voice conversation right there.
 
-import { useState } from 'react';
 import { Link } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
-import { TryIt } from '../wizard/TryIt';
+import { CallCard } from '../talk/CallCard';
 import { KIND_LABELS } from './Plan';
 import type { ChatView } from './view';
 
@@ -24,7 +24,6 @@ export interface CreatedProps {
 export const approvalId = (command: string) => command.split(' ').at(-1) ?? '';
 
 export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
-  const [talkTo, setTalkTo] = useState<string | null>(null);
   const role = (id: string) => chat.roles.find((one) => one.id === id);
   const nameOf = (id: string | undefined) =>
     chat.assistants.find((one) => one.id === id)?.name?.text ?? 'your assistant';
@@ -34,8 +33,10 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
     return `${kind ? KIND_LABELS[kind] : 'A job'}, with ${nameOf(role(one.id)?.assistants[0])}`;
   };
   const talks = chat.made.filter((one) => one.what === 'role' && (one.state === 'made' || one.state === 'partly'));
-  const slug = talks.some((one) => one.slug === talkTo) ? talkTo : (talks[0]?.slug ?? null);
-  const current = talks.find((one) => one.slug === slug);
+  const does = (id: string): string | undefined => {
+    const one = role(id);
+    return one?.job?.text || (one?.kind ? KIND_LABELS[one.kind] : undefined);
+  };
   const waiting = chat.made.some((one) => one.state === 'waiting');
   const left = chat.made.some((one) => one.state === 'partly' || one.state === 'not_made');
   return (
@@ -82,20 +83,20 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
           <span className="small muted">Home lists what is left, one step at a time.</span>
         </p>
       )}
-      {talks.length > 1 ? (
-        <label>
-          <span className="small">Talk to </span>
-          <select className="field" value={slug ?? ''} onChange={(event) => setTalkTo(event.target.value)}>
-            {talks.map((one) => (
-              <option key={one.slug} value={one.slug}>
-                {label(one)}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      {slug !== null && current ? (
-        <TryIt key={slug} slug={slug} startLabel={`Talk to ${nameOf(role(current.id)?.assistants[0])}`} />
+      {talks.length > 0 ? (
+        <section className="call-cards" aria-label="Call your assistants">
+          {talks.map((one) =>
+            one.slug ? (
+              <CallCard
+                key={one.slug}
+                slug={one.slug}
+                name={nameOf(role(one.id)?.assistants[0])}
+                does={does(one.id)}
+                company={chat.company?.text}
+              />
+            ) : null,
+          )}
+        </section>
       ) : null}
     </section>
   );

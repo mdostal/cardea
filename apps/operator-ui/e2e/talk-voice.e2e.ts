@@ -12,6 +12,9 @@ import { SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
 import { TALK_BY_VOICE, VOICE_LISTENING, VOICE_STOPPED } from '../src/screens/Talk';
 
+/** The large call button: "Call <name>" once the assistant's name is known (PANT-3518), else "Talk by voice". */
+const CALL = new RegExp(`^(Call .+|${TALK_BY_VOICE})$`);
+
 /**
  * The receptionist's voice, with no LiveKit: it hears the microphone, speaks a long answer while asked to, and
  * stops speaking when the operator talks over it, as the voice worker does.
@@ -133,7 +136,7 @@ it('click, speak, hear, interrupt, end: a voice conversation in the Talk page', 
   });
 
   await page.getByRole('link', { name: 'Talk', exact: true }).click();
-  await page.getByRole('button', { name: TALK_BY_VOICE }).click();
+  await page.getByRole('button', { name: CALL }).click();
   await page.getByText(VOICE_LISTENING).waitFor();
   step('one click asked for the microphone and connected');
 

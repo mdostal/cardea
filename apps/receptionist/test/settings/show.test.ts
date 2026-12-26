@@ -65,6 +65,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'research.depth                            basic',
         'research.drive                            false',
         'screen.spend_cents                        40',
+        'screen.ask_after_stop                     true',
         'screen.lookup.auto                        false',
         'improve.auto.examples                     ask',
         'improve.auto.offer_wording                ask',

@@ -41,11 +41,13 @@ import {
   type SetupDraft,
   settle,
 } from './draft.js';
+import { changedLine, changedParts, fillJobs, hear, laterLine, noteLater, snapshot } from './heard.js';
 import {
   FAILED_LINES,
   GUESSED_LINE,
   NO_ANSWER_LINE,
   NOTED,
+  NOTHING_CHANGED_LINE,
   READY_AGAIN,
   READY_LINE,
   SETUP_LINES,
@@ -138,11 +140,21 @@ const NOT_YET =
 /** A sentence that says something was done which no operation did. */
 export const claimsDone = (sentence: string): boolean =>
   CLAIMS.some((claim) => claim.test(sentence)) && !NOT_YET.test(sentence);
-/** "I wrote that down": only true when the draft changed. */
-const claimsNoted = (sentence: string): boolean =>
-  /\b(?:i|we)(?:['’]ve| have)? (?:(?:just|now|already|also) )*(?:added|noted|updated|changed|removed|put|wrote|written)\b/i.test(
-    sentence,
-  );
+const NOTED_CLAIMS = [
+  /\b(?:i|we)(?:['’]ve| have|['’]ll| will)? (?:(?:just|now|already|also|all) )*(?:added|noted|updated|changed|removed|put|wrote|written|captured|recorded|saved|stored|kept|included|filled|got (?:it|that|this|all|everything))\b/i,
+  /\b(?:is|are|['’]s|['’]re|was|were|been|has been|have been) (?:(?:now|all|already|also|fully) )*(?:captured|noted|recorded|covered|included|in (?:the|your) (?:draft|plan))\b/i,
+  /\b(?:draft|plan) (?:(?:now|already|also) )*(?:has|holds|covers|includes|shows|reflects|contains)\b/i,
+  /^(?:noted|got it|captured|done|added)\b/i,
+];
+/**
+ * "I wrote that down" (PANT-3516): code says what changed, in its own line, so the model's own word for it is never
+ * kept, true or not.
+ */
+export const claimsNoted = (sentence: string): boolean => NOTED_CLAIMS.some((claim) => claim.test(sentence));
+/** A message this long gets the parts it changed named, even when the model reacted in its own words. */
+const LONG_WORDS = 25;
+/** A message this long that changed nothing is told so. */
+const SAYS_SOMETHING_WORDS = 8;
 const ASKS_SECRET = /\b(?:pass ?(?:word|code|phrase)|pin|api key|key|card number|security code|phone number)s?\b/i;
 
 const partyText = (turn: Turn): string => turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
@@ -201,12 +213,14 @@ function applyChanges(draft: SetupDraft, given: SetupDecision, frozen: ReadonlyS
             draft.assistants.some((a) => a.id === held || a.name?.value.toLowerCase() === held.toLowerCase()),
           );
         if (one.kind === 'unknown' && job === undefined && holders.length === 0) continue;
-        // The same kind of role with no other job is the one already there, not a second one.
+        // The same kind of role with no other job is the one already there, not a second one; a job for a kind of
+        // role fills the one of that kind whose job is still empty (PANT-3516).
         const twin =
           id ??
           (one.kind === 'unknown'
             ? undefined
-            : draft.roles.find((r) => r.kind?.value === one.kind && !job && !frozen.has(r.id))?.id);
+            : draft.roles.find((r) => r.kind?.value === one.kind && !frozen.has(r.id) && (!job || r.job === undefined))
+                ?.id);
         wanted = {
           what: 'role',
           ...(twin === undefined ? {} : { id: twin }),
@@ -256,15 +270,28 @@ export function decide(
   given: SetupDecision,
   turn: Pick<SetupTurnDeps, 'text' | 'removed' | 'history' | 'frozen'>,
 ): string {
-  const before = JSON.stringify([draft.company, draft.assistants, draft.roles]);
+  const before = snapshot(draft);
   applyChanges(draft, given, turn.frozen);
-  const changed = JSON.stringify([draft.company, draft.assistants, draft.roles]) !== before;
+  // What the model left out, code still hears: the jobs of the roles it fits, and what is for later (PANT-3516).
+  const heard = hear(turn.text);
+  const filled = fillJobs(draft, heard, turn.frozen);
+  const later = noteLater(draft, heard);
+  settle(draft);
+  const parts = changedParts(before, draft);
+  const changed = parts.length > 0 || later.length > 0;
   settleAsked(draft);
-  const own = sentences(withoutSecrets(given.say.replace(/\s+/g, ' ').trim()).text).filter(
-    (one) => !takesLeave(one) && !claimsDone(one) && (changed || !claimsNoted(one)),
-  );
+  const said = sentences(withoutSecrets(given.say.replace(/\s+/g, ' ').trim()).text);
+  const own = said.filter((one) => !takesLeave(one) && !claimsDone(one) && !claimsNoted(one));
   const told = own.filter((one) => !asksSomething(one));
-  const start = turn.removed ? [SETUP_SECRET_LINE] : [];
+  const long = wordsIn(turn.text);
+  const named =
+    parts.length > 0 &&
+    (filled.length > 0 || long >= LONG_WORDS || told.length === 0 || said.some((one) => claimsNoted(one)));
+  const start = [
+    ...(turn.removed ? [SETUP_SECRET_LINE] : []),
+    ...(named ? [changedLine(parts)] : []),
+    ...(later.length > 0 ? [laterLine(later)] : []),
+  ];
   const fit = (parts: readonly string[], last: string): string => {
     const kept = [...parts];
     while (kept.length > 0 && [...kept, last].join(' ').length > SAY_MAX) kept.pop();
@@ -278,6 +305,7 @@ export function decide(
   // Their question is answered and nothing is asked on top of it.
   const theyAsked = given.answers || sentences(turn.text).some(asksSomething);
   if (theyAsked && !changed) return fit([...start, ...told.slice(0, 5)], told.length === 0 ? NO_ANSWER_LINE : '');
+  if (!changed && long >= SAYS_SOMETHING_WORDS) start.push(NOTHING_CHANGED_LINE);
 
   const reaction = [...start, ...told.slice(0, theyAsked ? 4 : 2)];
   const gap = gapsOf(draft)[0];

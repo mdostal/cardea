@@ -123,6 +123,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'token show',
     'secret entry',
     'approve',
+    'ask-again',
     'talk --vouched',
     'calls.live.say',
     'calls.live.take',
@@ -149,6 +150,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'screen.note.delete',
     'screen.note.pin',
     'screen.lookup',
+    'screen.ask',
   ]);
   for (const name of ['hidden', 'unknown', ...EXCLUSIONS.map((e) => encodeURIComponent(e.name))]) {
     const res = await post(name);

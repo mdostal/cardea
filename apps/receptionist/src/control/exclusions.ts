@@ -103,6 +103,17 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person (D41, D110).',
   },
+  // PANT-3542: asking again for a change whose request ran out is a person's decision, like approving it.
+  {
+    name: 'ask-again',
+    cli: true,
+    api: false,
+    mcp: false,
+    why_not_cli_or_api:
+      'A person asks again for a change that ran out, at an interactive TTY or in a signed-in browser session (the approval route, D110); a client with an API token never does (D41).',
+    why_not_mcp:
+      'A helper can never ask again for its own change or make its request last longer; only a person can (D41).',
+  },
   // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
   // input takes it, so nothing over the network can raise a caller from a claim to vouched.
   {
@@ -344,6 +355,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
       'Not excluded there: the operator pins their own note from the call screen, the operator API and the CLI.',
     why_not_mcp:
       "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
+  }, // s24-ask-cardea (proposed D125 (3)): the operator's typed question to Cardea on the call screen.
+  {
+    name: 'screen.ask',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator asks Cardea from the call screen, the operator API and the CLI.',
+    why_not_mcp:
+      'The s22 boundary (D114): an AI client may read what the inside step wrote but never drive it. A question runs a model over the call, the inside levels and the private notes; a misled client could ask it to dig out what it should not see.',
   },
   // s24-research (proposed D125 (5)): a lookup on the call screen.
   {

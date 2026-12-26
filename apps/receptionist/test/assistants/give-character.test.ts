@@ -100,6 +100,8 @@ describe('giving a character to an assistant from the browser (PANT-3380)', () =
       terminal_only: false,
       // Giving a character takes no key (PANT-3412).
       keys: [],
+      // Asked in the browser, so the person sees who asked (PANT-3542).
+      asked_by: 'ui',
     });
 
     // A session paired for one receptionist does not hold the install: it may not even ask.

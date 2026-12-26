@@ -13,14 +13,21 @@ import type { TalkOutcome, VoiceMissing } from '../../src/api/operations';
 import {
   CALLER_NOTE,
   PLAIN_HTTP_NOTE,
+  speakerLine,
   TALK_BY_VOICE,
   Talk,
+  TalkWith,
   VOICE_ADAPTER,
   VOICE_HEARD_BY,
   VOICE_LISTENING,
   VOICE_MISSING_LINE,
+  VOICE_OFF,
+  VOICE_OFF_LINE,
   VOICE_STOPPED,
+  VOICE_UNCHECKED,
+  voiceFixLabel,
 } from '../../src/screens/Talk';
+import { knowsNothingLine } from '../../src/talk/knows';
 import type { VoiceOptions } from '../../src/talk/voice';
 import { createFakeClient } from '../support/fake-client';
 import { asSession, FIT_FORWARD } from '../support/recorded';
@@ -88,6 +95,15 @@ function push(services: ReturnType<typeof setup>['services'], events: readonly S
 }
 
 describe('talk page', () => {
+  it('the typed line has the same Speak button beside it (PANT-3517)', async () => {
+    setup(true);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole('button', { name: 'Talk by typing' }));
+    const line = await screen.findByLabelText('What you say');
+    const speak = await screen.findByRole('button', { name: 'Speak' });
+    expect(speak.closest('form')).toBe(line.closest('form'));
+  });
+
   it('UI.72 a typed conversation from start to outcome', async () => {
     const { calls, services } = setup(false);
     // Every key event still fires; only the timer yield between keys is skipped.
@@ -175,7 +191,7 @@ describe('talk page', () => {
     setup(false, 'speech_server');
     expect(await screen.findByText(VOICE_MISSING_LINE.speech_server)).toBeTruthy();
     expect(VOICE_MISSING_LINE.speech_server).toContain('Cardea does not send the audio anywhere else.');
-    expect(screen.getByRole('link', { name: 'Choose the speech provider' }).getAttribute('href')).toMatch(
+    expect(screen.getByRole('link', { name: 'Choose a speech provider' }).getAttribute('href')).toMatch(
       /\/settings\/reconfigure\/voice_runtime$/,
     );
     expect(screen.queryByRole('button', { name: TALK_BY_VOICE })).toBeNull();
@@ -226,12 +242,55 @@ describe('talk page', () => {
     expect(screen.getByText('cardea start')).toBeTruthy();
   });
 
-  it('says nothing about voice when the server does not say what is missing', async () => {
-    const { container, calls } = setup(false);
+  it('says voice is off when the server does not say what is missing, never only typing (PANT-3518)', async () => {
+    const { calls } = setup(false);
     await waitFor(() => expect(calls.map((c) => c.name)).toContain('talk.voice'));
-    await act(async () => {});
-    expect(container.textContent).not.toMatch(/voice/i);
-    expect(container.querySelectorAll('a, [href]')).toHaveLength(0);
+    const off = await screen.findByRole('button', { name: VOICE_OFF });
+    expect((off as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(VOICE_OFF_LINE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Talk by typing' }).className).toContain('btn-quiet');
+  });
+
+  it('says when voice could not be checked and checks again on the button (PANT-3518)', async () => {
+    let asked = 0;
+    const { client } = createFakeClient({
+      'talk.voice': () => {
+        asked += 1;
+        if (asked === 1) throw new Error('unreachable');
+        return { configured: true };
+      },
+    });
+    renderScreen(<Talk />, { services: fakeServices({ client }) });
+    await userEvent.click(await screen.findByRole('button', { name: VOICE_UNCHECKED }));
+    expect(await screen.findByRole('button', { name: TALK_BY_VOICE })).toBeTruthy();
+  });
+
+  it('with a name the large button calls that assistant and the fix names it too (PANT-3518)', async () => {
+    const ready = createFakeClient({ 'talk.voice': () => ({ configured: true }) });
+    const one = renderScreen(<TalkWith slug="desk" name="Emily" embedded />, {
+      services: fakeServices({ client: ready.client }),
+    });
+    const call = await screen.findByRole('button', { name: 'Call Emily' });
+    expect(call.className).toContain('btn-call');
+    expect(screen.queryByRole('heading', { name: 'Talk' })).toBeNull();
+    expect(screen.queryByText('Things to try')).toBeNull();
+    one.unmount();
+
+    const missing = createFakeClient({ 'talk.voice': () => ({ configured: false, missing: 'voice_runtime' }) });
+    renderScreen(<TalkWith slug="desk" name="Emily" embedded />, {
+      services: fakeServices({ client: missing.client }),
+    });
+    expect((await screen.findByRole('link', { name: 'Set up voice to call Emily' })).getAttribute('href')).toMatch(
+      /\/settings\/reconfigure\/voice_runtime$/,
+    );
+    expect(voiceFixLabel('speech_key', 'Emily')).toBe('Paste the speech key to call Emily');
+  });
+
+  it('says who is speaking from the character state (PANT-3518)', () => {
+    expect(speakerLine('speaking', 'Emily')).toBe('Emily is speaking.');
+    expect(speakerLine('thinking', 'Emily')).toBe('Emily is thinking.');
+    expect(speakerLine('listening', 'Emily')).toBe('Emily is listening. Your turn.');
+    expect(speakerLine(undefined, 'Emily')).toBe('Emily is listening. Your turn.');
   });
 
   it('sends what the talk operations accept and reads what they return', async () => {
@@ -266,5 +325,42 @@ describe('talk page', () => {
       const parsed = byName.get(name)?.output.safeParse(answer);
       expect(parsed?.success, `${name} output: ${JSON.stringify(parsed?.error?.issues)}`).toBe(true);
     }
+  });
+});
+
+describe('talk page with a named assistant (PANT-3518)', () => {
+  it('calls the assistant by name and says when it knows nothing about the company', async () => {
+    const { client } = createFakeClient({
+      'talk.voice': () => ({ configured: true }),
+      'knowledge.list': () => ({ count: 0 }),
+      'assistants.list': () => ({
+        kind: 'done',
+        data: {
+          assistants: [
+            {
+              slug: 'other',
+              character: null,
+              voice: null,
+              derived: false,
+              roles: [{ role: 'elsewhere', audience: 'outside', default: true }],
+            },
+            {
+              slug: 'emily',
+              character: null,
+              voice: null,
+              derived: false,
+              roles: [{ role: SLUG, audience: 'outside', default: true }],
+            },
+          ],
+        },
+        untrusted: {
+          'assistants[0].name': { text: 'Otto', source: 'operator', truncated: false },
+          'assistants[1].name': { text: 'Emily', source: 'operator', truncated: false },
+        },
+      }),
+    });
+    renderScreen(<Talk />, { services: fakeServices({ client }) });
+    expect(await screen.findByRole('button', { name: 'Call Emily' })).toBeTruthy();
+    expect(await screen.findByText(knowsNothingLine('Emily'))).toBeTruthy();
   });
 });

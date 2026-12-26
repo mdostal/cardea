@@ -91,6 +91,7 @@ import {
 import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
+import { approvalWaitMinutes } from './approval-wait.js';
 import { channelProblem } from './channels.js';
 import {
   CONTEXT_ASK_KEYS,
@@ -1263,6 +1264,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => screenOf(document).spend_cents,
     write: (document, value) => ({ ...document, screen: { ...document.screen, spend_cents: value } }),
   } satisfies Settable<number>,
+  // Whether the screen's ask step still answers from the lines heard before a stop (s24-ask-cardea). Off: a stop
+  // ends the ask step too.
+  'screen.ask_after_stop': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => screenOf(document).ask_after_stop,
+    write: (document, value) => ({ ...document, screen: { ...document.screen, ask_after_stop: value } }),
+  } satisfies Settable<boolean>,
   // Every company host heard looked up without a press (s24-research). Protected: hosts leave the install (D41).
   'screen.lookup.auto': {
     allowed: 'true or false',
@@ -2021,6 +2030,7 @@ function view(
     { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
     ...Object.entries(researchOf(document)).map(([key, value]) => ({ setting: `research.${key}`, value })),
     { setting: 'screen.spend_cents', value: screenOf(document).spend_cents },
+    { setting: 'screen.ask_after_stop', value: screenOf(document).ask_after_stop },
     { setting: 'screen.lookup.auto', value: screenOf(document).lookup_auto },
     ...improveRows(document),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
@@ -2632,10 +2642,12 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const system = await openInstalledRegistry(home);
         try {
           const document = await readInstallDocument(system);
+          const stored = await system.installSettings();
           return {
             ok: true as const,
             public_base_url: document.public_base_url ?? null,
-            knowledge_levels: [...catalogue((await system.installSettings()).knowledge_levels)],
+            knowledge_levels: [...catalogue(stored.knowledge_levels)],
+            approvals_wait_minutes: approvalWaitMinutes(stored['approvals.wait_minutes']),
           };
         } finally {
           await system.close();

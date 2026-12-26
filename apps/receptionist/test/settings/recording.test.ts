@@ -183,6 +183,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('brief', 'daily.ts'),
       join('character', 'flayr-account.ts'),
       join('cli', 'services.ts'),
+      // The approvals store reads the install-wide `approvals.wait_minutes` setting, for how long a request waits (PANT-3542).
+      join('control', 'approvals', 'store.ts'),
       // Reads a receptionist's chosen adapters, channels and joiners, to tell which adapter takes a key typed in the
       // browser (PANT-3412); the keys themselves are written by settings/adapter-keys.ts, handed in by core/main.ts.
       join('control', 'ui', 'person-route.ts'),

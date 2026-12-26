@@ -59,6 +59,8 @@ const chatOutput = z.strictObject({
         assistants: z.array(z.string()),
       }),
     ),
+    /** What was asked for that this install does not do yet, in the person's words (PANT-3516). */
+    later: z.array(yours),
   }),
   /** What Create still needs, in plain words; empty when it can run. */
   missing: z.array(z.string()),
@@ -142,6 +144,7 @@ async function view(ctx: OperationContext, chat: SetupChat, failed?: LlmErrorKin
         job: shown(role.job),
         assistants: [...role.assistants],
       })),
+      later: [...(chat.draft.later ?? [])],
     },
     missing,
     ready: missing.length === 0,
