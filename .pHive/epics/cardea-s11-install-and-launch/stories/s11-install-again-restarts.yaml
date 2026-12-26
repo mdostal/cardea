@@ -1,0 +1,17 @@
+id: s11-install-again-restarts
+epic: cardea-s11-install-and-launch
+title: "Pasting the install line again restarts a running Cardea on the new version"
+status: done
+ticket: PANT-3605
+proof:
+- apps/receptionist/test/update/new-install.test.ts
+- apps/receptionist/test/cli/restart.test.ts
+- test/scripts/install.test.ts
+description: |
+  Installing again replaced the program while a running Cardea kept the old version. It now restarts by itself once no
+  call is live and no meeting is in progress, and the page says what it waits for. On macOS a launchd agent keeps
+  Cardea running after the window closes.
+acceptance_criteria:
+- "A new install restarts the running service only when nothing is live (new-install.test.ts)."
+- "Each way Cardea runs has its own restart: systemd, launchd, a window (restart.test.ts)."
+- "The installer writes the launchd agent on macOS unless --no-service (install.test.ts)."

@@ -1,0 +1,96 @@
+// How `cardea start` restarts on a new install, by what runs it (PANT-3605).
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { EXIT_RESTART, type RestartIo, restartOnNewProgram } from '../../src/cli/restart.js';
+import type { HostResult } from '../../src/where/host.js';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function setup(over: Partial<RestartIo> & { answers?: Record<string, number> } = {}) {
+  const ran: string[] = [];
+  const events: string[] = [];
+  let output = '';
+  const io: RestartIo = {
+    env: {},
+    platform: 'darwin',
+    shell: {
+      where: 'this machine',
+      async run(argv): Promise<HostResult> {
+        const line = argv.join(' ');
+        ran.push(line);
+        const code = Object.entries(over.answers ?? {}).find(([prefix]) => line.startsWith(prefix))?.[1] ?? 1;
+        return { code, stdout: '', stderr: '' };
+      },
+    },
+    close: async () => {
+      events.push('close');
+    },
+    write: (text) => {
+      output += text;
+    },
+    exit: (code) => {
+      events.push(`exit ${code}`);
+    },
+    runAgain: async () => {
+      events.push('again');
+      return 3;
+    },
+    launchAgent: join(tmpdir(), 'cardea-no-such-agent.plist'),
+    uid: 501,
+    ...over,
+  };
+  return { io, ran, events, output: () => output };
+}
+
+function agentFile(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'cardea-agent-'));
+  dirs.push(dir);
+  const file = join(dir, 'local.cardea.plist');
+  writeFileSync(file, '<plist/>');
+  return file;
+}
+
+describe('restart on a new install', () => {
+  it('under the launchd agent, exits so the agent starts the new program', async () => {
+    const t = setup({ env: { CARDEA_SUPERVISOR: 'launchd' } });
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', `exit ${EXIT_RESTART}`]);
+    expect(t.ran).toEqual([]);
+  });
+
+  it('from a terminal on macOS, hands over to the agent so the window can be closed', async () => {
+    const agent = agentFile();
+    const t = setup({ launchAgent: agent, answers: { 'launchctl bootstrap': 0 } });
+    await restartOnNewProgram(t.io);
+    expect(t.ran).toEqual([`launchctl bootstrap gui/501 ${agent}`]);
+    expect(t.events).toEqual(['close', 'exit 0']);
+    expect(t.output()).toContain('this window can be closed');
+  });
+
+  it('kicks an agent that is already loaded', async () => {
+    const agent = agentFile();
+    const t = setup({ launchAgent: agent, answers: { 'launchctl kickstart': 0 } });
+    await restartOnNewProgram(t.io);
+    expect(t.ran).toEqual([`launchctl bootstrap gui/501 ${agent}`, 'launchctl kickstart gui/501/local.cardea']);
+    expect(t.events).toEqual(['close', 'exit 0']);
+  });
+
+  it('starts again in the window when the agent does not start', async () => {
+    const t = setup({ launchAgent: agentFile() });
+    await restartOnNewProgram(t.io);
+    expect(t.events).toEqual(['close', 'again', 'exit 3']);
+  });
+
+  it('starts again in the window with no agent and no systemd service', async () => {
+    const t = setup({ platform: 'linux' });
+    await restartOnNewProgram(t.io);
+    expect(t.ran[0]).toContain('systemctl --user show');
+    expect(t.events).toEqual(['close', 'again', 'exit 3']);
+    expect(t.output()).toContain('starts again here');
+  });
+});

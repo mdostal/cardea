@@ -30,6 +30,11 @@ const TEXT_ONLY = [
   // PANT-3536: the link to Flayr's key page on the Characters screen. The person clicks it to open Flayr in a new
   // tab; the page never loads anything from it.
   /^https:\/\/flayr\.social\/developers$/,
+  // PANT-3606: the two Tailscale pages a person clicks to while setting up a private address, and the example address
+  // in the text field. The page loads nothing from them.
+  /^https:\/\/tailscale\.com\/download$/,
+  /^https:\/\/login\.tailscale\.com\/admin\/dns$/,
+  /^https:\/\/desk\.home\.example$/,
 ];
 
 function files(dir: string): string[] {

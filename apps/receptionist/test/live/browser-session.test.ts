@@ -210,6 +210,7 @@ describe('a browser signed in with a pairing code', () => {
       'update.window': { minutes: 30 },
       'update.source': { source: 'github:example/cardea' },
       'update.quiet': {},
+      'update.pending': {},
       'update.migrate': {},
       'update.auto': {},
     };

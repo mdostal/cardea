@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
 ```
 
 2. Wait a few minutes. It brings everything Cardea needs, asks for no administrator password and buys nothing.
-3. Cardea opens in your browser, already signed in. Follow the steps to make your assistant. Cardea keeps running after you close the Terminal window; on a Mac, leave the window open. If no page opens, open the address the window shows.
+3. Cardea opens in your browser, already signed in. Follow the steps to make your assistant. Cardea keeps running after you close the Terminal window. If no page opens, open the address the window shows.
 
 You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, paste the same line again: your assistants and keys are kept.
 
