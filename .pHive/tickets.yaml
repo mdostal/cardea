@@ -416,3 +416,6 @@ tickets:
   PANT-3514:
     kind: chore
     why: "A browser sign-in code lasts thirty minutes instead of five, the refusal names the possible reasons, and the name box says what it is for; the operator met all three on the first real sign-in."
+  PANT-3515:
+    kind: fix
+    why: "The setup plan's ticks, menus, Add and Take out show at once, are sent one at a time in order from what is on screen, and go back with a message when a save fails; leaving a text box by clicking a button saves the text and lands the click; proved by apps/operator-ui/test/setup/setup-chat.test.tsx."
