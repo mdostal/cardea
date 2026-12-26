@@ -10,14 +10,9 @@ const statusOutput = z.strictObject({
   receptionists: z.array(statusEntry),
   /** This machine's user service that starts Cardea at boot, when one is installed (s11-where-it-runs). */
   service: serviceView.optional(),
-  /** When an AI assistant last used this install over MCP, and with which scope (PANT-3534); null when never. */
-  ai: z
-    .strictObject({ last_used_at: z.string(), scope: z.enum(['read', 'write', 'full']) })
-    .nullable()
-    .optional(),
+  /** When an AI assistant last used this install over MCP, and with which scope (PANT-3534); left out when never. */
+  ai: z.strictObject({ last_used_at: z.string(), scope: z.enum(['read', 'write', 'full']) }).optional(),
 });
-
-const aiOf = (use: ReturnType<typeof readMcpLastUse>) => (use === null ? null : { last_used_at: use.at, scope: use.scope });
 
 /**
  * The same answer as `GET /api/v1/status`: every receptionist the caller may reach, ready or blocked
@@ -36,6 +31,7 @@ export const statusGetOperation: Operation<typeof statusInput, typeof statusOutp
     const rows = (await ctx.services.receptionistStatus(ctx.home)).filter((row) => mayReach(ctx, row.slug));
     // A service that cannot be read is left out: the receptionists' status is what this reports first.
     const service = await ctx.services.where?.serviceState(ctx.home).catch(() => null);
+    const use = readMcpLastUse(ctx.home);
     return {
       receptionists: rows.map(({ slug, brand, state, reason, channels, calendar }) => ({
         slug,
@@ -46,7 +42,7 @@ export const statusGetOperation: Operation<typeof statusInput, typeof statusOutp
         ...(calendar === undefined ? {} : { calendar }),
       })),
       ...(service === undefined || service === null ? {} : { service }),
-      ai: aiOf(readMcpLastUse(ctx.home)),
+      ...(use === null ? {} : { ai: { last_used_at: use.at, scope: use.scope } }),
     };
   },
 };

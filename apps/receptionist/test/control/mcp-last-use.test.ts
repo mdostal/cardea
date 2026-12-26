@@ -47,9 +47,9 @@ it('reads a file it did not write as no use, and a home it cannot write never fa
   expect(() => noteMcpUse(join(home, 'missing') as HomePath, 'full')).not.toThrow();
 });
 
-it('status.get reports the last use, or null when there was none', async () => {
+it('status.get reports the last use, and leaves it out when there was none', async () => {
   const ctx = { home, services: { receptionistStatus: async () => [] } } as never;
-  expect((await statusGetOperation.handler(ctx, {})).ai).toBeNull();
+  expect(await statusGetOperation.handler(ctx, {})).not.toHaveProperty('ai');
   noteMcpUse(home, 'full', new Date('2026-12-25T10:00:00.000Z'));
   expect((await statusGetOperation.handler(ctx, {})).ai).toEqual({
     last_used_at: '2026-12-25T10:00:00.000Z',

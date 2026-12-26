@@ -1874,7 +1874,7 @@ export interface Operations {
   // Works with your AI (PANT-3534): when an assistant last used this install over MCP. The rest is not read here.
   'status.get': {
     input: Record<string, never>;
-    output: { ai?: { last_used_at: string; scope: 'read' | 'write' | 'full' } | null };
+    output: { ai?: { last_used_at: string; scope: 'read' | 'write' | 'full' } };
   };
   'contacts.list': {
     input: { slug: string; search?: string; limit?: number; offset?: number };

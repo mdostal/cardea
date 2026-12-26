@@ -41,7 +41,7 @@ export function useAiLastUse(): AiLastUse | null | undefined {
     client.call('status.get', {}).then(
       (result) => {
         if (!live) return;
-        const ai = result.kind === 'done' ? result.data.ai : null;
+        const ai = result.kind === 'done' ? result.data.ai : undefined;
         setUse(ai ? { at: ai.last_used_at, scope: ai.scope } : null);
       },
       () => live && setUse(null),

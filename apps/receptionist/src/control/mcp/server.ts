@@ -82,8 +82,9 @@ export function createMcpServer(
   for (const resource of MCP_RESOURCES) sdk.registerResource(resource);
 
   for (const op of allowed) {
-    // "Works with your AI" shows when an assistant last used it (PANT-3534).
-    const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, () => noteMcpUse(deps.home, scope), {
+    // "Works with your AI" shows when an assistant last used it (PANT-3534); a home with no instance gets nothing.
+    const noteUse = () => opts.prepared?.() !== false && noteMcpUse(deps.home, scope);
+    const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, noteUse, {
       getClientName: () => recordedClientName,
       ...(opts.token?.id !== undefined ? { tokenId: opts.token.id } : {}),
       ...(opts.token !== undefined ? { token: opts.token } : {}),
