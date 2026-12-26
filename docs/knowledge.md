@@ -91,9 +91,14 @@ Making an entry public widens what callers hear, so it is approval-required (D41
 
 - **In a terminal**, `knowledge add --public`, `knowledge update --public` and `knowledge import` (when the file holds a public entry) show the exact text a caller could hear and ask. Typing the confirmation is the approval. `--yes` does not approve it, and a terminal that is not interactive writes nothing and shows the text that awaits approval.
 - **Over the API or MCP**, the same request writes nothing and answers with a pending approval whose summary is that exact text. `cardea approve <id>` at a terminal applies it. `confirmed: true` does not approve it.
+- **In the signed-in browser** (D110), `knowledge.add` also only asks; the person approves it in the page.
 - `knowledge update --public` needs `--kind`, `--title` and `--body` too (copy them from `knowledge show`), so the approval shows the exact words that become public.
 
 Narrowing is confirmed, not approval-required: `knowledge update --private`, `knowledge remove` and `knowledge import --prune` ask for a confirmation (`--yes` on the CLI, `confirm` over the API). A removed or private entry stops being heard at once.
+
+### Switching on answering with the entry
+
+`--answering` on `knowledge add` switches on answering for the receptionist in the same approval, as `knowledge approve --answering` does (PANT-3524): answer rules (the ones already set, or by default public `faq`, `offer` and `info` entries), the level `responding`, and `may_respond`. It needs `--public` and no `--level`. A receptionist whose type cannot answer (`incoming-calls`) is refused in plain words when the change is approved, and nothing is stored; change the type first (`cardea settings set <slug> type full`). The Talk page will use it to ask what the company does before the first call.
 
 ## Drafting entries from your own page
 
@@ -117,7 +122,7 @@ Only a public `https` page is read: no address with a password or port, no IP ad
 
 | CLI | What it does |
 | --- | --- |
-| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public] [--level <id>] [--contact-id <id>]` | Adds one entry |
+| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public [--answering]] [--level <id>] [--contact-id <id>]` | Adds one entry; `--answering` also switches on answering from public entries |
 | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | Changes one entry |
 | `cardea knowledge list <slug> [--kind <kind>] [--tag <tag>] [--public]` | Lists entries |
 | `cardea knowledge show <slug> <id>` | Shows one entry |
