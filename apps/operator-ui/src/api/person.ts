@@ -35,6 +35,8 @@ export interface PhoneLine {
   inside: boolean;
   company: string | null;
   connected: boolean;
+  /** The company and its keys are here, but nobody would hear a call yet: one more press on Connect. */
+  unfinished: boolean;
   number: string | null;
   ready: boolean;
   restart_needed: boolean;

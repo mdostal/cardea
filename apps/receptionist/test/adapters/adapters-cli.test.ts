@@ -114,6 +114,13 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
         state: CAN_BE_CHOSEN,
         choose: 'cardea settings wizard <slug> stt',
       },
+      {
+        capability: 'stt',
+        adapter: 'stt.google',
+        title: 'Google speech to text',
+        state: CAN_BE_CHOSEN,
+        choose: 'cardea settings wizard <slug> stt',
+      },
     ]);
     expect(rowsOf(adapters, 'memory')).toEqual([
       { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: 'active', choose: null },

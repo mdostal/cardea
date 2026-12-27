@@ -431,6 +431,9 @@ tickets:
   PANT-3556:
     kind: plan
     why: "docs/launch-videos.md is the shot list for the videos in which a person interviews a receptionist; the recordings wait for an installed release."
+  PANT-3672:
+    kind: fix
+    why: "A Plivo line is heard by stt.google on the key of the receptionist's Google model, so connecting a number asks for no Deepgram key and a connected line that hears nobody is finished with one press; proved by apps/receptionist/test/wizard-e2e/plivo-google.test.ts and apps/receptionist/test/adapters/stt/conformance.test.ts."
   PANT-3643:
     kind: test
     why: "The browser demo test expects the recorded reasoning step between model selection and the first talk."

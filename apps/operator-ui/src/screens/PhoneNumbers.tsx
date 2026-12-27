@@ -483,7 +483,7 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
   const connected = outside.filter(([, line]) => line.connected);
   // The receptionist chosen at the top of the page first.
   const { slug: chosen } = useSelection();
-  const unconnected = outside.filter(([, line]) => !line.connected && line.number === null);
+  const unconnected = outside.filter(([, line]) => !line.connected && (line.number === null || line.unfinished));
   const free = unconnected.find(([slug]) => slug === chosen) ?? unconnected[0];
   const [holder, setHolder] = useState(connected.length === 0 ? free?.[0] : undefined);
   const [given, setGiven] = useState<PhoneLine | null>(null);
@@ -543,8 +543,12 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
           {free ? (
             <li>
               <span className="connection-text">
-                <strong>Another phone company or account</strong>
-                <span className="small muted">You need its keys. It is connected for {install.name(free[0])}.</span>
+                <strong>{free[1].unfinished ? free[1].company : 'Another phone company or account'}</strong>
+                <span className="small muted">
+                  {free[1].unfinished
+                    ? `One step left for ${install.name(free[0])}. No keys are needed again.`
+                    : `You need its keys. It is connected for ${install.name(free[0])}.`}
+                </span>
               </span>
               <Button variant="secondary" onClick={() => setHolder(free[0])}>
                 Connect
