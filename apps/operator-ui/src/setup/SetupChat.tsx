@@ -260,7 +260,12 @@ export function SetupChat() {
                   {line.who === 'you' ? (
                     <OwnWords text={line.text} truncated={line.truncated} />
                   ) : (
-                    <UntrustedText text={line.text} source="assistant" label="Setup assistant" truncated={line.truncated} />
+                    <UntrustedText
+                      text={line.text}
+                      source="assistant"
+                      label="Setup assistant"
+                      truncated={line.truncated}
+                    />
                   )}
                 </div>
               ))}
