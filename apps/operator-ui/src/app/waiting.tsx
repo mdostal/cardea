@@ -6,6 +6,7 @@ import { useContext } from 'react';
 import { Link } from 'wouter';
 import { useHeldRequests } from '../meetings/held';
 import { type ApprovalItem, ApprovalsContext } from './approvals';
+import { useRise } from './motion';
 import { useSelection } from './services';
 
 export interface Waiting {
@@ -50,10 +51,17 @@ export function useWaiting(): Waiting {
 
 /** The count on Home in the menu; nothing when nothing waits. A screen reader hears both parts. */
 export function WaitingBadge() {
-  const { count, label } = useWaiting();
+  const { count, label, loaded } = useWaiting();
+  // It pops once each time the count goes up (PANT-3618), never when it goes down or when the app opens.
+  const rises = useRise(count, loaded);
   if (count === 0) return null;
   return (
-    <span className="badge nav-badge" data-testid="waiting-badge" title={label}>
+    <span
+      key={rises}
+      className={rises ? 'badge nav-badge pop' : 'badge nav-badge'}
+      data-testid="waiting-badge"
+      title={label}
+    >
       <span aria-hidden="true">{count}</span>
       <span className="visually-hidden">{label}</span>
     </span>

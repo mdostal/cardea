@@ -3,7 +3,7 @@
 // meetings, and the last conversations with who called and what about (PANT-3425), under one line that says how
 // things stand.
 // Summaries, titles and caller fields are outside text: they reach the screen only through `UntrustedText`, as text.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useApprovals } from '../app/approvals';
 import { useConnections } from '../app/connections';
@@ -49,11 +49,15 @@ function useHeldReplies(slug: string): number | null {
 }
 
 function Waiting({ slug }: { slug: string }) {
-  const { rows, now } = useApprovals();
+  const { rows, leaving, now } = useApprovals();
   const waiting = useWaiting();
   const replies = useHeldReplies(slug);
   const { count: unread } = useUnread();
   const nothing = waiting.loaded && waiting.count === 0 && rows.length === 0 && !replies && !unread;
+  // "Nothing waits for you" arrives softly only after the last thing was decided here (PANT-3618), never on opening
+  // Home, which somebody does many times a day.
+  const hadSome = useRef(false);
+  if (rows.length > 0 || waiting.count > 0) hadSome.current = true;
   return (
     <section className="card" aria-labelledby="home-waiting">
       <div className="card-h">
@@ -74,7 +78,7 @@ function Waiting({ slug }: { slug: string }) {
       {rows.length > 0 ? (
         <ul className="approvals" aria-label="Approvals">
           {rows.map((item) => (
-            <ApprovalRow key={item.id} item={item} now={now} selected={false} compact />
+            <ApprovalRow key={item.id} item={item} now={now} selected={false} compact leaving={leaving.has(item.id)} />
           ))}
         </ul>
       ) : null}
@@ -94,7 +98,7 @@ function Waiting({ slug }: { slug: string }) {
           ) : null}
         </ul>
       ) : null}
-      {nothing ? <EmptyState complete title="Nothing waits for you" /> : null}
+      {nothing ? <EmptyState complete title="Nothing waits for you" arrives={hadSome.current} /> : null}
     </section>
   );
 }
@@ -263,7 +267,7 @@ function LastConversations({ recent, failed, retry }: ReturnType<typeof useRecen
     <section className="card" aria-labelledby="home-last">
       <h2 id="home-last">Last conversations</h2>
       {failed ? <Failed retry={retry}>The conversations could not be read.</Failed> : null}
-      {recent === null && !failed ? <Loading what="conversations" /> : null}
+      {recent === null && !failed ? <Loading what="conversations" shape="rows" /> : null}
       {recent?.rows.length === 0 ? (
         <EmptyState title="No conversations yet">
           <Link href="/talk">Talk to it yourself</Link>: the conversation shows up here.

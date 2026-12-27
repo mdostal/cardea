@@ -10,6 +10,7 @@ import { Link, matchRoute, useLocation, useRouter } from 'wouter';
 import { Button } from '../components/Button';
 import { MenuIcon } from '../components/icons';
 import { addAnotherPath } from '../screens/setup-paths';
+import { useLeave } from './motion';
 import { useReceptionists } from './receptionists';
 import { type Section, sectionMatches } from './routes';
 import { useSelection } from './services';
@@ -20,6 +21,9 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
   const [location] = useLocation();
   const { slug } = useSelection();
   const own = useReceptionists().list?.find((one) => one.slug === slug);
+  // Close, Escape and a tap outside send the sheet back down first (PANT-3618); choosing a screen goes there at once.
+  const leave = useLeave(ref);
+  const dismiss = () => leave(onClose);
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -37,7 +41,7 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
       className="nav-sheet"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        dismiss();
       }}
       onClose={() => {
         if (!ref.current?.open) onClose();
@@ -47,7 +51,7 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
         if (event.target !== event.currentTarget) return;
         const box = event.currentTarget.getBoundingClientRect();
         const { clientX: x, clientY: y } = event;
-        if (x < box.left || x > box.right || y < box.top || y > box.bottom) onClose();
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) dismiss();
       }}
     >
       <h2 id={`${id}-title`}>More</h2>
@@ -74,7 +78,7 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
           </li>
         </ul>
       </nav>
-      <Button variant="secondary" className="nav-sheet-close" onClick={onClose}>
+      <Button variant="secondary" className="nav-sheet-close" onClick={dismiss}>
         Close
       </Button>
     </dialog>
