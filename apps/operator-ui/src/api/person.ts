@@ -12,12 +12,39 @@ export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 export const KEY_ROUTE = '/api/v1/ui/key';
 export const BOOKING_ROUTE = '/api/v1/ui/booking';
 export const PHONE_ROUTE = '/api/v1/ui/phone';
+export const OPERATOR_PHONE_ROUTE = '/api/v1/ui/operator-phone';
 export const DEVICE_ROUTE = '/api/v1/ui/device';
 
 /** What "Add a device" answers (PANT-3603). `elsewhere`: this browser is not on the computer Cardea runs on. */
 export type NewDevice =
   | { state: 'elsewhere' | 'no_address' }
   | { state: 'ready'; code: string; minutes: number; address: string; qr: string[] };
+
+/** The one number Cardea may ring by itself (PANT-3665). Numbers come back masked, and the code never does. */
+export interface OperatorPhone {
+  number: string | null;
+  /** Typed, but its code was not keyed on a call yet. */
+  waiting: string | null;
+  /** Who holds the call; null lets Cardea choose. */
+  role: string | null;
+  roles: string[];
+  agents: boolean;
+  /** Two calls in a row ended on wrong codes: nothing is rung until this person allows it. */
+  locked: boolean;
+  update_at: string | null;
+  /** What keeps a call from being placed now, in the server's words. */
+  problem: string | null;
+  /** The last call. What was said is outside text. */
+  last: {
+    purpose: 'confirm' | 'status';
+    state: string;
+    at: string;
+    lines: { who: 'operator' | 'assistant'; text: string }[];
+    follow_ups: { kind: 'question' | 'note'; text: string }[];
+  } | null;
+}
+export type OperatorPhoneAsk =
+  { number: string; code: string } | { call: 'now' } | { role: string | null } | { agents: boolean } | { allow: true };
 
 /** A phone company this page can connect, with the keys it asks for. */
 export interface PhoneCompany {
@@ -307,6 +334,8 @@ export interface PersonClient {
    */
   giveFlayrKey(key: string, wide?: boolean): Promise<FlayrKeyGiven>;
   phoneLine(receptionist: string): Promise<PhoneLine>;
+  /** The operator's own phone: as it stands, or after one change or call. */
+  operatorPhone(ask?: OperatorPhoneAsk): Promise<OperatorPhone>;
   /** Checks the company's keys and connects it. Buys nothing. */
   connectPhone(receptionist: string, company: string, keys: Record<string, string>): Promise<PhoneLine>;
   /** The numbers the account has and the ones on offer. Buys nothing. */
@@ -416,6 +445,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
       (await post<{ times: string[] }>(BOOKING_ROUTE, { receptionist, tried, event, time_zone: timeZone })).times,
     connectBooking: async (receptionist, tried, choice) =>
       (await post<{ connected: string[] }>(BOOKING_ROUTE, { receptionist, tried, ...choice, connect: true })).connected,
+    operatorPhone: (ask) => post<OperatorPhone>(OPERATOR_PHONE_ROUTE, ask ?? {}),
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),

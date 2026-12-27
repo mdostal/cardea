@@ -117,6 +117,7 @@ import {
   tunnelStatusOperation,
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
+import { OPERATOR_CALL_OPERATIONS } from './ops/operator-call.js';
 import { PHONE_AGENT_OPERATIONS } from './ops/phone-agent.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
 import { PUBLIC_ADDRESS_OPERATIONS } from './ops/public-address.js';
@@ -280,6 +281,7 @@ export const ALL_OPERATIONS = [
   ...CONTACTS_LINKS_OPERATIONS,
   ...A2A_OPERATIONS,
   ...PHONE_AGENT_OPERATIONS,
+  ...OPERATOR_CALL_OPERATIONS,
   contactsImportOperation,
   ...RULES_OPERATIONS,
   ...MEMORY_ACCOUNT_OPERATIONS,

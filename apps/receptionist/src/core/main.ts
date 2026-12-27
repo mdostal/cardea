@@ -126,6 +126,7 @@ import type {
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
+import { settleOperatorCalls } from '../operator-call/store.js';
 import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
@@ -229,6 +230,7 @@ import { createMeetingFallbackServices } from './meetings-fallback.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { startNotetakerWatch } from './notetaker-watch.js';
+import { createOperatorCallSide } from './operator-call.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
@@ -804,6 +806,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
     handover: (slug) => pushing?.handover(slug),
     media,
+    operatorCall: () => operatorCalls,
   });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
@@ -811,6 +814,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     runtime ??= mechanism.open(home, live);
     return runtime;
   };
+  // The calls Cardea places to the operator's own confirmed number (PANT-3665). What the last run left open is over
+  // and is never placed again.
+  await settleOperatorCalls(home, Date.now());
+  const operatorCalls = createOperatorCallSide({
+    home,
+    runtime: openedHome,
+    mechanism,
+    secrets: createLocalSecretBackend({ home, env }),
+    logger,
+  });
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
   const voiceReady = new Set<string>(opts.talkVoice?.ready ?? []);
   // Without a local voice pair, the Talk page's voice runs on the receptionist's Google key (PANT-3420).
@@ -1007,6 +1020,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
     meetingFallback: fallback,
+    operatorCalls,
     ...(talk === undefined ? {} : { talk }),
     ...(tryIt === undefined ? {} : { tryIt }),
     meetings: createMeetingsServices({
@@ -1189,7 +1203,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
 
   let bindingStore: SystemStore | undefined;
   const closePublicSide = async (): Promise<void> => {
+    // The channels end their calls first, so a talk with the operator is over when its side closes.
     await runtime?.close();
+    await operatorCalls.close();
     await bindingStore?.close();
   };
 
@@ -1788,6 +1804,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     const wiring = await wirePhone(scope);
     return {
       ...wiring,
+      ...(origin.live?.operatorCall === undefined ? {} : { operatorCall: origin.live.operatorCall() }),
       outbound: (event) =>
         withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
           onCall(engine, store, event),

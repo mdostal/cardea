@@ -274,7 +274,11 @@ export interface ReceptionistRuntimeDeps {
    * (no memory, earlier conversations or caller card), nothing is recorded, booked or stored, and it has no live
    * side. Fillers are previewed as on a call, whatever the path.
    */
-  trial?: { persona(): TrialPersona };
+  trial?: {
+    persona(): TrialPersona;
+    /** The one code-led talk this trial runs, and nothing else: a call Cardea placed to the operator (PANT-3665). */
+    run?: NonNullable<ConversationHostDeps['intake']>;
+  };
 }
 
 /**
@@ -940,7 +944,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const { pairing } = deps;
 
     const trialOnly = (options: ConversationHostDeps): ConversationHostDeps =>
-      deps.trial === undefined ? options : withoutCallers(options);
+      deps.trial === undefined
+        ? options
+        : { ...withoutCallers(options), ...(deps.trial.run === undefined ? {} : { intake: deps.trial.run }) };
 
     let nextId = 0;
     const onSignal = (sessionId: string, signal: 'booked' | 'ask_again' | 'refused') => {

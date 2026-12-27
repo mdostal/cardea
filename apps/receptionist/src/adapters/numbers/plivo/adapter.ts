@@ -74,7 +74,8 @@ function offerOf(r: z.infer<typeof row>): NumberOffer {
 }
 
 export type PlivoNumbers = NumbersAdapter & {
-  dial(from: string, to: string, answer: string): Promise<string>;
+  /** `limits`: how long it rings, and when the phone company cuts the call whatever Cardea does (PANT-3665). */
+  dial(from: string, to: string, answer: string, limits?: { ringSeconds: number; cutSeconds: number }): Promise<string>;
 };
 export function plivoNumbers(id: string, token: string): PlivoNumbers {
   if (!/^[a-zA-Z0-9_-]+$/.test(id) || !token) throw new NumbersError('auth', 'Check the Plivo Auth ID and token.');
@@ -107,7 +108,7 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
   }
   return {
     channelId: 'channel.phone-plivo',
-    async dial(from, to, answer) {
+    async dial(from, to, answer, limits) {
       if (!digits.test(from) || !digits.test(to) || !answer.startsWith('https://')) throw failed();
       const result = await request('Call/', z.object({ request_uuid: z.string().uuid() }), {
         from,
@@ -119,6 +120,7 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
         machine_detection_method: 'POST',
         hangup_url: answer,
         hangup_method: 'POST',
+        ...(limits && { ring_timeout: String(limits.ringSeconds), time_limit: String(limits.cutSeconds) }),
       });
       return result.request_uuid;
     },
