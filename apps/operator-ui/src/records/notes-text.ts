@@ -17,7 +17,7 @@ export const OWNERS: Record<Exclude<CallNotesOwner, 'someone'>, string> = {
 
 export const KINDS: Record<CallNotesKind, string> = { request: 'Asked for', complaint: 'Complaint', agreed: 'Agreed' };
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Takes out every address of this install: a full address on `origin`, and a path under the page's own base
@@ -25,8 +25,8 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 export function withoutInstallLinks(text: string, origin: string, base = '/ui'): string {
   let out = text;
-  if (origin) out = out.replace(new RegExp(`${escape(origin)}[^\\s)\\]>"']*`, 'gi'), '');
-  if (base) out = out.replace(new RegExp(`(^|[\\s(\\[<"'])${escape(base)}/[^\\s)\\]>"']*`, 'g'), '$1');
+  if (origin) out = out.replace(new RegExp(`${escapeRegExp(origin)}[^\\s)\\]>"']*`, 'gi'), '');
+  if (base) out = out.replace(new RegExp(`(^|[\\s(\\[<"'])${escapeRegExp(base)}/[^\\s)\\]>"']*`, 'g'), '$1');
   return out
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ +([.,;:])/g, '$1')

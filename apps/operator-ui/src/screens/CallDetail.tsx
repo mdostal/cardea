@@ -38,6 +38,7 @@ import {
   WITHHELD,
   whenInList,
 } from '../records/text';
+import { turnEvents } from '../records/turns';
 
 const CALLER_MARK = 'As the caller said it';
 
@@ -51,27 +52,6 @@ type Loaded =
   | { kind: 'failed' }
   | { kind: 'missing' }
   | { kind: 'call'; call: CallRecord | CallSummary; untrusted: Untrusted; withheld: boolean };
-
-/** The stored turns as the stream's spoken events, so the shared `Transcript` draws them. */
-function turnEvents(call: CallRecord, untrusted: Untrusted): StreamEvent[] {
-  return (call.transcript ?? []).flatMap((turn, i) => {
-    const text = untrustedAt(untrusted, `call.transcript[${i}].text`);
-    if (!text) return [];
-    return [
-      {
-        seq: turn.idx,
-        type: turn.role === 'party' ? 'turn.heard' : 'reply.spoken',
-        sessionId: call.id,
-        at: '',
-        data: {
-          ...(turn.role === 'party' ? {} : { by: turn.role === 'operator' ? 'operator' : 'receptionist' }),
-          ...(typeof turn.at_ms === 'number' ? { atMs: turn.at_ms } : {}),
-        },
-        untrusted: { text: { ...text, source: turn.role } },
-      },
-    ];
-  });
-}
 
 function useCall(slug: string | null, id: string): { loaded: Loaded; retry(): void } {
   const { client } = useServices();
