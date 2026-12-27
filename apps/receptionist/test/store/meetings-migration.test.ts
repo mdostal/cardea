@@ -81,6 +81,7 @@ describe('migration 0011 (J3.28)', () => {
         audio_lead_ms: null,
         assistant: null,
         assistant_from: null,
+        number_check: null,
       })),
     );
     expect(await store.all('select * from messages')).toEqual(messages);
