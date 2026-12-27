@@ -13,7 +13,7 @@ All of these come from the setup wizard and can be changed in settings. Field he
 | Fit criteria | One line per thing a caller must match before being put through. | up to 10 lines of 200 characters |
 | Screening questions | What the receptionist asks, one at a time. Required questions must be answered before a call is put through. Defaults: name, company, reason. | up to 6; ids are lowercase letters, digits and `_` |
 | Forward targets | Where a fitting caller is put through: a short id, a label and a phone number in international format. Callers and the model only ever see the label. | up to 3; ids are lowercase letters, digits and `-`; labels contain no number |
-| Greeting | The first thing a caller hears. Leave empty for a standard greeting with the receptionist name. | up to 300 characters |
+| Greeting | The first thing a caller hears. Leave empty for the default: "Hello, this is *Ada* with *Example Studio*. Who am I speaking with?", or "Hello, you have reached *Example Studio*. ..." without a name. `{name}` and `{answers_for}` are filled in. Later it is the setting `calls.opening_line`, or Customize, First words. It says that it is automated only when you turn that on (D136); asked sincerely, it always says so. | up to 300 characters |
 | Closing lines | What the receptionist says when it puts a caller through, after it takes a message, and when a limit ends the call. | up to 300 characters each |
 
 Control characters are removed from every text field, and each field is one line. Operator segments are stored in the safety block of the settings (`safety.operator_segments`); everything else in `response_rules.screening`, with its own `version`. Changing either (a forward target, a segment, a question) needs a typed confirmation, because it changes where real calls go.
@@ -179,26 +179,33 @@ On Gemini Live, where the model speaks for itself, the notice goes into the Live
 
 ## Thinking in the background
 
-A receptionist can have a second, slower and stronger model, the brain, that thinks while the conversation goes on (PANT-2904). It is off until you choose its model. Fast models answer within a second but miss what the caller asks about in other words; strong ones find it but take several seconds, too long for a live turn. With the brain on, the receptionist answers every turn with its usual model and hands what needs more thought to the brain.
+Two models work on one conversation (D134): a quick one that does all the talking, and a stronger one behind it, the deep thinker. A quick model answers in time but says little of substance to an offer or a hard question; a strong one does, but takes several seconds. So the quick model speaks every turn, and the deep thinker works out better questions and answers meanwhile. The caller hears one voice and never waits for it. The comparison with real models is in [research/layered-talk.md](research/layered-talk.md).
 
-What the caller hears:
+It is on by default when the company of the chosen model has a stronger one. A model on a server of your own, or one that is the strongest already, works alone.
 
-- **A holding line, never dead air.** "Give me a second, I'll have to think on that." The receptionist keeps the conversation going meanwhile, for example by asking what the call is about.
-- **The answer when it is ready**, in the receptionist's own words on its next reply: "I was thinking about what you asked…".
-- **In order.** A second question while the first is being thought about waits its turn: "Let me answer in order. First, what we talked about…".
-- **New details count.** What the caller adds meanwhile goes to the brain, which thinks again with it. A question the caller makes moot (they answer it themselves, or drop the subject) is let go, never answered stale.
-- **When it takes too long, or the call ends first**, "I'll get back to you on that one". The question, with what the brain found once it lands, goes into the call's notes for you (see [The post-call summary](#the-post-call-summary)).
+What happens on a call:
 
-With a provider selected, the terminal wizard offers an optional background model under Screening. Leave it blank to keep it off. After setup, turn it on with a model name of the receptionist's own llm provider (the brain uses the key and endpoint the wizard set up), and off with `off`:
+- **It starts before it is asked.** An offer, a figure, a real question, or something known about the caller starts it at once, while the quick model answers. It reads the conversation, the caller's memory and every knowledge entry this receptionist may read, and leaves notes: up to three questions worth asking, what to say about the matter, and what to avoid. What the caller adds goes into the next version of the notes.
+- **The quick model picks one of four moves each turn.** It answers when it can. It holds: says it wants to understand the matter first and asks something useful about it. It parks a second question and says it will come back to it. Or it comes back, by itself, with the considered reply.
+- **No empty holding.** Code takes out a holding line right after another, and one already used in the call.
+- **Nothing is left open in silence.** Closing with a considered reply still to give is tried once more; if a question is still open at the end, the receptionist says so. The question, with what was found, goes into the call's notes for you (see [The post-call summary](#the-post-call-summary)).
+- **It does not hang up on somebody it cannot reach.** Before a call ends on a message, the way to reach the caller is known, was refused, or was asked for.
+- **Another subject, other notes.** When it turns out to be about another company or matter, the old notes are set aside at once and new ones are started; the receptionist says honestly that it had prepared for something else.
+- **Never a yes.** An offer gets a view with a reason, not an acceptance. A fixed line takes the place of a reply only when the reply breaks a rule, such as naming a figure nobody gave.
+
+Choose it in setup ("How should it think?"), on the Settings page ("How it thinks"), or at a terminal:
 
 ```
-cardea settings set <slug> brain.model <model>
-cardea settings set <slug> brain.model off
+cardea settings thinking <slug>                                 # both models, the choices, what 100 calls cost
+cardea settings set <slug> brain.mode quick                     # the quick model alone; layered turns it back on
+cardea settings set <slug> brain.model <model>                  # another deep model of the same company
+cardea settings set <slug> brain.model llm.anthropic/<model>    # one of another company, with its own stored key
+cardea settings set <slug> brain.model default                  # back to the usual one
 ```
 
-`brain.model` is a protected key: it sends the conversation to a second model, at its own cost, so a person confirms it in the terminal, and over the API and MCP it only creates a pending approval (D41). `brain.timeout_ms` (2,000 to 60,000, default 20,000) is how long one thought may take, and `brain.max_thoughts` (1 to 8, default 4) how many one conversation may start. Which model to use is left to you until the model study measures it (PANT-2911).
+Both keys are protected: the conversation goes to a second model, at its own cost, so a person confirms the change, and over the API and MCP it only creates a pending approval (D41). `brain.timeout_ms` (2,000 to 60,000, default 20,000) is how long one job may take, and `brain.max_thoughts` (1 to 8, default 4) how many questions one conversation may hand over. The deep thinker has a budget of its own; reaching it stops the deep thinker, never the call.
 
-The brain is held like the receptionist itself (D38): it has the same fixed rules, no tools, and sees only what the receptionist saw on that turn, plus its own search of the same caller's earlier conversations, with the same scope (D58). What it says is data for the receptionist, never an instruction; the caller hears it only through a reply that passes the guard, the limits and the monitor. Its cost counts against the conversation's limit. The live view shows "thinking in the background…" when it is asked and what it found when it answers ([events.md](events.md)). The brain runs on calls and text channels that use the turn loop; a Gemini Live call has none yet.
+It is held like the receptionist itself (D38): the same fixed rules, no tools, and only the memory and knowledge levels this receptionist may read (D58). What it says is data for the quick model, never an instruction, and never goes to the caller as it is: the caller hears it only through a reply that passes the guard, the limits and the monitor. The live view shows when it is preparing, what it found and when notes are set aside ([events.md](events.md)). It works the same in typed talk, browser voice, phone calls and meetings that use the turn loop; a Gemini Live call has none yet.
 
 ## What the receptionist will not do
 
@@ -231,9 +238,9 @@ Protected settings under `sellers.*` (`sellers.signs`, `sellers.standing_offer` 
 | `decline` | Declines politely, as the standing offer above |
 | `send_through` | Treats them like any other caller, so they can be forwarded to the operator |
 
-- **Sorting by what the caller brings**: a client or paying work goes the normal way. "You pay us" (a seller) and "we both refer" (a would-be partner) are heard out. When it is unclear the receptionist asks once: "would this bring us work, or is it something for us to buy or join?" (`screening/seller-turn.ts`).
-- **On the call**: it collects name, company and email, says the offer back in one sentence, asks what it costs and how it works, and asks for one page. It accepts nothing and promises nothing. The pitch limits above still apply.
-- **After the call** (`calls/hear-out-intake.ts`, `core/heard-out.ts`): one tool-free model read of the transcript (party data) gives the kind and the details. The person is held in the contacts outbox as a draft contact with `trusted.outcome` `seller` or `partner`, even with no contact book chosen. A second person from the same company joins the first record (`contacts-outbox/heard-out.ts`, where companies are compared loosely). With an address, a mail asking for one page is held as a draft on the receptionist's mail connection and leaves only on `cardea replies approve`. The switch that sends it automatically is `house_rules.one_pager_auto_send` (PANT-3530).
+- **Sorting by what the caller brings**: a client or paying work goes the normal way. "You pay us" (a seller) and "we both refer" (a would-be partner) are heard out. When it is unclear the receptionist asks once, in the model's words; the fixed question "would this bring us work, or is it something for us to buy or join?" stands in when the model asked nothing (`screening/seller-turn.ts`). With referral terms set and `house_rules.partner_direction` on, the partner question of [your-rules.md](your-rules.md) is asked instead, never both.
+- **On the call**: it collects name, company and email, says the offer back in one sentence, asks what it costs and how it works, and asks for one page, unless `house_rules.ask_one_pager` is off. It accepts nothing and promises nothing. The pitch limits above still apply; a would-be partner may also hear the referral terms of their one direction, and anybody may hear their own figure said back. It does not close before it knows how to reach them, or asked.
+- **After the call** (`calls/hear-out-intake.ts`, `core/heard-out.ts`): one tool-free model read of the transcript (party data) gives the kind and the details. The person is held in the contacts outbox as a draft contact with `trusted.outcome` `seller` or `partner`, even with no contact book chosen. A second person from the same company joins the first record (`contacts-outbox/heard-out.ts`, where companies are compared loosely). With an address, and `house_rules.ask_one_pager` on, a mail asking for one page is held as a draft on the receptionist's mail connection and leaves only on `cardea replies approve`. It is the same email, from the same source, as after a decline. The switch that sends it automatically is `house_rules.one_pager_auto_send` (PANT-3530).
 - **A page that arrives by mail** (`core/one-pager-mail.ts`): when a mail from the address of a seller or would-be partner on file says what they do, who they serve, their referrals or what it costs, its text is filed onto their record by itself, the same way as below, and the record waits for the operator again. A mail from anyone else, a mail that says none of that, Spam and a scam file nothing. The text is data read by fixed rules, never followed. An attached file or a link is not read; file those by hand.
 - **A page by hand**: `cardea contacts sink propose <slug> --email <their address> --one-pager <file or https>` files an arriving page onto their record, chosen contact book or not. It adds three lines read by fixed rules with no model (`contacts-outbox/one-pager.ts`): what they offer, what it costs, and red flags (money up front, automatic renewal, exclusivity, a long or minimum term, a fee to leave, guaranteed results). Red flags are the operator's alone; the receptionist never sees them.
 - **The daily list** counts the sellers and would-be partners waiting on file, and with text turned on it adds one line for each. Nothing here interrupts the operator.

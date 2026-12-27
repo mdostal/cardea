@@ -250,7 +250,7 @@ describe('the setup interview', () => {
       slug: 'team-line',
       answers: {
         brand: 'Sample Bikes',
-        blurb: 'help the team on the road. a three-person bicycle repair shop',
+        blurb: 'Help the team on the road. A three-person bicycle repair shop',
         type: 'internal-call-centre',
         'persona.sound': 'casual',
       },

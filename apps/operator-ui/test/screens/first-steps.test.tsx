@@ -68,14 +68,10 @@ describe('Get it ready, on Home', () => {
     ).toBe('/knowledge');
     expect(screen.getByRole('link', { name: /Give it a phone line/ }).getAttribute('href')).toBe(PHONE_PATH);
     const order = [...document.querySelectorAll('.next-steps li strong')].map((node) => node.textContent);
-    expect(order).toEqual([
-      'Talk to it',
-      'Customize it',
-      'Teach it',
-      'Connect your calendar',
-      'Give it a phone line',
-      'Switch answering on',
-    ]);
+    expect(order).toEqual(['Customize it', 'Teach it', 'Give it a phone line', 'Switch answering on']);
+    // What is behind is one line, not a row each.
+    expect(document.querySelector('.steps-behind')?.textContent).toContain('Talk to it');
+    expect(screen.getByRole('progressbar', { name: 'Steps done' }).getAttribute('value')).toBe('2');
     expect(screen.queryByRole('link', { name: /Talk to it/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Hide this list' }));
     expect(screen.queryByText('Get it ready')).toBeNull();
@@ -130,20 +126,20 @@ describe('the front of Settings', () => {
     expect(calls.some((call) => call.name === 'settings.set')).toBe(false);
   });
 
-  it('lists the connections in plain words, the less used ones and every raw setting closed', async () => {
+  it('lists the connections in plain words, the less used ones closed', async () => {
     const { client: fake } = client({ booking: 'booking.google', answering: true, calls: 0 });
-    const { container } = renderScreen(
+    renderScreen(
       <Route path="/settings/:page?/:capability?">
         <Settings />
       </Route>,
-      { services: fakeServices({ client: fake }), path: '/settings' },
+      { services: fakeServices({ client: fake }), path: '/settings/connections' },
     );
     const list = await screen.findByRole('region', { name: 'Connections' });
     expect(within(list).getByRole('link', { name: /Connect.*Phone line/ })).toBeTruthy();
-    expect(within(list).getByText('Booking calendar in use')).toBeTruthy();
+    // Once in the picture of how it fits together, once in the list.
+    expect(within(list).getAllByText('Booking calendar in use')).toHaveLength(2);
+    expect(within(list).getByRole('heading', { name: 'How it fits together' })).toBeTruthy();
     const more = within(list).getByText('Search by meaning').closest('details');
     expect(more?.open).toBe(false);
-    expect((container.querySelector('.every-setting') as HTMLDetailsElement).open).toBe(false);
-    expect(within(screen.getByRole('region', { name: 'Answering' })).getByText(/^On\./)).toBeTruthy();
   });
 });

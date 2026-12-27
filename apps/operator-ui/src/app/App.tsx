@@ -28,10 +28,41 @@ export interface AppProps {
   host?: string;
 }
 
+const CHOSEN = 'cardea-receptionist';
+
+/** The receptionist chosen last in this browser, so a reload stays with it. */
+function lastChosen(): string | null {
+  // A booking notice names its receptionist in the address: #<receptionist>/<request>.
+  const linked = /^#([^/]+)\/bk_[^/]+$/.exec(window.location.hash)?.[1];
+  if (linked) return linked;
+  try {
+    return localStorage.getItem(CHOSEN);
+  } catch {
+    return null;
+  }
+}
+
+function keepChosen(slug: string) {
+  try {
+    localStorage.setItem(CHOSEN, slug);
+  } catch {
+    // Without storage a reload begins with the first one.
+  }
+}
+
 /** Signed out (no token, or a 401 cleared it): the sign-in screen. Signed in: the shell. */
 export function App({ services, location, base, fetch, thisComputer, reachability, host }: AppProps) {
-  const [slug, setSlug] = useState<string | null>(null);
-  const selection = useMemo<Selection>(() => ({ slug, select: setSlug }), [slug]);
+  const [slug, setSlug] = useState<string | null>(lastChosen);
+  const selection = useMemo<Selection>(
+    () => ({
+      slug,
+      select: (next) => {
+        keepChosen(next);
+        setSlug(next);
+      },
+    }),
+    [slug],
+  );
   const { session } = services;
   const token = useSyncExternalStore(session.subscribe, session.token, session.token);
 

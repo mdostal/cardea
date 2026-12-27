@@ -16,6 +16,8 @@ export const BookingEventTypeSchema = z.strictObject({
   title: z.string(),
   lengthMinutes: z.number().int().positive(),
   requiresEmail: z.boolean().optional(),
+  /** The public page guests book it on, the operator's own domain included. Untrusted data from outside. */
+  url: z.string().optional(),
 });
 export type BookingEventType = z.infer<typeof BookingEventTypeSchema>;
 
@@ -217,6 +219,13 @@ export class BookingBusyError extends BookingError {
   }
 }
 
+/** What the booking account itself says about its owner's time, for setup only. */
+export interface BookingAccount {
+  timeZone?: string;
+  /** The weekly hours the provider offers times in. Cardea never copies them: the provider applies them itself. */
+  hours?: { days: string[]; from: string; to: string }[];
+}
+
 /** The `booking` capability contract. */
 export interface BookingAdapter {
   /**
@@ -244,6 +253,8 @@ export interface BookingAdapter {
   readonly defaultEventType?: string;
   /** Lists bookable event types for the configured account. */
   eventTypes(signal: AbortSignal): Promise<BookingEventType[]>;
+  /** The account's own time zone and weekly hours, as far as the provider says; setup shows them. */
+  account?(signal: AbortSignal): Promise<BookingAccount>;
   checkEventType?(id: string, signal: AbortSignal): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Lists free slots in the given UTC window for an event type. */
   slots(window: BookingWindow, signal: AbortSignal): Promise<BookingSlot[]>;

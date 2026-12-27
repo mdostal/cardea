@@ -24,6 +24,7 @@ import type { StartHook, StartHookContext } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
 import { meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
+import { numbersRefusal } from '../settings/standing.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistRow } from '../store/system-store.js';
@@ -170,7 +171,17 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       };
 
       const bindAll = async (publicBaseUrl: string): Promise<void> => {
+        const standing = await install.read();
         for (const row of phones) {
+          // A copy of an install that may still answer elsewhere takes no number away from it (PANT-2886).
+          const refusal = numbersRefusal(standing, row.id);
+          if (refusal !== undefined) {
+            for (const line of (await lines(ctx.home)).filter((one) => one.account === row.slug)) {
+              await markBound(ctx.home, line.route, false, refusal);
+            }
+            log.warn({ receptionist: row.slug }, `the phone number is not connected. ${refusal}`);
+            continue;
+          }
           try {
             // Every number this account holds, whoever answers it, each at its own address (PANT-3521).
             const held = (await lines(ctx.home)).filter((line) => line.account === row.slug);
@@ -235,9 +246,15 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
           await install.set(PUBLIC_BASE_URL_KEY, address);
           await bindAll(address);
         };
+        // An address of the operator's own, taken into use while this tunnel runs, is not written over.
+        const adoptUnlessReplaced = async (address: string): Promise<void> => {
+          if ((await install.read())[TUNNEL_PROVIDER_KEY] === 'cloudflared') await adopt(address);
+        };
         handle.onUrlChange((address) => {
           if (tunnel !== handle) return;
-          void adopt(address).catch((error) => log.warn({ err: error }, 'a new public address was not adopted'));
+          void adoptUnlessReplaced(address).catch((error) =>
+            log.warn({ err: error }, 'a new public address was not adopted'),
+          );
         });
         publicBaseUrl = handle.publicUrl;
         tunnels.set(ctx.home, publicBaseUrl);

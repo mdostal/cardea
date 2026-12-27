@@ -32,6 +32,8 @@ export const tokenRotateOperation: Operation<typeof rotateInput, typeof rotateOu
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: ({ scope }) =>
+    `Replace the ${scope === 'read' ? 'read-only' : scope === 'mcp' ? 'AI client' : 'main'} access token of this install. The old one stops working at once.`,
   async handler(ctx, { confirm, scope }) {
     const target = scope ?? 'operator';
     const expected = rotateSentenceFor(target);

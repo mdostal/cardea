@@ -1,6 +1,6 @@
-// "Your company" (PANT-3527): one field for the web address, or "I have no website", and "Talk to Cardea". Cardea
+// "Your company" (PANT-3527): one field for the web address, or "I have no website", and one button. Cardea
 // reads the site page by page with knowledge.scan and says what it finds while the facts appear, each with the page
-// it came from. Speaking starts only with that press; "Read quietly" does the same without a sound. Read text is
+// it came from. It reads aloud only after that press, and not when "Read it to me aloud" is off. Read text is
 // data: it is drawn as marked text and never spoken as Cardea's own words, which name only counts and topics.
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -8,13 +8,14 @@ import { OperationError } from '../../api/client';
 import { useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
-import { UntrustedText } from '../../components/UntrustedText';
+import { UntrustedCard, UntrustedText } from '../../components/UntrustedText';
 import { DEMO_FILE, DEMO_NAME, DEMO_PAGE } from './demo';
 import { useSpoken } from './speak';
 import { type FirstFact, RECEPTIONIST_PATH, TOPIC_WORDS, topicsSaid, useFirst } from './state';
 
-export const TALK_TO_CARDEA = 'Talk to Cardea';
-export const READ_QUIETLY = 'Read quietly';
+export const READ_SITE = 'Read my website';
+export const READ_WORDS = 'Use these words';
+export const READ_ALOUD = 'Read it to me aloud';
 export const NO_WEBSITE = 'I have no website';
 export const TRY_DEMO = 'Try a demo company';
 /** Enough pages for the facts a caller asks about, and few enough to stay inside the first five minutes. */
@@ -41,6 +42,26 @@ const hostOf = (address: string) => {
   }
 };
 
+/** With more facts than this the topics start closed, so the page stays short enough to look over. */
+const FEW_FACTS = 12;
+
+/** The facts by topic, in the order the topics were met. */
+function topicsOf(facts: readonly FirstFact[]): { topic: string; facts: FirstFact[] }[] {
+  const by = new Map<string, FirstFact[]>();
+  for (const fact of facts) by.set(fact.topic, [...(by.get(fact.topic) ?? []), fact]);
+  return Array.from(by, ([topic, list]) => ({ topic, facts: list }));
+}
+
+/** The page inside the site: "/pricing"; the name itself for typed text. */
+const pathOf = (source: string) => {
+  try {
+    const { pathname } = new URL(source);
+    return pathname === '/' ? 'your home page' : pathname;
+  } catch {
+    return source;
+  }
+};
+
 /** A typed address as an https address: "example.com" is read as "https://example.com/". */
 export function addressOf(typed: string): string | null {
   const text = typed.trim();
@@ -58,6 +79,7 @@ export function CompanyPlace() {
   const { state, change } = useFirst();
   const [address, setAddress] = useState(state.site);
   const [without, setWithout] = useState(false);
+  const [listen, setListen] = useState(true);
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
   const [busy, setBusy] = useState(false);
@@ -200,16 +222,19 @@ export function CompanyPlace() {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    without ? fromWords(false) : fromAddress(false);
+    without ? fromWords(listen) : fromAddress(listen);
   };
   const toggle = (key: string) =>
     change((old) => ({ facts: old.facts.map((fact) => (fact.key === key ? { ...fact, keep: !fact.keep } : fact)) }));
+
+  const keepAll = (topic: string, keep: boolean) =>
+    change((old) => ({ facts: old.facts.map((fact) => (fact.topic === topic ? { ...fact, keep } : fact)) }));
 
   const kept = state.facts.filter((fact) => fact.keep).length;
   return (
     <section aria-labelledby="company-title" className="first-place">
       <h2 id="company-title">Your company</h2>
-      <p>Give me your web address and I will read it while you listen. Nothing is made until you say so.</p>
+      <p>Cardea reads your website and tells you what it found. Nothing is made until you say so.</p>
       <form className="first-ask" onSubmit={submit} aria-label="Where to read about your company">
         {without ? (
           <>
@@ -237,17 +262,20 @@ export function CompanyPlace() {
               inputMode="url"
               autoComplete="url"
               placeholder="example.com"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'company-problem' : undefined}
               spellCheck={false}
             />
           </label>
         )}
         <div className="first-actions">
-          <Button className="btn-call" disabled={busy} onClick={() => (without ? fromWords(true) : fromAddress(true))}>
-            {TALK_TO_CARDEA}
+          <Button type="submit" className="btn-call" disabled={busy}>
+            {without ? READ_WORDS : READ_SITE}
           </Button>
-          <Button type="submit" variant="secondary" disabled={busy}>
-            {READ_QUIETLY}
-          </Button>
+          <label className="first-aloud">
+            <input type="checkbox" checked={listen} onChange={(event) => setListen(event.target.checked)} />
+            {READ_ALOUD}
+          </label>
         </div>
         <div className="first-actions">
           <button type="button" className="btn btn-quiet" onClick={() => setWithout(!without)}>
@@ -263,7 +291,11 @@ export function CompanyPlace() {
           </button>
         </div>
       </form>
-      {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
+      {error ? (
+        <StatusLine tone="bad" id="company-problem">
+          {error}
+        </StatusLine>
+      ) : null}
       {lines.length ? (
         <div className="first-said card">
           <h3 className="small">Cardea</h3>
@@ -291,7 +323,14 @@ export function CompanyPlace() {
                 Quiet
               </Button>
             ) : null}
-            {busy ? <span className="small muted">{pages} pages read</span> : null}
+            {busy ? (
+              <span className="small muted reading-pages">
+                {pages} {pages === 1 ? 'page' : 'pages'} read
+                <span className="reading-line" aria-hidden="true">
+                  <i style={{ transform: `scaleX(${Math.min(1, pages / PAGE_LIMIT)})` }} />
+                </span>
+              </span>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -309,27 +348,58 @@ export function CompanyPlace() {
           <p className="small muted">
             Untick anything callers should not hear. Nothing is public until you approve it.
           </p>
-          <ul className="first-facts">
-            {state.facts.map((fact) => (
-              <li key={fact.key} className="card">
-                <label className="first-keep">
-                  <input type="checkbox" checked={fact.keep} onChange={() => toggle(fact.key)} />
-                  <span>
-                    Keep <span className="sr-only">{fact.title}</span>
+          {topicsOf(state.facts).map(({ topic, facts }) => {
+            const ticked = facts.filter((fact) => fact.keep).length;
+            return (
+              <details key={topic} className="card first-topic" open={state.facts.length <= FEW_FACTS}>
+                <summary>
+                  <strong>{TOPIC_WORDS[topic] ?? topic}</strong>{' '}
+                  <span className="small muted">
+                    {ticked === facts.length ? ticked : `${ticked} of ${facts.length}`}
                   </span>
-                </label>
-                <span className="small muted">{TOPIC_WORDS[fact.topic] ?? fact.topic}</span>
-                <UntrustedText source="party" label={fact.title || 'Fact'} text={fact.body} />
-                <UntrustedText source="party" label="Page" text={fact.source} inline />
-              </li>
-            ))}
-          </ul>
+                </summary>
+                <UntrustedCard mark="From what was read">
+                  <ul className="first-facts">
+                    {facts.map((fact) => (
+                      <li key={fact.key}>
+                        <label className="first-keep">
+                          <input type="checkbox" checked={fact.keep} onChange={() => toggle(fact.key)} />
+                          <span className="sr-only">Keep {fact.title}</span>
+                        </label>
+                        <div>
+                          <strong>
+                            <UntrustedText source="party" label="Fact" said="" text={fact.title || 'Fact'} bare />
+                          </strong>
+                          <span>
+                            <UntrustedText source="party" label="What it says" said="" text={fact.body} bare />
+                          </span>
+                          <span className="small muted">
+                            <UntrustedText source="party" label="Page" said="" text={pathOf(fact.source)} bare />
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </UntrustedCard>
+                <button type="button" className="btn btn-quiet" onClick={() => keepAll(topic, ticked === 0)}>
+                  {ticked === 0 ? 'Tick all of these' : 'Untick all of these'}
+                </button>
+              </details>
+            );
+          })}
         </>
       ) : null}
       {!busy && (kept > 0 || state.company.trim()) ? (
-        <Link href={RECEPTIONIST_PATH} className="btn btn-primary">
-          Next: your receptionist
-        </Link>
+        <div className="stay-bar">
+          <Link href={RECEPTIONIST_PATH} className="btn btn-primary">
+            Next: your receptionist
+          </Link>
+          {state.facts.length ? (
+            <span className="small muted">
+              {kept} of {state.facts.length} facts ticked
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </section>
   );

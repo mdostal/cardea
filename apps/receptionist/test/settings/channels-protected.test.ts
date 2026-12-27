@@ -97,7 +97,7 @@ describe('C4.18 settings: channels and notices.include_summary are not set aroun
     });
     expect(set.code).toBe(0);
     expect(asked).toEqual([
-      "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider. Receptionist: studio.",
+      "For studio: change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
     ]);
     expect(await includeSummary(h)).toBe(true);
     expect((await h.audit('studio')).filter((row) => row.seeded === null)).toEqual([

@@ -208,7 +208,7 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
     help: [
       // What to do, not the regulation (PANT-2746, f33, f38).
       'These are its first words when it joins an online meeting. Phone calls have their own greeting.',
-      'Not sure? Keep the standard line. It says that it is an AI, which the law asks for in some places, such as the EU.',
+      'Not sure? Keep the standard line. Some places, such as the EU, ask that it also says it is an AI: add that to the line if you need it.',
       '{name} and {answers_for} are filled in for you. If the meeting is recorded, it says so right after.',
       // The line as it will be heard, the name filled in (PANT-3161).
       'How it listens: captions are the text Google Meet shows. They cost nothing extra.',

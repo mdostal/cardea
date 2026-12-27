@@ -32,7 +32,7 @@ export const OWN_TITLE = 'Private title MARKER-TITLE';
  */
 export function spokenBesidesTheOpening(spoken: readonly string[]): string {
   for (const line of spoken) {
-    if (line.includes(OWN_TITLE)) expect(line, 'only the opening names the meeting').toMatch(/the AI assistant for/);
+    if (line.includes(OWN_TITLE)) expect(line, 'only the opening names the meeting').toMatch(/^Hello, this is /);
   }
   return spoken
     .map((line) =>

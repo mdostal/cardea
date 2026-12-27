@@ -9,6 +9,7 @@ import { openReceptionistFile } from '../../store/receptionist-store.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, settingWords } from './plain-words.js';
 import { recordIdField } from './records.js';
 
 const input = z
@@ -57,9 +58,15 @@ const onlyLowers = (given: Input): boolean =>
   (given.drive === undefined || !given.drive);
 
 function described(given: Input): string {
-  if (given.clear === true) return `Use ${given.slug}'s role research settings again in meeting ${given.id}.`;
-  const parts = Object.entries(overrideOf(given)).map(([key, value]) => `research.${key} ${String(value)}`);
-  return `Set ${parts.join(', ')} for ${given.slug} in meeting ${given.id}.`;
+  if (given.clear === true)
+    return `Have ${given.slug} use its usual research settings again in one meeting (${given.id}).`;
+  const { in_calls, depth, drive } = given;
+  const parts = [
+    ...(in_calls === undefined ? [] : [`research on the guest in the call: ${settingWords(in_calls)}`]),
+    ...(depth === undefined ? [] : [`how far it looks: ${depth}`]),
+    ...(drive === undefined ? [] : [drive ? 'it may suggest work from it' : 'it suggests no work from it']),
+  ];
+  return `For ${given.slug} in one meeting (${given.id}): ${parts.join('; ')}.`;
 }
 
 export const meetingsResearchOperation: Operation<typeof input, typeof output> = {
@@ -74,6 +81,7 @@ export const meetingsResearchOperation: Operation<typeof input, typeof output> =
   mutates: true,
   approvalRequiredWhen: (given) => !onlyLowers(given),
   approvalRequiredWhenLabel: 'in_calls other than off, depth deep, drive on, or clearing the override',
+  approvalSummary: byName(described),
   confirm: {
     required: () => true,
     describe: described,

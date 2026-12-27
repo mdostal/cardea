@@ -145,7 +145,7 @@ describe('PANT-2804 the receptionist cannot hear the meeting', () => {
       await m.pass(2000);
       expect(m.states()).toEqual(['joining', 'in_meeting']);
       const opening = m.written[0];
-      expect(opening).toMatch(/AI assistant/);
+      expect(opening).toMatch(/Hello, this is /);
 
       m.show(OWN_LINES);
       await m.pass(HEARING_LOST_MS - 2000);

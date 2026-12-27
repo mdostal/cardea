@@ -1,0 +1,40 @@
+id: s27-conversations
+epic: cardea-s27-ui-overhaul
+ticket: PANT-3616
+title: 'Conversations: three headings on top, the kinds one step below, every old address still opens its item'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: [s27-waiting]
+description: >-
+  Starts with a half-page study of what each of the seven tabs holds. Groups them under All, Waiting and Live. Merges no lists.
+acceptance_criteria:
+- 'Given a phone at 390 px, when Conversations is opened, then all three headings are visible without scrolling sideways'
+- 'Given an address that names one message, call, meeting or booking, when it is opened, then that item is open'
+- 'Given a kind that is not connected, when the kinds are shown, then it is not offered, and Settings says how to connect it'
+files_to_modify:
+- file: apps/operator-ui/src/app/routes.tsx
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/screens/Calls.tsx
+  change: 'as described; read the design discussion first'
+- file: apps/operator-ui/src/live
+  change: 'as described; read the design discussion first'
+steps:
+- {id: research, agent: researcher, description: 'Read the audits, the design discussion and the files listed'}
+- {id: behavior-spec, agent: tester, description: 'Turn the acceptance criteria into tests', depends_on: [research]}
+- {id: implement, agent: developer, description: 'Build it with the brand tokens and the existing parts', depends_on: [behavior-spec]}
+- {id: test, agent: tester, description: 'Unit tests, the browser tests and pictures in light and dark at 390 and 1440 px', depends_on: [implement]}
+- {id: review, agent: reviewer, description: 'Check the words, the focus order and that no setting has a second home', depends_on: [test]}
+- {id: integrate, agent: developer, description: 'Pull request to dev with the ticket named', depends_on: [review]}
+cross_cutting:
+- concern: documentation
+  action: 'docs/operator-ui.md and any page that names the changed screen'
+- concern: trust-boundary
+  action: 'outside text stays drawn as text and marked as outside text'
+references:
+- path: .pHive/audits/ui-audit/2026-12-26T183000/report.md
+- path: .pHive/audits/polish-audit/2026-12-26T1845/report.md
+- path: .pHive/epics/cardea-s27-ui-overhaul/docs/design-discussion.md
+metric:
+  applies: false
+  justification: 'The effect of this screen change is read in s27-proof, where the judges score every screen again.'

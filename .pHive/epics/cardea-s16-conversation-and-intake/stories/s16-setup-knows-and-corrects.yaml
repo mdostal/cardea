@@ -1,0 +1,18 @@
+id: s16-setup-knows-and-corrects
+epic: cardea-s16-conversation-and-intake
+title: "The setup talk asks only what it cannot know, and a note is corrected by typing over it"
+status: done
+ticket: PANT-3611
+proof:
+- apps/receptionist/test/home/sessions.test.ts
+- apps/receptionist/test/intake/known.test.ts
+- apps/receptionist/test/setup-chat/setup-talk.test.ts
+description: |
+  The setup talk asked for things the install already had from the website or from an earlier answer, and a name heard
+  wrong needed a spoken correction. It now writes down what it knows as a guess, takes what follows from an answer,
+  and lets a note be typed over while the talk goes on.
+acceptance_criteria:
+- "The company, what it does and its hours come from the checked website and are read back once, not asked (known.test.ts)."
+- "Somebody who works alone is not asked who is inside or who takes the calls (known.test.ts)."
+- "A typed note reaches the talk under way, is not written back, and puts the same name right everywhere (known.test.ts)."
+- "A second tab of the same person sees the receptionists the first one made (sessions.test.ts)."

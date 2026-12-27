@@ -17,7 +17,6 @@ import { fileURLToPath } from 'node:url';
 import {
   type AdapterDescriptor,
   createDoctorContext,
-  createScopedSecrets,
   type DoctorFinding,
   type SecretBackend,
 } from '@cardea/conversation';
@@ -49,6 +48,7 @@ import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
 import { inspectOrphan, isInitialised, notInitialised } from './init.js';
 import { installStorageSecrets } from './install-storage.js';
 import { type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
+import { adapterSecrets } from './model-key.js';
 import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRoom } from './seat-memory.js';
 
 const REDACTED = '[redacted]';
@@ -120,6 +120,7 @@ export interface AdapterInspection {
 export async function inspectAdapter(target: AdapterDoctorTarget): Promise<AdapterInspection> {
   const { receptionist, adapter } = target;
   const installDefaults = new Set<string>();
+  const modelKeys = new Map<string, string>();
   const values = new Set<string>();
   const raw: unknown[] = [];
 
@@ -140,12 +141,13 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
   };
 
   try {
-    const secrets = createScopedSecrets({
+    const secrets = adapterSecrets({
       scopeId: receptionist,
       adapterId: adapter.id,
       specs: adapter.secrets,
       backend: target.backend,
       onInstallDefaultUse: (name) => installDefaults.add(name),
+      onModelKeyUse: (name, model) => modelKeys.set(name, model),
     });
     // Reading every declared name finds each install-default use and the values to keep out of findings.
     for (const spec of adapter.secrets) {
@@ -190,6 +192,12 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
     raw.push({
       level: 'note',
       message: `${adapter.id}: ${spec.name} is read from the install default; ${receptionist} has no value of its own`,
+    });
+  }
+  for (const [name, model] of modelKeys) {
+    raw.push({
+      level: 'note',
+      message: `${adapter.id}: ${name} is the one of ${model}; ${receptionist} has no other for this adapter`,
     });
   }
   return { findings: raw.map(clean), scrub };

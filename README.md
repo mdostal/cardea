@@ -18,11 +18,11 @@ You need a Mac or Linux computer and an internet connection. A tablet or phone i
 1. Open **Terminal** (on a Mac: Applications, Utilities, Terminal). Paste this line and press Enter. It is the only thing you type there:
 
 ```text
-curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash -s -- --browser
+curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
 ```
 
 2. Wait a few minutes. It brings everything Cardea needs, asks for no administrator password and buys nothing.
-3. Leave the window open. Open the address it shows in your browser, enter the sign-in code and follow the steps to make your assistant.
+3. Cardea opens in your browser, already signed in. Follow the steps to make your assistant. Cardea keeps running after you close the Terminal window. If no page opens, open the address the window shows.
 
 You can finish setup and talk to your assistant without a phone number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, paste the same line again: your assistants and keys are kept.
 
@@ -416,7 +416,7 @@ The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a stat
 
 **Open it.** On the computer that runs Cardea, open `http://127.0.0.1:8752/ui/`: it opens signed in, with no code. That holds for a browser on the same computer and account, reached without a proxy. Set `CARDEA_UI_SIGN_IN=code` to ask for a code there too, for example on a computer several people share.
 
-**Another device.** A browser anywhere else signs in with a one-time code from the terminal of the machine running Cardea:
+**Another device.** A browser anywhere else signs in with a one-time code. In the browser on the computer that runs Cardea, open **Devices** and press **Add a device**: it shows the address to open, its QR code and the code. Or at a terminal there:
 
 ```sh
 cardea ui pair                                     # every receptionist

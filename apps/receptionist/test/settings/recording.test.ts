@@ -185,6 +185,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('cli', 'services.ts'),
       // The approvals store reads the install-wide `approvals.wait_minutes` setting, for how long a request waits (PANT-3542).
       join('control', 'approvals', 'store.ts'),
+      // Reads the booking calendar of each receptionist for the calendar page (PANT-3608).
+      join('control', 'ui', 'booking-route.ts'),
       // Reads a receptionist's chosen adapters, channels and joiners, to tell which adapter takes a key typed in the
       // browser (PANT-3412); the keys themselves are written by settings/adapter-keys.ts, handed in by core/main.ts.
       join('control', 'ui', 'person-route.ts'),
@@ -201,6 +203,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'call-contacts.ts'),
       join('core', 'call-improve.ts'),
       join('core', 'call-judge.ts'),
+      // The one-pager ask reads `house_rules.ask_one_pager` and `one_pager_auto_send` (PANT-3530).
+      join('core', 'call-one-pager.ts'),
       join('core', 'caller-cards.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
@@ -239,8 +243,12 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'storage-services.ts'),
       // A try-it conversation reads how it sounds now: `persona.fillers` and `chattiness` (PANT-3007).
       join('core', 'stored-try.ts'),
+      // Reads the `brain` block, to show which models a receptionist thinks with (PANT-3537).
+      join('core', 'thinking.ts'),
       join('intake', 'apply.ts'),
       join('lifecycle', 'backup-restore.ts'),
+      // Moving a whole install (PANT-2886): which copy answers, install settings only.
+      join('lifecycle', 'install-pack.ts'),
       join('lifecycle', 'remove.ts'),
       // Private notes (s18-private-notes) take the type of `meetings.companion.private_note`.
       join('meetings', 'companion', 'delivery.ts'),
@@ -290,8 +298,12 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('phone', 'start-hook.ts'),
       join('phone', 'stored.ts'),
       // The push service reads the `push` switches only, to skip a kind that is off (s12-push).
+      // Pushes wait for the daily list or a score by `house_rules.delivery` (PANT-3530).
+      join('push', 'delivery.ts'),
       join('push', 'service.ts'),
       READER,
+      // Learn from my calls takes the caller-list form and the urgent-sign cap, to check a suggestion (PANT-3530).
+      join('rules-learn', 'suggest.ts'),
       // The call screen's spend reads only the limits of `screen.spend_cents` (s24-points, PANT-3510).
       join('screen', 'spend.ts'),
       // Improve for others reads the `improve` keys and the loop's versions only, to find candidates (PANT-3497).
@@ -300,6 +312,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('share', 'prepare.ts'),
       // Stores the `update.*` install settings: mode, window, source, failed (PANT-3318).
       join('update', 'services.ts'),
+      // Which copy of an install answers, and the names of keys to paste again (PANT-2886).
+      join('where', 'whole-install.ts'),
       join('wizard', 'apply.ts'),
       join('wizard', 'calendar-read.ts'),
       join('wizard', 'setup.ts'),

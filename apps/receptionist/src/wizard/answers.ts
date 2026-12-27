@@ -59,6 +59,7 @@ import {
 } from './steps/stack.js';
 import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
 import { TALK_FIRST_STEP } from './steps/talk-first.js';
+import { THINKING_FIELD } from './steps/thinking.js';
 import { MODELS_STEP } from './steps/where.js';
 import { isTokenShaped } from './token-shape.js';
 
@@ -139,6 +140,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
+  fields.set(THINKING_FIELD.name, THINKING_FIELD);
   // The assistants and roles, and the keys older files name them by (PANT-3395).
   for (const field of roleAnswerFields()) fields.set(field.name, field);
   // Protected values always go to the local secrets file: `secrets` is not a choice setup offers.

@@ -82,13 +82,15 @@ function open(handlers: Record<string, () => Reply>) {
 afterEach(() => vi.useRealTimers());
 
 describe('the start page', () => {
-  it('opens on the first of the four places, with the other ways as small links (PANT-3527)', async () => {
+  it('opens on the first of the four places, with the other ways one step further (PANT-3527)', async () => {
     const { location } = renderScreen(<Start />, { path: '/start' });
     await waitFor(() => expect(location.history.at(-1)).toBe('/start/company'));
-    expect(screen.getByRole('button', { name: 'Talk to Cardea' }).classList.contains('btn-call')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Read my website' }).classList.contains('btn-call')).toBe(true);
+    expect(screen.getByRole('link', { name: /Or talk it all through with Cardea/ }).getAttribute('href')).toBe(
+      '/start/interview',
+    );
     const others = within(screen.getByRole('list', { name: 'Other ways' }));
     expect(others.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/start/interview',
       '/start/chat',
       '/settings/setup',
     ]);

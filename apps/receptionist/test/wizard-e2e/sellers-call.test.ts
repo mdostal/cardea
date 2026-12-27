@@ -54,7 +54,7 @@ it('a fake-carrier seller is never offered a time and is ended politely at keep_
   const relay = await call.connect();
   const opening = relay.texts().length;
   for (const line of [
-    'Hi, this is Jordan Example from Example Growth. We help studios triple their pipeline.',
+    'Hi, this is Jordan Example from Example Growth, jordan@growth.example. We help studios triple their pipeline.',
     'Our growth package is $2,500 a month with a 30% performance bonus.',
     'Can we book a 20 minute call on Tuesday at 2pm?',
   ]) {

@@ -18,6 +18,11 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Skip any part and connect it later under Settings. Keys are entered in the browser and kept on your machine.
 - Run several assistants in one install. Each has its own settings and roles, and reads only the knowledge you give it.
 
+### Conversation
+
+- Two models work together: a quick one talks, a stronger one thinks behind it. It is on by default, and you can choose either model or turn the second off (on a phone call or in a meeting: not proven live).
+- An offer gets a few questions and a view with a reason, never a yes. The call does not end before the assistant asked how to reach the caller.
+
 ### Phone
 
 - Get a phone number in the browser, with the price shown before anything is bought (not proven live).
@@ -37,6 +42,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Follow a conversation as it happens and take it over.
 - Every new booking and mail thread gets a value rating with its reasons and where each came from. Only you see it.
 - What an AI client asks to change waits for a signed-in person when it needs approval.
+- Your rules, one screen under Settings: who always gets through, who never does, what is urgent and when, what sellers hear, what partners are asked for, what it may never say, and whether things reach you at once, in a daily list or only above a score. Try any rule on the spot with a scripted caller. It is linked from the end of setup and offered when you ask how calls should come through. "Learn from my calls" reads notes, a text file or your recent calls on this install and suggests rules, each with the sentence it came from; nothing applies until you say yes to it.
 
 ### Voice and face
 
@@ -52,6 +58,7 @@ The first version. Cardea is a receptionist you run on your own computer: it tal
 - Limits on length, cost and silence are enforced in code, outside the model. A monitor can end a conversation that goes wrong.
 - When somebody sincerely asks, it says that it is an AI.
 - It never says yes on a call. A reply that agrees to an offer, a price, a trial or terms is replaced before anyone hears it, and the call goes on.
+- Prices come only from what you gave it. A reply with a price, a rate or a percentage that is not in your rules or knowledge is replaced before anyone hears it. This is on from the start.
 
 ### For developers and agents
 

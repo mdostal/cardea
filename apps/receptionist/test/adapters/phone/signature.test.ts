@@ -36,7 +36,7 @@ describe('phone channel signatures (S1.93)', () => {
     expect(valid.answer.status).toBe(200);
     const relay = valid.relayNode;
     expect(relay?.attrs.url).toBe(`wss://cardea.example.com/ws/${TEST_ROUTE_ID}/relay`);
-    expect(relay?.attrs.welcomeGreeting).toMatch(/automated assistant for Example Studio/);
+    expect(relay?.attrs.welcomeGreeting).toMatch(/you have reached Example Studio/);
     expect(valid.relayParameters).toEqual({ mode: 'screen' });
     expect(valid.answer.twiml && findAll(valid.answer.twiml, 'Connect')[0]?.attrs.action).toBe(
       `${TEST_PUBLIC_URL}/hooks/${TEST_ROUTE_ID}/action`,

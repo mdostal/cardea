@@ -8,6 +8,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, matchRoute, useLocation, useRouter } from 'wouter';
 import { Button } from '../components/Button';
+import { MenuIcon } from '../components/icons';
 import { addAnotherPath } from '../screens/setup-paths';
 import { useReceptionists } from './receptionists';
 import { type Section, sectionMatches } from './routes';
@@ -58,6 +59,7 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
             return (
               <li key={section.path}>
                 <Link href={section.path} aria-current={active ? 'page' : undefined} onClick={onClose}>
+                  <MenuIcon name={section.icon} />
                   {section.label}
                   {Badge ? <Badge /> : null}
                 </Link>
@@ -99,7 +101,8 @@ export function MoreItem({ items }: { items: readonly Section[] }) {
         data-current={current ? 'true' : undefined}
         onClick={() => setOpen(true)}
       >
-        More
+        <MenuIcon name="more" />
+        <span>More</span>
       </button>
       {open ? createPortal(<Sheet id={sheet} items={items} onClose={() => setOpen(false)} />, document.body) : null}
     </li>

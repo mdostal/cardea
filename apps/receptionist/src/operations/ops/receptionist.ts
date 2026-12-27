@@ -9,8 +9,10 @@ import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
 import {
+  assistantsOf,
   normalizeRoleAnswers,
   roleApprovalSummary,
+  roleChoicesOf,
   rolesNeedPerson,
   roleWallCrossings,
   wallRefusal,
@@ -19,6 +21,7 @@ import { soundIsDefault } from '../../wizard/steps/sound.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
 import { mayReach, type Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
+import { adapterName, listed, nameInText } from './plain-words.js';
 import { answerValue, notesOf, plainSetup, setupNotes, setupRequest } from './setup.js';
 
 // The setup answers document: the identity answers and every other answer of the wizard's plan.
@@ -46,10 +49,12 @@ function addDetails(answers: Answers): string[] {
     return typeof value === 'string' && value.trim() !== '' ? quoted(value) : undefined;
   };
   const given = (key: string) => (said(key) === undefined ? undefined : 'given');
+  const llm = answers['adapters.llm'];
   const parts = [
-    `Create the receptionist ${said('brand') ?? 'without a name'} (${String(answers.slug)})`,
+    roleApprovalSummary(answers),
     ...[
-      ['model', said('adapters.llm')],
+      ['short name', said('slug')],
+      ['AI model:', typeof llm === 'string' ? adapterName(llm) : undefined],
       ['sound', said('persona.sound')],
       ['what it may offer', given('persona.offers')],
       ['greeting', given('screening.greeting')],
@@ -63,7 +68,7 @@ function addDetails(answers: Answers): string[] {
   return parts;
 }
 
-/** The roles and assistants in words, with the warning about the wall as things are stored now (D41). */
+/** `Create Robin for Sample Bikes`, with the warning about the wall as things are stored now (D41). */
 async function addSummary(answers: z.infer<typeof addInput>, home?: HomePath): Promise<string> {
   const given = plainSetup.answers(answers);
   const roles = normalizeRoleAnswers(given);
@@ -71,7 +76,14 @@ async function addSummary(answers: z.infer<typeof addInput>, home?: HomePath): P
     home === undefined || !roles.ok
       ? undefined
       : wallRefusal(roleWallCrossings(roles.answers, await readAssistantsIfAny(home)));
-  return `${roleApprovalSummary(given)}${wall === undefined ? '' : ` ${wall}`}`;
+  // The operator names them here or in the setup talk; each name stays one line and cannot pass for our own words.
+  const brand = nameInText(answers.brand);
+  const all = roles.ok ? roles.answers : given;
+  const assistants = assistantsOf(all);
+  const who = roleChoicesOf(all).map((role) => assistants.find((one) => one.slug === role.assistant)?.name);
+  const named = [...new Set(who.filter((name) => name !== undefined))].map(nameInText);
+  const line = `Create ${named.length === 0 ? 'a receptionist' : listed(named)} for ${brand}`;
+  return wall === undefined ? line : `${line}. ${wall}`;
 }
 
 /**

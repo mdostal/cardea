@@ -6,6 +6,7 @@
 // plain page names the build command. The installed app's files (manifest, service worker) come from
 // here too, so the public listener serves no part of the app (S12.01).
 import { existsSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
@@ -14,7 +15,7 @@ import type { FastifyInstance } from 'fastify';
 export const UI_PREFIX = '/ui/';
 
 /** The routes of the shell; each needs no bearer token. */
-export const UI_SHELL_ROUTES = ['/ui', '/ui/', '/ui/*'] as const;
+export const UI_SHELL_ROUTES = ['/', '/ui', '/ui/', '/ui/*'] as const;
 
 export const UI_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; " +
@@ -80,6 +81,16 @@ function pick(root: string, rel: string): string {
   return 'index.html';
 }
 
+/**
+ * The page with its files named from the app's own address. The bundle is built with base `./`; left so, the worker of
+ * the version before an update answers a deep link with its old page, whose files at `/ui/start/assets/` it does not
+ * have: a blank page until the new version takes over (PANT-3612).
+ */
+async function page(root: string): Promise<string> {
+  const html = await readFile(resolve(root, 'index.html'), 'utf8');
+  return html.replace(/(\b(?:href|src)=")\.\//g, `$1${UI_PREFIX}`);
+}
+
 export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = {}): void {
   const root = resolve(opts.dist ?? DEFAULT_UI_DIST);
   const built = existsSync(resolve(root, 'index.html'));
@@ -89,6 +100,8 @@ export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = 
       return payload;
     });
     if (built) await scope.register(fastifyStatic, { root, serve: false, dotfiles: 'deny', index: false });
+    // The bare address is what a person types.
+    scope.get('/', async (_request, reply) => reply.redirect(UI_PREFIX));
     scope.get('/ui', async (_request, reply) => reply.redirect(UI_PREFIX));
     for (const url of ['/ui/', '/ui/*']) {
       scope.get(url, async (request, reply) => {
@@ -98,6 +111,7 @@ export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = 
         // `@fastify/static` writes its own `cache-control` unless told not to.
         if (!(UI_REVALIDATE as readonly string[]).includes(file)) return reply.sendFile(file);
         reply.header('cache-control', 'no-cache');
+        if (file === 'index.html') return reply.type('text/html; charset=utf-8').send(await page(root));
         return reply.sendFile(file, { cacheControl: false });
       });
     }

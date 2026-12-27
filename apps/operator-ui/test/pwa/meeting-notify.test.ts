@@ -71,6 +71,6 @@ describe('J3.116 meeting notifications', () => {
     expect(banner.textContent).not.toContain('Ignore');
     await userEvent.click(within(banner).getByRole('link', { name: 'Open the meetings' }));
     expect(location.history.at(-1)).toBe('/meetings');
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/A meeting waits for you/)).toBeNull();
   });
 });

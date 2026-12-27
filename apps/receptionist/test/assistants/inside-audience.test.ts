@@ -249,7 +249,7 @@ describe('no public line for an inside role (PANT-3339)', () => {
     const h = await insideTeam(lines);
     const refused = await h.run(['channels', 'audience', 'team', 'channel.slack', 'guests'], atTerminal);
     expect(refused.code).not.toBe(0);
-    expect(refused.err).toMatch(/inside role.*opening channel\.slack.* to guests is refused/);
+    expect(refused.err).toMatch(/inside role.*opening Slack.* to guests is refused/);
     expect(lines.calls).toEqual([]);
     expect((await h.run(['channels', 'audience', 'team', 'channel.slack', 'operator_only'], person)).err).toBe('');
     expect(lines.calls).toEqual(['audience team channel.slack operator_only']);

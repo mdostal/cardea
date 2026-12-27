@@ -2,6 +2,7 @@
 // a draft holds every field it stores, and saving sends all of them in one approval. The same fields, without the
 // ones nobody hears, are what a talk or a typed test tries before anything is saved.
 import type { OperationInput, TriedAssistant, VoiceProvider } from '../api/operations';
+import type { CustomizePart } from './paths';
 
 export type Stored = OperationInput<'assistants.set'>;
 
@@ -59,8 +60,26 @@ export function storedOf(assistant: string, draft: Draft): Stored {
   };
 }
 
-export const sameDraft = (a: Draft, b: Draft): boolean =>
-  (Object.keys(a) as (keyof Draft)[]).every((key) => a[key].trim() === b[key].trim());
+/** Which part of the page each field is changed in. */
+const PART_OF: Record<keyof Draft, CustomizePart> = {
+  name: 'persona',
+  tone: 'persona',
+  bio: 'persona',
+  character: 'character',
+  provider: 'voice',
+  model: 'voice',
+  voice: 'voice',
+  style: 'voice',
+  meetingName: 'persona',
+};
+
+/** The parts in which two drafts differ. */
+export const changedParts = (a: Draft, b: Draft): Set<CustomizePart> =>
+  new Set(
+    (Object.keys(PART_OF) as (keyof Draft)[])
+      .filter((key) => a[key].trim() !== b[key].trim())
+      .map((key) => PART_OF[key]),
+  );
 
 /** A short name for a new assistant from the name callers hear, not one of `taken`. */
 export function slugOf(name: string, taken: readonly string[]): string {

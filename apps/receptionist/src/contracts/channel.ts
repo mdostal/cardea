@@ -139,6 +139,8 @@ export interface LiveConversation {
    * waiting. Optional; absent means it never waits.
    */
   waitingUntil?(): number | undefined;
+  /** How long a turn may run before a runtime says its wait line; the runtime's own time when absent. */
+  readonly waitLineAfterMs?: number;
   /**
    * The caller's name and reason as the conversation kept them so far (s11-one-phone): untrusted
    * data, spoken in the operator's whisper and nowhere else. Optional; absent means none known.

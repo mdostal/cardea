@@ -27,7 +27,14 @@ export {
 export * from './character.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export * from './meeting.js';
-export { NEVER_SILENT_LINES, type NeverSilentLines, WAIT_LINE_AFTER_MS } from './never-silent.js';
+export {
+  NEVER_SILENT_LINES,
+  type NeverSilentLines,
+  WAIT_LINE_AFTER_MS,
+  WAIT_LINES,
+  type WaitLines,
+  waitLines,
+} from './never-silent.js';
 export {
   NUMBERS_SEARCH_CAP,
   type NumberOffer,
@@ -71,6 +78,7 @@ export {
   type FrontDesk,
   HEAR_OUT_KEEP_MIN,
   type HeardKind,
+  type HouseRules,
   OFFER_KINDS,
   type OfferKind,
   type PercentRange,

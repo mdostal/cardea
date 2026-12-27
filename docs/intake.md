@@ -38,9 +38,15 @@ It says that this is the setup call and that later calls are different, then ask
 - What it does when it does not know the answer.
 - How it sounds, its name and its voice.
 
+What Cardea can know is not asked: the company's name and what it does, when this install already answers for one company and its website was read and checked; who is inside, when you said that you are the only one there; what follows from the job you gave a receptionist; and the voice, which you choose by ear on the page. All of that is written down as assumed and read back once with the rest.
+
 When somebody is unsure, it suggests something sensible. If a question gets no answer twice, the suggestion is written down as assumed. After 18 minutes it only asks what it cannot do without.
 
 Then it reads everything back in short pieces and asks after each one whether it is right: first what holds for the whole company, then each receptionist. A long answer is spread over pieces, never cut. When you correct something, it says what changed and asks whether the rest stands. A suggestion that was read out and got a yes counts as your answer. A piece that gets neither a yes nor a correction three times stays marked as open.
+
+## Correcting a word while you talk
+
+Speech recognition writes a name as it sounds. In the page, click a note, type it right and press Enter; keep talking meanwhile, nothing stops and nothing said is lost. A name corrected once, typed or spoken, is put right in every note, and the names Cardea knows are given to the speech service as a hint. A note you typed is not read back to you. In a terminal: `cardea intake note <slug> <interview> <item> "<value>"`, with `--about r1` for a receptionist's own note.
 
 ## Stopping and going on
 

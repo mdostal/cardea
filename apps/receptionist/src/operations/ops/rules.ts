@@ -27,6 +27,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, settingWords } from './plain-words.js';
 
 const numberFrom = (value: unknown): unknown =>
   typeof value === 'string' && /^\d{1,3}$/.test(value.trim()) ? Number(value) : value;
@@ -144,27 +145,40 @@ const accountChangeOf = (input: SetInput): AccountRulesChange => ({
 
 const listed = (items: readonly string[]): string => (items.length === 0 ? EMPTY_LIST : items.join(', '));
 
+const SOURCE_WORDS: Readonly<Record<(typeof ANSWER_SOURCES)[number], string>> = {
+  faq: 'questions and answers',
+  offer: 'what you offer',
+  info: 'general information',
+};
+const ASSURANCE_WORDS: Readonly<Record<(typeof ACCOUNT_ASSURANCES)[number], string>> = {
+  carrier_attested: 'the phone company vouches for the number',
+  verified: 'the caller is verified',
+};
+
 /** What the call asks for, from its input alone: the approval and the confirmation show it. */
 function asked(input: SetInput): string {
   if (input.block === ACCOUNTS_BLOCK) {
     const change = accountChangeOf(input);
     const parts: string[] = [];
-    if (change.min_assurance !== undefined) parts.push(`min_assurance ${change.min_assurance}`);
-    if (change.keys !== undefined) parts.push(`keys ${listed(change.keys)}`);
-    if (change.key_add !== undefined) parts.push(`add key ${change.key_add}`);
-    if (change.key_remove !== undefined) parts.push(`remove key ${change.key_remove}`);
-    return parts.length === 0 ? 'default account rules' : parts.join('; ');
+    if (change.min_assurance !== undefined) parts.push(`only when ${ASSURANCE_WORDS[change.min_assurance]}`);
+    if (change.keys !== undefined) parts.push(`it may tell ${listed(change.keys)}`);
+    if (change.key_add !== undefined) parts.push(`it may also tell ${change.key_add}`);
+    if (change.key_remove !== undefined) parts.push(`it no longer tells ${change.key_remove}`);
+    return parts.length === 0 ? 'the usual rules' : parts.join('; ');
   }
   const change = answerChangeOf(input);
   const parts: string[] = [];
   const quoted = (phrase: string) => JSON.stringify(phrase);
-  if (change.sources !== undefined) parts.push(`answer from ${listed(change.sources)}`);
-  if (change.max_entries_per_turn !== undefined) parts.push(`at most ${change.max_entries_per_turn} entries at once`);
-  if (change.when_unknown !== undefined) parts.push(`when it does not know: ${change.when_unknown}`);
+  if (change.sources !== undefined)
+    parts.push(`it answers from ${listed(change.sources.map((one) => SOURCE_WORDS[one]))}`);
+  if (change.max_entries_per_turn !== undefined) parts.push(`at most ${change.max_entries_per_turn} facts at once`);
+  if (change.when_unknown !== undefined) parts.push(`when it does not know: ${settingWords(change.when_unknown)}`);
   if (change.never_say !== undefined) parts.push(`the never-say list becomes ${listed(change.never_say.map(quoted))}`);
   if (change.never_say_add !== undefined) parts.push(`never say ${quoted(change.never_say_add)}`);
   if (change.never_say_remove !== undefined) parts.push(`may say ${quoted(change.never_say_remove)} again`);
-  return parts.length === 0 ? `from ${listed(ANSWER_SOURCES)} unless the rules are already set` : parts.join('; ');
+  return parts.length === 0
+    ? `it answers from ${listed(ANSWER_SOURCES.map((one) => SOURCE_WORDS[one]))}, unless you chose already`
+    : parts.join('; ');
 }
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
@@ -176,6 +190,11 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
   // The registry runs the handler only after the confirmation was given; a widening needs more, below.
   typedConfirmation: true,
 });
+
+const rulesText = (input: SetInput): string =>
+  input.block === ACCOUNTS_BLOCK
+    ? `Change what ${input.slug} tells callers about their own account: ${asked(input)}.`
+    : `Change what ${input.slug} answers callers: ${asked(input)}.`;
 
 /** Sets the answer or account rules of one receptionist. */
 export const settingsRulesSetOperation: Operation<typeof setInput, typeof setOutput> = {
@@ -197,9 +216,10 @@ export const settingsRulesSetOperation: Operation<typeof setInput, typeof setOut
   },
   approvalRequiredWhenLabel:
     'it lets callers hear more: the first answer/account rules, another source/key, more entries, lower assurance floor, or a never-say phrase removed',
+  approvalSummary: byName(rulesText),
   confirm: {
     required: () => true,
-    describe: (input) => `Change the ${input.block} rules of ${input.slug}: ${asked(input)}.`,
+    describe: rulesText,
     async preview(ctx, input) {
       const result =
         input.block === ACCOUNTS_BLOCK

@@ -66,6 +66,12 @@ const INLINE = new Set(
   'a abbr b bdi bdo cite code em i kbd mark q s small span strong sub sup time u wbr font label'.split(' '),
 );
 
+/** Tags that stand in the middle of a word or a formula, where no space is missing. */
+const IN_A_WORD = new Set(['sub', 'sup', 'wbr']);
+/** "<span>Friday</span><span>9:00</span>" is laid out apart by the page's style, which is not read here. */
+const RUNS_ON = /[\p{Ll}\d.!?)]$/u;
+const STARTS_ANEW = /^(?:\p{Lu}|\d)/u;
+
 /** The end of a tag that opens at `from`: a `>` inside a quoted attribute does not end it. */
 export function tagEnd(html: string, from: number): number {
   let quote = '';
@@ -102,6 +108,7 @@ function htmlLines(html: string, footer: boolean): PageLine[] {
   let words: string[] = [];
   let began = 0;
   let cells = 0;
+  let betweenTags = false;
   const flush = (): void => {
     const joined = plainLine(decodeEntities(words.join('')));
     // An empty cell leaves its mark behind.
@@ -117,6 +124,11 @@ function htmlLines(html: string, footer: boolean): PageLine[] {
       if (lead === text.length) return;
       began = lineAt(offset + lead);
     }
+    const before = words.at(-1) ?? '';
+    // A number or a price cut by a tag stays whole: only a letter, or the end of a sentence, is parted from a digit.
+    if (betweenTags && RUNS_ON.test(before) && STARTS_ANEW.test(text) && !(/\d[.]?$/.test(before) && /^\d/.test(text)))
+      words.push(' ');
+    betweenTags = false;
     words.push(text);
   };
 
@@ -147,7 +159,10 @@ function htmlLines(html: string, footer: boolean): PageLine[] {
       at = close < 0 ? html.length : tagEnd(html, close) + 1;
       continue;
     }
-    if (INLINE.has(name)) continue;
+    if (INLINE.has(name)) {
+      betweenTags = !IN_A_WORD.has(name);
+      continue;
+    }
     // The cells of one table row belong together: "Monday: 9 to 5", "Haircut: 30 minutes, $40".
     if (name === 'td' || name === 'th') {
       if (!closing && aside === 0 && words.some((word) => word.trim() !== '')) {

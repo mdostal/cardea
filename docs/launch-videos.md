@@ -20,8 +20,8 @@ set-up videos of [demo.md](demo.md#set-up-videos) and the five-minute walk of PA
   receptionist. Not on a phone call: phone calls are marked "not proven live" in the CHANGELOG, so a
   phone video would claim more than has been checked. When phone is proven live, a phone cut can follow.
 - **Said on screen.** A caption for the whole video: "Cardea, an AI receptionist. Unscripted. Example
-  company." Keep the default greeting ("Hello, this is Ada, the automated assistant for Example
-  Studio.", [assistants-and-roles.md](assistants-and-roles.md)) rather than a person-like one (D52 allows both).
+  company." The caption says that it is an AI; the greeting is the default ("Hello, this is Ada with Example
+  Studio. Who am I speaking with?", [screening.md](screening.md)).
 - **Each release.** Like the set-up videos, record them again for a release that changes what they
   show, and attach them to that release ([updates.md](updates.md#verified-releases)).
 

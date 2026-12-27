@@ -10,7 +10,14 @@ export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 export const KEY_ROUTE = '/api/v1/ui/key';
+export const BOOKING_ROUTE = '/api/v1/ui/booking';
 export const PHONE_ROUTE = '/api/v1/ui/phone';
+export const DEVICE_ROUTE = '/api/v1/ui/device';
+
+/** What "Add a device" answers (PANT-3603). `elsewhere`: this browser is not on the computer Cardea runs on. */
+export type NewDevice =
+  | { state: 'elsewhere' | 'no_address' }
+  | { state: 'ready'; code: string; minutes: number; address: string; qr: string[] };
 
 /** A phone company this page can connect, with the keys it asks for. */
 export interface PhoneCompany {
@@ -185,7 +192,8 @@ export interface ModelProvider {
   title: string;
   recommended: boolean;
   fields: { name: string; label: string; usual?: string }[];
-  keys: { name: string; label: string; required: boolean }[];
+  /** `link`: the provider's page where the key is made. */
+  keys: { name: string; label: string; required: boolean; link?: string }[];
 }
 
 export interface ModelGiven {
@@ -223,7 +231,51 @@ export interface PhoneAnswer {
   others?: string[];
   label?: string;
 }
+/** A booking account the page connects from a key: Cal.com or Calendly. */
+export interface BookingProvider {
+  id: 'calcom' | 'calendly';
+  title: string;
+  key: KeyField;
+  /** How to get the key, in order. */
+  steps: { text: string; url?: string }[];
+  cost: string | null;
+}
+export interface BookingState {
+  connected: { provider: string | null; title: string; event: string | null; time_zone: string } | null;
+  providers: BookingProvider[];
+  /** Accounts in use already, which another assistant can use without its key typed again. */
+  accounts: { receptionist: string; provider: string; title: string }[];
+  time_zone: string;
+}
+/** An account whose key worked: what it offers, waiting ten minutes for the choice. */
+export interface BookingAccountTried {
+  tried: string;
+  provider: BookingProvider['id'];
+  time_zone: string;
+  untrusted: {
+    events: { id: string; title: string; minutes: number; page: string | null }[];
+    hours: { days: string[]; from: string; to: string }[];
+  };
+}
 export interface PersonClient {
+  /** The calendar people book on: what is connected and what can be. */
+  booking(receptionist: string): Promise<BookingState>;
+  /** Tries a key by asking the account for its event types. Stores nothing. */
+  tryBookingAccount(
+    receptionist: string,
+    account: { provider: BookingProvider['id']; key: string; server?: string; paid_plan?: boolean },
+  ): Promise<BookingAccountTried>;
+  sameBookingAccount(receptionist: string, sameAs: string): Promise<BookingAccountTried>;
+  /** The next free times the account gives for an event type. */
+  bookingTimes(receptionist: string, tried: string, event: string, timeZone: string): Promise<string[]>;
+  /** Stores it for this receptionist and the others named; the ones it was connected for. */
+  connectBooking(
+    receptionist: string,
+    tried: string,
+    choice: { event: string; time_zone: string; also: readonly string[] },
+  ): Promise<string[]>;
+  /** A one-time code for another device, with the page it opens. */
+  addDevice(): Promise<NewDevice>;
   removeSetupHelper(created: string, interview: string): Promise<{ removed: true }>;
   setupFollowUp(slug: string, choice?: { start: string; email: string }): Promise<FollowUpOffer>;
   look(id: string): Promise<WaitingChange>;
@@ -323,6 +375,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
   }
 
   return {
+    addDevice: () => post<NewDevice>(DEVICE_ROUTE, {}),
     look: (id) => post<WaitingChange>(APPROVAL_ROUTE, { id, decision: 'show' }),
     approve: (id, keys, options) =>
       post<Approved>(APPROVAL_ROUTE, {
@@ -350,6 +403,15 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     removeSetupHelper: (created, interview) =>
       post<{ removed: true }>('/api/v1/ui/remove-setup-helper', { created, interview, confirm: 'remove' }),
     setupFollowUp: (slug, choice) => post<FollowUpOffer>('/api/v1/ui/setup-follow-up', { slug, choice }),
+    booking: (receptionist) => post<BookingState>(BOOKING_ROUTE, { receptionist }),
+    tryBookingAccount: (receptionist, account) =>
+      post<BookingAccountTried>(BOOKING_ROUTE, { receptionist, ...account }),
+    sameBookingAccount: (receptionist, sameAs) =>
+      post<BookingAccountTried>(BOOKING_ROUTE, { receptionist, same_as: sameAs }),
+    bookingTimes: async (receptionist, tried, event, timeZone) =>
+      (await post<{ times: string[] }>(BOOKING_ROUTE, { receptionist, tried, event, time_zone: timeZone })).times,
+    connectBooking: async (receptionist, tried, choice) =>
+      (await post<{ connected: string[] }>(BOOKING_ROUTE, { receptionist, tried, ...choice, connect: true })).connected,
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),

@@ -5,9 +5,12 @@ import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { OperationError } from '../../src/api/client';
 import { CONNECT_PHONE, PhoneLine, RESTART_NOW } from '../../src/screens/PhoneLine';
+import { answering } from '../support/answering';
+import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakePhoneLine, fakeServices, renderApp, renderWithServices } from '../support/render';
 
 const NUMBER = '+14155550101';
+const NUMBER_SHOWN = '+1 415 555 0101';
 
 it('goes from the company to a number to the restart, and buys only on Buy', async () => {
   const user = userEvent.setup();
@@ -55,7 +58,7 @@ it('goes from the company to a number to the restart, and buys only on Buy', asy
   await user.click(screen.getByRole('button', { name: 'Buy (415) 555-0101' }));
 
   await user.click(await screen.findByRole('button', { name: RESTART_NOW }));
-  await waitFor(() => expect(screen.getByText(`${NUMBER} is connected.`)).toBeTruthy(), { timeout: 5_000 });
+  await waitFor(() => expect(screen.getByText(`${NUMBER_SHOWN} is connected.`)).toBeTruthy(), { timeout: 5_000 });
   expect(did).toEqual(['connect example AUTH_TOKEN', 'connect example AUTH_TOKEN', `buy ${NUMBER}`, 'restart']);
 }, 15_000);
 
@@ -82,12 +85,25 @@ it('says how to restart by hand, retries a number that is not connected, and giv
     },
   );
   await user.click(await screen.findByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText(`${NUMBER} is connected.`)).toBeTruthy();
+  expect(await screen.findByText(`${NUMBER_SHOWN} is connected.`)).toBeTruthy();
   expect(used).toEqual([NUMBER]);
   retry.unmount();
 
   shown({ inside: true });
   expect(await screen.findByText(/for your team only/)).toBeTruthy();
+});
+
+it('says a connected number is not answered while answering is off, and switches it on here', async () => {
+  const user = userEvent.setup();
+  const { handlers, person } = answering(['studio']);
+  const { client } = createFakeClient({ ...defaultHandlers(), ...handlers });
+  const phoneLine = async () => fakePhoneLine({ number: NUMBER, connected: true, ready: true });
+  renderWithServices(<PhoneLine slug="studio" />, fakeServices({ client, person: { ...person, phoneLine } }));
+  expect(await screen.findByText('Connected, but studio is not answering people yet')).toBeTruthy();
+  expect(screen.queryByText(`${NUMBER_SHOWN} is connected.`)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Switch answering on' }));
+  await user.click(await screen.findByRole('button', { name: 'Approve' }));
+  expect(await screen.findByText(`${NUMBER_SHOWN} is connected.`)).toBeTruthy();
 });
 
 it('is where Settings sends you for the phone', async () => {

@@ -82,6 +82,7 @@ import {
   type RoomSoundKind,
   type RoomSoundSettings,
 } from '../room-sound/kinds.js';
+import { defaultGreeting, SCREENING_CAPS, teamGreeting, writtenGreeting } from '../screening/config.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -91,7 +92,7 @@ import {
 } from '../store/receptionist-store.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
-import type { SystemStore } from '../store/system-store.js';
+import { MOVED_AWAY, type SystemStore } from '../store/system-store.js';
 import { approvalWaitMinutes } from './approval-wait.js';
 import { channelProblem } from './channels.js';
 import {
@@ -102,6 +103,19 @@ import {
   contextAsksOf,
   parseContextAskLine,
 } from './context-asks.js';
+import {
+  callerKey,
+  DELIVERY_MODES,
+  DELIVERY_SCORE,
+  type DeliveryMode,
+  HOUSE_RULES_LIST_MAX,
+  houseRulesOf,
+  type StoredHouseRules,
+  URGENT_HOURS,
+  URGENT_HOURS_DEFAULT,
+  URGENT_SIGN_MAX_CHARS,
+  URGENT_SIGNS_MAX,
+} from './house-rules.js';
 import {
   AUTO_KINDS,
   type AutoKind,
@@ -160,7 +174,9 @@ import {
   BRAIN_LIMITS,
   BRAIN_MODEL_MAX,
   BRAIN_MODEL_PATTERN,
+  BRAIN_MODES,
   type BrainKey,
+  type BrainMode,
   bookingOf,
   brainOf,
   CHANNELS_MAX,
@@ -366,6 +382,8 @@ function withInvitations(
 export interface SeedChoices {
   scripted?: ScriptedChoices;
   brainModel?: string;
+  /** "Quick only" (PANT-3537): no deep thinker. Left out, there is one when the company has a stronger model. */
+  quickOnly?: true;
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
@@ -431,6 +449,10 @@ export function withChoices(
   if (choices.brainModel) {
     document = { ...document, brain: { model: choices.brainModel } };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'brain.model' });
+  }
+  if (choices.quickOnly) {
+    document = { ...document, brain: { ...document.brain, mode: 'quick' } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'brain.mode' });
   }
   if (choices.recording !== undefined) {
     document = { ...document, recording: { ...document.recording, ...choices.recording } };
@@ -636,6 +658,50 @@ const oneOf =
 const bool = (value: string): boolean | typeof INVALID =>
   value === 'true' ? true : value === 'false' ? false : INVALID;
 
+/** The document with some `house_rules` keys replaced (PANT-3530). */
+const withHouseRules = (document: SettingsDocument, change: Partial<StoredHouseRules>): SettingsDocument => ({
+  ...document,
+  house_rules: { ...document.house_rules, ...change },
+});
+
+type HouseRulesFlag = 'prices_from_knowledge' | 'ask_one_pager' | 'one_pager_auto_send' | 'partner_direction';
+
+const houseRulesFlag = (name: HouseRulesFlag): Record<string, Settable<boolean>> => ({
+  [`house_rules.${name}`]: {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: value }),
+  },
+});
+
+/** `house_rules.<list>.add` and `.remove`: a phone number in international form or an email address. */
+const houseRulesCallerList = (
+  name: 'always_through' | 'never_through',
+): Record<string, Settable<readonly string[]>> => ({
+  [`house_rules.${name}.add`]: {
+    allowed: 'a phone number like +15550100, or an email address',
+    parse: (value, document) => {
+      const key = callerKey(value);
+      if (key === undefined) return INVALID;
+      const current = houseRulesOf(document)[name];
+      if (current.includes(key)) return current;
+      return current.length >= HOUSE_RULES_LIST_MAX ? INVALID : [...current, key];
+    },
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: [...value] }),
+  },
+  [`house_rules.${name}.remove`]: {
+    allowed: 'a phone number or email address on the list',
+    parse: (value, document) => {
+      const key = callerKey(value) ?? value.trim();
+      return houseRulesOf(document)[name].filter((entry) => entry !== key);
+    },
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: [...value] }),
+  },
+});
+
 /**
  * `autonomy.<connection>` (PANT-2940, D88): what one connected message channel may do on its own.
  * A move to a more autonomous mode is protected (D41): only a person confirming at the terminal makes it.
@@ -837,6 +903,28 @@ const withCompanion = (document: SettingsDocument, change: Partial<MeetingSettin
     meetings: { ...rest, companion: next as NonNullable<SettingsDocument['meetings']>['companion'] },
   };
 };
+
+/** What is stored for a first line: the line, or for the default nothing, except on a team role, which offers help. */
+const greetingFor = (document: SettingsDocument, line: string | null): { greeting?: string } => {
+  if (line !== null) return { greeting: line };
+  const { receptionistName } = screeningOf(document);
+  return personaOf(document).audience === 'inside' && typeof receptionistName === 'string'
+    ? { greeting: teamGreeting(receptionistName) }
+    : {};
+};
+
+type StoredScreening = Readonly<Record<string, unknown>>;
+const screeningOf = (document: SettingsDocument): StoredScreening =>
+  ((document.response_rules as Record<string, unknown>).screening as StoredScreening | undefined) ?? {};
+
+/** The operator's own first words on a call; null for the default line. */
+function openingOf(document: SettingsDocument): string | null {
+  const { greeting, receptionistName } = screeningOf(document);
+  if (typeof greeting !== 'string') return null;
+  const name = typeof receptionistName === 'string' ? receptionistName : '';
+  const written = writtenGreeting(greeting, name);
+  return written === undefined || [defaultGreeting(name), teamGreeting(name)].includes(written) ? null : written;
+}
 
 /** One of the companion's own lines (s18-sit-in): operator text, or default for the built-in one. */
 const companionLine = (key: 'announcement' | 'not_person_line'): Settable<string | null> => ({
@@ -1228,19 +1316,35 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'memory.last_call_max_chars': recallNumber('last_call_max_chars'),
   'memory.recall_wait_ms': recallNumber('recall_wait_ms'),
   // Protected: the conversation then also goes to a second model, at its own cost (PANT-2904, D41).
+  'brain.mode': {
+    allowed: `${BRAIN_MODES.join(', ')} or default`,
+    parse: oneOf([...BRAIN_MODES, 'default'] as const),
+    read: (document) => brainOf(document).mode ?? 'default',
+    write: (document, value) => {
+      const { mode: _mode, ...rest } = document.brain ?? {};
+      return { ...document, brain: value === 'default' ? rest : { ...rest, mode: value } };
+    },
+    raises: (from, to) => to !== 'quick' && to !== from,
+  } satisfies Settable<BrainMode | 'default'>,
+  // `off` is the older way to say `brain.mode quick`; a name also turns the thinking on.
   'brain.model': {
-    allowed: `off, or a model name of the receptionist's llm provider (at most ${BRAIN_MODEL_MAX} characters)`,
+    allowed: `default, off, a model name of the receptionist's llm provider, or llm.<adapter>/<model> (at most ${BRAIN_MODEL_MAX} characters)`,
     parse: (value) => {
-      if (value === 'off') return undefined;
+      if (value === 'off' || value === 'default') return value;
       return value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID;
     },
-    read: (document) => brainOf(document).model,
-    write: (document, value) => {
-      const { model: _model, ...rest } = document.brain ?? {};
-      return { ...document, brain: value === undefined ? rest : { ...rest, model: value } };
+    read: (document) => {
+      const { mode, model } = brainOf(document);
+      return mode === 'quick' ? 'off' : (model ?? 'default');
     },
-    raises: (from, to) => to !== undefined && to !== from,
-  } satisfies Settable<string | undefined>,
+    write: (document, value) => {
+      const { mode: _mode, model: _model, ...rest } = document.brain ?? {};
+      if (value === 'off') return { ...document, brain: { ...rest, mode: 'quick' } };
+      if (value === 'default') return { ...document, brain: rest };
+      return { ...document, brain: { ...rest, mode: 'layered', model: value } };
+    },
+    raises: (from, to) => to !== 'off' && to !== from,
+  } satisfies Settable<string>,
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
   // The research brief in calls it hosts (PANT-3342). Protected: raising one widens what a guest hears (D41).
@@ -1328,6 +1432,26 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
   'text.sessions_per_day': textLimit('sessions_per_day'),
+  // The first words on a call (PANT-3609, D136): kept with the screening rules, where the phone reads them.
+  'calls.opening_line': {
+    allowed: `1 to ${SCREENING_CAPS.greeting} characters on one line, with {name} and {answers_for} filled in, or default`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === '' || trimmed === 'default' || trimmed === 'none') return null;
+      return trimmed.length <= SCREENING_CAPS.greeting && SEGMENT.test(trimmed) ? trimmed : INVALID;
+    },
+    read: openingOf,
+    write: (document, value) => {
+      const { greeting: _before, ...screening } = screeningOf(document);
+      return {
+        ...document,
+        response_rules: {
+          ...document.response_rules,
+          screening: { ...screening, ...greetingFor(document, value) },
+        },
+      } as SettingsDocument;
+    },
+  } satisfies Settable<string | null>,
   'meetings.auto_join': meetingWord('auto_join', AUTO_JOIN.join(', '), oneOf(AUTO_JOIN)),
   'meetings.trusted_organisers.add': {
     allowed: (document) =>
@@ -1671,6 +1795,53 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => sellersOf(document).handling,
     write: (document, value) => ({ ...document, sellers: { ...document.sellers, handling: value } }),
   } satisfies Settable<SellerHandling>,
+  // The operator's own rules for calls (PANT-3530). Defaults are filled in by houseRulesOf, never stored.
+  ...houseRulesFlag('prices_from_knowledge'),
+  ...houseRulesFlag('ask_one_pager'),
+  ...houseRulesFlag('one_pager_auto_send'),
+  ...houseRulesFlag('partner_direction'),
+  ...houseRulesCallerList('always_through'),
+  ...houseRulesCallerList('never_through'),
+  'house_rules.urgent_signs.add': {
+    allowed: `what an urgent caller says, 1 to ${URGENT_SIGN_MAX_CHARS} characters on one line`,
+    parse: (value, document) => {
+      const trimmed = value.trim();
+      if (trimmed.length < 1 || trimmed.length > URGENT_SIGN_MAX_CHARS || /[\p{Cc}]/u.test(trimmed)) return INVALID;
+      const current = houseRulesOf(document).urgent_signs;
+      if (current.includes(trimmed)) return current;
+      return current.length >= URGENT_SIGNS_MAX ? INVALID : [...current, trimmed];
+    },
+    read: (document) => houseRulesOf(document).urgent_signs,
+    write: (document, value) => withHouseRules(document, { urgent_signs: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'house_rules.urgent_signs.remove': {
+    allowed: 'an existing urgent sign',
+    parse: (value, document) => houseRulesOf(document).urgent_signs.filter((s) => s !== value.trim()),
+    read: (document) => houseRulesOf(document).urgent_signs,
+    write: (document, value) => withHouseRules(document, { urgent_signs: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'house_rules.urgent_hours': {
+    allowed: `hours like ${URGENT_HOURS_DEFAULT}, in the booking time zone`,
+    parse: (value) => (URGENT_HOURS.test(value.trim()) ? value.trim() : INVALID),
+    read: (document) => houseRulesOf(document).urgent_hours,
+    write: (document, value) => withHouseRules(document, { urgent_hours: value }),
+  } satisfies Settable<string>,
+  'house_rules.delivery': {
+    allowed: DELIVERY_MODES.join(', '),
+    parse: oneOf(DELIVERY_MODES),
+    read: (document) => houseRulesOf(document).delivery,
+    write: (document, value) => withHouseRules(document, { delivery: value }),
+  } satisfies Settable<DeliveryMode>,
+  'house_rules.delivery_score': {
+    allowed: `a whole number from ${DELIVERY_SCORE.min} to ${DELIVERY_SCORE.max}`,
+    parse: (value) => {
+      if (!/^\d{1,3}$/.test(value.trim())) return INVALID;
+      const n = Number(value.trim());
+      return n >= DELIVERY_SCORE.min && n <= DELIVERY_SCORE.max ? n : INVALID;
+    },
+    read: (document) => houseRulesOf(document).delivery_score,
+    write: (document, value) => withHouseRules(document, { delivery_score: value }),
+  } satisfies Settable<number>,
   // Not protected: it only moves when the model is asked, and every call it makes counts in the turn's budget.
   'speech.early_answer': {
     allowed: 'true or false',
@@ -1882,6 +2053,23 @@ function sellersRows(document: SettingsDocument): SettingsView['settings'] {
   ];
 }
 
+function houseRulesRows(document: SettingsDocument): SettingsView['settings'] {
+  const h = houseRulesOf(document);
+  const list = (items: readonly string[]) => (items.length === 0 ? 'none' : items.join('; '));
+  return [
+    { setting: 'house_rules.prices_from_knowledge', value: h.prices_from_knowledge },
+    { setting: 'house_rules.ask_one_pager', value: h.ask_one_pager },
+    { setting: 'house_rules.one_pager_auto_send', value: h.one_pager_auto_send },
+    { setting: 'house_rules.partner_direction', value: h.partner_direction },
+    { setting: 'house_rules.always_through', value: list(h.always_through) },
+    { setting: 'house_rules.never_through', value: list(h.never_through) },
+    { setting: 'house_rules.urgent_signs', value: list(h.urgent_signs) },
+    { setting: 'house_rules.urgent_hours', value: h.urgent_hours },
+    { setting: 'house_rules.delivery', value: h.delivery },
+    { setting: 'house_rules.delivery_score', value: h.delivery_score },
+  ];
+}
+
 function bookingRows(document: SettingsDocument): SettingsView['settings'] {
   const b = bookingOf(document);
   return [
@@ -2050,7 +2238,8 @@ function view(
     { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
-    { setting: 'brain.model', value: brainOf(document).model ?? 'off' },
+    { setting: 'brain.mode', value: brainOf(document).mode ?? 'default' },
+    { setting: 'brain.model', value: brainOf(document).model ?? 'default' },
     { setting: 'brain.timeout_ms', value: brainOf(document).timeout_ms },
     { setting: 'brain.max_thoughts', value: brainOf(document).max_thoughts },
     { setting: 'judge.model', value: judgeModelOf(document) ?? 'off' },
@@ -2081,9 +2270,11 @@ function view(
               })`,
       };
     }),
+    { setting: 'calls.opening_line', value: openingOf(document) ?? 'default' },
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),
+    ...houseRulesRows(document),
     ...speechRows(document),
     ...roomSoundRows(document),
     { setting: 'chattiness', value: chattinessShown(document, character) },
@@ -2783,6 +2974,8 @@ export async function checkStoredSettings(home: HomePath, registry: Registry): P
   const result: SettingsCheckResult = { ready: [], blocked: [] };
   try {
     for (const row of await system.listReceptionists()) {
+      // It moved to another install: checking its settings here must not change why it does not answer.
+      if (row.lastError === MOVED_AWAY) continue;
       let problem: string | undefined;
       try {
         problem = settingsProblem((await readSettings(await stores.get(row.slug))).document, registry);

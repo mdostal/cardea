@@ -24,7 +24,7 @@ Over the API or MCP, setup does not install a service: it returns the command fo
 
 ### macOS: keeps running after the window closes
 
-On macOS `scripts/install` writes a launchd agent, `$HOME/Library/LaunchAgents/local.cardea.plist`, that runs `cardea start` in the background: it starts when you log in, restarts after a crash or a new install, and keeps running after the terminal window is closed. The installer starts it once a receptionist is set up; its output goes to `$HOME/Library/Logs/Cardea/cardea.log`. Install with `--no-service` to write no agent.
+On macOS `scripts/install` writes a launchd agent, `$HOME/Library/LaunchAgents/local.cardea.plist`, that runs `cardea start` in the background: it starts when you log in, restarts after a crash or a new install, and keeps running after the terminal window is closed. The installer starts it before it opens the setup page (with `--terminal`, once a receptionist is set up); its output goes to `$HOME/Library/Logs/Cardea/cardea.log`. Install with `--no-service` to write no agent.
 
 ```sh
 launchctl print gui/$(id -u)/local.cardea     # whether it runs
@@ -57,7 +57,19 @@ ssh -t <host> .local/share/cardea/bin/cardea settings wizard <slug> <capability>
 ssh -t <host> .local/share/cardea/bin/cardea doctor
 ```
 
-The copy on this machine is not changed or removed; remove it with `cardea receptionist remove <slug>` once the server copy is ready. A request to move over the API or MCP only creates the pending approval (D41).
+The copy on this machine is not changed or removed, and only one copy answers a number: the server holds the numbers it was given until `cardea where answer` is run there. Once the server copy is ready, remove the one here with `cardea receptionist remove <slug>`, then run `cardea where answer` on the server. A request to move over the API or MCP only creates the pending approval (D41).
+
+To set up an empty Debian server with its web server, certificate and firewall in one command, use [install-server.md](install-server.md).
+
+### Moving the whole install
+
+```sh
+cardea where pack --to <folder> [--keep]        # every receptionist, callers' data, numbers and settings; no keys
+cardea where unpack --from <folder>             # on the other machine; what it had is set aside
+cardea where answer                             # this copy answers the phone again
+```
+
+All three are confirmed at the terminal. Packing marks this copy as moved: it stops answering, also after a restart, until `where answer`. `--keep` packs a copy and leaves this one answering; the unpacked one then holds its numbers. `cardea where show` and the "Where it runs" page say which copy answers and name the keys still to paste.
 
 How much memory a server needs for the meetings it joins, and what happens when one more would not fit: [install-server.md](install-server.md).
 
@@ -86,7 +98,7 @@ The order uses the preferred payment method. A changed monthly rate or mismatche
 
 Run `cardea host release <service>` and approve at the terminal to request termination. Leave the email token blank on the first request. Repeat with the confirmation token OVH emails the administrator to confirm termination. Check the effective date with OVH.
 
-Acceptance uses a fake catalog, checkout, order details and termination API with the own-server SSH test host. Check refusal, price drift, terminal approval, and pending-only API and MCP requests. Live ordering waits for home call and meeting checks. PANT-2886 owns Caddy on 443 and WireGuard access. Keep the operator listener on loopback until then.
+Acceptance uses a fake catalog, checkout, order details and termination API with the own-server SSH test host. Check refusal, price drift, terminal approval, and pending-only API and MCP requests. Live ordering waits for home call and meeting checks. The operator listener stays on loopback; [install-server.md](install-server.md) sets up the public address and WireGuard.
 
 For the first login Cardea runs `ssh-copy-id` with the public key `id_ed25519.pub` in your SSH directory. Compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. The next SSH session requires that known host key and installs Podman with sudo and enables user services at boot. Cardea then runs the same move as for your own server. No provider token goes to the VPS.
 

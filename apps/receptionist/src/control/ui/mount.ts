@@ -9,10 +9,13 @@ import { createUiSessionReader } from '../../home/token.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
 import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
+import { registerBookingRoute } from './booking-route.js';
+import { registerDeviceRoute } from './device-route.js';
 import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
 import { registerFollowUp } from './follow-up-route.js';
 import { GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerPersonRoutes, type SaveAdapterKeys, type SaveModel } from './person-route.js';
+import { phonePage } from './phone-page.js';
 import { registerPhoneRoute } from './phone-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerSignInRoute } from './sign-in-route.js';
@@ -96,6 +99,19 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       };
       registerPersonRoutes(app, { home: opts.home, policy, env: opts.env, ...opts.person });
       registerFollowUp(app, { home: opts.home, policy, ...opts.person });
+      registerDeviceRoute(app, {
+        home: opts.home,
+        policy,
+        thisComputer: (request) => isThisComputer(request, opts.env),
+        address: () => phonePage(opts.home, opts.person.services),
+        ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+      });
+      registerBookingRoute(app, {
+        home: opts.home,
+        policy,
+        services: opts.person.services,
+        ...(opts.clock === undefined ? {} : { now: opts.clock }),
+      });
       registerPhoneRoute(app, { home: opts.home, policy, ...opts.person });
       registerUiShell(app, opts.dist === undefined ? {} : { dist: opts.dist });
       registerVoiceRoute(app, {

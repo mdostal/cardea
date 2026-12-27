@@ -334,15 +334,18 @@ export function ImproveForOthers({ slug }: { slug: string }) {
   if (outOfReach) return null;
   return (
     <section className="card settings-group improve-for-others" aria-labelledby="improve-for-others-h">
-      <h2 id="improve-for-others-h">Improve for others</h2>
+      <h2 id="improve-for-others-h">Share what your receptionist learned</h2>
       {unreadable ? <StatusLine tone="bad">Could not read improve for others.</StatusLine> : null}
       {view === null ? null : (
         <>
-          <ul className="small" aria-label="What improve for others does">
-            {view.help.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+          <details>
+            <summary>What is shared, and what never is</summary>
+            <ul className="small" aria-label="What improve for others does">
+              {view.help.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </details>
           <div className="setting-h" data-on={view.on ? 'yes' : 'no'}>
             <span className="setting-name">Improve for others</span>
             <span className="setting-value">{view.on ? 'on' : 'off'}</span>

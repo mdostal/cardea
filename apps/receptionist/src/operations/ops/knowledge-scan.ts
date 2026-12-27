@@ -12,12 +12,13 @@ import { FACT_BODY_MAX, FACT_TITLE_MAX, factsOfPage } from '../../knowledge/site
 import { type FoundLook, lookOf } from '../../knowledge/site-look.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import type { ApprovalCheck, Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { requireTerminalApproval, withKnowledge } from './knowledge-access.js';
 import { grantPublicFacts, switchOnAnswering } from './knowledge-answering.js';
 import { formatOf } from './knowledge-draft.js';
 import { chosenReaders, readerLines } from './knowledge-facts.js';
+import { listed, receptionistNames } from './plain-words.js';
 
 const outside = () => untrusted(z.string(), { source: 'party' });
 const surfaces = { cli: true, api: true, mcp: true };
@@ -162,6 +163,11 @@ const publishOutput = z.strictObject({ added: z.number().int() });
 type Review = z.infer<typeof publishInput>['review'];
 
 const ownerOf = ({ targets }: Review): Slug => targets[0] as Slug;
+const countOf = ({ facts }: Review): string => `${facts.length} ${facts.length === 1 ? 'fact' : 'facts'}`;
+async function whoOf({ targets }: Review, check?: ApprovalCheck): Promise<string> {
+  const nameOf = await receptionistNames(check, targets);
+  return listed([...new Set<string>(targets)].map(nameOf));
+}
 const spoken = ({ facts }: Review): string[] =>
   facts.map(({ title, text }) => `${JSON.stringify(title)}: ${JSON.stringify(text)}`);
 
@@ -177,21 +183,25 @@ export const knowledgePublishOperation: Operation<typeof publishInput, typeof pu
   mutates: true,
   approvalRequiredWhen: () => true,
   approvalRequiredWhenLabel: 'always: callers may hear the facts',
-  approvalSummary: ({ review }) =>
-    `Let ${[...new Set(review.targets)].join(', ')} use ${review.facts.length} facts${review.answering ? ', and switch on answering' : ''}`,
+  approvalSummary: async ({ review }, check) =>
+    `Let callers hear ${countOf(review)} from ${await whoOf(review, check)}${review.answering ? ', and switch on answering' : ''}`,
   precheck: async (check, { review }) => {
     await chosenReaders(check, ownerOf(review), review.targets, review.answering);
     return undefined;
   },
   approvalDetails: async ({ review }, check) => [
     ...spoken(review),
-    ...readerLines(await chosenReaders(check, ownerOf(review), review.targets, review.answering), review.answering),
+    ...readerLines(
+      await chosenReaders(check, ownerOf(review), review.targets, review.answering),
+      review.answering,
+      await receptionistNames(check, review.targets),
+    ),
   ],
   confirm: {
     required: () => true,
     scriptable: false,
     describe: ({ review }) =>
-      `Make ${review.facts.length} facts public for ${[...new Set(review.targets)].join(', ')}; callers may hear them.${review.answering ? ' Switch on answering for each.' : ''}`,
+      `Let callers hear ${countOf(review)} from ${listed([...new Set<string>(review.targets)])}.${review.answering ? ' Switch on answering for each.' : ''}`,
     preview: async (_ctx, { review }) => spoken(review).join('\n'),
   },
   async handler(ctx, { review }) {

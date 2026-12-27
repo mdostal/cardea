@@ -52,14 +52,14 @@ describe('UI.22 untrusted text', () => {
 
   it('a card shows one mark for all its caller fields (PANT-3419)', () => {
     const { container } = render(
-      <UntrustedCard mark="Shown as text, from the guest">
+      <UntrustedCard mark="From the guest">
         <UntrustedText text={HOSTILE} source="party" label="Name" />
         <UntrustedText text="b" source="party" label="Email" />
         <UntrustedText text="c" source="party" label="Note" />
       </UntrustedCard>,
     );
     expect(container.querySelectorAll('svg')).toHaveLength(1);
-    expect(container.querySelector('.untrusted-mark')?.textContent).toBe('Shown as text, from the guest');
+    expect(container.querySelector('.untrusted-mark')?.textContent).toBe('From the guest');
     expect(container.querySelectorAll('.untrusted')).toHaveLength(3);
     expect(container.querySelector('img')).toBeNull();
     for (const block of container.querySelectorAll('.untrusted')) {

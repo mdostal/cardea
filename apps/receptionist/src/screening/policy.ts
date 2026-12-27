@@ -3,6 +3,7 @@
 // operator config.
 import type { ConversationState, DecisionAction, TrustedRules } from '@cardea/conversation';
 import type { ScreeningConfig, ScreeningPolicy } from '../contracts/index.js';
+import { renderGreeting } from './config.js';
 import { createActionGate, type PolicyGate, sanitiseFacts } from './gate.js';
 import { nextRequiredQuestion, progressNotice } from './progress.js';
 import {
@@ -19,7 +20,7 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
   readonly rulesHash: string;
   sanitiseFacts(facts: Readonly<Record<string, unknown>>): Record<string, string>;
   /** Which screening questions are answered and which are left, by id only. */
-  progressNotice(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string;
+  progressNotice(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>, weighing?: boolean): string;
   /** The operator's wording of the first required question without an answer, if one is left. */
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>): string | undefined;
   /** Fact keys the model may record besides the screening question ids. */
@@ -38,8 +39,10 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
   const provider =
     answering === undefined ? createScreeningRulesProvider(config) : createAnsweringRulesProvider(config, answering);
   const { receptionistName } = config;
-  const messageOnly = `Hello, this is the automated assistant for ${receptionistName}. ${receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
-  return policyOver(config, provider, (mode) => (mode === 'screen' ? config.greeting : messageOnly));
+  const messageOnly = `Hello, you have reached ${receptionistName}. ${receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
+  return policyOver(config, provider, (mode) =>
+    mode === 'screen' ? renderGreeting(config.greeting, receptionistName) : messageOnly,
+  );
 }
 
 /**
@@ -150,8 +153,8 @@ function policyOver(
     gate: createActionGate(config),
     openingLine,
     sanitiseFacts: (facts: Readonly<Record<string, unknown>>) => sanitiseFacts(config, facts),
-    progressNotice: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>) =>
-      progressNotice(config, facts, known),
+    progressNotice: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>, weighing?: boolean) =>
+      progressNotice(config, facts, known, weighing),
     nextRequiredQuestion: (facts: Readonly<Record<string, unknown>>, known?: ReadonlySet<string>) =>
       nextRequiredQuestion(config, facts, known),
   });

@@ -158,6 +158,7 @@ import { roomSoundFromAnswers } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, SELLERS_HANDLING_KEY, screeningBlock, sellersHandlingOf } from './steps/screening.js';
 import { ALWAYS_OFFER_KEY, SOUND_KEY, soundIsDefault, soundOf } from './steps/sound.js';
 import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
+import { THINKING_KEY } from './steps/thinking.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
 export type ApplyFaultPoint = FaultPoint | 'after-commit' | 'at-secret-write' | 'after-secrets' | 'at-pairing';
@@ -680,6 +681,7 @@ export function planSetup(
       type: type as TypeId,
       choices: {
         ...(enableBrain ? { brainModel } : {}),
+        ...(answers[THINKING_KEY] === 'quick' || brainModel === 'off' ? { quickOnly: true } : {}),
         booking: bookingChoice(answers),
         ...(recording ? { recording } : {}),
         adapters,
@@ -718,7 +720,7 @@ export function planSetup(
 
 /** The answers every role of a run shares: the model, recording, how it sounds, and who the assistants are. */
 const SHARED_ANSWERS =
-  /^(assistant\.|adapters\.llm$|llm\.|where\.models$|recording\.|room_sound\.|persona\.sound$|type$|brand$)/;
+  /^(assistant\.|adapters\.llm$|llm\.|where\.models$|recording\.|room_sound\.|brain\.mode$|persona\.sound$|type$|brand$)/;
 
 /**
  * The input of one role besides the main one (PANT-3395): the same business, assistants, model and recording

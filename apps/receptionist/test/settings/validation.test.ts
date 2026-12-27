@@ -19,11 +19,11 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'retention.card_follows_transcripts, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
-        'brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, screen.spend_cents, screen.ask_after_stop, screen.lookup.auto, improve.auto.examples, improve.auto.offer_wording, ' +
+        'brain.mode, brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, screen.spend_cents, screen.ask_after_stop, screen.lookup.auto, improve.auto.examples, improve.auto.offer_wording, ' +
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
         'improve.budget_cents, judge.model, ' +
         'text.idle_minutes, ' +
-        'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, meetings.auto_join, ' +
+        'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, calls.opening_line, meetings.auto_join, ' +
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
         'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.hearing, meetings.listen, meetings.tools, meetings.stance, ' +
         'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, ' +
@@ -42,6 +42,10 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +
         'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, booking.hold_in_meetings, booking.meet_link, booking.create_mode, booking.reschedule_mode, ' +
         'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, sellers.handling, ' +
+        'house_rules.prices_from_knowledge, house_rules.ask_one_pager, house_rules.one_pager_auto_send, ' +
+        'house_rules.partner_direction, house_rules.always_through.add, house_rules.always_through.remove, ' +
+        'house_rules.never_through.add, house_rules.never_through.remove, house_rules.urgent_signs.add, ' +
+        'house_rules.urgent_signs.remove, house_rules.urgent_hours, house_rules.delivery, house_rules.delivery_score, ' +
         'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
         'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, persona.playbook, persona.audience, ' +

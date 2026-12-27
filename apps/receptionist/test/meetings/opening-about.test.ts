@@ -72,7 +72,7 @@ describe('what the opening may say about the meeting (PANT-3003)', () => {
     );
     // What it is and what is kept still come first.
     expect(meetingOpening(known, NOTES_ONLY, true)).toMatch(
-      /^Hello, this is the AI assistant for Example Studio\. I take notes\./,
+      /^Hello, this is the assistant for Example Studio\. I take notes\./,
     );
   });
 

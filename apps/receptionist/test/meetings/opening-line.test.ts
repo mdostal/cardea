@@ -42,10 +42,7 @@ describe('D4.23: meetings.opening_line and meetings.display_name', () => {
     expect(withAudio).toContain('Good afternoon, Robin here for Example Studio.');
     expect(withAudio).toContain('The audio of this meeting is being recorded');
 
-    expect(meetingLeavingLine('Robin', true)).toBe('This is Robin. I am leaving the meeting now. Goodbye.');
-    expect(meetingLeavingLine('Robin', false)).toBe(
-      'This is Robin, the AI assistant. I am leaving the meeting now. Goodbye.',
-    );
+    expect(meetingLeavingLine('Robin')).toBe('This is Robin. I am leaving the meeting now. Goodbye.');
     expect(meetingTakeoverLines(names).released).toBe('This is Robin again.');
   });
 

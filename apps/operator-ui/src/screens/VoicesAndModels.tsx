@@ -8,9 +8,10 @@ import { OperationError } from '../api/client';
 import type { ModelCheck, SettingsView } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { OnThisPage } from '../components/OnThisPage';
 import { StatusLine } from '../components/StatusLine';
 import { CharacterVoices } from './CharacterVoices';
-import { reconfigurePath, SETTINGS_PATH, WHERE_PATH } from './Settings';
+import { reconfigurePath, SETTINGS_PATH } from './Settings';
 
 export const VOICES_TITLE = 'Voices and models';
 export const TIME_MODEL = 'Time my local model';
@@ -151,33 +152,39 @@ const PIECES: readonly Piece[] = [
 
 const words = (error: unknown) => (error instanceof OperationError ? error.message : 'That did not work. Try again.');
 
-function ChoiceRow({ choice, chosen }: { choice: Choice; chosen: boolean }) {
+/** The choices of one piece side by side, the one in use first said and marked. */
+function Choices({ piece, current }: { piece: Piece; current: string | null }) {
+  const sound = piece.choices.some((one) => one.sound);
+  const speed = piece.choices.some((one) => one.speed);
   return (
-    <li className="stack">
-      <h4>
-        {choice.title}
-        {chosen ? <span className="tag"> · {IN_USE}</span> : null}
-        {choice.here ? <span className="muted"> · runs on your machine</span> : null}
-      </h4>
-      <dl className="small">
-        {choice.sound ? (
-          <>
-            <dt>Sound</dt>
-            <dd>{choice.sound}</dd>
-          </>
-        ) : null}
-        {choice.speed ? (
-          <>
-            <dt>Speed</dt>
-            <dd>{choice.speed}</dd>
-          </>
-        ) : null}
-        <dt>Cost</dt>
-        <dd>{choice.cost}</dd>
-        <dt>Privacy</dt>
-        <dd>{choice.privacy}</dd>
-      </dl>
-    </li>
+    <div className="table-scroll choices">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Choice</th>
+            {sound ? <th scope="col">Sound</th> : null}
+            {speed ? <th scope="col">Speed</th> : null}
+            <th scope="col">Cost</th>
+            <th scope="col">Privacy</th>
+          </tr>
+        </thead>
+        <tbody>
+          {piece.choices.map((choice) => (
+            <tr key={choice.adapter} data-current={choice.adapter === current ? 'yes' : undefined}>
+              <th scope="row">
+                {choice.title}
+                {choice.adapter === current ? <span className="badge ok">{IN_USE}</span> : null}
+                {choice.here ? <span className="small muted">Runs on your machine</span> : null}
+              </th>
+              {sound ? <td data-label="Sound">{choice.sound ?? ''}</td> : null}
+              {speed ? <td data-label="Speed">{choice.speed ?? ''}</td> : null}
+              <td data-label="Cost">{choice.cost}</td>
+              <td data-label="Privacy">{choice.privacy}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -235,13 +242,15 @@ export function VoicesAndModels({ slug }: { slug: string }) {
 
   return (
     <section aria-labelledby="screen-title" className="settings-screen">
+      <p className="back">
+        <Link href={SETTINGS_PATH}>Back to Settings</Link>
+      </p>
       <h1 id="screen-title">{VOICES_TITLE}</h1>
       <p>
-        What each choice changes for {slug}: how it sounds, how fast it answers, what it costs and who hears the call.
-        Each provider bills your own key, wherever Cardea runs (<Link href={WHERE_PATH}>Where it runs</Link>). Nothing
-        leaves your machines only when the model, the voice and every other part run there. A phone company or an online
-        calendar always sees its part.
+        What each choice changes: the sound, the speed, the cost and who hears the call. Each company bills your own
+        key. Only a model and a voice that run on your machine keep the words there.
       </p>
+      <OnThisPage parts={PIECES.map((piece) => [`piece-${piece.capability}`, piece.title] as const)} />
       {PIECES.map((piece) => {
         const current = inUse(piece.capability);
         return (
@@ -249,31 +258,23 @@ export function VoicesAndModels({ slug }: { slug: string }) {
             <h2 id={`piece-${piece.capability}`}>{piece.title}</h2>
             <p>{piece.about}</p>
             {chosen && current === null ? <p className="muted">None is chosen.</p> : null}
-            <ul className="stack">
-              {piece.choices.map((choice) => (
-                <ChoiceRow key={choice.adapter} choice={choice} chosen={choice.adapter === current} />
-              ))}
-            </ul>
+            <Choices piece={piece} current={current} />
             {piece.capability === 'llm' && current === 'llm.openai-compatible' ? <TimeModel slug={slug} /> : null}
-            <p>
-              <Link href={reconfigurePath(piece.capability)}>Switch</Link>{' '}
-              <span className="small muted">
-                (or{' '}
-                <code>
-                  cardea settings wizard {slug} {piece.capability}
-                </code>
-                )
-              </span>
-            </p>
+            <Link href={reconfigurePath(piece.capability)} className="btn btn-secondary">
+              {current === null ? 'Choose one' : 'Switch'}
+              <span className="sr-only">: {piece.title}</span>
+            </Link>
           </section>
         );
       })}
       <section className="card" aria-label="Hear a voice before switching">
-        <CharacterVoices slug={slug} />
+        <details>
+          <summary>
+            Hear every voice<span className="small muted"> Play each one saying your first words</span>
+          </summary>
+          <CharacterVoices slug={slug} />
+        </details>
       </section>
-      <p>
-        <Link href={SETTINGS_PATH}>Back to Settings</Link>
-      </p>
     </section>
   );
 }

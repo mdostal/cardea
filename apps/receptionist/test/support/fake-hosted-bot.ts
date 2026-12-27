@@ -1,8 +1,10 @@
 // A fake hosted meeting-bot service (j3-hosted-bot-join): the requests and events its documentation
 // describes, as the build-time check read it on 2026-12-14, with the meeting behind it scripted. It
 // answers through `fetch` and signs its events; nothing reaches a network.
+
 import { createHmac } from 'node:crypto';
 import type { PublicRequest } from '../../src/contracts/public-routes.js';
+import { PUBLIC_PING_BODY } from '../../src/http/public.js';
 
 /** Put into everything the fake service says that must go no further. */
 export const SERVICE_MARKER = 'MARKER-SERVICE-TEXT-93de';
@@ -99,7 +101,7 @@ export function fakeHostedBot(): FakeHostedBot {
       const url = new URL(String(input));
       if (url.origin === PUBLIC_URL) {
         if (!fake.publicUp) throw new TypeError('fetch failed');
-        return new Response('cardea ok');
+        return new Response(PUBLIC_PING_BODY);
       }
       const headers = Object.fromEntries(new Headers(init?.headers));
       const method = init?.method ?? 'GET';

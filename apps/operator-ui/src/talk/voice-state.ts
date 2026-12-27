@@ -24,7 +24,7 @@ export const VOICE_MISSING_LINE: Record<VoiceMissing, string> = {
     'Your speech server cannot be reached, so the voice is off. Start it, or choose another speech provider in Settings. Cardea does not send the audio anywhere else.',
   this_voice:
     'This voice cannot be used in a talk here yet: its key is missing, or it needs a Google key to listen. You can still play it above and talk by typing.',
-  not_running: 'Voice is set up but not running. Restart Cardea on the machine that runs it, then try again.',
+  not_running: 'Voice is set up but not running yet. One restart of Cardea starts it; that takes a few seconds.',
 };
 
 export type VoiceState =

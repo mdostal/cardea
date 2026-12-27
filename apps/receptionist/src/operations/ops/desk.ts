@@ -32,7 +32,8 @@ import { DESK_CATEGORIES, DESK_CLASSES, deskRuleSchema, deskRulesSchema } from '
 import { DESK_INDEPENDENT_CHECKS, DESK_SCREEN_FINDINGS, DESK_UNSURE_REASONS } from '../../desk/screener.js';
 import { applyDeskRules, checkDeskProposal, DeskRulesError, readDeskRules } from '../../desk/store.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError, RejectedApprovalError } from '../registry.js';
-import type { Operation, OperationContext } from '../types.js';
+import type { ApprovalCheck, Operation, OperationContext } from '../types.js';
+import { receptionistNames } from './plain-words.js';
 
 export const DESK_RULES_SET = 'desk.rules.set';
 
@@ -95,7 +96,13 @@ const setOutput = z.strictObject({
 
 function setSummary(input: z.infer<typeof setInput>): string {
   const n = input.proposal.rules.length;
-  return `Replace desk rules revision ${input.base_revision} with ${n} rule${n === 1 ? '' : 's'} and the default ${input.proposal.default}.`;
+  return `Change who gets which message: ${n} rule${n === 1 ? '' : 's'}, and everything else goes to ${input.proposal.default} (in place of rule list ${input.base_revision}).`;
+}
+
+/** The same with the receptionist everything else goes to by its name. */
+async function summaryByName(input: z.infer<typeof setInput>, check?: ApprovalCheck): Promise<string> {
+  const nameOf = await receptionistNames(check, [input.proposal.default]);
+  return setSummary({ ...input, proposal: { ...input.proposal, default: nameOf(input.proposal.default) as never } });
 }
 
 export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput> = {
@@ -111,6 +118,7 @@ export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput>
   scopes: ['admin'],
   mutates: true,
   // No confirmation at the CLI: proposing changes nothing. The summary is what the approver reads.
+  approvalSummary: summaryByName,
   confirm: { required: () => false, describe: setSummary, scriptable: false },
   async handler(ctx, input) {
     requireInstallAuthority(ctx, DESK_RULES_SET);
@@ -122,8 +130,9 @@ export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput>
         if (error instanceof DeskRulesError) throw new OperationError(error.message);
         throw error;
       }
+      const summary = await summaryByName(input, ctx);
       const pending = await withApprovalsStore(ctx.home, (store) =>
-        store.request({ operation: DESK_RULES_SET, input, summary: setSummary(input), surface: ctx.via }),
+        store.request({ operation: DESK_RULES_SET, input, summary, surface: ctx.via }),
       );
       return {
         status: 'pending',
@@ -228,6 +237,7 @@ const configureInput = z.strictObject({
   account: accountField.optional(),
   provider: providerField,
 });
+const MODE_WORDS = { connect: 'Connect', disconnect: 'Disconnect' } as const;
 const configureOutput = z.strictObject({ connection: connectionField.nullable() });
 export const deskConnectionConfigureOperation: Operation<typeof configureInput, typeof configureOutput> = {
   name: 'desk.connection.configure',
@@ -244,7 +254,7 @@ export const deskConnectionConfigureOperation: Operation<typeof configureInput, 
     required: () => true,
     scriptable: false,
     describe: ({ mode, provider }) =>
-      `${mode} the shared ${provider === 'call' ? 'call' : 'LinkedIn'} desk connection of this install`,
+      `${MODE_WORDS[mode]} the shared ${provider === 'call' ? 'phone' : 'LinkedIn'} connection of this install.`,
   },
   terminalHelp: ({ mode, provider }) => (mode === 'connect' && provider !== 'call' ? deskBridgeHelp : undefined),
   terminalSecrets: ({ mode, provider }) =>

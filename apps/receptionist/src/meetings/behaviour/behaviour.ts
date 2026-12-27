@@ -547,7 +547,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // It says that it leaves, and goes after a short quiet: "wait" or "hold on" in it keeps it (PANT-3307).
       if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed() })) {
         // Set before the line, so that "wait" over it stops it; the quiet counts once it was said.
-        const goodbye = meetingLeavingLine(names.receptionistName, names.openingLine !== undefined);
+        const goodbye = meetingLeavingLine(names.receptionistName);
         closing = clock.now();
         closingFor = ASKED_TO_LEAVE;
         closingWordsMs = speechMs(goodbye);
@@ -738,7 +738,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
             }
             // An interview says its own goodbye.
             if (!interview && inner.outcome()?.action.type !== 'forward') {
-              yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
+              yield line(meetingLeavingLine(names.receptionistName));
             }
           }
           yield event;

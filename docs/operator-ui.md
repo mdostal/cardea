@@ -73,7 +73,8 @@ An entry with more than one screen shows them as tabs under the top bar (`nav` n
 address that worked before still opens its screen (`/live`, `/messages`, `/meetings`, `/approvals`, `/inbox`,
 `/replies` and the rest), and an unknown one goes to Home (`/home`), the first screen after sign-in. Home shows
 what waits for you with the action in place (booking requests, approvals, held replies, new messages), today's
-meetings, and the last conversations with a one-line summary. Its entry carries the approvals and bookings
+meetings, and the last conversations with a one-line summary. One line above says whether it answers, today's conversations, what is
+booked ahead, and the last seven days as small bars. From 1200 px it is two columns. Its entry carries the approvals and bookings
 counts; Conversations carries the unread messages.
 
 The bottom bar (PANT-2739) holds Home, Talk, Conversations and Calendar, each marked `bar: true`. The fifth
@@ -275,7 +276,10 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   own runs under your account and rewrites the Host header, because the account check does not help there.
   A program running as you on the same computer can open the page as well, as it already could run
   `cardea ui pair`.
-- **Signing in from another device.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
+- **Signing in from another device.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). In the
+  browser on the computer that runs Cardea, press **Add a device** on the Devices page (`src/screens/AddDevice.tsx`,
+  PANT-3603): it shows the address, a QR code of the address only, and the code. It answers only there, never to a
+  session on another device, and makes no code until an operator address is set. Or run
   `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
   limits the receptionists; `--name <label>` names the device); it prints the address and an
   eight-character code once. When an operator address is set (see "A phone on the network" below),
@@ -318,11 +322,13 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   Cardea checks a one-time response through the address before accepting its host.
   `CARDEA_UI_HOSTS` still adds extra trusted hosts. Never publish this listener to the internet.
   Run `cardea operator-address show` for the address and `cardea doctor` to check it again.
-  Change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
+  On the page, **Add a device** and Settings, "Where it runs" ask for it with **Use Tailscale** or an address of your
+  own, approved in place (`src/screens/PrivateAddress.tsx`, PANT-3606).
+  At a terminal, change it with `cardea operator-address set --provider tailscale`, `--provider own_url --url
   https://desk.home.example` or `--provider none`. The API and MCP expose `operator_address.get`
-  and `operator_address.set`. Changes require approval at the terminal. Once an address is set,
-  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays at the terminal and
-  is never offered over the API or MCP.
+  and `operator_address.set`. A change needs approval, by a signed-in person or at the terminal. Once an address is set,
+  `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays on the
+  computer Cardea runs on and is never offered over the API or MCP.
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another
@@ -443,7 +449,8 @@ They show only what the operations return.
 - **Call list** (`calls.list`): newest first, one row per call: who called and what about, then the time,
   the channel, the outcome in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
   ended amber) and the duration. A search box finds a loaded call by name or words; filters narrow by
-  outcome and to today. `calls.list` has no cursor, so
+  outcome and by time (today, 7 or 30 days), and the order is newest, oldest or longest first. The filters live in the
+  address (`/calls?outcome=message_taken&when=week&sort=longest`), so a view can be kept as a bookmark. `calls.list` has no cursor, so
   "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
   the event stream: it is pinned on top with the accent dot and the caller through `UntrustedText`, and
   opens the live panel. The name and the summary's first sentence are marked fields, so the list carries one
@@ -606,7 +613,15 @@ to about 28¢ of 40¢, under the plan's 32¢; the lookup has no model and costs 
 installed Chromium the browser test skips and says why; the hour test always runs. These are Cardea's own times on
 one machine, not a real meeting's: the live checks above are still `not_run`.
 
+"Find a page" (`src/app/GoTo.tsx`, Ctrl K or the button in the top bar) goes to any screen or settings page by name.
+
 ## Setup wizard and settings
+
+Settings is a short first page with a page for each area (PANT-3612): Bookings (`/settings/bookings`), How it thinks
+(`/settings/thinking`), Connections (`/settings/connections`), Improve for others (`/settings/share`) and Every setting
+(`/settings/all`), beside Your rules, Voices and models, Phone line and Where it runs. Connections opens with "How it
+fits together": the way a call travels and what each outside service is given, from the adapters chosen. An approval
+shows what it does in one line; where it came from, its id and the terminal command are under Details.
 
 `/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`
 (`src/wizard/`) are the browser front end of the setup wizard and the settings of the selected

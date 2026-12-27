@@ -6,6 +6,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
+import { byName } from './plain-words.js';
 import { recordIdField } from './records.js';
 import { oneOutput, toRow } from './replies.js';
 
@@ -57,6 +58,11 @@ export const linkedinMarkSentOperation: Operation<typeof mark, typeof oneOutput>
 
 const setup = z.strictObject({ slug: slugField, mode: z.enum(['connect', 'disconnect']) });
 const configured = z.strictObject({ enabled: z.boolean() });
+const configureText = ({ slug, mode }: z.infer<typeof setup>): string =>
+  mode === 'connect'
+    ? `Let ${slug} read and answer LinkedIn messages, through the bridge on this machine.`
+    : `Disconnect ${slug} from LinkedIn messages.`;
+
 export const dmConfigure: Operation<typeof setup, typeof configured> = {
   ...write,
   name: 'dm.configure',
@@ -65,10 +71,11 @@ export const dmConfigure: Operation<typeof setup, typeof configured> = {
   class: 'approval_required',
   input: setup,
   output: configured,
+  approvalSummary: byName(configureText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ slug, mode }) => `${mode} the local DM bridge for ${slug}`,
+    describe: configureText,
   },
   terminalHelp: ({ mode }) => (mode === 'connect' ? bridgeWizard.help : undefined),
   terminalSecrets: ({ mode }) =>

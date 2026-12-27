@@ -92,7 +92,7 @@ it('PANT-2801 a character with one picture still shows each state, as the meetin
   push(services, [start('first', 0)]);
   await screen.findByAltText('Character idle');
   const panel = () => container.querySelector('.character-panel');
-  const badge = () => panel()?.querySelector('[role="status"]') ?? null;
+  const badge = () => panel()?.querySelector('.character-state') ?? null;
   expect(badge()).toBeNull();
   for (const [index, [state, label]] of [
     ['listening', 'Listening'],

@@ -48,7 +48,7 @@ describe('s20-flayr-pick-import', () => {
       const worn = readInstalledCharacter(h.home, 'studio');
       // A browser imports from Flayr into the library only.
       expect((await call('character.import', { flayr: 'two', slug: 'studio' })).statusCode).toBe(400);
-      const confirm = 'Import the Flayr character two into the character library.';
+      const confirm = 'Bring the character two from Flayr into the character library.';
       const asked = await call('character.import', { flayr: 'two' });
       expect(asked.statusCode, asked.body).toBe(409);
       expect(asked.json().error.confirm).toBe(confirm);
@@ -96,7 +96,7 @@ describe('s20-flayr-pick-import', () => {
       for (const status of [429, 402]) {
         statuses['/api/v2/characters/two'] = status;
         const count = requests.length;
-        const confirm = 'Import the Flayr character two into the character library.';
+        const confirm = 'Bring the character two from Flayr into the character library.';
         const refused = await call('character.import', { flayr: 'two', confirm });
         expect(refused.statusCode, String(status)).toBe(400);
         expect(refused.json().error.message).toBe(CANNOT_EXPORT);

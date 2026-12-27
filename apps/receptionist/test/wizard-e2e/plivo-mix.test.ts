@@ -141,7 +141,7 @@ it('greets and speaks every call of a mixed role as the assistant the call is re
       for (let i = 0; i < 12; i += 1) {
         const spoken = await placeCall(`1415555${String(1000 + i)}`);
         expect(spoken.length).toBeGreaterThan(1);
-        const name = /this is (Ada|Bo), the automated assistant/.exec(spoken[0]?.text ?? '')?.[1];
+        const name = /this is (Ada|Bo) with /.exec(spoken[0]?.text ?? '')?.[1];
         expect(name, spoken[0]?.text).toBeDefined();
         if (name === undefined) continue;
         greeted.add(name);

@@ -165,7 +165,7 @@ describe('the inside step while sitting in (s18-notice)', () => {
       brief: ['b'],
       agenda: ['Roadmap', 'Terms'],
       search: async (words) => {
-        asked.push(words);
+        asked.push(words ?? '');
         return Array.from({ length: 12 }, (_, n) => entry(n));
       },
     });

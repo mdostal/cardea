@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { routes, sections } from '../../src/app/routes';
@@ -35,7 +35,8 @@ describe('UI.24 shell layout', () => {
     expect(shell.classList.contains('wide')).toBe(false);
     // The navigation sits at the bottom, after the screen.
     const children = [...shell.children].map((child) => child.tagName.toLowerCase());
-    expect(children).toEqual(['header', 'main', 'nav']);
+    // First the link that skips the frame for a keyboard.
+    expect(children).toEqual(['a', 'header', 'main', 'nav']);
     expect(screen.queryByRole('complementary')).toBeNull();
     // On a phone the bar holds the first four entries, and More the rest (PANT-2739, test/app/phone-nav).
     expect(navLinks().map(([label]) => label)).toEqual(['Home', 'Talk', 'Conversations', 'Calendar']);
@@ -52,7 +53,12 @@ describe('UI.24 shell layout', () => {
     const wideShell = wide.container.firstElementChild as HTMLElement;
     expect(wideShell.dataset.layout).toBe('two-pane');
     expect(wideShell.classList.contains('wide')).toBe(true);
-    expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual(['header', 'aside', 'main']);
+    expect([...wideShell.children].map((child) => child.tagName.toLowerCase())).toEqual([
+      'a',
+      'header',
+      'aside',
+      'main',
+    ]);
     expect(within(screen.getByRole('complementary')).getByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(navLinks()).toEqual(sections.map((section) => [section.label, section.path]));
     expect(navLinks().map(([label]) => label)).toEqual(LABELS);
@@ -121,16 +127,19 @@ describe('UI.24 shell layout', () => {
   });
 
   it('a new install with no receptionist opens the start page, and its name appears once one exists', async () => {
-    const user = userEvent.setup();
+    const _user = userEvent.setup();
     let receptionists: { slug: string; level: string }[] = [];
     const { client } = createFakeClient({ ...defaultHandlers(), 'receptionist.list': () => ({ receptionists }) });
     const { location } = renderApp({ path: '/home', services: fakeServices({ client }) });
     await waitFor(() => expect(location.history.at(-1)).toMatch(/^\/start\/(company|receptionist|talk|connect)$/));
     expect(chosen()).toBeNull();
 
+    // Setting up has no menu to wander off into.
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+
     // Setup created the first receptionist; the next move reads the list again and Home stays.
     receptionists = [{ slug: 'studio', level: 'screening' }];
-    await user.click(screen.getByRole('link', { name: 'Home' }));
+    act(() => location.navigate('/home'));
     expect(await screen.findByText('studio')).toBeTruthy();
     expect(location.history.at(-1)).toBe('/home');
   });

@@ -132,7 +132,7 @@ describe('PANT-3506 who takes a booking', () => {
     expect(screen.getByText(NEVER_DECLINES, { exact: false })).toBeTruthy();
     const threshold = await screen.findByLabelText('You take it from');
     expect((threshold as HTMLInputElement).value).toBe('70');
-    expect(screen.getByRole('button', { name: 'Ask for approval' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Ask for approval' })).toBeNull();
 
     await user.clear(threshold);
     await user.type(threshold, '60');
@@ -180,7 +180,7 @@ describe('PANT-3506 who takes a booking', () => {
     await user.clear(from);
     await user.type(from, '80');
     expect(screen.getByText(/below where you take it/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Ask for approval' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Ask for approval' })).toBeNull();
     await user.clear(from);
     await user.type(from, '50');
     await user.click(screen.getByRole('button', { name: 'Ask for approval' }));

@@ -3,6 +3,7 @@
 // carrier behind the phone number, the browser bot on loopback, the hosted bot's service, the feed, the
 // CalDAV server and the Google one. The runner's clock is the test's; the rest runs on this machine's.
 // Placeholder names, example domains, invented meeting ids and fictional numbers only.
+
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type AdapterDescriptor, Secret } from '@cardea/conversation';
@@ -12,6 +13,7 @@ import { MEET_BROWSER_ID } from '../../src/adapters/channel/meet-browser/setting
 import { HOSTED_SECRETS, MEET_HOSTED_ID } from '../../src/adapters/channel/meet-hosted/settings.js';
 import type { ConversationEvent, MeetingStateEvent } from '../../src/events/types.js';
 import { readOperatorToken } from '../../src/home/token.js';
+import { PUBLIC_PING_BODY } from '../../src/http/public.js';
 import { buildJoinerKinds } from '../../src/meetings/joiners.js';
 import { createMeetingStore } from '../../src/meetings/store.js';
 import type { JoinKind } from '../../src/settings/schema.js';
@@ -110,7 +112,7 @@ export async function acceptanceHome(opts: AcceptanceOptions = {}) {
     const { hostname, origin } = new URL(input instanceof Request ? input.url : String(input));
     if (hostname.endsWith('.recall.ai')) return hosted.fetch(input, init);
     // The tunnel: the address outside is this machine's public listener.
-    if (origin === TEST_PUBLIC_URL) return Promise.resolve(new Response('cardea ok'));
+    if (origin === TEST_PUBLIC_URL) return Promise.resolve(new Response(PUBLIC_PING_BODY));
     return real(input, init);
   }) as typeof fetch);
 
@@ -421,7 +423,7 @@ export async function headline(h: AcceptanceHome, calendar: CalendarId, kind: Jo
 /** The people in the meeting say what they came for; the receptionist takes the message and leaves. */
 export async function throughTheMeeting(h: AcceptanceHome, meeting: Attendance): Promise<Attendance> {
   const opening = await h.hears(meeting, 0);
-  expect(opening).toMatch(/AI assistant/);
+  expect(opening).toMatch(/Hello, this is /);
   expect(opening).toContain('Example Studio');
   await meeting.say('Hello, this is Riley Sample.');
   expect(await h.hears(meeting, 1)).toBe('Thank you. What should I pass on?');

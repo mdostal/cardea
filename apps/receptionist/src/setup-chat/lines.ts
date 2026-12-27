@@ -17,7 +17,7 @@ export const NOTHING_CHANGED_LINE =
 
 /** First words of a new chat; `question` is the first open one. */
 export const greeting = (question: string): string =>
-  `Hello, I am the automated assistant that helps you set up. Tell me in your own words what you want, and the plan fills in as we go. Nothing is created until you choose Create. ${question}`;
+  `Hello, I am Cardea, and I help you set up your receptionist. Tell me in your own words what you want, and the plan fills in as we go. Nothing is created until you choose Create. ${question}`;
 
 /** Why a turn got no answer, by what went wrong; the words of the person are kept. */
 export const FAILED_LINES: Readonly<Record<LlmErrorKind, string>> = Object.freeze({

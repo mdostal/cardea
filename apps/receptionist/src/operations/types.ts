@@ -21,6 +21,7 @@ import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { TrySessions } from '../core/stored-try.js';
+import type { Thinking } from '../core/thinking.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
@@ -34,6 +35,7 @@ import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
 import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
+import type { PublicAddressService } from '../public-address/service.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { SetupChats } from '../setup-chat/service.js';
@@ -569,6 +571,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   existingNumbers?: ExistingNumberServices;
   /** Getting a number in the signed-in browser (PANT-3453); no operation calls it. */
   phoneLine?: PhoneLineServices;
+  /** Stores the calendar people book on, as the signed-in person confirmed it (PANT-3608); no operation calls it. */
+  chooseBooking?(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
@@ -604,6 +608,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   update?: UpdateServices;
   /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
   operatorAddress?: OperatorAddressService;
+  /** The public https address the phone company sends calls to (PANT-2886). Absent in a stub. */
+  publicAddress?: PublicAddressService;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /**
@@ -617,6 +623,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * message Cardea wrote when none is chosen or it cannot be opened. Absent in a stub.
    */
   callJudge?(home: HomePath, slug: Slug): Promise<CallJudge>;
+  /** The quick model, the deep thinker behind it and what they cost (PANT-3537). Absent in a stub. */
+  thinking?(home: HomePath, slug: Slug): Promise<Thinking>;
   /**
    * The lessons one receptionist could share for "improve for others" (s23-setting-and-approval), skipping the
    * versions and calls in `skip`. Absent in the running process, where `share.prepare` restates with `callJudge`;

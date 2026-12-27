@@ -2,6 +2,7 @@
 // of the setup wizard; without --yes the terminal asks for the rest.
 import { type Command, Help } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
+import { openInBrowser } from '../../operations/interactive/flayr-link.js';
 import { runSetupBrowser } from '../../operations/interactive/setup-browser.js';
 import { runSetupModel } from '../../operations/interactive/setup-model.js';
 import { tryAfterSetup } from '../../operations/interactive/try-it.js';
@@ -142,7 +143,8 @@ export function registerCommands(program: Command): void {
       'Set up in the browser: prepare the instance home, start Cardea and print the setup wizard address with a one-time pairing code, at a terminal only.',
     )
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
-    .action(async (flags: { home?: string }, self: Command) => {
+    .option('--open', 'open the page in your browser; on a machine without a desktop the address is printed')
+    .action(async (flags: { home?: string; open?: boolean }, self: Command) => {
       const runtime = cliRuntimeOf(self);
       try {
         await runSetupBrowser(flags, {
@@ -150,6 +152,7 @@ export function registerCommands(program: Command): void {
           isTerminal: runtime.isTerminal === true,
           services: runtime.services,
           ...(runtime.startService === undefined ? {} : { startService: runtime.startService }),
+          openPage: openInBrowser,
           write: runtime.stdout,
         });
       } catch (error) {

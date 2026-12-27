@@ -42,6 +42,11 @@ export interface OperatorServerOptions {
    */
   addressCheck?: OperatorRouteMount;
   /**
+   * The certificate question of the web server on this machine (PANT-2886): yes for the install's own public name.
+   * Only with `api`, and never on the public listener.
+   */
+  certificateGate?: OperatorRouteMount;
+  /**
    * Recording playback (s7-recording-playback): streams a phone call's audio from the carrier to the
    * operator UI. Only with `api`, behind the token, and never on the public listener.
    */
@@ -158,6 +163,7 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
 
   const ui = opts.api === undefined ? undefined : opts.ui;
   const addressCheck = opts.api === undefined ? undefined : opts.addressCheck;
+  const certificates = opts.api === undefined ? undefined : opts.certificateGate;
   const recordings = opts.api === undefined ? undefined : opts.recordings;
   const liveMedia = opts.api === undefined ? undefined : opts.liveMedia;
   const characterModels = opts.api === undefined ? undefined : opts.characterModels;
@@ -165,6 +171,7 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     ...OPEN_ROUTES,
     ...(ui?.openRoutes ?? []),
     ...(addressCheck?.openRoutes ?? []),
+    ...(certificates?.openRoutes ?? []),
     ...(recordings?.openRoutes ?? []),
     ...(liveMedia?.openRoutes ?? []),
     ...(characterModels?.openRoutes ?? []),
@@ -196,6 +203,7 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   }
   ui?.register(server);
   addressCheck?.register(server);
+  certificates?.register(server);
   recordings?.register(server);
   liveMedia?.register(server);
   characterModels?.register(server);

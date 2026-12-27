@@ -24,6 +24,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { customizePath } from '../customize/paths';
+import { ThinksWith } from '../thinking/ThinkingPart';
 import { Customize } from './Customize';
 
 export const MAX_WEIGHT = 100;
@@ -78,7 +79,7 @@ export function wallWarning(role: string, crossings: readonly string[]): string 
 export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssignInput } | { problem: string } {
   if (draft.ticked.length === 0) return { problem: 'Tick at least one assistant.' };
   if (!draft.ticked.includes(draft.defaultAssistant))
-    return { problem: 'Choose the default among the ticked assistants.' };
+    return { problem: 'Choose the usual one among the ticked assistants.' };
   const allowed = draft.ticked.filter((a) => a !== draft.defaultAssistant);
   const input: RoleAssignInput = {
     role: role.role,
@@ -89,13 +90,13 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
     keep_per_contact: draft.keepPerContact,
   };
   if (draft.pick === 'one') return { input };
-  if (draft.ticked.length < 2) return { problem: 'A mix needs at least two ticked assistants.' };
+  if (draft.ticked.length < 2) return { problem: 'Sharing calls needs at least two ticked assistants.' };
   const weights: Record<string, number> = {};
   for (const assistant of draft.ticked) {
     const typed = (draft.weights[assistant] ?? '').trim();
     const weight = Number(typed);
     if (!/^\d+$/.test(typed) || weight < 1 || weight > MAX_WEIGHT) {
-      return { problem: `The weight of ${assistant} must be a whole number from 1 to ${MAX_WEIGHT}.` };
+      return { problem: `The share for ${assistant} must be a whole number from 1 to ${MAX_WEIGHT}.` };
     }
     weights[assistant] = weight;
   }
@@ -207,7 +208,7 @@ function WhoAnswers() {
     <section className="stack">
       <div className="row spread">
         <h1>Assistants</h1>
-        <Button variant="secondary" disabled={busy} onClick={() => void load()}>
+        <Button variant="quiet" disabled={busy} onClick={() => void load()}>
           Refresh
         </Button>
       </div>
@@ -256,7 +257,7 @@ function WhoAnswers() {
                         checked={draft.defaultAssistant === assistant.slug}
                         onChange={() => update({ defaultAssistant: assistant.slug })}
                       />
-                      <span>Default</span>
+                      <span>The usual one</span>
                     </label>
                   ) : null}
                   <Link href={customizePath(assistant.slug)} aria-label={`Customize ${name?.text || assistant.slug}`}>
@@ -264,7 +265,9 @@ function WhoAnswers() {
                   </Link>
                   {ticked && draft.pick === 'mix' ? (
                     <label className="row small">
-                      <span>Weight of {name?.text || assistant.slug}</span>
+                      <span>
+                        Share for {name?.text || assistant.slug} (1 to {MAX_WEIGHT})
+                      </span>
                       <input
                         type="number"
                         inputMode="numeric"
@@ -287,11 +290,11 @@ function WhoAnswers() {
             <legend>Who answers</legend>
             <label className="row">
               <input type="radio" name="pick" checked={draft.pick === 'one'} onChange={() => update({ pick: 'one' })} />
-              <span>One: the default assistant answers</span>
+              <span>One: the usual assistant answers every time</span>
             </label>
             <label className="row">
               <input type="radio" name="pick" checked={draft.pick === 'mix'} onChange={() => update({ pick: 'mix' })} />
-              <span>Mix: share calls among the ticked assistants by weight (1 to {MAX_WEIGHT})</span>
+              <span>Several: share the calls among the ticked assistants</span>
             </label>
             {draft.pick === 'mix' ? (
               <label className="row">
@@ -336,6 +339,7 @@ function WhoAnswers() {
           onRefused={() => setPending(null)}
         />
       ) : null}
+      <ThinksWith key={slug} slug={slug} />
     </section>
   );
 }

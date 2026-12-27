@@ -68,7 +68,10 @@ it('a signed-in person sees, refuses and approves a change; nobody else can', as
   expect(await levelOf(home)).toEqual(before);
 
   const shown = await post('ui/approval', token, { id: first, decision: 'show' });
-  expect(shown.json()).toMatchObject({ terminal_only: false, summary: expect.stringContaining('studio') });
+  expect(shown.json()).toMatchObject({
+    terminal_only: false,
+    summary: expect.stringContaining('calls with Example Studio'),
+  });
   expect((await post('ui/approval', token, { id: first, decision: 'refuse' })).json()).toEqual({ refused: true });
   expect((await post('ui/approval', token, { id: first, decision: 'approve' })).statusCode).toBe(400);
   expect(await levelOf(home)).toEqual(before);

@@ -444,6 +444,7 @@ export function createDemoPerson(): PersonClient {
     throw new OperationError('unsupported_surface', 'The demo takes no approvals and no keys.', 0);
   };
   return {
+    addDevice: refuse,
     look: refuse,
     approve: refuse,
     refuse,
@@ -458,6 +459,11 @@ export function createDemoPerson(): PersonClient {
     giveKeys: refuse,
     removeSetupHelper: refuse,
     setupFollowUp: async () => ({ available: false }),
+    booking: refuse,
+    tryBookingAccount: refuse,
+    sameBookingAccount: refuse,
+    bookingTimes: refuse,
+    connectBooking: refuse,
     phoneLine: refuse,
     connectPhone: refuse,
     phoneNumbers: refuse,

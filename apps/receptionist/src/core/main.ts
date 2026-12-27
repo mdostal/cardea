@@ -123,14 +123,16 @@ import type {
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService } from '../operator-address/service.js';
-import { byNumber, calledNumber, clearBound, importLines, routeOfCalled } from '../phone/lines.js';
+import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
-import { createPhoneSetup } from '../phone/setup.js';
+import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
+import { createPublicAddress } from '../public-address/service.js';
+import { certificateGate } from '../public-address/tls-gate.js';
 import { type PushService, startPushService } from '../push/service.js';
 import { readVapidKeys } from '../push/vapid.js';
 import { playRecording } from '../recording/playback.js';
@@ -142,6 +144,7 @@ import { saveAdapterKeys } from '../settings/adapter-keys.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice, openInstalledRegistry } from '../settings/install.js';
 import { saveInstallModel } from '../settings/install-model.js';
 import { systemStoreSettings } from '../settings/operator-address.js';
+import { publicAddressStore } from '../settings/public-address.js';
 import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -150,6 +153,7 @@ import {
   receptionistSettings,
   storedMailConnections,
 } from '../settings/service.js';
+import { heldNumbers, movedAway } from '../settings/standing.js';
 import { createSetupChats } from '../setup-chat/service.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
@@ -182,6 +186,7 @@ import { startBriefs } from './briefs.js';
 import { createCalendarBusy } from './calendar-busy.js';
 import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
+import { autoSendCallOnePagers } from './call-one-pager.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
@@ -241,6 +246,7 @@ import {
 } from './stored-voice.js';
 import { createTalkGoogle, type TalkGoogleDeps } from './talk-google.js';
 import { talkVoiceRoute } from './talk-route.js';
+import { readThinking } from './thinking.js';
 import { rotateOperatorToken } from './token.js';
 import { startValue } from './value.js';
 import { version } from './version.js';
@@ -372,6 +378,18 @@ interface RoutedLine {
 /** Per open home: the numbers that ring somebody other than by their account's own settings, by scope id. */
 const routesByRuntime = new WeakMap<HomeRuntime, Map<string, RoutedLine>>();
 
+/** Points the numbers of the install at its public address: all of them, or those the phone company did not take yet. */
+async function repointNumbers(home: HomePath, phone: PhoneSetup, which: 'all' | 'unconnected') {
+  let connected = 0;
+  let refused = 0;
+  for (const line of await lines(home)) {
+    if (which === 'unconnected' && line.bound === 1) continue;
+    if (await phone.point(home, line.number)) connected += 1;
+    else refused += 1;
+  }
+  return { connected, refused };
+}
+
 /** How long a command waits for the running service to send an approved mail (PANT-2940). */
 const SEND_ANSWER_MS = 60_000;
 
@@ -422,7 +440,22 @@ export function instanceServices(
     },
   });
   // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
-  const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
+  const where = createWhereServices({
+    open: mechanism.open,
+    adapters: mechanism.registry,
+    env,
+    version,
+    install: {
+      holdsKey: (home, key) => secretHeld(home, env, key),
+      repoint: (home) => repointNumbers(home, phone, 'all'),
+    },
+  });
+  // The public https address of the phone company's calls, and the DNS record it needs (PANT-2886).
+  const publicAddress = createPublicAddress({
+    store: publicAddressStore,
+    server: () => where.server(),
+    repoint: (home, which) => repointNumbers(home, phone, which),
+  });
   // Cardea checking for, verifying and installing its own releases (PANT-3318).
   const update = createUpdateServices({ version, env });
   // The trusted https address a phone reaches the operator listener on (D92).
@@ -453,6 +486,7 @@ export function instanceServices(
     where,
     update,
     operatorAddress,
+    publicAddress,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
       if (outcome.state === 'none') return { ok: false, reason: outcome.lines.join(' ') };
@@ -484,6 +518,7 @@ export function instanceServices(
       line: (home, slug) => phone.line(home, slug),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
+    chooseBooking: (home, request) => setup.settingsWizard(home, request),
     phoneLine: {
       additional: (home, slug, e164, offer) => phone.additional(home, slug, e164, offer),
       point: (home, e164) => phone.point(home, e164),
@@ -526,6 +561,7 @@ export function instanceServices(
     callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
+    thinking: (home, slug) => readThinking(mechanism, home, slug),
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,
@@ -1161,9 +1197,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       mount = createMount({
         adapters: routed,
         async resolveBinding(routeId) {
+          // An install that moved somewhere else answers nothing here (PANT-2886).
+          const standing = await registryStore.installSettings();
+          if (movedAway(standing) !== undefined) return undefined;
           const line = await registryStore.phoneRoute(routeId);
           if (!line) return bindings.resolveBinding(routeId);
           if (!line.target) return undefined;
+          const account = await registryStore.getReceptionist(line.account);
+          if (account === undefined || heldNumbers(standing).has(account.id)) return undefined;
           const own = (await open.choose(line.account, 'channel'))?.settings as { numberE164?: string } | undefined;
           // An account's own first number is answered by its channel as it stands, with its meetings and dial-ins.
           if (line.target === line.account && own?.numberE164 === line.number) {
@@ -1259,6 +1300,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         }),
         events: streams,
         addressCheck: addressCheckMount(home),
+        certificateGate: certificateGate(home, publicAddressStore.read),
         liveMedia: liveMediaMount({ media }),
         characterModels: characterModelMount({ home }),
         ...(services.recordingPlayback === undefined
@@ -1392,8 +1434,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
     work: (slug) =>
-      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine) => {
+      withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine, store) => {
         await engine.work();
+        // A one-pager ask a call made leaves by itself only with `house_rules.one_pager_auto_send` on (PANT-3530).
+        const { replies } = services;
+        if (replies !== undefined)
+          await autoSendCallOnePagers(store, (id) => replies.approve(home, slug as Slug, id)).catch((error: unknown) =>
+            logger.warn({ err: error }, 'a one-pager email was not sent by itself'),
+          );
       }),
     log: logger,
   });

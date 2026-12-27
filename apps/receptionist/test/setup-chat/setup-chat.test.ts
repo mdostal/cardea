@@ -441,7 +441,9 @@ describe('create', () => {
     expect(await h.services.listReceptionists(h.home)).toHaveLength(1);
     // Its own voice is offered for a person to approve, as a manner is (PANT-3518, D41).
     const port = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
-    expect((await port.list()).map((one) => one.summary)).toEqual([expect.stringContaining('voice: alloy (openai)')]);
+    expect((await port.list()).map((one) => one.summary)).toEqual([
+      expect.stringContaining('Voice: Alloy, from OpenAI.'),
+    ]);
     // The next chat starts empty.
     expect((await call('start')).draft.assistants).toEqual([]);
   });
@@ -473,10 +475,10 @@ describe('create', () => {
       }
     };
     const summaries = (await port.list()).map((one) => one.summary).join('\n');
-    expect(summaries).toContain('for the team only; reads: ');
-    expect(summaries).toContain('manner: cheerful');
+    expect(summaries).toContain('Create Otto for Sample Bikes');
+    expect(summaries).toContain('Manner: "cheerful');
     // Each assistant is offered a voice of its own, and no two the same.
-    const voices = [...summaries.matchAll(/voice: (\w+) \(openai\)/g)].map((found) => found[1]);
+    const voices = [...summaries.matchAll(/Voice: (\w+), from OpenAI/g)].map((found) => found[1]);
     expect(voices).toHaveLength(2);
     expect(new Set(voices).size).toBe(2);
     await approve();

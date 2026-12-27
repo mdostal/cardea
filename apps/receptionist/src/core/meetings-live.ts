@@ -828,7 +828,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             terminate: (sessionId, reasonCode) => run.output.terminate(sessionId, reasonCode),
             meeting: {
               ...meetingTakeoverLines(names),
-              leaving: meetingLeavingLine(receptionistName, names.openingLine !== undefined),
+              leaving: meetingLeavingLine(receptionistName),
             },
           },
         });

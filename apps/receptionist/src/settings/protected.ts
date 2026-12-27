@@ -13,9 +13,11 @@ export type ProtectedBlock =
   | 'notices'
   | 'identity'
   | 'remembered'
+  | 'calls'
   | 'meetings'
   | 'booking_settings'
   | 'sellers'
+  | 'house_rules'
   | 'speech'
   | 'manner'
   | 'persona'
@@ -42,6 +44,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'knowledge.elevation.passphrase': 'knowledge',
   'knowledge.elevation.internal_call': 'knowledge',
   'memory.mention_first': 'remembered',
+  // The first words a caller hears (PANT-3609), like a meeting's own.
+  'calls.opening_line': 'calls',
   'meetings.auto_join': 'meetings',
   'meetings.trusted_organisers.add': 'meetings',
   'meetings.trusted_organisers.remove': 'meetings',
@@ -112,6 +116,14 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'sellers.standing_offer': 'sellers',
   'sellers.keep_limit': 'sellers',
   'sellers.handling': 'sellers',
+  // The operator's own rules (PANT-3530) that widen what a caller hears or gets, or what is sent on the
+  // operator's behalf: prices beyond the knowledge, what sellers and partners are asked, an email that goes by
+  // itself, a caller put through whatever they say. Blocking a caller, urgency and delivery are not protected.
+  'house_rules.prices_from_knowledge': 'house_rules',
+  'house_rules.ask_one_pager': 'house_rules',
+  'house_rules.one_pager_auto_send': 'house_rules',
+  'house_rules.partner_direction': 'house_rules',
+  'house_rules.always_through.add': 'house_rules',
   'speech.pronunciations.set': 'speech',
   'speech.pronunciations.remove': 'speech',
   // Picks the small-talk line of the fixed rules text, so the rules hash changes (D41, PANT-2720).
@@ -140,6 +152,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'context_asks.screener_call': 'context_asks',
   'context_asks.closing': 'context_asks',
   // Sends the conversation to a second model, with its own cost (PANT-2904): like choosing an adapter (D41).
+  'brain.mode': 'brain',
   'brain.model': 'brain',
   // Sends finished calls to another model, with its own cost (PANT-3286): like choosing an adapter (D41).
   'judge.model': 'judge',

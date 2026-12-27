@@ -44,10 +44,9 @@ export const FLOWS = [
   },
   {
     name: 'approve a pending change',
-    description:
-      'From the live panel to the waiting change and its command (D41: the approval itself is at a terminal).',
-    goal: { route: '^/ui/approvals$' },
-    finalAction: 'copy the command',
+    description: 'From the live panel to the waiting change and its Approve button (D110: a signed-in person decides).',
+    goal: { route: '^/ui/(home|approvals)$' },
+    finalAction: 'button "approve',
   },
   {
     name: 'take over a live call',
@@ -63,8 +62,8 @@ export const FLOWS = [
   },
   {
     name: 'book a meeting',
-    description: 'From the live panel to the new meeting form on the Meetings screen, then creating the meeting.',
-    steps: ['link "meetings', 'button "new meeting'],
+    description: 'From the live panel to the new meeting form on the Calendar screen, then creating the meeting.',
+    steps: ['link "calendar', 'button "new meeting'],
     finalAction: 'create meeting',
   },
 ];
@@ -80,7 +79,34 @@ export const STARTS = [
   { flow: 'approve a pending change', screen: 'Approvals' },
   { flow: 'take over a live call', control: 'Take over' },
   { flow: 'read a message', screen: 'Messages' },
-  { flow: 'book a meeting', screen: 'Meetings' },
+  { flow: 'book a meeting', screen: 'Calendar' },
+];
+
+/**
+ * Screens that are checked and pictured whether or not the crawl reaches them: every screen of the menu comes from
+ * the app's own routes, and these are the pages inside them that are easy to miss.
+ */
+export const EXTRA_SCREENS = [
+  '/ui/start',
+  '/ui/start/company',
+  '/ui/start/receptionist',
+  '/ui/start/talk',
+  '/ui/start/connect',
+  '/ui/start/interview',
+  '/ui/start/chat',
+  '/ui/settings/setup',
+  '/ui/settings/phone',
+  '/ui/settings/where',
+  '/ui/settings/voices',
+  '/ui/settings/rules',
+  '/ui/settings/bookings',
+  '/ui/settings/thinking',
+  '/ui/settings/connections',
+  '/ui/settings/share',
+  '/ui/settings/all',
+  '/ui/settings/reconfigure/booking',
+  '/ui/settings/reconfigure/llm',
+  '/ui/devices',
 ];
 
 /** The smallest touch target, in px (WCAG 2.5.5, and the brand's `touch-target-min`). */
@@ -107,7 +133,7 @@ export const PRIORITIES = [
   '/ui/live=30',
   '/ui/approvals=30',
   '/ui/messages=30',
-  '/ui/meetings=30',
+  '/ui/calendar=30',
   '/ui/settings=10',
 ];
 
@@ -115,6 +141,7 @@ export const PRIORITIES = [
 export const SIZES = {
   desktop: { width: 1440, height: 900 },
   mobile: { width: 390, height: 844 },
+  tablet: { width: 768, height: 1024 },
 };
 
 /**
@@ -152,6 +179,7 @@ export const ACTION_PATTERNS = [
   'claim',
   'redeem',
   'copy the command',
+  '^(button "?)?approve',
   'mark read',
   '^change ',
 ];
@@ -159,8 +187,11 @@ export const ACTION_PATTERNS = [
 /** Operations the live crawl may send besides the reads: taking a call over and handing it back. */
 export const LIVE_OPERATIONS = ['calls.live.take', 'calls.live.release'];
 
-/** The Ariadne crawl configuration for one test install: its origin and the signed-in browser state. */
-export function crawlConfig({ origin, statePath }) {
+/**
+ * The Ariadne crawl configuration for one test install: its origin, the signed-in browser state and the operations
+ * that only read (the operations layer knows them all; the list above is what a build without it falls back to).
+ */
+export function crawlConfig({ origin, statePath, reads = READ_OPERATIONS }) {
   return {
     target: 'cardea-operator',
     startUrl: `${origin}/ui/`,
@@ -188,7 +219,7 @@ export function crawlConfig({ origin, statePath }) {
       // after its whole settle timeout, loaded or not. Nothing happens live in the main crawl, so it goes without.
       blockRequestPatterns: ['/api/v1/events/stream'],
       blockMutatingRequests: true,
-      mutatingAllowPatterns: [`^${escaped(origin)}/api/v1/operations/(${READ_OPERATIONS.map(escaped).join('|')})$`],
+      mutatingAllowPatterns: [`^${escaped(origin)}/api/v1/operations/(${reads.map(escaped).join('|')})$`],
       actionPatterns: ACTION_PATTERNS,
       // The wizard's Next is a form submit that only asks `wizard.next`; the request rule above still holds.
       blockFormSubmit: false,
@@ -222,8 +253,8 @@ const cut = (text, n = 80) => (String(text ?? '').length > n ? `${String(text).s
  * The crawl of the live panel while one call is in progress: short enough to finish inside the call (the phone
  * limits end a call after five minutes), and kept on the panel, since the main crawl maps every other screen.
  */
-export function liveCrawlConfig({ origin, statePath }) {
-  const main = crawlConfig({ origin, statePath });
+export function liveCrawlConfig({ origin, statePath, reads = READ_OPERATIONS }) {
+  const main = crawlConfig({ origin, statePath, reads });
   return {
     ...main,
     target: 'cardea-operator-live',
@@ -237,7 +268,7 @@ export function liveCrawlConfig({ origin, statePath }) {
       ...main.safety,
       blockRequestPatterns: [],
       mutatingAllowPatterns: [
-        `^${escaped(origin)}/api/v1/operations/(${[...READ_OPERATIONS, ...LIVE_OPERATIONS].map(escaped).join('|')})$`,
+        `^${escaped(origin)}/api/v1/operations/(${[...reads, ...LIVE_OPERATIONS].map(escaped).join('|')})$`,
       ],
     },
     measure: { flows: LIVE_FLOWS },

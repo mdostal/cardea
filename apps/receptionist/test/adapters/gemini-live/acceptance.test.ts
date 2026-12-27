@@ -3,7 +3,7 @@
 // calls Google, Plivo or a speech provider.
 import { describe, expect, it } from 'vitest';
 import { coveredBytes } from '../../../src/adapters/voice-runtime/gemini-live/gate.js';
-import { NEVER_SILENT_LINES, WAIT_LINE_AFTER_MS } from '../../../src/contracts/index.js';
+import { WAIT_LINE_AFTER_MS, WAIT_LINES } from '../../../src/contracts/index.js';
 import { callOutput } from '../../../src/takeover/service.js';
 import { FAKE_MS_PER_CHAR, type FakePhone, type VoiceBook } from '../../support/fake-live.js';
 import {
@@ -270,7 +270,7 @@ describe('Gemini Live on the Plivo path (PANT-2921)', () => {
       expect(first.closed).toBe(false);
 
       // The new session is slow to come up.
-      rig.fake.setupDelayMs = 6000;
+      rig.fake.setupDelayMs = 9000;
       await rig.advance(reply.length * FAKE_MS_PER_CHAR + 1000);
       expect(rig.fake.sessions).toHaveLength(2);
       expect(first.closed).toBe(true);
@@ -278,13 +278,13 @@ describe('Gemini Live on the Plivo path (PANT-2921)', () => {
       expect(second.instructions()).toBe(LIVE_RULES);
       expect(second.instructions()).toBe(first.instructions());
 
-      await rig.advance(7000);
-      expect(rig.phone.spoken()).toEqual([reply, NEVER_SILENT_LINES.wait]);
+      await rig.advance(10_000);
+      expect(rig.phone.spoken()).toEqual([reply, WAIT_LINES[0]]);
       expect(Math.max(...silences(rig.phone, replyStart + 1))).toBeLessThanOrEqual(WAIT_LINE_AFTER_MS);
       expect(second.clientTurns()).toEqual([
         { role: 'user', text: 'Hello, is anyone there?' },
         { role: 'model', text: reply },
-        { role: 'model', text: NEVER_SILENT_LINES.wait },
+        { role: 'model', text: WAIT_LINES[0] },
       ]);
 
       // The new session answers.

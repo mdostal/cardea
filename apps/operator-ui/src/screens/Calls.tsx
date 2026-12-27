@@ -5,7 +5,7 @@
 // accent dot; it opens the live panel. Filters narrow by outcome and to today; "Load more" asks for
 // a longer page (`calls.list` takes a limit, up to 500).
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'wouter';
+import { Link, useParams, useSearchParams } from 'wouter';
 import { createEventStore, useEvents } from '../api/events';
 import { type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
@@ -17,20 +17,23 @@ import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
 import { channelText, clock } from '../live/text';
 import { channelName, outcomeWords } from '../records/plain';
-import {
-  duration,
-  isToday,
-  MAX_PAGE,
-  OUTCOME_FILTERS,
-  type OutcomeFilter,
-  outcomeTone,
-  PAGE,
-  when,
-  whenInList,
-} from '../records/text';
+import { duration, isToday, MAX_PAGE, OUTCOME_FILTERS, outcomeTone, PAGE, when, whenInList } from '../records/text';
 import { CallDetail } from './CallDetail';
 
 const systemNow = () => new Date();
+
+const WHEN = [
+  { value: 'any', label: 'Any time', days: 0 },
+  { value: 'today', label: 'Today', days: 0 },
+  { value: 'week', label: 'Last 7 days', days: 7 },
+  { value: 'month', label: 'Last 30 days', days: 30 },
+] as const;
+
+const ORDER = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'longest', label: 'Longest first' },
+] as const;
 
 export interface CallsProps {
   /** The clock for "today" and the live call's elapsed time; tests pass a fixed one. */
@@ -130,7 +133,12 @@ export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
   );
 }
 
-export const CALLS_MARK = 'Names and summaries are shown as text, from the caller';
+const ended =
+  (kind: string) =>
+  ({ call }: ListedCall): boolean =>
+    call.outcome.kind === kind;
+
+export const CALLS_MARK = 'In the caller’s own words';
 
 export function Calls({ now = systemNow }: CallsProps) {
   const { client } = useServices();
@@ -138,9 +146,22 @@ export function Calls({ now = systemNow }: CallsProps) {
   const [limit, setLimit] = useState(PAGE);
   const [calls, setCalls] = useState<readonly ListedCall[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [outcome, setOutcome] = useState<OutcomeFilter>('all');
-  const [today, setToday] = useState(false);
-  const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
+  const outcome = OUTCOME_FILTERS.find((f) => f.value === params.get('outcome'))?.value ?? 'all';
+  const within = WHEN.find((w) => w.value === params.get('when'))?.value ?? 'any';
+  const order = ORDER.find((o) => o.value === params.get('sort'))?.value ?? 'newest';
+  const search = params.get('q') ?? '';
+  /** The filters live in the address, so a view can be kept, shared and gone back to. */
+  const setFilter = (key: string, value: string, none: string) =>
+    setParams(
+      (old) => {
+        const next = new URLSearchParams(old);
+        if (value === none) next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
   const [round, setRound] = useState(0);
   const live = useLive(slug);
   // Another receptionist: start again from the first page.
@@ -168,17 +189,24 @@ export function Calls({ now = systemNow }: CallsProps) {
     };
   }, [client, slug, limit, round]);
 
-  const shown = useMemo(() => {
+  /** What the search and the time leave; the buttons above the list count these by how they ended. */
+  const found = useMemo(() => {
     const day = now();
     const words = search.trim().toLowerCase();
-    const sorted = [...(calls ?? [])].sort((a, b) => Date.parse(b.call.started_at) - Date.parse(a.call.started_at));
+    const start = ({ call }: ListedCall) => Date.parse(call.started_at);
+    const length = (row: ListedCall) => Date.parse(row.call.ended_at) - start(row);
+    const from = WHEN.find((w) => w.value === within)?.days ?? 0;
+    const sorted = [...(calls ?? [])].sort((a, b) =>
+      order === 'longest' ? length(b) - length(a) : order === 'oldest' ? start(a) - start(b) : start(b) - start(a),
+    );
     return sorted.filter(
       ({ call, name, about }) =>
-        (outcome === 'all' || call.outcome.kind === outcome) &&
-        (!today || isToday(call.started_at, day)) &&
+        (within !== 'today' || isToday(call.started_at, day)) &&
+        (from === 0 || day.getTime() - Date.parse(call.started_at) < from * 86_400_000) &&
         (words === '' || `${name?.text ?? ''} ${about?.text ?? ''}`.toLowerCase().includes(words)),
     );
-  }, [calls, outcome, today, search, now]);
+  }, [calls, within, order, search, now]);
+  const shown = outcome === 'all' ? found : found.filter(ended(outcome));
 
   const more = calls !== null && calls.length >= limit && limit < MAX_PAGE;
 
@@ -193,31 +221,52 @@ export function Calls({ now = systemNow }: CallsProps) {
             type="search"
             placeholder="A name or a word"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setFilter('q', e.target.value, '')}
           />
         </label>
         <label>
-          <span className="small muted">Outcome </span>
-          <select className="field" value={outcome} onChange={(e) => setOutcome(e.target.value as OutcomeFilter)}>
-            {OUTCOME_FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
+          <span className="small muted">When </span>
+          <select className="field" value={within} onChange={(e) => setFilter('when', e.target.value, 'any')}>
+            {WHEN.map((w) => (
+              <option key={w.value} value={w.value}>
+                {w.label}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="small muted">When </span>
-          <select
-            className="field"
-            value={today ? 'today' : 'any'}
-            onChange={(e) => setToday(e.target.value === 'today')}
-          >
-            <option value="any">Any time</option>
-            <option value="today">Today</option>
+          <span className="small muted">Order </span>
+          <select className="field" value={order} onChange={(e) => setFilter('sort', e.target.value, 'newest')}>
+            {ORDER.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
           </select>
         </label>
       </div>
+      {calls !== null && calls.length > 0 ? (
+        <>
+          {/* biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a form's fieldset */}
+          <div className="on-page how-ended" role="group" aria-label="How it ended">
+            {OUTCOME_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={outcome === f.value}
+                onClick={() => setFilter('outcome', f.value, 'all')}
+              >
+                {f.label} <strong>{f.value === 'all' ? found.length : found.filter(ended(f.value)).length}</strong>
+              </button>
+            ))}
+          </div>
+          <p className="small muted" role="status">
+            {shown.length === calls.length
+              ? `${shown.length} ${shown.length === 1 ? 'conversation' : 'conversations'}`
+              : `${shown.length} of ${calls.length} conversations`}
+          </p>
+        </>
+      ) : null}
       {failed ? <Failed retry={() => setRound((n) => n + 1)}>The calls could not be read.</Failed> : null}
       {calls === null && !failed ? <Loading what="calls" lines={5} /> : null}
       {live.length > 0 ? (

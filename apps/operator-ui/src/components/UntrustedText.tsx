@@ -42,6 +42,8 @@ export interface UntrustedTextProps {
   truncated?: boolean;
   /** Names the field, e.g. "Note" or "Who asked". */
   label?: string | undefined;
+  /** What a screen reader hears after the label when nobody said it on a call, e.g. "from your website"; empty for the label alone. */
+  said?: string;
   /** The one-line form, for a header or a list row. */
   inline?: boolean;
   /** Running text inside an `UntrustedCard`: the card's mark is enough, so no box and no label. Marked as usual elsewhere. */
@@ -53,14 +55,16 @@ export function UntrustedText({
   source,
   truncated = false,
   label,
+  said: own,
   inline = false,
   bare = false,
 }: UntrustedTextProps) {
   const inCard = useContext(CardMark);
   const plain = bare && inCard;
   const name = label ?? UNTRUSTED_LABELS[source] ?? 'Outside text';
-  const said = UNTRUSTED_SAID[source] ?? 'From outside';
-  const spoken = label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
+  const said = own ?? UNTRUSTED_SAID[source] ?? 'From outside';
+  const spoken =
+    said === '' ? (label ?? '') : label ? `${label}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
   return (
     <span className={plain ? 'untrusted bare' : inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
       {plain ? null : (
@@ -69,7 +73,7 @@ export function UntrustedText({
           {name}
         </span>
       )}
-      <span className="visually-hidden">{spoken}: </span>
+      {spoken === '' ? null : <span className="visually-hidden">{spoken}: </span>}
       {text}
       {truncated ? <span className="muted small"> (shortened)</span> : null}
     </span>
@@ -83,7 +87,7 @@ export interface UntrustedCardProps {
 }
 
 /** Shows one quiet mark for the outside text inside it; the fields keep their labels and their screen-reader words. */
-export function UntrustedCard({ children, mark = 'Shown as text, from the caller' }: UntrustedCardProps) {
+export function UntrustedCard({ children, mark = 'From the caller' }: UntrustedCardProps) {
   return (
     <CardMark.Provider value={true}>
       <span className="untrusted-mark" aria-hidden="true">

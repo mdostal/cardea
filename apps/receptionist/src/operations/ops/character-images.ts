@@ -6,6 +6,7 @@ import { backgroundId, backgroundOptions, placeImage } from '../../character/sto
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { characterRef, characterRefFields } from './character-ref.js';
+import { byName } from './plain-words.js';
 
 const imageId = z.string().regex(/^[a-f0-9]{64}$/);
 const stateName = z.enum(CHARACTER_STATES);
@@ -180,6 +181,9 @@ export const characterGalleryOperation: Operation<typeof gallery, typeof view> =
 
 const placement = z.strictObject({ ...characterRefFields, state: target, image: asset });
 const placed = z.strictObject({ receptionist: z.string().nullable(), character: z.string().nullable(), state: target });
+const placeText = ({ id, slug, state, image }: z.infer<typeof placement>): string =>
+  `Change the picture of ${id === undefined ? slug : `the character ${id}`} for "${state}" to ${image}.`;
+
 export const characterPlaceOperation: Operation<typeof placement, typeof placed> = {
   name: 'character.place',
   description:
@@ -191,11 +195,11 @@ export const characterPlaceOperation: Operation<typeof placement, typeof placed>
   scopes: ['write'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: byName(placeText),
   confirm: {
     required: () => true,
     scriptable: false,
-    describe: ({ id, slug, state, image }) =>
-      `Set ${id === undefined ? `${slug} character` : `character ${id}`} state ${state} to ${image}.`,
+    describe: placeText,
   },
   async handler(ctx, { id, slug, state, image }) {
     const ref = characterRef(ctx.home, { id, slug });

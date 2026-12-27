@@ -3,7 +3,8 @@
 // assistant then knows something. Invented text only.
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { KnowsNothing, knowsNowLine, whatWeDoInput, whatWeDoQuestion } from '../../src/talk/knows';
+import { ReceptionistsProvider } from '../../src/app/receptionists';
+import { KnowsNothing, knowsNowLine, theirsLabel, whatWeDoInput, whatWeDoQuestion } from '../../src/talk/knows';
 import { createFakeClient } from '../support/fake-client';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
@@ -39,6 +40,55 @@ function ask(add: () => unknown, approve = vi.fn(async (_id: string) => ({ data:
   });
   return { calls, approve };
 }
+
+describe('another assistant knows the company already (PANT-3612)', () => {
+  const theirs = (uses: boolean) => {
+    const { client, calls } = createFakeClient({
+      'knowledge.list': () => ({ count: 0 }),
+      'receptionist.list': () => ({
+        receptionists: [
+          { slug: 'front', named: true },
+          { slug: 'desk', named: true },
+        ],
+      }),
+      'knowledge.facts.list': () => ({
+        facts: [{ id: 1, state: 'shared', use: 'say' }],
+        others: [{ id: 'a' }],
+        receptionists: [{ slug: 'desk', uses, answering: uses, why_not: null, changes: [], changes_answering: [] }],
+      }),
+      'knowledge.facts.share': (() => ({
+        kind: 'pending_approval',
+        approval: { id: 'ap_theirs', summary: 'share', expires_at: '2026-12-26T10:00:00Z' },
+        untrusted: {},
+      })) as never,
+    } as never);
+    renderScreen(
+      <ReceptionistsProvider>
+        <KnowsNothing slug="desk" name="Emily" />
+      </ReceptionistsProvider>,
+      { services: fakeServices({ client }) },
+    );
+    return calls;
+  };
+
+  it('offers what it knows in one press, which waits for approval here', async () => {
+    const calls = theirs(false);
+    fireEvent.click(await screen.findByRole('button', { name: theirsLabel('front') }));
+    await waitFor(() => expect(document.querySelector('[data-approval="ap_theirs"]')).not.toBeNull());
+    expect(calls.find((c) => c.name === 'knowledge.facts.share')?.input).toEqual({
+      slug: 'front',
+      list: 'shared',
+      others: ['desk'],
+      answering: true,
+    });
+  });
+
+  it('says nothing when it answers from them already', async () => {
+    const calls = theirs(true);
+    await waitFor(() => expect(calls.some((c) => c.name === 'knowledge.facts.list')).toBe(true));
+    await waitFor(() => expect(document.querySelector('[data-knows]')).toBeNull());
+  });
+});
 
 describe('asking what the company does', () => {
   it('empty, then spoken, then stored after approval; the next read knows something', async () => {

@@ -76,6 +76,7 @@ import {
   intakeApplyOperation,
   intakeDraftOperation,
   intakeListOperation,
+  intakeNoteOperation,
   intakeRemoveOperation,
   intakeReviewOperation,
   intakeShowOperation,
@@ -117,6 +118,7 @@ import {
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
+import { PUBLIC_ADDRESS_OPERATIONS } from './ops/public-address.js';
 import {
   receptionistAddOperation,
   receptionistListOperation,
@@ -133,6 +135,7 @@ import {
   settingsInstallShowOperation,
   settingsSetOperation,
   settingsShowOperation,
+  settingsThinkingOperation,
   settingsWizardOperation,
 } from './ops/settings.js';
 import { SETUP_CHAT_OPERATIONS } from './ops/setup-chat.js';
@@ -153,6 +156,7 @@ import { UPDATE_OPERATIONS } from './ops/update.js';
 import { usageListOperation } from './ops/usage.js';
 import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
+import { YOUR_RULES_OPERATIONS } from './ops/your-rules.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -171,6 +175,7 @@ export const ALL_OPERATIONS = [
   adaptersShowOperation,
   adaptersCheckOperation,
   settingsShowOperation,
+  settingsThinkingOperation,
   settingsSetOperation,
   settingsAdapterOperation,
   settingsWizardOperation,
@@ -208,6 +213,7 @@ export const ALL_OPERATIONS = [
   intakeDraftOperation,
   intakeReviewOperation,
   intakeApplyOperation,
+  intakeNoteOperation,
   intakeRemoveOperation,
   intakeWaysOperation,
   intakeRehearseOperation,
@@ -259,6 +265,7 @@ export const ALL_OPERATIONS = [
   tryStartOperation,
   trySayOperation,
   tryEndOperation,
+  ...YOUR_RULES_OPERATIONS,
   ...KNOWLEDGE_OPERATIONS,
   ...KNOWLEDGE_DRAFT_OPERATIONS,
   ...KNOWLEDGE_FACTS_OPERATIONS,
@@ -314,6 +321,7 @@ export const ALL_OPERATIONS = [
   ...WHERE_OPERATIONS,
   ...UPDATE_OPERATIONS,
   ...OPERATOR_ADDRESS_OPERATIONS,
+  ...PUBLIC_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
   ...CUSTOMIZE_OPERATIONS,

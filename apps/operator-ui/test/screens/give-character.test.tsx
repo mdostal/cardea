@@ -103,7 +103,7 @@ it('S20.72 shows both characters with the meeting name, and confirming asks for 
   expect(within(next).getByText('Character: Robin')).toBeTruthy();
   for (const side of [now, next]) {
     expect(within(side).getByText('Ada from Example Desk')).toBeTruthy();
-    expect(await within(side).findByText('Hello, this is Ada, the AI assistant for Example Desk.')).toBeTruthy();
+    expect(await within(side).findByText('Hello, this is Ada with Example Desk.')).toBeTruthy();
   }
   expect(calls).toContainEqual({ name: 'settings.show', input: { slug: 'front-desk' } });
 

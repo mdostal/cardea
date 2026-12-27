@@ -4,9 +4,13 @@
 
 import { Link } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';
+import { useSelection } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { customizeRolePath } from '../customize/paths';
+import { connectHref } from '../screens/connect-next';
 import { ApartList } from '../screens/WhatItDoes';
+import { RULES_PATH } from '../screens/YourRules';
 import { CallCard } from '../talk/CallCard';
 import { KIND_LABELS } from './Plan';
 import type { ChatView } from './view';
@@ -25,6 +29,7 @@ export interface CreatedProps {
 export const approvalId = (command: string) => command.split(' ').at(-1) ?? '';
 
 export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
+  const { select } = useSelection();
   const role = (id: string) => chat.roles.find((one) => one.id === id);
   const nameOf = (id: string | undefined) =>
     chat.assistants.find((one) => one.id === id)?.name?.text ?? 'your assistant';
@@ -38,6 +43,7 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
     const one = role(id);
     return one?.job?.text || (one?.kind ? KIND_LABELS[one.kind] : undefined);
   };
+  const slug = talks.find((one) => one.slug)?.slug;
   const waiting = chat.made.some((one) => one.state === 'waiting');
   const left = chat.made.some((one) => one.state === 'partly' || one.state === 'not_made');
   return (
@@ -79,10 +85,23 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
       {left || waiting ? null : (
         // The end of the setup leads on: the calendar, the phone line and the switch are on Home (PANT-3425).
         <p className="created-next">
-          <Link href="/home" className="btn btn-primary">
+          <Link href={connectHref('integrations')} className="btn btn-primary" onClick={() => slug && select(slug)}>
             Next: connect your calendar
           </Link>{' '}
-          <span className="small muted">Home lists what is left, one step at a time.</span>
+          <span className="small muted">
+            Cal.com, Calendly or Google. <Link href="/home">Home</Link> lists what is left after that.
+          </span>{' '}
+          {slug ? (
+            <>
+              <Link href={customizeRolePath(slug, 'words')}>Voice and first words</Link>{' '}
+              <span className="small muted">How it sounds, and what it says when it answers.</span>{' '}
+            </>
+          ) : null}
+          {/* Who gets through, sellers, partners and how things reach you, on one screen (PANT-3530). */}
+          <Link href={RULES_PATH} onClick={() => slug && select(slug)}>
+            Your rules
+          </Link>{' '}
+          <span className="small muted">Who gets through, what sellers hear and how calls reach you.</span>
         </p>
       )}
       {talks.length > 0 ? (

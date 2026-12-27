@@ -21,12 +21,16 @@ export const STUMBLES = [
 const INTRO =
   'This is the setup call, so it is a bit different from the calls I take later: I ask about your work, and you tell me what you want from your receptionist. It takes about fifteen minutes. You can stop at any time and we pick it up later. If you have no strong view on something, say so and I suggest what usually works. Please do not read out any passwords.';
 
+/** Said when the install knows something already, so that nobody starts from nothing. */
+const KNOWN_LINE =
+  'I already have your company name and what is in your checked knowledge, so I will not ask for that again. If I write something down wrong, click it on the page and type over it.';
+
 /** First words. In a meeting the announcement (what it is, what is kept) is said before them. */
-export function openingLine(question: string, opts: { resumed: boolean; announced?: string }): string {
-  const hello = opts.announced ?? 'Hello, I am the automated assistant that helps you set up your receptionist.';
+export function openingLine(question: string, opts: { resumed: boolean; announced?: string; known?: boolean }): string {
+  const hello = opts.announced ?? 'Hello, I am Cardea, and I help you set up your receptionist.';
   return opts.resumed
     ? `${hello} Good to have you back. I still have what you told me, so we carry on from where we stopped. ${question}`
-    : `${hello} ${INTRO} ${question}`;
+    : [hello, INTRO, ...(opts.known === true ? [KNOWN_LINE] : []), question].join(' ');
 }
 
 /** The engine's fixed lines in an interview. */

@@ -80,7 +80,7 @@ describe('S21.20 three assistant calls marked worth it propose one lower thresho
     // The three marked items and the unmarked buy item at 62 would move; 50 and the advice item would not.
     expect(third.proposal.replay_moved).toBe(4);
     expect(third.proposal.pending_approval.summary).toMatch(
-      /^From your worth-it marks: 3 assistant calls of kind buy marked worth it: buy items go to you from 55 \(rule feedback_buy\)\. Replayed on a copy: 4 past items would move\. Replace value policy revision 0:/,
+      /^From your worth-it marks: 3 assistant calls of kind buy marked worth it: buy items go to you from 55 \(rule feedback_buy\)\. Replayed on a copy: 4 past items would move\. Change who takes which request: you from 70 points,/,
     );
 
     // Still the shipped policy, one proposal waiting, and the items keep their outcome.

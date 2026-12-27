@@ -1,7 +1,8 @@
 // `booking.calcom`: Cal.com API v2 booking adapter (d4-booking-contract, D49).
 //
 // Endpoints:
-// - GET /v2/event-types
+// - GET /v2/me and GET /v2/schedules/default (the account's time zone and hours, shown in setup)
+// - GET /v2/event-types (by the account's own username: without one Cal.com may answer an empty list)
 // - GET /v2/slots (cal-api-version: 2024-09-04)
 // - POST /v2/bookings (cal-api-version: 2026-02-25)
 // - POST /v2/event-types/{id}/private-links (cal-api-version: 2024-09-04)
@@ -17,6 +18,7 @@ import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   type BookedAppointment,
+  type BookingAccount,
   type BookingAdapter,
   BookingBusyError,
   BookingError,
@@ -36,6 +38,7 @@ import {
   CALCOM_EVENT_TYPES_VERSION,
   CALCOM_PRIVATE_LINKS_VERSION,
   CALCOM_RESCHEDULE_VERSION,
+  CALCOM_SCHEDULES_VERSION,
   CALCOM_SLOTS_VERSION,
   parseBookingCalcomBaseUrl,
 } from './settings.js';
@@ -64,8 +67,26 @@ const EventTypesResponseSchema = z.object({
       price: z.number().optional(),
       lengthInMinutes: z.number().int().positive().optional(),
       length: z.number().int().positive().optional(),
+      bookingUrl: z.string().optional(),
     }),
   ),
+});
+
+const MeResponseSchema = z.object({
+  data: z.object({
+    username: z.string().nullish(),
+    timeZone: z.string().nullish(),
+    organization: z.object({ id: z.number(), isPlatform: z.boolean().optional() }).nullish(),
+  }),
+});
+
+const ScheduleResponseSchema = z.object({
+  data: z
+    .object({
+      timeZone: z.string().nullish(),
+      availability: z.array(z.object({ days: z.array(z.string()), startTime: z.string(), endTime: z.string() })),
+    })
+    .nullable(),
 });
 
 const SlotsResponseSchema = z.object({
@@ -213,23 +234,59 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
     throw new BookingError('provider_error');
   }
 
+  /** The account the key belongs to. */
+  async function me(signal: AbortSignal) {
+    const url = buildUrl(parseBookingCalcomBaseUrl(settings), '/v2/me');
+    const { status, json } = await requestJson('GET', url, CALCOM_EVENT_TYPES_VERSION, signal);
+    if (status < 200 || status >= 300) mapStatusError(status);
+    const parsed = MeResponseSchema.safeParse(json);
+    if (!parsed.success) throw new BookingError('provider_error');
+    return parsed.data.data;
+  }
+
   const adapter: BookingAdapter = Object.freeze({
     async eventTypes(signal: AbortSignal): Promise<BookingEventType[]> {
-      const base = parseBookingCalcomBaseUrl(settings);
-      const url = buildUrl(base, '/v2/event-types');
-      const { status, json } = await requestJson('GET', url, CALCOM_EVENT_TYPES_VERSION, signal);
-      if (status < 200 || status >= 300) mapStatusError(status);
-      const parsed = EventTypesResponseSchema.safeParse(json);
-      if (!parsed.success) throw new BookingError('provider_error');
-      return parsed.data.data
+      const list = async (query?: Record<string, string>) => {
+        const url = buildUrl(parseBookingCalcomBaseUrl(settings), '/v2/event-types', query);
+        const { status, json } = await requestJson('GET', url, CALCOM_EVENT_TYPES_VERSION, signal);
+        if (status < 200 || status >= 300) mapStatusError(status);
+        const parsed = EventTypesResponseSchema.safeParse(json);
+        if (!parsed.success) throw new BookingError('provider_error');
+        return parsed.data.data;
+      };
+      let found = await list();
+      if (found.length === 0) {
+        const { username, organization } = await me(signal);
+        const org = organization && organization.isPlatform !== true ? String(organization.id) : undefined;
+        if (username) found = await list(org === undefined ? { username } : { username, orgId: org });
+      }
+      return found
         .filter((item) => !item.price)
-        .map((item) => ({
-          id: String(item.id),
-          slug: item.slug,
-          title: item.title,
-          lengthMinutes: item.lengthInMinutes ?? item.length ?? 30,
-          requiresEmail: true,
-        }));
+        .map((item) => {
+          const url = httpsLink(item.bookingUrl);
+          return {
+            id: String(item.id),
+            slug: item.slug,
+            title: item.title,
+            lengthMinutes: item.lengthInMinutes ?? item.length ?? 30,
+            requiresEmail: true,
+            ...(url === undefined ? {} : { url }),
+          };
+        });
+    },
+
+    async account(signal: AbortSignal): Promise<BookingAccount> {
+      const { timeZone } = await me(signal);
+      const url = buildUrl(parseBookingCalcomBaseUrl(settings), '/v2/schedules/default');
+      const { status, json } = await requestJson('GET', url, CALCOM_SCHEDULES_VERSION, signal);
+      const schedule = status === 200 ? ScheduleResponseSchema.safeParse(json).data?.data : undefined;
+      const zone = schedule?.timeZone ?? timeZone;
+      return {
+        ...(zone ? { timeZone: zone } : {}),
+        ...(schedule
+          ? { hours: schedule.availability.map((one) => ({ days: one.days, from: one.startTime, to: one.endTime })) }
+          : {}),
+      };
     },
 
     async slots(window: BookingWindow, signal: AbortSignal): Promise<BookingSlot[]> {

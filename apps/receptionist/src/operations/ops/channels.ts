@@ -17,6 +17,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, ChannelsServices, Operation, OperationContext, OperationServices } from '../types.js';
 import { slugField } from './fields.js';
+import { byName, connectionName } from './plain-words.js';
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
@@ -136,7 +137,10 @@ const connectInput = z.strictObject({
   settings: adapterSettingsField.optional(),
 });
 
-const named = (adapter: string, account: string | undefined) => connectionKey({ id: adapter, account });
+const named = (adapter: string, account: string | undefined) => connectionName(connectionKey({ id: adapter, account }));
+
+const connectText = ({ slug, adapter, account }: z.infer<typeof connectInput>): string =>
+  `Connect ${named(adapter, account)} to ${slug}. It answers only you at first, and asks for its keys next.`;
 
 /** Connects one text channel to one receptionist, for the operator only. */
 export const channelsConnectOperation: Operation<typeof connectInput, typeof changeOutput> = {
@@ -150,10 +154,10 @@ export const channelsConnectOperation: Operation<typeof connectInput, typeof cha
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
+  approvalSummary: byName(connectText),
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter, account }) =>
-      `Connect ${named(adapter, account)} to ${slug}: it starts for the operator only, and you type its secrets next, at this terminal.`,
+    describe: connectText,
     scriptable: false,
   },
   terminalSecrets: ({ adapter }, services) => services.channels?.secretFields(adapter) ?? [],
@@ -182,6 +186,11 @@ const audienceInput = z.strictObject({
   account: channelAccountField.optional(),
 });
 
+const audienceText = ({ slug, adapter, audience, account }: z.infer<typeof audienceInput>): string =>
+  audience === 'guests'
+    ? `Let anyone who writes to ${named(adapter, account)} talk with ${slug}: it then answers guests there, not only you.`
+    : `Keep ${named(adapter, account)} on ${slug} to yourself: guests who write to it are no longer answered.`;
+
 /** Widens a text channel to guests, or narrows it to the operator only. */
 export const channelsAudienceOperation: Operation<typeof audienceInput, typeof changeOutput> = {
   name: 'channels.audience',
@@ -195,12 +204,10 @@ export const channelsAudienceOperation: Operation<typeof audienceInput, typeof c
   mutates: true,
   approvalRequiredWhen: ({ audience }) => audience === 'guests',
   approvalRequiredWhenLabel: 'audience=guests',
+  approvalSummary: byName(audienceText),
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter, audience, account }) =>
-      audience === 'guests'
-        ? `Let anyone who writes to ${named(adapter, account)} talk with ${slug}: the channel then answers guests, not only you.`
-        : `Narrow ${named(adapter, account)} on ${slug} to the operator only: guests who write to it are no longer answered.`,
+    describe: audienceText,
     scriptable: ({ audience }) => audience !== 'guests',
   },
   async handler(ctx, { slug, adapter, audience, account }) {

@@ -23,6 +23,7 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { TheirFacts, useKnower } from '../talk/knows';
 import { TalkWith } from './Talk';
 
 export const KNOWLEDGE_PATH = '/knowledge';
@@ -172,7 +173,10 @@ function List({ slug }: { slug: string }) {
       <p className="muted">What callers may hear about your company. They hear nothing until you approve it.</p>
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {empty && !reading ? (
-        <FirstQuestion slug={slug} change={change} reading={data.reading} />
+        <>
+          <Elsewhere slug={slug} />
+          <FirstQuestion slug={slug} change={change} reading={data.reading} />
+        </>
       ) : (
         <>
           {data.reading ? <Reading slug={slug} loaded={loaded} change={change} /> : null}
@@ -222,6 +226,24 @@ function List({ slug }: { slug: string }) {
         </>
       )}
     </>
+  );
+}
+
+/** With no fact of its own: what another receptionist here knows, in one press, or that it uses that already. */
+function Elsewhere({ slug }: { slug: string }) {
+  const [round, setRound] = useState(0);
+  const knower = useKnower(slug, true, round);
+  if (!knower) return null;
+  return (
+    <div className="card stack">
+      {knower.uses ? (
+        <StatusLine tone="ok" still>
+          It answers from the {knower.facts === 1 ? 'one fact' : `${knower.facts} facts`} of {knower.name}.
+        </StatusLine>
+      ) : (
+        <TheirFacts slug={slug} knower={knower} onStored={() => setRound((n) => n + 1)} />
+      )}
+    </div>
   );
 }
 
@@ -488,7 +510,7 @@ function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: C
             {together.length > 1 && together.length < open.length ? (
               <p className="small muted">Prices and opening times are kept one by one.</p>
             ) : null}
-            <UntrustedCard mark="Shown as text, from the page or person named">
+            <UntrustedCard mark="From the page or person named">
               <ul className="knowledge-facts">{here.map(row)}</ul>
             </UntrustedCard>
           </section>
@@ -498,7 +520,7 @@ function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: C
         <section className="card stack" aria-label="Rules for your receptionists">
           <h2>Rules for your receptionists</h2>
           <p className="small muted">Callers never hear these.</p>
-          <UntrustedCard mark="Shown as text, from the person who wrote it">
+          <UntrustedCard mark="From the person who wrote it">
             <ul className="knowledge-facts">{rules.map(row)}</ul>
           </UntrustedCard>
         </section>
@@ -506,11 +528,11 @@ function Facts({ slug, facts, change }: { slug: string; facts: Fact[]; change: C
       {dropped.length > 0 ? (
         <details className="card">
           <summary>Dropped ({dropped.length})</summary>
-          <UntrustedCard mark="Shown as text">
+          <UntrustedCard mark="From outside">
             <ul className="knowledge-facts">
               {dropped.map((fact) => (
                 <li key={fact.id} className="knowledge-fact">
-                  <UntrustedText bare source="party" text={`${fact.title}: ${fact.body}`} />
+                  <UntrustedText bare said="" source="party" text={`${fact.title}: ${fact.body}`} />
                   <div className="actions">
                     <Button
                       variant="secondary"
@@ -587,19 +609,19 @@ function FactRow({ slug, fact, change, decide }: FactRowProps) {
   return (
     <li className="knowledge-fact" data-fact={id} data-state={state}>
       <p className="knowledge-title">
-        <UntrustedText bare source="party" text={title} />
+        <UntrustedText bare said="" source="party" text={title} />
         {state === 'kept' ? <span className="badge">Kept, not shared yet</span> : null}
         {state === 'shared' ? <span className="badge">{rule ? 'In use' : 'Callers hear this'}</span> : null}
       </p>
-      <UntrustedText bare source="party" text={body} />
+      <UntrustedText bare said="" source="party" text={body} />
       {fact.before !== null ? (
         <p className="small">
-          The page changed. It said: <UntrustedText bare source="party" text={fact.before} />
+          The page changed. It said: <UntrustedText bare said="" source="party" text={fact.before} />
         </p>
       ) : null}
       {fact.heardNow !== null ? (
         <p className="small">
-          Callers still hear: <UntrustedText bare source="party" text={fact.heardNow} />
+          Callers still hear: <UntrustedText bare said="" source="party" text={fact.heardNow} />
         </p>
       ) : null}
       {fact.gone ? <p className="small">Its page does not say this any more.</p> : null}
@@ -646,7 +668,7 @@ function Look({ slug, loaded, change }: { slug: string; loaded: Loaded; change: 
     <section className="card stack" aria-label="Name and look">
       <h2>Name and look</h2>
       <p className="small muted">Keep what is yours. Cardea remembers it for your screens and changes nothing now.</p>
-      <UntrustedCard mark="Shown as text, from your website">
+      <UntrustedCard mark="From your website">
         <ul className="knowledge-facts">
           {looks.map(({ id, field, value, image, state }) => (
             <li key={id} className="knowledge-fact">
@@ -664,7 +686,7 @@ function Look({ slug, loaded, change }: { slug: string; loaded: Loaded; change: 
                   </svg>
                 ) : null}
                 <span className="knowledge-source">
-                  <UntrustedText bare source="party" text={value} />
+                  <UntrustedText bare said="" source="party" text={value} />
                 </span>
               </span>
               <div className="actions">

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
-import { DEVICES_PATH, reconfigurePath, SETUP_PATH, Settings } from '../../src/screens/Settings';
+import { reconfigurePath, Settings } from '../../src/screens/Settings';
 import { isProtected, PROTECTED_NOTE } from '../../src/settings/protected';
 import { WAITING } from '../../src/wizard/Review';
 import { openEverySetting } from '../support/every-setting';
@@ -42,17 +42,14 @@ describe('UI.79 settings', () => {
       <Route path="/settings/:page?/:capability?">
         <Settings />
       </Route>,
-      { services: fakeServices({ client }), path: '/settings' },
+      { services: fakeServices({ client }), path: '/settings/all' },
     );
 
     const row = (name: string) => container.querySelector(`[data-setting="${name}"]`) as HTMLElement;
     const shown = (name: string) => row(name).querySelector('[data-value]')?.textContent;
-    // The dozens of rows are drawn only once the list is opened (PANT-3425).
-    await waitFor(() => expect(container.querySelector('.every-setting')).toBeTruthy());
-    expect(row('brand')).toBeNull();
     await openEverySetting(container);
     await waitFor(() => expect(row('brand')).toBeTruthy());
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Every setting');
     expect(screen.getByText('delivery').parentElement?.textContent).toContain('dispatch');
     expect(isProtected('knowledge.levels')).toBe(true);
     // Groups from `settings.show`.
@@ -106,9 +103,7 @@ describe('UI.79 settings', () => {
       value: 'responding',
     });
 
-    // Links: set up another, Devices, and Reconfigure for one capability opens the wizard for it.
-    expect(screen.getByRole('link', { name: 'Devices' }).getAttribute('href')).toBe(DEVICES_PATH);
-    expect(screen.getByRole('link', { name: 'Add another receptionist' }).getAttribute('href')).toBe(SETUP_PATH);
+    // Reconfigure for one capability opens the wizard for it.
     await user.click(screen.getByRole('link', { name: 'Reconfigure cap-one' }));
     expect(location.history.at(-1)).toBe(reconfigurePath('cap-one'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Reconfigure cap-one' })).toBeTruthy();
@@ -149,7 +144,7 @@ describe('PANT-3416 booking choice', () => {
             },
           },
         }),
-        path: '/settings',
+        path: '/settings/bookings',
       },
     );
     const group = await waitFor(() => {

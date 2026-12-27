@@ -54,6 +54,7 @@ export interface Start {
 export const STARTS: ReadonlyArray<{ flow: string; screen?: string; control?: string }>;
 export const TOUCH: number;
 export const READ_OPERATIONS: readonly string[];
+export const EXTRA_SCREENS: readonly string[];
 export const ACTION_PATTERNS: readonly string[];
 export const LIVE_OPERATIONS: readonly string[];
 export const FLOWS: ReadonlyArray<Record<string, unknown>>;
@@ -62,8 +63,16 @@ export const MAIN_FLOWS: ReadonlyArray<Record<string, unknown>>;
 export const TYPING: ReadonlyArray<{ match: string; value: string }>;
 export const PRIORITIES: readonly string[];
 export const SIZES: { desktop: { width: number; height: number }; mobile: { width: number; height: number } };
-export function crawlConfig(input: { origin: string; statePath: string }): Record<string, unknown>;
-export function liveCrawlConfig(input: { origin: string; statePath: string }): Record<string, unknown>;
+export function crawlConfig(input: {
+  origin: string;
+  statePath: string;
+  reads?: readonly string[];
+}): Record<string, unknown>;
+export function liveCrawlConfig(input: {
+  origin: string;
+  statePath: string;
+  reads?: readonly string[];
+}): Record<string, unknown>;
 export function summarize(
   runs: ViewportRun[],
   contrast: ContrastResult[],

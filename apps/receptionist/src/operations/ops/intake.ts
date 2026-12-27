@@ -18,26 +18,32 @@ import {
   IntakeEditError,
   type IntakePlan,
   nextOf,
+  type PlannedReceptionist,
   planIntake,
   planText,
   settingsOf,
 } from '../../intake/apply.js';
 import { BROWSER_VOICE_RUNTIME, INTAKE_WAYS, waysIn } from '../../intake/channels.js';
+import { COMPANY, VALUE_MAX } from '../../intake/checklist.js';
 import { draftFile, draftsOf, NEEDS_A_PERSON, openQuestionsOf } from '../../intake/draft.js';
 import { rememberFollowUp } from '../../intake/follow-up.js';
+import { ITEM_IDS } from '../../intake/items.js';
 import type { Interview } from '../../intake/store.js';
 import { ENTRY_BODY_MAX, ENTRY_TITLE_MAX } from '../../knowledge/service.js';
 import { PERSONA_CAPS } from '../../settings/persona.js';
+import { MEETING_OPENING_LINE_MAX } from '../../settings/schema.js';
+import { SETUP_HELPER_SLUG } from '../../setup-chat/helper.js';
 import { modelAnswers } from '../../setup-chat/model.js';
 import type { Slug } from '../../store/slug.js';
 import { LOCAL_VOICE_RULE } from '../../wizard/steps/reach.js';
 import { SOUNDS } from '../../wizard/steps/sound.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
-import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
+import { type ApprovalCheck, maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { blurbField, brandField, slugField } from './fields.js';
 import { intakeNameField } from './intake-name.js';
 import { afterApplyOutput, testCallsAfterApply } from './intake-test-calls.js';
 import { withKnowledge } from './knowledge-access.js';
+import { listed, nameInText } from './plain-words.js';
 import { setupRequest } from './setup.js';
 
 /** The person's own words, or a value written from them. */
@@ -179,6 +185,40 @@ export const intakeShowOperation: Operation<typeof oneInput, typeof showOutput> 
   },
 };
 
+const noteInput = z.strictObject({
+  slug: slugField,
+  name: intakeNameField,
+  item: z.enum(ITEM_IDS),
+  /** A receptionist of the interview by its id, for its job, its calls or who it is for; the company when left out. */
+  about: z
+    .string()
+    .regex(/^r[0-9]{1,2}$/, 'about is an id from intake.show, such as r1')
+    .optional(),
+  value: z.string().trim().min(1).max(VALUE_MAX),
+});
+const noteOutput = z.strictObject({ item: z.string(), about: z.string().nullable(), written: z.boolean() });
+
+export const intakeNoteOperation: Operation<typeof noteInput, typeof noteOutput> = {
+  name: 'intake.note',
+  description:
+    'Type over one note of a setup interview, also while the talk goes on: it takes the new words from the next turn, and a name spelled right here is put right in every note. Nothing is created or switched on.',
+  input: noteInput,
+  output: noteOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, name, item, about, value }) {
+    const intakes = await interviews(ctx, slug);
+    if (!(await intakes.type(name, { item, about: about ?? COMPANY, value }))) {
+      throw new OperationError(
+        `That interview has no such note; run cardea intake show ${slug} ${name} for the ones it has.`,
+      );
+    }
+    return { item, about: about ?? null, written: true };
+  },
+};
+
 const draftInput = z.strictObject({
   slug: slugField,
   name: intakeNameField,
@@ -273,6 +313,7 @@ const editField = z.strictObject({
   answering: z.boolean().optional(),
   recording: z.boolean().optional(),
   assistant: z.string().trim().max(ASSISTANT_CAPS.name).optional(),
+  opening: z.string().trim().max(MEETING_OPENING_LINE_MAX).optional(),
   facts: z
     .array(
       z.strictObject({
@@ -353,6 +394,8 @@ const reviewOutput = z.strictObject({
       memory: z.string(),
       /** The name it goes by. */
       assistant: theirs().nullable(),
+      /** What it says first on a call; null for the usual line. */
+      opening: theirs().nullable(),
       /** What callers may hear, word for word, once a person approves the batch. */
       facts: z.array(z.strictObject({ title: theirs(), body: theirs() })),
       /** How it runs a conversation; only its model reads it. */
@@ -399,6 +442,7 @@ export const intakeReviewOperation: Operation<typeof planInput, typeof reviewOut
         recording: one.recording,
         memory: one.memory,
         assistant: one.assistant ?? null,
+        opening: one.opening ?? null,
         facts: one.facts.map(({ title, body }) => ({ title, body })),
         playbook: one.playbook,
         confirmed: one.confirmed,
@@ -424,6 +468,34 @@ const applyOutput = z.strictObject({
   next: z.string(),
 });
 
+/**
+ * Who is made: `Create Robin for Sample Bikes`. The setup talk is the operator's own, so the names in it are the
+ * operator's. Any other interview was held with somebody else: its names stay out, and the terminal shows them quoted.
+ */
+async function applySummary(input: PlanInput, check?: ApprovalCheck): Promise<string> {
+  const plain = `Create the receptionists drafted in the interview ${input.name}`;
+  if (check === undefined) return plain;
+  let made: PlannedReceptionist[];
+  try {
+    const { intakes } = check.services;
+    const interview = await (await intakes?.(check.home, input.slug))?.get(input.name);
+    if (interview === undefined) return plain;
+    const taken = (await check.services.listReceptionists(check.home)).map((row) => row.slug);
+    made = planIntake(interview.checklist, taken, input.edits).receptionists;
+  } catch {
+    // Applying it says what is wrong.
+    return plain;
+  }
+  if (input.slug !== SETUP_HELPER_SLUG)
+    return `Create ${made.length} receptionist${made.length === 1 ? '' : 's'} drafted in the interview ${input.name}`;
+  const each = made.map(({ assistant, brand }) =>
+    assistant === undefined
+      ? `a receptionist for ${nameInText(brand)}`
+      : `${nameInText(assistant)} for ${nameInText(brand)}`,
+  );
+  return `Create ${listed(each)}`;
+}
+
 export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutput> = {
   name: 'intake.apply',
   description:
@@ -436,9 +508,10 @@ export const intakeApplyOperation: Operation<typeof planInput, typeof applyOutpu
   scopes: ['admin'],
   mutates: true,
   class: 'approval_required',
+  approvalSummary: applySummary,
   confirm: {
     required: () => true,
-    describe: ({ slug, name }) => `Create the receptionists of the setup interview ${name} of ${slug}`,
+    describe: ({ slug, name }) => `Create the receptionists drafted in the interview ${name} with ${slug}`,
     preview: async (ctx, input) => planText((await planOf(ctx, input)).plan),
     scriptable: false,
   },

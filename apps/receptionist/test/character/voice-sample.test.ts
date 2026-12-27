@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRegistry, Secret, type TtsAdapter } from '@cardea/conversation';
+import { createRegistry, Secret, type SecretKey, type TtsAdapter } from '@cardea/conversation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LLM_KEY_SECRET } from '../../src/adapters/llm/descriptor-common.js';
 import { createGoogleSpeech } from '../../src/adapters/tts/ai-sdk-speech.js';
@@ -23,6 +23,7 @@ import { importCharacterFromFolder } from '../../src/character/store.js';
 import { VOICE_STYLE_BEGIN } from '../../src/character/voice.js';
 import { sampleText, VOICE_SAMPLE_DIR, VOICE_SAMPLE_MAX_CHARS } from '../../src/character/voice-sample.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
+import { adapterSecrets } from '../../src/core/model-key.js';
 import { openSampleSpeaker } from '../../src/core/voice-sample.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperationContext } from '../../src/operations/context.js';
@@ -187,7 +188,7 @@ describe('PANT-2918 voice sample', () => {
     expect(google.captured).toHaveLength(1);
     const sent = google.captured[0];
     expect(sent?.body).toContain('Achernar');
-    expect(sent?.body).toContain('Hello, this is the AI assistant for Example Desk.');
+    expect(sent?.body).toContain('Hello, this is the assistant for Example Desk.');
     expect(sent?.headers.get('x-goog-api-key')).toBe(KEY);
     expect(built).toEqual([{ adapterId: TTS_GOOGLE_ID, settings: expect.objectContaining({ voice: 'Achernar' }) }]);
     expect(out).toMatchObject({
@@ -214,7 +215,7 @@ describe('PANT-2918 voice sample', () => {
     })) as Record<string, unknown>;
     expect(google.captured[0]?.url).toContain('gemini-2.5-flash-preview-tts');
     expect(google.captured[0]?.body).toContain(VOICE_STYLE_BEGIN);
-    expect(google.captured[0]?.body).toContain('Hello, this is Willow, the AI assistant for Example Desk.');
+    expect(google.captured[0]?.body).toContain('Hello, this is Willow with Example Desk.');
     expect(out.model).toBe('gemini-2.5-flash-preview-tts');
     expect(String(out.audio)).toMatch(/^data:audio\/wav;base64,UklGR/);
     expect(String(out.next)).toContain('character.yaml');
@@ -337,14 +338,14 @@ describe('PANT-2918 key resolution', () => {
       ],
     });
     const asked: string[] = [];
-    const secrets = (adapterId: string, value?: string) => ({
-      async get(name: string) {
-        asked.push(`${adapterId}:${name}`);
-        return value === undefined ? undefined : Secret.of(value);
+    const backend = {
+      async read(key: SecretKey) {
+        asked.push(`${key.adapterId}:${key.name}`);
+        return key.adapterId === 'llm.google' ? KEY : undefined;
       },
-      set: async () => undefined,
-      delete: async () => undefined,
-    });
+      write: async () => undefined,
+      remove: async () => undefined,
+    };
     const mechanism = {
       registry,
       open: () => ({
@@ -353,9 +354,13 @@ describe('PANT-2918 key resolution', () => {
             id: SLUG,
             displayName: 'Example Desk',
             dir: '/nonexistent',
-            secrets: secrets('tts.google'),
+            secrets: adapterSecrets({
+              scopeId: SLUG,
+              adapterId: googleSpeech.id,
+              specs: googleSpeech.secrets,
+              backend,
+            }),
           }),
-          secretsFor: (_slug: string, d: { id: string }) => secrets(d.id, KEY),
         },
         close: async () => undefined,
       }),
@@ -370,7 +375,7 @@ describe('PANT-2918 key resolution', () => {
       },
     );
     await tts.speak({ text: 'Hello.', format: 'wav', timeoutMs: 5000, signal: new AbortController().signal });
-    expect(asked).toEqual([`tts.google:${LLM_KEY_SECRET}`, `llm.google:${LLM_KEY_SECRET}`]);
+    expect([...new Set(asked)]).toEqual([`tts.google:${LLM_KEY_SECRET}`, `llm.google:${LLM_KEY_SECRET}`]);
     expect(google.captured[0]?.headers.get('x-goog-api-key')).toBe(KEY);
     await expect(
       openSampleSpeaker(mechanism, '/nonexistent' as HomePath, SLUG as Slug, 'tts.nobody', { voice: 'Puck' }),

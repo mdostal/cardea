@@ -38,7 +38,7 @@ import {
   whenInList,
 } from '../records/text';
 
-const CALLER_MARK = 'Name shown as text, from the caller';
+const CALLER_MARK = 'As the caller said it';
 
 export const SUMMARY_LABEL = 'Summary written by Cardea from the call, untrusted';
 

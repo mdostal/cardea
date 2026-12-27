@@ -4,7 +4,17 @@
 // source-scan test in test/store/slug.test.ts fails if any other module joins the
 // receptionists directory name with a variable.
 import { randomBytes } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, realpathSync, rmdirSync, rmSync, type Stats } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  type Stats,
+} from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
 /** Branded instance home path. f2-home-token declares it in home/resolve.ts; until then this structural alias stands in. */
@@ -310,4 +320,14 @@ export function receptionistTree(
     }
   }
   return entries;
+}
+
+/** Moves the whole receptionists directory between two folders of one file system, when there is one. */
+export function moveReceptionistsRoot(from: string, to: string): void {
+  if (existsSync(join(from, RECEPTIONISTS_DIR))) renameSync(join(from, RECEPTIONISTS_DIR), join(to, RECEPTIONISTS_DIR));
+}
+
+/** Deletes the whole receptionists directory of a home whose install is being put back or replaced. */
+export function removeReceptionistsRoot(home: HomePath): void {
+  rmSync(join(home, RECEPTIONISTS_DIR), { recursive: true, force: true });
 }

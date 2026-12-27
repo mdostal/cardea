@@ -112,6 +112,13 @@ export function BookingsSection({ slug }: { slug: string }) {
   const latest = useRef(0);
   const running = useRef(false);
   const emailFieldId = useId();
+  /** The button that takes the focus back once the box or question it opened has closed. */
+  const back = useRef<string | null>(null);
+  const takesBack = (key: string) => (button: HTMLButtonElement | null) => {
+    if (!button || back.current !== key) return;
+    back.current = null;
+    button.focus();
+  };
   // s21: the value rating of each booking, loaded again with the list.
   const ratings = useValueRatings(slug, 'booking', list);
 
@@ -252,6 +259,13 @@ export function BookingsSection({ slug }: { slug: string }) {
           const canCancel = booking.state === 'booked' && !hasStarted(booking);
           const video = cancelled ? null : booking.meeting_url;
           const videoUrl = videoHref(video);
+          const about = {
+            'aria-describedby': `${emailFieldId}-${booking.id}-who ${emailFieldId}-${booking.id}-at`,
+          };
+          const keep = () => {
+            back.current = `cancel ${booking.id}`;
+            setCancelling(null);
+          };
           return (
             <li
               key={booking.id}
@@ -261,7 +275,9 @@ export function BookingsSection({ slug }: { slug: string }) {
               data-state={booking.state}
             >
               <p className="meeting-h">
-                <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
+                <time id={`${emailFieldId}-${booking.id}-at`} dateTime={booking.slot_start}>
+                  {when(booking.slot_start)}
+                </time>
                 <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
               </p>
               <div className="meeting-state">
@@ -281,10 +297,11 @@ export function BookingsSection({ slug }: { slug: string }) {
                 </p>
               ) : null}
               <div className="booking-fields">
-                <UntrustedCard mark="Shown as text, from the guest">
+                <UntrustedCard mark="From the guest">
                   {CALLER_FIELDS.map(([field, label]) => {
                     const value = untrustedAt(list.untrusted, `${at}.${field}`);
-                    return value ? (
+                    if (!value) return null;
+                    const shown = (
                       <UntrustedText
                         key={field}
                         text={value.text}
@@ -292,7 +309,14 @@ export function BookingsSection({ slug }: { slug: string }) {
                         truncated={value.truncated}
                         label={label}
                       />
-                    ) : null;
+                    );
+                    return field === 'attendee_name' ? (
+                      <span key={field} id={`${emailFieldId}-${booking.id}-who`}>
+                        {shown}
+                      </span>
+                    ) : (
+                      shown
+                    );
                   })}
                   {guestFieldsOf(booking, at).map(([path, part]) => {
                     const value = untrustedAt(list.untrusted, path);
@@ -340,6 +364,8 @@ export function BookingsSection({ slug }: { slug: string }) {
                       id={`${emailFieldId}-${booking.id}`}
                       type="email"
                       required
+                      // biome-ignore lint/a11y/noAutofocus: the person just asked for this box by pressing Approve.
+                      autoFocus
                       value={emailInput}
                       onChange={(e) => setEmailInput(e.target.value)}
                       placeholder="caller@example.com"
@@ -353,6 +379,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                       type="button"
                       variant="secondary"
                       onClick={() => {
+                        back.current = `approve ${booking.id}`;
                         setAskingEmailFor(null);
                         setEmailInput('');
                       }}
@@ -366,8 +393,10 @@ export function BookingsSection({ slug }: { slug: string }) {
                   {booking.state === 'requested' ? (
                     <>
                       <Button
+                        ref={takesBack(`approve ${booking.id}`)}
                         variant="primary"
                         aria-disabled={busy}
+                        {...about}
                         onClick={() => {
                           if (busy) return;
                           if (hasEmail) approve(booking.id);
@@ -382,6 +411,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                       <Button
                         variant="secondary"
                         aria-disabled={busy}
+                        {...about}
                         onClick={() => {
                           if (!busy) refuse(booking.id);
                         }}
@@ -394,6 +424,7 @@ export function BookingsSection({ slug }: { slug: string }) {
                     <Button
                       variant="secondary"
                       aria-disabled={busy}
+                      {...about}
                       onClick={() => {
                         if (!busy) refuse(booking.id);
                       }}
@@ -402,7 +433,13 @@ export function BookingsSection({ slug }: { slug: string }) {
                     </Button>
                   ) : null}
                   {canCancel && cancelling !== booking.id ? (
-                    <Button variant="danger" aria-disabled={busy} onClick={() => setCancelling(booking.id)}>
+                    <Button
+                      ref={takesBack(`cancel ${booking.id}`)}
+                      variant="danger"
+                      aria-disabled={busy}
+                      {...about}
+                      onClick={() => setCancelling(booking.id)}
+                    >
                       Cancel meeting
                     </Button>
                   ) : null}
@@ -412,12 +449,22 @@ export function BookingsSection({ slug }: { slug: string }) {
                       aria-modal="false"
                       aria-labelledby={`cancel-${booking.id}`}
                       className="card booking-cancel"
+                      onKeyDown={(event) => {
+                        if (event.key !== 'Escape') return;
+                        event.stopPropagation();
+                        keep();
+                      }}
                     >
                       <p id={`cancel-${booking.id}`}>
                         Cancel this meeting? The guest is told: a cancellation goes to everyone invited.
                       </p>
                       <div className="actions">
-                        <Button variant="secondary" onClick={() => setCancelling(null)}>
+                        <Button
+                          variant="secondary"
+                          // biome-ignore lint/a11y/noAutofocus: the question takes the focus on the answer that changes nothing.
+                          autoFocus
+                          onClick={keep}
+                        >
                           Keep the meeting
                         </Button>
                         <Button

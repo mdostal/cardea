@@ -6,6 +6,9 @@
 // page's microphone, and the new assistant's voice leg is a fake one.
 //
 //   npm run build && CARDEA_UI_E2E_CHROMIUM=<chromium> npm run ui:e2e:service -w @cardea/operator-ui
+//   CARDEA_UI_E2E_SHOTS=<folder> also leaves screenshots of every step, desktop and phone.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { LlmAdapter, LlmRequest, LlmResponse, Secret, TtsAdapter } from '@cardea/conversation';
 import { secretKey } from '@cardea/conversation';
 import { type Browser, chromium, type Page } from 'playwright-core';
@@ -184,6 +187,28 @@ const model = intakeModel();
 let browser: Browser;
 let h: FakeInstall;
 let operatorUrl: string;
+const shots = process.env.CARDEA_UI_E2E_SHOTS;
+let pictures = 0;
+/** The page as it stands at desktop and phone size; the size a step runs at is put back after. */
+async function picture(page: Page, name: string): Promise<void> {
+  if (!shots) return;
+  mkdirSync(shots, { recursive: true });
+  pictures += 1;
+  const back = page.viewportSize();
+  for (const [size, viewport] of [
+    ['desktop', { width: 1440, height: 900 }],
+    ['mobile', { width: 390, height: 844 }],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    // The window as tall as the page: a bar that stays at the bottom of the window is then drawn at the end.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: viewport.width, height: Math.max(viewport.height, height) });
+    await page.waitForTimeout(400);
+    const file = `${size}-light-setup-${String(pictures).padStart(2, '0')}-${name}.png`;
+    await page.screenshot({ path: join(shots, file), fullPage: true });
+  }
+  if (back) await page.setViewportSize(back);
+}
 const step = (text: string) => process.stdout.write(`  - ${text}\n`);
 
 beforeAll(async () => {
@@ -257,8 +282,10 @@ it('start page, spoken setup, Create, then "Call Robin": all by voice and clicks
 
   // The start page: a new install is sent there, and "Talk it through" is one of its other ways.
   await page.getByRole('heading', { name: FIRST_TITLE }).waitFor();
+  await picture(page, 'start');
   await page.getByRole('link', { name: START_TALK }).click();
   await page.getByRole('heading', { name: 'Talk it through' }).waitFor();
+  await picture(page, 'talk');
   step('a new install opened the start page, and "Talk it through" the setup talk');
 
   // The setup talk by voice: one click asks for the microphone, and the helper greets.
@@ -288,6 +315,7 @@ it('start page, spoken setup, Create, then "Call Robin": all by voice and clicks
   await expect.poll(() => notes.innerText(), { timeout: 15_000 }).toContain('Sample Bikes');
   expect(await notes.innerText()).toContain(NAME);
   step('the notes show what was said');
+  await picture(page, 'talking');
 
   // End the talk, then read the draft. A talk the helper marked finished opens the draft by itself; an open one
   // offers it once a receptionist is drafted.
@@ -298,15 +326,18 @@ it('start page, spoken setup, Create, then "Call Robin": all by voice and clicks
   if (await offer.isVisible()) await offer.click();
   await reading.waitFor();
   step('End ended the talk, and the draft opened');
+  await picture(page, 'draft');
 
   // Create, then approve it on the same page (D110).
   await page.getByRole('button', { name: 'Create 1 receptionist' }).click();
   await page.getByText('Nothing is created yet. Read it once more, then approve.').waitFor();
+  await picture(page, 'approve');
   await page.getByRole('button', { name: /^Approve/ }).click();
   const cards = page.getByRole('region', { name: 'Call your assistants' });
   const card = cards.locator(`article[data-slug="${MADE}"]`);
   await card.waitFor();
   step(`Create and Approve made ${MADE}, and its call card is shown`);
+  await picture(page, 'made');
 
   // The call card: "Call Robin" talks to the new assistant by voice.
   const call = card.getByRole('button', { name: `Call ${NAME}`, exact: true });
@@ -321,6 +352,7 @@ it('start page, spoken setup, Create, then "Call Robin": all by voice and clicks
   voice.speak();
   await expect.poll(() => played(page), { timeout: 10_000 }).toBeGreaterThan(heardBefore + 10);
   step('the page played the assistant');
+  await picture(page, 'calling');
 
   await card.getByRole('button', { name: 'End', exact: true }).click();
   await card.getByText(VOICE_STOPPED.ended as string).waitFor();

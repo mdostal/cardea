@@ -23,6 +23,7 @@ import { useHeldRequests } from '../meetings/held';
 import { ValueSuggestions } from '../value/ValueSuggestions';
 
 export const TERMINAL_HINT = 'Or at a terminal on the machine that runs Cardea:';
+export const APPROVAL_DETAILS = 'Details';
 
 /** The exact command shown and copied for an approval. */
 export function approveCommand(id: string): string {
@@ -35,17 +36,40 @@ const SURFACES: Record<string, string> = {
   cli: 'the terminal',
 };
 
+const ASKED_BY: Record<string, string> = {
+  api: 'this app or another client',
+  mcp: 'your AI',
+  cli: 'the terminal',
+};
+
+/** What an approval is about, from its operation: two of them on one page are told apart at a glance. */
+const KINDS: readonly (readonly [RegExp, string])[] = [
+  [/^knowledge\./, 'What callers may hear'],
+  [/^(booking|calendar|meetings)\./, 'Meetings and calendar'],
+  [/^(numbers|phone|channel|public_address)\./, 'Phone'],
+  [/^(value|settings\.rules)\./, 'Your rules'],
+  [/^settings\.install\./, 'This install'],
+  [/^settings\./, 'A setting'],
+  [/^(receptionist|setup|intake|wizard)\./, 'A receptionist'],
+  [/^(character|persona)\./, 'How it comes across'],
+  [/^(replies|messages|gmail|linkedin|email)\./, 'A message'],
+  [/^(update|backup|where|host|install)\./, 'This install'],
+  [/^share\./, 'Improve for others'],
+];
+export function approvalKind(operation: string | null | undefined): string {
+  return KINDS.find(([is]) => is.test(operation ?? ''))?.[1] ?? 'A change';
+}
+
 export function surfaceLabel(surface: string): string {
   return SURFACES[surface] ?? surface;
 }
 
-/** `m:ss` (or `h:mm:ss`) left until `expiresAt`; never negative. */
+/** Time left until `expiresAt`: whole hours while there are any, then `m:ss`; never negative. */
 export function countdown(expiresAt: number, now: number): string {
   const total = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = String(total % 60).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  if (hours > 0) return hours === 1 ? '1 hour' : `${hours} hours`;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -76,20 +100,41 @@ function CopyCommand({ command }: { command: string }) {
   );
 }
 
-export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number; selected: boolean }) {
+/** `compact`: one line on Home, with who asked under "Details"; the queue itself shows it all. */
+export function ApprovalRow({
+  item,
+  now,
+  selected,
+  compact = false,
+}: {
+  item: ApprovalItem;
+  now: number;
+  selected: boolean;
+  compact?: boolean;
+}) {
   const left = countdown(item.expiresAt, now);
   const nameOf = useNameOf();
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (selected) row.current?.scrollIntoView?.({ block: 'center' });
   }, [selected]);
+  const asked = (
+    <p className="small muted">
+      {item.receptionist_slug ? <>For {nameOf(item.receptionist_slug)} · </> : null}
+      Asked by {ASKED_BY[item.surface] ?? item.surface} · expires in{' '}
+      <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
+        {left}
+      </time>
+    </p>
+  );
   return (
     <li
       ref={row}
-      className={selected ? 'card approval selected' : 'card approval'}
+      className={`${compact ? 'waiting-row' : 'card'} approval${selected ? ' selected' : ''}`}
       data-approval-id={item.id}
       aria-current={selected ? 'true' : undefined}
     >
+      <p className="approval-kind small">{approvalKind(item.operation)}</p>
       {item.untrustedSummary ? (
         <UntrustedText
           text={item.untrustedSummary.text}
@@ -100,24 +145,25 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
       ) : (
         <p className="approval-summary">{item.summary}</p>
       )}
-      <p className="small muted">
-        {item.receptionist_slug ? <>For {nameOf(item.receptionist_slug)} · </> : null}
-        Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span> · expires in{' '}
-        <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
-          {left}
-        </time>
-      </p>
+      {compact ? null : asked}
       <ApproveHere key={item.outdated ?? ''} id={item.id} brief label={item.operation ?? item.id} />
-      {item.outdated ? null : (
-        <details>
-          <summary className="small">{TERMINAL_HINT}</summary>
-          <p className="small muted">
-            <code className="approval-id">{item.id}</code>
-            {item.operation ? ` ${item.operation}` : null}
-          </p>
-          <CopyCommand command={approveCommand(item.id)} />
-        </details>
-      )}
+      <details>
+        <summary className="small">{APPROVAL_DETAILS}</summary>
+        {compact ? asked : null}
+        <p className="small muted">
+          Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span>
+        </p>
+        <p className="small muted">
+          <code className="approval-id">{item.id}</code>
+          {item.operation ? ` ${item.operation}` : null}
+        </p>
+        {item.outdated ? null : (
+          <>
+            <p className="small">{TERMINAL_HINT}</p>
+            <CopyCommand command={approveCommand(item.id)} />
+          </>
+        )}
+      </details>
     </li>
   );
 }
@@ -254,7 +300,7 @@ export function RanOutRow({ item, onAsked }: { item: RanOutApprovalEntry; onAske
 }
 
 export function Approvals() {
-  const { items, now, loaded, failed, refresh } = useApprovals();
+  const { items, rows, now, loaded, failed, refresh } = useApprovals();
   const { ranOut, load } = useRanOut();
   const byHelper = new Map<string, ApprovalItem[]>();
   for (const item of items) {
@@ -266,13 +312,12 @@ export function Approvals() {
   const { slug } = useSelection();
   const held = useHeldRequests(slug);
   // A held booking waits for a yes too (PANT-3419): it shows here as well as on Home and in Mail threads.
-  const nothing = loaded && items.length === 0 && held.loaded && held.held.length === 0;
+  const nothing = loaded && rows.length === 0 && held.loaded && held.held.length === 0;
   return (
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">Approvals</h1>
       <p className="small muted">
-        Bigger changes (switching answering on, raising the level, adapters, the fixed rules, recording) wait here until
-        you approve them. A few, such as tokens and updates, are approved at a terminal only.
+        Bigger changes wait here until you say yes. A few, such as tokens and updates, are approved at a terminal only.
       </p>
       {failed ? <StatusLine tone="warn">Approvals unavailable; trying again shortly</StatusLine> : null}
       {slug ? <HeldBookings slug={slug} /> : null}
@@ -280,13 +325,13 @@ export function Approvals() {
       <h2>
         Waiting for approval <span className="muted">({items.length})</span>
       </h2>
-      {items.length === 0 ? (
+      {rows.length === 0 ? (
         nothing ? (
           <EmptyState title="Nothing waits for approval" />
         ) : null
       ) : (
         <ul className="approvals">
-          {items.map((item) => (
+          {rows.map((item) => (
             <ApprovalRow key={item.id} item={item} now={now} selected={item.id === id} />
           ))}
         </ul>

@@ -80,6 +80,8 @@ export interface IntakeCard {
   memory: string;
   /** How many things callers may hear; each title and body is in `untrusted`. */
   facts: Record<string, never>[];
+  /** Whether a first line was chosen; its words are in `untrusted`. */
+  opening?: unknown;
   confirmed: boolean;
   answers: IntakeAnswer[];
   edited: string[];
@@ -110,6 +112,8 @@ export interface IntakeEdit {
   recording?: boolean;
   /** The name it goes by. */
   assistant?: string;
+  /** What it says first on a call; left out for the usual line. */
+  opening?: string;
   /** What callers may hear, in place of what was drafted. */
   facts?: { title: string; body: string }[];
   /** How it runs a conversation; only its model reads it. */
@@ -444,6 +448,15 @@ export interface SettingsView {
     main?: boolean;
   }[];
 }
+
+/** The answer rules of `settings.rules.show`; `answers` is null until they are set. */
+export interface AnswerRulesView {
+  receptionist: string;
+  answers: { version: number; sources: string[]; max_entries_per_turn: number; when_unknown: string } | null;
+}
+
+/** The callers the Your rules screen can try (PANT-3530), as `tryit/scenarios.ts` names them. */
+export type RuleScenario = 'pushy_seller' | 'real_client' | 'urgent_client' | 'recruiter' | 'wrong_number';
 
 /** What a settings change returns. */
 export interface SettingChange {
@@ -1636,6 +1649,10 @@ export interface Operations {
   'knowledge.remove': { input: { slug: string; id: string }; output: { id: string; removed: boolean } };
   'intake.list': { input: { slug: string }; output: { interviews: IntakeHead[] } };
   'intake.show': { input: { slug: string; name: string }; output: IntakeSoFar };
+  'intake.note': {
+    input: { slug: string; name: string; item: string; about?: string; value: string };
+    output: { item: string; about: string | null; written: boolean };
+  };
   /** Makes the setup helper once and names the interview to hold with it (PANT-3461). */
   'setup.talk.start': {
     input: { fresh?: boolean };
@@ -2070,6 +2087,30 @@ export interface Operations {
     output: { receptionist: string; next: string };
   };
   'settings.show': { input: { slug: string }; output: SettingsView };
+  /** How it thinks (PANT-3537): the quick model, the deep thinker behind it, and what 100 calls cost. */
+  'settings.thinking': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      mode: 'layered' | 'quick' | 'default';
+      now: 'layered' | 'quick';
+      front: { adapter: string; company: string; model: string } | null;
+      deep: { adapter: string; company: string; model: string } | null;
+      problem: string | null;
+      quick_cost: number | null;
+      layered_cost: number | null;
+      choices: {
+        adapter: string;
+        company: string;
+        model: string;
+        usual: boolean;
+        ready: boolean;
+        cost: number | null;
+      }[];
+      prices_as_of: string;
+      next: string;
+    };
+  };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
   'settings.install.show': {
@@ -2135,6 +2176,32 @@ export interface Operations {
   'status.get': {
     input: Record<string, never>;
     output: { ai?: { last_used_at: string; scope: 'read' | 'write' | 'full' } };
+  };
+  // Your rules (PANT-3530): the never-say list sits in `untrusted` as `answers.never_say[<i>]`.
+  'settings.rules.show': { input: { slug: string }; output: AnswerRulesView };
+  'settings.rules.set': {
+    input: { slug: string; block: 'answers'; never_say_add?: string; never_say_remove?: string };
+    output: { receptionist: string; setting: string; changed: boolean; revision: number; next: string };
+  };
+  // A scripted caller under the stored rules; the opening line and each reply sit in `untrusted`
+  // (`opening_line`, `turns[<i>].replies[<j>]`).
+  'rules.try': {
+    input: { slug: string; scenario: RuleScenario };
+    output: {
+      scenario: RuleScenario;
+      words: string;
+      turns: { caller: string }[];
+      outcome: 'forwarded' | 'message_taken' | 'ended' | null;
+    };
+  };
+  // Rules suggested from a file and recent calls; each suggestion's value and sentence sit in `untrusted`
+  // (`suggestions[<i>].value`, `suggestions[<i>].sentence`). Nothing is applied.
+  'rules.learn': {
+    input: { slug: string; text?: string; calls?: number };
+    output: {
+      suggestions: { key: string; via: 'settings.set' | 'settings.rules.set'; source: string }[];
+      calls_read: number;
+    };
   };
   'contacts.list': {
     input: { slug: string; search?: string; limit?: number; offset?: number };
@@ -2266,6 +2333,16 @@ export interface Operations {
     input: { slug: string; host: string };
     output: { receptionist: string; host: string; lines: string[] };
   };
+  // The private https address of your own devices (D92, PANT-3606). Setting it asks, and is approved in place.
+  'operator_address.get': { input: Record<string, never>; output: OperatorAddressView };
+  'operator_address.set': {
+    input: { provider: 'none' | 'tailscale' | 'own_url'; url?: string };
+    output: { provider: string; url: string | null; lines: string[] };
+  };
+  // PANT-2886: the public https address the phone company sends calls to. Naming it asks, and is approved in place.
+  'public_address.show': { input: Record<string, never>; output: PublicAddressView };
+  'public_address.check': { input: Record<string, never>; output: PublicAddressView };
+  'public_address.set': { input: { address: string }; output: PublicAddressView };
   'update.check': { input: { host?: string }; output: UpdateCheck };
   'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
   // PANT-3605: a newer version installed beside the running service, waiting for a live call to end.
@@ -2316,8 +2393,35 @@ export interface ServiceState {
 export interface WhereShown {
   place: 'this machine';
   service: ServiceState | null;
+  /** When this install stopped answering because it moved somewhere else (PANT-2886). */
+  moved: string | null;
+  /** Receptionists whose numbers this copy leaves alone. */
+  held: string[];
+  /** Names of the keys to paste again after a move. */
+  keys: { receptionist: string; adapter: string; name: string }[];
+  /** On a server: the command that brings this page to the operator's own computer. */
+  server: { tunnel: string; open: string } | null;
   next?: string;
 }
+/** The address your own phone and computers open this page on; `url` is null when only this computer can. */
+export interface OperatorAddressView {
+  provider: 'none' | 'tailscale' | 'own_url';
+  url: string | null;
+  host: string | null;
+  override_hosts: string[];
+  planned: { id: string; label: string; ticket: string }[];
+}
+
+export interface PublicAddressView {
+  url: string | null;
+  wanted: string | null;
+  state: 'none' | 'quick_tunnel' | 'dns_missing' | 'dns_wrong' | 'no_answer' | 'wrong_service' | 'answers';
+  records: { type: 'A' | 'AAAA'; name: string; value: string }[];
+  found: string[];
+  certificates: boolean;
+  lines: string[];
+}
+
 export interface UpdatePending {
   pending: boolean;
   running?: string;

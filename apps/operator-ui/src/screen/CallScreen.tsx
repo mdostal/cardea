@@ -572,11 +572,29 @@ function Research({
   );
 }
 
-function Panel({ name, blank, children }: { name: ScreenPanel; blank: boolean; children: ReactNode }) {
+function Panel({
+  name,
+  blank,
+  tab = false,
+  children,
+}: {
+  name: ScreenPanel;
+  blank: boolean;
+  /** Shown by a tab above it. */
+  tab?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="screen-panel" data-panel={name} aria-label={LABELS[name]}>
+    <section
+      className="screen-panel"
+      data-panel={name}
+      {...(tab
+        ? { id: `panel-${name}`, role: 'tabpanel', 'aria-labelledby': `tab-${name}` }
+        : { 'aria-label': LABELS[name] })}
+    >
       <h2>{LABELS[name]}</h2>
-      <div aria-live="polite" data-live-region>
+      {/* What the operator writes is not read back; what Cardea finds is. */}
+      <div aria-live={name === 'notes' || blank ? 'off' : 'polite'} data-live-region>
         {blank ? <p className="muted screen-blank">Hidden. Press Escape or tap the band to show.</p> : children}
       </div>
     </section>
@@ -618,7 +636,25 @@ function Tabs({
   seen: Record<ScreenPanel, number>;
 }) {
   return (
-    <div className="screen-tabs" role="tablist" aria-label="Panels">
+    <div
+      className="screen-tabs"
+      role="tablist"
+      aria-label="Panels"
+      onKeyDown={(event) => {
+        const at = tabs.indexOf(open);
+        const to = {
+          ArrowRight: (at + 1) % tabs.length,
+          ArrowLeft: (at - 1 + tabs.length) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1,
+        }[event.key];
+        const next = to === undefined ? undefined : tabs[to];
+        if (!next) return;
+        event.preventDefault();
+        choose(next);
+        event.currentTarget.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+      }}
+    >
       {tabs.map((panel) => {
         const fresh = panel === open ? 0 : Math.max(0, counts[panel] - seen[panel]);
         return (
@@ -626,6 +662,9 @@ function Tabs({
             key={panel}
             type="button"
             role="tab"
+            id={`tab-${panel}`}
+            aria-controls={panel === open ? `panel-${panel}` : undefined}
+            tabIndex={panel === open ? 0 : -1}
             className={panel === open ? 'btn btn-primary' : 'btn btn-secondary'}
             aria-selected={panel === open}
             data-tab={panel}
@@ -691,8 +730,8 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
     };
   }, []);
 
-  const panel = (name: ScreenPanel) => (
-    <Panel key={name} name={name} blank={blank}>
+  const panel = (name: ScreenPanel, tab = false) => (
+    <Panel key={name} name={name} blank={blank} tab={tab}>
       {name === 'overview' ? (
         <Overview shown={shown} roster={roster} items={items} events={events} id={id} />
       ) : name === 'cardea' ? (
@@ -748,7 +787,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
       ) : layout === 'two-columns' ? (
         <>
           <Tabs tabs={SIDE_TABS} open={tabOpen} choose={choose} counts={counts} seen={seen} />
-          {panel(tabOpen)}
+          {panel(tabOpen, true)}
           <div className="screen-columns">
             {panel('notes')}
             {panel('cardea')}
@@ -757,7 +796,7 @@ export function CallScreen({ slug, id, now = Date.now, store: given }: CallScree
       ) : (
         <>
           <Tabs tabs={PHONE_TABS} open={open} choose={choose} counts={counts} seen={seen} />
-          {panel(open)}
+          {panel(open, true)}
         </>
       )}
       <p className="small screen-foot">

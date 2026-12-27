@@ -13,6 +13,7 @@ import { accountLabel, connectionKey } from '../channels/connection.js';
 import type { PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
+import { houseRulesBlock } from './house-rules.js';
 
 export {
   ACCOUNT_LABEL,
@@ -358,9 +359,12 @@ const memory = z.strictObject({
 });
 
 /**
- * The background brain (PANT-2904): a second, slower model on the same llm adapter that thinks while
- * the conversation goes on. Off until `model` is set; the numbers are the brain's own budget.
+ * The background brain (PANT-2904, PANT-3537): a second, stronger model that thinks while the quick one
+ * talks. `mode` is the operator's choice: `layered` or `quick`; without one it is on when the provider has a
+ * stronger model than the front one (adapters/llm/deep.ts). The numbers are the brain's own budget.
  */
+export const BRAIN_MODES = ['layered', 'quick'] as const;
+export type BrainMode = (typeof BRAIN_MODES)[number];
 export const BRAIN_LIMITS = {
   timeout_ms: { default: 20_000, min: 2_000, max: 60_000 },
   max_thoughts: { default: 4, min: 1, max: 8 },
@@ -378,17 +382,19 @@ const brainNumber = (key: BrainKey) => {
 };
 
 const brain = z.strictObject({
+  mode: z.enum(BRAIN_MODES).optional(),
   model: z
     .string()
     .max(BRAIN_MODEL_MAX, `brain.model must be at most ${BRAIN_MODEL_MAX} characters`)
-    .regex(BRAIN_MODEL_PATTERN, "brain.model must be a model name of the receptionist's llm provider")
+    .regex(BRAIN_MODEL_PATTERN, 'brain.model must be a model name, or llm.<adapter>/<model>')
     .optional(),
   timeout_ms: brainNumber('timeout_ms'),
   max_thoughts: brainNumber('max_thoughts'),
 });
 
-/** The brain as a document has it: the model, or undefined while it is off, and each number or its default. */
+/** The brain as a document has it: the choices, undefined where nobody chose, and each number or its default. */
 export interface BrainSettings {
+  mode: BrainMode | undefined;
   model: string | undefined;
   timeout_ms: number;
   max_thoughts: number;
@@ -397,6 +403,7 @@ export interface BrainSettings {
 export function brainOf(document: object): BrainSettings {
   const stored = (document as { brain?: Partial<BrainSettings> }).brain;
   return {
+    mode: BRAIN_MODES.find((mode) => mode === stored?.mode),
     model: typeof stored?.model === 'string' && stored.model !== '' ? stored.model : undefined,
     timeout_ms: stored?.timeout_ms ?? BRAIN_LIMITS.timeout_ms.default,
     max_thoughts: stored?.max_thoughts ?? BRAIN_LIMITS.max_thoughts.default,
@@ -883,6 +890,8 @@ export const settingsDocument = z.strictObject({
   booking: booking.optional(),
   replies: replies.optional(),
   sellers: sellers.optional(),
+  /** The operator's own rules for calls (PANT-3530); absent means every default (`houseRulesOf`). */
+  house_rules: houseRulesBlock.optional(),
   speech: speech.optional(),
   room_sound: roomSound.optional(),
   /**

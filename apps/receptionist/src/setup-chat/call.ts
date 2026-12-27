@@ -64,7 +64,7 @@ export const asksWhatOnlyAPersonDoes = (text: string): boolean => {
 
 /** The opening of a setup call: what it is, and where the plan shows. */
 export function callOpening(chat: SetupChat, announced?: string): string {
-  const hello = announced ?? 'Hello, I am the automated assistant that helps you set up.';
+  const hello = announced ?? 'Hello, I am Cardea, and I help you set up your receptionist.';
   const last = chat.lines.findLast((line) => line.who === 'assistant')?.text;
   const where = `What you tell me goes into your plan, and you can watch it change under ${SETUP_PAGE}. Nothing is created until you press Create there.`;
   const resumed = chat.lines.some((line) => line.who === 'you');

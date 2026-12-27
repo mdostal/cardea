@@ -39,18 +39,20 @@ const voice = vi.hoisted(() => ({
   allowed: true,
   started: [] as { slug: string; token: string; onNotice: (notice: unknown) => void }[],
   ended: 0,
+  talking: false,
 }));
 vi.mock('../../src/talk/voice', () => ({
   microphoneAllowedHere: () => voice.allowed,
   startVoice: (options: VoiceOptions) => {
     voice.started.push(options as never);
-    return { end: () => voice.ended++, level: () => 0 };
+    return { end: () => voice.ended++, level: () => 0, talking: () => voice.talking };
   },
 }));
 beforeEach(() => {
   voice.allowed = true;
   voice.started.length = 0;
   voice.ended = 0;
+  voice.talking = false;
 });
 
 const SESSION = 'local-test-1';
@@ -84,7 +86,7 @@ function setup(configured: boolean, missing?: VoiceMissing) {
     }),
     'talk.end': ({ session_id }) => ({ session_id, outcome: FORWARD }),
   });
-  const services = fakeServices({ client });
+  const services = fakeServices({ client, person: { restart: async () => false } });
   return { calls, ...renderScreen(<Talk />, { services }) };
 }
 
@@ -174,6 +176,34 @@ describe('talk page', () => {
     expect(screen.getByText(REPLIES[0] as string)).toBeTruthy();
   });
 
+  it('says it is your turn once the last word was heard, though the stream still says speaking', async () => {
+    const { services } = setup(true);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole('button', { name: TALK_BY_VOICE }));
+    act(() => voice.started[0]?.onNotice({ t: 'session', id: SESSION }));
+    await waitFor(() => expect(services.stream.open()).toBe(1));
+    const turned = (seq: number, state: string): StreamEvent => ({
+      seq,
+      at: new Date().toISOString(),
+      sessionId: SESSION,
+      type: 'character.state',
+      data: { state },
+      untrusted: {},
+    });
+    voice.talking = true;
+    push(services, [turned(300, 'speaking')]);
+    expect(await screen.findByText(/ is speaking\./)).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 400));
+    expect(screen.getByText(/ is speaking\./)).toBeTruthy();
+    voice.talking = false;
+    expect(await screen.findByText(/Your turn\./, undefined, { timeout: 3_000 })).toBeTruthy();
+    // The next reply is announced as before.
+    push(services, [turned(301, 'thinking')]);
+    expect(await screen.findByText(/ is thinking\./)).toBeTruthy();
+    push(services, [turned(302, 'speaking')]);
+    expect(await screen.findByText(/ is speaking\./)).toBeTruthy();
+  });
+
   it('explains a remote no-fit ending and restarts voice', async () => {
     const { services } = setup(true);
     const user = userEvent.setup({ delay: null });
@@ -250,6 +280,7 @@ describe('talk page', () => {
   });
 
   it('when voice is not set up it says what is missing and leads to the setting or the key box', async () => {
+    const user = userEvent.setup();
     const runtime = setup(false, 'voice_runtime');
     expect(await screen.findByText(VOICE_MISSING_LINE.voice_runtime)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Set up voice' }).getAttribute('href')).toMatch(
@@ -270,7 +301,9 @@ describe('talk page', () => {
 
     setup(false, 'not_running');
     expect(await screen.findByText(VOICE_MISSING_LINE.not_running)).toBeTruthy();
-    expect(screen.getByText('cardea start')).toBeTruthy();
+    // One press restarts Cardea; where it cannot restart itself the page says what to do by hand.
+    await user.click(screen.getByRole('button', { name: /^Restart Cardea/ }));
+    expect(await screen.findByText(/start it again, then load this page again/)).toBeTruthy();
   });
 
   it('says voice is off when the server does not say what is missing, never only typing (PANT-3518)', async () => {

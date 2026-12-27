@@ -3,6 +3,7 @@
 // has End. Typing is a small link. When voice cannot run, the button says what is missing and leads to it.
 // Above the call button it says plainly when the assistant has been told nothing about the company yet.
 import { Link } from 'wouter';
+import { Initial } from '../customize/CharacterPart';
 import { customizeRolePath } from '../customize/paths';
 import { TalkWith } from '../screens/Talk';
 import { useAssistantName } from './assistant-name';
@@ -26,8 +27,15 @@ export function CallCard({ slug, name, does, company }: CallCardProps) {
   const title = `call-${slug}`;
   return (
     <article className="call-card card" aria-labelledby={title} data-slug={slug}>
-      <h3 id={title}>{name}</h3>
-      {does ? <p className="call-does">{does}</p> : null}
+      <div className="call-who">
+        <div className="custom-face">
+          <Initial name={name} />
+        </div>
+        <div>
+          <h3 id={title}>{name}</h3>
+          {does ? <p className="call-does">{does}</p> : null}
+        </div>
+      </div>
       <KnowsNothing slug={slug} name={name} company={company} />
       <TalkWith key={slug} slug={slug} name={name} embedded />
       <p className="small call-customize">

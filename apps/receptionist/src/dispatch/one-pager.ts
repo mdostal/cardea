@@ -21,20 +21,25 @@ export const ONE_PAGER_WORDING = [
 
 export const ONE_PAGER_REASON = 'Asked for a one-pager after a partnership enquiry';
 
-/** The ask after a seller was heard out (PANT-3540): the page goes on file, and nothing is agreed or promised. */
-export const ONE_PAGER_SELLER_SUBJECT = 'Your offer: could you send a one-page summary?';
+/**
+ * A seller is asked for a one-page summary of the offer, heard out (PANT-3540) or declined (PANT-3530): one wording
+ * and one source for both, apart from a partner's. It promises nothing: no reply, no meeting, no purchase.
+ */
+export const SELLER_ONE_PAGER_SOURCE = 'seller_intake';
 
-export const ONE_PAGER_SELLER_WORDING = [
+export const SELLER_ONE_PAGER_SUBJECT = 'Your offer: could you send a one-page summary?';
+
+export const SELLER_ONE_PAGER_WORDING = [
   'Hi {name},',
   '',
   'Thank you for telling us about your offer. Could you send a one-page summary: what it is, what it costs, and how it would work?',
   '',
-  'We keep it on file and come back to you if it fits. A reply to this email with the page attached or linked is perfect.',
+  'A reply to this email with the page attached or linked is perfect. We keep it on file, but we cannot promise a reply.',
   '',
   'Thank you!',
 ].join('\n');
 
-export const ONE_PAGER_SELLER_REASON = 'Asked for a one-page summary after hearing a seller out';
+export const SELLER_ONE_PAGER_REASON = 'Asked for a one-page summary after a sales conversation';
 
 export interface OnePagerRequest {
   to: string;
@@ -42,19 +47,30 @@ export interface OnePagerRequest {
   connection?: string | undefined;
   subject?: string | undefined;
   wording?: string | undefined;
-  reason?: string | undefined;
+  /** Who is asked: a partner (the default) or a seller. */
+  kind?: 'partner' | 'seller' | undefined;
+  /** The call that asked, so the same call never holds two drafts. */
+  listRef?: string | undefined;
 }
 
 /** The one-person dispatch that holds the ask as a draft. */
 export function onePagerList(request: OnePagerRequest): DispatchList {
+  const seller = request.kind === 'seller';
   return {
-    source: ONE_PAGER_SOURCE,
+    source: seller ? SELLER_ONE_PAGER_SOURCE : ONE_PAGER_SOURCE,
+    ...(request.listRef === undefined ? {} : { list_ref: request.listRef }),
     channel: 'email',
     ...(request.connection === undefined ? {} : { connection: request.connection }),
-    reason: request.reason ?? ONE_PAGER_REASON,
-    subject: request.subject ?? ONE_PAGER_SUBJECT,
-    wording: request.wording ?? ONE_PAGER_WORDING,
+    reason: seller ? SELLER_ONE_PAGER_REASON : ONE_PAGER_REASON,
+    subject: request.subject ?? (seller ? SELLER_ONE_PAGER_SUBJECT : ONE_PAGER_SUBJECT),
+    wording: request.wording ?? (seller ? SELLER_ONE_PAGER_WORDING : ONE_PAGER_WORDING),
     context: [],
-    people: [{ ref: 'partner', address: request.to, ...(request.name === undefined ? {} : { name: request.name }) }],
+    people: [
+      {
+        ref: seller ? 'seller' : 'partner',
+        address: request.to,
+        ...(request.name === undefined ? {} : { name: request.name }),
+      },
+    ],
   };
 }

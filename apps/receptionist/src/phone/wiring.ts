@@ -7,6 +7,7 @@ import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descrip
 import type { CarrierSpeechRuntime } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayLog, RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
 import type { HostRecording } from '../recording/host.js';
+import { renderGreeting } from '../screening/config.js';
 import type { ScreeningSetup } from '../screening/index.js';
 import { forwardTargetsFrom } from './forward-targets.js';
 
@@ -55,7 +56,7 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
     async openingLine(mode, contact) {
       const setup = await settings.screening(contact);
       if (mode === 'message_only') return forwardFailedLine(setup);
-      return deps.greet === false ? undefined : setup.greeting;
+      return deps.greet === false ? undefined : renderGreeting(setup.greeting, setup.receptionistName);
     },
     ...(recordingHooks === undefined ? {} : { recordingAnnouncement: () => recordingHooks.announcement() }),
     runtime: deps.runtime,

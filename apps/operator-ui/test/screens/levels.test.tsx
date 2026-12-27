@@ -70,7 +70,7 @@ describe('Levels screen (PANT-2689)', () => {
 
     // Filter to `role` level.
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'role (1)' }));
+    await user.click(screen.getByRole('button', { name: 'role (1)' }));
 
     await waitFor(() => {
       expect(screen.queryByText('Alex Example')).toBeNull();

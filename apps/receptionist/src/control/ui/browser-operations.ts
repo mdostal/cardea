@@ -88,6 +88,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'intake.list': 'run',
   // What was noted so far, beside the setup talk (PANT-3461).
   'intake.show': 'run',
+  // Typing over one note beside the talk (PANT-3611): it changes a draft and nothing else.
+  'intake.note': 'run',
   'intake.review': 'run',
   'intake.apply': 'request',
   'intake.test_calls': 'run',
@@ -253,6 +255,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.joiners.add': 'request',
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.
   'settings.show': 'run',
+  // How it thinks (PANT-3537): both models and what they cost, on the Settings and assistants' pages. Reading only.
+  'settings.thinking': 'run',
   'settings.set': 'run',
   'settings.install.show': 'run',
   'settings.install.set': 'request',
@@ -276,6 +280,14 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'try.end': 'run',
   // Works with your AI and Home (PANT-3534): when an assistant last used this install over MCP.
   'status.get': 'run',
+  // The Your rules screen (PANT-3530). The never-say list is read and changed with the answer rules; a change that
+  // lets callers hear more (dropping a phrase, the first answer rules) is a pending approval. Trying a scripted
+  // caller is a try-it conversation: no memory is read or written and nothing is stored. Learning from calls only
+  // suggests; each yes is a settings change with its own confirmation or approval.
+  'settings.rules.show': 'run',
+  'settings.rules.set': 'run',
+  'rules.try': 'run',
+  'rules.learn': 'run',
   // The contacts page: the people a receptionist has talked to, and one person's card.
   'contacts.list': 'run',
   'contacts.card.show': 'run',
@@ -297,6 +309,15 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'where.show': 'run',
   'where.service.install': 'run',
   'where.move': 'request',
+  // The public https address (PANT-2886), on the phone set-up and on "Where it runs": looking and checking again
+  // run, naming it asks and is approved in place.
+  'public_address.show': 'run',
+  'public_address.check': 'run',
+  'public_address.set': 'request',
+  // The private address of the person's own devices (D92, PANT-3606), under Add a device and "Where it runs": asked for and
+  // approved in place, and kept only once it answers.
+  'operator_address.get': 'run',
+  'operator_address.set': 'request',
   'update.check': 'run',
   'update.apply': 'request',
   // The notice at the top of every page while a newer version waits for a live call to end (PANT-3605).

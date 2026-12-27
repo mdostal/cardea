@@ -21,6 +21,7 @@ import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { receptionistOf } from './calls-judge.js';
 import { slugField } from './fields.js';
+import { byName, settingWords } from './plain-words.js';
 import { recordIdField, summaryText } from './records.js';
 
 const count = z.number().int();
@@ -328,6 +329,9 @@ const acceptOutput = z.strictObject({
   next: z.string(),
 });
 
+const acceptText = ({ proposal, slug }: z.infer<typeof acceptInput>): string =>
+  `Make a change the improvement loop proposed to ${slug ?? 'the receptionist'} (${proposal}). You can undo it.`;
+
 export const callsImproveAcceptOperation: Operation<typeof acceptInput, typeof acceptOutput> = {
   name: 'calls.improve.accept',
   description:
@@ -346,10 +350,10 @@ export const callsImproveAcceptOperation: Operation<typeof acceptInput, typeof a
     return found === undefined || acceptNeedsAPerson(found.change.key);
   },
   approvalRequiredWhenLabel: 'a proposal for persona.*, improve.style_notes or improve.knowledge_drafts',
+  approvalSummary: byName(acceptText),
   confirm: {
     required: () => true,
-    describe: ({ proposal, slug }) =>
-      `Apply proposal ${proposal} of the improvement loop to ${slug ?? 'the receptionist'}; calls.improve.undo puts it back.`,
+    describe: acceptText,
     preview: async (ctx, { slug: named, proposal }) => {
       const slug = await receptionistOf(ctx, named);
       const found = await (await historyOf(ctx, slug)).proposals.get(proposal);
@@ -424,6 +428,11 @@ const applyOutput = z.strictObject({
   next: z.string(),
 });
 
+const applyText = ({ slug, changes }: z.infer<typeof applyInput>): string =>
+  // Only the loop's own request (core/improve.ts) says the changes were tested here. This text is the summary of
+  // any other request, an API or MCP client's included, and names only the settings, so a client cannot write "tested".
+  `NOT TESTED by this install: the values came with the request, not from its improvement loop. Change what ${slug} says to callers, ${changes.length} ${changes.length === 1 ? 'setting' : 'settings'}: ${changes.map((c) => settingWords(c.key)).join(', ')}. You can undo it.`;
+
 export const callsImproveApplyOperation: Operation<typeof applyInput, typeof applyOutput> = {
   name: 'calls.improve.apply',
   description:
@@ -435,12 +444,10 @@ export const callsImproveApplyOperation: Operation<typeof applyInput, typeof app
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
+  approvalSummary: byName(applyText),
   confirm: {
     required: () => true,
-    // Only the loop's own request (core/improve.ts) says the changes were tested here. This text is the summary of
-    // any other request, an API or MCP client's included, and names only keys, so a client cannot write "tested".
-    describe: ({ slug, changes }) =>
-      `NOT TESTED by this install: the values came with the request, not from its improvement loop. Change what ${slug} says to callers: apply ${changes.length} ${changes.length === 1 ? 'change' : 'changes'} (${changes.map((c) => c.key).join(', ')}); calls.improve.undo puts them back.`,
+    describe: applyText,
     preview: (ctx, { slug, changes }) => changeText(ctx, slug, changes),
     scriptable: false,
   },

@@ -44,6 +44,7 @@ import {
   GmailSettings,
 } from '../../adapters/channel/gmail/settings.js';
 import { FLAYR, FLAYR_KEY } from '../../adapters/character/flayr.js';
+import { DEEP_ADAPTERS } from '../../adapters/llm/deep.js';
 import { SPEECH_SERVER_KEY_SECRET, speechKeyOf } from '../../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../../adapters/voice-runtime/livekit/runtime.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
@@ -58,7 +59,7 @@ import {
 import { BookingError } from '../../contracts/booking.js';
 import { CALENDAR_GRANT_FIELD, CalendarReadError } from '../../contracts/calendar.js';
 import type { HomePath } from '../../home/resolve.js';
-import { extendUiSession } from '../../home/token.js';
+import { extendWholeSessions } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
 import { slugField } from '../../operations/ops/fields.js';
 import {
@@ -70,6 +71,7 @@ import {
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../operations/types.js';
 import { connectionKey, meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
+import { SETUP_HELPER_SLUG } from '../../setup-chat/helper.js';
 import { chooseModel, type InstallModel, modelChoices, tryInstallModel } from '../../setup-chat/model.js';
 import { hasRegistry } from '../../setup-chat/store.js';
 import type { Slug } from '../../store/slug.js';
@@ -132,7 +134,14 @@ export const keyValue = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
  * Admin operations a screen asks for whose approval stays at the terminal all the same (docs/browser-approvals.md):
  * moving an install, an update and a backup, asked for on Settings, "Where it runs" (PANT-3529).
  */
-const STILL_AT_THE_TERMINAL = new Set(['where.move', 'update.apply', 'receptionist.backup']);
+const STILL_AT_THE_TERMINAL = new Set([
+  'where.move',
+  'where.pack',
+  'where.unpack',
+  'where.answer',
+  'update.apply',
+  'receptionist.backup',
+]);
 
 export const ONLY_AT_THE_TERMINAL = 'This one is approved at a terminal on the machine that runs Cardea.';
 
@@ -575,7 +584,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       if (!result.ok) return apiError(reply, 'invalid_input', result.message);
       // Somebody who reached the whole install goes on to what they just made.
       if (reachesAll(caller.receptionists, slugs)) {
-        for (const row of await services.listReceptionists(home)) extendUiSession(home, caller.id, row.slug);
+        const now = (await services.listReceptionists(home)).map(({ slug }) => slug);
+        extendWholeSessions(home, caller.id, now, SETUP_HELPER_SLUG);
       }
       return buildUntrustedEnvelope(op.output, result.output, {
         ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
@@ -949,10 +959,16 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   /** The adapter `slug` uses for `adapterId`, when it takes keys here: chosen, connected without an account, or a joiner. */
   async function adapterInUse(registry: Registry, slug: Slug, adapterId: string) {
     const adapter = registry.get(adapterId);
-    if (adapter === undefined || adapter.id === FLAYR || NOT_HERE.has(adapter.capability)) return undefined;
+    // The company of a deep thinker (PANT-3537): its key only; the talking model's key keeps its own route.
+    const deep = DEEP_ADAPTERS.includes(adapterId);
+    if (adapter === undefined || adapter.id === FLAYR || (NOT_HERE.has(adapter.capability) && !deep)) return undefined;
     const read = await receptionistSettings(home, slug);
     if (!read.ok) return undefined;
     const { document } = read.settings;
+    if (deep) {
+      const front = document.adapters[adapter.capability];
+      return front == null || front.id === adapter.id ? undefined : { adapter, settings: {} };
+    }
     const chosen = document.adapters[adapter.capability];
     if (chosen?.id === adapter.id) return { adapter, settings: chosen.settings };
     // An assistant may speak with any speech provider of this build, whatever the receptionist's own is (PANT-3532).

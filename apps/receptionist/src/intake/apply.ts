@@ -56,6 +56,8 @@ export interface IntakeEdit {
   recording?: boolean;
   /** The name it goes by; empty for none of its own. */
   assistant?: string;
+  /** What it says first on a call, `{name}` and `{answers_for}` filled in later; empty for the usual line. */
+  opening?: string;
   /** Everything callers may hear, in place of the drafted facts. */
   facts?: Fact[];
   /** How it runs a conversation, in place of the drafted text; empty for none. */
@@ -79,6 +81,8 @@ export interface PlannedReceptionist {
   memory: string;
   /** The name it goes by, when one was given. */
   assistant?: string;
+  /** What it says first on a call, when a person chose another line than the usual one. */
+  opening?: string;
   /** Public entries made with it: only what somebody said, never a guess. */
   facts: Fact[];
   /** How it runs a conversation (`persona.playbook`): what it takes, hands over and never talks about. */
@@ -169,6 +173,7 @@ function card(list: Checklist, draft: DraftView, edit: IntakeEdit | undefined): 
   const sound = edit?.sound ?? answers[SOUND_KEY];
   const type = answers.type ?? 'full';
   const name = oneLine(edit?.assistant ?? draft.receptionistName ?? '');
+  const opening = oneLine(edit?.opening ?? '');
   return {
     id: draft.id,
     label: draft.label,
@@ -187,6 +192,7 @@ function card(list: Checklist, draft: DraftView, edit: IntakeEdit | undefined): 
       (TYPE_PRESETS as Readonly<Record<string, { memory: string | null } | undefined>>)[type]?.memory ??
       DEFAULT_MEMORY_ADAPTER,
     ...(name === '' ? {} : { assistant: name }),
+    ...(opening === '' ? {} : { opening }),
     facts: edit?.facts ?? factsOf(list),
     playbook: edit?.playbook === undefined ? playbookOf(list, draft) : oneLine(edit.playbook),
     confirmed: draft.confirmed,
@@ -291,6 +297,7 @@ export function settingsOf(one: PlannedReceptionist): { key: string; value: stri
     ...(one.audience === undefined ? [] : [{ key: 'persona.audience', value: one.audience }]),
     { key: 'knowledge.levels', value: one.levels.join(',') },
     ...(one.playbook === '' ? [] : [{ key: 'persona.playbook', value: one.playbook }]),
+    ...(one.opening === undefined ? [] : [{ key: 'calls.opening_line', value: one.opening }]),
     ...(one.booking === 'off' ? [] : [{ key: 'booking.mode', value: one.booking }]),
     ...(one.answering ? [{ key: 'response_rules.may_respond', value: 'true' }] : []),
   ];
@@ -340,7 +347,7 @@ export function planText(plan: IntakePlan): string {
     out.push(`  recording: ${one.recording ? 'call audio recorded, callers told' : 'off, a transcript only'}`);
     out.push('  protected, applied only on your yes:');
     for (const { key, value } of settingsOf(one))
-      out.push(`    ${key} -> ${key === 'persona.playbook' ? line(value) : value}`);
+      out.push(`    ${key} -> ${key === 'persona.playbook' || key === 'calls.opening_line' ? line(value) : value}`);
     if (one.facts.length > 0) out.push('    callers may hear, word for word:');
     for (const { title, body } of one.facts) out.push(`      ${line(title)}: ${line(body)}`);
     if (!one.answering) out.push('    answering stays off');

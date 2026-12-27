@@ -45,7 +45,7 @@ describe('a dial-in join in the running service', () => {
     const call = callStartedBy(carrier, placed);
     const relay = await call.pickUp();
     await waitFor(() => relay.spoken().length === 1);
-    expect(relay.spoken()[0]).toMatch(/the AI assistant for/);
+    expect(relay.spoken()[0]).toMatch(/^Hello, this is /);
     await until(async () => (await stateOf(id)) === 'in_meeting');
 
     // The change builds a new phone channel with the next request; the meeting stays with its own.

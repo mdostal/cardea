@@ -75,8 +75,11 @@ export interface AskedTracker {
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>): string | undefined;
   /** What the notice adds about this turn: the questions let go, and whether to hold the next one. */
   turnNotice(facts: Readonly<Record<string, unknown>>, party: string): string | undefined;
-  /** The reply without the sentences that ask a question code holds back, then counted. */
-  shape(text: string, facts: Readonly<Record<string, unknown>>, party: string): string;
+  /**
+   * The reply without the sentences that ask a question code holds back, then counted. `weighing`: what they
+   * brought is being thought about, so they are not asked what the call is about (PANT-3537).
+   */
+  shape(text: string, facts: Readonly<Record<string, unknown>>, party: string, weighing?: boolean): string;
 }
 
 /**
@@ -158,7 +161,7 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
       }
       return lines.length === 0 ? undefined : lines.join(' ');
     },
-    shape(text, facts, party) {
+    shape(text, facts, party, weighing = false) {
       const open = new Set(missing(facts).map((q) => q.id));
       const asking = isAsking(party);
       const sentences = sentencesOf(text);
@@ -167,7 +170,7 @@ export function createAskedTracker(config: ScreeningConfig, known: ReadonlySet<s
       const holds = new Set<string>();
       for (const sentence of sentences) {
         const asks = config.questions.filter((q) => asksFor(q, sentence));
-        const why = asks.map((q) => holdOf(q.id, open, asking));
+        const why = asks.map((q) => (weighing && answerKind(q) === 'purpose' ? 'known' : holdOf(q.id, open, asking)));
         if (asks.length > 0 && why.every((hold) => hold !== undefined)) {
           for (const hold of why) if (hold !== undefined) holds.add(hold);
           continue;

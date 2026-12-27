@@ -86,11 +86,11 @@ describe('Roles screen (PANT-3388)', () => {
     expect(form.querySelector('b')).toBeNull();
 
     await user.click(within(form).getByRole('checkbox', { name: 'Ada' }));
-    await user.click(within(form).getByRole('radio', { name: /Mix/ }));
-    const adaWeight = within(form).getByRole('spinbutton', { name: 'Weight of Ada' });
+    await user.click(within(form).getByRole('radio', { name: /^Several/ }));
+    const adaWeight = within(form).getByRole('spinbutton', { name: 'Share for Ada (1 to 100)' });
     await user.clear(adaWeight);
     await user.type(adaWeight, '30');
-    const ownWeight = within(form).getByRole('spinbutton', { name: 'Weight of <b>Front</b>' });
+    const ownWeight = within(form).getByRole('spinbutton', { name: 'Share for <b>Front</b> (1 to 100)' });
     await user.clear(ownWeight);
     await user.type(ownWeight, '70');
     await user.click(within(form).getByRole('checkbox', { name: 'Same assistant for a returning caller' }));
@@ -117,7 +117,7 @@ describe('Roles screen (PANT-3388)', () => {
     const { calls } = renderRoles();
     const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
     await user.click(within(form).getByRole('checkbox', { name: 'Ada' }));
-    const defaults = within(form).getAllByRole('radio', { name: 'Default' });
+    const defaults = within(form).getAllByRole('radio', { name: 'The usual one' });
     await user.click(defaults[0] as HTMLElement);
     await user.click(within(form).getByRole('button', { name: 'Send for approval' }));
     await screen.findByText(/Nothing has changed yet/);
@@ -153,11 +153,11 @@ describe('Roles screen (PANT-3388)', () => {
     const { calls } = renderRoles();
     const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
     await user.click(within(form).getByRole('checkbox', { name: 'Ada' }));
-    await user.click(within(form).getByRole('radio', { name: /Mix/ }));
-    const adaWeight = within(form).getByRole('spinbutton', { name: 'Weight of Ada' });
+    await user.click(within(form).getByRole('radio', { name: /^Several/ }));
+    const adaWeight = within(form).getByRole('spinbutton', { name: 'Share for Ada (1 to 100)' });
     await user.clear(adaWeight);
     await user.type(adaWeight, '101');
-    expect(within(form).getByText('The weight of ada must be a whole number from 1 to 100.')).toBeTruthy();
+    expect(within(form).getByText('The share for ada must be a whole number from 1 to 100.')).toBeTruthy();
     expect((within(form).getByRole('button', { name: 'Send for approval' }) as HTMLButtonElement).disabled).toBe(true);
     expect(calls.some((c) => c.name === 'roles.assign')).toBe(false);
   });

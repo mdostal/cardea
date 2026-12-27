@@ -97,7 +97,7 @@ describe('PANT-3161 wizard: meetings asked once', () => {
     expect(shown).toContain('meeting_recording');
     expect(ids({ ...answers, 'meetings.select': 'attendee' })).toContain('invite_address');
     expect(step(answers, 'meeting_opening_line')?.help).toContain(
-      'It will sound like: "Hello, this is the AI assistant for Example Studio."',
+      'It will sound like: "Hello, this is the assistant for Example Studio."',
     );
   });
 

@@ -3,6 +3,7 @@
 // it can be left and picked up again; /start alone opens the place last used.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Redirect, useRoute } from 'wouter';
+import { CheckIcon } from '../../components/icons';
 import { SETUP_PATH } from '../../screens/Settings';
 import { CHAT_PATH, START_STEPS, START_TALK, START_TYPE, TALK_SETUP_PATH } from '../paths';
 import { CompanyPlace } from './CompanyPlace';
@@ -11,7 +12,7 @@ import { ReceptionistPlace } from './ReceptionistPlace';
 import { First, type FirstState, loadFirst, PLACES, saveFirst } from './state';
 import { TalkPlace } from './TalkPlace';
 
-export const FIRST_TITLE = 'Your receptionist in five minutes';
+export const FIRST_TITLE = 'Set up your receptionist';
 const LAST_KEY = 'cardea-first-five-place';
 
 export function FirstFive() {
@@ -44,7 +45,7 @@ export function FirstFive() {
               <li key={one.path}>
                 <Link href={one.path} aria-current={one === place ? 'page' : undefined}>
                   <span className="first-step" aria-hidden="true">
-                    {i + 1}
+                    {i < PLACES.indexOf(place) ? <CheckIcon /> : i + 1}
                   </span>
                   {one.label}
                 </Link>
@@ -61,17 +62,21 @@ export function FirstFive() {
         ) : (
           <ConnectPlace />
         )}
-        <ul className="start-other" aria-label="Other ways">
-          <li>
-            <Link href={TALK_SETUP_PATH}>{START_TALK}</Link>
-          </li>
-          <li>
-            <Link href={CHAT_PATH}>{START_TYPE}</Link>
-          </li>
-          <li>
-            <Link href={SETUP_PATH}>{START_STEPS}</Link>
-          </li>
-        </ul>
+        <div className="start-others">
+          <Link href={TALK_SETUP_PATH}>{START_TALK}</Link>
+          <span className="small muted">About 15 minutes by voice. Cardea asks, and writes your receptionist.</span>
+          <details>
+            <summary>Other ways</summary>
+            <ul className="start-other" aria-label="Other ways">
+              <li>
+                <Link href={CHAT_PATH}>{START_TYPE}</Link>
+              </li>
+              <li>
+                <Link href={SETUP_PATH}>{START_STEPS}</Link>
+              </li>
+            </ul>
+          </details>
+        </div>
       </section>
     </First.Provider>
   );

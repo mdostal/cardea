@@ -6,6 +6,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';
+import { useReceptionists } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
@@ -24,7 +25,7 @@ export function whatWeDoQuestion(company?: string): string {
 
 /** What the page says once the words are stored. */
 export function knowsNowLine(name: string): string {
-  return `Stored. On the next call ${name} answers questions about the company from what you said.`;
+  return `Stored. On the next call ${name} answers questions about the company.`;
 }
 
 /** The entry the spoken answer becomes: public, so callers may hear it, and answering from it switched on. */
@@ -32,6 +33,51 @@ export const WHAT_WE_DO_TITLE = 'What we do';
 export const WHAT_WE_DO_MAX = 2000;
 export function whatWeDoInput(slug: string, body: string) {
   return { slug, kind: 'info' as const, title: WHAT_WE_DO_TITLE, body, public: true, answering: true };
+}
+
+/** What the page offers when another assistant of this install knows the company already (PANT-3612). */
+export const theirsLabel = (name: string): string => `Use what ${name} knows`;
+
+export interface Knower {
+  slug: string;
+  name: string;
+  /** How many facts callers may hear from it. */
+  facts: number;
+  /** Whether this assistant answers from those facts already. */
+  uses: boolean;
+}
+
+/**
+ * The other assistant with the most public facts, read only once this one is known to have none of its own. Undefined
+ * while reading; null when nobody knows anything, or it cannot be read here.
+ */
+export function useKnower(slug: string, wanted: boolean, round = 0): Knower | null | undefined {
+  const { client } = useServices();
+  const { list } = useReceptionists();
+  const [knower, setKnower] = useState<Knower | null | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: round only reads it again after a change
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    const one = async (other: { slug: string; name: string }): Promise<Knower | null> => {
+      const result = await client.call('knowledge.facts.list', { slug: other.slug }).catch(() => null);
+      if (result?.kind !== 'done') return null;
+      const { facts, others, receptionists } = result.data;
+      const heard = facts.filter(({ state, use }) => state === 'shared' && use === 'say').length + others.length;
+      const reader = receptionists.find((found) => found.slug === slug);
+      if (heard === 0 || !reader || reader.why_not !== null) return null;
+      return { slug: other.slug, name: other.name, facts: heard, uses: reader.uses && reader.answering };
+    };
+    void Promise.all((list ?? []).filter((other) => other.slug !== slug).map(one)).then((found) => {
+      if (!live) return;
+      const some = found.filter((other) => other !== null);
+      setKnower(some.sort((a, b) => Number(b.uses) - Number(a.uses) || b.facts - a.facts)[0] ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [client, slug, wanted, list, round]);
+  return knower;
 }
 
 export type Knows = 'unknown' | 'nothing' | 'something';
@@ -67,14 +113,58 @@ type Saving =
   | { kind: 'stored' }
   | { kind: 'failed'; message: string };
 
+/** One press gives this assistant the facts another one shares already; it waits for the person's approval here. */
+export function TheirFacts({ slug, knower, onStored }: { slug: string; knower: Knower; onStored(): void }) {
+  const { client } = useServices();
+  const [saving, setSaving] = useState<Saving>({ kind: 'idle' });
+  const take = async () => {
+    setSaving({ kind: 'busy' });
+    try {
+      // `shared` names no new fact: the ones callers hear already, for this assistant too (knowledge.facts.share).
+      const input = { slug: knower.slug, list: 'shared', others: [slug], answering: true };
+      const result = await client.call('knowledge.facts.share', input);
+      if (result.kind === 'pending_approval') setSaving({ kind: 'pending', approval: result.approval });
+      else onStored();
+    } catch (error) {
+      setSaving({ kind: 'failed', message: error instanceof OperationError ? error.message : 'Not done; try again.' });
+    }
+  };
+  if (saving.kind === 'pending') {
+    return (
+      <div className="pending-approval" data-approval={saving.approval.id}>
+        <ApproveHere
+          id={saving.approval.id}
+          label={theirsLabel(knower.name)}
+          onApproved={onStored}
+          onRefused={() => setSaving({ kind: 'idle' })}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="knows-theirs">
+      <Button disabled={saving.kind === 'busy'} onClick={() => void take()}>
+        {theirsLabel(knower.name)}
+      </Button>
+      <p className="small muted">
+        {knower.facts === 1 ? 'One fact' : `${knower.facts} facts`} callers may hear already. You approve it here.
+      </p>
+      {saving.kind === 'failed' ? <StatusLine tone="bad">{saving.message}</StatusLine> : null}
+    </div>
+  );
+}
+
 export function KnowsNothing({ slug, name, company }: { slug: string; name: string; company?: string | undefined }) {
   const { client } = useServices();
   const [knows, again] = useKnows(slug);
+  const [round, setRound] = useState(0);
+  const knower = useKnower(slug, knows === 'nothing', round);
   const [said, setSaid] = useState('');
   const [saving, setSaving] = useState<Saving>({ kind: 'idle' });
   const stored = () => {
     setSaving({ kind: 'stored' });
     again();
+    setRound((n) => n + 1);
   };
 
   if (saving.kind === 'stored') {
@@ -86,7 +176,7 @@ export function KnowsNothing({ slug, name, company }: { slug: string; name: stri
       </div>
     );
   }
-  if (knows !== 'nothing') return null;
+  if (knows !== 'nothing' || knower === undefined || knower?.uses) return null;
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -120,35 +210,43 @@ export function KnowsNothing({ slug, name, company }: { slug: string; name: stri
           />
         </div>
       ) : (
-        <form className="knows-ask" onSubmit={save}>
-          <label htmlFor={`knows-${slug}`}>{whatWeDoQuestion(company)}</label>
-          <p className="small muted">
-            Say it or type it in a few sentences. Callers may hear it, so leave out anything private. Nothing is stored
-            until you save and approve it.
-          </p>
-          <textarea
-            id={`knows-${slug}`}
-            rows={3}
-            maxLength={WHAT_WE_DO_MAX}
-            value={said}
-            onChange={(event) => setSaid(event.target.value)}
-          />
-          <div className="knows-actions">
-            <DictationButton
-              slug={slug}
-              disabled={saving.kind === 'busy'}
-              onWords={(heard) => setSaid((now) => withWords(now, heard).slice(0, WHAT_WE_DO_MAX))}
-            />
-            <Button type="submit" disabled={!said.trim() || saving.kind === 'busy'}>
-              Save
-            </Button>
-          </div>
-          {saving.kind === 'failed' ? (
-            <StatusLine tone="bad" still>
-              {saving.message}
-            </StatusLine>
+        <>
+          {knower ? (
+            <>
+              <TheirFacts slug={slug} knower={knower} onStored={stored} />
+              <p className="small muted">Or tell it yourself:</p>
+            </>
           ) : null}
-        </form>
+          <form className="knows-ask" onSubmit={save}>
+            <label htmlFor={`knows-${slug}`}>{whatWeDoQuestion(company)}</label>
+            <p className="small muted">
+              Say it or type it in a few sentences. Callers may hear it, so leave out anything private. Nothing is
+              stored until you save and approve it.
+            </p>
+            <textarea
+              id={`knows-${slug}`}
+              rows={3}
+              maxLength={WHAT_WE_DO_MAX}
+              value={said}
+              onChange={(event) => setSaid(event.target.value)}
+            />
+            <div className="knows-actions">
+              <DictationButton
+                slug={slug}
+                disabled={saving.kind === 'busy'}
+                onWords={(heard) => setSaid((now) => withWords(now, heard).slice(0, WHAT_WE_DO_MAX))}
+              />
+              <Button type="submit" disabled={!said.trim() || saving.kind === 'busy'}>
+                Save
+              </Button>
+            </div>
+            {saving.kind === 'failed' ? (
+              <StatusLine tone="bad" still>
+                {saving.message}
+              </StatusLine>
+            ) : null}
+          </form>
+        </>
       )}
       <p className="small">
         Or tell it more: its website or a page about the company drafts what it may say, for you to check.{' '}

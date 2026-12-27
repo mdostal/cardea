@@ -237,10 +237,13 @@ it('one approval shares the facts with every chosen receptionist and makes each 
   const shown = await approveAt(asked.pending_approval.id);
   expect(shown).toContain('"Price: Shop sign": "Shop sign: from $400"');
   expect(shown).toContain('Never say: "our suppliers"');
-  expect(shown).toContain('desk may use the public facts of this organisation');
-  for (const slug of [SLUG, 'desk']) {
-    expect(shown).toContain(`${slug} changes from only taking messages to one that can answer questions`);
-    expect(shown).toContain(`Answering is switched on for ${slug}`);
+  expect(shown).toContain('Example Desk may use the public facts of this organisation');
+  for (const [slug, name] of [
+    [SLUG, 'Example Studio'],
+    ['desk', 'Example Desk'],
+  ] as const) {
+    expect(shown).toContain(`${name} changes from only taking messages to one that can answer questions`);
+    expect(shown).toContain(`Answering is switched on for ${name}`);
     expect(await heard(slug)).toHaveLength(keep.length);
     expect(await settings(slug)).toMatchObject({
       type: 'full',
@@ -315,7 +318,7 @@ it('facts shared without answering are put to use later by one approval (PANT-35
   const asked = await call('knowledge.facts.share', ask, 202);
   const shown = await approveAt(asked.pending_approval.id);
   expect(shown).toContain('No new fact is shared; approved before: 1.');
-  expect(shown).toContain(`Answering is switched on for ${SLUG}`);
+  expect(shown).toContain('Answering is switched on for Example Studio');
   expect((await list()).data.receptionists[0]).toMatchObject({ slug: SLUG, answering: true });
   expect(await heard(SLUG)).toHaveLength(1);
 });

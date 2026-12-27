@@ -45,13 +45,13 @@ const LEGAL_FORMS = new Set(['inc', 'llc', 'ltd', 'limited', 'gmbh', 'ag', 'bv',
 const KIND_LABEL: Record<HeardKind, string> = { seller: 'Seller', partner: 'Would-be partner' };
 
 /** The summary of one heard-out person: who they are and what they offered, in their words. */
-export function heardOutSummary(heard: HeardOut): string {
+export function heardOutSummary(heard: HeardOut, onePager = true): string {
   return [
     `${KIND_LABEL[heard.kind]} heard out.`,
     heard.offer === undefined ? undefined : `Offer: ${heard.offer}`,
     heard.cost === undefined ? undefined : `Cost: ${heard.cost}`,
     heard.how === undefined ? undefined : `How it works: ${heard.how}`,
-    'A one-page summary was asked for.',
+    onePager ? 'A one-page summary was asked for.' : undefined,
   ]
     .filter((line) => line !== undefined)
     .join('\n');
@@ -60,6 +60,8 @@ export function heardOutSummary(heard: HeardOut): string {
 /** The proposal that files one heard-out person; it always files, since the kind alone is worth a line. */
 export function proposalFromHeardOut(input: {
   heard: HeardOut;
+  /** Whether they were asked for a one-page summary (`house_rules.ask_one_pager`); absent says so. */
+  onePager?: boolean;
   /** The conversation they were heard in. */
   kind: 'call' | 'chat' | 'mail' | 'meeting';
   ref: string;
@@ -83,7 +85,7 @@ export function proposalFromHeardOut(input: {
       ...(heard.name === undefined ? {} : { name: heard.name }),
       emails: heard.email === undefined ? [] : [heard.email],
       ...(heard.company === undefined ? {} : { org: heard.company }),
-      summary: heardOutSummary(heard).slice(0, MAX_SUMMARY),
+      summary: heardOutSummary(heard, input.onePager).slice(0, MAX_SUMMARY),
     },
     trusted: { outcome: heard.kind },
   });

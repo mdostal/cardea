@@ -57,7 +57,8 @@ import {
   wantsAgain,
   zoneIn,
 } from './hearing.js';
-import { CHOICES, ITEM_IDS, ITEMS, type ItemId, OFFERS_DEFAULT } from './items.js';
+import { CHOICES, type CompanyItem, ITEM_IDS, ITEMS, type ItemId, OFFERS_DEFAULT } from './items.js';
+import { infer, saysAlone } from './known.js';
 import {
   BACK_LINE,
   CANNOT_LINE,
@@ -76,6 +77,8 @@ import {
 } from './lines.js';
 import { agree, correctionPiece, linesOf, nextPiece, type Piece, samePiece, skip, TRIES_MAX } from './readback.js';
 import { type Cleaned, type Expecting, withoutSecrets } from './secrets.js';
+import { learnSpelling, respell } from './spelling.js';
+import { type TypedNote, takeTyped } from './typed.js';
 
 const MINUTE = 60_000;
 /** After this long the questions that have a safe default are no longer asked, so the call ends in good time. */
@@ -132,6 +135,8 @@ export interface IntakeSessionDeps {
   clock: { now(): number };
   /** The time zone suggested with the working hours; this machine's when left out. */
   timeZone?: string;
+  /** The notes typed by hand so far, read before every turn (typed.ts). */
+  typed?(): Promise<readonly TypedNote[]>;
   /** Called after every turn with what is held now; `finished` once everything was asked and agreed. */
   save(checklist: Checklist, finished: boolean): Promise<void>;
   warn?(error: unknown, message: string): void;
@@ -147,6 +152,8 @@ export interface IntakeSession {
   /** Outermost around the engine: takes secrets out of a turn and saves the checklist after it. */
   handler(inner: TurnHandler): TurnHandler;
   checklist(): Checklist;
+  /** Names that are spelled right, for whoever writes down what is heard. */
+  names(): readonly string[];
   /**
    * Until when they asked it to wait: silence is not counted before then, in a call or a meeting. Undefined
    * when it is not waiting. The next thing they say ends the wait.
@@ -166,6 +173,8 @@ const ASKS_SECRET = /\b(?:pass ?(?:word|code|phrase)|pin|api key|card number|sec
 const READING_WORDS = 60;
 /** Items whose first question is worded by code, because it carries a suggestion a plain yes agrees to. */
 const PROPOSED: readonly ItemId[] = ['call_kinds', 'hours', 'time_zone'];
+/** The items that are a name: another spelling of one is a correction. */
+const NAMED: readonly CompanyItem[] = ['company_name', 'name', 'hand_over_to'];
 /** An open question about which calls there are, in whatever words. */
 const ASKS_CALLS = /\b(?:what|which|every|all|any|only some|kinds?|sorts?|types?)\b.*\bcalls?\b/i;
 
@@ -344,6 +353,11 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
     ].join('\n');
   };
 
+  /** The names of this install and the ones they corrected. */
+  const names = (list: Checklist): string[] => [
+    ...new Set([...(list.known?.names ?? []), ...Object.values(list.respelled)]),
+  ];
+
   /** The checklist as data: everything in it is what somebody said, or a default. */
   const held = (list: Checklist): string => {
     const values = (items: object) =>
@@ -358,6 +372,8 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       receptionists: active(list).map((one) => ({ id: one.id, name: one.label, ...values(one.items) })),
       ...(unheard.length === 0 ? {} : { said_but_not_noted_yet: unheard }),
       ...(list.unfiled.length === 0 ? {} : { said_but_not_filed: list.unfiled }),
+      ...(list.known === undefined || list.known.facts.length === 0 ? {} : { known_facts: list.known.facts }),
+      ...(names(list).length === 0 ? {} : { names_spelled_right: names(list) }),
     })}`;
   };
 
@@ -489,8 +505,16 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
     // A plain yes to what was read out says nothing new: notes made from it would replace their own words.
     const onlyYes = list.pending.length > 0 && agreesTo(text);
     const notes = onlyYes ? [] : corrected(list, given, text);
+    const spelledBefore = NAMED.map((item) => [item, list.company[item]?.value] as const);
     const noted = applyNotes(list, { notes, drop: onlyYes ? [] : given.drop }, said);
+    // One correction of a name puts it right everywhere.
+    for (const [item, was] of spelledBefore) {
+      const is = list.company[item]?.value;
+      if (was !== undefined && is !== undefined && is !== was) learnSpelling(list, was, is);
+    }
+    respell(list);
     settle(list, notes, text);
+    infer(list, saysAlone(text));
     const follows = answered(list, before, text, given.agrees);
 
     const spokenBefore = sentences(withoutSecrets(given.say.replace(/\s+/g, ' ').trim()).text).filter(
@@ -687,6 +711,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
 
   return {
     checklist: () => working,
+    names: () => names(committed),
     waitingUntil: () => (waitUntil !== undefined && deps.clock.now() < waitUntil ? waitUntil : undefined),
     mask(turn) {
       const result = clean(turn);
@@ -703,13 +728,25 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
       working = committed;
       lastQuestion = question;
       questionNext = question;
-      return openingLine(question, { resumed: deps.resumed, ...(announced === undefined ? {} : { announced }) });
+      return openingLine(question, {
+        resumed: deps.resumed,
+        known: committed.known !== undefined && committed.company.company_name !== undefined,
+        ...(announced === undefined ? {} : { announced }),
+      });
     },
     model,
     handler: (inner) =>
       async function* handle(turn, signal) {
         // The reply before this turn was said: what it noted and asked now stands.
         committed = working;
+        if (deps.typed !== undefined) {
+          const typed = await deps.typed().catch(() => []);
+          if (typed.some(({ n }) => n > committed.typedSeen)) {
+            committed = structuredClone(committed);
+            takeTyped(committed, typed);
+            working = committed;
+          }
+        }
         loose = looseNext;
         offered = offeredNext;
         about = aboutNext;

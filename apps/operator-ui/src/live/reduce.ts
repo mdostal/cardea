@@ -77,6 +77,8 @@ export interface EventLine {
   targetId?: string;
   /** Forward mode, takeover mode, or `operator` when the operator did it. */
   by?: string;
+  /** The background work is notes made before anybody asked (PANT-3537), not a question handed over. */
+  preparing?: boolean;
   /** A background thought's question and answer (PANT-2904): untrusted, shown only through `UntrustedText`. */
   question?: UntrustedText;
   answer?: UntrustedText;
@@ -437,6 +439,7 @@ function apply(view: SessionView, event: StreamEvent) {
         code: change,
         targetId: thoughtId,
         ...(reason ? { reason } : {}),
+        ...(data.kind === 'prepare' ? { preparing: true } : {}),
         ...(change === 'asked' && question ? { question } : {}),
         ...(change === 'answered' && answer ? { answer } : {}),
       });

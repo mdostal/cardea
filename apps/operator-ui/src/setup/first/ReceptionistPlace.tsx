@@ -8,10 +8,12 @@ import { useServices } from '../../app/services';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
 import { UntrustedText } from '../../components/UntrustedText';
+import { OpeningChoice } from '../../customize/OpeningChoice';
+import { Working } from '../../talk/Listening';
 import { type ChatView, viewOf } from '../view';
-import { FIRST_MANNER, FIRST_NAME, suggest } from './draft';
+import { FIRST_MANNER, FIRST_NAME, SECOND_NAME, suggest } from './draft';
 import { FIRST_VOICES, useSpoken } from './speak';
-import { COMPANY_PATH, likeliestCall, TALK_PATH, useFirst } from './state';
+import { COMPANY_PATH, likeliestCall, NEXT_ONE, TALK_PATH, useFirst } from './state';
 
 export const HEAR_IT = 'Hear it';
 
@@ -25,14 +27,36 @@ export function ReceptionistPlace() {
   const [chat, setChat] = useState<ChatView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Opens the draft of a receptionist with something in it; `fresh` for one more. */
+  async function draft(fresh: boolean, live = true) {
+    const opened = await client.call('setup.chat.start', fresh ? { fresh } : {});
+    if (opened.kind !== 'done') return;
+    const view = await suggest(client, viewOf(opened.data, opened.untrusted), {
+      company: state.company,
+      ...(fresh ? { name: SECOND_NAME } : {}),
+    });
+    change({ chat: view.id, ...(view.id === state.chat ? {} : NEXT_ONE) });
+    if (live) setChat(view);
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: the draft is opened, and suggested, once
   useEffect(() => {
     let live = true;
     (async () => {
-      const opened = await client.call('setup.chat.start', {});
-      if (opened.kind !== 'done') return;
-      const view = await suggest(client, viewOf(opened.data, opened.untrusted), { company: state.company });
-      if (live) setChat(view);
+      // Coming back: the draft it was, also once it is made.
+      const held = state.chat
+        ? await client.call('setup.chat.show', { chat_id: state.chat }).catch((caught) => {
+            if (caught instanceof OperationError && caught.code === 'invalid_input') return null;
+            throw caught;
+          })
+        : null;
+      const before = held?.kind === 'done' ? viewOf(held.data, held.untrusted) : null;
+      if (before && before.state !== 'dropped') {
+        const view = await suggest(client, before, { company: state.company });
+        if (live) setChat(view);
+        return;
+      }
+      await draft(false, live);
     })().catch((caught) => live && setError(failure(caught)));
     return () => {
       live = false;
@@ -43,7 +67,7 @@ export function ReceptionistPlace() {
   const name = assistant?.name?.text ?? FIRST_NAME;
   const manner = assistant?.manner?.text ?? FIRST_MANNER;
   const company = chat?.company?.text ?? state.company;
-  const sketch = likeliestCall(company, name, state.facts);
+  const sketch = likeliestCall(company, name, state.facts, state.opening);
   const save = (field: 'name' | 'manner', value: string) => {
     if (!chat || !assistant || chat.state !== 'open' || value.trim() === '') return;
     client
@@ -53,7 +77,7 @@ export function ReceptionistPlace() {
   };
 
   if (chat === null) {
-    return error ? <StatusLine tone="bad">{error}</StatusLine> : <p className="muted">Drafting your receptionist...</p>;
+    return error ? <StatusLine tone="bad">{error}</StatusLine> : <Working>Drafting your receptionist...</Working>;
   }
   const made = chat.state === 'done';
   return (
@@ -87,20 +111,34 @@ export function ReceptionistPlace() {
             onBlur={(event) => event.target.value !== manner && save('manner', event.target.value)}
           />
         </label>
-        {made ? <p className="small muted">Already made. Change it later on the Assistants page.</p> : null}
+        {made ? (
+          <div className="first-actions">
+            <p className="small muted">{name} is made. Change it on the Assistants page.</p>
+            <Button variant="secondary" onClick={() => void draft(true).catch((caught) => setError(failure(caught)))}>
+              Draft another one
+            </Button>
+          </div>
+        ) : (
+          <OpeningChoice
+            value={state.opening}
+            name={name}
+            company={company}
+            onChange={(opening) => change({ opening })}
+          />
+        )}
       </div>
       <h3>How {name} would answer</h3>
       <div className="card first-sketch">
-        <p>
-          <span className="small muted">Caller: </span>
+        <p className="bubble">
+          <span className="small muted">Caller</span>
           {sketch.caller}
         </p>
-        <p>
-          <span className="small muted">{name}: </span>
-          {sketch.greeting}
-        </p>
-        {sketch.fact ? <UntrustedText source="party" label="From your site" text={sketch.fact.body} /> : null}
-        <p>{sketch.close}</p>
+        <div className="bubble bubble-own">
+          <span className="small muted">{name}</span>
+          <p>{sketch.greeting}</p>
+          {sketch.fact ? <UntrustedText source="party" label="From your site" said="" text={sketch.fact.body} /> : null}
+          <p>{sketch.close}</p>
+        </div>
         <Button
           variant="secondary"
           onClick={() => {
@@ -124,6 +162,7 @@ export function ReceptionistPlace() {
           <textarea
             className="field"
             rows={2}
+            placeholder="For example: a leak or no heating. Put them through to me at once."
             value={state.urgent}
             onChange={(event) => change({ urgent: event.target.value })}
           />
@@ -133,6 +172,7 @@ export function ReceptionistPlace() {
           <textarea
             className="field"
             rows={2}
+            placeholder="For example: my calendar and who our customers are. Say you cannot share it and take a message."
             value={state.privately}
             onChange={(event) => change({ privately: event.target.value })}
           />
@@ -142,6 +182,7 @@ export function ReceptionistPlace() {
           <textarea
             className="field"
             rows={2}
+            placeholder="For example: a fixed price, or a promise about a date."
             value={state.never}
             onChange={(event) => change({ never: event.target.value })}
           />

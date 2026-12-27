@@ -98,7 +98,7 @@ describe('M5.53 shipped memory adapter swap', () => {
     const unconfirmed = await h.run(['settings', 'adapter', 'studio', 'memory', 'memory.mcp']);
     expect(unconfirmed.code).not.toBe(0);
     const promptText = `${unconfirmed.out}\n${unconfirmed.err}`;
-    expect(promptText).toMatch(/call summaries per contact/i);
+    expect(promptText).toMatch(/remembers about callers/i);
     expect(promptText).toMatch(/public knowledge/i);
 
     // 3. Confirm swap to `memory.mcp`.

@@ -3,9 +3,6 @@
    who asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   :root {
-    --motion-quick: 120ms;
-    --motion-calm: 220ms;
-    --motion-out: cubic-bezier(0.2, 0.8, 0.2, 1);
     interpolate-size: allow-keywords;
   }
 
@@ -67,12 +64,13 @@
       border-color var(--motion-quick) ease-out,
       color var(--motion-quick) ease-out,
       opacity var(--motion-quick) ease-out,
-      transform var(--motion-quick) var(--motion-out);
+      scale var(--motion-quick) var(--motion-out);
   }
 
-  .btn:active:not(:disabled),
-  .talk-btn:active:not(:disabled) {
-    transform: scale(0.97);
+  /* its own property, so a button that is placed with a transform stays under the finger */
+  .btn:active:not(:disabled, [aria-disabled="true"]),
+  .talk-btn:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
   }
 
   /* a sheet, a menu and a closed section open from where they belong */
@@ -95,9 +93,22 @@
       content-visibility var(--motion-calm) allow-discrete;
   }
 
+  /* clipped until it is fully open, so its text is never drawn over what is below */
   details[open]::details-content {
     height: auto;
     overflow: visible;
+    transition:
+      height var(--motion-calm) var(--motion-out),
+      content-visibility var(--motion-calm) allow-discrete,
+      overflow 0s var(--motion-calm) allow-discrete;
+  }
+
+  .shell-main summary::before {
+    transition: transform var(--motion-calm) var(--motion-out);
+  }
+
+  dialog.go-to[open] {
+    animation: motion-menu var(--motion-quick) var(--motion-out);
   }
 
   .account::details-content,
@@ -112,21 +123,65 @@
   .pending-approval,
   .pending-notice,
   .call-alert,
-  .home-calls > li,
   .inbox-cards > li {
     animation: motion-arrive var(--motion-calm) var(--motion-out) both;
   }
 
-  .home-calls > li:nth-child(2) {
-    animation-delay: 30ms;
+  /* the moments that matter (PANT-3612): approved, answering switched on, a call over, setup finished, a talk begun */
+  .just-approved .status svg,
+  [data-answering="on"] > .status[role="status"] svg {
+    animation: motion-draw var(--motion-calm) var(--motion-out) both;
   }
 
-  .home-calls > li:nth-child(3) {
-    animation-delay: 60ms;
+  .just-approved {
+    animation: motion-lit 600ms ease-out;
   }
 
-  .home-calls > li:nth-child(n + 4) {
-    animation-delay: 90ms;
+  .state-answering,
+  .takeover,
+  .takeover-who {
+    transition:
+      background-color var(--motion-calm) ease-out,
+      border-color var(--motion-calm) ease-out,
+      color var(--motion-calm) ease-out;
+  }
+
+  .live-title .dot {
+    transition: background-color var(--motion-calm) ease-out;
+  }
+
+  .outcome-card,
+  .confirm-here,
+  .first-ready,
+  .talk-speaker > span:last-child {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) both;
+  }
+
+  .setup-done .mark-arch {
+    stroke-dasharray: 120;
+    animation: motion-door 480ms var(--motion-out) both;
+  }
+
+  .setup-done :is(.mark-bar, .mark-voice) {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: motion-grow var(--motion-calm) var(--motion-out) 360ms both;
+  }
+
+  .call-cards > * {
+    animation: motion-arrive var(--motion-calm) var(--motion-out) 400ms both;
+  }
+
+  .reading-line i {
+    transition: transform var(--motion-calm) var(--motion-out);
+  }
+
+  dialog::backdrop {
+    animation: motion-fade var(--motion-quick) ease-out;
+  }
+
+  .shortcuts[open] {
+    animation: motion-menu var(--motion-quick) var(--motion-out);
   }
 
   .next-steps [data-done="yes"] .step-mark svg {
@@ -136,6 +191,36 @@
   /* a call that is live breathes; an ended one is still */
   .live-title .dot:not(.ended) {
     animation: motion-live 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes motion-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes motion-lit {
+  from {
+    background-color: var(--color-raised);
+  }
+}
+
+@keyframes motion-door {
+  from {
+    stroke-dashoffset: 120;
+  }
+}
+
+@keyframes motion-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -182,7 +267,7 @@
 /* the first five minutes (PANT-3527): a line somebody said and a fact that was found arrive softly */
 @media (prefers-reduced-motion: no-preference) {
   .first-said li:last-child,
-  .first-facts li:last-child {
+  .first-facts li {
     animation: first-arrive var(--motion-calm) var(--motion-out);
   }
 
@@ -190,6 +275,49 @@
     from {
       opacity: 0;
       transform: translateY(4px);
+    }
+  }
+}
+
+/* the mark beside "Cardea is speaking" moves its bars while it speaks */
+@media (prefers-reduced-motion: no-preference) {
+  .talk-speaker[data-state="speaking"] :is(.mark-bar, .mark-voice) {
+    animation: speak-bar 0.9s ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .talk-speaker[data-state="speaking"] .mark-voice {
+    animation-delay: -0.45s;
+  }
+
+  .listening[data-hears] :is(.mark-bar, .mark-voice) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  /* connecting, thinking, making: the bars light up one after the other, after a moment, so a quick answer shows none */
+  .talk-speaker[data-state="connecting"] :is(.mark-bar, .mark-voice) {
+    animation: work-bar 0.9s ease-in-out 400ms infinite alternate;
+  }
+
+  .talk-speaker[data-state="connecting"] .mark-voice {
+    animation-delay: 550ms;
+  }
+
+  .talk-speaker[data-state="connecting"] .mark-bar:last-child {
+    animation-delay: 700ms;
+  }
+
+  @keyframes work-bar {
+    from {
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes speak-bar {
+    from {
+      transform: scaleY(0.55);
     }
   }
 }
