@@ -172,7 +172,7 @@ describe('the parts left for later (point 3, f58)', () => {
     const text = browserText(reply);
     expect(text).not.toMatch(/skipped/i);
     expect(reply.review_sections.filter((one) => one.title === CONNECT_SECTION_TITLE)).toHaveLength(1);
-    for (const title of ['Phone', 'Where it runs', 'Calendar and other tools', 'Character']) {
+    for (const title of ['Phone', 'Where it runs', 'Calendar and other tools', 'Face']) {
       expect(reply.review_sections.map((one) => one.title)).not.toContain(title);
     }
     const connect = card(reply, CONNECT_SECTION_TITLE);

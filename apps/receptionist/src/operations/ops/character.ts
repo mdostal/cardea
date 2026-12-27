@@ -315,7 +315,7 @@ const importOutput = z.strictObject({
 
 const importText = ({ slug, folder, default: useDefault, flayr, catalogue }: z.infer<typeof importInput>): string =>
   useDefault
-    ? `Bring in Cardea's plain face${intoText(slug)}.`
+    ? `Bring Cardea's plain face${intoText(slug)}.`
     : flayr !== undefined
       ? `Bring the face ${flayr} from Flayr${intoText(slug)}.`
       : catalogue !== undefined
