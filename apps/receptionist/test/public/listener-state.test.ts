@@ -62,7 +62,7 @@ describe('S1.76 the public listener and its limits', () => {
       expect(text()).not.toContain('public listener enabled');
       await off.close();
     }
-    // Of the adapters of this build, the phone channels, the hosted meeting bot, Slack, the agent channel and the Retell phone agent declare routes.
+    // Of the adapters of this build, the phone channels, the hosted meeting bot, Slack, the agent channel and the Retell and Plivo phone agents declare routes.
     expect(routedAdapters(createAdapterMechanism({ env: {} }).registry).map((adapter) => adapter.adapterId)).toEqual([
       'channel.phone-signalwire',
       'channel.phone-telnyx',
@@ -74,6 +74,7 @@ describe('S1.76 the public listener and its limits', () => {
       'channel.slack',
       'channel.a2a',
       'phone_agent.retell',
+      'phone_agent.plivo',
     ]);
 
     // One adapter declares routes: the listener starts, and a bound id reaches its receptionist.

@@ -32,6 +32,7 @@ import {
   meetHostedUnwired,
   openSignInView,
   phoneTwilioUnwired,
+  plivoAgentUnwired,
   plivoUnwired,
   retellUnwired,
   signalWireUnwired,
@@ -44,7 +45,8 @@ import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import type { SinchNumbers } from '../adapters/numbers/sinch/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
-import { retellDescriptor } from '../adapters/phone-agent/retell/descriptor.js';
+import { plivoAgentDescriptor } from '../adapters/phone-agent/plivo/descriptor.js';
+import { type PhoneAgentWire, retellDescriptor } from '../adapters/phone-agent/retell/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
@@ -2008,12 +2010,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   };
   /** The phone agent calls in progress, across a settings change that makes a new adapter instance. */
   const phoneAgentCalls = createPhoneAgentCalls();
-  const wiredRetell = retellDescriptor(
+  /** One phone agent adapter's wiring: its two public routes, answered by the running service. */
+  const phoneAgentWire =
+    (adapterId: string): PhoneAgentWire =>
     async (scope, adapter) => {
       const origin = made.get(scope);
       if (origin === undefined || stored === undefined) {
         throw new Error(
-          `${retellUnwired.id}: phone agent requests are answered by the running service; start it with cardea start.`,
+          `${adapterId}: phone agent requests are answered by the running service; start it with cardea start.`,
         );
       }
       const receptionist = phoneAgentReceptionist({
@@ -2022,14 +2026,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         runtime: origin.runtime,
         registry,
         settings: stored,
-        adapterId: retellUnwired.id,
+        adapterId,
         ...(origin.live === undefined ? {} : { live: origin.live }),
         ...(opts.logger ? { warn: (message: string) => opts.logger?.warn(message) } : {}),
       });
       return { handlers: phoneAgentCalls.handlers(receptionist, adapter), dispose: receptionist.close };
-    },
+    };
+  const wiredRetell = retellDescriptor(
+    phoneAgentWire(retellUnwired.id),
     opts.phoneAgentFetch === undefined ? {} : { fetchImpl: opts.phoneAgentFetch },
   );
+  const wiredPlivoAgent = plivoAgentDescriptor(phoneAgentWire(plivoAgentUnwired.id));
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
     [signalWireUnwired, signalWireDescriptor(desk('SignalWire'))],
@@ -2062,6 +2069,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
     [retellUnwired, wiredRetell],
+    [plivoAgentUnwired, wiredPlivoAgent],
   ]);
   const registry: Registry = createRegistry({
     capabilities: opts.capabilities ?? CAPABILITY_IDS,
