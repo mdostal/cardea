@@ -31,7 +31,7 @@ const RELEASE_NAME = /^cardea-[0-9A-Za-z.+-]+\.tar\.gz$/;
 
 export interface InstallOnServerInput {
   slug: Slug;
-  /** The SSH destination, like debian@vps-1234.vps.ovh.us. */
+  /** The SSH destination: the user `debian` at the host, like vps-1234.vps.ovh.us. */
   host: string;
   /** The web name callers' phone company will use, like calls.example.org. */
   address: string;
