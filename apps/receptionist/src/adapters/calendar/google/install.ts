@@ -5,7 +5,6 @@
 import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/conversation';
 import { z } from 'zod';
 import { CalendarReadError } from '../../../contracts/calendar.js';
-import type { HomePath } from '../../../home/resolve.js';
 import { createLocalSecretBackend } from '../../secrets-local.js';
 import { fetchIcsFeed } from '../ics-feed/index.js';
 import { GOOGLE_CALENDAR_LIST_URL, isCalendarId, isClientId } from './settings.js';
@@ -22,7 +21,7 @@ const KEYS = {
   account: secretKey(INSTALL_SCOPE, GOOGLE_INSTALL, 'ACCOUNT'),
 } as const;
 
-const backendOf = (home: HomePath): SecretBackend => createLocalSecretBackend({ home, env: {} });
+const backendOf = (home: string): SecretBackend => createLocalSecretBackend({ home, env: {} });
 
 /** What the install holds, without a secret: whether the client is given, whether it is granted, and to whom. */
 export interface InstallGoogle {
@@ -33,7 +32,7 @@ export interface InstallGoogle {
   account: string | null;
 }
 
-export async function installGoogle(home: HomePath): Promise<InstallGoogle> {
+export async function installGoogle(home: string): Promise<InstallGoogle> {
   const backend = backendOf(home);
   const clientId = (await backend.read(KEYS.clientId)) ?? null;
   const client = clientId !== null && (await backend.read(KEYS.clientSecret)) !== undefined;
@@ -43,7 +42,7 @@ export async function installGoogle(home: HomePath): Promise<InstallGoogle> {
 
 /** The client and, once given, the grant: for the consent and for each receptionist's own store. */
 export async function installGoogleKeys(
-  home: HomePath,
+  home: string,
 ): Promise<{ clientId: string; clientSecret: Secret; grant?: Secret } | undefined> {
   const backend = backendOf(home);
   const clientId = await backend.read(KEYS.clientId);
@@ -61,7 +60,7 @@ export async function installGoogleKeys(
  * Stores the install's client; the caller checked the id and that the secret is one printable line. A grant
  * given to another client is no good with this one, so it goes.
  */
-export async function storeInstallClient(home: HomePath, clientId: string, clientSecret: Secret): Promise<void> {
+export async function storeInstallClient(home: string, clientId: string, clientSecret: Secret): Promise<void> {
   if (!isClientId(clientId)) throw new Error('not a Google client id');
   const backend = backendOf(home);
   if ((await backend.read(KEYS.clientId)) !== clientId) await removeInstallGrant(home);
@@ -69,14 +68,14 @@ export async function storeInstallClient(home: HomePath, clientId: string, clien
   await backend.write(KEYS.clientSecret, clientSecret.reveal());
 }
 
-export async function storeInstallGrant(home: HomePath, grant: Secret, account: string | null): Promise<void> {
+export async function storeInstallGrant(home: string, grant: Secret, account: string | null): Promise<void> {
   const backend = backendOf(home);
   await backend.write(KEYS.grant, grant.reveal());
   if (account === null) await backend.remove(KEYS.account);
   else await backend.write(KEYS.account, account);
 }
 
-export async function removeInstallGrant(home: HomePath): Promise<void> {
+export async function removeInstallGrant(home: string): Promise<void> {
   const backend = backendOf(home);
   await backend.remove(KEYS.grant);
   await backend.remove(KEYS.account);

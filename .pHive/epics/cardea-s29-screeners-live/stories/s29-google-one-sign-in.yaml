@@ -1,7 +1,10 @@
 id: s29-google-one-sign-in
 epic: cardea-s29-screeners-live
 title: "Google Calendar by one sign-in for the whole install"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/control/ui/google-install.test.ts
+- apps/operator-ui/test/screens/google-connect.test.tsx
 ticket: PANT-3661
 complexity: high
 methodology: bdd

@@ -333,6 +333,8 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
   async function remove() {
     const install = await installGoogleKeys(home);
     if (install === undefined) return { removed: [] };
+    const drop = services.dropGoogle;
+    if (drop === undefined) throw new GoogleRefusal('Google cannot be removed here.');
     const store = backend();
     const slugs = (await services.listReceptionists(home)).map((row) => row.slug as Slug);
     const affected: { slug: Slug; using: Using }[] = [];
@@ -369,7 +371,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
           [using.booking, BOOKING_CAPABILITY, BOOKING_GOOGLE_ID],
         ] as const) {
           if (!on) continue;
-          const cleared = await services.setAdapter(home, { slug, capability, adapter: null }, by);
+          const cleared = await drop(home, { slug, capability }, by);
           if (!cleared.ok) throw new GoogleRefusal(`${slug} still uses Google: ${cleared.reason}`);
           for (const name of [GOOGLE_CLIENT_SECRET, CALENDAR_GRANT_FIELD])
             await store.remove(secretKey(slug, adapterId, name));
