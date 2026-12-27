@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OperationError } from '../../src/operations/registry.js';
 import { receptionistDbPath } from '../store/fixtures.js';
-import { callWithMessage, context, homeWith, invoke, message, seed } from './fixtures.js';
+import { callWithMessage, context, facts, homeWith, invoke, message, seed } from './fixtures.js';
 
 describe('call records are per receptionist (S1.55)', () => {
   it("A cannot read B's messages by id", async () => {
@@ -41,4 +41,17 @@ describe('call records are per receptionist (S1.55)', () => {
     expect(readFileSync(receptionistDbPath(f.home, 'bravo')).includes(marker)).toBe(false);
     expect(readFileSync(receptionistDbPath(f.home, 'alpha')).includes(marker)).toBe(true);
   });
+});
+
+it('looks past the page and ignores local tests when finding the first finished phone call', async () => {
+  const f = await homeWith(['alpha', 'bravo']);
+  const phone = facts({ channelId: 'channel.phone-twilio' });
+  await seed(f, 'alpha', [
+    callWithMessage(1, { facts: facts({ channelId: 'channel.local' }) }),
+    callWithMessage(2, { facts: phone }),
+    callWithMessage(3, { facts: phone }),
+  ]);
+  const list = (slug: string) => invoke(context(f), 'calls.list', { slug, limit: 1, include_first_phone: true });
+  expect(await list('bravo')).toMatchObject({ first_phone_id: null });
+  expect(await list('alpha')).toMatchObject({ first_phone_id: 'call-0002', calls: [{ id: 'call-0003' }] });
 });
