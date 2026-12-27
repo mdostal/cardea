@@ -12,7 +12,8 @@ complexity: medium
 methodology: bdd
 depends_on: []
 description: >-
-  The simulated daily users asked for this in every round. "j" and "k" move a visible row focus in Conversations,
+  The simulated daily power users (5.77, the lowest group in docs/research/keyboard-walk.md) asked for this in
+  every round. "j" and "k" move a visible row focus in Conversations,
   Messages and Home's "Waiting for you", and Enter opens the row. While a row has the focus, its buttons show their
   key and answer it. In Messages, several unread messages can be ticked and marked read together. The filters of
   Conversations stay in the address. Not wanted: approving several changes with one press. Every approval-required
@@ -53,6 +54,7 @@ cross_cutting:
 - concern: trust-boundary
   action: 'outside text stays drawn as text; a key only presses a button a person could press, one change at a time (D41, D110)'
 references:
+- path: docs/research/keyboard-walk.md
 - path: apps/operator-ui/src/app/Shortcuts.tsx
 metric:
   applies: false

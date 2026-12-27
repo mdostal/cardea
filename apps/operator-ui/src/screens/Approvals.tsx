@@ -153,7 +153,12 @@ export function ApprovalRow({
           <p className="approval-summary">{item.summary}</p>
         )}
         {compact ? null : asked}
-        <ApproveHere key={item.outdated ?? ''} id={item.id} brief label={item.operation ?? item.id} />
+        <ApproveHere
+          key={item.outdated ?? ''}
+          id={item.id}
+          brief
+          label={(item.untrustedSummary ? null : item.summary?.replace(/\.$/, '')) || approvalKind(item.operation)}
+        />
         <details>
           <summary className="small">{APPROVAL_DETAILS}</summary>
           {compact ? asked : null}

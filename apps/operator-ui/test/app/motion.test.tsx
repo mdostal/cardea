@@ -115,7 +115,7 @@ describe('a decided approval leaves the list (P11)', () => {
     renderApp({ path: '/approvals', services });
     await advance(0);
     await advance(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve: apr-0001' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve: Change apr-0001' }));
     await advance(0);
     await advance(0);
   }
@@ -135,7 +135,9 @@ describe('a decided approval leaves the list (P11)', () => {
     expect(leaving.closest('.approvals')?.querySelector(':scope > .leaving')).toBe(leaving);
     // The row below is still there and untouched.
     expect(row('apr-0002')?.classList.contains('leaving')).toBe(false);
-    expect(within(row('apr-0002') as HTMLElement).getByRole('button', { name: 'Approve: apr-0002' })).toBeTruthy();
+    expect(
+      within(row('apr-0002') as HTMLElement).getByRole('button', { name: 'Approve: Change apr-0002' }),
+    ).toBeTruthy();
     await advance(CLOSE_MS);
     expect(row('apr-0001')).toBeNull();
     expect(row('apr-0002')?.inert).toBe(false);

@@ -79,8 +79,8 @@ At the design width (360 to 420 px) the shell is one column: the top bar (mark, 
 switcher, "Install", "Pop out"), the screen, and the bottom bar. From 900 px it is two panes, with the menu on
 the left.
 
-The menu (PANT-3419) has seven entries, in plain words: Home, Talk, Conversations, Calendar, Contacts,
-Assistants and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
+The menu (PANT-3419) has nine entries, in plain words: Home, Talk, Conversations, Calendar, Contacts, Knowledge,
+Assistants, Phone numbers and Settings. `src/app/routes.tsx` lists them as sections, each with its screens:
 
 | Entry | Screens (tabs) |
 | --- | --- |
@@ -118,6 +118,13 @@ On Talk, choose a sentence under **Things to try** to start a typed test and sen
 Home links to the first completed phone call once per receptionist in this browser. It asks
 `calls.list` for `include_first_phone` so the link works even when the call is older than the
 recent list. Test talks and meetings do not count. Clearing browser storage resets the notice.
+
+### The focus is never lost (PANT-3620)
+
+After a change of page the focus is on the new title. When the control somebody used goes away, because a change was
+decided or a question took its place, the focus goes to the heading of the nearest part still on the page
+(`src/app/useKeptFocus.ts`). A screen that puts the focus somewhere itself always wins. The five main paths are walked
+with the keyboard only in `e2e/keyboard-walk.e2e.ts`; what was found is in `docs/research/keyboard-walk.md`.
 
 ### Who answers: one home each (PANT-3614)
 
@@ -514,7 +521,7 @@ disabled, so every approval-required change still takes its own press; no key ap
 once. In Messages several unread ones can be ticked and marked read with "Mark N ticked read"; when that is
 done one status line says how many were marked, once. The filters of Conversations (search, when, outcome,
 order) stay in the address, so a reload or a shared link shows the same list. `e2e/keyboard-walk.e2e.ts`
-walks Home's waiting list in a real browser.
+walks Home's waiting list in a real browser after the PANT-3620 walk.
 
 The menu's Colours
 choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark

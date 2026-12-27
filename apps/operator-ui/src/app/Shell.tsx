@@ -32,6 +32,7 @@ import { useServices } from './services';
 import { chooseTheme, savedTheme, type Theme } from './theme';
 import { useUnread } from './unread';
 import { useDocumentTitle } from './useDocumentTitle';
+import { useKeptFocus } from './useKeptFocus';
 import { useMenu } from './useMenu';
 
 export const POPOUT_NAME = 'cardea-live';
@@ -206,6 +207,7 @@ export function Shell() {
   const open = useActiveSection();
   useDocumentTitle(useScreenLabel(open));
   useArrival();
+  useKeptFocus();
   // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).
   const [location] = useLocation();
   const settingUp = location === START_PATH || location.startsWith(`${START_PATH}/`);
