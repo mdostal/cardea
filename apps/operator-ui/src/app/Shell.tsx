@@ -292,7 +292,27 @@ export function Shell() {
         />
       </header>
       {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
-      {wide && !settingUp ? <aside aria-label="Navigation pane">{nav}</aside> : null}
+      {wide && !settingUp ? (
+        <aside aria-label="Navigation pane">
+          {nav}
+          <button
+            type="button"
+            className="nav-keys small"
+            aria-haspopup="dialog"
+            onClick={() => window.dispatchEvent(new Event(SHOW_SHORTCUTS))}
+          >
+            <span>
+              <kbd>J</kbd> <kbd>K</kbd> next, previous
+            </span>
+            <span>
+              <kbd>/</kbd> search
+            </span>
+            <span>
+              <kbd>?</kbd> all shortcuts
+            </span>
+          </button>
+        </aside>
+      ) : null}
       {main}
       {wide || settingUp ? null : nav}
       <Shortcuts />

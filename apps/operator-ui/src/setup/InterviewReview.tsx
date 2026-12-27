@@ -487,9 +487,12 @@ export function InterviewReview({ slug, name, onCreated }: InterviewReviewProps)
           <ApproveHere id={outcome.id} onApproved={created} onRefused={() => setOutcome(null)} />
         </div>
       ) : (
-        <Button disabled={busy || data.receptionists.length === 0} onClick={() => void apply()}>
-          Create {data.receptionists.length} receptionist{data.receptionists.length === 1 ? '' : 's'}
-        </Button>
+        <div className="stay-bar">
+          <Button disabled={busy || data.receptionists.length === 0} onClick={() => void apply()}>
+            Create {data.receptionists.length} receptionist{data.receptionists.length === 1 ? '' : 's'}
+          </Button>
+          <span className="small muted">It answers nobody outside until you switch that on.</span>
+        </div>
       )}
     </>
   );

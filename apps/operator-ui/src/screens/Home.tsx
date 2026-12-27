@@ -55,12 +55,19 @@ function Waiting({ slug }: { slug: string }) {
   const nothing = loaded && held.loaded && rows.length === 0 && held.held.length === 0 && !replies && !unread;
   return (
     <section className="card" aria-labelledby="home-waiting">
-      <h2 id="home-waiting">Waiting for you</h2>
+      <div className="card-h">
+        <h2 id="home-waiting">Waiting for you</h2>
+        {rows.length > 1 ? (
+          <Link href="/approvals" className="small">
+            Approve several at once
+          </Link>
+        ) : null}
+      </div>
       <HeldBookings slug={slug} nested />
       {rows.length > 0 ? (
         <ul className="approvals" aria-label="Approvals">
           {rows.map((item) => (
-            <ApprovalRow key={item.id} item={item} now={now} selected={false} />
+            <ApprovalRow key={item.id} item={item} now={now} selected={false} compact />
           ))}
         </ul>
       ) : null}

@@ -68,14 +68,10 @@ describe('Get it ready, on Home', () => {
     ).toBe('/knowledge');
     expect(screen.getByRole('link', { name: /Give it a phone line/ }).getAttribute('href')).toBe(PHONE_PATH);
     const order = [...document.querySelectorAll('.next-steps li strong')].map((node) => node.textContent);
-    expect(order).toEqual([
-      'Talk to it',
-      'Customize it',
-      'Teach it',
-      'Connect your calendar',
-      'Give it a phone line',
-      'Switch answering on',
-    ]);
+    expect(order).toEqual(['Customize it', 'Teach it', 'Give it a phone line', 'Switch answering on']);
+    // What is behind is one line, not a row each.
+    expect(document.querySelector('.steps-behind')?.textContent).toContain('Talk to it');
+    expect(screen.getByRole('progressbar', { name: 'Steps done' }).getAttribute('value')).toBe('2');
     expect(screen.queryByRole('link', { name: /Talk to it/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Hide this list' }));
     expect(screen.queryByText('Get it ready')).toBeNull();

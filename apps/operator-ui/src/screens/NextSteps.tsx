@@ -108,8 +108,7 @@ export function NextSteps({ slug }: { slug: string }) {
   const [hidden, setHidden] = useState(false);
   if (!connections || talked === null || hidden || putAway(slug)) return null;
   const steps = stepsOf(connections, talked, phone ?? connections.has('channel'), knower?.uses === true);
-  const left = steps.filter((step) => !step.done).length;
-  if (left === 0) return null;
+  if (steps.every((step) => step.done)) return null;
   const next = steps.findIndex((step) => !step.done);
   const hide = () => {
     try {
@@ -119,40 +118,47 @@ export function NextSteps({ slug }: { slug: string }) {
     }
     setHidden(true);
   };
+  const done = steps.filter((step) => step.done);
   return (
     <section className="card next-steps" aria-labelledby="next-steps-title">
       <div className="card-h">
         <h2 id="next-steps-title">Get it ready</h2>
-        <span className="small muted">
-          {steps.length - left} of {steps.length} done
-        </span>
+        <Button variant="quiet" onClick={hide}>
+          Hide this list
+        </Button>
       </div>
+      <p className="steps-done small muted">
+        <progress value={done.length} max={steps.length} aria-label="Steps done" />
+        <span>
+          {done.length} of {steps.length} done
+        </span>
+        {done.length > 0 ? (
+          <span className="steps-behind">
+            <CheckIcon /> {done.map((step) => step.title).join(', ')}
+          </span>
+        ) : null}
+      </p>
       <ol>
         {steps.map((step, index) => (
           <Fragment key={step.title}>
-            <li data-done={step.done ? 'yes' : 'no'} data-next={index === next ? 'yes' : undefined}>
-              <span className="step-mark" aria-hidden="true">
-                {step.done ? <CheckIcon /> : index + 1}
-              </span>
-              <span className="step-text">
-                <strong>{step.title}</strong>
-                <span className="sr-only">{step.done ? ', done' : ', to do'}</span>
-                {index === next ? <span className="small muted">{step.about}</span> : null}
-              </span>
-              {step.done ? null : (
-                <Link href={step.go.href} className={index === next ? 'btn btn-primary' : 'btn btn-quiet'}>
+            {step.done ? null : (
+              <li data-next={index === next ? 'yes' : undefined}>
+                <span className="step-mark" aria-hidden="true" />
+                <span className="step-text">
+                  <strong>{step.title}</strong>
+                  <span className="sr-only">, to do</span>
+                  {index === next ? <span className="small muted">{step.about}</span> : null}
+                </span>
+                <Link href={step.go.href} className={index === next ? 'btn btn-primary' : 'btn btn-secondary'}>
                   {step.go.action}
                   <span className="sr-only">: {step.title}</span>
                 </Link>
-              )}
-            </li>
+              </li>
+            )}
             {index === 0 ? <CustomizeIt slug={slug} /> : null}
           </Fragment>
         ))}
       </ol>
-      <Button variant="quiet" onClick={hide}>
-        Hide this list
-      </Button>
     </section>
   );
 }

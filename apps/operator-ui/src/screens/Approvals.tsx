@@ -100,17 +100,37 @@ function CopyCommand({ command }: { command: string }) {
   );
 }
 
-export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: number; selected: boolean }) {
+/** `compact`: one line on Home, with who asked under "Details"; the queue itself shows it all. */
+export function ApprovalRow({
+  item,
+  now,
+  selected,
+  compact = false,
+}: {
+  item: ApprovalItem;
+  now: number;
+  selected: boolean;
+  compact?: boolean;
+}) {
   const left = countdown(item.expiresAt, now);
   const nameOf = useNameOf();
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (selected) row.current?.scrollIntoView?.({ block: 'center' });
   }, [selected]);
+  const asked = (
+    <p className="small muted">
+      {item.receptionist_slug ? <>For {nameOf(item.receptionist_slug)} · </> : null}
+      Asked by {ASKED_BY[item.surface] ?? item.surface} · expires in{' '}
+      <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
+        {left}
+      </time>
+    </p>
+  );
   return (
     <li
       ref={row}
-      className={selected ? 'card approval selected' : 'card approval'}
+      className={`${compact ? 'waiting-row' : 'card'} approval${selected ? ' selected' : ''}`}
       data-approval-id={item.id}
       aria-current={selected ? 'true' : undefined}
     >
@@ -125,16 +145,11 @@ export function ApprovalRow({ item, now, selected }: { item: ApprovalItem; now: 
       ) : (
         <p className="approval-summary">{item.summary}</p>
       )}
-      <p className="small muted">
-        {item.receptionist_slug ? <>For {nameOf(item.receptionist_slug)} · </> : null}
-        Asked by {ASKED_BY[item.surface] ?? item.surface} · expires in{' '}
-        <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
-          {left}
-        </time>
-      </p>
+      {compact ? null : asked}
       <ApproveHere key={item.outdated ?? ''} id={item.id} brief label={item.operation ?? item.id} />
       <details>
         <summary className="small">{APPROVAL_DETAILS}</summary>
+        {compact ? asked : null}
         <p className="small muted">
           Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span>
         </p>

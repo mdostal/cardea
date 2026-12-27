@@ -8,6 +8,7 @@ import { OperationError } from '../api/client';
 import type { ModelCheck, SettingsView } from '../api/operations';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
+import { OnThisPage } from '../components/OnThisPage';
 import { StatusLine } from '../components/StatusLine';
 import { CharacterVoices } from './CharacterVoices';
 import { reconfigurePath, SETTINGS_PATH } from './Settings';
@@ -249,6 +250,7 @@ export function VoicesAndModels({ slug }: { slug: string }) {
         What each choice changes: the sound, the speed, the cost and who hears the call. Each company bills your own
         key. Only a model and a voice that run on your machine keep the words there.
       </p>
+      <OnThisPage parts={PIECES.map((piece) => [`piece-${piece.capability}`, piece.title] as const)} />
       {PIECES.map((piece) => {
         const current = inUse(piece.capability);
         return (

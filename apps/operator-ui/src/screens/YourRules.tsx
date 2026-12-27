@@ -21,6 +21,7 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { Failed, Loading } from '../components/Loading';
+import { OnThisPage } from '../components/OnThisPage';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 
@@ -628,13 +629,7 @@ function RulesOf({ slug }: { slug: string }) {
 
   return (
     <>
-      <nav className="on-page" aria-label="On this page">
-        {PARTS.map(([id, words]) => (
-          <a key={id} href={`#${id}`}>
-            {words}
-          </a>
-        ))}
-      </nav>
+      <OnThisPage parts={PARTS} />
       <section className="card settings-group" aria-labelledby="rules-always" data-rules="always">
         <h2 id="rules-always">Who always gets through</h2>
         <p className="small">

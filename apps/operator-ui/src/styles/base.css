@@ -5592,10 +5592,188 @@ details.card[open] > summary::before {
   margin-top: var(--space-3);
 }
 
-/* three tiles on a phone: two, then the week across the whole width */
+/* what waits for a yes, on Home: what it is on the left, the two buttons at the end of the row */
+.waiting-row {
+  display: grid;
+  gap: var(--space-1) var(--space-6);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.waiting-row > :is(p, .approve-here, .meeting-actions) {
+  margin: 0;
+}
+
+.waiting-row .btn {
+  padding: var(--space-2) var(--space-4);
+}
+
+.inbox-section > .inbox-cards:has(.waiting-row) {
+  gap: 0;
+}
+
+.waiting-row .untrusted-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+@media (min-width: 900px) {
+  .waiting-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .waiting-row > * {
+    grid-column: 1;
+  }
+
+  /* a change with nothing more to read or type before the yes */
+  .waiting-row > .meeting-actions,
+  .waiting-row > .approve-here:not(:has(ul, .model-key, .google-consent, .approval-changed)) {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+  }
+}
+
+/* the way to being ready: how far it is, what is behind, then what is left */
+.steps-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.steps-done progress {
+  flex: 1 0 100%;
+  width: 100%;
+  height: var(--space-2);
+  accent-color: var(--color-primary);
+}
+
+.steps-behind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-success);
+}
+
+.steps-behind svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+.next-steps .card-h {
+  margin-bottom: var(--space-1);
+}
+
+/* how the conversations ended: a count each, pressed to see only those */
+.how-ended {
+  margin: 0 0 var(--space-3);
+}
+
+.how-ended button {
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  color: var(--color-text);
+  font: var(--weight-medium) var(--scale-sm) / 1 var(--font-body);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.how-ended button[aria-pressed="true"] {
+  color: var(--color-bg);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* the button that ends a long form stays in reach */
+.stay-bar {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-block: var(--space-4);
+  padding: var(--space-3) 0;
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (min-width: 900px) {
+  .shell.wide > aside > nav {
+    position: sticky;
+    top: 0;
+  }
+
+  nav.on-page {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    padding: var(--space-2) 0;
+    background: var(--color-bg);
+  }
+
+  .settings-screen h2[id] {
+    scroll-margin-top: var(--space-16);
+  }
+}
+
+/* the single keys, where a keyboard is likely; the button opens the whole list */
+.nav-keys {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  color: var(--color-muted);
+  font: var(--scale-sm) / var(--lh-body) var(--font-body);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.nav-keys:hover {
+  color: var(--color-text);
+}
+
+.nav-keys kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 var(--space-1);
+  font: var(--scale-xs) / var(--lh-body) var(--font-mono);
+  text-align: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+}
+
+/* three small tiles in one row on a phone; the bars need the room of a wide screen */
 @media (max-width: 899px) {
-  .state-strip li:nth-child(2):not(:last-child) {
-    grid-column: 1 / -1;
-    order: 1;
+  .state-strip {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-auto-flow: column;
+    gap: var(--space-2);
+  }
+
+  .state-strip li {
+    align-content: start;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .state-strip li strong {
+    font-size: var(--scale-2xl);
+  }
+
+  .week-bars {
+    display: none;
   }
 }

@@ -441,7 +441,9 @@ describe('create', () => {
     expect(await h.services.listReceptionists(h.home)).toHaveLength(1);
     // Its own voice is offered for a person to approve, as a manner is (PANT-3518, D41).
     const port = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
-    expect((await port.list()).map((one) => one.summary)).toEqual([expect.stringContaining('Voice: Alloy, from OpenAI.')]);
+    expect((await port.list()).map((one) => one.summary)).toEqual([
+      expect.stringContaining('Voice: Alloy, from OpenAI.'),
+    ]);
     // The next chat starts empty.
     expect((await call('start')).draft.assistants).toEqual([]);
   });

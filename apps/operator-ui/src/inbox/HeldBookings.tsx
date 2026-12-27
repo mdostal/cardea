@@ -79,10 +79,12 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
       className={nested ? 'inbox-section' : 'inbox-section card'}
       data-testid="held-bookings"
     >
-      <Heading id="held-heading">
+      <Heading id="held-heading" className={nested ? 'visually-hidden' : undefined}>
         {nested ? 'Booking requests' : 'Waiting for your yes'} <span className="small muted">({held.length})</span>
       </Heading>
-      <p className="small muted">Nothing is booked and no invitation has gone out until you approve.</p>
+      {nested ? null : (
+        <p className="small muted">Nothing is booked and no invitation has gone out until you approve.</p>
+      )}
       {said ? <StatusLine tone={said.tone}>{said.text}</StatusLine> : null}
       <ul className="inbox-cards" aria-label="Waiting for your yes">
         {held.map(({ booking, at }) => {
@@ -92,14 +94,20 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
           const address = untrustedAt(untrusted, `${at}.attendee_email`);
           const note = untrustedAt(untrusted, `${at}.note`);
           const hasEmail = Boolean(address?.text.trim());
+          const what = `${mine ? 'You made this one. ' : 'The assistant offered this time and the person picked it. '}${
+            hasEmail
+              ? 'Approving books it and sends the invitation.'
+              : 'No email address yet: give one to approve, or the invitation cannot go out.'
+          }`;
           return (
             <li
               key={booking.id}
               id={`held-${booking.id}`}
-              className="meeting"
+              className={nested ? 'waiting-row' : 'meeting'}
               data-held={booking.id}
               aria-current={booking.id === linked ? 'true' : undefined}
             >
+              {nested ? <p className="approval-kind small">Booking request</p> : null}
               <p className="meeting-h">
                 <time id={`${fieldId}-${booking.id}-at`} dateTime={booking.slot_start}>
                   {when(booking.slot_start)}
@@ -140,12 +148,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                   <UntrustedText inline text={note.text} source="party" truncated={note.truncated} label="Note" />
                 ) : null}
               </UntrustedCard>
-              <p className="small muted">
-                {mine ? 'You made this one. ' : 'The assistant offered this time and the person picked it. '}
-                {hasEmail
-                  ? 'Approving books it and sends the invitation.'
-                  : 'No email address yet: give one to approve, or the invitation cannot go out.'}
-              </p>
+              <p className="small muted">{what}</p>
               {asking === booking.id ? (
                 <form className="booking-email-form" onSubmit={(e) => submit(e, booking.id)}>
                   <label htmlFor={`${fieldId}-${booking.id}`}>

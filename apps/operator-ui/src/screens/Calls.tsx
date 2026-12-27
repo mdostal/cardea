@@ -133,6 +133,11 @@ export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
   );
 }
 
+const ended =
+  (kind: string) =>
+  ({ call }: ListedCall): boolean =>
+    call.outcome.kind === kind;
+
 export const CALLS_MARK = 'In the caller’s own words';
 
 export function Calls({ now = systemNow }: CallsProps) {
@@ -184,7 +189,8 @@ export function Calls({ now = systemNow }: CallsProps) {
     };
   }, [client, slug, limit, round]);
 
-  const shown = useMemo(() => {
+  /** What the search and the time leave; the buttons above the list count these by how they ended. */
+  const found = useMemo(() => {
     const day = now();
     const words = search.trim().toLowerCase();
     const start = ({ call }: ListedCall) => Date.parse(call.started_at);
@@ -195,12 +201,12 @@ export function Calls({ now = systemNow }: CallsProps) {
     );
     return sorted.filter(
       ({ call, name, about }) =>
-        (outcome === 'all' || call.outcome.kind === outcome) &&
         (within !== 'today' || isToday(call.started_at, day)) &&
         (from === 0 || day.getTime() - Date.parse(call.started_at) < from * 86_400_000) &&
         (words === '' || `${name?.text ?? ''} ${about?.text ?? ''}`.toLowerCase().includes(words)),
     );
-  }, [calls, outcome, within, order, search, now]);
+  }, [calls, within, order, search, now]);
+  const shown = outcome === 'all' ? found : found.filter(ended(outcome));
 
   const more = calls !== null && calls.length >= limit && limit < MAX_PAGE;
 
@@ -217,16 +223,6 @@ export function Calls({ now = systemNow }: CallsProps) {
             value={search}
             onChange={(e) => setFilter('q', e.target.value, '')}
           />
-        </label>
-        <label>
-          <span className="small muted">Outcome </span>
-          <select className="field" value={outcome} onChange={(e) => setFilter('outcome', e.target.value, 'all')}>
-            {OUTCOME_FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
         </label>
         <label>
           <span className="small muted">When </span>
@@ -250,11 +246,26 @@ export function Calls({ now = systemNow }: CallsProps) {
         </label>
       </div>
       {calls !== null && calls.length > 0 ? (
-        <p className="small muted" role="status">
-          {shown.length === calls.length
-            ? `${shown.length} ${shown.length === 1 ? 'conversation' : 'conversations'}`
-            : `${shown.length} of ${calls.length} conversations`}
-        </p>
+        <>
+          {/* biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a form's fieldset */}
+          <div className="on-page how-ended" role="group" aria-label="How it ended">
+            {OUTCOME_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={outcome === f.value}
+                onClick={() => setFilter('outcome', f.value, 'all')}
+              >
+                {f.label} <strong>{f.value === 'all' ? found.length : found.filter(ended(f.value)).length}</strong>
+              </button>
+            ))}
+          </div>
+          <p className="small muted" role="status">
+            {shown.length === calls.length
+              ? `${shown.length} ${shown.length === 1 ? 'conversation' : 'conversations'}`
+              : `${shown.length} of ${calls.length} conversations`}
+          </p>
+        </>
       ) : null}
       {failed ? <Failed retry={() => setRound((n) => n + 1)}>The calls could not be read.</Failed> : null}
       {calls === null && !failed ? <Loading what="calls" lines={5} /> : null}
