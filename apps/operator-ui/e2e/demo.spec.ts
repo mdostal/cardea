@@ -101,6 +101,7 @@ try {
     'What may each one know?',
     'The AI model',
     'Choose the conversation model',
+    'How should it think?',
     'Talk to it first?',
     'Call recording',
   ]);
