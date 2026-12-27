@@ -53,7 +53,10 @@ beforeEach(() => window.localStorage.clear());
 function firstColumn(): string[] {
   const column = document.querySelector('.home-columns > div') as HTMLElement;
   return [...column.querySelectorAll(':scope > section')].map(
-    (card) => card.getAttribute('aria-label') ?? document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent ?? '',
+    (card) =>
+      card.getAttribute('aria-label') ??
+      document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent ??
+      '',
   );
 }
 
