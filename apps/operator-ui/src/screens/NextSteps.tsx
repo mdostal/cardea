@@ -9,6 +9,7 @@ import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { CheckIcon } from '../components/icons';
 import { CustomizeIt } from '../customize/CustomizeIt';
+import { useKnower } from '../talk/knows';
 import { KNOWLEDGE_PATH } from './Knowledge';
 import { PHONE_PATH, reconfigurePath, SETTINGS_PATH } from './Settings';
 
@@ -22,7 +23,7 @@ interface Step {
   go: { action: string; href: string };
 }
 
-function stepsOf(connections: Connections, talked: boolean, phone: boolean): Step[] {
+function stepsOf(connections: Connections, talked: boolean, phone: boolean, borrows: boolean): Step[] {
   return [
     {
       done: talked,
@@ -31,7 +32,7 @@ function stepsOf(connections: Connections, talked: boolean, phone: boolean): Ste
       go: { action: 'Talk now', href: '/talk' },
     },
     {
-      done: (connections.facts ?? 0) > 0,
+      done: (connections.facts ?? 0) > 0 || borrows,
       title: 'Teach it',
       about: 'It reads your website and asks about the rest. You check everything before it uses it.',
       go: { action: 'Teach it', href: KNOWLEDGE_PATH },
@@ -102,9 +103,11 @@ export function NextSteps({ slug }: { slug: string }) {
   const connections = useConnections(slug);
   const talked = useTalked(slug);
   const phone = usePhoneReady(slug);
+  // One that uses another receptionist's facts has been taught.
+  const knower = useKnower(slug, connections?.facts === 0);
   const [hidden, setHidden] = useState(false);
   if (!connections || talked === null || hidden || putAway(slug)) return null;
-  const steps = stepsOf(connections, talked, phone ?? connections.has('channel'));
+  const steps = stepsOf(connections, talked, phone ?? connections.has('channel'), knower?.uses === true);
   const left = steps.filter((step) => !step.done).length;
   if (left === 0) return null;
   const next = steps.findIndex((step) => !step.done);

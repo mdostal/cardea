@@ -23,6 +23,7 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
+import { TheirFacts, useKnower } from '../talk/knows';
 import { TalkWith } from './Talk';
 
 export const KNOWLEDGE_PATH = '/knowledge';
@@ -172,7 +173,10 @@ function List({ slug }: { slug: string }) {
       <p className="muted">What callers may hear about your company. They hear nothing until you approve it.</p>
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {empty && !reading ? (
-        <FirstQuestion slug={slug} change={change} reading={data.reading} />
+        <>
+          <Elsewhere slug={slug} />
+          <FirstQuestion slug={slug} change={change} reading={data.reading} />
+        </>
       ) : (
         <>
           {data.reading ? <Reading slug={slug} loaded={loaded} change={change} /> : null}
@@ -222,6 +226,24 @@ function List({ slug }: { slug: string }) {
         </>
       )}
     </>
+  );
+}
+
+/** With no fact of its own: what another receptionist here knows, in one press, or that it uses that already. */
+function Elsewhere({ slug }: { slug: string }) {
+  const [round, setRound] = useState(0);
+  const knower = useKnower(slug, true, round);
+  if (!knower) return null;
+  return (
+    <div className="card stack">
+      {knower.uses ? (
+        <StatusLine tone="ok" still>
+          It answers from the {knower.facts === 1 ? 'one fact' : `${knower.facts} facts`} of {knower.name}.
+        </StatusLine>
+      ) : (
+        <TheirFacts slug={slug} knower={knower} onStored={() => setRound((n) => n + 1)} />
+      )}
+    </div>
   );
 }
 
