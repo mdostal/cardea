@@ -4854,6 +4854,10 @@ h1 + .btn,
 .connect-steps li {
   margin-bottom: var(--space-2);
 }
+/* The exact return address to copy for Google (PANT-3661): long, so it breaks anywhere. */
+.copy-line code {
+  overflow-wrap: anywhere;
+}
 .booking-times h3 {
   margin-top: var(--space-4);
 }
