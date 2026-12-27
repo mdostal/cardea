@@ -308,6 +308,8 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           controls: [...(known.controls ?? [])],
           // Told apart from a carrier-vouched call (PANT-3005): the operator vouched at the terminal.
           ...(init.vouchedBy === 'terminal' ? { vouchedBy: 'terminal' as const } : {}),
+          // What the phone network said about the calling number (PANT-3622), for the live view.
+          ...(init.numberCheck === undefined ? {} : { numberCheck: init.numberCheck }),
         },
         untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
       });

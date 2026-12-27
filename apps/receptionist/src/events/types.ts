@@ -11,6 +11,7 @@
 
 import { z } from 'zod';
 import { CHARACTER_STATES } from '../character/format.js';
+import { NUMBER_CHECKS } from '../contracts/channel.js';
 import {
   type JoinFailure,
   JoinFailureSchema,
@@ -222,6 +223,8 @@ export const EVENT_SCHEMAS = {
       controls: z.array(z.enum(SESSION_CONTROLS)),
       /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`, PANT-3005); absent otherwise. */
       vouchedBy: z.enum(['terminal']).optional(),
+      /** How the phone network checked the calling number (PANT-3622); absent off the phone. */
+      numberCheck: z.enum(NUMBER_CHECKS).optional(),
     }),
     untrusted: untrusted({ caller: untrustedSchema('party') }),
   },

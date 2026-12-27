@@ -2,6 +2,7 @@
 // Declared here, beside the store that writes them, so the call path never imports the operations
 // layer (B5.27); `operations/types.ts` re-exports them for the operation handlers.
 import type { ContactRef } from '@cardea/conversation';
+import type { NumberCheck } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
@@ -58,6 +59,8 @@ export interface StoredCall {
   leaveReason: LeaveReason | null;
   /** How sure the receptionist was of who called, as the channel (or the operator at the terminal) said. */
   callerAssurance: ContactRef['assurance'];
+  /** What the phone network said about the calling number (PANT-3622); null off the phone or for an older call. */
+  numberCheck?: NumberCheck | null;
   /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
   callerName?: string | null;
   /** The summary of the message it led to, for a call kept without one of its own: untrusted text. */

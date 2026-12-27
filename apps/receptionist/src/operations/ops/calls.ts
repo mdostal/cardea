@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { ACTION_KINDS, ACTION_OWNERS, type CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
+import { NUMBER_CHECKS } from '../../contracts/channel.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -48,6 +49,11 @@ const callFields = {
    * `cardea talk --vouched`, PANT-3005); null when the caller's identity was only a claim.
    */
   vouched_by: z.enum(VOUCHERS).nullable(),
+  /**
+   * What the phone network said about the calling number (PANT-3622): `verified`, `not_verified` (it could be
+   * spoofed) or `unchecked`; null off the phone or for a call written before this was kept.
+   */
+  number_check: z.enum(NUMBER_CHECKS).nullable(),
 };
 
 function base(call: StoredCall) {
@@ -66,6 +72,7 @@ function base(call: StoredCall) {
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,
     vouched_by: vouchedByOf(call),
+    number_check: call.numberCheck ?? null,
   };
 }
 

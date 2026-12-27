@@ -17,6 +17,7 @@ import type {
   ConversationHost,
   LiveChannelAdapter,
   LiveConversation,
+  NumberCheck,
   OutcomeSink,
   RuntimeEvent,
 } from '../contracts/index.js';
@@ -95,6 +96,8 @@ export function composeEvents<C extends LiveChannelAdapter, S extends OutcomeSin
  */
 function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(host: EventingHost): EventingHost } {
   const pending = new Map<string, { entry: OutcomeEntry; endedAt: string }>();
+  // What the phone network said about each live call's number (PANT-3622), as its channel began it.
+  const checks = new Map<string, NumberCheck>();
   const events = createSqliteEventStore(deps.store);
   const writeEvents: InCallTransaction = async (tx, callId) => {
     const kept = deps.journal.drain(callId);
@@ -108,12 +111,14 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
     if (found === undefined) return;
     pending.delete(sessionId);
     const { entry, endedAt } = found;
+    const numberCheck = checks.get(sessionId);
     await recordCall(
       deps.store,
       {
         callId: entry.sessionId,
         contactId: entry.contactId,
         callerAssurance: entry.callerAssurance,
+        ...(numberCheck === undefined ? {} : { numberCheck }),
         outcome: entry.outcome,
         endedAt,
         facts: deps.facts(entry.sessionId),
@@ -146,6 +151,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
         return outcome;
       } finally {
         pending.delete(inner.sessionId);
+        checks.delete(inner.sessionId);
       }
     },
   });
@@ -158,7 +164,9 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
     },
     wrap: (host) => ({
       async begin(init) {
-        return wrapConversation(await host.begin(init));
+        const conversation = await host.begin(init);
+        if (init.numberCheck !== undefined) checks.set(conversation.sessionId, init.numberCheck);
+        return wrapConversation(conversation);
       },
     }),
   };
