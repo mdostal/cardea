@@ -24,7 +24,7 @@ function inbox(): { messages: MessageRecord[]; untrusted: Untrusted } {
   return { messages, untrusted: messagesUntrusted(texts) };
 }
 
-function setup() {
+function setup(path = '/messages') {
   const { messages, untrusted } = inbox();
   const { client, calls } = createFakeClient({
     ...defaultHandlers(),
@@ -32,7 +32,7 @@ function setup() {
       unread ? done({ messages: messages.filter((m) => !m.read) }, {}) : done({ messages }, untrusted),
     'messages.mark_read': ({ id }) => ({ id, read_at: '2026-12-12T12:05:00.000Z', changed: true }),
   });
-  const result = renderApp({ path: '/messages', services: fakeServices({ client }) });
+  const result = renderApp({ path, services: fakeServices({ client }) });
   return { calls, ...result };
 }
 
@@ -46,6 +46,10 @@ function navBadge(): string | null {
 }
 
 describe('messages inbox', () => {
+  it('selects the message in the address', async () => {
+    setup('/messages/m-2');
+    await waitFor(() => expect(cards()[1]?.getAttribute('aria-current')).toBe('true'));
+  });
   it('UI.64 unread list and badge shrink after read', async () => {
     const { calls } = setup();
     await waitFor(() => expect(cards()).toHaveLength(4));
