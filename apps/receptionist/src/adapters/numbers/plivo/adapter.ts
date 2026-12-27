@@ -73,10 +73,29 @@ function offerOf(r: z.infer<typeof row>): NumberOffer {
   };
 }
 
+/** What Plivo says is wrong, as short plain text without keys: the only thing that tells one refusal from another. */
+async function reasonOf(response: Response, hide: readonly string[]): Promise<string | undefined> {
+  const body: unknown = await response.json().catch(() => undefined);
+  const said = (body as { error?: unknown } | null | undefined)?.error;
+  const text = typeof said === 'string' ? said : said && typeof said === 'object' ? JSON.stringify(said) : undefined;
+  if (text === undefined) return undefined;
+  const plain = hide.reduce((all, one) => all.replaceAll(one, '…'), text.replace(/[\p{Cc}<>]/gu, ' '));
+  return plain.trim().slice(0, 200) || undefined;
+}
+
 export type PlivoNumbers = NumbersAdapter & {
   dial(from: string, to: string, answer: string): Promise<string>;
 };
-export function plivoNumbers(id: string, token: string): PlivoNumbers {
+
+/** Plivo looks the address up before it takes it, and a new quick tunnel takes some seconds to be found. */
+const NEW_ADDRESS_PAUSES_MS = [4000, 6000, 10_000];
+const isUnknownAddress = (error: unknown) => error instanceof NumbersError && /\bvalid url\b/i.test(error.message);
+
+export function plivoNumbers(
+  id: string,
+  token: string,
+  sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+): PlivoNumbers {
   if (!/^[a-zA-Z0-9_-]+$/.test(id) || !token) throw new NumbersError('auth', 'Check the Plivo Auth ID and token.');
   const authorization = `Basic ${Buffer.from(`${id}:${token}`).toString('base64')}`;
   async function request<T>(path: string, schema: z.ZodType<T>, body?: Record<string, string>): Promise<T> {
@@ -97,13 +116,29 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
               : response.status === 429
                 ? 'quota'
                 : 'unavailable';
-        throw new NumbersError(kind, `Plivo returned HTTP ${response.status}. Check the account and number.`);
+        const why = await reasonOf(response, [id, token]);
+        throw new NumbersError(
+          kind,
+          `Plivo returned HTTP ${response.status}${why === undefined ? '. Check the account and number.' : `: ${why}`}`,
+        );
       }
       return schema.parse(response.status === 204 ? {} : await response.json());
     } catch (error) {
       if (error instanceof NumbersError) throw error;
       throw failed();
     }
+  }
+  /** Sends an application's address, and again after a pause while Plivo cannot find that address yet. */
+  async function withNewAddress<T>(send: () => Promise<T>): Promise<T> {
+    for (const pause of NEW_ADDRESS_PAUSES_MS) {
+      try {
+        return await send();
+      } catch (error) {
+        if (!isUnknownAddress(error)) throw error;
+        await sleep(pause);
+      }
+    }
+    return send();
   }
   return {
     channelId: 'channel.phone-plivo',
@@ -241,14 +276,13 @@ export function plivoNumbers(id: string, token: string): PlivoNumbers {
         const active = await request(appPath, z.record(z.string(), z.unknown()));
         if (active.app_name === name) {
           if (!Object.entries(settings).every(([k, v]) => active[k] === v))
-            await request(appPath, z.unknown(), settings);
+            await withNewAddress(() => request(appPath, z.unknown(), settings));
           return;
         }
       }
-      const created = await request('Application/', z.object({ app_id: z.string().regex(/^\d+$/) }), {
-        app_name: name,
-        ...settings,
-      });
+      const created = await withNewAddress(() =>
+        request('Application/', z.object({ app_id: z.string().regex(/^\d+$/) }), { app_name: name, ...settings }),
+      );
       await request(path, z.unknown(), { app_id: created.app_id });
     },
     // Update an Account Phone Number takes `cnam_lookup` (`enabled` or `disabled`, US numbers only); the voice
