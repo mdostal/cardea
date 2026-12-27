@@ -98,6 +98,8 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
   const pending = new Map<string, { entry: OutcomeEntry; endedAt: string }>();
   // What the phone network said about each live call's number (PANT-3622), as its channel began it.
   const checks = new Map<string, NumberCheck>();
+  // The name each live call's number is listed under (PANT-3641): outside text, kept for the operator only.
+  const listed = new Map<string, string>();
   const events = createSqliteEventStore(deps.store);
   const writeEvents: InCallTransaction = async (tx, callId) => {
     const kept = deps.journal.drain(callId);
@@ -112,6 +114,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
     pending.delete(sessionId);
     const { entry, endedAt } = found;
     const numberCheck = checks.get(sessionId);
+    const listedName = listed.get(sessionId);
     await recordCall(
       deps.store,
       {
@@ -119,6 +122,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
         contactId: entry.contactId,
         callerAssurance: entry.callerAssurance,
         ...(numberCheck === undefined ? {} : { numberCheck }),
+        ...(listedName === undefined ? {} : { listedName }),
         outcome: entry.outcome,
         endedAt,
         facts: deps.facts(entry.sessionId),
@@ -152,6 +156,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
       } finally {
         pending.delete(inner.sessionId);
         checks.delete(inner.sessionId);
+        listed.delete(inner.sessionId);
       }
     },
   });
@@ -166,6 +171,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
       async begin(init) {
         const conversation = await host.begin(init);
         if (init.numberCheck !== undefined) checks.set(conversation.sessionId, init.numberCheck);
+        if (init.listedName !== undefined) listed.set(conversation.sessionId, init.listedName);
         return wrapConversation(conversation);
       },
     }),

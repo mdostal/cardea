@@ -11,7 +11,12 @@ export const LISTED_NAME_MAX = 40;
 /** The listed name in `raw`, on one line and capped; undefined when there is none worth showing. */
 export function listedNameOf(raw: string | null | undefined): string | undefined {
   if (raw === undefined || raw === null) return undefined;
-  const text = [...raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/g, ' ').trim()]
+  const text = [
+    ...raw
+      .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  ]
     .slice(0, LISTED_NAME_MAX)
     .join('')
     .trim();

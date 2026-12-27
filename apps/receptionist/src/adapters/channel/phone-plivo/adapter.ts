@@ -12,6 +12,7 @@ import {
   type NumberCheck,
   type RoutedAdapterInstance,
 } from '../../../contracts/index.js';
+import { listedNameOf } from '../../../contracts/listed-name.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
@@ -19,7 +20,6 @@ import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import { type GeminiLiveRuntime, takesMedia } from '../../voice-runtime/gemini-live/runtime.js';
 import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
-import { listedNameOf } from '../listed-name.js';
 import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';

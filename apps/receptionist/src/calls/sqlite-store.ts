@@ -16,6 +16,7 @@ import {
   type NumberCheck,
   type OutcomeSink,
 } from '../contracts/index.js';
+import { listedNameOf } from '../contracts/listed-name.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import type { CompanionEvent } from '../events/types.js';
@@ -94,6 +95,8 @@ export interface CallWrite {
   callerAssurance?: 'claimed' | 'carrier_attested' | 'verified';
   /** What the phone network said about the calling number (PANT-3622); absent off the phone. */
   numberCheck?: NumberCheck;
+  /** The name the calling number is listed under (PANT-3641): outside text; absent when none was sent. */
+  listedName?: string;
   outcome: CallOutcome;
   endedAt: string;
   facts: CallFacts;
@@ -190,6 +193,11 @@ export async function recordCall(
     // Column of migration 0071; left null for a call whose channel did not say.
     if (call.numberCheck !== undefined && NUMBER_CHECKS.includes(call.numberCheck)) {
       await tx.run('update calls set number_check = ? where id = ?', [call.numberCheck, call.callId]);
+    }
+    // Column of migration 0072; capped again here so no caller can store more than a listing holds.
+    const listedName = listedNameOf(call.listedName);
+    if (listedName !== undefined) {
+      await tx.run('update calls set listed_name = ? where id = ?', [listedName, call.callId]);
     }
     // How the call was recorded (columns of migration 0006); left null for a call that does not say.
     const audioId =
@@ -373,6 +381,7 @@ interface CallRow {
   leave_reason: LeaveReason | null;
   caller_assurance: 'claimed' | 'carrier_attested' | 'verified';
   number_check: NumberCheck | null;
+  listed_name: string | null;
   message_id: string | null;
   message_summary: string | null;
   caller_name: string | null;
@@ -403,7 +412,7 @@ const MESSAGE_COLUMNS =
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
   c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms,
-  c.meeting_id, c.leave_reason, c.caller_assurance, c.number_check,
+  c.meeting_id, c.leave_reason, c.caller_assurance, c.number_check, c.listed_name,
   (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
   (select m.summary from messages m where m.call_id = c.id limit 1) as message_summary,
   coalesce(
@@ -451,6 +460,7 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   leaveReason: row.leave_reason,
   callerAssurance: row.caller_assurance,
   numberCheck: row.number_check ?? null,
+  listedName: row.listed_name ?? null,
   callerName: row.caller_name,
   messageSummary: row.message_summary,
 });

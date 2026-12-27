@@ -61,6 +61,8 @@ export interface StoredCall {
   callerAssurance: ContactRef['assurance'];
   /** What the phone network said about the calling number (PANT-3622); null off the phone or for an older call. */
   numberCheck?: NumberCheck | null;
+  /** The name the calling number is listed under (PANT-3641): untrusted carrier text, never proof of who called. */
+  listedName?: string | null;
   /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
   callerName?: string | null;
   /** The summary of the message it led to, for a call kept without one of its own: untrusted text. */

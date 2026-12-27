@@ -45,13 +45,13 @@ import {
   type RouteHandlers,
   type RuntimeEvent,
 } from '../../../contracts/index.js';
+import { listedNameOf } from '../../../contracts/listed-name.js';
 import type { PhoneCompanion } from '../../../phone/companion-phone.js';
 import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
-import { listedNameOf } from '../listed-name.js';
 import { twilioNumberCheck } from '../number-check.js';
 import { createMeetingLegs, type MeetingDialConfig, type MeetingLegs } from './meeting.js';
 import { type CallOwner, type CallOwners, createCallOwners } from './owners.js';

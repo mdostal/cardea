@@ -13,5 +13,8 @@ export const limitField = z.number().int().min(1).max(500).default(50);
 /** Outside text the caller said, returned only as marked untrusted data. */
 export const callerText = () => untrusted(z.string(), { source: 'party' }).nullable();
 
+/** The name a number is listed under at the phone company (CNAM, PANT-3641): untrusted, provenance `carrier`. */
+export const listedText = () => untrusted(z.string(), { source: 'carrier' }).nullable();
+
 /** Model-written text from caller words: untrusted data with provenance `summary`. */
 export const summaryText = () => untrusted(z.string(), { source: 'summary' });
