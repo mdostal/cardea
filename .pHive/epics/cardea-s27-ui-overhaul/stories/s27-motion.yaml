@@ -2,7 +2,9 @@ id: s27-motion
 epic: cardea-s27-ui-overhaul
 ticket: PANT-3618
 title: 'The remaining motion: lists close up, setup slides, sheets go back, loading in the shape of rows'
-status: pending
+status: done
+proof:
+- apps/operator-ui/test/app/motion.test.tsx
 complexity: low
 methodology: bdd
 depends_on: []
