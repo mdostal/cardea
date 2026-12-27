@@ -502,7 +502,21 @@ to its line painting over 200 events; the target is 100 ms.
 
 On a wide screen "?" lists the single-key shortcuts (`src/app/Shortcuts.tsx`): `g` and a letter goes to a
 screen, `j` and `k` step through the list on it, `/` goes to its search box. They do nothing while someone
-types or a dialog is open, never approve anything, and can be switched off in that list. The menu's Colours
+types or a dialog is open, and can be switched off in that list.
+
+Rows (PANT-3644, `src/app/rows.tsx`): Conversations, Messages, People and Home's "Waiting for you" mark each
+row with `data-row`. `j` and `k` move a visible focus ring from row to row (a row that is one link focuses the
+link), and Enter opens the row: its own link, or the record named in `data-row-href` (an approval or a held
+booking opens `/approvals/<id>`, a message its conversation). While a row has the focus, its buttons show their
+key beside the label and answer it: `y` Approve, `n` Turn it down (or Remove it), `x` tick a message, `r` Mark
+read. The key works only in the row in focus, a key held down presses once, and a disabled button stays
+disabled, so every approval-required change still takes its own press; no key approves several at
+once. In Messages several unread ones can be ticked and marked read with "Mark N ticked read"; when that is
+done one status line says how many were marked, once. The filters of Conversations (search, when, outcome,
+order) stay in the address, so a reload or a shared link shows the same list. `e2e/keyboard-walk.e2e.ts`
+walks Home's waiting list in a real browser.
+
+The menu's Colours
 choice (`src/app/theme.ts`) is light, dark or as the device says; it switches the design tokens' own dark
 rules, so no colour is written twice.
 
