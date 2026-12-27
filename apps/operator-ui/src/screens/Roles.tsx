@@ -1,6 +1,8 @@
 // The Roles screen (PANT-3388): which assistants answer for the selected role. Tick the assistants, choose
-// the default, answer with one or share calls in a weighted mix (1 to 100 each), and keep the same assistant
-// for a returning caller.
+// the default, answer with one, share calls in a weighted mix (1 to 100 each) and keep the same assistant for a
+// returning caller, or let them take turns, a week each (PANT-3614: the turns live here, not on Customize). This
+// is the one home of who does a role; who answers one number is on that number's card. `/roles?role=<slug>`
+// opens one role, so another page can lead here.
 //
 // A browser never stores a pairing: `roles.assign` from here is always a pending approval that the
 // signed-in person decides on this page (D110). A change that would put one assistant on both
@@ -8,7 +10,7 @@
 // the approval itself, which sees every role, has the final word on the warning.
 // Assistant names and manner are operator text and are rendered as plain text, never as HTML.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'wouter';
+import { Link, useParams, useSearch } from 'wouter';
 import type { PendingApproval } from '../api/client';
 import {
   type AssistantRow,
@@ -39,7 +41,8 @@ interface Loaded {
 interface Draft {
   ticked: string[];
   defaultAssistant: string;
-  pick: 'one' | 'mix';
+  /** `week`: each ticked assistant has its week in turn, changing every Monday. */
+  pick: 'one' | 'mix' | 'week';
   /** As typed, so a half-typed number is not lost; checked before sending. */
   weights: Record<string, string>;
   keepPerContact: boolean;
@@ -50,7 +53,7 @@ function draftOf(pairing: RolePairing): Draft {
   return {
     ticked,
     defaultAssistant: pairing.default_assistant,
-    pick: pairing.pick,
+    pick: pairing.pick === 'mix' && pairing.mix?.turn === 'week' ? 'week' : pairing.pick,
     weights: Object.fromEntries(ticked.map((a) => [a, String(pairing.mix?.weights[a] ?? 1)])),
     keepPerContact: pairing.mix?.keep_per_contact ?? true,
   };
@@ -87,10 +90,22 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
     audience: role.audience,
     default_assistant: draft.defaultAssistant,
     allowed,
-    pick: draft.pick,
+    pick: draft.pick === 'one' ? 'one' : 'mix',
     keep_per_contact: draft.keepPerContact,
   };
   if (draft.pick === 'one') return { input };
+  if (draft.pick === 'week') {
+    if (draft.ticked.length < 2) return { problem: 'Taking turns needs at least two ticked assistants.' };
+    return {
+      input: {
+        ...input,
+        pick: 'mix',
+        weights: Object.fromEntries(draft.ticked.map((a) => [a, 1])),
+        keep_per_contact: false,
+        turn: 'week',
+      },
+    };
+  }
   if (draft.ticked.length < 2) return { problem: 'Sharing calls needs at least two ticked assistants.' };
   const weights: Record<string, number> = {};
   for (const assistant of draft.ticked) {
@@ -112,7 +127,9 @@ export function Roles() {
 
 function WhoAnswers() {
   const { client } = useServices();
-  const { slug } = useSelection();
+  const selection = useSelection();
+  const asked = new URLSearchParams(useSearch()).get('role');
+  const slug = asked || selection.slug;
   const nameOf = useNameOf();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -205,6 +222,10 @@ function WhoAnswers() {
   };
 
   const assistants = loaded?.assistants ?? [];
+  const assistantName = (one: string) => {
+    const idx = assistants.findIndex((a) => a.slug === one);
+    return (idx < 0 ? undefined : untrustedAt(loaded?.untrusted ?? {}, `assistants[${idx}].name`)?.text) || one;
+  };
 
   return (
     <section className="stack">
@@ -236,6 +257,13 @@ function WhoAnswers() {
           }}
         >
           <p className="small">Answers for {role.audience === 'inside' ? 'the team only' : 'people outside'}.</p>
+          {role.pick === 'mix' && role.mix?.turn === 'week' ? (
+            <p data-turns>
+              {`Taking turns, a week each: ${Object.keys(role.mix.weights)
+                .map((one) => assistantName(one))
+                .join(', ')}. The turn changes every Monday.`}
+            </p>
+          ) : null}
 
           <fieldset className="stack">
             <legend>Assistants</legend>
@@ -298,6 +326,15 @@ function WhoAnswers() {
             <label className="row">
               <input type="radio" name="pick" checked={draft.pick === 'mix'} onChange={() => update({ pick: 'mix' })} />
               <span>Several: share the calls among the ticked assistants</span>
+            </label>
+            <label className="row">
+              <input
+                type="radio"
+                name="pick"
+                checked={draft.pick === 'week'}
+                onChange={() => update({ pick: 'week' })}
+              />
+              <span>Take turns: each ticked assistant answers for a week, changing every Monday</span>
             </label>
             {draft.pick === 'mix' ? (
               <label className="row">

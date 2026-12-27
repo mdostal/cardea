@@ -119,6 +119,15 @@ Home links to the first completed phone call once per receptionist in this brows
 `calls.list` for `include_first_phone` so the link works even when the call is older than the
 recent list. Test talks and meetings do not count. Clearing browser storage resets the notice.
 
+### Who answers: one home each (PANT-3614)
+
+Who does a role is set on the Assistants page (`/roles`), and only there: one assistant, several sharing the calls,
+or several taking turns, a week each, changing every Monday. While turns run, the page lists them. Who answers one
+number is set on that number's card under Phone numbers. Customize says in one line who answers for the role and
+links to the Assistants page; it sets nothing about who answers. A number answered by somebody other than its role
+says so in words, for example "Bo answers this number, while for Front desk the role says Ada answers", with
+a link to the Assistants page at that role (`/roles?role=<slug>`).
+
 ### One word for each thing (PANT-3613)
 
 Every screen uses three words the same way. A **receptionist** is the desk: its numbers, rules and knowledge. An

@@ -9,13 +9,13 @@ The talk on the page, by voice or by typing, uses what is on the page, saved or 
 | Voice | Pick a speech provider, then a voice. **Play** speaks a line in it before you choose. Filter by the provider's own words (warm, soft, bright). A provider with no key says what it needs and takes the key there. Under **More**: any voice id the provider does not list, the speech model, how it speaks, and the line you hear. |
 | Persona | Start from one of ten and change any word, or write your own. The format is in [persona-format.md](persona-format.md). |
 | Character | None, one of this install's, the one that comes with Cardea, one from Flayr or one from a folder on Cardea's computer. |
-| Who answers | **Make a copy with another voice** makes a second assistant with the same persona. **Swap now** puts another one on the job. **Take turns, a week each** shares it, changing every Monday. |
+| Who answers | One line says who answers for the role and leads to the Assistants page, where it is changed; nothing about who answers is set here (PANT-3614). **Make a copy with another voice** makes a second assistant with the same persona; put it on the role on the Assistants page. |
 
 The page keeps no list of providers or voices. Both come from the speech adapters of the build (`voices.providers`, `character.voices`), so a new adapter shows up by itself.
 
 A new sample costs what the provider charges for one line, and the page says about how much. The same line in the same voice is kept, so hearing it again is free. The figures and their source are in `apps/receptionist/src/adapters/prices.ts`.
 
-**Save** asks once for the voice, the persona and the character. First words, how it thinks and who answers each have a button of their own; the save box names every part that holds something not saved. A signed-in person says yes on the page (D110); an AI client only creates the pending approval (D41). Changing something after asking withdraws the question from the page, so what you approve is what you see.
+**Save** asks once for the voice, the persona and the character. First words and how it thinks each have a button of their own; the save box names every part that holds something not saved. A signed-in person says yes on the page (D110); an AI client only creates the pending approval (D41). Changing something after asking withdraws the question from the page, so what you approve is what you see.
 
 ## Which voice speaks in a browser talk
 

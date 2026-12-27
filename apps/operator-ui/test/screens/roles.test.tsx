@@ -162,6 +162,66 @@ describe('Roles screen (PANT-3388)', () => {
     expect(calls.some((c) => c.name === 'roles.assign')).toBe(false);
   });
 
+  // PANT-3614: the weekly turns live on this page, not on Customize.
+  it('starts weekly turns here: equal turns, picked anew, a week each', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderRoles();
+    const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
+    await user.click(within(form).getByRole('checkbox', { name: 'Ada' }));
+    await user.click(within(form).getByRole('radio', { name: /^Take turns/ }));
+    // Turns are equal: no share to type.
+    expect(within(form).queryByRole('spinbutton')).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'Send for approval' }));
+    await screen.findByText(/Nothing has changed yet/);
+    expect(calls.find((c) => c.name === 'roles.assign')?.input).toEqual({
+      role: SLUG,
+      audience: 'outside',
+      default_assistant: SLUG,
+      allowed: ['ada'],
+      pick: 'mix',
+      weights: { [SLUG]: 1, ada: 1 },
+      keep_per_contact: false,
+      turn: 'week',
+    });
+  });
+
+  it('asks for two assistants before turns can start', async () => {
+    const user = userEvent.setup();
+    renderRoles();
+    const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
+    await user.click(within(form).getByRole('radio', { name: /^Take turns/ }));
+    expect(within(form).getByText('Taking turns needs at least two ticked assistants.')).toBeTruthy();
+    expect((within(form).getByRole('button', { name: 'Send for approval' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows the turns in use, and changes them back to one assistant here', async () => {
+    const user = userEvent.setup();
+    const weekly: RolePairing = {
+      ...(ROLES[0] as RolePairing),
+      allowed: ['ada'],
+      pick: 'mix',
+      mix: { weights: { [SLUG]: 1, ada: 1 }, keep_per_contact: false, turn: 'week' },
+    };
+    const { calls } = renderRoles(roleHandlers({ 'roles.show': () => ({ roles: [weekly, ROLES[1] as RolePairing] }) }));
+    const form = await screen.findByRole('form', { name: `Assistants for ${SLUG}` });
+    // Operator text stays text.
+    expect(form.querySelector('[data-turns]')?.textContent).toBe(
+      'Taking turns, a week each: <b>Front</b>, Ada. The turn changes every Monday.',
+    );
+    expect((within(form).getByRole('radio', { name: /^Take turns/ }) as HTMLInputElement).checked).toBe(true);
+    await user.click(within(form).getByRole('radio', { name: /^One/ }));
+    await user.click(within(form).getByRole('button', { name: 'Send for approval' }));
+    await screen.findByText(/Nothing has changed yet/);
+    expect(calls.find((c) => c.name === 'roles.assign')?.input).toMatchObject({ pick: 'one', allowed: ['ada'] });
+  });
+
+  it('opens the role the address names, so other pages can lead here', async () => {
+    const fake = createFakeClient(roleHandlers());
+    renderScreen(<Roles />, { services: fakeServices({ client: fake.client }), path: '/roles?role=team-desk' });
+    const form = await screen.findByRole('form', { name: 'Assistants for team-desk' });
+    expect(within(form).getByText('Answers for the team only.')).toBeTruthy();
+  });
+
   it('says so when the selected receptionist has no role this session may change', async () => {
     renderRoles({ ...roleHandlers(), 'roles.show': () => ({ roles: [] }) });
     expect(await screen.findByText('No role to show')).toBeTruthy();

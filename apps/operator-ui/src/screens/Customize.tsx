@@ -8,6 +8,7 @@ import { Link, useLocation, useSearch } from 'wouter';
 import { OperationError } from '../api/client';
 import type { RolePairing, VoiceProvider } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { useNameOf } from '../app/receptionists';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -156,6 +157,7 @@ function Page({
   const { folds, unsaved } = useFolds();
   const { wide, setOpened } = folds;
   const thinking = useThinking(slug);
+  const nameOfRole = useNameOf();
 
   const change = useCallback((next: Partial<Draft>) => {
     setSaved(false);
@@ -462,11 +464,10 @@ function Page({
             <WhoPart
               key={role.role}
               assistants={loaded.assistants}
-              roles={loaded.roles}
               role={role}
+              roleName={nameOfRole(role.role)}
               canCopy={approval === null}
               onCopy={copy}
-              onChanged={() => void reload()}
             />
           )}
         </div>

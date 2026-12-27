@@ -18,7 +18,9 @@ export function renderScreen(ui: ReactElement, options: { services?: FakeService
     <ServicesProvider services={services}>
       <SelectionProvider selection={selection}>
         <UnreadProvider>
-          <Router hook={location.hook}>{ui}</Router>
+          <Router hook={location.hook} searchHook={location.searchHook}>
+            {ui}
+          </Router>
         </UnreadProvider>
       </SelectionProvider>
     </ServicesProvider>,
