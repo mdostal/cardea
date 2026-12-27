@@ -14,6 +14,36 @@ export const BOOKING_ROUTE = '/api/v1/ui/booking';
 export const PHONE_ROUTE = '/api/v1/ui/phone';
 export const OPERATOR_PHONE_ROUTE = '/api/v1/ui/operator-phone';
 export const DEVICE_ROUTE = '/api/v1/ui/device';
+export const GOOGLE_ROUTE = '/api/v1/ui/google';
+
+/** The install's one Google client and sign-in (PANT-3661), as far as this session reaches. */
+export interface GoogleState {
+  client: boolean;
+  client_id: string | null;
+  granted: boolean;
+  /** This session reaches every receptionist, so it may give the client or remove the connection. */
+  may_change: boolean;
+  /** The exact return address Google must allow; null when the page was not opened from an address Cardea knows. */
+  redirect_uri: string | null;
+  /** The return address is 127.0.0.1, which a Desktop app client allows without listing it. */
+  ready: boolean;
+  /** What to list at Google when it is not 127.0.0.1. */
+  register: string | null;
+  /** The numbered steps to make the client, shown until it is given. `copy` is the exact text to copy. */
+  steps: { text: string; url?: string; copy?: string | null }[];
+  /** Started and not come back: most likely Google refused the return address. */
+  problem: string | null;
+  /** The quick way instead: Cal.com. */
+  quick: string;
+  receptionists: { slug: string; reading: boolean; booking: boolean }[];
+  /** The account name came from Google. */
+  untrusted: { account: string | null };
+}
+
+/** Connecting: Google's own page to go to, or, already granted, the receptionists it was set up for. */
+export type GoogleConnected =
+  | { consent_url: string }
+  | { connected: string[]; failed: { receptionist: string; problem: string }[]; untrusted: { account: string | null } };
 
 /** What "Add a device" answers (PANT-3603). `elsewhere`: this browser is not on the computer Cardea runs on. */
 export type NewDevice =
@@ -333,6 +363,13 @@ export interface PersonClient {
    * A key Flayr says can do more than read is kept only with `wide`.
    */
   giveFlayrKey(key: string, wide?: boolean): Promise<FlayrKeyGiven>;
+  google(): Promise<GoogleState>;
+  /** Gives the install's Google client once, for every receptionist. */
+  giveGoogleClient(clientId: string, clientSecret: string): Promise<GoogleState>;
+  /** `registered` says the person listed a return address other than 127.0.0.1 at Google. */
+  connectGoogle(receptionists: readonly string[], registered?: boolean): Promise<GoogleConnected>;
+  /** Gives the grant up at Google and takes Google away from every receptionist. */
+  removeGoogle(): Promise<{ removed: string[] }>;
   phoneLine(receptionist: string): Promise<PhoneLine>;
   /** The operator's own phone: as it stands, or after one change or call. */
   operatorPhone(ask?: OperatorPhoneAsk): Promise<OperatorPhone>;
@@ -446,6 +483,15 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     connectBooking: async (receptionist, tried, choice) =>
       (await post<{ connected: string[] }>(BOOKING_ROUTE, { receptionist, tried, ...choice, connect: true })).connected,
     operatorPhone: (ask) => post<OperatorPhone>(OPERATOR_PHONE_ROUTE, ask ?? {}),
+    google: () => post<GoogleState>(GOOGLE_ROUTE, {}),
+    giveGoogleClient: (clientId, clientSecret) =>
+      post<GoogleState>(GOOGLE_ROUTE, { client_id: clientId, client_secret: clientSecret }),
+    connectGoogle: (receptionists, registered) =>
+      post<GoogleConnected>(GOOGLE_ROUTE, {
+        connect: [...receptionists],
+        ...(registered === true ? { registered: true } : {}),
+      }),
+    removeGoogle: () => post<{ removed: string[] }>(GOOGLE_ROUTE, { remove: true }),
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),
