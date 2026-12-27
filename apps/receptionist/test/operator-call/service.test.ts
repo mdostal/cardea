@@ -1,6 +1,6 @@
 // PANT-3665: when Cardea may ring the operator, what it keeps, and what the talk does with the update. The limits
 // are held in code; the phone company, the role and the model are stand-ins.
-import type { Turn, TurnDecision } from '@cardea/conversation';
+import { claimsHuman, type Turn, type TurnDecision } from '@cardea/conversation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLocalSecretBackend } from '../../src/adapters/secrets-local.js';
 import { withRegistry } from '../../src/assistants/store.js';
@@ -8,7 +8,13 @@ import type { HomePath } from '../../src/home/resolve.js';
 import type { OperatorCallEvent } from '../../src/operator-call/leg.js';
 import { confirmNumber, offerNumber } from '../../src/operator-call/number.js';
 import { approvesSomething, createOperatorTalk, KEYS_LINE, WITHHELD_OPENING } from '../../src/operator-call/run.js';
-import { AGENT_CALLS_A_DAY, CALLS_A_DAY, createOperatorCalls, REFUSED } from '../../src/operator-call/service.js';
+import {
+  AGENT_CALLS_A_DAY,
+  CALLS_A_DAY,
+  codeLine,
+  createOperatorCalls,
+  REFUSED,
+} from '../../src/operator-call/service.js';
 import {
   changeCall,
   changeOperatorPhone,
@@ -152,6 +158,23 @@ describe('when Cardea may ring the operator', () => {
 describe('the talk', () => {
   const talk = (withholds: (text: string) => boolean = () => false) =>
     createOperatorTalk({ update: UPDATE, setAt: '11:00', withholds, save: () => {} });
+
+  // PANT-3692, D136: the operator's own phone hears a name, the call they asked for and the code; nothing about what
+  // the assistant is. Asked sincerely, the talk still says it is not a person.
+  it('opens with the name and the call they asked for, without saying what it is', () => {
+    expect(codeLine('Ada')).toBe('Hello, this is Ada, with the call you asked for. Please key in your code.');
+    expect(codeLine(undefined)).toBe('Hello, this is the call you asked for. Please key in your code.');
+    for (const line of [codeLine('Ada'), codeLine(undefined)]) {
+      expect(line).not.toMatch(/\b(?:AI|automated|virtual|voice assistant)\b/i);
+    }
+    const rules = talk().run.rules as { text: string };
+    expect(rules.text).toContain('If they sincerely ask whether you are a person, say plainly that you are not one.');
+    expect(rules.text).toContain('Otherwise do not bring up what you are');
+    expect(rules.text).not.toMatch(/You are an automated assistant/);
+    // The guard of every talk still holds a reply that claims to be a person.
+    expect(claimsHuman('Yes, I am a real person.')).toBe(true);
+    expect(claimsHuman('No, I am not a person.')).toBe(false);
+  });
 
   it('says three lines of a list and how many more; nothing of an update the guard would hold back', () => {
     expect(talk().opening).toBe(

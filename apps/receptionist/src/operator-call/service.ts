@@ -61,9 +61,13 @@ export const REFUSED = Object.freeze({
   dial: 'The phone company did not take the call. It is not tried again by itself.',
 });
 
-/** The one line said before the code: no person, company or subject. */
+/**
+ * The one line said before the code: no person, company or subject. It goes only to the operator's own phone, on a
+ * call they asked for, so it does not bring up what the assistant is (D136, PANT-3692); asked sincerely, the talk
+ * still says it is not a person. Calls to anybody else (dispatch) keep their own disclosure.
+ */
 export const codeLine = (assistant: string | undefined): string =>
-  `Hello, this is ${assistant === undefined ? '' : `${assistant}, `}an automated assistant, with a call you asked for. Please key in your code.`;
+  `Hello, this is ${assistant === undefined ? 'the call you asked for' : `${assistant}, with the call you asked for`}. Please key in your code.`;
 export const CONFIRMED_LINE = 'Thank you. This phone is confirmed. Goodbye.';
 export const WRONG_LINE = 'That is not the code. Goodbye.';
 

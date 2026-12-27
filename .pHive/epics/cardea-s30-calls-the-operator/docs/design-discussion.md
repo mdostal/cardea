@@ -60,7 +60,7 @@ Ticket systems and issue trackers need nothing in Cardea: the agent that works t
 The job-search tool gets an optional adapter, `s30-job-search-questions`, behind a generic capability that is off by default. It reads the tool's open questions and the openings to decide on. Everything it writes back counts as an effect, also a no, because one saved answer there can put several applications back in the queue. It can never send an application itself.
 
 ### 3.3 Is it really the operator?
-Before the code, exactly one fixed line: "Hello, this is {assistant}, an automated assistant, with a call you asked for. Please key in your code." It names no company, person or subject. A family member, a voicemail and a phone's call screener all hear only that.
+Before the code, exactly one fixed line: "Hello, this is {assistant}, with the call you asked for. Please key in your code." (PANT-3692 dropped "an automated assistant" under D136: the call goes only to the operator's own phone; asked sincerely, it says it is not a person.) It names no company, person or subject. A family member, a voicemail and a phone's call screener all hear only that.
 
 The code is keyed, never spoken: a spoken one would be in the transcript and in the room. It is asked once a call. The line is said three times in 45 seconds, long enough for a call screener to put the call through. Three wrong tries end the call. Two calls in a row with wrong codes stop all calls until a signed-in person allows them again. No code at all means "not reached".
 
