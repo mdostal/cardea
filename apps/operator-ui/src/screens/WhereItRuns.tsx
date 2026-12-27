@@ -365,11 +365,11 @@ function Prices() {
       ) : null}
       <p>
         Renting spends money and takes the provider's keys, so it is done at the terminal. For OVH US, which orders,
-        logs in and installs for you:
+        logs in, installs and names the server's web address for you:
       </p>
       <Command>
         {
-          'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price>\ncardea approve <id>'
+          'cardea host quote --region US-EAST-VA\ncardea host rent <slug> --region US-EAST-VA --monthly-usd <price> --address <web name>\ncardea approve <id>'
         }
       </Command>
       <p>For Hetzner, Vultr, DigitalOcean or IONOS, rent it, then move the receptionist to it:</p>

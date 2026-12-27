@@ -2004,7 +2004,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: {},
     output: { removed: true, lines: [] },
   },
-  'host.rent': { input: { slug: 'studio', monthlyUsd: '10.00' }, output: { order: 1, installed: false, lines: [] } },
+  'host.rent': {
+    input: { slug: 'studio', monthlyUsd: '10.00', address: 'calls.example.org' },
+    output: { order: 1, installed: false, lines: [] },
+  },
   'host.release': {
     input: { service: 'vps-test.vps.ovh.us' },
     output: { termination: 'requested', next: 'Check email.' },
