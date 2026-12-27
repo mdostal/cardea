@@ -38,11 +38,11 @@ The database copy and the databases set aside hold callers' data. They are delet
 
 Pasting the `scripts/install` line again replaces the program under a Cardea that is already running. The running Cardea notices the new program within a few seconds and restarts on it once no call is live and no meeting is being joined or held. Until then it keeps the old version: the installer says what it waits for, the operator page shows "Cardea version X is installed … right now 1 call is live", and `cardea update pending` answers the same. A Cardea started from a git checkout you develop in is never restarted by itself.
 
-How it restarts depends on what runs it: systemd restarts `cardea.service`; the macOS launchd agent (see [where-it-runs.md](where-it-runs.md#macos-keeps-running-after-the-window-closes)) starts the new program; a `cardea start` in a terminal window on macOS hands over to that agent, so it keeps running once the window closes; anywhere else the same command starts again in its window. A Cardea started by an older version, which does not watch for a new program, is restarted by the installer itself when `cardea update quiet` says nothing is live, and left alone otherwise.
+How it restarts depends on what runs it: systemd restarts the home's own service (`cardea.service`, or the `cardea-<folder>-<hash>.service` of another home on the machine, see [where-it-runs.md](where-it-runs.md#two-homes-on-one-machine)); the macOS launchd agent (see [where-it-runs.md](where-it-runs.md#macos-keeps-running-after-the-window-closes)) starts the new program; a `cardea start` in a terminal window on macOS hands over to that agent, so it keeps running once the window closes; anywhere else the same command starts again in its window. A Cardea started by an older version, which does not watch for a new program, is restarted by the installer itself when `cardea update quiet` says nothing is live, and left alone otherwise.
 
 ## Automatic updates
 
-`update.mode` is `off` by default. `notify` installs an hourly user timer (`cardea-update.timer`) that only records the newest release, shown by `cardea update check`. `auto` installs each new verified release by itself, but never restarts:
+`update.mode` is `off` by default. `notify` installs an hourly user timer (`cardea-update.timer`; another home on the machine gets its own, `cardea-<folder>-<hash>-update.timer`, which updates and restarts that home only) that only records the newest release, shown by `cardea update check`. `auto` installs each new verified release by itself, but never restarts:
 
 - while a call is live, or a meeting is being joined or held;
 - within the meeting window (`update.meeting_window_minutes`, default 60) before a scheduled meeting.

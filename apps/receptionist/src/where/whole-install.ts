@@ -23,7 +23,7 @@ import { ARRIVED_KEYS, answerHere, heldNumbers, movedAway, parkInstall } from '.
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import type { HostShell } from './host.js';
-import { SERVICE_UNIT } from './service.js';
+import { resolveServiceNames } from './service.js';
 
 const STOP_MS = 30_000;
 
@@ -49,12 +49,14 @@ export interface Standing {
 export function createWholeInstall(deps: WholeInstallDeps) {
   const running = deps.running ?? ((home: HomePath) => runningService(home) !== undefined);
   const liveCalls = deps.liveCalls ?? askLive;
-  const unit = (verb: string) => deps.local.run(['systemctl', '--user', verb, SERVICE_UNIT]);
-  const isService = async () => (await unit('is-active')).stdout.trim() === 'active';
+  // Each home on the machine has its own service (PANT-3662); this stops and starts only this home's.
+  const unit = async (home: HomePath, verb: string) =>
+    deps.local.run(['systemctl', '--user', verb, (await resolveServiceNames(deps.local, home)).unit]);
+  const isService = async (home: HomePath) => (await unit(home, 'is-active')).stdout.trim() === 'active';
 
   /** Runs `work` with Cardea stopped, and starts the service again when it ran. */
   async function whileStopped<T>(home: HomePath, work: () => Promise<T>): Promise<T> {
-    const service = await isService();
+    const service = await isService(home);
     if (running(home)) {
       if (!service) {
         throw new InstallMoveError('Cardea runs here outside its service. Stop it first (Ctrl+C where it runs).');
@@ -63,17 +65,17 @@ export function createWholeInstall(deps: WholeInstallDeps) {
       if (live > 0) throw new InstallMoveError(`Not now: ${live} call${live === 1 ? ' is' : 's are'} live.`);
     }
     if (service) {
-      const stopped = await unit('stop');
+      const stopped = await unit(home, 'stop');
       for (let left = STOP_MS; running(home) && left > 0; left -= 100) await new Promise((r) => setTimeout(r, 100));
       if (stopped.code !== 0 || running(home)) {
-        await unit('start');
+        await unit(home, 'start');
         throw new InstallMoveError('Cardea did not stop, so nothing was changed.');
       }
     }
     try {
       return await work();
     } finally {
-      if (service) await unit('start');
+      if (service) await unit(home, 'start');
     }
   }
 
@@ -140,7 +142,7 @@ export function createWholeInstall(deps: WholeInstallDeps) {
     async answer(home: HomePath, by: ChangeBy) {
       const done = await answerHere(home, by.via);
       // A start connects every number; without a service that is done here.
-      const restarted = (await isService()) && (await unit('restart')).code === 0;
+      const restarted = (await isService(home)) && (await unit(home, 'restart')).code === 0;
       const numbers = restarted ? undefined : await deps.repoint?.(home);
       return { ...done, restarted, ...(numbers === undefined ? {} : { numbers }) };
     },

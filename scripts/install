@@ -287,7 +287,7 @@ start_agent() {
 
 # A Cardea from before PANT-3605 does not restart by itself: restart it here when nothing is live.
 restart_old_service() {
-  local home=$1 pid=$2 bin=$3 os=$4 service=$5 quiet main_pid waited=0
+  local home=$1 pid=$2 bin=$3 os=$4 service=$5 quiet main_pid unit waited=0
   quiet=$("$bin/cardea" update quiet --json 2>/dev/null | node -e '
     let text = "";
     process.stdin.on("data", (c) => (text += c)).on("end", () => {
@@ -302,9 +302,13 @@ restart_old_service() {
     return 0
   fi
   if [ "$os" = Linux ] && command -v systemctl >/dev/null 2>&1; then
-    main_pid=$(systemctl --user show --property=MainPID --value cardea.service 2>/dev/null || true)
+    # Each home on the machine has its own service (PANT-3662): the one this process runs in, from its
+    # control group, else the first home's cardea.service. Only that unit restarts, never another home's.
+    unit=$(sed -n 's|.*/\(cardea[a-z0-9-]*\.service\)$|\1|p' "/proc/$pid/cgroup" 2>/dev/null | grep -v -- '-update\.service$' | head -n 1 || true)
+    unit=${unit:-cardea.service}
+    main_pid=$(systemctl --user show --property=MainPID --value "$unit" 2>/dev/null || true)
     if [ "$main_pid" = "$pid" ]; then
-      systemctl --user restart cardea.service && say "Cardea restarted on $("$bin/cardea" --version)"
+      systemctl --user restart "$unit" && say "Cardea restarted on $("$bin/cardea" --version)"
       return 0
     fi
   fi
