@@ -257,3 +257,26 @@ it('Home offers a number only while there is none', async () => {
   renderWithServices(<PhoneCard />, list([entry()]));
   await waitFor(() => expect(screen.queryByRole('link', { name: GET_A_NUMBER })).toBeNull());
 });
+
+// PANT-3614: a number answered by somebody else than its role says it in words, with a line to where the role is set.
+it('says in words when a number is answered by somebody else than its role says, and leads to the Assistants page', async () => {
+  shown({
+    numbers: [
+      entry({ assistant: 'bo', allowed: ['bo'] }),
+      entry({ number: OTHER, receptionist: 'annex', assistant: 'annex', allowed: [] }),
+    ],
+    roles: [role('studio', { default_assistant: 'ada' }), role('annex')],
+  });
+  const cards = (await screen.findAllByRole('listitem')).filter((li) => li.className.includes('number-card'));
+  const [first, second] = cards;
+  if (!first || !second) throw new Error('two numbers expected');
+  const line = first.querySelector('[data-unlike-role]');
+  expect(line?.textContent).toBe(
+    'bo answers this number, while for Front desk the role says ada answers. Change who does the role under Assistants',
+  );
+  expect(
+    within(first).getByRole('link', { name: 'Change who does the role under Assistants' }).getAttribute('href'),
+  ).toBe('/roles?role=studio');
+  // A number answered as its role says needs no words.
+  expect(second.querySelector('[data-unlike-role]')).toBeNull();
+});

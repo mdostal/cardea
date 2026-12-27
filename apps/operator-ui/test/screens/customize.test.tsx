@@ -6,7 +6,6 @@ import { beforeEach, expect, it } from 'vitest';
 import type { OperationOutput, RolePairing } from '../../src/api/operations';
 import { CustomizeIt } from '../../src/customize/CustomizeIt';
 import { costLine, filterWords, fittingVoice, matches, slugOf } from '../../src/customize/draft';
-import { assignmentOf } from '../../src/customize/WhoPart';
 import { createFakeClient, type Handlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 import { renderScreen } from '../support/screens';
@@ -299,13 +298,38 @@ it('shows three personas with the chosen one among them, then all', async () => 
   expect(shown()).toHaveLength(10);
 });
 
-it('says who answers in one line while there is nobody to swap with', async () => {
+// PANT-3614: who does a role is set on the Assistants page only; Customize says it in one line and leads there.
+const setsNothing = (part: HTMLElement) => {
+  expect(within(part).queryAllByRole('checkbox')).toEqual([]);
+  expect(within(part).queryAllByRole('radio')).toEqual([]);
+  expect(within(part).getAllByRole('button').map((one) => one.textContent)).toEqual(['Make a copy with another voice']);
+};
+
+it('says who answers in one line with a link to the Assistants page and sets nothing there', async () => {
   show(1280);
   const part = await screen.findByRole('region', { name: 'Who answers' });
-  expect(part.textContent).toContain('Ada answers. Change');
-  expect(within(part).getByRole('link', { name: 'Change' }).getAttribute('href')).toBe('/roles');
-  expect(within(part).queryByRole('checkbox')).toBeNull();
-  expect(within(part).queryByRole('button', { name: 'Swap now' })).toBeNull();
+  const line = part.querySelector('[data-who-line]') as HTMLElement;
+  await waitFor(() =>
+    expect(line.textContent).toBe('For studio, Ada answers. Change who answers under Assistants'),
+  );
+  expect(within(line).getByRole('link').getAttribute('href')).toBe('/roles?role=studio');
+  setsNothing(part);
+});
+
+it('says the weekly turns in the same one line and still sets nothing, also with several assistants', async () => {
+  show(1280, {
+    'roles.show': () => ({
+      roles: [{ ...role, pick: 'mix', mix: { weights: { ada: 1, cy: 1 }, keep_per_contact: false, turn: 'week' } }],
+    }),
+  });
+  const part = await screen.findByRole('region', { name: 'Who answers' });
+  await waitFor(() =>
+    expect(part.querySelector('[data-who-line]')?.textContent).toBe(
+      'For studio, Ada and cy take turns, a week each. Change who answers under Assistants',
+    ),
+  );
+  expect(document.querySelector('#who summary')?.textContent).toBe('Who answers: Ada and cy, a week each');
+  setsNothing(part);
 });
 
 it('"Customize it" opens on the spot to its three parts and is marked optional', () => {
@@ -318,24 +342,6 @@ it('"Customize it" opens on the spot to its three parts and is marked optional',
     'Face',
   ]);
   expect(document.querySelector('[data-optional="yes"]')?.textContent).toContain('Optional');
-});
-
-it('swaps one for another and shares the job by the week, keeping who was allowed', () => {
-  expect(assignmentOf(role, ['bo'], false)).toEqual({
-    role: 'studio',
-    audience: 'outside',
-    default_assistant: 'bo',
-    allowed: ['ada', 'cy'],
-    pick: 'one',
-    keep_per_contact: true,
-  });
-  expect(assignmentOf(role, ['ada', 'bo'], true)).toMatchObject({
-    default_assistant: 'ada',
-    allowed: ['cy', 'bo'],
-    pick: 'mix',
-    weights: { ada: 1, bo: 1 },
-    turn: 'week',
-  });
 });
 
 it('finds voices by everyday words, offers useful filter words and says the cost only when there is one', () => {

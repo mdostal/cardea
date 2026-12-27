@@ -34,7 +34,7 @@ export function WhoPart({
         <header>
           <h2 id="who-title">Who answers</h2>
           <p data-who-line>
-            {who} for {roleName}. <Link href={rolesPath(role.role)}>Change who answers under Assistants</Link>
+            For {roleName}, {who}. <Link href={rolesPath(role.role)}>Change who answers under Assistants</Link>
           </p>
         </header>
         <div className="row">
