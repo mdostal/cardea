@@ -14,7 +14,7 @@ import { callsCompareOperation } from '../../../src/operations/ops/calls.js';
 import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { collectAnswers } from '../../../src/wizard/setup.js';
-import { fakeLlm } from '../../calls/support.js';
+import { fakeLlm, notesAnswer } from '../../calls/support.js';
 import { files, setupHome } from '../../wizard/setup-support.js';
 import { IDENTITY, scriptedPrompter, testAdapter } from '../../wizard/support.js';
 
@@ -35,10 +35,10 @@ const meeting = {
   actionItems: [{ title: 'Send file' }, { title: 'Book the venue' }],
 };
 // Cardea's own notes of the call (PANT-3308), written by the same model in the same round.
-const NOTES = {
+const NOTES = notesAnswer({
   topics: [{ title: 'Files', points: ['Alex will share the file.'] }],
   actions: [{ text: 'Share file', owner: 'caller', owner_name: null, kind: 'agreed', words: null }],
-};
+});
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -166,21 +166,17 @@ it('S7.01 stores a late match once and shows both sides', async () => {
       decisions: 'Tomorrow',
     },
   });
-  // PANT-3400: the judge saw Cardea's own action items, and what only Circleback found joins Cardea's notes.
+  // PANT-3400: the judge saw Cardea's own action items, and what only Circleback found joins Cardea's notes,
+  // as an item row after Cardea's own (PANT-3658); the stored notes are not written back.
   const judged = t.model.requests[0]?.input.context.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
   expect(judged).toContain('"actions":["Share file"]');
   const notes = await t.file.store.get<{ result: string }>('select result from call_notes where call_id = ?', [id]);
-  expect(JSON.parse(notes?.result ?? '{}').actions).toEqual([
-    { text: 'Share file', owner: 'caller', ownerName: null, kind: 'agreed', words: null, saidBy: null },
-    {
-      text: 'Book the venue',
-      owner: 'unassigned',
-      ownerName: null,
-      kind: 'agreed',
-      words: null,
-      saidBy: null,
-      from: 'circleback',
-    },
+  expect(JSON.parse(notes?.result ?? '{}').actions).toHaveLength(1);
+  expect(
+    await t.file.store.all('select idx, text, owner, source, done_at from call_action_items where call_id = ? order by idx', [id]),
+  ).toEqual([
+    { idx: 0, text: 'Share file', owner: 'caller', source: 'cardea', done_at: null },
+    { idx: 1, text: 'Book the venue', owner: 'unassigned', source: 'circleback', done_at: null },
   ]);
   const cli = await t.h.run(['calls', 'compare', id, '--json']);
   expect(cli.err).toBe('');
