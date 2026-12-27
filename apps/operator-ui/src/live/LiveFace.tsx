@@ -137,5 +137,5 @@ export function LiveFace({ slug, version, state, sound, calm: still = false, onD
     return stop;
   }, [client, slug, version]);
 
-  return <canvas ref={canvas} className="live-face" data-drawn={drawn} role="img" aria-label={`Character ${state}`} />;
+  return <canvas ref={canvas} className="live-face" data-drawn={drawn} role="img" aria-label={`Face ${state}`} />;
 }

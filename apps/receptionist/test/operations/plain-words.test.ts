@@ -2,11 +2,14 @@
 // them, adapters and voices by their company; short names stay where the terminal needs them to act.
 import { describe, expect, it } from 'vitest';
 import { writeAssistant, writePairing } from '../../src/assistants/store.js';
+import { defaultCharacterDir } from '../../src/character/default.js';
+import { importIntoLibrary } from '../../src/character/library.js';
 import { emptyChecklist } from '../../src/intake/checklist.js';
 import { operations } from '../../src/operations/index.js';
 import {
   adapterName,
   connectionName,
+  faceNames,
   listed,
   nameInText,
   receptionistNames,
@@ -121,5 +124,65 @@ describe('approval texts', () => {
     expect(await summary('intake.apply', { slug: 'studio', name: 'call-1' }, check)).toBe(
       'Create 1 receptionist drafted in the interview call-1',
     );
+  });
+});
+
+// PANT-3613: an approval says receptionist, assistant and face, and names each by its name, never by an id or a slug.
+describe('faces in approvals', () => {
+  const FACE = 'chr_0123456789abcdef';
+  const OLD = /\b(personas?|characters?)\b/i;
+
+  async function robinWearing(): Promise<SettingsHome> {
+    const h = await withRobin();
+    const added = importIntoLibrary(
+      h.home,
+      defaultCharacterDir(),
+      { adapter: 'character.local', source: 'test' },
+      { id: FACE },
+    );
+    expect(added.ok).toBe(true);
+    await writeAssistant(h.home, { slug: 'robin', name: 'Robin', personality: { tone: 'warm' }, character: FACE });
+    return h;
+  }
+
+  it('calls a face by who wears it, and one nobody wears a face in the library', async () => {
+    const h = await robinWearing();
+    const nameOf = await faceNames(checkOf(h));
+    expect(nameOf(FACE)).toBe('the face Robin wears');
+    expect(nameOf('chr_ffffffffffffffff')).toBe('a face in the library');
+    expect(nameOf('default')).toBe("Cardea's plain face");
+    expect((await faceNames(undefined))(FACE)).toBe('a face in the library');
+  });
+
+  it('writes every face approval with the three words and names, never the id or the slug', async () => {
+    const h = await robinWearing();
+    const check = checkOf(h);
+    const texts = [
+      await summary('character.remove', { id: FACE }, check),
+      await summary('character.remove', { slug: 'studio' }, check),
+      await summary('character.refresh', { id: FACE, expect: 'x' }, check),
+      await summary('character.place', { id: FACE, state: 'idle', image: 'a'.repeat(64) }, check),
+      await summary('character.import', { flayr: 'fl-42', slug: 'studio' }, check),
+      await summary('character.import', { default: true }, check),
+      await summary('assistants.remove', { assistant: 'robin' }, check),
+      ...((await details('assistants.set', { assistant: 'robin', name: 'Robin', character: FACE }, check)) ?? []),
+    ].map(String);
+    expect(texts).toEqual([
+      'Remove the face Robin wears from the library.',
+      'Take the face off Robin.',
+      'Bring the face Robin wears up to date from Flayr.',
+      'Change the picture of the face Robin wears for "idle".',
+      'Bring a face from your Flayr account and let Robin wear it.',
+      "Bring Cardea's plain face into the face library.",
+      'Remove the assistant Robin',
+      'Name: Robin',
+      'Face: the face Robin wears',
+      'Name in meetings: "Robin (AI assistant)"',
+    ]);
+    for (const text of texts) {
+      expect(text).not.toMatch(OLD);
+      expect(text).not.toContain(FACE);
+      expect(text).not.toMatch(/\b(studio|robin|fl-42)\b/);
+    }
   });
 });

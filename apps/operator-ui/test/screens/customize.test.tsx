@@ -200,11 +200,11 @@ it('never says all is saved while a part holds something that is not, and names 
   await waitFor(() => expect(saveBox().textContent).toContain('Not saved: first words. Its button is in that part.'));
   expect(within(saveBox()).getByRole('link', { name: 'first words' }).getAttribute('href')).toBe('#words');
   fireEvent.change(screen.getByLabelText('Name callers hear'), { target: { value: 'Bo' } });
-  expect(saveBox().textContent).toContain('Not saved: persona, first words.');
+  expect(saveBox().textContent).toContain('Not saved: manner, first words.');
   expect(saveBox().getAttribute('data-dirty')).toBe('yes');
   // Back to the line that is stored: nothing of it is open any more.
   fireEvent.click(screen.getByRole('radio', { name: /^Hello, this is Bo .* Who am I speaking with/ }));
-  await waitFor(() => expect(saveBox().textContent).toContain('Not saved: persona.'));
+  await waitFor(() => expect(saveBox().textContent).toContain('Not saved: manner.'));
 });
 
 it('names an unsaved way of thinking until it is put back', async () => {
@@ -239,7 +239,7 @@ it('folds each part under its choice on a small screen, opened from the links, w
   const part = (id: string) => document.getElementById(id) as HTMLDetailsElement;
   expect([...document.querySelectorAll<HTMLDetailsElement>('.custom-fold')].map((one) => one.open)).not.toContain(true);
   expect(part('voice').querySelector('summary')?.textContent).toBe('Voice: its usual voice');
-  expect(part('persona').querySelector('summary')?.textContent).toBe('Persona: your own words');
+  expect(part('persona').querySelector('summary')?.textContent).toBe('Manner: your own words');
   expect(part('who').querySelector('summary')?.textContent).toBe('Who answers: Ada');
   await waitFor(() =>
     expect(part('words').querySelector('summary')?.textContent).toContain('First words: Hello, this'),
@@ -293,7 +293,7 @@ it('shows three personas with the chosen one among them, then all', async () => 
     screen
       .getAllByRole('button', { name: /^Use Persona/ })
       .map((one) => one.ariaLabel ?? one.getAttribute('aria-label'));
-  const all = await screen.findByRole('button', { name: 'Show all 10 personas' });
+  const all = await screen.findByRole('button', { name: 'Show all 10 manners' });
   expect(shown()).toEqual(['Use Persona 0', 'Use Persona 1', 'Use Persona 7']);
   fireEvent.click(all);
   expect(shown()).toHaveLength(10);
@@ -314,8 +314,8 @@ it('"Customize it" opens on the spot to its three parts and is marked optional',
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
   expect(screen.getAllByRole('link').map((one) => one.querySelector('strong')?.textContent)).toEqual([
     'Voice',
-    'Persona',
-    'Character',
+    'Manner',
+    'Face',
   ]);
   expect(document.querySelector('[data-optional="yes"]')?.textContent).toContain('Optional');
 });

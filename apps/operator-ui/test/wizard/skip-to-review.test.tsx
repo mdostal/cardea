@@ -27,7 +27,7 @@ const TYPE: WizardStepView = {
     { name: 'type', label: 'Type', kind: 'choice', required: true, choices: ['calls', 'full'], default: 'calls' },
   ],
 };
-const CHOICES: WizardStepView[] = ['Phone provider', 'Where it runs', 'Integrations', 'Character'].map((title, i) => ({
+const CHOICES: WizardStepView[] = ['Phone provider', 'Where it runs', 'Integrations', 'Face'].map((title, i) => ({
   id: `choice${i}`,
   choiceIndex: i,
   title,

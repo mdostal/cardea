@@ -133,8 +133,8 @@ describe('the review as short decision cards', () => {
     );
 
     // The character reads the mode chosen, never "None" beside it.
-    const character = cards.find((card) => card.title === 'Character')?.lines ?? [];
-    expect(character).toEqual(['Which character: Cardea’s plain character']);
+    const character = cards.find((card) => card.title === 'Face')?.lines ?? [];
+    expect(character).toEqual(['Which face: Cardea’s plain face']);
 
     // The calendar policy is in the docs, not on the review.
     expect([...reply.review, ...notes].join('\n')).not.toContain('cardea policy import');
@@ -157,9 +157,9 @@ describe('the review as short decision cards', () => {
 
   it('reads a character turned off as off, with no adapter line', async () => {
     const { reply } = await browserReview({ ...WALKTHROUGH, 'character.mode': 'none' });
-    const character = reply.review_sections.find((card) => card.title === 'Character')?.lines ?? [];
+    const character = reply.review_sections.find((card) => card.title === 'Face')?.lines ?? [];
     expect(character).toHaveLength(1);
-    expect(character[0]).toMatch(/^Which character: /);
+    expect(character[0]).toMatch(/^Which face: /);
     expect(reply.review).not.toContain('Character: None');
   });
 });

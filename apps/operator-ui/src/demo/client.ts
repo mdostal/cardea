@@ -411,7 +411,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       throw new OperationError('unsupported_surface', 'Not in the demo.', 400);
     },
     async characterModel() {
-      throw new OperationError('no_model', 'The demo characters have no 3D model.', 404);
+      throw new OperationError('no_model', 'The demo faces have no 3D model.', 404);
     },
     async recording() {
       throw new OperationError('no_audio', 'The demo calls have no recordings.', 404);

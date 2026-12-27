@@ -96,7 +96,7 @@ describe('giving a character to an assistant from the browser (PANT-3380)', () =
     });
     expect(looked.json()).toEqual({
       summary: 'Ada: new face',
-      details: ['Name: Ada', `Face: the character ${example}`, 'Name in meetings: "Ada (AI assistant)"'],
+      details: ['Name: Ada', 'Face: the face Example Studio wears', 'Name in meetings: "Ada (AI assistant)"'],
       terminal_only: false,
       // Giving a character takes no key (PANT-3412).
       keys: [],

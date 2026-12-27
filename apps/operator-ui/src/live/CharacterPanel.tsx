@@ -153,7 +153,7 @@ export function CharacterPanel({
   if (live) {
     return (
       <div className="character-panel" data-state={state} data-source="camera">
-        <img src={live} alt="Character on camera now" />
+        <img src={live} alt="Face on camera now" />
         <StateBadge state={state} />
         <SourceLabel live />
       </div>
@@ -237,12 +237,12 @@ function Still({
         layers={layers}
         images={images}
         state={state}
-        alt={`Character ${frame?.state ?? state}`}
+        alt={`Face ${frame?.state ?? state}`}
         sound={sound}
         calm={calm}
       />
     );
   }
   const src = frame && images.get(frame.image);
-  return src ? <img key={frame.image} src={src} alt={`Character ${frame.state}`} /> : null;
+  return src ? <img key={frame.image} src={src} alt={`Face ${frame.state}`} /> : null;
 }

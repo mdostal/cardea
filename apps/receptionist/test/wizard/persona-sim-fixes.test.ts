@@ -123,7 +123,7 @@ describe('persona simulation fixes (S11.20)', () => {
 
   it('f07: the character choice says what a character is and that it is optional', () => {
     const help = SETUP_CHOICES.find((choice) => choice.id === 'character')?.help ?? '';
-    expect(help).toMatch(/^A character gives it a picture for video meetings and a voice of its own/);
+    expect(help).toMatch(/^A face gives it a picture for video meetings and a voice of its own/);
     expect(help).toContain('Most people skip this');
     expect(help).not.toContain('Flayr');
   });

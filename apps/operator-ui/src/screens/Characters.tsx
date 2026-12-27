@@ -189,13 +189,13 @@ function Overview() {
   return (
     <section className="stack">
       <header className="screen-head">
-        <h1>Characters</h1>
+        <h1>Faces</h1>
         <p className="muted">
-          Each assistant wears a character: its look on a meeting camera and its voice. Open a character to see its
+          Each assistant wears a face: how it looks on a meeting camera and how it sounds. Open a face to see its
           expressions and hear it.
         </p>
       </header>
-      {problem && <p role="alert">Could not load the characters. Reload the page to try again.</p>}
+      {problem && <p role="alert">Could not load the faces. Reload the page to try again.</p>}
       <section className="stack" aria-label="Assistants">
         <h2>Assistants</h2>
         {!assistants && !problem && <p role="status">Loading assistants…</p>}
@@ -214,11 +214,11 @@ function Overview() {
                     : `Roles: ${a.roles.map((r) => `${nameOf(r.role)}${r.default ? '' : ' (allowed)'}`).join(', ')}`}
                 </p>
                 {worn ? (
-                  <Link href={`/characters/${encodeURIComponent(worn.slug)}`}>Character: {worn.slug}</Link>
+                  <Link href={`/characters/${encodeURIComponent(worn.slug)}`}>Face: {worn.slug}</Link>
                 ) : a.character ? (
-                  <p>Character: {a.character}</p>
+                  <p>Face: {a.character}</p>
                 ) : (
-                  <p className="muted">Wears no character</p>
+                  <p className="muted">Wears no face</p>
                 )}
                 <Link href={customizePath(a.slug)} className="btn btn-secondary">
                   Customize
@@ -235,15 +235,15 @@ function Overview() {
       </section>
       <section className="stack" aria-label="Library">
         <h2>Library</h2>
-        {!characters && !problem && <p role="status">Loading characters…</p>}
+        {!characters && !problem && <p role="status">Loading faces…</p>}
         {characters?.length === 0 && (
-          <EmptyState title="No characters yet">Link your Flayr account below to bring one in.</EmptyState>
+          <EmptyState title="No faces yet">Link your Flayr account below to bring one in.</EmptyState>
         )}
         <div className="character-grid">
           {characters?.map((c) => {
             const wearers = (assistants ?? []).filter((a) => a.character !== null && a.character === c.show.id);
             return (
-              <article className="character-card stack" key={c.slug} aria-label={`Character ${c.slug}`}>
+              <article className="character-card stack" key={c.slug} aria-label={`Face ${c.slug}`}>
                 <Still slug={c.slug} image={idleImage(c.gallery)} />
                 <h3>
                   <Link href={`/characters/${encodeURIComponent(c.slug)}`}>
@@ -359,7 +359,7 @@ function GiveCharacter({
     <article className="character-card stack" aria-label={title}>
       <h3>{title}</h3>
       {c && <Still slug={c.slug} image={idleImage(c.gallery)} />}
-      <p>Character: {c ? characterName(c) : fallback}</p>
+      <p>Face: {c ? characterName(c) : fallback}</p>
       <p>
         Meeting name: <UntrustedText inline text={meetingName} source="operator" label="Meeting name" />
       </p>
@@ -377,8 +377,8 @@ function GiveCharacter({
   );
 
   return (
-    <section className="stack" aria-label="Give a character">
-      <h2>Give a character</h2>
+    <section className="stack" aria-label="Give a face">
+      <h2>Give a face</h2>
       <label>
         Assistant{' '}
         <select value={slug} disabled={busy || !!asked} onChange={(e) => setSlug(e.target.value)}>
@@ -390,7 +390,7 @@ function GiveCharacter({
         </select>
       </label>
       <fieldset disabled={busy || !!asked}>
-        <legend>Character</legend>
+        <legend>Face</legend>
         {characters.flatMap((c) =>
           c.show.id
             ? [
@@ -413,14 +413,14 @@ function GiveCharacter({
         {side('New', next, 'none chosen')}
       </div>
       <p className="muted">
-        The new character applies to calls and meetings that start after the change is approved. One in progress keeps
-        the character it started with.
+        The new face applies to calls and meetings that start after the change is approved. One in progress keeps the
+        face it started with.
       </p>
       {problem && <p role="alert">{problem}</p>}
       {asked ? (
         <div className="stack">
           <p role="status">
-            Waiting for approval: {name} keeps {now ? characterName(now) : 'no character'} until {asked.character} is
+            Waiting for approval: {name} keeps {now ? characterName(now) : 'no face'} until {asked.character} is
             approved.
           </p>
           <ApproveHere id={asked.id} label="character" onApproved={onClose} onRefused={onClose} />
@@ -430,8 +430,8 @@ function GiveCharacter({
         </div>
       ) : !assistant?.stored ? (
         <p className="muted">
-          This assistant's text is too long to send back from here. Give it a character at a terminal with cardea
-          assistants set.
+          This assistant's text is too long to send back from here. Give it a face at a terminal with cardea assistants
+          set.
         </p>
       ) : (
         <div className="row">
@@ -538,15 +538,15 @@ function CharacterPage({ slug }: { slug: string }) {
   return (
     <section className="stack">
       <header className="screen-head">
-        <Link href="/characters">All characters</Link>
-        <h1>{name ? <UntrustedText inline {...name} label="Character" /> : `Character of ${nameOf(slug)}`}</h1>
+        <Link href="/characters">All faces</Link>
+        <h1>{name ? <UntrustedText inline {...name} label="Face" /> : `Face of ${nameOf(slug)}`}</h1>
         {show?.data.installed && (
           <p className="muted">
             {sourceLabel(show.data.adapter)} · {dateLabel(show.data.imported_at)}
           </p>
         )}
       </header>
-      {problem && <p className="muted">Could not load all of this character's details.</p>}
+      {problem && <p className="muted">Could not load all of this face's details.</p>}
       {gallery?.profile && gallery.profile.models.length > 0 && <MovingFace slug={slug} />}
       {gallery && gallery.states.length > 0 && <Expressions slug={slug} gallery={gallery} />}
       {wearers.some((a) => a.faces) && <FacePicker wearers={wearers.filter((a) => a.faces)} />}
@@ -584,9 +584,7 @@ function FacePicker({ wearers }: { wearers: AssistantRow[] }) {
   return (
     <section className="stack" aria-label="Face">
       <h2>Face</h2>
-      <p className="muted">
-        How each assistant wearing this character is drawn on the Talk page and the meeting camera.
-      </p>
+      <p className="muted">How each assistant wearing this face is drawn on the Talk page and the meeting camera.</p>
       {wearers.map((a) => {
         const { face, faces = [] } = chosen[a.slug] ?? a;
         const name = a.name?.text ?? a.slug;
@@ -676,7 +674,7 @@ function Details({
       <h2>Personality</h2>
       {lines.length === 0 && wearers.every((a) => !a.tone && !a.bio) && <p className="muted">No personality text.</p>}
       {lines.map(({ field, text }) => (
-        <UntrustedText key={field} {...text} label={`Character ${field}`} />
+        <UntrustedText key={field} {...text} label={`Face ${field}`} />
       ))}
       {wearers.map((a) => (
         <div className="stack" key={a.slug}>

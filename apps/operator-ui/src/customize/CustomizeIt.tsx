@@ -7,8 +7,8 @@ import { customizeRolePath } from './paths';
 
 const PARTS = [
   { part: 'voice', title: 'Voice', about: 'Hear them and pick one' },
-  { part: 'persona', title: 'Persona', about: 'Ten to start from, or your own' },
-  { part: 'character', title: 'Character', about: 'Give it a face, or none' },
+  { part: 'persona', title: 'Manner', about: 'Ten to start from, or your own' },
+  { part: 'character', title: 'Face', about: 'Give it a face, or none' },
 ] as const;
 
 export function CustomizeParts({ slug }: { slug: string }) {
