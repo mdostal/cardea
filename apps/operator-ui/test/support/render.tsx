@@ -59,6 +59,7 @@ export function fakePhoneLine(over: Partial<PhoneLine> = {}): PhoneLine {
     inside: false,
     company: null,
     connected: false,
+    unfinished: false,
     number: null,
     ready: false,
     restart_needed: false,

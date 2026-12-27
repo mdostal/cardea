@@ -92,6 +92,22 @@ describe('UI.32 the operator UI shell', () => {
     }
   });
 
+  it('a missing built file is 404, and an unknown page still opens the app (PANT-3649)', async () => {
+    const home = await initialised();
+    const server = uiServer(home, { dist: fakeDist() });
+    for (const url of ['/ui/assets/gone-1234.js', '/ui/assets/gone.css', '/ui/calls/assets/gone.js', '/ui/assets/']) {
+      const response = await server.inject({ method: 'GET', url });
+      expect(response.statusCode, url).toBe(404);
+      expect(response.body, url).not.toContain('<title>Cardea</title>');
+      expectHeaders(response.headers, url);
+    }
+    for (const url of ['/ui/no-such-page', '/ui/no/such/page', '/ui/assetsish', '/ui/settings/my-assets']) {
+      const response = await server.inject({ method: 'GET', url });
+      expect(response.statusCode, url).toBe(200);
+      expect(response.body, url).toContain('<title>Cardea</title>');
+    }
+  });
+
   it('public listener has no ui', async () => {
     const open = track(createPublicServer());
     for (const url of ['/ui', '/ui/', '/ui/index.html', '/ui/devices']) {

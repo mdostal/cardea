@@ -10,11 +10,11 @@ import { fakeServices } from '../support/render';
 const KNOWN = {
   chrome_missing: [
     'Did not work: no Google Chrome was found',
-    'Run cardea setup chrome, or put google-chrome-stable on the PATH of the shell that starts Cardea, then restart it.',
+    'Put google-chrome-stable on the PATH of the shell that starts Cardea on the computer it runs on, then restart it.',
   ],
   no_display: [
     'Did not work: Chrome has no hidden display to draw on',
-    'Set display to auto and install Xvfb or gamescope, then run cardea doctor.',
+    'Set display to auto and install Xvfb or gamescope on the computer that runs Cardea.',
   ],
   profile_in_use: [
     "Did not work: the receptionist's Chrome profile is open in another window",
@@ -22,7 +22,7 @@ const KNOWN = {
   ],
   no_voice: [
     'Did not work: the receptionist has no voice set',
-    'Choose a voice for the receptionist: run cardea settings wizard front-desk tts.',
+    'Choose a voice for the receptionist: open Settings, then How it runs.',
   ],
 } as const;
 
@@ -40,6 +40,11 @@ describe('PANT-3268 a join that failed for a known cause', () => {
       expect(text, reason).toContain(why);
       expect(card(`m-${reason}`).querySelector('[data-fix]')?.textContent, reason).toBe(fix);
     }
+    // Chrome's own setup stays a command, closed under "At a terminal" (PANT-3649).
+    expect(card('m-chrome_missing').querySelector('details.at-a-terminal code')?.textContent).toBe(
+      'cardea setup chrome',
+    );
+    expect(card('m-no_voice').querySelector('details.at-a-terminal')).toBeNull();
     // A cause Cardea does not know has its words and no fix.
     expect(card('m-other').textContent).toContain('Did not work: the joining service failed');
     expect(card('m-other').querySelector('[data-fix]')).toBeNull();
@@ -56,9 +61,15 @@ describe('PANT-3268 a join that failed for a known cause', () => {
     );
     const soon = card('m-soon');
     expect(soon.textContent).toContain('the receptionist is not ready for it');
-    expect(soon.querySelector('[data-missing] li')?.textContent).toBe(
-      `It knows 0 of at least 5 public entries. ${fix}`,
+    // The page names the Knowledge page; the terminal's command waits under a closed line (PANT-3649).
+    const item = soon.querySelector('[data-missing] li');
+    expect(item?.textContent).toContain(
+      'It knows 0 of at least 5 public entries. Add public entries on the Knowledge page.',
     );
+    const closed = item?.querySelector('details.at-a-terminal');
+    expect(closed?.hasAttribute('open')).toBe(false);
+    expect(closed?.querySelector('summary')?.textContent).toBe('At a terminal');
+    expect(closed?.querySelector('code')?.textContent).toBe('cardea knowledge draft front-desk --from <url or file>');
     expect(card('m-ready').querySelector('[data-missing]')).toBeNull();
   });
 

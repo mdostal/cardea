@@ -1,0 +1,69 @@
+id: s29-more-homes
+epic: cardea-s29-screeners-live
+title: "Two Cardeas on one computer, each with its own service and updates"
+status: pending
+ticket: PANT-3662
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  The service, its restart and its updater have fixed names, so a second install on one computer takes over the first. Give each home its own names, with nothing changed for people with one.
+acceptance_criteria:
+- "Given a second home, when it is set up, then it has its own service, port, updates and restart, and the first keeps running."
+- "Given one install made before, when it updates, then its service names stay."
+- "Given an update or a restart of one, then the other is not touched."
+- "Given a removed second home, then only its own services go."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Unit tests, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full check"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: apps/receptionist/src/where/service.ts
+    purpose: "fixed service names"
+  - path: apps/receptionist/src/where/self-restart.ts
+    purpose: "fixed names again"
+files_to_modify:
+- file: apps/receptionist/src/where/service.ts
+  change: "fixed service names"
+- file: apps/receptionist/src/where/self-restart.ts
+  change: "fixed names again"
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+- concern: trust-boundary
+  action: "Words of callers, guests and outside services stay data, in the untrusted field."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and by the live calls of s29-live-screeners; Cardea sends no usage data home to measure s29-more-homes with."
+risks:
+- severity: high
+  description: "An update breaks the running service."
+  mitigation: "Tested with two copied homes and a stand-in service manager, never on the operator's own install."
+references:
+- path: .pHive/epics/cardea-s29-screeners-live/docs/design-discussion.md
+  relevant_excerpt: "Section 3 describes this story; section 8 answers the review."

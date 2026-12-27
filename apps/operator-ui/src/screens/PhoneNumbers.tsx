@@ -82,6 +82,50 @@ export function unlikeRole(
 
 const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+/** How often Home asks again whether calls arrive, so its warning clears by itself. */
+export const LINES_REFRESH_MS = 60_000;
+
+/** On Home while calls to a number do not arrive (PANT-3652): which number, why, and where to look. */
+export function LinesDown() {
+  const { client } = useServices();
+  const [down, setDown] = useState<Entry[]>([]);
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      void client.call('numbers.list', {}).then(
+        (result) => {
+          if (!live || result.kind !== 'done') return;
+          setDown(
+            result.data.numbers.flatMap((entry, i) =>
+              entry.state === 'problem'
+                ? [{ ...entry, label: untrustedAt(result.untrusted, `numbers[${i}].label`)?.text ?? '' }]
+                : [],
+            ),
+          );
+        },
+        // The last answer stays; the next minute asks again.
+        () => undefined,
+      );
+    read();
+    const timer = setInterval(read, LINES_REFRESH_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [client]);
+  if (down.length === 0) return null;
+  return (
+    <div>
+      {down.map((entry) => (
+        <StatusLine key={entry.number} tone="bad">
+          Calls to {entry.label || entry.number} do not arrive. {entry.problem}{' '}
+          <Link href={NUMBERS_PATH}>See the number</Link>
+        </StatusLine>
+      ))}
+    </div>
+  );
+}
+
 /** On Home while the install has no number. */
 export function PhoneCard() {
   const { client } = useServices();
@@ -439,7 +483,7 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
   const connected = outside.filter(([, line]) => line.connected);
   // The receptionist chosen at the top of the page first.
   const { slug: chosen } = useSelection();
-  const unconnected = outside.filter(([, line]) => !line.connected && line.number === null);
+  const unconnected = outside.filter(([, line]) => !line.connected && (line.number === null || line.unfinished));
   const free = unconnected.find(([slug]) => slug === chosen) ?? unconnected[0];
   const [holder, setHolder] = useState(connected.length === 0 ? free?.[0] : undefined);
   const [given, setGiven] = useState<PhoneLine | null>(null);
@@ -499,8 +543,12 @@ function GetNumber({ install, changed, done }: { install: Install; changed(): Pr
           {free ? (
             <li>
               <span className="connection-text">
-                <strong>Another phone company or account</strong>
-                <span className="small muted">You need its keys. It is connected for {install.name(free[0])}.</span>
+                <strong>{free[1].unfinished ? free[1].company : 'Another phone company or account'}</strong>
+                <span className="small muted">
+                  {free[1].unfinished
+                    ? `One step left for ${install.name(free[0])}. No keys are needed again.`
+                    : `You need its keys. It is connected for ${install.name(free[0])}.`}
+                </span>
               </span>
               <Button variant="secondary" onClick={() => setHolder(free[0])}>
                 Connect

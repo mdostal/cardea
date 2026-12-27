@@ -25,6 +25,7 @@ import {
 } from '../adapters/embeddings/index.js';
 import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { googleStt } from '../adapters/stt/google.js';
 import { TTS_CARTESIA_ID } from '../adapters/tts/cartesia.js';
 import { TTS_DEEPGRAM_ID } from '../adapters/tts/deepgram.js';
 import { TTS_ELEVENLABS_ID } from '../adapters/tts/elevenlabs.js';
@@ -128,6 +129,7 @@ const openaiSpeech: AdapterAnswers = ({ [REUSE_FIELD]: reuse, ...settings }) => 
 
 const GOOGLE_MODEL_KEY = `llm.google.${LLM_KEY_SECRET}`;
 
+/** Google's voice and Google's listening ask whether to copy the key of the Google model. */
 const googleSpeech: AdapterAnswers = ({ [GOOGLE_TTS_REUSE_FIELD]: reuse, ...settings }) => ({
   ok: true,
   settings,
@@ -258,6 +260,7 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   [XAI_LIVE_RUNTIME_ID]: xaiLive,
   [TTS_OPENAI_ID]: openaiSpeech,
   [TTS_GOOGLE_ID]: googleSpeech,
+  [googleStt.id]: googleSpeech,
   [TTS_ELEVENLABS_ID]: filledOnly,
   [TTS_DEEPGRAM_ID]: filledOnly,
   [TTS_CARTESIA_ID]: filledOnly,

@@ -151,7 +151,7 @@ Until the last command the channel is for you only: it sends you a notice when a
 
 ## Known limits
 
-- **The quick-tunnel address changes on every start.** A `cloudflared` quick tunnel gets a new public address each time `cardea start` runs, so Cardea points your number at the new address on every start. Calls arrive only while `cardea start` is running. Quick tunnels carry no uptime guarantee; for a number people rely on, use `own_url` with an https address of your own.
+- **The quick-tunnel address changes on every start.** A `cloudflared` quick tunnel gets a new public address each time `cardea start` runs, so Cardea points your number at the new address on every start. Calls arrive only while `cardea start` is running. While it runs, Cardea checks the address once a minute and opens a new one when it stops answering. Quick tunnels carry no uptime guarantee; for a number people rely on, use `own_url` with an https address of your own.
 - **Trial account limits.** On a trial carrier account the caller first hears the carrier's trial notice, the account can ring only numbers you verified on it (so a forward to an unverified number fails and the caller leaves a message), and it may own one number.
 - **Voice in a browser is transcript-only voice.** `cardea talk <slug> --voice` keeps the transcript and no audio. For the live operator view, use the one-time browser link printed by `cardea start`. Both commands use the wizard settings.
 - **A local forward is simulated.** In the terminal and in the browser nobody is dialled: a forward ends as `would forward to <label>`. Only a phone call rings your number. This is the simulated local forward.

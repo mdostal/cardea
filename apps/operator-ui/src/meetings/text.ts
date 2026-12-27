@@ -90,19 +90,54 @@ const IN_STATE: Record<string, string> = {
 
 /**
  * The one-line fix for a join failure whose cause Cardea knows; `<slug>` stands for the receptionist.
- * The same words as the server's JOIN_FIXES (src/meetings/join-fixes.ts), held together by a contract test.
+ * The same causes as the server's JOIN_FIXES (src/meetings/join-fixes.ts), held together by a contract test. The
+ * server's words are the terminal's; these name the page (PANT-3649), and what only a terminal does is in FIX_COMMANDS.
  */
 export const FIXES: Record<string, string> = {
   chrome_missing:
-    'Run cardea setup chrome, or put google-chrome-stable on the PATH of the shell that starts Cardea, then restart it.',
-  no_display: 'Set display to auto and install Xvfb or gamescope, then run cardea doctor.',
+    'Put google-chrome-stable on the PATH of the shell that starts Cardea on the computer it runs on, then restart it.',
+  no_display: 'Set display to auto and install Xvfb or gamescope on the computer that runs Cardea.',
   profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
-  no_voice: 'Choose a voice for the receptionist: run cardea settings wizard <slug> tts.',
+  no_voice: 'Choose a voice for the receptionist: open Settings, then How it runs.',
+};
+
+/** The kept terminal command after a fix, shown under a closed "At a terminal" line (PANT-3649). */
+export const FIX_COMMANDS: Record<string, string> = {
+  chrome_missing: 'cardea setup chrome',
+  no_display: 'cardea doctor',
 };
 
 /** How to fix why a meeting failed, or empty when Cardea does not know. */
 export const fixText = (reason: string | null | undefined, slug: string): string =>
   reason && Object.hasOwn(FIXES, reason) ? (FIXES[reason] ?? '').replace('<slug>', slug) : '';
+
+/** The terminal command that goes with a fix, or empty. */
+export const fixCommand = (reason: string | null | undefined): string =>
+  reason && Object.hasOwn(FIX_COMMANDS, reason) ? (FIX_COMMANDS[reason] ?? '') : '';
+
+/**
+ * Where on the pages each missing piece of a receptionist is added (PANT-3649). The server's `fix` is the
+ * terminal's; it is shown under a closed "At a terminal" line only for a piece no page adds yet, or adds on purpose
+ * at a terminal only (`READY_AT_A_TERMINAL`). The keys are the server's READY_PIECES, held by a contract test.
+ */
+export const READY_PLACES: Record<string, string> = {
+  name: 'Give it a name on the Settings page.',
+  purpose: 'No page says yet what it is there for.',
+  opening_line: 'Write its opening line under First words on its page in Assistants.',
+  public_entries: 'Add public entries on the Knowledge page.',
+  answering: 'Turn Answering on in Settings.',
+  book_or_message:
+    'In Settings, open Your rules and have it take a message when it cannot answer, or let it hold times in meetings.',
+  way_to_end: 'No page adds a way into meetings, on purpose.',
+};
+
+/** The pieces whose terminal command stays on the page, closed. */
+export const READY_AT_A_TERMINAL: ReadonlySet<string> = new Set([
+  'purpose',
+  'public_entries',
+  'book_or_message',
+  'way_to_end',
+]);
 
 export const stateText = (state: string): string => words(state, STATES);
 

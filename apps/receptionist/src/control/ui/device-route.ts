@@ -10,18 +10,22 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { encode } from 'uqr';
 import { z } from 'zod';
 import type { HomePath } from '../../home/resolve.js';
+import { completeUiSession } from '../../home/token.js';
 import { apiError } from '../api/errors.js';
 import type { OriginPolicy } from '../guards.js';
 import { createPairing, formatCode, PAIRING_TTL_MS } from './pairing.js';
 import { signedInPerson } from './person-route.js';
 
 export const DEVICE_ROUTE = '/api/v1/ui/device';
+export const HERE_ROUTE = '/api/v1/ui/here';
 
 export interface DeviceRouteDeps {
   home: HomePath;
   policy: OriginPolicy;
   /** Whether the request comes from the computer Cardea runs on. */
   thisComputer(request: FastifyRequest): Promise<boolean>;
+  /** Every receptionist's name. */
+  receptionists(): Promise<string[]>;
   /** The page another device opens; undefined when only this computer reaches Cardea. */
   address(): Promise<string | undefined>;
   clock?: () => number;
@@ -33,6 +37,16 @@ function qrRows(address: string): string[] {
 }
 
 export function registerDeviceRoute(app: FastifyInstance, deps: DeviceRouteDeps): void {
+  // The page asks this as it opens on the computer Cardea runs on (PANT-3650). That computer signs in without a code
+  // and reaches every receptionist, so a session from before one was made is brought up to date instead of refused.
+  app.post(HERE_ROUTE, { bodyLimit: 1024 }, async (request, reply) => {
+    const caller = signedInPerson(request, reply, deps.policy);
+    if (caller === undefined) return reply;
+    if (!z.strictObject({}).safeParse(request.body).success) return apiError(reply, 'invalid_input');
+    if (!(await deps.thisComputer(request))) return reply.send({ state: 'elsewhere' });
+    const changed = completeUiSession(deps.home, caller.id, await deps.receptionists());
+    return reply.send({ state: changed ? 'completed' : 'complete' });
+  });
   app.post(DEVICE_ROUTE, { bodyLimit: 1024 }, async (request, reply) => {
     const caller = signedInPerson(request, reply, deps.policy);
     if (caller === undefined) return reply;

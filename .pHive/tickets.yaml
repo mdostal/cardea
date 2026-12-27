@@ -431,6 +431,18 @@ tickets:
   PANT-3556:
     kind: plan
     why: "docs/launch-videos.md is the shot list for the videos in which a person interviews a receptionist; the recordings wait for an installed release."
+  PANT-3672:
+    kind: fix
+    why: "A Plivo line is heard by stt.google on the key of the receptionist's Google model, so connecting a number asks for no Deepgram key and a connected line that hears nobody is finished with one press; proved by apps/receptionist/test/wizard-e2e/plivo-google.test.ts and apps/receptionist/test/adapters/stt/conformance.test.ts."
   PANT-3643:
     kind: test
     why: "The browser demo test expects the recorded reasoning step between model selection and the first talk."
+  PANT-3650:
+    kind: fix
+    why: "However a receptionist is made, every browser that reached the whole install reaches it too, and a page opened on the computer Cardea runs on brings an older sign-in up to date, so nothing is refused with 'This session is not allowed to do that'; the screens of a tab share one event stream and a refused one is asked for more and more slowly; proved by apps/receptionist/test/home/sessions.test.ts, apps/receptionist/test/control/ui/device-route.test.ts and apps/operator-ui/test/api/shared-stream.test.ts."
+  PANT-3649:
+    kind: fix
+    why: "No page sends a person to a terminal: page sentences and the answers that reach a page name the page and button, kept commands sit closed under At a terminal, and a missing /ui/assets/ file answers 404."
+  PANT-3651:
+    kind: plan
+    why: "The plan for two assistants screening real calls; its stories carry their own tickets and proofs."

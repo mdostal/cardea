@@ -42,6 +42,7 @@ export function CallAlerts() {
     const openLive = () => navigate(LIVE_PATH);
     const handle = openStream({
       slug,
+      keepsAlerts: true,
       onEvent(event) {
         const news = meetings.observe(event);
         if (news) {

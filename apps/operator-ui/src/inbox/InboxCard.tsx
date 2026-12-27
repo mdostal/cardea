@@ -7,13 +7,23 @@ import { useId, useState } from 'react';
 import type { Confirm } from '../api/client';
 import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
 import { type RatedItem, ValueReasons } from '../value/ValueReasons';
-import { accountText, GMAIL_SEND_LATER, OWNER_TEXT, ROUTE_TEXT, ROUTE_TONE, SLOTS_LATER, signalText } from './text';
+import {
+  accountText,
+  GMAIL_SEND_COMMAND,
+  GMAIL_SEND_LATER,
+  OWNER_TEXT,
+  ROUTE_TEXT,
+  ROUTE_TONE,
+  SLOTS_LATER,
+  signalText,
+} from './text';
 
 /** What can be pressed on a card; the screen does it. */
 export type InboxAct =
@@ -163,6 +173,9 @@ export function InboxCard({
                   ? 'Copy the draft in Waiting replies, send it in the original app and mark it sent.'
                   : GMAIL_SEND_LATER}
             </p>
+          ) : null}
+          {waiting && !fromCardea && reply.sent_from !== 'in_imap' && reply.sent_from !== 'manual' ? (
+            <AtATerminal command={GMAIL_SEND_COMMAND} />
           ) : null}
         </div>
       ) : null}

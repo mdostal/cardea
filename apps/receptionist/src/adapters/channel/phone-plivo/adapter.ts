@@ -24,6 +24,15 @@ import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
+import {
+  CONFIRM_SECONDS,
+  type DialEvent,
+  dialEventOf,
+  EVENTS_WAIT_MS,
+  noteDialEvent,
+  provesTaken,
+  statusWord,
+} from './dial-events.js';
 import type { Dialect, Verbs } from './dialect.js';
 import { adapterListening, hearsPhone, unheard } from './listening.js';
 import { heldMedia } from './live-media.js';
@@ -106,6 +115,12 @@ export interface Call {
   dialled?: string;
   operatorLeg?: string;
   accepted?: boolean;
+  /** On Plivo, what the carrier said of the dial, in the order it arrived (PANT-3653). */
+  dialEvents?: DialEvent[];
+  /** Told of each dial event while the result of the dial waits for one. */
+  dialEvent?: () => void;
+  /** The result of the dial came; a second post of it changes nothing. */
+  dialOver?: boolean;
   operator?: string;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
@@ -263,6 +278,23 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   await call.finish({ by: end.by === 'caller' ? 'caller_hung_up' : 'engine' });
 }
 
+/** Waits a moment for the event that proves the key: the result of the dial can arrive before it. */
+function dialEventsSettled(call: Call): Promise<void> {
+  if (provesTaken(call.dialEvents ?? [])) return Promise.resolve();
+  const { timers } = call.owner.wiring;
+  return new Promise((resolve) => {
+    const over = () => {
+      timers.clearInterval(timer);
+      delete call.dialEvent;
+      resolve();
+    };
+    const timer = timers.setInterval(over, EVENTS_WAIT_MS);
+    call.dialEvent = () => {
+      if (provesTaken(call.dialEvents ?? [])) over();
+    };
+  });
+}
+
 /** The call's greeting, unless its own voice says it, then its stream and the redirect that follows it. */
 function streamXml(
   call: Call,
@@ -395,10 +427,21 @@ export function plivoChannel(
     }
     const id = dialect
       ? params.get('CallSid')
-      : ((route === 'result' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID'));
+      : ((route === 'result' || route === 'dial' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID'));
     if (!id || !(dialect?.callId ?? /^[-a-f\d]{32,36}$/i).test(id)) return refused;
     const current = calls.get(id);
     if (current && current.owner !== self) return refused;
+    if (route === 'dial') {
+      // What happens on the operator's leg (PANT-3653). Plivo expects no instructions back.
+      if (!current) return refused;
+      if (current.phase !== 'dialling') return xml('');
+      const event = dialEventOf(params.get('DialAction'));
+      current.dialEvents ??= [];
+      noteDialEvent(current.dialEvents, event);
+      wiring.log?.info?.({ dialEvent: event, legStatus: statusWord(params.get('DialBLegStatus')) }, 'Plivo dial event');
+      current.dialEvent?.();
+      return xml('');
+    }
     if (route === 'action') {
       // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
       if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
@@ -432,15 +475,34 @@ export function plivoChannel(
           }),
         };
       return xml(
-        `<Dial timeout="25" confirmKey="1" confirmSound="${hook('confirm')}" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
+        `<Dial timeout="25" confirmKey="1" confirmSound="${hook('confirm')}" confirmTimeout="${CONFIRM_SECONDS}" callbackUrl="${hook('dial')}" callbackMethod="POST" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
       );
     }
     if (route === 'result') {
-      if (current?.phase !== 'dialling' || !current.target) return hangup;
-      const reached =
-        params.get(dialect ? 'DialCallStatus' : 'DialStatus') === 'completed' && (!dialect || current.accepted)
-          ? 'yes'
-          : 'no';
+      if (current?.phase !== 'dialling' || !current.target || current.dialOver) return hangup;
+      const status = params.get(dialect ? 'DialCallStatus' : 'DialStatus');
+      let taken = status === 'completed' && current.accepted === true;
+      if (!dialect) {
+        // Voicemail may end a dial as completed too: only the key says that somebody took it (PANT-3653).
+        current.dialOver = true;
+        if (status === 'completed') await dialEventsSettled(current);
+        const events = current.dialEvents ?? [];
+        taken = status === 'completed' && provesTaken(events);
+        wiring.log?.info?.(
+          {
+            dialStatus: statusWord(status),
+            callStatus: statusWord(params.get('CallStatus')),
+            ringStatus: statusWord(params.get('DialRingStatus')),
+            hangupCause: statusWord(params.get('DialHangupCause')),
+            dialEvents: events.join(' ') || 'none',
+            taken,
+          },
+          'Plivo dial result',
+        );
+        // The service stopped, or the call ran out, while the event was waited for.
+        if (current.phase !== 'dialling' || calls.get(id) !== current) return hangup;
+      }
+      const reached = taken ? 'yes' : 'no';
       current.desk.wiring.reports?.forwardResult(current.live?.sessionId ?? '', current.target, reached);
       const result: ForwardResult = {
         mode: 'cold',
@@ -641,7 +703,16 @@ export function plivoChannel(
     routeHandlers: {
       http: dialect
         ? { voice: http, action: http, confirm: http, accept: http, result: http }
-        : { voice: http, menu: http, action: http, result: http, confirm: http, outbound: http, screen: http },
+        : {
+            voice: http,
+            menu: http,
+            action: http,
+            result: http,
+            confirm: http,
+            dial: http,
+            outbound: http,
+            screen: http,
+          },
       ws: { media: signedMedia },
     },
     activeCalls: () => calls.size,

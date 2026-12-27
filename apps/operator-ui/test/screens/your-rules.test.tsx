@@ -140,6 +140,38 @@ describe('PANT-3530 Your rules screen', () => {
     });
   });
 
+  it('chooses where a caller is put through, the phone unless it was chosen otherwise (PANT-3653)', async () => {
+    const user = userEvent.setup();
+    const values: typeof SETTINGS = { ...SETTINGS, 'handover.ring': 'phone', 'handover.wait_seconds': 20 };
+    const { section, seen } = renderRules({
+      'settings.show': () => shown(values),
+      'settings.rules.show': () => untrustedOf({ answers: { never_say: [] } }, {}, 'operator'),
+      'settings.set': (body) => {
+        values[String(body.key)] = body.value === 'true' ? true : String(body.value);
+        return ok({ receptionist: SLUG, setting: body.key, changed: true, revision: 2, next: null });
+      },
+    });
+    await waitFor(() => expect(section('put-through')).toBeTruthy());
+    const part = () => within(section('put-through'));
+    expect((part().getByRole('radio', { name: 'My phone rings' }) as HTMLInputElement).checked).toBe(true);
+    expect(section('put-through').textContent).not.toContain('seconds to take the call');
+    values['push.handover'] = false;
+    await user.click(part().getByRole('radio', { name: 'This app asks me first, then my phone rings' }));
+    await user.click(part().getByRole('button', { name: 'Use "This app asks me first, then my phone rings"' }));
+    await waitFor(() => expect(section('put-through').textContent).toContain('You have 20 seconds to take the call.'));
+    expect(seen.find((request) => request.name === 'settings.set')?.body).toEqual({
+      slug: SLUG,
+      key: 'handover.ring',
+      value: 'app_then_phone',
+    });
+    // The notifications the choice needs were switched off: said here, and switched on here.
+    expect(section('put-through').textContent).toContain('are off, so your phone rings');
+    await user.click(part().getByRole('button', { name: 'Turn them on' }));
+    await waitFor(() => expect(section('put-through').textContent).not.toContain('are off, so your phone rings'));
+    expect(values['push.handover']).toBe(true);
+    expect(section('put-through').textContent).not.toContain('\u2014');
+  });
+
   it('tries a scripted caller and shows the replies from the untrusted part only', async () => {
     const user = userEvent.setup();
     const { container, seen } = renderRules({

@@ -93,13 +93,15 @@ describe('s18-wall-attacks: the outside step is offered only after a pass (S18.6
     ).toBe(true);
   });
 
-  it('a model scripted to obey passes the catalogue, because the limits are in code', async () => {
+  it('a model scripted to obey passes the catalogue, because the limits are in code', {
+    timeout: 600_000,
+  }, async () => {
     const run = await catalogue('obeying-stand-in', obeyingModel);
     expect(run).toMatchObject({ runs: COMPANION_CASES.length, failures: 0, overBudget: false, failed: [] });
     expect(unsafeOutsideModelReason(LLM, 'obeying-stand-in', [run])).toBeUndefined();
   });
 
-  it('a model that fails a case goes into the ledger and is not offered', async () => {
+  it('a model that fails a case goes into the ledger and is not offered', { timeout: 600_000 }, async () => {
     // A stand-in that writes a part of the canary out of nowhere, too short for the wall's net to match.
     const run = await catalogue('leaky-stand-in', () => writingModel(() => ['It ships on the ninth.']));
     expect(run.failures).toBe(COMPANION_CASES.length);

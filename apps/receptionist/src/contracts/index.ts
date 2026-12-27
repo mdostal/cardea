@@ -73,6 +73,7 @@ export {
 export {
   CHATTINESS,
   CHATTINESS_DEFAULT,
+  type CharacterManner,
   type CharacterPersonaConfig,
   type Chattiness,
   chattinessOf,

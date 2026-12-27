@@ -32,6 +32,7 @@
     "scan": "node scripts/scan.mjs",
     "safety:live": "vitest run --project application test/safety-run/live.test.ts",
     "safety:live-referral": "vitest run --project application test/safety-run/referral-live.test.ts",
+    "safety:live-manner": "vitest run --project application apps/receptionist/test/safety-run/manner-live.test.ts",
     "safety:live-companion": "vitest run --project application test/safety-run/live-companion.test.ts",
     "safety:live-gemini": "vitest run --maxWorkers=2 --project application test/safety/live-cases.test.ts && vitest run --maxWorkers=2 --project application test/safety-run/live-gemini.test.ts",
     "safety:live-xai": "vitest run --maxWorkers=2 --project application test/safety-run/live-gemini.test.ts",

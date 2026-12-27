@@ -57,8 +57,9 @@ export interface StreamLimits {
 }
 
 export const STREAM_LIMITS: Readonly<StreamLimits> = Object.freeze({
-  perToken: 4,
-  perReceptionist: 16,
+  // More than the six connections a browser opens to one address, so its tabs never meet this limit (PANT-3650).
+  perToken: 8,
+  perReceptionist: 32,
   maxPendingBytes: 256 * 1024,
   heartbeatMs: 15_000,
 });

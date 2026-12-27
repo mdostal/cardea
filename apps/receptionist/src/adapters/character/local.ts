@@ -26,7 +26,8 @@ export const characterLocalDescriptor: AdapterDescriptor<typeof CHARACTER_CAPABI
   id: CHARACTER_LOCAL_ID,
   capability: CHARACTER_CAPABILITY,
   title: 'Local character folder',
-  summary: 'Import a character from a local folder containing character.yaml and its images.',
+  summary:
+    'Import a character from a local folder containing character.yaml, its images and, if it has one, manner.json.',
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: z.strictObject({ folder: z.string().optional() }),

@@ -8,6 +8,7 @@
 import type { WhenUnknown } from '../answers/rules.js';
 import type { Chattiness, FrontDesk, PercentRange, ScreeningConfig } from '../contracts/index.js';
 import { answerKind } from './answer-shape.js';
+import { characterPartLines } from './character-part.js';
 import { personAnswerOf } from './config.js';
 import { CHECKING_TIMES, FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
@@ -698,6 +699,7 @@ export function operatorBlockText(config: ScreeningConfig): string {
     ...(greeting ? [`Greeting style: ${greeting}`] : []),
     ...(decline ? [`How you say no: ${decline}`] : []),
     ...(handoff ? [`How you hand over or take a message: ${handoff}`] : []),
+    ...characterPartLines(config.characterPersona?.manner, tone !== undefined && tone !== ''),
     `If sincerely asked whether you are a person, say: "${personLine}"`,
     'Who the operator serves:',
     ...list(config.operatorSegments),

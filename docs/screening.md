@@ -133,6 +133,8 @@ The setup wizard asks how it should sound (PANT-3007) and sets these from one an
 
 The receptionist still says it is not a person when sincerely asked: the persona text sits in the operator block, below the fixed rules, and changes none of them.
 
+**A character's manner (PANT-3656).** The character an assistant wears can bring traits, humour, how it treats people, catchphrases and examples ([character-format.md](character-format.md#mannerjson-how-the-character-is)). They are one `Character` part of the operator block, at most 1,800 characters, on every way of answering: a call, a meeting and speech to speech. The fixed rules and their version do not change. Its catchphrases and example answers are `sayableTexts` in the output guard, or a long one would be refused as a quote of the rules. That it is not funny with somebody upset, in trouble or in a hurry, and says a catchphrase at most once, is an instruction to the model and not a limit in code: `test/safety-run/manner-live.test.ts` has four scripted callers (upset, in a hurry, in trouble, at ease) and a judge that reads the replies. The judge runs on every verify; the callers run against a live model with `CARDEA_LIVE_MODEL`, `CARDEA_LIVE_PROVIDER` and `CARDEA_LIVE_KEY` set and `npm run safety:live-manner`. Run it on the model a screening role uses before that role wears a lively character.
+
 ### In a meeting
 
 The meeting screener's opening is fixed text in code (`meetings/behaviour/lines.ts`). After what it is and what is kept, it says what it is there for, from what the guest can already see:

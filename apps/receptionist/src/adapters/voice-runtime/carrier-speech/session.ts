@@ -48,8 +48,9 @@ export interface RelayTimers {
   clearInterval(handle: unknown): void;
 }
 
-/** The slice of a logger the session uses; pino's `warn` fits. */
+/** The slice of a logger the session uses; pino's `warn` fits. `info` is for a channel's own closed words. */
 export interface RelayLog {
+  info?(fields: Record<string, unknown>, msg: string): void;
   warn(fields: Record<string, unknown>, msg: string): void;
 }
 

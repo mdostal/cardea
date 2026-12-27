@@ -101,8 +101,7 @@ export function CharacterVoices({ slug, own = [] }: { slug: string; own?: readon
       <h2>Voices</h2>
       <p className="muted">
         Hear a voice say the opening line before choosing it. A new sample uses your own speech key and credits; playing
-        it again comes from the cache. To choose a voice, set it in the face or run{' '}
-        <code>cardea settings wizard {slug} tts</code>.
+        it again comes from the cache. To choose a voice, set it in the face, or open Settings, then How it runs.
       </p>
       {list && list.providers.length > 1 && (
         <select

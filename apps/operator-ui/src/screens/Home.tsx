@@ -26,7 +26,7 @@ import { useAssistantName } from '../talk/assistant-name';
 import { ApprovalRow } from './Approvals';
 import { CALLS_MARK, CallRow, type ListedCall, withWords } from './Calls';
 import { NextStepsList, useNextSteps } from './NextSteps';
-import { PhoneCard } from './PhoneNumbers';
+import { LinesDown, PhoneCard } from './PhoneNumbers';
 import { SETTINGS_PATH } from './Settings';
 import { WhatItDoes } from './WhatItDoes';
 
@@ -321,6 +321,7 @@ function HomeOf({ slug }: { slug: string }) {
   return (
     <>
       <Headline slug={slug} firstPhone={calls.recent?.firstPhone} steps={steps !== null} />
+      <LinesDown />
       <StateStrip slug={slug} recent={calls.recent} />
       <div className="home-columns">
         <div>

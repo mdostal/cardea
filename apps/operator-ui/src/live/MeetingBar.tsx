@@ -6,11 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StreamEvent } from '../api/events';
 import type { MeetingRow, Untrusted } from '../api/operations';
 import { useServices } from '../app/services';
+import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { MeetingText } from '../meetings/MeetingText';
 import { OPENED, openMeeting } from '../meetings/open';
-import { fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
+import { fixCommand, fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { MAX_PAGE } from '../records/text';
 import { openCallScreen, useScreenBase } from '../screen/route';
@@ -253,6 +254,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           {fix}
         </p>
       ) : null}
+      {fix && fixCommand(meeting.reason) ? <AtATerminal command={fixCommand(meeting.reason)} /> : null}
       {meeting.over ? null : <CoverAsk key={meeting.id} slug={slug} meetingId={meeting.id} events={events} />}
       {meeting.state === 'sitting_in' && !meeting.over ? (
         <CompanionReplies key={`c-${meeting.id}`} slug={slug} meetingId={meeting.id} events={events} />
