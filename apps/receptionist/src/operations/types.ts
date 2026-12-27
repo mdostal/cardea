@@ -36,6 +36,7 @@ import type { HandWay } from '../meetings/ways.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
 import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
+import type { PhoneAgentServices } from '../phone-agent/services.js';
 import type { PublicAddressService } from '../public-address/service.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
@@ -665,6 +666,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   contactLinks?: ContactLinksServices;
   /** The agents that may talk to a receptionist over A2A (channels plan 4.6). */
   agentPeers?: AgentPeerServices;
+  /** A voice agent another company runs on the receptionist's number (s28-phone-agent). */
+  phoneAgent?: PhoneAgentServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
   /**

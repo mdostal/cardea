@@ -33,6 +33,7 @@ import {
   openSignInView,
   phoneTwilioUnwired,
   plivoUnwired,
+  retellUnwired,
   signalWireUnwired,
   sinchUnwired,
   telnyxUnwired,
@@ -43,6 +44,7 @@ import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import type { SinchNumbers } from '../adapters/numbers/sinch/adapter.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { retellDescriptor } from '../adapters/phone-agent/retell/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { googleListening, googleStt } from '../adapters/stt/google.js';
@@ -129,6 +131,9 @@ import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring, storedRecorder } from '../phone/stored.js';
+import { startPhoneAgentRefresh } from '../phone-agent/refresh.js';
+import { createPhoneAgentCalls } from '../phone-agent/service.js';
+import { createPhoneAgentServices } from '../phone-agent/services.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
@@ -225,6 +230,7 @@ import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { startNotetakerWatch } from './notetaker-watch.js';
 import { createPairingSide } from './pairing-side.js';
+import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
@@ -590,6 +596,7 @@ export function instanceServices(
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
     storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
+    phoneAgent: createPhoneAgentServices({ open: (home) => mechanism.open(home) }),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,
@@ -1439,6 +1446,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       ),
     onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
   });
+  // A published phone agent follows its receptionist's public facts (s28-phone-agent): republished when they change.
+  const phoneAgentServices = createPhoneAgentServices({ open: (opened) => mechanism.open(opened) });
+  const phoneAgentRefresh = startPhoneAgentRefresh({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    refresh: (slug) => phoneAgentServices.refresh(home, slug as Slug),
+    warn: (message) => logger.warn(message),
+  });
   // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
@@ -1553,6 +1567,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         live.close();
         nightly.stop();
         await Promise.all([
+          phoneAgentRefresh.stop(),
           retention.stop(),
           cardRetries.stop(),
           comparisons.stop(),
@@ -1952,6 +1967,27 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       },
     };
   };
+  /** The phone agent calls in progress, across a settings change that makes a new adapter instance. */
+  const phoneAgentCalls = createPhoneAgentCalls();
+  const wiredRetell = retellDescriptor(async (scope, adapter) => {
+    const origin = made.get(scope);
+    if (origin === undefined || stored === undefined) {
+      throw new Error(
+        `${retellUnwired.id}: phone agent requests are answered by the running service; start it with cardea start.`,
+      );
+    }
+    const receptionist = phoneAgentReceptionist({
+      home: origin.home,
+      slug: scope.id as Slug,
+      runtime: origin.runtime,
+      registry,
+      settings: stored,
+      adapterId: retellUnwired.id,
+      ...(origin.live === undefined ? {} : { live: origin.live }),
+      ...(opts.logger ? { warn: (message: string) => opts.logger?.warn(message) } : {}),
+    });
+    return { handlers: phoneAgentCalls.handlers(receptionist, adapter), dispose: receptionist.close };
+  });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
     [signalWireUnwired, signalWireDescriptor(desk('SignalWire'))],
@@ -1983,6 +2019,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     ],
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
+    [retellUnwired, wiredRetell],
   ]);
   const registry: Registry = createRegistry({
     capabilities: opts.capabilities ?? CAPABILITY_IDS,

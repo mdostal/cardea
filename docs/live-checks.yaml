@@ -908,3 +908,18 @@ checks:
     evidence: null
     claims:
       - a stronger one thinks behind it
+  - id: phone-agent-retell
+    tickets: [PANT-3630]
+    where: docs/phone.md (Hosted voice agents); apps/receptionist/test/e2e/phone-agent-retell.test.ts (fake Retell server only)
+    title: A real call to a number answered by a published Retell agent
+    criterion: >-
+      With a real Retell account and a number already in it, `cardea phone-agent publish` creates the agent and puts
+      it on the number. A real call hears the recording announced, gets free times, asks for one and leaves a
+      message; Cardea records one call, one message, one held booking request and the call's notes. Retell signs its
+      custom-function requests with X-Retell-Signature, and `cardea phone-agent remove` detaches the number and
+      deletes the agent with the endpoints Cardea assumes.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Retell
