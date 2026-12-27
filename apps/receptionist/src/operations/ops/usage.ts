@@ -5,8 +5,8 @@
 // `ended_after` and the `next` cursor let a wrapper read every call since its last read, page by page
 // (PANT-3635), not only the newest 500.
 import { z } from 'zod';
-import { USAGE_CAPABILITIES, USAGE_UNITS } from '../../events/types.js';
 import { UsageCursorError } from '../../calls/usage.js';
+import { USAGE_CAPABILITIES, USAGE_UNITS } from '../../events/types.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';

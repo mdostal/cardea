@@ -22,10 +22,11 @@ describe('usage.list (PANT-2889)', () => {
     expect(rows.map((r) => r.capability)).toEqual(['carrier', 'stt', 'tts']);
 
     const result = (await invoke(context(f, ['read']), 'usage.list', { slug: 'studio' })) as {
+      next: string | null;
       calls: { call_id: string; items: { capability: string; adapter_id: string; unit: string; amount: number }[] }[];
     };
     expect(result.calls).toHaveLength(1);
-    expect((result as { next: string | null }).next).toBeNull();
+    expect(result.next).toBeNull();
     expect(result.calls[0]).toMatchObject({ call_id: run.sessionId, channel_id: expect.any(String), meeting_id: null });
     expect(result.calls[0]?.items).toEqual([
       { capability: 'carrier', adapter_id: 'phone-test', unit: 'ms', amount: 4500 },
@@ -77,7 +78,11 @@ describe('usage.list (PANT-2889)', () => {
       const seen: string[] = [];
       let cursor: string | undefined;
       for (let i = 0; i < 10; i++) {
-        const page = await read(f, { limit: 3, ended_after: '2026-12-01T10:00:01.000Z', ...(cursor ? { cursor } : {}) });
+        const page = await read(f, {
+          limit: 3,
+          ended_after: '2026-12-01T10:00:01.000Z',
+          ...(cursor ? { cursor } : {}),
+        });
         seen.push(...page.calls.map((c) => c.call_id));
         if (page.next === null) break;
         cursor = page.next;
