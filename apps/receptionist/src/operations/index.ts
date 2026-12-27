@@ -18,6 +18,7 @@ import { VALUE_OPERATIONS } from './ops/value.js';
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { approvalsListOperation, approvalsRanOutOperation } from './ops/approvals.js';
+import { ASSISTANT_GREETINGS_OPERATIONS } from './ops/assistant-greetings.js';
 import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { BRIEF_OPERATIONS } from './ops/brief.js';
@@ -327,6 +328,7 @@ export const ALL_OPERATIONS = [
   ...PUBLIC_ADDRESS_OPERATIONS,
   ...DESK_OPERATIONS,
   ...ASSISTANTS_OPERATIONS,
+  ...ASSISTANT_GREETINGS_OPERATIONS,
   ...CUSTOMIZE_OPERATIONS,
   meetingsResearchOperation,
 ] as const;

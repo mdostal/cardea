@@ -229,6 +229,7 @@ import { createMeetingFallbackServices } from './meetings-fallback.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { startNotetakerWatch } from './notetaker-watch.js';
+import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
@@ -574,6 +575,7 @@ export function instanceServices(
     speech: (home, slug, adapterId, settings) => openSampleSpeaker(mechanism, home, slug, adapterId, settings),
     speechVoices: (home, slug, adapterId) => openAccountVoices(mechanism, home, slug, adapterId),
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
+    ownModel: (home, slug) => openOwnModel(mechanism, home, slug),
     thinking: (home, slug) => readThinking(mechanism, home, slug),
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
