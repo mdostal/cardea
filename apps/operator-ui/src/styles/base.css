@@ -5878,14 +5878,17 @@ details.card[open] > summary::before {
 /* three small tiles in one row on a phone; the bars need the room of a wide screen */
 @media (max-width: 899px) {
   .state-strip {
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-template-columns: none;
     grid-auto-flow: column;
+    grid-auto-columns: minmax(min-content, 1fr);
     gap: var(--space-2);
   }
 
   .state-strip li {
     align-content: start;
     padding: var(--space-2) var(--space-3);
+    /* a tile is as wide as its longest word */
+    overflow-wrap: break-word;
   }
 
   .state-strip li strong {
